@@ -1,0 +1,5380 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Using Sioul on several devices, phones, tablets and computers. How it works (each device keeps its own data; a folder your sync app carries passes sealed changes between them), what it protects and what it cannot hide, what travels part by part, and putting back earlier versions.">
+      
+      
+        <meta name="author" content="Aurélien Pierre">
+      
+      
+        <link rel="canonical" href="https://sioul.aurelienpierre.com/0.1.0/guide/sharing.html">
+      
+      
+        <link rel="prev" href="./ties.html">
+      
+      
+        <link rel="next" href="./ai-agent.html">
+      
+      
+        
+          <link rel="alternate" href="/0.1.0/" hreflang="en">
+        
+          <link rel="alternate" href="/0.1.0/fr/" hreflang="fr">
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.svg">
+      <meta name="generator" content="zensical-0.0.67">
+    
+    
+      
+        <title>Sharing between your devices - Sioul</title>
+      
+    
+    
+      
+        
+      
+      <link rel="stylesheet" href="../assets/stylesheets/modern/main.4ae390e2.min.css">
+      
+        
+          
+        
+        <link rel="stylesheet" href="../assets/stylesheets/modern/palette.96d1a7e4.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
+    
+      
+
+    
+    
+  
+  <meta name="robots" content="noindex">
+  
+  <link rel="icon" type="image/png" sizes="32x32" href="../assets/images/favicon-32.png">
+  <link rel="apple-touch-icon" href="../assets/images/apple-touch-icon.png">
+
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer" aria-label="Navigation"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#sharing-between-your-devices" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+        <aside class="md-banner">
+          <div class="md-banner__inner md-grid md-typeset">
+            
+            <div class="sioul-version">This is the guide of Sioul 0.1.0, published on 23 November 2026, as it was that day.
+      <a href="/">The guide of the version in development</a> ·
+      <a href="https://github.com/aurelienpierre/sioul/releases/tag/v0.1.0" rel="noopener">Download 0.1.0</a>
+  <label class="sioul-version__choice" hidden>Guide for
+    <select data-sioul-versions data-lang="en"></select>
+  </label>
+  </div>
+  <script>
+  (function () {
+    var select = document.querySelector("[data-sioul-versions]");
+    if (!select || !window.fetch) return;
+    var french = select.getAttribute("data-lang") === "fr";
+    fetch("/versions.json").then(function (answer) {
+      return answer.ok ? answer.json() : Promise.reject();
+    }).then(function (versions) {
+      // The version this page belongs to: the folder its address starts with, else main (the root).
+      function split() {
+        var rest = location.pathname.replace(/^\//, ""), here = "";
+        versions.forEach(function (v) { if (v.path && rest.indexOf(v.path) === 0) here = v.path; });
+        return { here: here, page: rest.slice(here.length) };
+      }
+      var now = split();
+      versions.forEach(function (v) {
+        var option = document.createElement("option"), title = v.version;
+        if (!v.path) {
+          title = french ? "en développement (main)" : "in development (main)";
+        } else if (v.date) {
+          var day = new Date(v.date + "T12:00:00");
+          title += " (" + day.toLocaleDateString(french ? "fr-FR" : "en-GB", { day: "numeric", month: "long", year: "numeric" }) + ")";
+        }
+        option.value = v.path;
+        option.textContent = title;
+        option.selected = v.path === now.here;
+        select.appendChild(option);
+      });
+      select.parentNode.hidden = false;
+      select.addEventListener("change", function () {
+        var page = split().page;
+        var home = "/" + select.value + (page.indexOf("fr/") === 0 ? "fr/" : "");
+        var target = "/" + select.value + page;
+        fetch(target, { method: "HEAD" }).then(function (answer) {
+          location.href = answer.ok ? target : home;
+        }, function () { location.href = home; });
+      });
+    }).catch(function () {});
+  })();
+  </script>
+
+          </div>
+          
+        </aside>
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="./.." title="Sioul" class="md-header__button md-logo" aria-label="Sioul" data-md-component="logo">
+      
+  <img src="../assets/images/logo.svg" alt="Sioul">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer" aria-label="Navigation">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-menu" viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Sioul
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Sharing between your devices
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to light colours"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to light colours" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun-moon" viewBox="0 0 24 24"><path d="M12 2v2M14.837 16.385a6 6 0 1 1-7.223-7.222c.624-.147.97.66.715 1.248a4 4 0 0 0 5.26 5.259c.589-.255 1.396.09 1.248.715M16 12a4 4 0 0 0-4-4M19 5l-1.256 1.256M20 12h2"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to dark colours"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to dark colours" for="__palette_2" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Colours as the system has them"  type="radio" name="__palette" id="__palette_2">
+    
+      <label class="md-header__button md-icon" title="Colours as the system has them" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-moon" viewBox="0 0 24 24"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+      <div class="md-header__option">
+  <div class="md-select">
+    
+    <button class="md-header__button md-icon" aria-label="Select language">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-languages" viewBox="0 0 24 24"><path d="m5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6"/></svg>
+    </button>
+    <div class="md-select__inner">
+      <ul class="md-select__list">
+        
+          <li class="md-select__item">
+            <a href="/0.1.0/" hreflang="en" class="md-select__link">
+              English
+            </a>
+          </li>
+        
+          <li class="md-select__item">
+            <a href="/0.1.0/fr/" hreflang="fr" class="md-select__link">
+              Français
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</div>
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search" aria-label="Search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog" aria-label="Search">
+  <button type="button" class="md-search__button">
+    Search
+  </button>
+</div>
+      
+    
+    <div class="md-header__source">
+      
+    </div>
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="./.." title="Sioul" class="md-nav__button md-logo" aria-label="Sioul" data-md-component="logo">
+      
+  <img src="../assets/images/logo.svg" alt="Sioul">
+
+    </a>
+    Sioul
+  </label>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_1" id="__nav_1_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  User guide
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_1_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_1">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  User guide
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Home
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_2" id="__nav_1_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Getting started
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Getting started
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./getting-started.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The essentials
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./install.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Install
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./first-steps.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  First steps
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./going-further.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Going further
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./clients.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Working for clients
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_3" id="__nav_1_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The window
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  The window
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./porch.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The Porch
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./mail.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Mail
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./tasks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tasks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./agenda.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Agenda
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./contacts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Contacts and the map
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./notes.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Notes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./projects.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Projects
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./supplies.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Supplies
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./time.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Time and invoices
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./budgets.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Budgets and bank accounts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./papers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Papers and letters
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./health.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Health
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./sites.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sites
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./accounts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Accounts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./settings.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Settings
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_4" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_1_4" id="__nav_1_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Across Sioul
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_4_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_1_4">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Across Sioul
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./hours.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Hours: work, your admin, leisure, meals, sleep
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./notifications.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What reaches you, and when
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./pauses.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Pauses: Free time and Pause
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./calls.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Calls: who may ring, and when
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./texts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Texts: read and sent from your computer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./ties.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Ties: the chain from any thing
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sharing between your devices
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="sharing.html" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sharing between your devices
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#in-short" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        In short
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-it-works" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        How it works
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="How it works">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#when-the-sync-app-is-late" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        When the sync app is late
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#sent-at-once" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Sent at once
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#when-something-goes-wrong-in-the-folder" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        When something goes wrong in the folder
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-it-protects-and-what-it-cannot-hide" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What it protects, and what it cannot hide
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-travels-and-how" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What travels, and how
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#setting-it-up" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Setting it up
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Setting it up">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#a-new-device-through-your-nextclouds-sign-in" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        A new device, through your Nextcloud's sign-in
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-new-phone-in-place-of-an-old-one" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        A new phone in place of an old one
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#removing-a-devices-files" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Removing a device's files
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#your-devices" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Your devices
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#devices-on-different-versions" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Devices on different versions of Sioul
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-travels-from-this-device" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What travels from this device
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#notes-and-papers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Notes and papers
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#where-sioul-keeps-its-lists" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Where Sioul keeps its lists
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#putting-back-an-older-version" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Putting back an older version
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#on-a-phone" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        On Android
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#some-things-one-device-at-a-time" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Some things, one device at a time
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#not-there-yet" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Not there yet
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#for-technical-readers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        For technical readers
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./ai-agent.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Using an AI agent
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./privacy-security.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Privacy and security
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./compatibility.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Works with
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../privacy.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Privacy policy
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../terms.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Terms of use
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../support.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Support Sioul
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  For developers
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  For developers
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Overview
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_2" id="__nav_2_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Start here
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Start here
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/start-here.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A map of the code
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/rust.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Rust
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/qt-quick.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Qt Quick and QML
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/cxx-qt.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The bridge: CXX-Qt
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/fluent.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Strings: Fluent
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/android-basics.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Android, the basics
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/end-to-end.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A feature, end to end
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_3" id="__nav_2_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Design
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Design
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/design.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Design
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What the research says
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/roadmap.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Roadmap
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_4" id="__nav_2_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Research
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_4_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_4">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Research
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The research notes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/tasks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Starting and keeping up with tasks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/done-for-the-day.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Done for today
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/life-admin.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Life admin, beyond tasks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/wearables.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  One's own watch
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/platform.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Google, security keys, GitHub
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/bundling.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Bitwarden, antivirus, sounds, weather
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/capacity-budget.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A day's capacity
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/wellbeing-gain.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Well-being gain as a budget
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/time-estimation.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  How long things take
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/meal-prompts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Meals, naps and sleep prompts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/emergency-pause.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The pause for overwhelming moments
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/global-pause.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Free time, the good moment
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/call-screening.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Screening phone calls
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/android-chats.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Chats on Android
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/sms.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Texts and notifications on the computer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/android-providers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Android's providers and DAVx⁵
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/spam-filter.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The spam filter's evidence
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/openpgp-card.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  OpenPGP on a security key
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/colour.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Colours on the screen
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/calls.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Devices of calls in sites
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/secure-mailboxes.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Secure mailboxes and their record
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/agendas.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Parents, children and two homes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/availability-sharing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sharing one's availability
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/budgets.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Budgets from one income to the next
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/money-ledger.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Money movements, fees and payouts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/persons.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The persons one does admin for
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/mail-topics.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sorting mail by topic
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/link-graph.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The chain of ties
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/android-holding.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Holding other apps' notifications
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/devices.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A device for each part of life
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/invoicing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Invoices: the law and the standard
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_5" id="__nav_2_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Building
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_5_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_5">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Building
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/building.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Building and running
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/android.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Android
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/architecture.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Architecture
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/i18n.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Languages
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/words.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The words Sioul looks for
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_6" id="__nav_2_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reference
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_6_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_6">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Reference
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/api.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  API reference
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/qml.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  QML files
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_7" id="__nav_2_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Mail
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_7">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Mail
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/porch.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The Porch
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/spam-filter.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Your own spam filter
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/topics.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Mail topics
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/client.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Mail, contacts, calendars
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/persons.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Persons
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/notes-folder.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The notes folder
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/virtual-secretary.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Virtual Secretary
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_8" id="__nav_2_8_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tasks and time
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_8_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_8">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Tasks and time
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/tasks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tasks, notes, links, focus
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/capacity.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What a day holds
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/pauses.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The two pauses
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/attention.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What reaches you, and when
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/notifications.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Notifications
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/do-not-disturb.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Do not disturb
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/reviews.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The end of the day
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/areas.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Areas and hours
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/reminders.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reminders
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/projects.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Projects, time, invoices
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/sounds.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sounds
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_9" id="__nav_2_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Money and papers
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_9_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_9">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Money and papers
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/accounting.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Accounting
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/papers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Papers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/supplies.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Supplies
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_10" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_10" id="__nav_2_10_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Elsewhere
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_10_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_10">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Elsewhere
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/compatibility.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Compatibility
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/extensions.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Extensions
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/google.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Google
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/microsoft.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Microsoft
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/github.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  GitHub
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/sites.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sites
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/colour.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Colours on the screen
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/health.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Health
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/database.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Several devices
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/texts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Texts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/ai.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  AI
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/mcp.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  AI agents (MCP)
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  
+                    
+                    
+                    
+                      
+                    
+                    
+                      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+                      <div class="md-sidebar-button__wrapper">
+                        <label class="md-sidebar-button" for="__toc"></label>
+                      </div>
+                    
+                  
+                  <div class="md-sidebar__inner">
+                    
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#in-short" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        In short
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-it-works" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        How it works
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="How it works">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#when-the-sync-app-is-late" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        When the sync app is late
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#sent-at-once" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Sent at once
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#when-something-goes-wrong-in-the-folder" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        When something goes wrong in the folder
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-it-protects-and-what-it-cannot-hide" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What it protects, and what it cannot hide
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-travels-and-how" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What travels, and how
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#setting-it-up" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Setting it up
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Setting it up">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#a-new-device-through-your-nextclouds-sign-in" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        A new device, through your Nextcloud's sign-in
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-new-phone-in-place-of-an-old-one" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        A new phone in place of an old one
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#removing-a-devices-files" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Removing a device's files
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#your-devices" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Your devices
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#devices-on-different-versions" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Devices on different versions of Sioul
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-travels-from-this-device" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What travels from this device
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#notes-and-papers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Notes and papers
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#where-sioul-keeps-its-lists" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Where Sioul keeps its lists
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#putting-back-an-older-version" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Putting back an older version
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#on-a-phone" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        On Android
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#some-things-one-device-at-a-time" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Some things, one device at a time
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#not-there-yet" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Not there yet
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#for-technical-readers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        For technical readers
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+<h1 id="sharing-between-your-devices">Sharing between your devices<a class="headerlink" href="#sharing-between-your-devices" title="Permanent link">&para;</a></h1>
+<h2 id="in-short">In short<a class="headerlink" href="#in-short" title="Permanent link">&para;</a></h2>
+<p>Each of your devices keeps all of its data in its own files, and works without the others. What must travel between them goes through a folder that a sync app you already use carries (Nextcloud, Dropbox, Syncthing, Google Drive, OneDrive, or another), sealed on your device first: the folder and its server can read nothing, and change nothing without it showing. There is no server of ours, and nothing reaches the developer. Nothing that happens to that folder can take data away from your devices, and what a device cannot know, it says.</p>
+<h2 id="how-it-works">How it works<a class="headerlink" href="#how-it-works" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Your devices hold your data; the folder only passes messages between them.</strong> Each device keeps its own complete copy. The shared folder holds sealed changes, sent from one device to the others. A device that loses the folder, or finds it damaged, keeps everything it had.</li>
+<li><strong>One file per device, written by that device alone.</strong> Each device writes its changes at the end of its own file in the folder, one sealed line per change, and never touches the files of the others. A sync app makes "conflicted copies" when two devices change the same file. Here that never happens, so it never has to choose for you.</li>
+<li><strong>Changes, not copies.</strong> Each minute, Sioul compares your files with what they held at its last look, and sends only what changed, one entry at a time: a setting, a line of time, a dose, a sender, a note. Each device reads the new lines of the others and applies them. In the notes folder, Sioul looks again only at the folders that changed; a note another program rewrites in place, without saving it beside and renaming it, is seen within ten minutes.</li>
+<li><strong>The later change wins, entry by entry.</strong> A setting changed on two devices keeps the later change. Time noted on each device stays on both. A note changed on two devices keeps both versions, one of them under a name that says so. Once all your devices run this version or a later one (<a href="#devices-on-different-versions">below</a>), a money line, a time session or a pinned site changed on two devices stays one, and two lines alike made on one device stay two: each has an id of its own, given when it is made, or written into it once, when your devices take the newer form. A list you change on a page (words, days off, working hours, who may reach you, mail filters, meals and naps) changes by what you did there, over the list as it is at that moment: a word or a day off added on another device while the page was open stays.</li>
+<li><strong>What the sync app has to do: very little.</strong> It must carry new files, and files that grow, sooner or later and in any order. It does not need to delete, rename or lock anything. That is why any sync app works. A slow one, such as one on Android that looks every half hour, makes changes come late, never wrong.</li>
+<li><strong>What a device cannot know, it says.</strong> Each device says in the folder how it is: when it started, when it closed properly, whether it is in use, and when it last shared. Each knows how far it has read the others. A device that closed properly sent everything it marked; one in use is known while its news keeps coming. If something may have happened on a device whose news has not come (a dose marked on the phone while in use, which its sync app has not carried yet), Sioul says it does not know rather than guessing, and names that device. The dose is reminded with "check first", never as "not taken" (<a href="health.html#on-several-computers">Health</a>).</li>
+</ul>
+<h3 id="when-the-sync-app-is-late">When the sync app is late<a class="headerlink" href="#when-the-sync-app-is-late" title="Permanent link">&para;</a></h3>
+<p>Sync apps carry files at their own pace, and Sioul cannot hurry most of them. A computer's Nextcloud client sends a change within seconds; an app on Android may wait for its next scan, half an hour or more, and can leave some files behind for longer: on 6 October 2026, Murena's eDrive left a computer's changes on the server for hours while it scanned every few minutes. Until a change arrives, the other device does not know it: a do-not-disturb switch, a dose marked taken, whether the computer is still open. A device that cannot know says so (doses: "check before taking it"); it never guesses.</p>
+<p>WebDAV is the one protocol for which Sioul takes matters into its own hands. When the shared folder sits on a Nextcloud server Sioul already has an account for (Murena's included), it also reads the other devices' files from the server itself, as a backup, and keeps whichever copy is newer: a phone or a tablet then follows within about a minute, whatever its sync app does. With Nextcloud, a sync app is even optional: Sioul can keep the folder in step itself, sending as well as fetching, so that a phone or a tablet needs no other app (<a href="#setting-it-up">setting it up</a>). With any other sync app (Syncthing, Dropbox, Google Drive…), changes arrive when that app brings them. That is why Nextcloud is the first choice: <a href="compatibility.html#where-to-get-a-nextcloud">where to get one</a>.</p>
+<h3 id="sent-at-once">Sent at once<a class="headerlink" href="#sent-at-once" title="Permanent link">&para;</a></h3>
+<p>A few seconds after you save anything that travels (a dose answered, a setting, a medicine, a project, a budget), Sioul exchanges, without waiting for the minute. And where the folder is on your Nextcloud, Sioul then sends this device's own files there itself, beside your sync app: your other devices have them within seconds, even when this device's sync app is late, and a server that lost them can be given them again (<strong>Send everything again</strong>, <a href="#setting-it-up">below</a>).</p>
+<ul>
+<li><strong>Only this device's files</strong>, never another's; each goes over what the server holds as Sioul last saw it, so it never undoes a newer copy; this device's records are never sent shorter than they were.</li>
+<li><strong>Your sync app goes on as before.</strong> When it sends the same file again, nothing changes: Sioul finds it there as it is here and sends nothing twice. Sioul gives each file its date and checksum, so that Nextcloud's client recognises the same file without downloading it.</li>
+<li><strong>Small files, on a slow connection too.</strong> Each change sends a small file (tens of kilobytes at most), so a phone's hotspot or mobile data carries it: a computer writing each minute sends about half a megabyte an hour. A large file, now and then, is given the time its size asks; one that does not go through is said in the panel (which file, how long it tried), and tried again later, never sooner: a minute, then two, five, a quarter of an hour, half an hour, up to an hour. On a metered connection, or one measured slow, large files go at most every ten minutes.</li>
+<li><strong>A text to send goes first.</strong> A text written on a computer travels in a small file of its own, sent first and alone, so that it reaches your phone within its quarter of an hour even while a large file is still on its way.</li>
+<li><strong>One moment is left</strong>: a sync app looking at the server in the second between a change here and Sioul's sending. Nextcloud's client then keeps your newer file beside, as a "conflicted copy" on that computer (never read; delete it when you like), and Sioul starts its file again with all it holds. Nothing is lost, and the other devices never take a dose as known wrongly: at most they say for a minute that they do not know.</li>
+</ul>
+<h3 id="when-something-goes-wrong-in-the-folder">When something goes wrong in the folder<a class="headerlink" href="#when-something-goes-wrong-in-the-folder" title="Permanent link">&para;</a></h3>
+<p>Nothing that happens in the folder can take your data away from you. Sioul treats every surprise as something it does not know:</p>
+<ul>
+<li><strong>A file cut, missing, damaged or out of order</strong> (a sync app that put back an older copy, a disk's damage): what it holds is counted as not known, and said. It is never read as "taken out".</li>
+<li><strong>A settings file found empty or half written</strong> on this device (a crash, a full disk) is never read as "everything deleted". It waits ten minutes, and nothing of it is taken out elsewhere meanwhile.</li>
+<li><strong>One of Sioul's own lists gone or empty</strong> on a device that read it before (projects, client profiles, budgets, the bank's lines, movements, contracts, the papers' or the letters' list): never read as "everything taken out". It is written again from what your devices hold, nothing of it is taken out elsewhere, and the panel says so.</li>
+<li><strong>A folder suddenly empty, gone or unreadable</strong> (a memory card not mounted, an access withdrawn): nothing of it is taken out on your other devices until you say so.</li>
+<li><strong>Many files deleted at once</strong> from a folder still there: your other devices keep them two weeks, then they leave by themselves, unless you put them back (<a href="#notes-and-papers">Notes and papers</a>).</li>
+<li><strong>An older copy put back by hand</strong> (a backup restored with its old dates) does not undo your other devices' changes.</li>
+<li><strong>A device restored from a backup</strong>, or one that lost its memory, carries on from where the folder is and catches up: what it marked after the backup comes back.</li>
+<li><strong>Before another device's change replaces or removes a file here</strong>, the file as it was is kept on this device, to put back if needed (<a href="#putting-back-an-older-version">below</a>).</li>
+<li><strong>The sharing folder gone, or its seal</strong> (a disk not mounted, a sync app that moved or rebuilt its folder): nothing is written until it is back, and the panel says so. Sioul never makes the folder again, empty, beside the real one.</li>
+<li><strong>The folder sealed with another passphrase</strong> than this device's (two devices that each set up the folder before the other's seal arrived): this device writes nothing there, and says so; start sharing again on it with the passphrase your other devices use, and they meet.</li>
+<li><strong>Two devices under one name</strong> (a disk or a phone's data copied to another): each finds the other's lines in its own file, and the panel says so; stop sharing on one of them and start again there, which gives it a name of its own.</li>
+<li><strong>A list kept by another program in another encoding</strong> (not text Sioul can read): left as it is, said, and nothing of it is taken out elsewhere.</li>
+<li><strong>A draft sent on one device while another changed it</strong>, neither knowing yet: it stays sent everywhere, whichever came later; the change made meanwhile is kept among that device's earlier versions.</li>
+</ul>
+<h2 id="what-it-protects-and-what-it-cannot-hide">What it protects, and what it cannot hide<a class="headerlink" href="#what-it-protects-and-what-it-cannot-hide" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Sealed on your device.</strong> Every change is encrypted before it is written into the folder, with XChaCha20-Poly1305, a cipher that also detects any change made to what it sealed. Notes and papers are compressed, then sealed in pieces of 1 MiB.</li>
+<li><strong>One passphrase.</strong> The key is made from a passphrase you choose, through Argon2id, which is deliberately slow and costly to try (64 MiB of memory and three passes for each guess). You type it once on each device, which keeps the key made from it in its keyring (on Android, behind its KeyStore); the passphrase itself is kept nowhere and sent nowhere. A wrong one is said at once. It needs at least 12 characters: a few words you will not forget.</li>
+<li><strong>What the folder and its server can see</strong>: which device wrote (an identifier drawn at random, not your name nor the device's), when, and how much. For notes and papers, how big each sealed file is: a well-known document, such as a public form, might be recognised by its size. They can also tell when a change reuses a content already sealed there (a file put back as it was).</li>
+<li><strong>What they never see</strong>: what the changes are. Not the names of things (addresses, file names, settings), not their content.</li>
+<li><strong>Tampering shows.</strong> Each line is bound to the device that wrote it, its place in that device's file, and its time. A line changed, moved into another device's file, or put in another order does not open. Each piece of a sealed file is bound to its file and its place, so pieces cannot be swapped, cut or added. Whatever does not open is set aside as damaged and said. It never erases anything.</li>
+<li><strong>Someone who gets the folder but not the passphrase</strong> (a hacked cloud account, a curious provider) can read nothing and forge nothing. They can delete or damage files: Sioul notices, says so, and your devices lose nothing (<a href="#when-something-goes-wrong-in-the-folder">above</a>).</li>
+<li><strong>Someone who has the passphrase</strong>, or an unlocked device of yours, can read and send changes like any of your devices. Even then, a change from the folder is written only where it belongs: never through a link, never outside the folder of what it changes (your notes folder for a note), never into Sioul's own state, never in plain into the sharing folder.</li>
+<li><strong>Passwords never travel.</strong> Accounts arrive on another device without their passwords: each device asks once, and keeps them in its own keyring, or takes them from Bitwarden.</li>
+<li><strong>Not hidden yet</strong>: the sizes and times above, and a small note each device leaves in the folder, unsealed: when it last exchanged, and how far it has read the others.</li>
+</ul>
+<div class="admonition warning">
+<p class="admonition-title">A lost passphrase cannot be found again</p>
+<p>Nobody can recover it for you: it is never sent anywhere. If it is lost, stop sharing on every device and start again with a new folder. Nothing on your devices is lost.</p>
+</div>
+<h2 id="what-travels-and-how">What travels, and how<a class="headerlink" href="#what-travels-and-how" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>What</th>
+<th>How it reaches your other devices</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Mail, contacts, events and tasks, with what Sioul writes in your tasks (steps, waits, links, kinds)</td>
+<td>by their own servers, as with any program</td>
+</tr>
+<tr>
+<td>Your notes folder: notes, their pictures and memos</td>
+<td>by the folder's own sync; or, when no sync carries it (often on Android), through the sharing, sealed, once you switch <strong>Notes</strong> on</td>
+</tr>
+<tr>
+<td>Your papers' files and your letters' scans, each in its folder</td>
+<td>by that folder's own sync; or, when no sync carries it, through the sharing, sealed, once you switch <strong>Papers</strong> on</td>
+</tr>
+<tr>
+<td>Sioul's own lists: projects, client profiles, budgets, the bank's lines, movements, contracts, the lists of your papers and letters</td>
+<td>through the sharing, sealed (<strong>Projects and money</strong>); until you move them out of your notes folder, they are in it: its own sync carries them, or the sharing does, the papers' list with <strong>Papers</strong> and the letters' list and texts with <strong>Notes</strong> (<a href="#where-sioul-keeps-its-lists">Where Sioul keeps its lists</a>)</td>
+</tr>
+<tr>
+<td>What Sioul keeps on this device alone: your settings and accounts (without passwords), who may reach you, the ties between things, time spent, drafts, invoices, medicines and doses, lists kept on this device only, where the Porch was closed</td>
+<td>through the sharing, sealed</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Never shared</strong>: what each device chooses to share, where things are on each device (each keeps its own folders), how text reads on this screen, how pages are laid out, this device's browser notices, caches, and your own OpenPGP keys (copy them by hand). Passwords stay in each device's keyring.</p>
+<h2 id="setting-it-up">Setting it up<a class="headerlink" href="#setting-it-up" title="Permanent link">&para;</a></h2>
+<p>No cloud yet? Nextcloud is the one Sioul is tested with: <a href="compatibility.html#where-to-get-a-nextcloud">where to get a Nextcloud</a>.</p>
+<p>On the first device:</p>
+<ol>
+<li>Open <strong>Settings ▸ Sharing</strong>, and find <strong>Between your devices</strong>.</li>
+<li><strong>Folder</strong>: choose a folder inside the one your sync carries, such as a new folder <code>Sioul</code> in your Nextcloud folder.</li>
+<li><strong>Passphrase</strong>, then <strong>Once more</strong>: a few words you will not forget, at least 12 characters.</li>
+<li><strong>Share</strong>.</li>
+</ol>
+<p>On the other device, choose the same folder (as your sync shows it there). Sioul sees that another device shares through it, and asks for the passphrase chosen there. Then <strong>Share</strong>.</p>
+<p>With a Nextcloud account in Sioul (Murena's included), a device needs no sync app at all: choose <strong>Sioul keeps it in step with your Nextcloud itself</strong>, the account, and the folder's place among your files there (<code>Documents/Sioul</code>), then the passphrase: typed twice when the folder is new there, once when another device shares through it already. Sioul keeps its own copy of the folder on that device and sends and fetches the files itself; devices that use a sync app on the same folder share with it as before (<a href="#when-the-sync-app-is-late">why</a>).</p>
+<h3 id="a-new-device-through-your-nextclouds-sign-in">A new device, through your Nextcloud's sign-in<a class="headerlink" href="#a-new-device-through-your-nextclouds-sign-in" title="Permanent link">&para;</a></h3>
+<p>A phone, a tablet or a computer with nothing set up yet joins your other devices through your Nextcloud alone, Murena's included: no sync app, no account to add first, no password typed into Sioul.</p>
+<ol>
+<li>Open Sioul on the new device. On its first start, the Porch offers <strong>Join your other devices</strong>: <strong>Sign in to Murena</strong>, <strong>Sign in to another Nextcloud</strong> (its address, such as <code>cloud.example.org</code>) or <strong>I use a sync app's folder</strong>. <strong>Settings ▸ Sharing</strong> offers the same, above the two ways.</li>
+<li>Your Nextcloud's own sign-in page opens in your browser. Sign in there as you do on its site, its second step included, and grant access to "Sioul (Android)" (or the system it runs on). Come back to Sioul: it waits for that, twenty minutes at most; <strong>Cancel</strong> stops it.</li>
+<li>Sioul looks for your sharing folder there: <code>Documents/Sioul</code>, <code>Sioul</code>, then the folders in <code>Documents</code>. It says where it found it; elsewhere, choose <strong>Another place</strong> and type its place. Found nowhere, every place looked at, you may start sharing there, as on a first device. When Sioul could not look through all of them (a slow server, an error), it says so, with <strong>Look again</strong>, and never offers a new sharing then.</li>
+<li>Type the passphrase you chose on your other devices, once (twice for a new sharing), and choose <strong>Join</strong>.</li>
+<li>A first exchange runs at once. Sioul then says who this device shares with now, and what came: your settings, your accounts, your hours. Your contacts and calendars on that Nextcloud use the sign-in, through your account for it come with your settings, or one made from the sign-in when there is none; decided once all your other devices' settings came, a little later on a slow first exchange, so that no second account is made beside yours. <strong>Still to sign in on this device</strong> lists the accounts whose passwords never travel: mail, mostly; give each its password in <strong>Accounts</strong>.</li>
+</ol>
+<p>From then on, Sioul keeps its own copy of the folder in step with your Nextcloud itself, as with <strong>Sioul keeps it in step with your Nextcloud itself</strong>.</p>
+<p>What the sign-in leaves: an app password of its own, made by your Nextcloud for Sioul, kept in this device's keyring, never in a file; your Nextcloud lists it among its devices and sessions (<strong>Settings ▸ Security</strong> there), where you can revoke it. Your own password never reaches Sioul. Sioul sends that app password to that server only, over HTTPS, and refuses a sign-in whose answer names another server. <strong>Cancel</strong> after the sign-in gives it back to the server; so does <strong>Stop sharing</strong>, unless your contacts and calendars use it.</p>
+<p>On a computer that shares, <strong>Add a device</strong> (in the same panel) says what the new device needs: the server to sign in to and the folder's place there, or, for another sync app's folder, that same folder on the new device; then the passphrase, the one you chose, which Sioul never shows.</p>
+<h3 id="a-new-phone-in-place-of-an-old-one">A new phone in place of an old one<a class="headerlink" href="#a-new-phone-in-place-of-an-old-one" title="Permanent link">&para;</a></h3>
+<p>A phone that shares beside another phone silent for a day or more, as this phone sees it, asks once: "Does this phone replace Moss, silent since Sat 10 Oct 21:40?" On a phone that just joined, that is a day after it joined; meanwhile the computer offers <strong>Forget it now</strong> (below). Said of a phone still in use, Yes would leave your doses without that phone's word: both could then remind you of the same dose. <strong>Yes, it replaces it</strong>: its sealed entry says so, and every device then counts the old phone as forgotten: it no longer holds your doses' reminders back, and a computer reminds a dose plainly again once the new phone has said it read its opening. Should the old phone ever share again, it counts again by itself. Nothing it said is lost: its last records, its texts and their pictures stay; its older records, which its last ones restate, and its versions since replaced leave the sharing folder, taken out by your other devices. <strong>No, it is a second phone</strong>: nothing changes.</p>
+<p>On a computer, a phone silent for a day or more can be forgotten at once: <strong>Forget it now</strong>, under its card's <strong>Details</strong> in <strong>Settings ▸ Devices</strong> (<a href="#your-devices">Your devices</a>), says what it changes first. Without it, a phone that will never share again (lost, broken) holds the doses' reminders back for a week: each comes with "check first", a few minutes late. It also keeps your devices' older records in the sharing folder for a month: each device whose records it reads keeps them until it has read them, or until it has been silent a month (half a year for one on Sioul 0.0.6 or older). Back later, it reads from the oldest records kept and finds everything there. Forgotten on a device, it no longer holds that device's records back, and that device takes the old phone's own older records out of the folder; said replaced by a new phone, on every device at once.</p>
+<h3 id="removing-a-devices-files">Removing a device's files<a class="headerlink" href="#removing-a-devices-files" title="Permanent link">&para;</a></h3>
+<p>A device that left, that you forgot, or that a new phone replaces keeps its last records in the sharing folder: its last word on each thing, its texts with them. Under <strong>Devices that no longer count</strong>, each one still holding files there has <strong>Remove its files…</strong>; a device that still counts has <strong>Forget it and remove its files…</strong> under its card's <strong>Details</strong> in <strong>Settings ▸ Devices</strong>. Before you press, Sioul says in plain words what goes, with how much room it frees (its records, the small files it kept there, the sealed copies of the notes and papers it was the last to change that no other device names), and what stays: what each of your devices already read of it stays on that device, and the pictures and videos of texts that another phone's log names stay in the folder. A device joining later gets none of its records, unless another device's records carry them, as the texts a new phone restored. Its few small files that your other devices may still need (what it last said of itself, how far it read) stay too, a few hundred bytes. Notes deleted many at once and still held keep their sealed copies, so <strong>Put them back</strong> still works. If it still counts, it is forgotten first, for your doses too; if it was heard from within the last day, Sioul first says it may be in use now, and your doses keep their doubt for it until it says anything newer. If it is still in use after all, it shares again by itself.</p>
+<p>The first time, a copy of what this device had is kept aside, in case. Then the other device's settings come, and what this one alone had goes out: two devices set up apart end with the first one's settings and both of their lists.</p>
+<p>From then on, changes are exchanged a few seconds after anything that travels is saved here, each minute, and when you choose <strong>Refresh everything</strong> or <strong>Exchange now</strong>. The panel says through which folder you share, with how many other devices, and when they were last heard from. Your devices themselves are listed in <strong>Settings ▸ Devices</strong>, which one line of the panel leads to (<a href="#your-devices">Your devices</a>). Under <strong>Devices that no longer count</strong>, those that left, that you forgot or that a new phone replaces, while their files are still in the folder, each with <strong>Remove its files…</strong> (<a href="#removing-a-devices-files">below</a>). Under them, this device's own: "This device: Sioul 0.0.3 (eff8661abcde).", as <code>sioul --version</code> says it. <strong>Stop sharing</strong> asks first, saying what stops and what stays, then ends it on this device: each device keeps its own files, and the others go on sharing among themselves.</p>
+<p>On a Nextcloud (Murena's included), the panel also says whether Sioul reads the folder on the server itself, beside your sync app, and when it last did: <strong>Also fetch them from the server</strong>, on once the folder is found there under the same seal (<a href="#when-the-sync-app-is-late">why</a>). If Sioul does not find it, give its place there (such as <code>Documents/Sioul</code>) and choose <strong>Look there</strong>. Below it, <strong>Also send this device's changes to cloud.example.org directly</strong>, on with it: Sioul sends this device's own files there itself, right after each change (<a href="#sent-at-once">why</a>), and says when it last did.</p>
+<p><strong>Send everything again</strong>, while you share: each of this device's files the server lacks, or holds otherwise, is sent again, whatever was sent before; then the other devices' news is fetched. For a sync app that was late, or a server that lost files. It says what it did, such as "Sent 14 files to cloud.example.org at 10:42.", or why nothing went.</p>
+<p>Your notes folder travels by its own sync, not by Sioul, unless you switch it on below. If it does not seem to be inside a synced folder, the panel says so: your other device would not see your notes (nor your projects, while Sioul's lists are still in that folder). Moved into one (and chosen again in the Notes page's ⚙), they travel too; or switch <strong>Notes</strong>, <strong>Projects and money</strong> and <strong>Papers</strong> on, and Sioul carries them, sealed. Below it, a line says where Sioul keeps its own lists on this device, and <strong>Where Sioul keeps its lists</strong> opens the window of their move (<a href="#where-sioul-keeps-its-lists">below</a>).</p>
+<h2 id="your-devices">Your devices<a class="headerlink" href="#your-devices" title="Permanent link">&para;</a></h2>
+<p><strong>Settings ▸ Devices</strong> lists every device you share with, this one first, each on a short card; in a wide window the cards line up as a table of four columns. Each card shows four things:</p>
+<ul>
+<li><strong>Its name</strong>: the one you give it, such as "Work laptop", shown on each device your settings travel to. Without one, it has the name its system gives it: a computer's name, "The phone" with its model. This device's card says <strong>This device</strong>.</li>
+<li><strong>What it is</strong>: a phone, a tablet or a computer.</li>
+<li><strong>Now</strong>: "In use now.", "Closed since 14:02.", or "Silent since Tue 3 Nov 09:15: it may have stopped without closing." It also says a device you said is off, one silent for a week, one on an older Sioul, and one whose clock runs ahead. Unless it is in use, when Sioul was last opened there, under it.</li>
+<li><strong>For</strong>: three switches, <strong>Work</strong>, <strong>Your admin</strong> and <strong>Leisure</strong>, any of them together. With nothing ticked, the card says "Everything comes here". You can say it of any device from any device: it travels with your settings, so it reaches each device that shares the part <strong>Settings and accounts</strong>; on a device that does not, what is said there stays there, and the tab says so. Each device then brings forward only what it is for, at the hours for it, and under the devices a grid says what comes on each at each time; a cell of it can be changed (<a href="hours.html#what-each-device-is-for">What each device is for</a>).</li>
+</ul>
+<p>On the phone itself, while Android has not given Sioul an access, one more line says how many, such as "Two accesses are missing.", with <strong>What Android must allow</strong>, which opens them.</p>
+<p><strong>Details</strong>, under the four, holds the rest. It stays open or closed as you left it, on this device alone:</p>
+<ul>
+<li><strong>Rename…</strong>: a name of your own for the device. Emptying the field puts its system's name back; under a name you gave, the card says what its system calls it. On this device's own card, <strong>What this device is</strong> changes what it is, as in <a href="settings.html#display">Settings</a>.</li>
+<li><strong>Last opened</strong>, while it is in use (otherwise it is in sight), and <strong>Last shared</strong>: when Sioul was last opened there, and when it last read the other devices and wrote its own changes.</li>
+<li><strong>Sioul</strong>: the version it runs, such as "0.0.3 (eff8661abcde)", with a sentence when it is older than this device's, so that you can update it when you like.</li>
+<li><strong>Shares</strong>: the parts it shares (<a href="#what-travels-from-this-device">What travels from this device</a>). On this device's card, <strong>Change what travels from this device…</strong> leads to them. Another device's parts cannot be switched from here: a part is switched on or off on the device itself, where its data lands. A device on an older Sioul does not say what it shares.</li>
+<li><strong>This phone's number</strong>, on a phone's card: the one Android gives it with the permissions Sioul already holds for your texts, else none until you give one; <strong>Give its number…</strong> or <strong>Change the number…</strong>, from any device, typed as you write it. It travels with your settings; emptying it brings Android's back. The lists of calls say it when more than one phone shares its calls (<a href="calls.html#several-phones">Several phones</a>).</li>
+<li>In a narrow window, what comes forward on it at each time, a line per time.</li>
+<li>On a phone's card, its own sections, each opening when you press its name: <strong>Calls</strong>, and on the phone itself what Android must allow and what sets it up (<a href="settings.html#this-phone">A phone's card</a>).</li>
+<li>Last, on the card of a device other than this one: <strong>Count it again</strong> for one you said is off; <strong>Forget this device</strong> for one silent for a week; on a computer, <strong>Forget it now</strong> for a phone silent for a day (<a href="#a-new-phone-in-place-of-an-old-one">a new phone</a>); and <strong>Forget it and remove its files…</strong> (<a href="#removing-a-devices-files">Removing a device's files</a>).</li>
+</ul>
+<p>A door to a phone's section from elsewhere (who rings when, from <strong>What reaches you</strong>; each app by time) opens that card's Details at the section, unfolded.</p>
+<p>While this device does not share, the tab lists it alone. Its name and what it is for can still be said.</p>
+<figure>
+  <a href="../assets/screens/settings-devices.png" title="Open the picture at full size"><img alt="Settings ▸ Devices: &quot;Your devices&quot; and its sentence; &quot;This device does not share with your other devices, so it is the only one listed. Settings ▸ Sharing sets it up.&quot;, with a button to Sharing; then this device's card: its name, Study laptop, with This device and the name its system gives it; A computer; &quot;In use now.&quot;; when it was last opened; &quot;This device does not share.&quot;; the version of its Sioul; Work, Your admin and Leisure, none ticked, &quot;Everything comes here&quot;; Rename… and What this device is. Under it, &quot;What comes forward, and when&quot;: for this device, a choice for work, admin, leisure, meals and sleep, then &quot;Now, work until 17:00: work comes here.&quot;" loading="lazy" src="../assets/screens/settings-devices.png" /></a>
+<br />
+<figcaption>Each device: its name, what it is, its Sioul, what it is for.</figcaption>
+</figure>
+<p>On a computer, <code>sioul devices</code> prints the same table in a terminal, with what comes forward on each device at each time, and <code>sioul devices --json</code> gives it as data; <code>sioul devices for</code> and <code>sioul devices at</code> say what a device is for (<a href="hours.html#what-each-device-is-for">What each device is for</a>). While Sioul's window is closed, it says the other devices as the window last saw them, and when that was.</p>
+<h2 id="devices-on-different-versions">Devices on different versions of Sioul<a class="headerlink" href="#devices-on-different-versions" title="Permanent link">&para;</a></h2>
+<p>Your devices may run different versions of Sioul for a while, such as a phone updated after the computer. They go on sharing; what they send each other changes form only once all of them can read the new one.</p>
+<ul>
+<li><strong>A device on an older Sioul holds the newer form back.</strong> This version of Sioul shares money lines, time sessions, pinned sites, routines, kinds of task, days off and lists of words in a newer form: one line or one session changed on two devices stays one, and two sites pinned, or two words added, on two devices at the same moment both stay. Until every device of the sharing runs this version or a later one, all of them keep sharing in the form the older one reads, and the panel says so: "One of your devices runs an older Sioul…", the device's own line in <strong>Settings ▸ Devices</strong> saying which. Meanwhile, a time session, your pinned sites or a list of words changed on two devices at the same moment keep only the later change, as before. Once that device is updated, your devices take the newer form by themselves, once: each writes into its own files an id for each money line, preset, split and time session that has none (the file as it was is kept among the earlier versions), and sends only what the older form had lost, such as a second line alike. A device retired without <strong>Stop sharing</strong> holds the newer form back until you choose <strong>Forget this device</strong> for it (offered once it has been silent for a week, or at once for a device known only by what it shared before), or for 180 days.</li>
+<li><strong>A device that needs a newer Sioul.</strong> If your other devices share a part in a form newer than this device's Sioul reads, this device says so once in the status line ("This device needs a newer Sioul to share “Time”…") and, as long as it lasts, in <strong>Settings ▸ Sharing</strong>. It still reads what it can. What you change here in that part stays on this device, and what changes on the others waits here. Once you update Sioul on this device, both are applied, the later change winning: a change made here gives way to a later one made on the other device. If the device that shares the newer form stops sharing, you forget it, or it stays silent for 180 days, the part travels again between your other devices, and what waited here from that device is set aside. Should that part be Health, this device says meanwhile that it does not share its doses, after a restart too: your other devices then say they do not know a dose it may have answered, never that it was not taken.</li>
+<li><strong>Invoices want every device updated together.</strong> Before you issue an invoice with a newer version, update every device that shares invoices: an older Sioul does not read newer invoices as they are. A file of your invoices that a newer Sioul wrote (an invoice, its payments, the journal of numbers) is read here where it can be, never written over, and <code>sioul invoices list</code> names it, so that you know to update Sioul on this device.</li>
+</ul>
+<h2 id="what-travels-from-this-device">What travels from this device<a class="headerlink" href="#what-travels-from-this-device" title="Permanent link">&para;</a></h2>
+<p>Under <strong>What travels from this device</strong>, each part has its switch, says what it carries, and when it last sent and received a change:</p>
+<table>
+<thead>
+<tr>
+<th>Part</th>
+<th>What it carries</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Settings and accounts</td>
+<td>your settings and accounts (never their passwords), with what each agenda is; the ties between things; <a href="contacts.html#household">your people</a>, once every other device's Sioul knows them; where the Porch was closed, what you dismissed, read or did of its notices, mail you said is no payment, do-not-disturb's switch; your word on mail's topics; a <a href="accounts.html#security-key">security key's</a> public part, never a private key nor its PIN</td>
+</tr>
+<tr>
+<td>Senders</td>
+<td>who may reach you (the lists: known, blocked, safe, neutral, restricted, with addresses, numbers and cards), who may reach you during do-not-disturb, what the shield read, others' public keys</td>
+</tr>
+<tr>
+<td>Calls</td>
+<td>the calls your phones screened, declined or let ring, a month of them, and those you dismissed: so that a computer's Porch lists what your phone declined (<a href="calls.html#on-your-computers">Calls</a>)</td>
+</tr>
+<tr>
+<td>Messages from your phone</td>
+<td>the messages your phone's notifications brought, for the apps you chose there (its texts first), a week of them, and those you dismissed or marked read: so that a computer's Porch shows them; off until you turn it on, on the phone and on each computer that should show them (<a href="notifications.html#messages-on-your-computers">What reaches you</a>)</td>
+</tr>
+<tr>
+<td>Texts</td>
+<td>your phone's texts, the whole history with its multimedia messages' media, read on the phone and kept as an archive that only grows; the texts written on a computer for the phone to send, and what became of each; sealed, and sealed again on each device; off until you turn it on, on the phone and on each computer that should read or write them (<a href="texts.html">Texts</a>)</td>
+</tr>
+<tr>
+<td>Spam filter</td>
+<td>what you said is spam or not on each device, and what each device's filter moved and flagged, so that every device learns from the same truth; the newest of the tables its training makes only while one of your devices does not learn (an older Sioul, a new device, one whose training is off), never over the table of a device that learns; the table of mail's topics that the same training makes; never the mail it learned from, nor its words (<a href="settings.html#your-own-spam-filter">Settings</a>)</td>
+</tr>
+<tr>
+<td>Health</td>
+<td>medicines, prescriptions and the doses taken, and what each device did to remind them; your usual meals, naps and night, and the days you changed them</td>
+</tr>
+<tr>
+<td>Time</td>
+<td>time noted, the session running, the day's choices, where you stopped, working late or done for the day, how each day went, the time you keep around meetings with others and Sioul's own lines of them (such as who takes a child's event)</td>
+</tr>
+<tr>
+<td>Drafts and invoices</td>
+<td>mail being written, invoices made and their files, their payments, the day each was sent and the declarations you said made (each device writes its own, all read together), their drafts and the journal of their numbers</td>
+</tr>
+<tr>
+<td>Projects and money</td>
+<td>Sioul's own lists: projects and their mail routes, budgets, bank accounts and movements, contracts, your clients' profiles, and, once they have left your notes folder, the lists of your papers and letters with the letters' texts</td>
+</tr>
+<tr>
+<td>Lists kept here</td>
+<td>calendars and contacts kept on this device only</td>
+</tr>
+<tr>
+<td>Notes</td>
+<td>your notes folder: notes, their pictures, PDFs and memos, and scanned letters while Sioul's lists are still in it</td>
+</tr>
+<tr>
+<td>Papers</td>
+<td>your papers' files, with the papers' list while Sioul's lists are still in your notes folder; once they have left it, the papers' files and the letters' scans</td>
+</tr>
+</tbody>
+</table>
+<p>Each device chooses for itself: switching a part off on the phone changes nothing on the desktop. A part switched off sends nothing and takes nothing out on your other devices; switched on again, it joins them as a new device would: what they hold comes first, and what only this one holds goes out. A device that never chose shares what Sioul shared before parts had switches: everything but notes and papers, and projects and money if you had ticked them, or once its lists have moved; never the messages from your phone nor the texts, which wait for your choice on each device. Before <strong>Notes</strong> or <strong>Papers</strong> is switched on, the panel says how many files would travel, and how big they are in all.</p>
+<h2 id="notes-and-papers">Notes and papers<a class="headerlink" href="#notes-and-papers" title="Permanent link">&para;</a></h2>
+<p>Switched on, notes and papers travel through the same sealed folder, one file at a time:</p>
+<ul>
+<li><strong>Only what changed</strong>: each file is compressed, sealed apart and sent once; a note changed sends that note alone, not the folder. Files over 64 MB stay on their device, and the panel says which. On a phone or a tablet whose sync app never deletes what was deleted elsewhere (Murena's eDrive), every sealed file it brought stays in the sharing folder there: count on room for your notes and papers twice over. On the server, Sioul takes out what it no longer needs itself, eDrive or not. A device where Sioul keeps the folder in step itself lets go of the sealed copies the server no longer has, apart from those it still needs. On such a device, its background brings the others' new notes and papers, so that they are there when you open Sioul, offline too; on mobile data or a slow connection, one large file at most every ten minutes. A recording or a scan of a megabyte or more travels once it has not changed for ten minutes, or an hour after it began to change: saved again within minutes, only its last save goes.</li>
+<li><strong>Left out</strong>: what your sync app or your editor makes beside your files (hidden files, <code>~</code> and <code>.tmp</code> files, conflicted copies, Office's locks), names that are not text, and what the other parts carry.</li>
+<li><strong>Changed on two devices at once</strong>: both versions are kept. The later one keeps the name; the other is kept beside it as "lease (conflict 2026-10-05 16.05).md", on every device, and the panel says so for a day. Keep the one you want, or merge them by hand. The notes page does the same when you save a note that changed on another device while it was open.</li>
+<li><strong>An older copy put back by hand</strong> (a backup restored with its old dates) does not undo your other devices' changes: the newer version comes back, the older copy kept beside it, and the panel says so. To send an older version, use <strong>Put back</strong> below.</li>
+<li><strong>Taken out</strong>: a note deleted on one device goes on the others ten minutes later (it may be on its way back), kept there among the earlier versions in case, as a copy: its sealed copy in the sharing folder then leaves it as soon as each of your devices has read that it was deleted. On Android that copy takes room (your notes and Sioul's own storage are apart), so a large deletion is kept a part at a time, over a few exchanges.</li>
+<li><strong>Many deleted at once</strong>: if many files leave a folder at once (deleted in bulk, a folder moved within the notes), your other devices keep them two weeks. The Porch says it once, calmly: how many went, from which folders, when, and when they leave, with <strong>Put them back</strong> (each comes back where it was, dated as it was; a file written there since stays as it is) and <strong>Take them out now</strong> (those files alone). Nothing has to be pressed: two weeks after each went, they leave your other devices by themselves, unless they came back. <strong>Settings ▸ Sharing</strong> says it as long as it lasts, with the same buttons.</li>
+<li><strong>A folder suddenly empty, gone or unreadable</strong> (a disk not mounted, an access withdrawn), or replaced by a link (Sioul never follows links in the notes folder): that is not a deletion. Nothing of it is taken out on your other devices, however long it lasts, and nothing is written into it; the panel says so, with <strong>Take them out everywhere</strong> for when you did it on purpose. Switching Notes off and on fills the folder again from your other devices.</li>
+<li><strong>Names Android takes for one</strong>: two notes whose names differ only by case or by how an accent is written ("Lease.md" and "lease.md") are one file on Android: the second waits, and the panel says so; rename one.</li>
+<li><strong>Room</strong>: nothing is written without room for it and some left over; a note that does not fit waits, said, and comes when there is room.</li>
+<li><strong>How long replaced versions stay</strong>: a version replaced leaves the sharing folder, and its server, two weeks later (90 days while one of your devices runs Sioul 0.0.5 or older, which counts on it). A device away longer than two weeks catches up on the latest version of each file only: the versions made meanwhile are gone from the folder. What it held before is kept among its earlier versions there. A device you forgot, or that a new phone replaces, holds nothing back: its versions since replaced leave the folder two weeks later, taken out by a device of yours that shares Notes, Papers and Spam filter (and Texts, with a phone among your devices); its last records stay until you choose <strong>Remove its files</strong> (<a href="#removing-a-devices-files">below</a>). What Sioul takes out of the server goes to the server's trash; on some servers (Murena's, by its users' reports) it counts against your space until the trash is emptied: in the server's web page, Files ▸ Deleted files, select them all, Delete permanently.</li>
+<li><strong>Not with a synced notes folder</strong>: if a sync app already carries your notes folder on this device (Nextcloud, Dropbox, Syncthing), Sioul refuses to carry it too, and says why: two carriers would undo each other's changes. On Android, Sioul cannot read the sync app's settings: it asks you before Notes or Papers is switched on, and until you say, takes a notes folder in the same top folder as the sharing one (Documents…) as carried, with a button to say no sync app carries it. Your answer is for that notes folder: move the notes elsewhere and Sioul asks again. Move the notes to a folder no sync carries to let Sioul carry them, or leave them to that sync. Sioul does not recognise every sync app (Google Drive, Insync, rclone, MEGA…): leave Notes off where one carries your notes. Once Sioul's lists have moved, <strong>Papers</strong> is refused the same way while a sync app carries your papers' or your letters' folder (that app carries their files then), and a sync app carrying your notes folder speaks for your notes alone; Sioul's lists, which only Sioul's sharing carries, are never refused.</li>
+<li><strong>On Android</strong>, notes and papers wait while Sioul lacks Android's access to all your files (without it, Sioul would see only the files it made).</li>
+</ul>
+<h2 id="where-sioul-keeps-its-lists">Where Sioul keeps its lists<a class="headerlink" href="#where-sioul-keeps-its-lists" title="Permanent link">&para;</a></h2>
+<p>Your notes folder is yours. Sioul's own lists used to live at its root, with a <code>papers</code> folder and a <code>letters</code> folder beside your notes; they move out of it once, on each device, when you say so:</p>
+<table>
+<thead>
+<tr>
+<th>What</th>
+<th>Before the move</th>
+<th>After it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Sioul's own lists: projects (<code>sioul-projects.toml</code>), client profiles (<code>sioul-clients.toml</code>), budgets (<code>sioul-budgets.toml</code>), the bank's lines (<code>sioul-bank.toml</code>), movements (<code>sioul-movements.toml</code>), contracts (<code>sioul-contracts.toml</code>), the papers' list (<code>sioul-papers.toml</code>)</td>
+<td>the root of your notes folder</td>
+<td><code>records/</code> in Sioul's data folder (<code>~/.local/share/sioul/records/</code> on Linux), under the same names</td>
+</tr>
+<tr>
+<td>The letters' list and each letter's text</td>
+<td><code>letters/</code> in your notes folder</td>
+<td><code>records/letters/</code> in Sioul's data folder</td>
+</tr>
+<tr>
+<td>Your papers' files</td>
+<td><code>papers/</code> in your notes folder</td>
+<td>the papers' folder: <code>Documents/Papers</code> unless you choose another (<strong>Papers ▸ ⚙</strong>)</td>
+</tr>
+<tr>
+<td>Your letters' scans, filed by year, and the folder scans arrive in</td>
+<td><code>letters/</code> in your notes folder</td>
+<td>the letters' folder: <code>Documents/Letters</code> unless you choose another (<strong>Letters ▸ ⚙</strong>)</td>
+</tr>
+<tr>
+<td>Your notes</td>
+<td>your notes folder</td>
+<td>your notes folder, alone</td>
+</tr>
+</tbody>
+</table>
+<p>Sioul's lists stay plain text files that you may open and edit by hand, in their new place. A paper or a letter then names its file from its own folder (<code>passport.pdf</code>, <code>2026/…</code>). A project still names its notes by their path in your notes folder. On a phone, the papers' and letters' folders are by default beside the notes folder when it is on the phone's shared storage, else in Sioul's own storage.</p>
+<figure>
+  <a href="../assets/screens/storage-move.png" title="Open the picture at full size"><img alt="The window &quot;Sioul's lists get a place of their own&quot; over the Porch: what leaves your notes folder for Sioul's own folder on this device (8 files); the folder your papers' files go to and the one your letters' scans go to, each with its path and Choose…; that your notes stay where they are, with Sioul's old files until you take them out (Settings ▸ Sharing); that a dated copy of everything moved stays thirty days; a warning that Sioul's sharing is not set up on this device, so lists that reached your other devices through the sync of your notes folder will no longer after the move; then Move now and Later." loading="lazy" src="../assets/screens/storage-move.png" /></a>
+<br />
+<figcaption>What moves, and where, said before anything moves.</figcaption>
+</figure>
+<ul>
+<li><strong>What moves</strong>: only what Sioul's lists name. The lists themselves; each paper the papers' list names under <code>papers/</code>; each letter's scan the letters' list names under <code>letters/</code>, and each letter's text. Anything else under <code>papers/</code> or <code>letters/</code> (a note of yours kept there, a scan not read yet, a file dropped there by hand) stays where it is, and the window lists it before the press. No note is ever moved or deleted. Scans still waiting in the old <code>letters/inbox</code> are read from there after the move too, as long as you have not chosen where scans arrive yourself.</li>
+<li><strong>When</strong>: once every device you share with knows the new places, a window, "Sioul's lists get a place of their own", shows once by itself. It says what moves and where, lets you choose the papers' and the letters' folders, and nothing moves before <strong>Move now</strong>; <strong>Later</strong>, or closing it, leaves everything as it is. <strong>Settings ▸ Sharing ▸ Where Sioul keeps its lists</strong> opens it again at any time, below a line that says where they are on this device; a move begun and not finished (a failure, Sioul closed during it) also shows one line on the Porch that opens it. A device that stopped sharing, that you forgot or that a new phone replaced, or one silent for 180 days, is not waited for: forget a device only when it is gone for good.</li>
+<li><strong>The folders you choose</strong> must be empty, or not exist yet: everything in them is shared by Sioul with your other devices, so a folder that already holds files is refused, with one sentence. Each needs its own, outside your notes folder and outside Sioul's own folders; the same folder reached by another path (a link, another case) counts as the same. Under each, the window says when a sync program is known to carry that folder: its files would then travel there too, readable on that program's server, not sealed by Sioul.</li>
+<li><strong>While a device runs an older Sioul</strong>, nothing moves anywhere, since that device would go on writing the old files. The window names it: update it. If Sioul's sharing is set up on this device but cannot be read now (the system's keyring locked), nothing moves either, and the window says so.</li>
+<li><strong>When the notes folder is not there</strong> (a drive not plugged in, a vault not opened), or looks empty, nothing moves: the window says why, and the Notes page asks for the folder. A device with no notes folder at all has nothing to move: its lists begin in Sioul's own folder. So does a new installation, or any device whose notes folder holds nothing of Sioul's yet (no list, no <code>papers</code> or <code>letters</code> folder) and whose own folder is still empty: once no device of the sharing runs an older Sioul, its lists start in Sioul's own folder, with no window and nothing to move.</li>
+<li><strong>How it moves</strong>: Sioul copies each file, checks every copy against its original byte for byte, keeps a dated copy of everything moved in its data folder (<code>moved/&lt;day&gt;/</code>, a copy of its own, never a second name of the old file), names the papers' and letters' files from their new folders in the lists, looks once more for what came meanwhile, and only then reads from the new places. If anything goes wrong on the way, your lists stay where they were, and the window says why in one sentence, naming the file. A move stopped halfway (Sioul closed, the device off) has changed nothing either: <strong>Move now</strong> again finishes it, and takes back only what its own attempt copied, never a copy an earlier attempt made (if a file left your notes folder in between, its copy stays, and the status line says so).</li>
+<li><strong>The old files</strong> stay in your notes folder until you take them out; Sioul never takes them out by itself. Once this device has moved, <strong>Settings ▸ Sharing</strong> shows one line, "Sioul's old files are still in your notes folder", with how many, and <strong>Take them out</strong>. The button stays greyed, naming the devices still to move, until every device that counts has moved. Each old file goes only when its copy is at the new place, reached through no link, with the same bytes at that moment (a list against its dated copy, since your lists change by use after the move); any other stays, and the line says which and why. The dated copy is kept thirty days after the take-out.</li>
+<li><strong>A change made in an old file after the move</strong> (by hand, or by a sync from a device not moved yet) is not read: Sioul now reads its own folder. The Porch names the file once, merges nothing by itself, and the take-out leaves it in place: copy over what you need.</li>
+<li><strong>How they travel afterwards</strong>: by Sioul's sharing alone. <strong>Projects and money</strong> then carries every list, the papers' and the letters' with the letters' texts too; if it is off on this device, the window offers to switch it on, ticked. The papers' files and the letters' scans travel in <strong>Papers</strong>, unless a sync app carries the papers' or the letters' folder: <strong>Papers</strong> then stays off on this device, one carrier for a file, never two. <strong>Notes</strong> then carries your notes alone; a folder named <code>papers</code> or <code>letters</code> at the top of your notes folder is never shared as notes again, since those names stand for Sioul's records.</li>
+<li><strong>Without Sioul's sharing</strong>: if your lists reached your other devices through your notes folder's sync, they no longer do after the move. The window says so: set up the sharing on each device first, then move on each.</li>
+<li><strong>Move every device the same day.</strong> Until all have moved, change these lists on one device only, as the window says, naming the devices still to move. A device whose lists travelled only through your notes folder's sync does not see the changes made on devices that have moved until it moves too; then it joins them as a part switched on does, what they hold coming first. Until two devices have both moved, a letter's scan made on one reaches the other only once both have; its card comes at once. A device that comes back on an older Sioul and takes a whole list out is never obeyed by a device that moved.</li>
+<li><strong>A task or an event made from a letter before the move</strong> keeps its link to the scan's old place; opened, that link opens the moved scan.</li>
+<li><strong>Another papers' or letters' folder later</strong>, chosen in that page's ⚙, goes through the same checks (empty, its own, outside your notes folder and Sioul's), then gets a copy of every file, each checked; the old folder stays as it was. An emptied row is refused.</li>
+<li><strong>What no guard brings back</strong>: a change written to a list and not sent yet when that list is lost on its device.</li>
+</ul>
+<h2 id="putting-back-an-older-version">Putting back an older version<a class="headerlink" href="#putting-back-an-older-version" title="Permanent link">&para;</a></h2>
+<p>Before a change from another device is written into a file here, or takes it out, Sioul keeps the file as it was, on this device only: the last 20 versions of each file, and all those of the last 30 days; of a file deleted since, those of the last 30 days; never more than a gigabyte in all, or a twentieth of the device's storage when that is less, the oldest going first. Your versions of events, tasks and contacts set aside when they changed here and on their server too are kept like a file's: the last 20, and all those of the last 30 days, whether the item is still on its server or not, within 64 MB of their own. They are never shared. A note or a paper whose version is still in the sharing folder is kept as a pointer to it, for 12 days, rather than copied (the folder keeps a replaced version two weeks); one no longer there is copied. A note another device deleted is kept as a copy, moved here, which costs no room; on Android, where it cannot be moved, it is copied, a part at a time over a few exchanges.</p>
+<p>In <strong>Settings ▸ Sharing</strong>, <strong>Show earlier versions</strong> lists them: each part, its files (the one changed last first; type part of a name to find older ones), and under a file its versions, with when and how big. <strong>Put back</strong> first says what it would change, then puts that version back:</p>
+<ul>
+<li>a note, a paper, a draft goes back whole; the file as it was just before is kept in the list too, so putting back can be undone the same way;</li>
+<li>an event, a task or a contact changed here and on its server between two syncs: the server's version was kept, and yours is listed here, under <strong>Your calendars and contacts</strong>, named by its title, on Android too; put back, it goes to its server over the server's version;</li>
+<li>a file of settings or lists (your settings, the doses taken, time noted) goes back entry by entry: each setting or mark the version held is put back as it was, those taken out since come back, and those added since stay. Putting back never takes out, on any device, what was added after that version: a dose marked this morning stays marked.</li>
+</ul>
+<p>The next exchange sends what was put back to your other devices, as a change you made now.</p>
+<h2 id="on-a-phone">On Android<a class="headerlink" href="#on-a-phone" title="Permanent link">&para;</a></h2>
+<p>Sioul for Android shares the same way, through the folder your sync app keeps on the phone or the tablet: Murena's eDrive, Syncthing, FolderSync, Autosync, Nextcloud's own app, or any app that keeps a folder on the device in step with your cloud (Nextcloud, Dropbox, Google Drive, OneDrive…). Sioul reads the folder; it asks only that new files, and files that grow, reach the other side some day.</p>
+<ul>
+<li><strong>No sync app at all</strong>: a new phone joins through Murena's sign-in, or another Nextcloud's, from <strong>Join your other devices</strong> on its Porch (<a href="#a-new-device-through-your-nextclouds-sign-in">a new device</a>); with your Nextcloud account in Sioul already, choose <strong>Sioul keeps it in step with your Nextcloud itself</strong> when you start sharing on the phone or the tablet. Sioul then sends and fetches the files itself, and the device needs neither eDrive nor another sync app for the sharing (<a href="#setting-it-up">setting it up</a>).</li>
+<li><strong>Where</strong>: some sync apps carry only a few folders. Murena's eDrive carries your cloud's <strong>Documents</strong> (with Pictures, Music…), not the rest of it: share through a folder inside Documents, such as <code>Documents/Sioul</code>. Sioul suggests one there when your synced folder has a Documents folder, and says so when the one chosen is outside it.</li>
+<li><strong>On the phone or the tablet</strong>: Settings ▸ Sharing, <strong>Allow access to files</strong> (Android's switch), then <strong>Choose…</strong> the folder, your passphrase, <strong>Share</strong>.</li>
+<li><strong>Accounts</strong> come without their passwords: each asks for its own once, typed or <a href="accounts.html#an-account-from-your-other-device">from Bitwarden</a>.</li>
+<li><strong>Your notes, projects and papers</strong>: the phone keeps a notes folder of its own, which no sync carries. Switch <strong>Notes</strong>, <strong>Projects and money</strong> and <strong>Papers</strong> on in the same panel, on the phone or the tablet and on each device whose notes folder no sync carries: they then travel sealed with the rest, a note at a time. On a computer whose notes folder a sync app already carries, they stay off while Sioul's lists are still in that folder, and Notes stays off afterwards too: that computer's notes reach the phone only from a folder no sync carries, with Notes switched on there too. Once Sioul's lists have moved, <strong>Projects and money</strong> carries them on every device, and <strong>Papers</strong> carries the papers' and letters' files wherever no sync app carries their folders (<a href="#where-sioul-keeps-its-lists">Where Sioul keeps its lists</a>).</li>
+<li><strong>The sync app's pace</strong>: a sync app on Android often brings the cloud's changes only every half hour. Where the folder is found on your Nextcloud, Sioul reads your other devices' news there itself, each minute while it is open and as soon as you come back to it, and leaves the sync app to its own pace. A note or a paper changed on another device comes the same way: Sioul fetches it from there as soon as it learns of it, and writes it within a minute while it is open. Otherwise, when the app offers a way to be asked (Murena's eDrive does), Sioul asks it to look now: after you mark something, when you come back to Sioul, and every five minutes while it is open, so what your other devices marked comes within a minute. Without either, it comes at the app's pace, and the doses say what Sioul cannot know meanwhile. What the phone marks goes the other way at once where the folder is found on your Nextcloud: Sioul sends it there itself (<a href="#sent-at-once">sent at once</a>).</li>
+<li><strong>With Sioul closed</strong>: Sioul keeps your devices in step in the background, with one quiet notification. Every few minutes (every two while another of your devices runs Sioul, every fifteen while you sleep; at night a computer left on with nobody at it does not count, unless a dose is due and not marked) it reads your other devices' news on your Nextcloud itself, where the folder is found there, and asks the sync app nothing, so that the phone sleeps between two looks; otherwise it asks the sync app to look. It also reads what the sync app brings as soon as it is written: do-not-disturb turned on at your computer follows within a few minutes (<a href="notifications.html#do-not-disturb-on-every-device">Do not disturb on every device</a>). It is on unless you turn off <strong>Keep this phone in step in the background</strong>, under this device's card's <strong>Details</strong> in <strong>Settings ▸ Devices</strong>, in <strong>Do not disturb on this phone</strong>; turned off, changes come when you open Sioul.</li>
+<li><strong>Doses while Sioul is not on the screen</strong>: each coming dose is given ahead to Android's alarm clock. At its time, Sioul first reads your other devices' news: on your Nextcloud itself where the folder is found there; else, or when that does not go through within a few seconds, from the sync app, given twenty seconds to bring it. Then it reminds you, or not if another device marked it taken, or with "check first" if it cannot know: offline, with no news read since the dose's time, that is the case even for a device last known closed.</li>
+<li><strong>Files kept online only</strong>: if your sync app keeps files on the server until you open them (OneDrive, Google Drive, iCloud, Nextcloud's "virtual files"), set the sharing folder to stay <strong>always on this device</strong>.</li>
+<li><strong>What is never needed</strong>: deletions (eDrive never deletes on one side what was deleted on the other: the old files Sioul clears stay, and are not read again), and nothing it keeps aside, such as conflicted copies, is read.</li>
+</ul>
+<h2 id="some-things-one-device-at-a-time">Some things, one device at a time<a class="headerlink" href="#some-things-one-device-at-a-time" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Medicines</strong> are reminded by the device you are using only, so that a dose is not reminded twice. A dose marked taken goes to the others at once.</li>
+<li><strong>The sites' gathered notification</strong> comes on the device you are using.</li>
+<li><strong>Invoices</strong> are numbered on one device only, so that a number is never given twice. Another device says where they are made, and offers <strong>Make invoices on this device</strong>. A device that numbers them and has not been heard from (its sync stopped, or late on Android) still holds them, until it is heard from, closes Sioul, or a day goes by without its news. A device whose sharing leaves <strong>Drafts and invoices</strong> off issues none: the others' numbers would not reach it. Nor does one whose sharing cannot read its key, such as when its keyring is locked: it could not tell which device numbers them. On a computer, the command line issues an invoice only while Sioul's window runs there and keeps the invoices, by the same rules as the window. See <a href="time.html#on-several-computers">Time and invoices</a>.</li>
+</ul>
+<h2 id="not-there-yet">Not there yet<a class="headerlink" href="#not-there-yet" title="Permanent link">&para;</a></h2>
+<p>Sizes padded to steps, and the devices' notes sealed too, so that the folder tells even less; a database server instead of a folder, for those who would rather have one; drafts in your mail server's Drafts folder, for other mail programs to see; phones other than Android's. The format is plain and documented (<a href="../dev/database.html">the design notes</a>), so that they can come.</p>
+<h2 id="for-technical-readers">For technical readers<a class="headerlink" href="#for-technical-readers" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Records</strong> are sealed with XChaCha20-Poly1305 (RustCrypto), a random 192-bit nonce each. The associated data binds each record to its device, its round, its place in the file and its clock: a record moved, reordered or copied into another device's file does not open.</li>
+<li><strong>The key</strong>: Argon2id v1.3, 64 MiB, 3 passes, 1 lane, a 16-byte random salt, and a check value sealed under the key, all in the folder's <code>seal.toml</code>. A seal asking more than 1 GiB or 16 passes is refused, so that a tampered folder cannot make a device spend unbounded memory. Each device's keyring keeps the 256-bit key; the passphrase, at least 12 characters, is kept nowhere.</li>
+<li><strong>Notes and papers</strong>: HKDF-SHA-256 derives a sealing key and a naming key from it. A file is gzip-compressed, then sealed in 1 MiB pieces, each bound to the file's name, its index and whether it is the last, so that pieces cannot be swapped, cut or added. Names are an HMAC-SHA-256 of the content's hash, so that equal files in two folders cannot be linked. A file must open whole and match its record before it replaces anything, and opening stops at 64 MiB, whatever the compressed size claims.</li>
+<li><strong>Order</strong>: a hybrid logical clock, the later change winning entry by entry.</li>
+<li><strong>Writing</strong> from the folder never goes through a link, outside the part's own folder, in plain into the sharing folder, or into Sioul's own state.</li>
+<li><strong>Sioul's lists, moved</strong>: their records keep their names (<code>notes/sioul-cases.toml</code>, <code>notes/sioul-papers.toml</code>, <code>files/notes/letters/…</code>), each device mapping them to where it keeps them, so that devices before and after the move read one another; the letters' scans take a name of their own, <code>files/letters/…</code>, written only once every device knows it. <code>sioul move-lists --notes … --records … --papers … --letters … --kept … --state …</code> runs the move on folders you give, without the window or the sharing: a trial on a copy of your files (<code>--plan</code> lists what would go where and what stays; <code>--clean</code> then takes the old files out, each against its copy). It refuses any folder that is, holds or sits inside this device's own configuration, data, state, notes, papers or letters folder. See <a href="../dev/notes-folder.html#what-lives-where">the design notes</a>.</li>
+<li><strong>From a Nextcloud server</strong>: WebDAV over HTTPS only, never redirected, with that account's password taken from the keyring for each request; a folder there is read only when its <code>seal.toml</code> is this folder's, byte for byte.</li>
+<li><strong>To a Nextcloud server</strong>: this device's own files only, each a <code>PUT</code> with <code>If-Match</code> its ETag as last seen (<code>If-None-Match: *</code> where none was), <code>X-OC-Mtime</code> and <code>OC-Checksum: SHA1:…</code>; refused (<code>412</code>), the server's copy is looked at and taken as sent when it is the same (size and checksum, else its bytes). A records file is never sent shorter.</li>
+<li><strong>The build</strong>: each device's version and commit, in its sealed entry and sealed in the first line of each batch of its records; the server never learns them.</li>
+<li><strong>Unsealed</strong>: each device's small note (when it last exchanged, how far it read the others), sizes and times. Padding to fixed steps is not built.</li>
+<li><strong>Format</strong>: <a href="../dev/database.html">the design notes</a>.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+  
+  
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="./ties.html" class="md-footer__link md-footer__link--prev" aria-label="Previous: Ties: the chain from any thing">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                Ties: the chain from any thing
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="./ai-agent.html" class="md-footer__link md-footer__link--next" aria-label="Next: Using an AI agent">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                Using an AI agent
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; 2026 Aurélien Pierre · Sioul is free software, under the GPL-3.0-or-later licence.
+    </div>
+  
+  
+    <nav class="sioul-footer-links" aria-label="More about Sioul">
+      <a href="../privacy.html">Privacy policy</a>
+      <a href="../terms.html">Terms of use</a>
+      <a href="../dev/index.html">For developers</a>
+      <a href="https://github.com/aurelienpierre/sioul/issues" rel="noopener">Questions and reports, on GitHub</a>
+    </nav>
+  
+  
+    <div class="sioul-footer-made">
+      Made with
+      <a href="https://zensical.org/" target="_blank" rel="noopener">Zensical</a>
+    </div>
+  
+</div>
+      
+        
+<div class="md-social">
+  
+    
+    
+    
+    
+    <a href="https://github.com/aurelienpierre/sioul" target="_blank" rel="noopener" title="Sioul&#x27;s sources and issues, on GitHub" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M216.5 362.5c-66-8-112.5-55.5-112.5-117 0-25 9-52 24-70-6.5-16.5-5.5-51.5 2-66 20-2.5 47 8 63 22.5 19-6 39-9 63.5-9s44.5 3 62.5 8.5c15.5-14 43-24.5 63-22 7 13.5 8 48.5 1.5 65.5 16 19 24.5 44.5 24.5 70.5 0 61.5-46.5 108-113.5 116.5 17 11 28.5 35 28.5 62.5v52c0 15 12.5 23.5 27.5 17.5C441 459.5 512 369 512 257 512 115.5 397 0 255.5 0S0 115.5 0 257c0 111 70.5 203 165.5 237.5 13.5 5 26.5-4 26.5-17.5v-40c-7 3-16 5-24 5-33 0-52.5-18-66.5-51.5-5.5-13.5-11.5-21.5-23-23-6-.5-8-3-8-6 0-6 10-10.5 20-10.5 14.5 0 27 9 40 27.5 10 14.5 20.5 21 33 21s20.5-4.5 32-16c8.5-8.5 15-16 21-21"/></svg>
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog" role="status" aria-atomic="true">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      
+      
+        
+        
+      <script id="__config" type="application/json">{"annotate":null,"base":"..","features":["content.code.copy","content.tooltips","navigation.footer","navigation.instant","navigation.sections","navigation.tabs","search.highlight"],"redirect":null,"search":"../assets/javascripts/workers/search.7d14d953.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.67a597eb.min.js"></script>
+      
+    
+  </body>
+</html>

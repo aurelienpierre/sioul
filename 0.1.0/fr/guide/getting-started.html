@@ -1,0 +1,2390 @@
+
+<!doctype html>
+<html lang="fr" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Bien démarrer avec Sioul : les quatre idées sur lesquelles il repose, puis l’installer, ajouter vos courriels, vos agendas, vos tâches et vos contacts, régler vos heures, un premier regard sur chaque page, et relier un second appareil.">
+      
+      
+        <meta name="author" content="Aurélien Pierre">
+      
+      
+        <link rel="canonical" href="https://sioul.aurelienpierre.com/0.1.0/fr/guide/getting-started.html">
+      
+      
+        <link rel="prev" href="../index.html">
+      
+      
+        <link rel="next" href="./install.html">
+      
+      
+        
+          <link rel="alternate" href="/0.1.0/" hreflang="en">
+        
+          <link rel="alternate" href="/0.1.0/fr/" hreflang="fr">
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.svg">
+      <meta name="generator" content="zensical-0.0.67">
+    
+    
+      
+        <title>L’essentiel - Sioul</title>
+      
+    
+    
+      
+        
+      
+      <link rel="stylesheet" href="../assets/stylesheets/modern/main.4ae390e2.min.css">
+      
+        
+          
+        
+        <link rel="stylesheet" href="../assets/stylesheets/modern/palette.96d1a7e4.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
+    
+      
+
+    
+    
+  
+  <meta name="robots" content="noindex">
+  
+  <link rel="icon" type="image/png" sizes="32x32" href="../assets/images/favicon-32.png">
+  <link rel="apple-touch-icon" href="../assets/images/apple-touch-icon.png">
+
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer" aria-label="Navigation"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#getting-started" class="md-skip">
+          Aller au contenu
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+        <aside class="md-banner">
+          <div class="md-banner__inner md-grid md-typeset">
+            
+            <div class="sioul-version">Ce guide est celui de Sioul 0.1.0, publiée le 23 novembre 2026, tel qu’il était ce jour-là.
+      <a href="/fr/">Le guide de la version en développement</a> ·
+      <a href="https://github.com/aurelienpierre/sioul/releases/tag/v0.1.0" rel="noopener">Télécharger la 0.1.0</a>
+  <label class="sioul-version__choice" hidden>Version du guide
+    <select data-sioul-versions data-lang="fr"></select>
+  </label>
+  </div>
+  <script>
+  (function () {
+    var select = document.querySelector("[data-sioul-versions]");
+    if (!select || !window.fetch) return;
+    var french = select.getAttribute("data-lang") === "fr";
+    fetch("/versions.json").then(function (answer) {
+      return answer.ok ? answer.json() : Promise.reject();
+    }).then(function (versions) {
+      // The version this page belongs to: the folder its address starts with, else main (the root).
+      function split() {
+        var rest = location.pathname.replace(/^\//, ""), here = "";
+        versions.forEach(function (v) { if (v.path && rest.indexOf(v.path) === 0) here = v.path; });
+        return { here: here, page: rest.slice(here.length) };
+      }
+      var now = split();
+      versions.forEach(function (v) {
+        var option = document.createElement("option"), title = v.version;
+        if (!v.path) {
+          title = french ? "en développement (main)" : "in development (main)";
+        } else if (v.date) {
+          var day = new Date(v.date + "T12:00:00");
+          title += " (" + day.toLocaleDateString(french ? "fr-FR" : "en-GB", { day: "numeric", month: "long", year: "numeric" }) + ")";
+        }
+        option.value = v.path;
+        option.textContent = title;
+        option.selected = v.path === now.here;
+        select.appendChild(option);
+      });
+      select.parentNode.hidden = false;
+      select.addEventListener("change", function () {
+        var page = split().page;
+        var home = "/" + select.value + (page.indexOf("fr/") === 0 ? "fr/" : "");
+        var target = "/" + select.value + page;
+        fetch(target, { method: "HEAD" }).then(function (answer) {
+          location.href = answer.ok ? target : home;
+        }, function () { location.href = home; });
+      });
+    }).catch(function () {});
+  })();
+  </script>
+
+          </div>
+          
+        </aside>
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="En-tête">
+    <a href="./.." title="Sioul" class="md-header__button md-logo" aria-label="Sioul" data-md-component="logo">
+      
+  <img src="../assets/images/logo.svg" alt="Sioul">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer" aria-label="Navigation">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-menu" viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Sioul
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              L’essentiel
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Passer aux couleurs claires"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Passer aux couleurs claires" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun-moon" viewBox="0 0 24 24"><path d="M12 2v2M14.837 16.385a6 6 0 1 1-7.223-7.222c.624-.147.97.66.715 1.248a4 4 0 0 0 5.26 5.259c.589-.255 1.396.09 1.248.715M16 12a4 4 0 0 0-4-4M19 5l-1.256 1.256M20 12h2"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Passer aux couleurs sombres"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Passer aux couleurs sombres" for="__palette_2" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Couleurs comme le système les a"  type="radio" name="__palette" id="__palette_2">
+    
+      <label class="md-header__button md-icon" title="Couleurs comme le système les a" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-moon" viewBox="0 0 24 24"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+      <div class="md-header__option">
+  <div class="md-select">
+    
+    <button class="md-header__button md-icon" aria-label="Sélectionner la langue">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-languages" viewBox="0 0 24 24"><path d="m5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6"/></svg>
+    </button>
+    <div class="md-select__inner">
+      <ul class="md-select__list">
+        
+          <li class="md-select__item">
+            <a href="/0.1.0/" hreflang="en" class="md-select__link">
+              English
+            </a>
+          </li>
+        
+          <li class="md-select__item">
+            <a href="/0.1.0/fr/" hreflang="fr" class="md-select__link">
+              Français
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</div>
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search" aria-label="Recherche">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog" aria-label="Recherche">
+  <button type="button" class="md-search__button">
+    Recherche
+  </button>
+</div>
+      
+    
+    <div class="md-header__source">
+      
+    </div>
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="./.." title="Sioul" class="md-nav__button md-logo" aria-label="Sioul" data-md-component="logo">
+      
+  <img src="../assets/images/logo.svg" alt="Sioul">
+
+    </a>
+    Sioul
+  </label>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_1" id="__nav_1_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Guide
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_1_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_1">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Guide
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Accueil
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_2" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_1_2" id="__nav_1_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Pour commencer
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_2_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_1_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Pour commencer
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  L’essentiel
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="getting-started.html" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  L’essentiel
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+
+<nav class="md-nav md-nav--secondary" aria-label="Table des matières">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table des matières
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#four-ideas" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Quatre idées à connaître d’abord
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#set-it-up" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        La mise en place
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="La mise en place">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#install-sioul" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        1. Installer Sioul
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#add-your-mail" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        2. Ajouter vos courriels
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#add-your-calendars-tasks-and-contacts" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        3. Ajouter vos agendas, vos tâches et vos contacts
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#set-your-hours" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        4. Régler vos heures
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#then-leave-it-open" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Puis laissez-le ouvert
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#a-first-look" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Un premier regard
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Un premier regard">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-porch" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Le Porche : ce qui est arrivé
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#mail" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Les courriels : tout, quand vous choisissez de regarder
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#agenda" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        L’agenda : ce qui vient
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tasks" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Les tâches : une seule étape suivante
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#contacts" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Les contacts : qui peut vous joindre
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#a-second-device" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Un second appareil
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Un second appareil">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#start-sharing" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Sur le premier appareil : commencer le partage
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#join" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Sur le nouvel appareil : rejoindre
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-to-expect" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        À quoi vous attendre
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#next" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Ensuite
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./install.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Installer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./first-steps.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Premiers pas
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./going-further.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Aller plus loin
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./clients.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Travailler pour des clients
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_3" id="__nav_1_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  La fenêtre
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  La fenêtre
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./porch.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Le Porche
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./mail.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les courriels
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./tasks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les tâches
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./agenda.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  L’agenda
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./contacts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les contacts et la carte
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./notes.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les notes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./projects.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les projets
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./supplies.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les stocks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./time.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Le temps et les factures
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./budgets.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les budgets et les comptes bancaires
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./papers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les papiers et les lettres
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./health.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  La santé
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./sites.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les sites
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./accounts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les comptes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./settings.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les paramètres
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_4" id="__nav_1_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Dans tout Sioul
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_4_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_4">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Dans tout Sioul
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./hours.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les heures : travail, démarches, loisirs, repas, sommeil
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./notifications.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Ce qui vous joint, et quand
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./pauses.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les pauses : temps libre et pause
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./calls.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les appels : qui peut sonner, et quand
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./texts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les SMS : lus et envoyés depuis votre ordinateur
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./ties.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les liens : la chaîne de chaque chose
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./sharing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Partager entre vos appareils
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./ai-agent.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Avec un agent d’IA
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./privacy-security.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Vie privée et sécurité
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./compatibility.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Fonctionne avec
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../privacy.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Politique de confidentialité
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../terms.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Conditions d’utilisation
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../support.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Soutenir Sioul
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  
+                    
+                    
+                    
+                      
+                    
+                    
+                      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+                      <div class="md-sidebar-button__wrapper">
+                        <label class="md-sidebar-button" for="__toc"></label>
+                      </div>
+                    
+                  
+                  <div class="md-sidebar__inner">
+                    
+
+
+<nav class="md-nav md-nav--secondary" aria-label="Table des matières">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table des matières
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#four-ideas" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Quatre idées à connaître d’abord
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#set-it-up" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        La mise en place
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="La mise en place">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#install-sioul" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        1. Installer Sioul
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#add-your-mail" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        2. Ajouter vos courriels
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#add-your-calendars-tasks-and-contacts" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        3. Ajouter vos agendas, vos tâches et vos contacts
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#set-your-hours" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        4. Régler vos heures
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#then-leave-it-open" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Puis laissez-le ouvert
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#a-first-look" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Un premier regard
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Un premier regard">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-porch" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Le Porche : ce qui est arrivé
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#mail" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Les courriels : tout, quand vous choisissez de regarder
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#agenda" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        L’agenda : ce qui vient
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tasks" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Les tâches : une seule étape suivante
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#contacts" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Les contacts : qui peut vous joindre
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#a-second-device" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Un second appareil
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Un second appareil">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#start-sharing" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Sur le premier appareil : commencer le partage
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#join" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Sur le nouvel appareil : rejoindre
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-to-expect" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        À quoi vous attendre
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#next" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Ensuite
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+<h1 id="getting-started">Bien démarrer : l’essentiel<a class="headerlink" href="#getting-started" title="Permanent link">&para;</a></h1>
+<p>Cette page est le chemin le plus court. Elle donne les quatre idées sur lesquelles Sioul repose, met en place sa base (courriels, agendas, tâches et contacts), regarde chacun une fois, puis relie un second appareil. Elle s’en tient au cas courant, et chaque section finit par la page qui dit le reste.</p>
+<p>Rien n’est à faire d’un coup. Chaque étape sert à elle seule, Sioul fonctionne avec ce que vous lui donnez, et tout ce que vous déplacez, supprimez ou envoyez peut s’annuler pendant dix secondes.</p>
+<h2 id="four-ideas">Quatre idées à connaître d’abord<a class="headerlink" href="#four-ideas" title="Permanent link">&para;</a></h2>
+<p>Sioul fait des choses familières, des courriels, un agenda, des tâches et des contacts, dans un ordre qui ne l’est pas : il part de ce que vous pouvez donner, et ajuste le reste autour. Quatre idées expliquent presque tout ce que vous verrez.</p>
+<ol>
+<li><strong>Vous décidez de ce qui passe, et quand.</strong> Vous dites une fois quelles heures sont pour le travail et lesquelles sont pour vos démarches ; tout le reste du temps est aux loisirs. Vous dites aussi à quoi sert chaque chose : cette adresse sert au travail, cet agenda est personnel. Dès lors, le courriel d’un client attend vos heures de travail, celui des impôts vos heures de démarches, et le travail de personne n’atteint votre soirée.</li>
+<li><strong>Être affiché n’est pas être dérangé.</strong> Ce qui arrive n’entre pas tout droit. Cela attend sous le <strong>Porche</strong>, vérifié et trié, que vous regardiez. Seul ce que vous avez permis peut vous interrompre, comme le code que vous venez de demander à un site. Sioul n’affiche ni compteur de non-lus, ni pastilles, ni rouge.</li>
+<li><strong>Une seule étape suivante, et rien n’est en retard.</strong> Sioul dispose vos tâches lui-même, autour de vos événements, de vos repas et de votre repos, et montre la seule étape à faire maintenant, avec sa raison. Une date passée n’est pas une dette : le plan repart d’aujourd’hui.</li>
+<li><strong>Sioul garde les liens.</strong> Un courriel, la tâche qu’il demande, le rendez-vous et la personne qui a écrit font une seule affaire. Chacun ouvre les autres : vous n’avez pas à vous rappeler où sont les choses.</li>
+</ol>
+<p>Vos données restent les vôtres d’un bout à l’autre. Vos courriels, vos agendas et vos contacts restent sur les serveurs de vos propres fournisseurs, tout le reste reste sur vos appareils, et rien ne parvient au développeur.</p>
+<p><a href="../index.html">À quoi sert Sioul, et pour qui</a></p>
+<figure>
+  <a href="../assets/screens/fr/porch.png" title="Ouvrir l’image en grand"><img alt="Le Porche aux heures de travail. En haut, « Ouvert jusqu’à 17:00. » et ses réglages, Montrer tous les courriels maintenant en dessous ; puis ses sections, chacune un titre avec son chevron et son « ? » : Tout de suite, un lien de confirmation et un code d’expéditeurs vérifiés, le code avec Copier ; les courriels d’un projet ; De vous-même ; De personnes que vous connaissez ; Sites, les nouvelles d’une discussion avec Ouvrir ; chaque courriel avec Marquer comme lu et Écarter à côté." loading="lazy" src="../assets/screens/fr/porch.png" /></a>
+<br />
+<figcaption>Les codes en haut, puis chaque section, une ligne par nouveauté.</figcaption>
+</figure>
+<h2 id="set-it-up">La mise en place<a class="headerlink" href="#set-it-up" title="Permanent link">&para;</a></h2>
+<p>Quatre étapes. Les deux premières vous donnent une boîte aux lettres qui marche : vous pouvez vous arrêter là, et revenir un autre jour.</p>
+<h3 id="install-sioul">1. Installer Sioul<a class="headerlink" href="#install-sioul" title="Permanent link">&para;</a></h3>
+<p>Téléchargez le paquet de votre système sur <a href="https://github.com/aurelienpierre/sioul/releases/latest">la page des versions</a>.</p>
+<table>
+<thead>
+<tr>
+<th>Système</th>
+<th>Paquet</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Windows 10 et 11</td>
+<td><code>sioul-&lt;version&gt;-setup.exe</code></td>
+</tr>
+<tr>
+<td>macOS 13 et suivants</td>
+<td><code>Sioul-&lt;version&gt;-macos-universal.dmg</code></td>
+</tr>
+<tr>
+<td>Linux</td>
+<td><code>Sioul-&lt;version&gt;-x86_64.AppImage</code>, ou <code>Sioul-&lt;version&gt;.flatpak</code></td>
+</tr>
+<tr>
+<td>Android 9 et suivants, téléphones et tablettes</td>
+<td><code>Sioul-&lt;version&gt;-android-arm64.apk</code></td>
+</tr>
+</tbody>
+</table>
+<p>Sioul n’est dans aucune boutique, et ses paquets pour Windows et macOS ne sont pas encore signés : chaque système vous demande donc de confirmer la première ouverture. <a href="install.html">Installer</a> dit quoi presser sur chacun. Sioul est jeune : il sert tous les jours sous Linux et sur Android, et il est peu essayé ailleurs.</p>
+<p>Ouvrez ensuite Sioul depuis votre menu d’applications. Il parle français et anglais, comme votre système.</p>
+<h3 id="add-your-mail">2. Ajouter vos courriels<a class="headerlink" href="#add-your-mail" title="Permanent link">&para;</a></h3>
+<ol>
+<li>Ouvrez <strong>Comptes</strong> (l’icône de la personne, en bas de la colonne de gauche), puis l’onglet <strong>Ajouter un compte</strong>.</li>
+<li>Tapez votre <strong>adresse électronique</strong> et choisissez <strong>Trouver le serveur</strong>. Sioul dit ce qu’il a trouvé, et d’où cela vient.</li>
+<li>Tapez votre <strong>mot de passe</strong>. Il va dans le trousseau de votre système, et nulle part ailleurs.</li>
+<li>Choisissez <strong>Se connecter et ajouter</strong>. Sioul essaie le mot de passe avant de garder quoi que ce soit, puis relève vos courriels récents.</li>
+</ol>
+<p>Trois fournisseurs ne prennent pas de mot de passe ordinaire. Pour Gmail, Sioul propose un mot de passe d’application, ou la page de connexion de Google ; pour Yahoo Mail, un mot de passe d’application, créé sur la page de sécurité de votre compte Yahoo ; pour Outlook.com, Hotmail et Microsoft 365, la page de connexion de Microsoft. <a href="first-steps.html#gmail-and-google-workspace">Premiers pas</a> décrit les trois.</p>
+<p>Relever ne change rien sur votre serveur de courriel. Sioul n’y écrit que lorsque vous agissez : archiver, supprimer et déplacer se font dix secondes après votre demande, pour qu’<strong>Annuler</strong> puisse les arrêter.</p>
+<p>Dites ensuite à quoi sert l’adresse. Sur sa carte, dans <strong>Vos comptes</strong>, dépliez <strong>Réglages de cette adresse</strong> et cochez <strong>À quoi sert cette adresse</strong> : travail, démarches, loisirs, ou plusieurs. Tant que vous ne l’avez pas dit, une adresse compte pour le travail, afin qu’elle n’atteigne jamais vos soirées.</p>
+<h3 id="add-your-calendars-tasks-and-contacts">3. Ajouter vos agendas, vos tâches et vos contacts<a class="headerlink" href="#add-your-calendars-tasks-and-contacts" title="Permanent link">&para;</a></h3>
+<p>Ils viennent du serveur qui les garde déjà.</p>
+<ul>
+<li><strong>Un serveur CalDAV et CardDAV</strong> (Nextcloud, Fastmail, iCloud, votre hébergeur) : dans <strong>Comptes ▸ Ajouter un compte</strong>, sous « Ajouter des contacts et agendas », tapez votre adresse et votre mot de passe, puis <strong>Se connecter et ajouter</strong>. Vos carnets d’adresses et vos agendas arrivent ; les tâches viennent avec les agendas qui les contiennent. Quand vos courriels sont chez le même fournisseur, <strong>Ce que ce serveur offre</strong>, sur la carte de l’adresse, les ajoute en un clic.</li>
+<li><strong>Google</strong> : sous « Agendas, contacts et tâches Google », tapez votre adresse Google et choisissez <strong>Se connecter avec Google</strong>. Vous vous connectez sur la page de Google, dans votre navigateur.</li>
+<li><strong>Sans serveur</strong> : Sioul peut garder des agendas, des listes de tâches et des contacts sur cet appareil seulement. À votre première tâche, <strong>Créer la liste</strong> crée une liste en un clic.</li>
+<li><strong>Un agenda lu par son adresse web</strong>, comme l’emploi du temps d’une école ou d’une université : dans le ⚙ de l’Agenda, sous <strong>Vos agendas</strong>, <strong>S’abonner à un agenda…</strong>. Sioul le lit et ne le modifie jamais ; les jours fériés et les vacances scolaires de France y sont prêts à l’emploi (<a href="agenda.html#calendars-by-their-address">L’agenda</a>).</li>
+<li><strong>Des contacts gardés dans un fichier</strong> : sur la page Contacts, <strong>Importer…</strong>, une icône au-dessus de la liste, lit un fichier vCard ou CSV dans un carnet d’adresses (<a href="contacts.html#importing">Les contacts</a>).</li>
+</ul>
+<p>Sioul n’atteint pas les agendas et les contacts de Microsoft : Microsoft ne les offre pas par les standards ouverts que Sioul parle.</p>
+<h3 id="set-your-hours">4. Régler vos heures<a class="headerlink" href="#set-your-hours" title="Permanent link">&para;</a></h3>
+<p>Dans <strong>Paramètres ▸ Heures</strong>, deux semaines sont à remplir : <strong>Heures de travail</strong> et <strong>Heures pour vos démarches</strong>. Chaque jour est actif ou non, avec une plage d’heures ou plusieurs. Tout le reste du temps est aux loisirs, sans rien à régler ; vos repas et votre sommeil habituels se règlent dans le même onglet, sous <strong>Repas, repos et sommeil</strong>.</p>
+<p>C’est cette étape qui rend Sioul calme. Sans heures, tout arrive à toute heure, comme dans les autres logiciels de courriel. Tant qu’elles ne sont pas réglées, le Porche le demande une fois, avec <strong>Régler mes heures</strong> et <strong>Laisser ainsi</strong>.</p>
+<h3 id="then-leave-it-open">Puis laissez-le ouvert<a class="headerlink" href="#then-leave-it-open" title="Permanent link">&para;</a></h3>
+<p>Sioul est fait pour rester ouvert toute la journée. Sur un ordinateur, fermer sa fenêtre le range dans la zone de notification, où il continue de relever les courriels et de tenir vos rappels ; <strong>Quitter Sioul</strong> est dans le menu de son icône, ou <span class="keys"><kbd class="key-control">Ctrl</kbd><span>+</span><kbd class="key-q">Q</kbd></span>. Quand le bureau n’a pas de zone de notification (GNOME sans son extension), fermer la fenêtre quitte Sioul. Sur un téléphone ou une tablette, rangez Sioul comme toute application : ce qu’il fait encore alors est dans <a href="first-steps.html#on-a-phone">Sur un téléphone ou une tablette</a>. <a href="first-steps.html#keep-sioul-open">Garder Sioul ouvert</a></p>
+<h2 id="a-first-look">Un premier regard<a class="headerlink" href="#a-first-look" title="Permanent link">&para;</a></h2>
+<p>La colonne de gauche porte les lieux, une icône chacun. Sur un téléphone, ils glissent depuis la gauche, derrière ☰. Cinq d’entre eux font la base.</p>
+<table>
+<thead>
+<tr>
+<th>Lieu</th>
+<th>Touche</th>
+<th>Ce qu’il contient</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Porche</strong></td>
+<td><span class="keys"><kbd class="key-control">Ctrl</kbd><span>+</span><kbd class="key-1">1</kbd></span></td>
+<td>ce qui est arrivé, en attente de ses heures</td>
+</tr>
+<tr>
+<td><strong>Tâches</strong></td>
+<td><span class="keys"><kbd class="key-control">Ctrl</kbd><span>+</span><kbd class="key-2">2</kbd></span></td>
+<td>la seule étape suivante, et le plan derrière elle</td>
+</tr>
+<tr>
+<td><strong>Courriels</strong></td>
+<td><span class="keys"><kbd class="key-control">Ctrl</kbd><span>+</span><kbd class="key-3">3</kbd></span></td>
+<td>tous vos courriels, pour quand vous choisissez de regarder</td>
+</tr>
+<tr>
+<td><strong>Agenda</strong></td>
+<td><span class="keys"><kbd class="key-control">Ctrl</kbd><span>+</span><kbd class="key-5">5</kbd></span></td>
+<td>ce qui vient, à partir d’aujourd’hui</td>
+</tr>
+<tr>
+<td><strong>Contacts</strong></td>
+<td><span class="keys"><kbd class="key-control">Ctrl</kbd><span>+</span><kbd class="key-6">6</kbd></span></td>
+<td>les personnes à qui vous avez affaire, et qui peut vous joindre</td>
+</tr>
+</tbody>
+</table>
+<h3 id="the-porch">Le Porche : ce qui est arrivé<a class="headerlink" href="#the-porch" title="Permanent link">&para;</a></h3>
+<p>Le Porche est l’endroit où les nouveaux courriels de toutes vos adresses attendent que vous regardiez. Sioul vérifie d’abord chaque courriel, authentique ou falsifié, et le range dans une file : les personnes que vous connaissez, un projet, les infolettres, ce qui est mis de côté.</p>
+<ul>
+<li><strong>Il ouvre à vos heures</strong>, et dit jusqu’à quand : « Ouvert jusqu’à 17:00. » En dehors, il dit quand il ouvre de nouveau, et rien d’autre de vos courriels.</li>
+<li><strong>Les codes et les liens de connexion que vous venez de demander à un site arrivent tout de suite</strong>, quelle que soit l’heure, dans <strong>Tout de suite</strong>, avec <strong>Copier</strong>.</li>
+<li><strong>Le premier courriel d’un inconnu attend votre accord.</strong> <strong>Accepter cette adresse</strong> envoie ses courriels suivants avec ceux des personnes que vous connaissez.</li>
+<li><strong>Chaque ligne</strong> a <strong>Marquer comme lu</strong> et <strong>Écarter</strong>, qui valent sur tous vos appareils. <strong>Terminé pour l’instant</strong> ferme le Porche sur ce qu’il montrait. Rien n’est supprimé, et le fermer ne marque rien comme lu.</li>
+</ul>
+<p>La suite : <a href="porch.html">Le Porche</a></p>
+<h3 id="mail">Les courriels : tout, quand vous choisissez de regarder<a class="headerlink" href="#mail" title="Permanent link">&para;</a></h3>
+<p>La page <strong>Courriels</strong> garde tous vos courriels. Elle s’ouvre sur <strong>Toutes les adresses</strong> : une seule liste pour toutes vos adresses, les plus récents d’abord, chaque courriel une fois, avec un petit point devant ce que vous n’avez pas lu, et rien de compté.</p>
+<ul>
+<li><strong>Un clic ouvre un courriel</strong> à côté de la liste. Sioul dit, avant que vous le lisiez, s’il vient vraiment de l’adresse qu’il affiche. Rien dans un courriel ne se charge ni ne s’exécute.</li>
+<li><strong>Écrire</strong> commence un courriel, en texte simple ou en Markdown. <strong>Envoyer</strong> (<span class="keys"><kbd class="key-control">Ctrl</kbd><span>+</span><kbd class="key-enter">Enter</kbd></span>) attend dix secondes, avec <strong>Annuler</strong>, avant que le courriel parte. Les brouillons s’enregistrent pendant que vous tapez.</li>
+<li><strong>Les courriels affichés</strong> suivent vos heures : les adresses du travail aux heures de travail, celles de vos démarches aux heures de démarches. Le bouton à côté des pastilles (<strong>Tout</strong>, <strong>Non lus</strong>, <strong>Envoyés</strong>, <strong>Indésirables</strong>) montre un autre domaine quand vous le voulez.</li>
+</ul>
+<p>La suite : <a href="mail.html">Les courriels</a></p>
+<h3 id="agenda">L’agenda : ce qui vient<a class="headerlink" href="#agenda" title="Permanent link">&para;</a></h3>
+<p>L’<strong>Agenda</strong> s’ouvre sur <strong>Ce qui vient</strong> : aujourd’hui en entier, puis les jours qui contiennent quelque chose, en une liste calme. <strong>Jour</strong>, <strong>Semaine</strong> et <strong>Mois</strong> sont à un choix de là.</p>
+<ul>
+<li><strong>Un nouvel événement</strong> : <strong>Nouveau ▾ ▸ Un événement</strong>, ou un double appui sur un jour ou une heure. Il demande un titre, quand, et où.</li>
+<li><strong>Avant</strong> et <strong>Après</strong>, dans son formulaire, gardent le temps de se préparer, d’y aller et d’en revenir. Votre plan garde ce temps libre, et l’événement dit quand partir.</li>
+<li><strong>Un seul rappel, discret</strong>, vient un quart d’heure avant l’événement et son temps pour y aller. Rien n’est jamais en retard : le passé ne se montre que si vous y retournez.</li>
+</ul>
+<p>Vos événements restent sur votre serveur d’agenda, comme des événements standards : votre téléphone et vos autres logiciels les voient.</p>
+<p>La suite : <a href="agenda.html">L’agenda</a></p>
+<h3 id="tasks">Les tâches : une seule étape suivante<a class="headerlink" href="#tasks" title="Permanent link">&para;</a></h3>
+<p>La page <strong>Tâches</strong> s’ouvre sur <strong>Maintenant</strong> : une étape, pourquoi elle vient maintenant, et celle d’après. Elle a cinq boutons : <strong>Commencer</strong>, <strong>Fait</strong>, <strong>Pas maintenant</strong>, <strong>Détails</strong> et <strong>Qu’est-ce qui rend cela difficile ?</strong></p>
+<figure>
+  <a href="../assets/screens/fr/tasks-now.png" title="Ouvrir l’image en grand"><img alt="La page Tâches sur « Maintenant ». En haut, les vues Maintenant, La journée, Liste, Tableau, Gantt et Chercher, puis Routines et trois choix : tous les projets, tous les types, toutes les catégories ; en dessous, le champ d’une tâche en une ligne avec Nouvelle tâche, et « Comment est aujourd’hui ? » avec Clair, Brume et Brouillard. Au milieu, une ligne qui dit combien de temps prennent les étapes jusqu’à lundi et combien de place il reste, puis une carte, « L’étape suivante » : son titre, le projet dont elle fait partie, pourquoi elle vient maintenant, à peu près combien de temps elle prend et où vous en étiez, avec Commencer, Fait, Pas maintenant, Détails et Qu’est-ce qui rend cela difficile ? En dessous, « Ensuite » et l’étape d’après, à peu près combien de temps elle prend et ce qu’elle attend ; puis « Autres choix », replié." loading="lazy" src="../assets/screens/fr/tasks-now.png" /></a>
+<br />
+<figcaption>Maintenant : une étape, pourquoi elle vient maintenant, et celle d’après.</figcaption>
+</figure>
+<ul>
+<li><strong>Une nouvelle tâche</strong> : <strong>Nouvelle tâche</strong>, ou une ligne en haut de la page. <code>Appeler les impôts demain ~15m {30/10}</code> crée une tâche qui peut commencer demain, prend un quart d’heure, et est demandée pour le 30 octobre.</li>
+<li><strong>Pas maintenant</strong> est respecté sans discussion : l’étape revient demain, et l’étape suivante vient d’autre chose.</li>
+<li><strong>Comment est aujourd’hui ?</strong> En haut de la page, <strong>Clair</strong>, <strong>Brume</strong> ou <strong>Brouillard</strong> : une journée difficile en tient moins. C’est vous qui le dites ; rien n’est deviné de ce que vous faites.</li>
+<li><strong>La journée</strong> dispose aujourd’hui : vos événements, vos repas, et les étapes que le plan donne aujourd’hui, aux heures faites pour elles.</li>
+</ul>
+<p>Vos tâches sont des tâches standards, sur votre serveur d’agenda elles aussi.</p>
+<p>La suite : <a href="tasks.html">Les tâches</a></p>
+<h3 id="contacts">Les contacts : qui peut vous joindre<a class="headerlink" href="#contacts" title="Permanent link">&para;</a></h3>
+<p>La page <strong>Contacts</strong> liste les personnes à qui vous avez affaire, leurs noms d’abord ; quelques lettres en trouvent une. Depuis un courriel, <strong>Ajouter aux contacts</strong> fait de son expéditeur un contact en un clic.</p>
+<p>Les contacts font ici plus que garder des adresses. Chaque personne est sur une liste, et la liste décide quand ses courriels, ses appels et ses messages vous parviennent.</p>
+<table>
+<thead>
+<tr>
+<th>Liste</th>
+<th>Qui s’y trouve</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Sûrs</strong></td>
+<td>la famille, les amis, les collègues choisis ; personne d’autre que vous n’y met quelqu’un</td>
+</tr>
+<tr>
+<td><strong>Vos contacts</strong></td>
+<td>toute personne de vos carnets d’adresses, tant que vous ne choisissez pas autrement</td>
+</tr>
+<tr>
+<td><strong>Restreints</strong></td>
+<td>les personnes que vous préférez n’entendre qu’aux moments que vous choisissez</td>
+</tr>
+<tr>
+<td><strong>Bloqués</strong></td>
+<td>jamais, par aucun canal</td>
+</tr>
+<tr>
+<td><strong>Inconnus</strong></td>
+<td>tous les autres ; leur premier courriel attend votre accord, sous le Porche</td>
+</tr>
+</tbody>
+</table>
+<p>Sur la fiche d’un contact, <strong>Comment Sam vous joint</strong>, avec le nom de la personne, montre sa liste et la change. Ce que fait chaque liste, pour les courriels et pour les messages, est dans <strong>Paramètres ▸ Ce qui vous joint</strong>, sous <strong>Personnes</strong> ; les appels se règlent pour chaque téléphone, dans <strong>Paramètres ▸ Appareils</strong>. Une liste de plus, <strong>Passent toujours</strong>, est pour les quelques personnes qui doivent vous joindre même pendant « Ne pas déranger » : elle est la même sur tous vos appareils, et une personne bloquée n’y est jamais.</p>
+<p>La suite : <a href="contacts.html">Les contacts</a> · <a href="notifications.html">Ce qui vous joint, et quand</a></p>
+<h2 id="a-second-device">Un second appareil<a class="headerlink" href="#a-second-device" title="Permanent link">&para;</a></h2>
+<p>Chaque appareil garde toutes ses données, et fonctionne sans les autres. Trois choses les tiennent accordés, chacune à sa façon.</p>
+<table>
+<thead>
+<tr>
+<th>Quoi</th>
+<th>Comment cela parvient à vos autres appareils</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Les courriels, les contacts, les événements et les tâches</td>
+<td>par leurs propres serveurs, comme avec n’importe quel logiciel</td>
+</tr>
+<tr>
+<td>Ce que Sioul garde sur l’appareil : vos paramètres, vos comptes (jamais leurs mots de passe), vos heures, qui peut vous joindre, les liens entre les choses, les brouillons, et ses propres listes (projets, budgets…) une fois sorties de votre dossier de notes</td>
+<td>par le <strong>partage</strong> de Sioul : un dossier qui porte des changements scellés</td>
+</tr>
+<tr>
+<td>Votre dossier de notes</td>
+<td>par sa propre application de synchronisation, ou par le partage une fois que vous l’activez</td>
+</tr>
+</tbody>
+</table>
+<p>Une application de synchronisation que vous utilisez déjà porte le dossier du partage (Nextcloud, Dropbox, Syncthing, Google Drive, OneDrive, ou une autre), ou bien Sioul le porte lui-même quand vous avez un compte Nextcloud. Chaque changement est chiffré sur votre appareil avant d’y être écrit, avec une clé faite d’une phrase de passe que vous choisissez : le dossier et son serveur ne peuvent rien lire. Il n’y a aucun serveur à nous.</p>
+<h3 id="start-sharing">Sur le premier appareil : commencer le partage<a class="headerlink" href="#start-sharing" title="Permanent link">&para;</a></h3>
+<ol>
+<li>Ouvrez <strong>Paramètres ▸ Partage</strong>, et trouvez <strong>Entre vos appareils</strong>.</li>
+<li><strong>Dossier</strong> : choisissez un dossier dans celui que votre application de synchronisation porte, par exemple un nouveau dossier <code>Sioul</code> dans votre dossier Nextcloud. Avec un compte Nextcloud dans Sioul, vous pouvez choisir à la place <strong>Sioul le tient à jour avec votre Nextcloud</strong>, sans application de synchronisation.</li>
+<li><strong>Phrase de passe</strong>, puis <strong>Encore une fois</strong> : quelques mots que vous n’oublierez pas, au moins 12 caractères.</li>
+<li><strong>Partager</strong>.</li>
+</ol>
+<div class="admonition warning">
+<p class="admonition-title">Une phrase de passe perdue ne se retrouve pas</p>
+<p>Elle n’est jamais envoyée nulle part : personne ne peut donc la retrouver pour vous. Si elle est perdue, arrêtez le partage sur chaque appareil et recommencez avec un nouveau dossier. Rien n’est perdu sur vos appareils.</p>
+</div>
+<h3 id="join">Sur le nouvel appareil : rejoindre<a class="headerlink" href="#join" title="Permanent link">&para;</a></h3>
+<p>Installez Sioul et ouvrez-le. Son Porche propose <strong>Rejoindre vos autres appareils</strong>, par trois chemins :</p>
+<ul>
+<li><strong>Se connecter à Murena</strong>, ou <strong>Se connecter à un autre Nextcloud</strong> : la page de connexion de votre Nextcloud s’ouvre dans votre navigateur, puis Sioul y trouve votre dossier de partage.</li>
+<li><strong>J’utilise une application de synchronisation</strong> : choisissez le même dossier, tel que votre application de synchronisation le montre sur cet appareil.</li>
+</ul>
+<p>Tapez votre phrase de passe, une fois, et choisissez <strong>Rejoindre</strong>. Un premier échange apporte vos paramètres, vos comptes et vos heures. Les mots de passe ne voyagent jamais : <strong>Reste à vous connecter sur cet appareil</strong> liste les comptes qui demandent le leur, les courriels surtout. Donnez à chacun son mot de passe dans <strong>Comptes</strong>.</p>
+<p>Sur un ordinateur qui partage déjà, <strong>Ajouter un appareil</strong>, dans le même panneau, dit ce dont le nouvel appareil a besoin.</p>
+<h3 id="what-to-expect">À quoi vous attendre<a class="headerlink" href="#what-to-expect" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Vos règles vous suivent.</strong> Les heures, les listes et le « ne pas déranger » réglés sur un appareil valent sur les autres, le plus souvent en quelques minutes.</li>
+<li><strong>Chaque appareil choisit ce qui voyage depuis lui</strong>, partie par partie, sous <strong>Ce qui voyage depuis cet appareil</strong>.</li>
+<li><strong>Mettez vos appareils à jour ensemble quand vous le pouvez.</strong> Des appareils sur des versions différentes continuent de partager, mais une partie dont la forme est plus récente que ce qu’un appareil sait lire attend sur cet appareil jusqu’à sa mise à jour. Les listes de Sioul (projets, budgets…) ne quittent votre dossier de notes qu’une fois que chaque appareil a un Sioul qui connaît leur nouvelle place : un Sioul plus ancien fait attendre le déplacement jusqu’à sa mise à jour, ou jusqu’à ce que vous oubliiez cet appareil dans <strong>Paramètres ▸ Appareils</strong>.</li>
+<li><strong>Sur Android</strong>, une application de synchronisation n’apporte souvent les changements que toutes les demi-heures. Quand le dossier est sur votre Nextcloud, Sioul y lit lui-même les nouvelles de vos autres appareils : chaque minute tant qu’il est à l’écran ou qu’un autre de vos appareils est utilisé, et sinon toutes les quelques minutes en arrière-plan, tant que le téléphone y reste à jour.</li>
+</ul>
+<p>La suite : <a href="sharing.html">Partager entre vos appareils</a></p>
+<h2 id="next">Ensuite<a class="headerlink" href="#next" title="Permanent link">&para;</a></h2>
+<ul>
+<li><a href="going-further.html">Aller plus loin</a> : votre filtre à indésirables et vos filtres de courriel, les thèmes et les autres étiquettes, les tâches qui s’attendent, et les personnes pour qui vous faites des démarches.</li>
+<li><a href="first-steps.html">Premiers pas</a> : la fenêtre et ses touches, la connexion de chaque fournisseur, le dossier des notes, les sites que vous épinglez, et Sioul sur un téléphone.</li>
+<li><a href="hours.html">Les heures</a> et <a href="notifications.html">Ce qui vous joint, et quand</a> : les deux réglages qui façonnent tout le reste.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+  
+  
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Pied de page" >
+        
+          
+          <a href="../index.html" class="md-footer__link md-footer__link--prev" aria-label="Précédent: Accueil">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Précédent
+              </span>
+              <div class="md-ellipsis">
+                Accueil
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="./install.html" class="md-footer__link md-footer__link--next" aria-label="Suivant: Installer">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Suivant
+              </span>
+              <div class="md-ellipsis">
+                Installer
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; 2026 Aurélien Pierre · Sioul est un logiciel libre, sous licence GPL-3.0-or-later.
+    </div>
+  
+  
+    <nav class="sioul-footer-links" aria-label="Plus sur Sioul">
+      <a href="../privacy.html">Politique de confidentialité</a>
+      <a href="../terms.html">Conditions d’utilisation</a>
+      <a href="../../dev/index.html" hreflang="en">Pour les développeurs (en anglais)</a>
+      <a href="https://github.com/aurelienpierre/sioul/issues" rel="noopener">Questions et signalements, sur GitHub</a>
+    </nav>
+  
+  
+    <div class="sioul-footer-made">
+      Fait avec
+      <a href="https://zensical.org/" target="_blank" rel="noopener">Zensical</a>
+    </div>
+  
+</div>
+      
+        
+<div class="md-social">
+  
+    
+    
+    
+    
+    <a href="https://github.com/aurelienpierre/sioul" target="_blank" rel="noopener" title="Les sources de Sioul et ses questions, sur GitHub" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M216.5 362.5c-66-8-112.5-55.5-112.5-117 0-25 9-52 24-70-6.5-16.5-5.5-51.5 2-66 20-2.5 47 8 63 22.5 19-6 39-9 63.5-9s44.5 3 62.5 8.5c15.5-14 43-24.5 63-22 7 13.5 8 48.5 1.5 65.5 16 19 24.5 44.5 24.5 70.5 0 61.5-46.5 108-113.5 116.5 17 11 28.5 35 28.5 62.5v52c0 15 12.5 23.5 27.5 17.5C441 459.5 512 369 512 257 512 115.5 397 0 255.5 0S0 115.5 0 257c0 111 70.5 203 165.5 237.5 13.5 5 26.5-4 26.5-17.5v-40c-7 3-16 5-24 5-33 0-52.5-18-66.5-51.5-5.5-13.5-11.5-21.5-23-23-6-.5-8-3-8-6 0-6 10-10.5 20-10.5 14.5 0 27 9 40 27.5 10 14.5 20.5 21 33 21s20.5-4.5 32-16c8.5-8.5 15-16 21-21"/></svg>
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog" role="status" aria-atomic="true">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      
+      
+        
+        
+      <script id="__config" type="application/json">{"annotate":null,"base":"..","features":["content.code.copy","content.tooltips","navigation.footer","navigation.instant","navigation.sections","navigation.tabs","search.highlight"],"redirect":null,"search":"../assets/javascripts/workers/search.7d14d953.min.js","tags":null,"translations":{"clipboard.copied":"Copié dans le presse-papier","clipboard.copy":"Copier dans le presse-papier","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 de plus sur cette page","search.result.more.other":"# de plus sur cette page","search.result.none":"Aucun document trouvé","search.result.one":"1 document trouvé","search.result.other":"# documents trouvés","search.result.placeholder":"Taper pour démarrer la recherche","search.result.term.missing":"Non trouvé","select.version":"Sélectionner la version"},"version":null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.67a597eb.min.js"></script>
+      
+    
+  </body>
+</html>

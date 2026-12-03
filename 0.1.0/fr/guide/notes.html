@@ -1,0 +1,2378 @@
+
+<!doctype html>
+<html lang="fr" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Les notes dans Sioul – votre propre dossier de fichiers Markdown, le même qu’un coffre Obsidian ou que vos notes Nextcloud, lié à vos tâches, à vos courriels et à vos événements, avec des images, des PDF et des mémos vocaux ; rien de chargé ni d’exécuté à l’ouverture d’une note ; comparé aux autres applications de notes.">
+      
+      
+        <meta name="author" content="Aurélien Pierre">
+      
+      
+        <link rel="canonical" href="https://sioul.aurelienpierre.com/0.1.0/fr/guide/notes.html">
+      
+      
+        <link rel="prev" href="./contacts.html">
+      
+      
+        <link rel="next" href="./projects.html">
+      
+      
+        
+          <link rel="alternate" href="/0.1.0/" hreflang="en">
+        
+          <link rel="alternate" href="/0.1.0/fr/" hreflang="fr">
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.svg">
+      <meta name="generator" content="zensical-0.0.67">
+    
+    
+      
+        <title>Les notes - Sioul</title>
+      
+    
+    
+      
+        
+      
+      <link rel="stylesheet" href="../assets/stylesheets/modern/main.4ae390e2.min.css">
+      
+        
+          
+        
+        <link rel="stylesheet" href="../assets/stylesheets/modern/palette.96d1a7e4.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
+    
+      
+
+    
+    
+  
+  <meta name="robots" content="noindex">
+  
+  <link rel="icon" type="image/png" sizes="32x32" href="../assets/images/favicon-32.png">
+  <link rel="apple-touch-icon" href="../assets/images/apple-touch-icon.png">
+
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer" aria-label="Navigation"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#notes" class="md-skip">
+          Aller au contenu
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+        <aside class="md-banner">
+          <div class="md-banner__inner md-grid md-typeset">
+            
+            <div class="sioul-version">Ce guide est celui de Sioul 0.1.0, publiée le 23 novembre 2026, tel qu’il était ce jour-là.
+      <a href="/fr/">Le guide de la version en développement</a> ·
+      <a href="https://github.com/aurelienpierre/sioul/releases/tag/v0.1.0" rel="noopener">Télécharger la 0.1.0</a>
+  <label class="sioul-version__choice" hidden>Version du guide
+    <select data-sioul-versions data-lang="fr"></select>
+  </label>
+  </div>
+  <script>
+  (function () {
+    var select = document.querySelector("[data-sioul-versions]");
+    if (!select || !window.fetch) return;
+    var french = select.getAttribute("data-lang") === "fr";
+    fetch("/versions.json").then(function (answer) {
+      return answer.ok ? answer.json() : Promise.reject();
+    }).then(function (versions) {
+      // The version this page belongs to: the folder its address starts with, else main (the root).
+      function split() {
+        var rest = location.pathname.replace(/^\//, ""), here = "";
+        versions.forEach(function (v) { if (v.path && rest.indexOf(v.path) === 0) here = v.path; });
+        return { here: here, page: rest.slice(here.length) };
+      }
+      var now = split();
+      versions.forEach(function (v) {
+        var option = document.createElement("option"), title = v.version;
+        if (!v.path) {
+          title = french ? "en développement (main)" : "in development (main)";
+        } else if (v.date) {
+          var day = new Date(v.date + "T12:00:00");
+          title += " (" + day.toLocaleDateString(french ? "fr-FR" : "en-GB", { day: "numeric", month: "long", year: "numeric" }) + ")";
+        }
+        option.value = v.path;
+        option.textContent = title;
+        option.selected = v.path === now.here;
+        select.appendChild(option);
+      });
+      select.parentNode.hidden = false;
+      select.addEventListener("change", function () {
+        var page = split().page;
+        var home = "/" + select.value + (page.indexOf("fr/") === 0 ? "fr/" : "");
+        var target = "/" + select.value + page;
+        fetch(target, { method: "HEAD" }).then(function (answer) {
+          location.href = answer.ok ? target : home;
+        }, function () { location.href = home; });
+      });
+    }).catch(function () {});
+  })();
+  </script>
+
+          </div>
+          
+        </aside>
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="En-tête">
+    <a href="./.." title="Sioul" class="md-header__button md-logo" aria-label="Sioul" data-md-component="logo">
+      
+  <img src="../assets/images/logo.svg" alt="Sioul">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer" aria-label="Navigation">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-menu" viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Sioul
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Les notes
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Passer aux couleurs claires"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Passer aux couleurs claires" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun-moon" viewBox="0 0 24 24"><path d="M12 2v2M14.837 16.385a6 6 0 1 1-7.223-7.222c.624-.147.97.66.715 1.248a4 4 0 0 0 5.26 5.259c.589-.255 1.396.09 1.248.715M16 12a4 4 0 0 0-4-4M19 5l-1.256 1.256M20 12h2"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Passer aux couleurs sombres"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Passer aux couleurs sombres" for="__palette_2" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Couleurs comme le système les a"  type="radio" name="__palette" id="__palette_2">
+    
+      <label class="md-header__button md-icon" title="Couleurs comme le système les a" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-moon" viewBox="0 0 24 24"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+      <div class="md-header__option">
+  <div class="md-select">
+    
+    <button class="md-header__button md-icon" aria-label="Sélectionner la langue">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-languages" viewBox="0 0 24 24"><path d="m5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6"/></svg>
+    </button>
+    <div class="md-select__inner">
+      <ul class="md-select__list">
+        
+          <li class="md-select__item">
+            <a href="/0.1.0/" hreflang="en" class="md-select__link">
+              English
+            </a>
+          </li>
+        
+          <li class="md-select__item">
+            <a href="/0.1.0/fr/" hreflang="fr" class="md-select__link">
+              Français
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</div>
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search" aria-label="Recherche">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog" aria-label="Recherche">
+  <button type="button" class="md-search__button">
+    Recherche
+  </button>
+</div>
+      
+    
+    <div class="md-header__source">
+      
+    </div>
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="./.." title="Sioul" class="md-nav__button md-logo" aria-label="Sioul" data-md-component="logo">
+      
+  <img src="../assets/images/logo.svg" alt="Sioul">
+
+    </a>
+    Sioul
+  </label>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_1" id="__nav_1_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Guide
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_1_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_1">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Guide
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Accueil
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_2" id="__nav_1_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Pour commencer
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Pour commencer
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./getting-started.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  L’essentiel
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./install.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Installer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./first-steps.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Premiers pas
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./going-further.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Aller plus loin
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./clients.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Travailler pour des clients
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_3" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_1_3" id="__nav_1_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  La fenêtre
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_3_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_1_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  La fenêtre
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./porch.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Le Porche
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./mail.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les courriels
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./tasks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les tâches
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./agenda.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  L’agenda
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./contacts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les contacts et la carte
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les notes
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="notes.html" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les notes
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+
+<nav class="md-nav md-nav--secondary" aria-label="Table des matières">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table des matières
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#in-short" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        En bref
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-is-protected" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Protégé par défaut
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-same-folder-as-obsidian-and-nextcloud-notes" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Le même dossier qu’Obsidian et que Nextcloud Notes
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#your-notes-folder" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Votre dossier de notes
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#finding-a-note" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Trouver une note
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#reading-and-writing" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Lire et écrire
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#new-notes" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Nouvelles notes
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#pictures-pdfs-and-sounds" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Images, PDF et sons
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#renaming-and-deleting" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Renommer et supprimer
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#on-several-computers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Sur plusieurs appareils
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#going-further" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Pour aller plus loin
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#compared-with-other-apps" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Comparé à d’autres applications
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#for-technical-readers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Côté technique
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./projects.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les projets
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./supplies.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les stocks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./time.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Le temps et les factures
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./budgets.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les budgets et les comptes bancaires
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./papers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les papiers et les lettres
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./health.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  La santé
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./sites.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les sites
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./accounts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les comptes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./settings.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les paramètres
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_4" id="__nav_1_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Dans tout Sioul
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_4_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_4">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Dans tout Sioul
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./hours.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les heures : travail, démarches, loisirs, repas, sommeil
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./notifications.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Ce qui vous joint, et quand
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./pauses.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les pauses : temps libre et pause
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./calls.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les appels : qui peut sonner, et quand
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./texts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les SMS : lus et envoyés depuis votre ordinateur
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./ties.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les liens : la chaîne de chaque chose
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./sharing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Partager entre vos appareils
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./ai-agent.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Avec un agent d’IA
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./privacy-security.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Vie privée et sécurité
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./compatibility.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Fonctionne avec
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../privacy.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Politique de confidentialité
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../terms.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Conditions d’utilisation
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../support.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Soutenir Sioul
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  
+                    
+                    
+                    
+                      
+                    
+                    
+                      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+                      <div class="md-sidebar-button__wrapper">
+                        <label class="md-sidebar-button" for="__toc"></label>
+                      </div>
+                    
+                  
+                  <div class="md-sidebar__inner">
+                    
+
+
+<nav class="md-nav md-nav--secondary" aria-label="Table des matières">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table des matières
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#in-short" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        En bref
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-is-protected" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Protégé par défaut
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-same-folder-as-obsidian-and-nextcloud-notes" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Le même dossier qu’Obsidian et que Nextcloud Notes
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#your-notes-folder" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Votre dossier de notes
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#finding-a-note" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Trouver une note
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#reading-and-writing" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Lire et écrire
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#new-notes" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Nouvelles notes
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#pictures-pdfs-and-sounds" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Images, PDF et sons
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#renaming-and-deleting" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Renommer et supprimer
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#on-several-computers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Sur plusieurs appareils
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#going-further" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Pour aller plus loin
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#compared-with-other-apps" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Comparé à d’autres applications
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#for-technical-readers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Côté technique
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+<h1 id="notes">Les notes<a class="headerlink" href="#notes" title="Permanent link">&para;</a></h1>
+<h2 id="in-short">En bref<a class="headerlink" href="#in-short" title="Permanent link">&para;</a></h2>
+<p>Vos notes sont un dossier de fichiers Markdown qui reste à vous. Ce peut être votre coffre Obsidian, ou le dossier que Nextcloud Notes garde dans votre Nextcloud : Sioul le lit là où il est, n’importe rien, et vous pouvez continuer à y écrire avec n’importe quel autre programme. Une note peut être liée à une tâche, un courriel, un événement ou une personne, et une ligne avec une case vide devient une tâche en un clic. Les images, les PDF et les mémos vocaux sont à côté de vos notes et s’ouvrent sur place. Vos notes voyagent avec la synchronisation que vous utilisez déjà, ou scellées, avec le partage de Sioul.</p>
+<h2 id="what-is-protected">Protégé par défaut<a class="headerlink" href="#what-is-protected" title="Permanent link">&para;</a></h2>
+<ul>
+<li>Vos notes restent de simples fichiers dans votre propre dossier, sur votre appareil. Sioul n’a pas de serveur à lui, et n’envoie vos notes nulle part où vous ne les avez pas envoyées.</li>
+<li>Ouvrir une note ne charge rien depuis internet. Une image venue du web s’affiche comme un lien vers elle : personne n’apprend que vous lisez la note. Rien de ce qui est écrit dans une note ne peut s’exécuter : le HTML s’affiche comme le texte qu’il est, sauf de simples marques comme le gras et l’italique.</li>
+<li>Un lien dans une note ouvre une page web, une adresse électronique, un numéro de téléphone ou un fichier de cet appareil. Un programme, un script ou un installateur ne se lance jamais depuis une note : son dossier s’ouvre à la place. Un lien vers un dossier partagé du réseau n’est pas suivi.</li>
+<li>Quand le partage de Sioul transporte vos notes, chacune est scellée sur votre appareil avant de le quitter. Le serveur du dossier partagé voit la taille de chaque fichier scellé, jamais son nom ni ce qu’il dit.</li>
+<li>Quand un changement venu d’un autre appareil remplace une note ici, la note telle qu’elle était est gardée sur cet appareil, pour être remise : <strong>Paramètres ▸ Partage ▸ Voir les versions précédentes</strong> (<a href="sharing.html#putting-back-an-older-version">Remettre une version précédente</a>).</li>
+</ul>
+<h2 id="the-same-folder-as-obsidian-and-nextcloud-notes">Le même dossier qu’Obsidian et que Nextcloud Notes<a class="headerlink" href="#the-same-folder-as-obsidian-and-nextcloud-notes" title="Permanent link">&para;</a></h2>
+<p>Choisissez votre coffre Obsidian, ou le dossier <strong>Notes</strong> que Nextcloud Notes garde dans votre Nextcloud, comme dossier de notes de Sioul. Les deux programmes continuent de marcher à côté de Sioul, sur les mêmes fichiers : rien n’est importé, rien n’est converti. Une fois les listes de Sioul déplacées dans son propre dossier et ses anciens fichiers retirés, aucune ne reste parmi vos notes (<a href="sharing.html#where-sioul-keeps-its-lists">Où Sioul garde ses listes</a>).</p>
+<ul>
+<li><strong>Ce qu’écrit Obsidian</strong> se lit comme Obsidian le lit : les <code>[[liens]]</code> entre notes, les images montrées par <code>![[image.png]]</code>, les <code>#étiquettes</code>, les propriétés en haut d’une note (son titre, ses étiquettes et ses autres noms), les cases à cocher, et les notes qui renvoient à celle-ci. Une note renommée dans Sioul emmène avec elle les liens des autres notes. Une note mise à la corbeille va dans le dossier <code>.trash</code> du coffre, comme le fait la corbeille propre à Obsidian.</li>
+<li><strong>Ce qu’écrit Nextcloud Notes</strong> se lit comme le Markdown qu’il est : ses catégories sont des dossiers, et ses notes, en <code>.txt</code> ou en <code>.md</code>, gardent leur nom et leur extension. Les nouvelles notes faites dans Sioul sont en <code>.md</code>, que Nextcloud Notes montre aussi, sur le web et dans ses applications pour téléphone.</li>
+<li><strong>Ce que Sioul ajoute reste du Markdown simple</strong> : une note liée à une tâche, un courriel ou un événement contient un lien ordinaire, ou une ligne en haut, que les autres programmes montrent comme un lien ou laissent de côté.</li>
+<li><strong>Jamais à lui</strong> : Sioul n’écrit que les notes que vous écrivez ou faites à partir de lui. Il ne lit jamais le dossier de réglages d’Obsidian, la corbeille, ni aucun dossier caché.</li>
+</ul>
+<p>Une partie de ce que dessine Obsidian, Sioul le montre comme le texte que c’est : les encadrés, les surlignages, les notes de bas de page, les formules et les diagrammes. Une note intégrée dans une autre (<code>![[une autre note]]</code>) s’affiche comme un lien vers elle ; les images s’affichent sur place.</p>
+<figure>
+  <a href="../assets/screens/fr/notes.png" title="Ouvrir l’image en grand"><img alt="La page Notes : un champ de recherche, Nouvelle note et les autres boutons, puis Voir et Type sur une ligne au-dessus de toutes les notes dans leurs dossiers, Projets déplié ; une note ouverte au milieu, son chemin et ses étiquettes sous son titre, Modifier et Aa à côté, son texte avec des liens et l’image d’un croquis ; à droite, Ajouter et Lier à…, ce qui lui est lié (des tâches, un courriel, d’autres notes) avec Les voir tous, et ses lignes non cochées." loading="lazy" src="../assets/screens/fr/notes.png" /></a>
+<br />
+<figcaption>Une note, en lecture, avec ce qui lui est lié sur le côté.</figcaption>
+</figure>
+<h2 id="your-notes-folder">Votre dossier de notes<a class="headerlink" href="#your-notes-folder" title="Permanent link">&para;</a></h2>
+<p>Vos notes sont de simples fichiers Markdown dans un dossier à vous, sur cet appareil, que d’autres logiciels, un éditeur de notes parmi eux, peuvent ouvrir et synchroniser : Sioul s’y lie et ne les possède jamais. Tant que cet appareil n’en a pas, la page Notes le demande à sa place, en une phrase, avec <strong>Choisir un dossier…</strong>, qui ouvre le sélecteur de dossiers de votre système (sur Android, celui de Sioul, qui demande d’abord l’accès d’Android à tous vos fichiers, avec <strong>Autoriser l’accès aux fichiers</strong>) ; la page se remplit une fois un dossier choisi. Un dossier réglé mais illisible (sur un disque qui n’est pas branché, déplacé ou renommé) se dit de la même façon, avec son chemin et <strong>Choisir de nouveau…</strong> ; rebranché, la page se remplit d’elle-même en moins d’une minute. Jamais une liste vide à sa place. Ensuite, le dossier se change dans les réglages de la page (⚙), <strong>Le dossier des notes</strong>, sa première ligne ; il est propre à cet appareil, chacun de vos appareils disant où est sa copie. <strong>Paramètres ▸ Partage</strong> dit de quel dossier il s’agit, avec un bouton qui mène à cette ligne : <strong>Le dossier des notes, dans Notes</strong>. Le dossier ne garde que vos notes : Sioul garde ses propres listes (les projets, les budgets, les listes de vos papiers et de vos courriers) dans son propre dossier, toujours des fichiers texte simples que vous pouvez modifier à la main, et les fichiers de vos papiers et de vos courriers dans des dossiers à eux. Tant que vous ne les y avez pas déplacés, une fois, sur chaque appareil, ils sont dans le dossier de notes à côté de vos notes ; après le déplacement, les anciens fichiers y restent jusqu’à ce que vous les retiriez, une fois que chaque appareil a fait le déplacement (<strong>Paramètres ▸ Partage ▸ Les retirer</strong>). Tant qu’ils y sont, les PDF et les images de vos papiers et de vos courriers apparaissent dans la liste de vos notes, dans leurs dossiers <code>papers</code> et <code>letters</code> (<a href="sharing.html#where-sioul-keeps-its-lists">Où Sioul garde ses listes</a>). Là où aucune synchronisation ne transporte le dossier de notes, le partage de Sioul peut transporter vos notes, si vous y activez <strong>Notes</strong> (<a href="sharing.html">Le partage</a>).</p>
+<h2 id="finding-a-note">Trouver une note<a class="headerlink" href="#finding-a-note" title="Permanent link">&para;</a></h2>
+<p>La recherche vient d’abord : <strong>Chercher dans les notes</strong> trouve une note par son titre, son dossier ou ses étiquettes dès que vous tapez, puis, après une courte pause, par les mots qu’elle contient. Chaque mot tapé compte, où qu’il soit dans la note, majuscules et accents à part. Les notes trouvées par leur titre viennent d’abord, puis celles trouvées par leur texte, les plus récemment changées en tête, chacune avec la ligne qui contient vos mots. Tant que Sioul cherche encore dans les textes, la liste le dit. Seules les notes de texte sont lues : un PDF ou un son est trouvé par son nom, et la liste le dit quand l’un d’eux aurait pu répondre.</p>
+<p>Sous la recherche, une ligne porte deux choix, que Sioul garde sur cet appareil tels que vous les laissez :</p>
+<ul>
+<li><strong>Voir</strong> : <strong>Par dossier</strong>, comme la page s’ouvre : les notes <strong>changées récemment</strong> (les dix dernières, repliées sous leur titre jusqu’à ce que vous l’ouvriez), puis toutes les notes dans leurs dossiers, repliés jusqu’à ce que vous les ouvriez. <strong>Par modification</strong> : une seule liste, la plus récente d’abord, sous Aujourd’hui, Cette semaine, Ce mois-ci, Plus tôt cette année, puis chaque année d’avant. <strong>Par création</strong> : de même, selon le jour où chaque note a été créée, celles dont le jour n’est pas connu à la fin, sous <strong>Date inconnue</strong>.</li>
+<li><strong>Type</strong> : <strong>Tous</strong>, <strong>Texte</strong>, <strong>Son</strong>, <strong>PDF</strong> ou <strong>Autres</strong> (images et documents de bureautique). Il restreint de même les dossiers, les listes datées et ce que trouve la recherche ; un dossier qui ne contient rien de ce type n’est pas montré.</li>
+</ul>
+<p>Aucun classement ne vous est demandé.</p>
+<p><strong>Quand une note a été créée.</strong> Sioul le lit dans la note elle-même, quand ses propriétés, en haut, le disent : <code>created: 2026-10-05</code>, sinon <code>date:</code>, un jour ou un moment (<code>2026-10-05T09:12</code>). Sinon, il prend le jour où, d’après votre système, le fichier de la note a été créé sur cet appareil. Un fichier qu’un programme de synchronisation a apporté (Nextcloud, Dropbox, Syncthing, le partage de Sioul) a été créé, pour chaque appareil, le jour où il y est arrivé, et une version plus récente apportée ensuite arrive à nouveau. Quand Sioul enregistre une note, il garde le jour où elle a d’abord été créée, bien qu’il en écrive chaque fois un nouveau fichier. Là où le système ne le dit pas (sur Android, entre autres), la note est rangée sous <strong>Date inconnue</strong> : Sioul ne prend jamais le jour de la dernière modification d’une note pour celui de sa création. Une ligne <code>created:</code> dans les propriétés d’une note garde son jour quoi qu’il arrive à son fichier.</p>
+<h2 id="reading-and-writing">Lire et écrire<a class="headerlink" href="#reading-and-writing" title="Permanent link">&para;</a></h2>
+<p>Une note s’ouvre pour être lue. Ses liens se suivent d’un clic, où qu’ils mènent : une autre note, une tâche, un courriel, un événement, un contact, une page web.</p>
+<ul>
+<li><strong>Modifier</strong> passe à l’écriture, en Markdown ; <strong>Enregistrer</strong> (ou Ctrl+S) garde le texte. <strong>Lire</strong> revient à la lecture, la note enregistrée.</li>
+<li>Pendant la lecture, une sélection faite à la souris ou au doigt reste dans un seul paragraphe, élément de liste, tableau ou bloc de code. <strong>Ctrl+A</strong> sélectionne toute la note, et <strong>Ctrl+C</strong> copie alors tout son texte, en Markdown.</li>
+<li><code>[[Une autre note]]</code> renvoie à une note par son nom, où qu’elle soit dans le dossier. Les liens Markdown, les <code>#étiquettes</code> et les propriétés en haut d’une note marchent aussi.</li>
+<li>Chaque note montre ce qui renvoie vers elle, et ce à quoi elle est liée : tâches, courriels, événements, personnes, projets. <strong>Lier à…</strong> la lie à quelque chose qui existe déjà ; <strong>Ajouter ▾</strong> fait une tâche, un événement ou un courriel lié à elle.</li>
+<li><strong>Aa</strong> règle la police, sa taille et l’interligne, pour la lecture sur cet appareil.</li>
+<li><strong>Plan</strong> : une note qui a deux titres ou plus les montre, chacun en retrait selon son niveau. Là où la fenêtre est assez large pour la colonne à côté de la note, ils sont en haut de celle-ci, au-dessus de ce à quoi la note est liée ; sur un téléphone ou dans une fenêtre étroite, ils se replient en haut de la note, sous <strong>Plan</strong>, fermé jusqu’à ce que vous l’ouvriez. Un titre touché amène sa place en haut de la note, lue ou en cours d’écriture (le curseur va alors à sa ligne) ; dans le pli, celui-ci se referme. Pendant la lecture, le titre de la partie en haut de la note est teinté. Pendant que vous écrivez, le plan suit votre texte après une courte pause.</li>
+</ul>
+<p>Une note changée sur un autre appareil, venue par le partage, s’affiche aussitôt, comme sur les pages Santé, Papiers et Temps ; pendant que vous y tapez, ce que vous avez tapé reste tel quel, et une ligne sous son titre dit qu’une version plus récente est arrivée. Si la note a changé ailleurs pendant que vous écriviez (sur un autre appareil, par une application de synchronisation, dans un autre programme), votre version n’est jamais enregistrée par-dessus : elle est gardée à côté, sous « Plan (conflict 2026-10-05 21.50) » (ce mot anglais, tel quel), et reste ouverte ; la ligne d’état le dit. L’autre version garde le nom. Sur un petit écran, la note ouverte prend toute la page, et <strong>Retour</strong> garde la note, enregistrée, et la ferme.</p>
+<p>Une ligne comme <code>- [ ] Demander l’attestation</code>, non cochée, est listée à côté de la note (sous elle sur un écran étroit), sous <strong>Lignes non cochées</strong>, à un clic de devenir une tâche : <strong>En faire une tâche</strong>. La tâche reste liée à sa note.</p>
+<h2 id="new-notes">Nouvelles notes<a class="headerlink" href="#new-notes" title="Permanent link">&para;</a></h2>
+<p><strong>Nouvelle note</strong>, ou <strong>Nouveau ▾ ▸ Une note</strong>, demande son titre. Chaque nouvelle note va dans un dossier de vos notes, réglé dans le ⚙ de la page Notes, sous le dossier des notes : <strong>Les nouvelles notes vont dans</strong> (<code>notes</code>, sauf si vous le changez). Les notes que vous faites depuis ailleurs y vont aussi :</p>
+<ul>
+<li>depuis un courriel : avec son objet pour titre, en commençant par qui l’a écrit et ses premières lignes citées, le courriel lié à elle ;</li>
+<li>depuis un événement : datée, avec la liste des personnes invitées, liée dans les deux sens, puis <strong>Envoyer aux personnes invitées</strong> ;</li>
+<li>depuis une tâche, liée à elle.</li>
+</ul>
+<p>Pour faire une note ailleurs, faites un clic droit sur son dossier (sur un écran tactile, un appui long) : <strong>Nouvelle note ici…</strong>. Le même menu propose <strong>Nouveau dossier dedans…</strong>, <strong>Renommer le dossier…</strong> et <strong>Retirer ce dossier vide</strong>. <strong>Nouveau dossier</strong>, le bouton à côté de <strong>Nouvelle note</strong>, fait un dossier en haut de vos notes.</p>
+<h2 id="pictures-pdfs-and-sounds">Images, PDF et sons<a class="headerlink" href="#pictures-pdfs-and-sounds" title="Permanent link">&para;</a></h2>
+<p>Ce sont aussi des notes, listées à côté des fichiers Markdown, et ouvertes sur place : une image ajustée à la page, les pages d’un PDF, un son avec lecture, pause et position. Elles peuvent être liées à des tâches et à des projets comme toute note. <strong>Ouvrir avec…</strong> ouvre le fichier dans le programme que votre système a pour lui. Sur Android, les pages d’un PDF ne s’affichent pas dans Sioul : <strong>Ouvrir avec…</strong> le confie au lecteur de PDF du téléphone ou de la tablette.</p>
+<p>Les documents bureautiques (un texte, un tableur, une présentation, un livre numérique : <code>odt</code>, <code>ods</code>, <code>odp</code>, <code>odg</code>, <code>doc</code>, <code>docx</code>, <code>xls</code>, <code>xlsx</code>, <code>ppt</code>, <code>pptx</code>, <code>rtf</code>, <code>epub</code>), dont ceux qu’un site a proposés et que vous avez rangés dans Notes (<a href="sites.html#downloads">Sites</a>), sont listés aussi, par leur nom, et se lient comme toute note ; <strong>Ouvrir avec…</strong> les ouvre dans un autre programme. Aucun autre type de fichier n’est une note.</p>
+<p>Les pages d’un PDF prennent la largeur ; Ctrl et la molette, ou deux doigts, les agrandissent. Son texte se sélectionne et se copie. Un lien vers une autre page y va ; un lien vers le web ou vers une adresse dit d’abord où il mène, sous les pages (« Ouvre example.org : https://… »), et ne s’ouvre qu’avec <strong>Ouvrir</strong>, une adresse dans la fenêtre d’écriture de Sioul, comme un lien dans un courriel. Tout autre type de lien (vers un fichier de votre ordinateur, un script) n’est pas suivi, et la ligne le dit.</p>
+<p><code>![[scan.png]]</code> montre l’image dans une note.</p>
+<p><strong>Enregistrer un mémo vocal</strong> lance l’enregistrement ; le même bouton, qui affiche alors <strong>Arrêter</strong> et la durée enregistrée, le termine. Le mémo va dans un dossier <code>memos</code>, à l’intérieur du dossier où vont les nouvelles notes, et s’ouvre comme une note. Le micro n’est ouvert que pendant l’enregistrement.</p>
+<h2 id="renaming-and-deleting">Renommer et supprimer<a class="headerlink" href="#renaming-and-deleting" title="Permanent link">&para;</a></h2>
+<p>Un clic droit sur une note, ou un appui long sur un écran tactile :</p>
+<ul>
+<li><strong>Renommer…</strong> : les notes qui renvoient vers elle, et les tâches qui lui sont liées, suivent le nouveau nom. Un dossier renommé emmène ses notes, et leurs liens suivent aussi.</li>
+<li><strong>Mettre à la corbeille</strong> : la note va dans le <code>.trash</code> du dossier, avec <strong>Annuler</strong>.</li>
+</ul>
+<h2 id="on-several-computers">Sur plusieurs appareils<a class="headerlink" href="#on-several-computers" title="Permanent link">&para;</a></h2>
+<p>Vos notes voyagent avec la synchronisation de leur dossier : Nextcloud, Dropbox, Syncthing. Là où aucune synchronisation ne transporte le dossier, sur Android par exemple, le partage de Sioul les transporte, scellées, fichier par fichier, une fois <strong>Notes</strong> activé dans le partage. Sioul ne transporte pas un dossier qu’une application de synchronisation transporte déjà : deux transporteurs déferaient les changements l’un de l’autre. Voir <a href="sharing.html">Partager entre vos appareils</a>.</p>
+<p>Sur Android, Sioul garde son propre dossier de notes : activez <strong>Notes</strong> dans le partage, sur le téléphone ou la tablette et sur un ordinateur, et donnez à Sioul l’accès d’Android à tous vos fichiers (<a href="sharing.html#notes-and-papers">Les notes et les papiers</a>).</p>
+<p>Une note liée qui n’est pas encore arrivée apparaît estompée, avec « Pas encore sur cet appareil : sa synchronisation est peut-être en cours (Nextcloud, Dropbox). »</p>
+<h2 id="going-further">Pour aller plus loin<a class="headerlink" href="#going-further" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Les liens écrits dans la note</strong> : quand vous liez une note à quelque chose, Sioul écrit son adresse en haut de la note, entre deux lignes <code>---</code>, sous <code>links:</code> (ou <code>task:</code>, <code>event:</code>, <code>mail:</code>, <code>contact:</code>). Vous pouvez les y écrire vous-même, ou les retirer ; les adresses sont dans <a href="#for-technical-readers">Côté technique</a>.</li>
+<li><strong>Les liens vers un titre, ou avec d’autres mots</strong> : <code>[[Plan#Budget]]</code>, qui nomme un titre de la note comme Obsidian l’écrit, ouvre la note à ce titre (ses mots, majuscules à part, ou tels qu’une page web les écrit, <code>#budget-2026</code> ; un titre introuvable ouvre la note à son début), et <code>[[Plan|le plan]]</code> montre d’autres mots pour le lien, comme dans Obsidian.</li>
+<li><strong>Les étiquettes avec une barre oblique</strong> : <code>#démarches/courriers</code> se lit comme une seule étiquette, comme Obsidian écrit ses étiquettes imbriquées ; chercher « démarches » la trouve.</li>
+<li><strong>Les versions précédentes</strong> : avant qu’un changement venu d’un autre appareil remplace ou retire une note ici, la note telle qu’elle était est gardée sur cet appareil. Le plus souvent, elle l’est comme un renvoi vers sa copie dans le dossier de partage, qui garde une note remplacée deux semaines : le renvoi part au bout de 12 jours, si peu de versions qu’il y ait. Une note dont la copie a quitté le dossier est copiée ici à la place, comme les autres fichiers : ses 20 dernières copies, et toutes celles des 30 derniers jours. Une note effacée sur un autre appareil est gardée comme une copie elle aussi, déplacée ici, ce qui ne prend aucune place : sa copie dans le dossier de partage le quitte alors dès que chacun de vos appareils a lu qu’elle était effacée. Les modifications que vous faites sur cet appareil ne créent pas de version ; votre application de synchronisation ou votre serveur peuvent garder les leurs (Nextcloud le fait).</li>
+<li><strong>Des sons pour travailler</strong> : les sons que vous mettez dans un dossier <code>sounds</code> (ou <code>sons</code>) de vos notes sont proposés par le bouton des sons pendant que vous travaillez (<a href="tasks.html#sounds">Tâches</a>).</li>
+</ul>
+<h2 id="compared-with-other-apps">Comparé à d’autres applications<a class="headerlink" href="#compared-with-other-apps" title="Permanent link">&para;</a></h2>
+<p><strong>Un dossier que d’autres programmes lisent aussi.</strong> Les notes de Sioul sont là pour se tenir à côté de vos tâches, de vos courriels et de vos journées. Parmi ces applications, seuls Sioul et Obsidian ouvrent un coffre Obsidian là où il est. Sioul lie une note à vos tâches, à vos courriels et à vos événements, dans les deux sens, et fait une tâche d’une ligne avec une case ; OneNote en fait une partie avec Outlook, sous Windows, et Joplin fait une note d’un courriel transféré à son service payant. Son partage scellé emploie XChaCha20-Poly1305 et Argon2id, comme Standard Notes, à travers n’importe quelle application de synchronisation et sans compte. D’autres font plus ailleurs : Sioul ne cherche pas les mots à l’intérieur de vos notes, n’a ni dessin, ni écriture à la main, ni texte lu dans les images, ne peut pas partager une note avec d’autres personnes, et ne garde les versions précédentes que quand un changement venu d’un autre appareil remplace une note.</p>
+<p>En octobre 2026, d’après la documentation de chaque application.</p>
+<p>✓ documenté ; <strong>en partie</strong>, avec une note ; ✗ introuvable dans la documentation de l’application (pour Sioul : pas fait) ; ? pas confirmé ; — sans objet. La colonne de Sioul a été vérifiée dans son code.</p>
+<div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">Au quotidien</label><label for="__tabbed_1_2">Technique</label></div>
+<div class="tabbed-content">
+<div class="tabbed-block">
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Sioul</th>
+<th>Obsidian</th>
+<th>Joplin</th>
+<th>Nextcloud Notes</th>
+<th>Standard Notes</th>
+<th>OneNote</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Vos notes sont de simples fichiers, dans un dossier que vous choisissez</td>
+<td>✓</td>
+<td>✓</td>
+<td>✗</td>
+<td>✓</td>
+<td>✗</td>
+<td>✗</td>
+</tr>
+<tr>
+<td>Ouvre un coffre Obsidian là où il est, liens et étiquettes compris</td>
+<td>✓</td>
+<td>✓</td>
+<td>✗¹</td>
+<td>✗²</td>
+<td>✗</td>
+<td>✗</td>
+</tr>
+<tr>
+<td>Des liens entre notes, et les notes qui renvoient à celle-ci</td>
+<td>✓</td>
+<td>✓</td>
+<td>en partie³</td>
+<td>✗</td>
+<td>✓</td>
+<td>en partie⁴</td>
+</tr>
+<tr>
+<td>Une note liée à une tâche, un courriel ou un événement</td>
+<td>✓</td>
+<td>✗⁵</td>
+<td>en partie⁶</td>
+<td>✗</td>
+<td>✗</td>
+<td>en partie⁷</td>
+</tr>
+<tr>
+<td>Une ligne avec une case transformée en tâche</td>
+<td>✓</td>
+<td>✗</td>
+<td>✗</td>
+<td>✗</td>
+<td>✗</td>
+<td>✓⁷</td>
+</tr>
+<tr>
+<td>Images, PDF, et son enregistré dans l’application</td>
+<td>✓</td>
+<td>✓</td>
+<td>✓</td>
+<td>en partie⁸</td>
+<td>en partie⁹</td>
+<td>✓</td>
+</tr>
+<tr>
+<td>Trouve une note par les mots qu’elle contient</td>
+<td>✓¹⁰</td>
+<td>✓</td>
+<td>✓</td>
+<td>?</td>
+<td>?</td>
+<td>✓</td>
+</tr>
+<tr>
+<td>Dessin, écriture à la main, texte lu dans les images</td>
+<td>✗</td>
+<td>✗</td>
+<td>✓</td>
+<td>✗</td>
+<td>✗</td>
+<td>✓</td>
+</tr>
+<tr>
+<td>Partager des notes avec d’autres personnes</td>
+<td>✗</td>
+<td>en partie¹¹</td>
+<td>en partie¹²</td>
+<td>en partie¹³</td>
+<td>en partie¹⁴</td>
+<td>✓</td>
+</tr>
+</tbody>
+</table>
+<ol>
+<li>Joplin importe un dossier de fichiers Markdown dans sa propre base de données ; il n’ouvre pas le dossier là où il est.</li>
+<li>Nextcloud Notes ouvre les fichiers <code>.md</code>, sans les <code>[[liens]]</code>, les images intégrées ni les autres noms.</li>
+<li>Des liens par le numéro d’une note ; les notes qui renvoient à celle-ci seulement par des greffons faits par d’autres.</li>
+<li>Des liens vers des pages et des sections ; ce qui renvoie à une page n’est pas décrit.</li>
+<li>Pas parmi les fonctions propres à Obsidian ; des greffons faits par d’autres peuvent l’ajouter.</li>
+<li>Un courriel transféré à Joplin Cloud devient une note, avec ses formules payantes ; une note peut être une tâche avec une alarme.</li>
+<li>Avec Outlook, dans OneNote pour Windows : les détails d’une réunion copiés dans une page, et des mots transformés en tâche Outlook, cochée dans l’un ou l’autre.</li>
+<li>Images et fichiers ; pas d’enregistrement de son.</li>
+<li>Des fichiers avec la formule Professional seulement ; pas d’enregistrement de son.</li>
+<li>Dans le texte de ses notes en Markdown, après leur titre, leur dossier et leurs étiquettes ; un PDF ou un son par son nom seulement. Un <a href="ai-agent.html">agent d’IA</a> relié à Sioul cherche dans les mêmes textes.</li>
+<li>Un coffre partagé par Obsidian Sync, payé par chaque membre ; pas d’écriture à plusieurs dans une note au même moment.</li>
+<li>Un carnet partagé par les formules payantes de Joplin Cloud.</li>
+<li>En partageant le dossier Notes dans les Fichiers de Nextcloud.</li>
+<li>Un lien en lecture seule par Listed, qui ferme le 31 décembre 2026.</li>
+</ol>
+</div>
+<div class="tabbed-block">
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Sioul</th>
+<th>Obsidian</th>
+<th>Joplin</th>
+<th>Nextcloud Notes</th>
+<th>Standard Notes</th>
+<th>OneNote</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Marche avec la synchronisation que vous utilisez déjà</td>
+<td>✓¹</td>
+<td>✓</td>
+<td>en partie²</td>
+<td>en partie³</td>
+<td>✗⁴</td>
+<td>✗⁵</td>
+</tr>
+<tr>
+<td>Chiffré de bout en bout entre vos appareils</td>
+<td>✓⁶</td>
+<td>✓⁷</td>
+<td>✓⁸</td>
+<td>✗</td>
+<td>✓⁹</td>
+<td>en partie¹⁰</td>
+</tr>
+<tr>
+<td>Les deux versions gardées quand une note change sur deux appareils</td>
+<td>✓</td>
+<td>✓¹¹</td>
+<td>✓</td>
+<td>en partie¹²</td>
+<td>✓</td>
+<td>?</td>
+</tr>
+<tr>
+<td>Les versions précédentes gardées, pour les remettre</td>
+<td>en partie¹³</td>
+<td>✓¹⁴</td>
+<td>✓¹⁵</td>
+<td>✓¹⁶</td>
+<td>✓¹⁷</td>
+<td>?</td>
+</tr>
+<tr>
+<td>Logiciel libre</td>
+<td>✓ GPL-3.0+</td>
+<td>✗¹⁸</td>
+<td>✓ AGPL-3.0+</td>
+<td>✓ AGPL-3.0+</td>
+<td>✓ AGPL-3.0</td>
+<td>✗</td>
+</tr>
+</tbody>
+</table>
+<ol>
+<li>Votre dossier de notes voyage avec votre propre application de synchronisation (Nextcloud, Dropbox, Syncthing…), ou scellé avec le partage de Sioul, à travers le dossier de n’importe quelle application de synchronisation.</li>
+<li>Nextcloud, WebDAV, Dropbox, OneDrive, S3 ou un dossier, toujours dans le format propre à Joplin, que les autres programmes ne lisent pas comme des notes.</li>
+<li>Nextcloud seulement, sur votre propre serveur ou celui d’un fournisseur.</li>
+<li>Son propre serveur, gratuit, ou un serveur que vous faites tourner vous-même.</li>
+<li>OneDrive ou SharePoint.</li>
+<li>Quand le partage de Sioul transporte vos notes : XChaCha20-Poly1305, sa clé faite à partir de votre phrase de passe par Argon2id. Un dossier que transporte votre propre application de synchronisation est protégé comme cette application le protège.</li>
+<li>Avec Obsidian Sync, payant : AES-256-GCM, sa clé faite par scrypt.</li>
+<li>Quand vous l’activez : AES-256-GCM, sa clé faite par PBKDF2-HMAC-SHA512.</li>
+<li>Toujours actif, gratuit : XChaCha20-Poly1305, sa clé faite par Argon2id.</li>
+<li>Un mot de passe sur une section, dans l’application de bureau ; le chiffrement employé n’est pas dit.</li>
+<li>Avec Obsidian Sync : fusionnées, ou gardées en copie en conflit.</li>
+<li>Son application web montre les deux versions et demande laquelle garder ; son application Android garde la dernière écrite.</li>
+<li>Sur chaque appareil, quand un changement venu d’un autre appareil remplace une note : gardée 12 jours comme un renvoi vers la copie du dossier de partage, ou, cette copie partie, copiée (les 20 dernières, et toutes celles de 30 jours) ; une note effacée sur un autre appareil, copiée. Vos propres modifications n’en créent pas.</li>
+<li>Sur chaque appareil toutes les 5 minutes, gardées 7 jours, gratuitement (récupération de fichiers) ; sur le serveur avec Obsidian Sync, payant.</li>
+<li>Toutes les 10 minutes, gardées 90 jours, sur chaque appareil, gratuitement.</li>
+<li>Sur le serveur, comme Nextcloud garde les versions de chaque fichier.</li>
+<li>Sur l’appareil ; sur le serveur avec les formules payantes.</li>
+<li>Libre d’usage pour tout but, mais son code n’est pas un logiciel libre. L’application Android de Nextcloud Notes est sous GPL-3.0-or-later.</li>
+</ol>
+</div>
+</div>
+</div>
+<p><strong>Apple Notes</strong>, sur les appareils d’Apple et sur le site d’iCloud, garde les notes dans sa propre base et les synchronise par iCloud. Il relie les notes entre elles (ce qui renvoie à une note n’est pas décrit), enregistre du son avec une transcription écrite, laisse plusieurs personnes écrire dans une note à la fois, et chiffre de bout en bout quand la protection avancée des données est activée. Son guide ne décrit pas de versions précédentes ; une note supprimée reste 30 jours dans « Suppressions récentes ».</p>
+<details class="info">
+<summary>Sources (en anglais)</summary>
+<ul>
+<li>Aide d’Obsidian : comment Obsidian garde les données, <a href="https://help.obsidian.md/data-storage">https://help.obsidian.md/data-storage</a>, lu le 8 octobre 2026.</li>
+<li>Aide d’Obsidian : les liens internes, <a href="https://help.obsidian.md/links">https://help.obsidian.md/links</a>, lu le 8 octobre 2026.</li>
+<li>Aide d’Obsidian : intégrer des fichiers, <a href="https://help.obsidian.md/embeds">https://help.obsidian.md/embeds</a>, lu le 8 octobre 2026.</li>
+<li>Aide d’Obsidian : les alias, <a href="https://help.obsidian.md/aliases">https://help.obsidian.md/aliases</a>, lu le 8 octobre 2026.</li>
+<li>Aide d’Obsidian : les propriétés, <a href="https://help.obsidian.md/properties">https://help.obsidian.md/properties</a>, lu le 8 octobre 2026.</li>
+<li>Aide d’Obsidian : les greffons, <a href="https://help.obsidian.md/plugins">https://help.obsidian.md/plugins</a>, lu le 8 octobre 2026.</li>
+<li>Aide d’Obsidian : les rétroliens, <a href="https://help.obsidian.md/plugins/backlinks">https://help.obsidian.md/plugins/backlinks</a>, lu le 8 octobre 2026.</li>
+<li>Aide d’Obsidian : la syntaxe de mise en forme, <a href="https://help.obsidian.md/syntax">https://help.obsidian.md/syntax</a>, lu le 8 octobre 2026.</li>
+<li>Aide d’Obsidian : l’enregistreur audio, <a href="https://help.obsidian.md/plugins/audio-recorder">https://help.obsidian.md/plugins/audio-recorder</a>, lu le 8 octobre 2026.</li>
+<li>Aide d’Obsidian : la recherche, <a href="https://help.obsidian.md/plugins/search">https://help.obsidian.md/plugins/search</a>, lu le 8 octobre 2026.</li>
+<li>Aide d’Obsidian : travailler à plusieurs sur un coffre partagé, <a href="https://help.obsidian.md/sync/collaborate">https://help.obsidian.md/sync/collaborate</a>, lu le 8 octobre 2026.</li>
+<li>Aide d’Obsidian : synchroniser ses notes entre appareils, <a href="https://help.obsidian.md/sync-notes">https://help.obsidian.md/sync-notes</a>, lu le 8 octobre 2026.</li>
+<li>Aide d’Obsidian : la sécurité et la vie privée de Sync, <a href="https://help.obsidian.md/sync/security">https://help.obsidian.md/sync/security</a>, lu le 8 octobre 2026.</li>
+<li>Aide d’Obsidian : les problèmes de Sync (conflits), <a href="https://help.obsidian.md/sync/troubleshoot">https://help.obsidian.md/sync/troubleshoot</a>, lu le 8 octobre 2026.</li>
+<li>Aide d’Obsidian : la récupération de fichiers, <a href="https://help.obsidian.md/plugins/file-recovery">https://help.obsidian.md/plugins/file-recovery</a>, lu le 8 octobre 2026.</li>
+<li>Aide d’Obsidian : l’historique des versions de Sync, <a href="https://help.obsidian.md/sync/version-history">https://help.obsidian.md/sync/version-history</a>, lu le 8 octobre 2026.</li>
+<li>Aide d’Obsidian : les réglages (« Deleted files »), <a href="https://obsidian.md/help/settings">https://obsidian.md/help/settings</a>, lu le 8 octobre 2026.</li>
+<li>Obsidian : la licence, <a href="https://obsidian.md/license">https://obsidian.md/license</a>, lu le 8 octobre 2026.</li>
+<li>Obsidian : les prix, <a href="https://obsidian.md/pricing">https://obsidian.md/pricing</a>, lu le 8 octobre 2026.</li>
+<li>Aide d’Obsidian : l’installation, <a href="https://help.obsidian.md/install">https://help.obsidian.md/install</a>, lu le 8 octobre 2026.</li>
+<li>Joplin : questions et réponses, <a href="https://joplinapp.org/help/faq">https://joplinapp.org/help/faq</a>, lu le 8 octobre 2026.</li>
+<li>Joplin : importer et exporter, <a href="https://joplinapp.org/help/apps/import_export">https://joplinapp.org/help/apps/import_export</a>, lu le 8 octobre 2026.</li>
+<li>Joplin : lier une note, <a href="https://joplinapp.org/help/apps/link_to_note">https://joplinapp.org/help/apps/link_to_note</a>, lu le 8 octobre 2026.</li>
+<li>Greffons de Joplin : Easy Backlinks, <a href="https://joplinapp.org/plugins/plugin/com.tuibyte.EasyBacklinks/">https://joplinapp.org/plugins/plugin/com.tuibyte.EasyBacklinks/</a>, lu le 8 octobre 2026.</li>
+<li>Joplin : des courriels aux notes, <a href="https://joplinapp.org/help/apps/email_to_note">https://joplinapp.org/help/apps/email_to_note</a>, lu le 8 octobre 2026.</li>
+<li>Joplin : les tâches, <a href="https://joplinapp.org/help/apps/to-dos">https://joplinapp.org/help/apps/to-dos</a>, lu le 8 octobre 2026.</li>
+<li>Joplin : les pièces jointes, <a href="https://joplinapp.org/help/apps/attachments">https://joplinapp.org/help/apps/attachments</a>, lu le 8 octobre 2026.</li>
+<li>Joplin : l’historique des versions de l’application Android, <a href="https://joplinapp.org/help/about/changelog/android">https://joplinapp.org/help/about/changelog/android</a>, lu le 8 octobre 2026.</li>
+<li>Joplin : la recherche, <a href="https://joplinapp.org/help/apps/search">https://joplinapp.org/help/apps/search</a>, lu le 8 octobre 2026.</li>
+<li>Joplin : l’outil de dessin, <a href="https://joplinapp.org/help/apps/drawing_tool">https://joplinapp.org/help/apps/drawing_tool</a>, lu le 8 octobre 2026.</li>
+<li>Joplin : la reconnaissance de texte (OCR), <a href="https://joplinapp.org/help/apps/ocr">https://joplinapp.org/help/apps/ocr</a>, lu le 8 octobre 2026.</li>
+<li>Joplin : partager un carnet, <a href="https://joplinapp.org/help/apps/share_notebook">https://joplinapp.org/help/apps/share_notebook</a>, lu le 8 octobre 2026.</li>
+<li>Joplin : les formules, <a href="https://joplinapp.org/plans/">https://joplinapp.org/plans/</a>, lu le 8 octobre 2026.</li>
+<li>Joplin : la synchronisation, <a href="https://joplinapp.org/help/apps/sync/">https://joplinapp.org/help/apps/sync/</a>, lu le 8 octobre 2026.</li>
+<li>Joplin : le chiffrement de bout en bout, <a href="https://joplinapp.org/help/apps/sync/e2ee">https://joplinapp.org/help/apps/sync/e2ee</a>, lu le 8 octobre 2026.</li>
+<li>Joplin : la spécification du chiffrement, <a href="https://joplinapp.org/help/dev/spec/e2ee/native_encryption">https://joplinapp.org/help/dev/spec/e2ee/native_encryption</a>, lu le 8 octobre 2026.</li>
+<li>Joplin : les conflits, <a href="https://joplinapp.org/help/apps/conflict">https://joplinapp.org/help/apps/conflict</a>, lu le 8 octobre 2026.</li>
+<li>Joplin : l’historique des notes, <a href="https://joplinapp.org/help/apps/note_history">https://joplinapp.org/help/apps/note_history</a>, lu le 8 octobre 2026.</li>
+<li>Joplin : la licence, <a href="https://github.com/laurent22/joplin/blob/dev/LICENSE">https://github.com/laurent22/joplin/blob/dev/LICENSE</a>, lu le 8 octobre 2026.</li>
+<li>Joplin : l’installation, <a href="https://joplinapp.org/help/install">https://joplinapp.org/help/install</a>, lu le 8 octobre 2026.</li>
+<li>Nextcloud Notes : son README, <a href="https://github.com/nextcloud/notes">https://github.com/nextcloud/notes</a>, lu le 8 octobre 2026.</li>
+<li>Nextcloud Notes : le code de son éditeur Markdown, <a href="https://github.com/nextcloud/notes/blob/main/src/components/EditorMarkdownIt.vue">https://github.com/nextcloud/notes/blob/main/src/components/EditorMarkdownIt.vue</a>, lu le 8 octobre 2026.</li>
+<li>Nextcloud Notes : son historique des versions, <a href="https://github.com/nextcloud/notes/blob/main/CHANGELOG.md">https://github.com/nextcloud/notes/blob/main/CHANGELOG.md</a>, lu le 8 octobre 2026.</li>
+<li>Nextcloud Notes pour Android : questions et réponses, <a href="https://github.com/nextcloud/notes-android/blob/main/FAQ.md">https://github.com/nextcloud/notes-android/blob/main/FAQ.md</a>, lu le 8 octobre 2026.</li>
+<li>Nextcloud Notes : son API, <a href="https://github.com/nextcloud/notes/blob/main/docs/api/v1.md">https://github.com/nextcloud/notes/blob/main/docs/api/v1.md</a>, lu le 8 octobre 2026.</li>
+<li>Manuel de Nextcloud : le chiffrement de bout en bout, <a href="https://docs.nextcloud.com/server/latest/user_manual/en/files/using_e2ee.html">https://docs.nextcloud.com/server/latest/user_manual/en/files/using_e2ee.html</a>, lu le 8 octobre 2026.</li>
+<li>Manuel de Nextcloud : le chiffrement des fichiers sur le serveur, <a href="https://docs.nextcloud.com/server/latest/user_manual/en/files/encrypting_files.html">https://docs.nextcloud.com/server/latest/user_manual/en/files/encrypting_files.html</a>, lu le 8 octobre 2026.</li>
+<li>Nextcloud Notes : le code de son éditeur simple (conflits), <a href="https://github.com/nextcloud/notes/blob/main/src/components/NotePlain.vue">https://github.com/nextcloud/notes/blob/main/src/components/NotePlain.vue</a>, lu le 8 octobre 2026.</li>
+<li>Manuel de Nextcloud : les versions des fichiers, <a href="https://docs.nextcloud.com/server/latest/user_manual/en/files/version_control.html">https://docs.nextcloud.com/server/latest/user_manual/en/files/version_control.html</a>, lu le 8 octobre 2026.</li>
+<li>Nextcloud Notes : les informations de l’application (licence), <a href="https://github.com/nextcloud/notes/blob/main/appinfo/info.xml">https://github.com/nextcloud/notes/blob/main/appinfo/info.xml</a>, lu le 8 octobre 2026.</li>
+<li>Nextcloud Notes pour Android : son README, <a href="https://github.com/nextcloud/notes-android/blob/main/README.md">https://github.com/nextcloud/notes-android/blob/main/README.md</a>, lu le 8 octobre 2026.</li>
+<li>Standard Notes : les sauvegardes, <a href="https://standardnotes.com/help/14/how-do-i-create-and-import-backups-of-my-standard-notes-data">https://standardnotes.com/help/14/how-do-i-create-and-import-backups-of-my-standard-notes-data</a>, lu le 8 octobre 2026.</li>
+<li>Standard Notes : l’aide, <a href="https://standardnotes.com/help">https://standardnotes.com/help</a>, lu le 8 octobre 2026.</li>
+<li>Standard Notes : lier une autre note, <a href="https://standardnotes.com/help/84/can-i-create-a-link-to-another-note">https://standardnotes.com/help/84/can-i-create-a-link-to-another-note</a>, lu le 8 octobre 2026.</li>
+<li>Standard Notes : les fonctions, <a href="https://standardnotes.com/features">https://standardnotes.com/features</a>, lu le 8 octobre 2026.</li>
+<li>Standard Notes : les fichiers chiffrés, <a href="https://standardnotes.com/help/36/how-do-i-attach-encrypted-files-to-my-notes">https://standardnotes.com/help/36/how-do-i-attach-encrypted-files-to-my-notes</a>, lu le 8 octobre 2026.</li>
+<li>Standard Notes : chercher dans une note, <a href="https://standardnotes.com/help/70/how-do-i-search-inside-a-note">https://standardnotes.com/help/70/how-do-i-search-inside-a-note</a>, lu le 8 octobre 2026.</li>
+<li>Standard Notes : travailler à plusieurs sur une note, <a href="https://standardnotes.com/help/50/can-i-collaborate-with-others-on-a-note">https://standardnotes.com/help/50/can-i-collaborate-with-others-on-a-note</a>, lu le 8 octobre 2026.</li>
+<li>Standard Notes : partager une note privée, <a href="https://standardnotes.com/help/17/how-do-i-share-a-private-note">https://standardnotes.com/help/17/how-do-i-share-a-private-note</a>, lu le 8 octobre 2026.</li>
+<li>Standard Notes : faire tourner son propre serveur, <a href="https://standardnotes.com/help/47/can-i-self-host-standard-notes">https://standardnotes.com/help/47/can-i-self-host-standard-notes</a>, lu le 8 octobre 2026.</li>
+<li>Standard Notes : la spécification du chiffrement, <a href="https://github.com/standardnotes/app/blob/main/packages/snjs/specification.md">https://github.com/standardnotes/app/blob/main/packages/snjs/specification.md</a>, lu le 8 octobre 2026.</li>
+<li>Standard Notes : doublons et conflits, <a href="https://standardnotes.com/help/33/how-do-i-clear-duplicates">https://standardnotes.com/help/33/how-do-i-clear-duplicates</a>, lu le 8 octobre 2026.</li>
+<li>Standard Notes : l’historique des versions, <a href="https://standardnotes.com/help/26/how-do-i-enable-note-version-history">https://standardnotes.com/help/26/how-do-i-enable-note-version-history</a>, lu le 8 octobre 2026.</li>
+<li>Standard Notes : les formules, <a href="https://standardnotes.com/plans">https://standardnotes.com/plans</a>, lu le 8 octobre 2026.</li>
+<li>Standard Notes : la licence, <a href="https://github.com/standardnotes/app/blob/main/LICENSE">https://github.com/standardnotes/app/blob/main/LICENSE</a>, lu le 8 octobre 2026.</li>
+<li>OneNote : les tâches de base sous Windows, <a href="https://support.microsoft.com/en-us/onenote/onenote-help-and-learning/basic-tasks-in-onenote-on-windows">https://support.microsoft.com/en-us/onenote/onenote-help-and-learning/basic-tasks-in-onenote-on-windows</a>, lu le 8 octobre 2026.</li>
+<li>OneNote : les détails d’une réunion Outlook dans une page, <a href="https://support.microsoft.com/en-us/onenote/onenote-help-and-learning/insert-outlook-meeting-details-into-onenote">https://support.microsoft.com/en-us/onenote/onenote-help-and-learning/insert-outlook-meeting-details-into-onenote</a>, lu le 8 octobre 2026.</li>
+<li>OneNote : des tâches Outlook faites dans OneNote, <a href="https://support.microsoft.com/en-us/onenote/onenote-help-and-learning/create-outlook-tasks-in-onenote">https://support.microsoft.com/en-us/onenote/onenote-help-and-learning/create-outlook-tasks-in-onenote</a>, lu le 8 octobre 2026.</li>
+<li>OneNote : les notes audio et vidéo, <a href="https://support.microsoft.com/en-us/onenote/onenote-help-and-learning/record-audio-or-video-notes">https://support.microsoft.com/en-us/onenote/onenote-help-and-learning/record-audio-or-video-notes</a>, lu le 8 octobre 2026.</li>
+<li>OneNote : les notes manuscrites, <a href="https://support.microsoft.com/en-us/onenote/onenote-help-and-learning/take-handwritten-notes-in-onenote">https://support.microsoft.com/en-us/onenote/onenote-help-and-learning/take-handwritten-notes-in-onenote</a>, lu le 8 octobre 2026.</li>
+<li>OneNote : copier le texte des images (OCR), <a href="https://support.microsoft.com/en-us/OneNote/onenote-help-and-learning/copy-text-from-pictures-and-file-printouts-using-ocr-in-onenote">https://support.microsoft.com/en-us/OneNote/onenote-help-and-learning/copy-text-from-pictures-and-file-printouts-using-ocr-in-onenote</a>, lu le 8 octobre 2026.</li>
+<li>OneNote : partager un bloc-notes, <a href="https://support.microsoft.com/en-us/OneNote/onenote-help-and-learning/how-to-share-a-onenote-notebook">https://support.microsoft.com/en-us/OneNote/onenote-help-and-learning/how-to-share-a-onenote-notebook</a>, lu le 8 octobre 2026.</li>
+<li>OneNote : synchroniser un bloc-notes, <a href="https://support.microsoft.com/en-us/OneNote/onenote-help-and-learning/sync-a-notebook-in-onenote">https://support.microsoft.com/en-us/OneNote/onenote-help-and-learning/sync-a-notebook-in-onenote</a>, lu le 8 octobre 2026.</li>
+<li>OneNote : un mot de passe sur une section, <a href="https://support.microsoft.com/en-us/onenote/onenote-help-and-learning/protect-your-notes-with-a-password">https://support.microsoft.com/en-us/onenote/onenote-help-and-learning/protect-your-notes-with-a-password</a>, lu le 8 octobre 2026.</li>
+<li>Notes pour Mac : les liens, <a href="https://support.apple.com/guide/notes/add-links-apde615d29c2/mac">https://support.apple.com/guide/notes/add-links-apde615d29c2/mac</a>, lu le 8 octobre 2026.</li>
+<li>Notes pour Mac : enregistrer et transcrire du son, <a href="https://support.apple.com/guide/notes/record-and-transcribe-audio-apdb5106e334/mac">https://support.apple.com/guide/notes/record-and-transcribe-audio-apdb5106e334/mac</a>, lu le 8 octobre 2026.</li>
+<li>Apple : vue d’ensemble de la sécurité des données iCloud, <a href="https://support.apple.com/en-us/102651">https://support.apple.com/en-us/102651</a>, lu le 8 octobre 2026.</li>
+<li>Notes pour Mac : supprimer une note, <a href="https://support.apple.com/guide/notes/delete-a-note-not5585d71a8/mac">https://support.apple.com/guide/notes/delete-a-note-not5585d71a8/mac</a>, lu le 8 octobre 2026.</li>
+<li>Notes pour Mac : partager et travailler à plusieurs, <a href="https://support.apple.com/guide/notes/share-notes-and-collaborate-apd4e6e2c9a6/mac">https://support.apple.com/guide/notes/share-notes-and-collaborate-apd4e6e2c9a6/mac</a>, lu le 8 octobre 2026.</li>
+<li>Notes pour Mac : importer, exporter et imprimer, <a href="https://support.apple.com/guide/notes/import-export-and-print-notes-not201900c07/mac">https://support.apple.com/guide/notes/import-export-and-print-notes-not201900c07/mac</a>, lu le 8 octobre 2026.</li>
+</ul>
+</details>
+<h2 id="for-technical-readers">Côté technique<a class="headerlink" href="#for-technical-readers" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Markdown</strong> : CommonMark avec les tableaux, le texte barré et les listes de tâches (pulldown-cmark). Le HTML brut s’affiche tel qu’il est écrit, sauf douze marques de mise en forme simples, sans attributs (<code>&lt;b&gt;</code>, <code>&lt;i&gt;</code>, <code>&lt;u&gt;</code>, <code>&lt;s&gt;</code>, <code>&lt;em&gt;</code>, <code>&lt;strong&gt;</code>, <code>&lt;del&gt;</code>, <code>&lt;sub&gt;</code>, <code>&lt;sup&gt;</code>, <code>&lt;mark&gt;</code>, <code>&lt;kbd&gt;</code>, <code>&lt;br&gt;</code>). Une image ne s’affiche que depuis cet appareil ou le dossier des notes, refaite à partir de son adresse et de sa taille ; une image distante devient un lien. La note est dessinée par le texte enrichi de Qt, pas par un moteur web : aucun script ne peut s’exécuter.</li>
+<li><strong>Les liens</strong> : <code>[[nom]]</code>, <code>[[nom#titre]]</code> et <code>[[nom|texte affiché]]</code> se trouvent comme Obsidian les trouve : une note dont le chemin finit par ce nom, le même dossier d’abord, puis le chemin le plus court, puis les <code>aliases</code> des notes. Les liens Markdown sont relatifs à la note.</li>
+<li><strong>Les adresses</strong> : une note est <code>sioul:note/&lt;chemin&gt;</code> (une IRI, RFC 3987), un courriel <code>mid:&lt;Message-ID&gt;</code> (RFC 2392), une tâche, un événement ou un contact <code>sioul:task/&lt;UID&gt;</code>, <code>sioul:event/&lt;UID&gt;</code>, <code>sioul:contact/&lt;UID&gt;</code>. Chaque lien est écrit dans la chose qui peut le porter : les propriétés d’une note (son en-tête : <code>title</code>, <code>tags</code>, <code>aliases</code>, et les liens vers les tâches, les événements, les courriels, les contacts et les brouillons) ; les lignes de lien et de relation d’une tâche ou d’un événement (<code>X-SIOUL-LINK</code>, <code>RELATED-TO</code> ; le <code>LINK</code> de la RFC 9253 lu aussi), que CalDAV transporte vers vos autres appareils et que les autres programmes gardent ; sinon un petit fichier local, <code>links.toml</code>.</li>
+<li><strong>Les liens ouverts</strong> : <code>http</code>, <code>https</code>, <code>mailto</code>, <code>tel</code>, et <code>file:///</code> sur cet appareil ; un lien <code>file:///</code> vers un programme ouvre son dossier. Les autres schémas (<code>smb:</code>, <code>file://serveur/</code>, les gestionnaires propres à un bureau) sont refusés, et la ligne d’état le dit.</li>
+<li><strong>Les fichiers</strong> : les dossiers cachés, <code>.obsidian</code>, <code>.trash</code>, <code>.git</code>, <code>node_modules</code> et <code>target</code> ne sont jamais lus. Une note s’écrit à côté de sa place, puis est renommée à sa place, pour qu’une panne ne laisse jamais une moitié de note ; un chemin qui sortirait du dossier des notes est refusé. Les noms qu’un système refuse, dont les noms de périphériques de Windows (<code>CON</code>, <code>NUL</code>, <code>AUX</code>…), sont changés, pour que les notes passent d’un système à l’autre. Le texte d’une note reçoit une empreinte à son ouverture ; si le fichier a changé au moment où vous enregistrez, votre version va à côté.</li>
+<li><strong>Le partage scellé</strong> : chaque note est compressée, puis scellée avec XChaCha20-Poly1305 en morceaux de 1 Mio, chaque morceau lié à son fichier, à sa place et au fait qu’il soit le dernier, pour que des morceaux ne puissent être ni échangés, ni coupés, ni ajoutés. Son nom dans le dossier est un HMAC-SHA-256 de l’empreinte de son contenu, sous une clé dérivée par HKDF-SHA-256 : les noms ne disent rien, pas même que deux dossiers contiennent le même fichier. La clé vient de votre phrase de passe (12 caractères au moins) par Argon2id (version 1.3, 64 Mio, 3 passes, 1 voie) et reste dans le trousseau du système, ou dans le KeyStore d’Android sur un téléphone ou une tablette. Les fichiers de plus de 64 Mo restent sur leur appareil. Une suppression atteint les autres appareils au bout de dix minutes ; beaucoup de fichiers disparus d’un coup d’un dossier toujours là sont gardés deux semaines sur vos autres appareils, puis les quittent d’eux-mêmes, sauf si vous les remettez. Le serveur du dossier voit toujours quel appareil a écrit (un identifiant tiré au hasard), quand, et la taille de chaque fichier scellé. Voir <a href="sharing.html#what-it-protects-and-what-it-cannot-hide">Ce que cela protège, et ce que cela ne peut pas cacher</a>.</li>
+<li><strong>Les versions précédentes</strong> : une note ou un papier gardé comme un renvoi vers sa copie dans le dossier de partage, 12 jours, quel que soit leur nombre ; les copies (les autres fichiers, les notes dont la copie a quitté le dossier, et les notes ou papiers qu’un autre appareil a effacés, déplacés là) les 20 dernières de chaque fichier et toutes celles des 30 derniers jours, au plus 1 Gio ou un vingtième du disque, la plus petite des deux limites ; gardées sur cet appareil seulement et jamais partagées.</li>
+<li><strong>Les dossiers synchronisés reconnus</strong> : Sioul ne transporte pas un dossier de notes qui se trouve dans un dossier Nextcloud, ownCloud, Dropbox, Syncthing, OneDrive, pCloud ou Seafile, puisque cette application le transporte déjà ; une fois les listes de Sioul déplacées, il en va de même pour le dossier des papiers et celui des courriers. Les propres listes de Sioul ne sont plus alors dans le dossier de notes : elles voyagent par le partage de Sioul seul, jamais refusées.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+  
+  
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Pied de page" >
+        
+          
+          <a href="./contacts.html" class="md-footer__link md-footer__link--prev" aria-label="Précédent: Les contacts et la carte">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Précédent
+              </span>
+              <div class="md-ellipsis">
+                Les contacts et la carte
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="./projects.html" class="md-footer__link md-footer__link--next" aria-label="Suivant: Les projets">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Suivant
+              </span>
+              <div class="md-ellipsis">
+                Les projets
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; 2026 Aurélien Pierre · Sioul est un logiciel libre, sous licence GPL-3.0-or-later.
+    </div>
+  
+  
+    <nav class="sioul-footer-links" aria-label="Plus sur Sioul">
+      <a href="../privacy.html">Politique de confidentialité</a>
+      <a href="../terms.html">Conditions d’utilisation</a>
+      <a href="../../dev/index.html" hreflang="en">Pour les développeurs (en anglais)</a>
+      <a href="https://github.com/aurelienpierre/sioul/issues" rel="noopener">Questions et signalements, sur GitHub</a>
+    </nav>
+  
+  
+    <div class="sioul-footer-made">
+      Fait avec
+      <a href="https://zensical.org/" target="_blank" rel="noopener">Zensical</a>
+    </div>
+  
+</div>
+      
+        
+<div class="md-social">
+  
+    
+    
+    
+    
+    <a href="https://github.com/aurelienpierre/sioul" target="_blank" rel="noopener" title="Les sources de Sioul et ses questions, sur GitHub" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M216.5 362.5c-66-8-112.5-55.5-112.5-117 0-25 9-52 24-70-6.5-16.5-5.5-51.5 2-66 20-2.5 47 8 63 22.5 19-6 39-9 63.5-9s44.5 3 62.5 8.5c15.5-14 43-24.5 63-22 7 13.5 8 48.5 1.5 65.5 16 19 24.5 44.5 24.5 70.5 0 61.5-46.5 108-113.5 116.5 17 11 28.5 35 28.5 62.5v52c0 15 12.5 23.5 27.5 17.5C441 459.5 512 369 512 257 512 115.5 397 0 255.5 0S0 115.5 0 257c0 111 70.5 203 165.5 237.5 13.5 5 26.5-4 26.5-17.5v-40c-7 3-16 5-24 5-33 0-52.5-18-66.5-51.5-5.5-13.5-11.5-21.5-23-23-6-.5-8-3-8-6 0-6 10-10.5 20-10.5 14.5 0 27 9 40 27.5 10 14.5 20.5 21 33 21s20.5-4.5 32-16c8.5-8.5 15-16 21-21"/></svg>
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog" role="status" aria-atomic="true">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      
+      
+        
+        
+      <script id="__config" type="application/json">{"annotate":null,"base":"..","features":["content.code.copy","content.tooltips","navigation.footer","navigation.instant","navigation.sections","navigation.tabs","search.highlight"],"redirect":null,"search":"../assets/javascripts/workers/search.7d14d953.min.js","tags":null,"translations":{"clipboard.copied":"Copié dans le presse-papier","clipboard.copy":"Copier dans le presse-papier","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 de plus sur cette page","search.result.more.other":"# de plus sur cette page","search.result.none":"Aucun document trouvé","search.result.one":"1 document trouvé","search.result.other":"# documents trouvés","search.result.placeholder":"Taper pour démarrer la recherche","search.result.term.missing":"Non trouvé","select.version":"Sélectionner la version"},"version":null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.67a597eb.min.js"></script>
+      
+    
+  </body>
+</html>
