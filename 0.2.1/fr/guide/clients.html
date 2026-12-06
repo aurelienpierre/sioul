@@ -1,0 +1,2828 @@
+
+<!doctype html>
+<html lang="fr" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Sioul pour les consultants et indépendants : un projet par client, ses courriels qui lui arrivent tout seuls, son temps compté pendant le travail, la facture faite de ce temps et numérotée sans trou, les tickets GitHub en tâches pour qui écrit du code, et une journée vécue avec lui. Une seule fenêtre, vos propres fichiers, pas d’abonnement.">
+      
+      
+        <meta name="author" content="Aurélien Pierre">
+      
+      
+        <link rel="canonical" href="https://sioul.aurelienpierre.com/0.2.1/fr/guide/clients.html">
+      
+      
+        <link rel="prev" href="./for-parents.html">
+      
+      
+        <link rel="next" href="./for-developers.html">
+      
+      
+        
+          <link rel="alternate" href="/0.2.1/" hreflang="en">
+        
+          <link rel="alternate" href="/0.2.1/fr/" hreflang="fr">
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.svg">
+      <meta name="generator" content="zensical-0.0.67">
+    
+    
+      
+        <title>Les consultants et indépendants - Sioul</title>
+      
+    
+    
+      
+        
+      
+      <link rel="stylesheet" href="../assets/stylesheets/modern/main.4ae390e2.min.css">
+      
+        
+          
+        
+        <link rel="stylesheet" href="../assets/stylesheets/modern/palette.96d1a7e4.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
+    
+      
+
+    
+    
+  
+  <meta name="robots" content="noindex">
+  
+  <link rel="icon" type="image/png" sizes="32x32" href="../assets/images/favicon-32.png">
+  <link rel="apple-touch-icon" href="../assets/images/apple-touch-icon.png">
+
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer" aria-label="Navigation"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#working-for-clients" class="md-skip">
+          Aller au contenu
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+        <aside class="md-banner">
+          <div class="md-banner__inner md-grid md-typeset">
+            
+            <div class="sioul-version">Ce guide est celui de Sioul 0.2.1, publiée le 6 décembre 2026, tel qu’il était ce jour-là.
+      <a href="/fr/">Le guide de la version en développement</a> ·
+      <a href="https://github.com/aurelienpierre/sioul/releases/tag/v0.2.1" rel="noopener">Télécharger la 0.2.1</a>
+  <label class="sioul-version__choice" hidden>Version du guide
+    <select data-sioul-versions data-lang="fr"></select>
+  </label>
+  </div>
+  <script>
+  (function () {
+    var select = document.querySelector("[data-sioul-versions]");
+    if (!select || !window.fetch) return;
+    var french = select.getAttribute("data-lang") === "fr";
+    fetch("/versions.json").then(function (answer) {
+      return answer.ok ? answer.json() : Promise.reject();
+    }).then(function (versions) {
+      // The version this page belongs to: the folder its address starts with, else main (the root).
+      function split() {
+        var rest = location.pathname.replace(/^\//, ""), here = "";
+        versions.forEach(function (v) { if (v.path && rest.indexOf(v.path) === 0) here = v.path; });
+        return { here: here, page: rest.slice(here.length) };
+      }
+      var now = split();
+      versions.forEach(function (v) {
+        var option = document.createElement("option"), title = v.version;
+        if (!v.path) {
+          title = french ? "en développement (main)" : "in development (main)";
+        } else if (v.date) {
+          var day = new Date(v.date + "T12:00:00");
+          title += " (" + day.toLocaleDateString(french ? "fr-FR" : "en-GB", { day: "numeric", month: "long", year: "numeric" }) + ")";
+        }
+        option.value = v.path;
+        option.textContent = title;
+        option.selected = v.path === now.here;
+        select.appendChild(option);
+      });
+      select.parentNode.hidden = false;
+      select.addEventListener("change", function () {
+        var page = split().page;
+        var home = "/" + select.value + (page.indexOf("fr/") === 0 ? "fr/" : "");
+        var target = "/" + select.value + page;
+        fetch(target, { method: "HEAD" }).then(function (answer) {
+          location.href = answer.ok ? target : home;
+        }, function () { location.href = home; });
+      });
+    }).catch(function () {});
+  })();
+  </script>
+
+          </div>
+          
+        </aside>
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="En-tête">
+    <a href="./.." title="Sioul" class="md-header__button md-logo" aria-label="Sioul" data-md-component="logo">
+      
+  <img src="../assets/images/logo.svg" alt="Sioul">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer" aria-label="Navigation">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-menu" viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Sioul
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Les consultants et indépendants
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Passer aux couleurs claires"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Passer aux couleurs claires" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun-moon" viewBox="0 0 24 24"><path d="M12 2v2M14.837 16.385a6 6 0 1 1-7.223-7.222c.624-.147.97.66.715 1.248a4 4 0 0 0 5.26 5.259c.589-.255 1.396.09 1.248.715M16 12a4 4 0 0 0-4-4M19 5l-1.256 1.256M20 12h2"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Passer aux couleurs sombres"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Passer aux couleurs sombres" for="__palette_2" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Couleurs comme le système les a"  type="radio" name="__palette" id="__palette_2">
+    
+      <label class="md-header__button md-icon" title="Couleurs comme le système les a" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-moon" viewBox="0 0 24 24"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+      <div class="md-header__option">
+  <div class="md-select">
+    
+    <button class="md-header__button md-icon" aria-label="Sélectionner la langue">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-languages" viewBox="0 0 24 24"><path d="m5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6"/></svg>
+    </button>
+    <div class="md-select__inner">
+      <ul class="md-select__list">
+        
+          <li class="md-select__item">
+            <a href="/0.2.1/" hreflang="en" class="md-select__link">
+              English
+            </a>
+          </li>
+        
+          <li class="md-select__item">
+            <a href="/0.2.1/fr/" hreflang="fr" class="md-select__link">
+              Français
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</div>
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search" aria-label="Recherche">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog" aria-label="Recherche">
+  <button type="button" class="md-search__button">
+    Recherche
+  </button>
+</div>
+      
+    
+    <div class="md-header__source">
+      
+        <a href="https://github.com/aurelienpierre/sioul" title="Aller au dépôt" class="md-source" rel="noopener">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    aurelienpierre/sioul
+  </div>
+</a>
+      
+    </div>
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="./.." title="Sioul" class="md-nav__button md-logo" aria-label="Sioul" data-md-component="logo">
+      
+  <img src="../assets/images/logo.svg" alt="Sioul">
+
+    </a>
+    Sioul
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/aurelienpierre/sioul" title="Aller au dépôt" class="md-source" rel="noopener">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    aurelienpierre/sioul
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_1" id="__nav_1_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Guide
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_1_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_1">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Guide
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Accueil
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_2" id="__nav_1_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  À propos de Sioul
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  À propos de Sioul
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./why.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Pourquoi Sioul fonctionne ainsi
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./how-it-is-built.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Comment Sioul est construit
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Fondé sur la recherche, et sur des refus
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./glossary.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les mots de Sioul
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_3" id="__nav_1_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Pour commencer
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Pour commencer
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./getting-started.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Pour commencer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./install.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Installer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./first-steps.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  La fenêtre et les connexions
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./going-further.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Aller plus loin
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./second-device.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Un deuxième appareil
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_4" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_1_4" id="__nav_1_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sioul pour…
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_4_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_1_4">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Sioul pour…
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-parents.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les parents
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les consultants et indépendants
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="clients.html" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les consultants et indépendants
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+
+<nav class="md-nav md-nav--secondary" aria-label="Table des matières">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table des matières
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#the-loop-from-the-first-mail-to-the-paid-invoice" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        La boucle, du premier courriel à la facture payée
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#set-once" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Réglé une fois
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#for-your-accountant" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Pour votre comptable
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#on-your-desktop-and-your-laptop" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Sur votre ordinateur, votre téléphone et votre tablette
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#and-then-it-rests" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Et puis le travail se repose
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#if-your-work-is-code" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Si votre travail est du code
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#a-day-with-sioul" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Une journée avec Sioul
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-sioul-will-not-do" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Ce que Sioul ne fera pas pour vous
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#not-there-yet" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Pas encore là
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#why-it-works-this-way" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Pourquoi cela fonctionne ainsi
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#compared-with-other-apps" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Comparé à d’autres applications
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#yours" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        À vous
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-developers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les développeurs
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-coworking.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Le coworking
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-beauticians.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les esthéticiennes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-makers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les artisans et artistes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-health-professionals.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les soignants
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_5" id="__nav_1_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  La fenêtre
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_5_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_5">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  La fenêtre
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./porch.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Le Porche
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./mail.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les courriels
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./tasks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les tâches
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./agenda.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  L’agenda
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./contacts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les contacts et la carte
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./notes.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les notes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./projects.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les projets
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./supplies.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les stocks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./time.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Le temps et les factures
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./budgets.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les budgets et les comptes bancaires
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./papers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les papiers et les lettres
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./health.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  La santé
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./sites.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les sites
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./bookmarks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les signets
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./rules.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les règles : ce que fait Sioul quand quelque chose arrive
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./accounts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les comptes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./settings.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les paramètres
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_6" id="__nav_1_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Dans tout Sioul
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_6_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_6">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Dans tout Sioul
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./hours.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les heures : travail, démarches, loisirs, repas, sommeil
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./notifications.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Ce qui vous joint, et quand
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./pauses.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les pauses : temps libre et pause
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./calls.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les appels : qui peut sonner, et quand
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./texts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les SMS : lus et envoyés depuis votre ordinateur
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./ties.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les liens : la chaîne de chaque chose
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./sharing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Partager entre vos appareils
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./ai-agent.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Avec un agent d’IA
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_7" id="__nav_1_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Référence
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_7">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Référence
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./status.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Ce qui est construit, et jusqu’où c’est essayé
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./testing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Comment Sioul est testé
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./compatibility.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Fonctionne avec
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./without-sioul.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Votre administratif reste utilisable sans Sioul
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./every-app.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Toutes les applications qui lisent ce que vous gardez
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./privacy-security.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Vie privée et sécurité
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./security-plan.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Un plan de sécurité qu’on peut tenir
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./health-data.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Données de santé et hébergeur certifié
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./technical.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Côté technique
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://sioul.aurelienpierre.com/dev/index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Pour qui développe : les notes de conception (en anglais)
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../privacy.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Politique de confidentialité
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../terms.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Conditions d’utilisation
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../support.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Soutenir Sioul
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  
+                    
+                    
+                    
+                      
+                    
+                    
+                      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+                      <div class="md-sidebar-button__wrapper">
+                        <label class="md-sidebar-button" for="__toc"></label>
+                      </div>
+                    
+                  
+                  <div class="md-sidebar__inner">
+                    
+
+
+<nav class="md-nav md-nav--secondary" aria-label="Table des matières">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table des matières
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#the-loop-from-the-first-mail-to-the-paid-invoice" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        La boucle, du premier courriel à la facture payée
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#set-once" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Réglé une fois
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#for-your-accountant" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Pour votre comptable
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#on-your-desktop-and-your-laptop" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Sur votre ordinateur, votre téléphone et votre tablette
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#and-then-it-rests" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Et puis le travail se repose
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#if-your-work-is-code" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Si votre travail est du code
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#a-day-with-sioul" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Une journée avec Sioul
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-sioul-will-not-do" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Ce que Sioul ne fera pas pour vous
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#not-there-yet" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Pas encore là
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#why-it-works-this-way" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Pourquoi cela fonctionne ainsi
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#compared-with-other-apps" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Comparé à d’autres applications
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#yours" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        À vous
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+  
+  
+
+
+<h1 id="working-for-clients">Sioul pour les consultants et indépendants<a class="headerlink" href="#working-for-clients" title="Permanent link">&para;</a></h1>
+<p>« Je vends mon temps, et l’administratif de cette vente mange le temps que je vends. »</p>
+<p>Indépendants, consultants, micro-entrepreneurs : vous vendez votre temps. D’habitude, il y faut un outil de suivi du temps, un tableur des heures, un service de facturation, et votre boîte de courriel ouverte à côté, avec votre mémoire pour tenir le tout.</p>
+<p>Dans Sioul, c’est une seule boucle, dans une seule fenêtre. Les courriels du client arrivent à son projet. Le travail se compte pendant que vous le faites. La facture est faite de ce qui a été compté, et attend dans votre budget jusqu’à son paiement.</p>
+<figure>
+  <a href="../assets/screens/fr/projects.png" title="Ouvrir l’image en grand"><img alt="La page Projets : trois projets listés à gauche, avec Nouveau projet ; l’un ouvert à droite : « Pour un client », son taux, Tableau, Liste, Gantt, Noter du temps et Faire la facture ; ses tâches ouvertes et faites, le temps noté et à facturer ; « Les courriels qui arrivent ici tout seuls », replié ; ses factures, l’une marquée Payée ; puis « Sur une ligne de temps », ce qui vient et ce qui s’est passé avant." loading="lazy" src="../assets/screens/fr/projects.png" /></a>
+<br />
+<figcaption>Le projet d’un client : ses tâches, son temps, ses courriels, ses factures, sur une ligne de temps.</figcaption>
+</figure>
+<h2 id="the-loop-from-the-first-mail-to-the-paid-invoice">La boucle, du premier courriel à la facture payée<a class="headerlink" href="#the-loop-from-the-first-mail-to-the-paid-invoice" title="Permanent link">&para;</a></h2>
+<ol>
+<li><strong>Un projet par client.</strong> <strong>Nouveau ▾ ▸ Un projet</strong>, puis <strong>Pour un client : son temps se facture à un taux horaire</strong> : pour qui, ce que coûte une heure, et le budget où son argent est attendu. Quand <strong>Pour</strong> nomme l’un de vos contacts (son nom, ou son organisation), la facture prend la fiche du client quand il en a une (<a href="time.html#your-clients">Vos clients</a>), sinon l’adresse postale du contact. <strong>Lier à…</strong>, sur la page du projet, y lie le contact du client, avec tout ce qui en fait partie : une note, un événement, un site. <a href="projects.html#making-a-project">Les projets</a></li>
+<li><strong>Ses courriels arrivent tout seuls.</strong> Donnez au projet le domaine ou les adresses du client, des mots d’un objet, ou du nom d’une pièce jointe (« devis ») : les courriels qui correspondent y sont rangés à leur arrivée, chacun avec la raison de sa venue. Les réponses suivent leur conversation. Sioul vérifie d’abord qui a envoyé chaque courriel : un courriel falsifié n’est jamais rangé dans le projet d’un client, même quand son adresse ressemble à la sienne. <a href="projects.html#mail-that-comes-here-by-itself">Les courriels qui arrivent ici tout seuls</a></li>
+<li><strong>Le travail tient dans vos heures de travail.</strong> Les tâches du projet, en tableau, en liste ou en diagramme de Gantt ; la prochaine étape, placée dans les heures que vous gardez pour le travail. <a href="tasks.html">Les tâches</a></li>
+<li><strong>Le temps se compte pendant que vous travaillez.</strong> Les minutes d’une séance de concentration vont à sa tâche, et au projet de la tâche. Une réunion, un appel, un travail fait loin du minuteur : <strong>Noter du temps</strong>, de quand à quand. Une tâche peut rester hors de la facture. <a href="time.html#where-time-comes-from">D’où vient le temps</a></li>
+<li><strong>Ce qui reste à facturer reste en vue</strong> : pour chaque projet, en heures et en argent, sur la page Temps et à côté du projet. <a href="time.html#the-time-page">La page Temps</a></li>
+<li><strong>La facture, faite de ce temps.</strong> <strong>Faire la facture</strong> ouvre un brouillon de ce temps dans l’éditeur : une ligne par tâche, au taux du projet, et toute autre ligne que vous ajoutez ; ce que demandent les règles de votre pays est dit avant que vous appuyiez sur <strong>Émettre</strong>. Émise, elle prend un numéro qui suit le dernier et n’est jamais donné deux fois ; le temps facturé est marqué comme tel, pour que la facture suivante le laisse de côté ; son PDF/A-3 porte sa Factur-X et est gardé tel qu’émis. <strong>Écrire le courriel</strong> prépare le courriel au client, le PDF joint. <a href="time.html#invoices">Les factures</a></li>
+<li><strong>Jusqu’au paiement.</strong> Le total est attendu dans le budget du projet le jour de son échéance, à trente jours sauf si vous avez dit autre chose. Quand vous prenez l’export de votre banque, le virement du client est inscrit sur la facture de lui-même, avec Annuler ; <strong>Payée…</strong> le dit à la main, avec son jour et son moyen, une partie aussi. Une facture erronée se corrige par un avoir, jamais en la changeant. Toutes les factures et tous les brouillons attendent dans Budgets ▸ Factures. <a href="time.html#paid-and-credit-notes">Payée, et les avoirs</a>, <a href="budgets.html">Les budgets</a></li>
+</ol>
+<figure>
+  <a href="../assets/screens/fr/time.png" title="Ouvrir l’image en grand"><img alt="La page Temps sur « Semaine » : une barre par jour, empilée par projet en quelques couleurs calmes ; dessous, les heures de chaque projet et ce qui reste à facturer, puis chaque plage de temps, de la plus récente à la plus ancienne." loading="lazy" src="../assets/screens/fr/time.png" /></a>
+<br />
+<figcaption>La semaine, par projet, et ce qui reste à facturer.</figcaption>
+</figure>
+<h2 id="set-once">Réglé une fois<a class="headerlink" href="#set-once" title="Permanent link">&para;</a></h2>
+<p><strong>Paramètres ▸ Factures</strong> : votre pays d’abord, puis ce qu’il demande : votre forme juridique, votre nom, vos identifiants (votre SIRET en France) ; sous <strong>Plus</strong>, votre adresse, votre régime de TVA, votre compte bancaire, vos modalités de paiement et votre numérotation ; sous <strong>Les livres</strong>, ce que vous déclarez et à quel rythme ; et votre taux horaire. Chaque facture les porte ensuite. <a href="settings.html#invoices">Paramètres ▸ Factures</a></p>
+<p>Les règles de votre pays font le reste : Sioul connaît celles de la France, de l’Allemagne, de la Belgique, du Royaume-Uni et de la Suisse, et <strong>Ailleurs</strong> vous laisse chaque ligne ; l’Espagne et l’Italie ne sont pas prises en charge, et Sioul dit pourquoi. En France, votre forme juridique, votre régime d’imposition et votre régime de TVA sont trois réglages à part. <a href="time.html#your-countrys-rules">Les règles de votre pays</a></p>
+<p>Pour un micro-entrepreneur, la facture imprime d’elle-même « EI » après votre nom, votre SIREN ou votre SIRET, « TVA non applicable, article 293 B du CGI » en franchise en base de TVA (la TVA par taux une fois que vous y êtes assujetti), la date ou la période de la prestation, et ce qu’elle vend, des prestations de services ou des biens. Pour un client professionnel, elle ajoute « Escompte pour paiement anticipé : néant », les pénalités de retard au taux de la BCE majoré de 10 points et l’indemnité forfaitaire de 40 € pour frais de recouvrement ; pour un particulier, rien de tout cela. Pour une prestation de services à une entreprise d’un autre pays de l’UE, elle imprime « Autoliquidation » (« Reverse charge » sur une facture en anglais) et les deux numéros de TVA, en franchise aussi ; à une entreprise hors de l’UE, « TVA non applicable – article 259-1 du CGI ». Avant d’émettre, Sioul dit ce qui manque, comme le SIREN d’un client professionnel, que les micro-entreprises doivent donner à partir du 1er septembre 2027. Hors de France, la mention de TVA et les coordonnées de paiement sont à écrire à votre façon.</p>
+<p>Chaque client peut avoir une fiche : sa dénomination, ses adresses de facturation et de livraison, ses identifiants, la langue, la devise et le délai de paiement de ses factures. Vous la faites et la changez sur la page de son contact ou sur celle de son projet, avec <strong>Fiche client…</strong> (<strong>Faire sa fiche client…</strong> la première fois) ; <strong>Facturer ce client</strong>, sur la page de son contact, commence un brouillon pour lui. Sans fiche, un client est facturé comme une entreprise ; une fiche dit quand le client est un particulier. <a href="time.html#your-clients">Vos clients</a></p>
+<p>Avec la numérotation habituelle, l’année puis trois chiffres, les numéros de facture repartent chaque mois de janvier ; une numérotation qui ne repart jamais de 1 continue après le dernier (<a href="settings.html#invoices">Paramètres ▸ Factures</a>).</p>
+<h2 id="for-your-accountant">Pour votre comptable<a class="headerlink" href="#for-your-accountant" title="Permanent link">&para;</a></h2>
+<p><strong>Le temps facturable, en tableur (CSV)…</strong>, sur la page Temps : un projet, une période (ce mois-ci, le mois dernier, d’un jour à un autre), une ligne par tâche avec ses heures, son taux et son montant, puis le total. Un titre venu d’un courriel de quelqu’un est écrit comme du simple texte, jamais comme une formule. <a href="time.html#a-spreadsheet-of-billable-time">Un tableur du temps facturable</a></p>
+<p><strong>Votre livre des recettes et vos déclarations</strong> : chaque paiement reçu sur vos factures, à son jour, avec le client, ce que vous avez vendu, la facture et le moyen de paiement, totalisé par trimestre et par année, en tableur (CSV) et en PDF ; pour chaque trimestre ou chaque mois, ce qu’il faut déclarer à l’URSSAF et pour quand, avec les cotisations estimées, que le Porche montre à partir du jour où la déclaration peut être faite jusqu’à ce que vous la disiez <strong>Déclarée</strong>. <a href="budgets.html#the-declaration">La déclaration</a></p>
+<h2 id="on-your-desktop-and-your-laptop">Sur votre ordinateur, votre téléphone et votre tablette<a class="headerlink" href="#on-your-desktop-and-your-laptop" title="Permanent link">&para;</a></h2>
+<p>Le temps noté sur un appareil est sur les autres une minute plus tard, et les factures aussi : scellés de bout en bout, par un dossier que votre synchronisation transporte déjà (Nextcloud, Dropbox, Syncthing). Aucun serveur à nous entre les deux. Les projets et les fiches des clients voyagent par ce même partage (tant que les listes de Sioul n’ont pas quitté votre dossier de notes, une synchronisation qui transporte ce dossier peut les transporter à sa place), et vos clients avec ce que vous gardez sur eux aussi, dans la partie <strong>Dossiers des clients</strong>, entre vos ordinateurs : ils sont scellés sur le disque de chaque ordinateur, et un téléphone n’en garde aucun tant que ses propres fichiers ne sont pas scellés ; les tâches et les événements, par le serveur de votre agenda. Un seul appareil numérote les factures, pour qu’un numéro ne soit jamais donné deux fois. <a href="sharing.html">Partager entre vos appareils</a></p>
+<p>Sioul pour Android sort avec chaque version depuis la 0.0.2, pour les téléphones et tablettes 64 bits sous Android 9 ou plus récent (<a href="install.html#on-android">Installer</a>) : les mêmes projets, le même temps et les mêmes factures, partagés par le même dossier quand son application de synchronisation le transporte (<a href="first-steps.html#on-a-phone">Sur un téléphone ou une tablette</a>).</p>
+<h2 id="and-then-it-rests">Et puis le travail se repose<a class="headerlink" href="#and-then-it-rests" title="Permanent link">&para;</a></h2>
+<p>En dehors de vos heures de travail, les pages Projets et Temps montrent les projets de ce que les heures apportent, ceux des clients à une case près (<a href="projects.html#in-quiet-time">Projets</a>). Être payé à l’heure n’oblige pas à travailler tous les soirs. <a href="hours.html">Les heures</a></p>
+<h2 id="if-your-work-is-code">Si votre travail est du code<a class="headerlink" href="#if-your-work-is-code" title="Permanent link">&para;</a></h2>
+<p><strong>L’extension GitHub</strong> (Réglages ▸ Extensions) apporte en tâches les tickets dont vous êtes responsable et les relectures qu’on vous demande, dans une liste que vous choisissez, avec un jeton en lecture seule ; rien n’est écrit sur GitHub. Une route d’un projet dont les <strong>Mots dans le sujet</strong> nomment un dépôt (<code>fernhill-site</code>) range les nouvelles tâches de ce dépôt dans le projet du client, et les courriels de notification de GitHub sont liés à leur tâche à leur arrivée. Leur temps compte comme celui de toute tâche. <a href="settings.html#extensions">Extensions</a>, <a href="for-developers.html">Sioul pour les développeurs</a></p>
+<h2 id="a-day-with-sioul">Une journée avec Sioul<a class="headerlink" href="#a-day-with-sioul" title="Permanent link">&para;</a></h2>
+<p>Noa, graphiste web dans la ville inventée d’Exempleville, et le client Fernhill Library.</p>
+<ul>
+<li><strong>9 h</strong>, les heures de travail ouvrent. Sous le Porche, la voie de la bibliothèque tient un courriel sur la page des événements, rangé par le domaine de la bibliothèque ; une relecture demandée sur GitHub pour <code>fernhill-site</code> est une tâche du projet de la bibliothèque.</li>
+<li><strong>9 h 15.</strong> <strong>Maintenant</strong> : « Relecture : un pied de page plus calme », pourquoi elle vient maintenant, à peu près 20 minutes. <strong>Commencer</strong> : le minuteur la compte pour la tâche et son projet.</li>
+<li><strong>11 h</strong>, un appel avec la bibliothèque. Ensuite, <strong>Noter du temps</strong> sur le projet, de quand à quand.</li>
+<li><strong>16 h 30.</strong> La page Temps : ce qui reste à facturer sur le projet de la bibliothèque, en heures et en argent. <strong>Faire la facture</strong> ouvre un brouillon, une ligne par tâche au taux du projet ; Sioul dit ce que demande la loi avant <strong>Émettre</strong> ; émise, elle prend le numéro suivant ; <strong>Écrire le courriel</strong> prépare le message avec son PDF, que vous envoyez.</li>
+<li><strong>17 h</strong>, le travail finit. <strong>Travail fini pour aujourd’hui</strong> : le projet et la page Temps attendent les heures de travail de demain.</li>
+<li><strong>Douze jours plus tard</strong>, vous prenez l’export de votre banque : le virement s’inscrit sur la facture de lui-même, avec Annuler.</li>
+</ul>
+<h2 id="what-sioul-will-not-do">Ce que Sioul ne fera pas pour vous<a class="headerlink" href="#what-sioul-will-not-do" title="Permanent link">&para;</a></h2>
+<ul>
+<li>Envoyer une facture, ou une relance de paiement, de lui-même : le courriel attend votre <strong>Envoyer</strong>.</li>
+<li>Changer une facture émise : un avoir la corrige.</li>
+<li>Écrire sur GitHub : ni commentaire, ni étiquette, ni fermeture, ni fusion.</li>
+</ul>
+<h2 id="not-there-yet">Pas encore là<a class="headerlink" href="#not-there-yet" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>L’envoi des factures électroniques.</strong> À partir du 1er septembre 2027, une micro-entreprise française, en franchise de TVA aussi, doit émettre ses factures aux entreprises françaises sous forme électronique, par une plateforme agréée, avec le SIREN du client. Chaque facture que Sioul émet est un PDF/A-3 gardé tel qu’émis, qui porte sa Factur-X, en franchise de TVA sans numéro de TVA aussi (votre SIREN est donné là où la norme demande un numéro fiscal), et que la plupart des plateformes acceptent en fichier : nommez votre plateforme dans <a href="settings.html#invoices">Paramètres ▸ Factures</a>, et déposez-y chaque PDF. L’envoi par votre plateforme depuis Sioul viendra plus tard (<a href="time.html#not-there-yet">Le temps et les factures</a>).</li>
+<li>Les devis.</li>
+</ul>
+<h2 id="why-it-works-this-way">Pourquoi cela fonctionne ainsi<a class="headerlink" href="#why-it-works-this-way" title="Permanent link">&para;</a></h2>
+<ul>
+<li>Les personnes qui travaillent pour elles-mêmes déclarent et paient leurs propres impôts, là où un employeur le fait pour ses salariés (Milanez &amp; Bratta 2019), et le coût des obligations pèse le plus sur les plus petites entreprises (Evans 2003). Les personnes handicapées travaillent plus souvent pour elles-mêmes : 9,1 % de celles qui avaient un emploi aux États-Unis en 2025, contre 5,9 % des autres (U.S. Bureau of Labor Statistics 2026). Alors Sioul porte aussi les démarches d’une petite entreprise, du premier courriel du client à la facture payée et à sa déclaration.</li>
+<li>Avec des revenus irréguliers, ce qui compte est combien de temps l’argent dure : le revenu mensuel a varié de 39 % sur une année de carnets de ménages (Hannagan &amp; Morduch 2015). Alors un budget de travail peut mettre de côté une part de chaque paiement pour les impôts dès son arrivée, et les réserves se comptent en semaines de vos propres dépenses.</li>
+</ul>
+<p>Plus de détails dans <a href="https://sioul.aurelienpierre.com/dev/research.html">ce que dit la recherche (en anglais)</a>, constats 31 et 44.</p>
+<h2 id="compared-with-other-apps">Comparé à d’autres applications<a class="headerlink" href="#compared-with-other-apps" title="Permanent link">&para;</a></h2>
+<p>Toggl Track, Clockify, Harvest, Kimai et Freebe en font plus pour les devis et les frais, et Freebe fait déjà les factures électroniques que la France va demander. Sioul garde toute la boucle, des courriels du client à la facture payée, dans une seule fenêtre et dans des fichiers sur vos appareils. Les tableaux, en octobre 2026 : <a href="time.html#compared-with-other-apps">Le temps et les factures</a> et <a href="projects.html#compared-with-other-apps">Les projets</a>.</p>
+<h2 id="yours">À vous<a class="headerlink" href="#yours" title="Permanent link">&para;</a></h2>
+<p>Votre temps, vos clients et vos factures restent sur votre appareil, en fichiers ordinaires : pas de compte à ouvrir, pas d’abonnement, pas de serveur à nous. Sioul est un logiciel libre (GPL-3.0 ou ultérieure). <a href="privacy-security.html">Vie privée et sécurité</a></p>
+
+
+
+
+
+
+
+
+
+  
+  
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Pied de page" >
+        
+          
+          <a href="./for-parents.html" class="md-footer__link md-footer__link--prev" aria-label="Précédent: Les parents">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Précédent
+              </span>
+              <div class="md-ellipsis">
+                Les parents
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="./for-developers.html" class="md-footer__link md-footer__link--next" aria-label="Suivant: Les développeurs">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Suivant
+              </span>
+              <div class="md-ellipsis">
+                Les développeurs
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; 2026 Aurélien Pierre · Sioul est un logiciel libre, sous licence GPL-3.0-or-later.
+    </div>
+  
+  
+    <nav class="sioul-footer-links" aria-label="Plus sur Sioul">
+      <a href="../privacy.html">Politique de confidentialité</a>
+      <a href="../terms.html">Conditions d’utilisation</a>
+      <a href="../../dev/index.html" hreflang="en">Pour les développeurs (en anglais)</a>
+      <a href="https://github.com/aurelienpierre/sioul" rel="noopener">Le code source sur GitHub</a>
+      <a href="https://github.com/aurelienpierre/sioul/issues" rel="noopener">Questions et signalements, sur GitHub</a>
+    </nav>
+  
+  
+    <div class="sioul-footer-made">
+      Fait avec
+      <a href="https://zensical.org/" target="_blank" rel="noopener">Zensical</a>
+    </div>
+  
+</div>
+      
+        
+<div class="md-social">
+  
+    
+    
+    
+    
+    <a href="https://github.com/aurelienpierre/sioul" target="_blank" rel="noopener" title="Les sources de Sioul et ses questions, sur GitHub" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M216.5 362.5c-66-8-112.5-55.5-112.5-117 0-25 9-52 24-70-6.5-16.5-5.5-51.5 2-66 20-2.5 47 8 63 22.5 19-6 39-9 63.5-9s44.5 3 62.5 8.5c15.5-14 43-24.5 63-22 7 13.5 8 48.5 1.5 65.5 16 19 24.5 44.5 24.5 70.5 0 61.5-46.5 108-113.5 116.5 17 11 28.5 35 28.5 62.5v52c0 15 12.5 23.5 27.5 17.5C441 459.5 512 369 512 257 512 115.5 397 0 255.5 0S0 115.5 0 257c0 111 70.5 203 165.5 237.5 13.5 5 26.5-4 26.5-17.5v-40c-7 3-16 5-24 5-33 0-52.5-18-66.5-51.5-5.5-13.5-11.5-21.5-23-23-6-.5-8-3-8-6 0-6 10-10.5 20-10.5 14.5 0 27 9 40 27.5 10 14.5 20.5 21 33 21s20.5-4.5 32-16c8.5-8.5 15-16 21-21"/></svg>
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog" role="status" aria-atomic="true">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      
+      
+        
+        
+      <script id="__config" type="application/json">{"annotate":null,"base":"..","features":["content.code.copy","content.tooltips","navigation.footer","navigation.instant","navigation.sections","navigation.tabs","search.highlight"],"redirect":null,"search":"../assets/javascripts/workers/search.7d14d953.min.js","tags":null,"translations":{"clipboard.copied":"Copié dans le presse-papier","clipboard.copy":"Copier dans le presse-papier","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 de plus sur cette page","search.result.more.other":"# de plus sur cette page","search.result.none":"Aucun document trouvé","search.result.one":"1 document trouvé","search.result.other":"# documents trouvés","search.result.placeholder":"Taper pour démarrer la recherche","search.result.term.missing":"Non trouvé","select.version":"Sélectionner la version"},"version":null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.67a597eb.min.js"></script>
+      
+    
+  </body>
+</html>

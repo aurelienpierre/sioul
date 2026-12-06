@@ -1,0 +1,3348 @@
+
+<!doctype html>
+<html lang="fr" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="La santé dans Sioul – les repas, le repos et le sommeil gardés libres avant tout travail et changés pour un jour d’un geste, des médicaments rappelés une fois et discrètement sur l’appareil où vous êtes, jamais « pas pris » quand Sioul ne peut pas savoir, les ordonnances et leurs démarches, des journées égales pour une maladie qui limite l’énergie ; aucun score, rien en rouge, rien sur la nourriture.">
+      
+      
+        <meta name="author" content="Aurélien Pierre">
+      
+      
+        <link rel="canonical" href="https://sioul.aurelienpierre.com/0.2.1/fr/guide/health.html">
+      
+      
+        <link rel="prev" href="./papers.html">
+      
+      
+        <link rel="next" href="./sites.html">
+      
+      
+        
+          <link rel="alternate" href="/0.2.1/" hreflang="en">
+        
+          <link rel="alternate" href="/0.2.1/fr/" hreflang="fr">
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.svg">
+      <meta name="generator" content="zensical-0.0.67">
+    
+    
+      
+        <title>La santé - Sioul</title>
+      
+    
+    
+      
+        
+      
+      <link rel="stylesheet" href="../assets/stylesheets/modern/main.4ae390e2.min.css">
+      
+        
+          
+        
+        <link rel="stylesheet" href="../assets/stylesheets/modern/palette.96d1a7e4.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
+    
+      
+
+    
+    
+  
+  <meta name="robots" content="noindex">
+  
+  <link rel="icon" type="image/png" sizes="32x32" href="../assets/images/favicon-32.png">
+  <link rel="apple-touch-icon" href="../assets/images/apple-touch-icon.png">
+
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer" aria-label="Navigation"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#health" class="md-skip">
+          Aller au contenu
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+        <aside class="md-banner">
+          <div class="md-banner__inner md-grid md-typeset">
+            
+            <div class="sioul-version">Ce guide est celui de Sioul 0.2.1, publiée le 6 décembre 2026, tel qu’il était ce jour-là.
+      <a href="/fr/">Le guide de la version en développement</a> ·
+      <a href="https://github.com/aurelienpierre/sioul/releases/tag/v0.2.1" rel="noopener">Télécharger la 0.2.1</a>
+  <label class="sioul-version__choice" hidden>Version du guide
+    <select data-sioul-versions data-lang="fr"></select>
+  </label>
+  </div>
+  <script>
+  (function () {
+    var select = document.querySelector("[data-sioul-versions]");
+    if (!select || !window.fetch) return;
+    var french = select.getAttribute("data-lang") === "fr";
+    fetch("/versions.json").then(function (answer) {
+      return answer.ok ? answer.json() : Promise.reject();
+    }).then(function (versions) {
+      // The version this page belongs to: the folder its address starts with, else main (the root).
+      function split() {
+        var rest = location.pathname.replace(/^\//, ""), here = "";
+        versions.forEach(function (v) { if (v.path && rest.indexOf(v.path) === 0) here = v.path; });
+        return { here: here, page: rest.slice(here.length) };
+      }
+      var now = split();
+      versions.forEach(function (v) {
+        var option = document.createElement("option"), title = v.version;
+        if (!v.path) {
+          title = french ? "en développement (main)" : "in development (main)";
+        } else if (v.date) {
+          var day = new Date(v.date + "T12:00:00");
+          title += " (" + day.toLocaleDateString(french ? "fr-FR" : "en-GB", { day: "numeric", month: "long", year: "numeric" }) + ")";
+        }
+        option.value = v.path;
+        option.textContent = title;
+        option.selected = v.path === now.here;
+        select.appendChild(option);
+      });
+      select.parentNode.hidden = false;
+      select.addEventListener("change", function () {
+        var page = split().page;
+        var home = "/" + select.value + (page.indexOf("fr/") === 0 ? "fr/" : "");
+        var target = "/" + select.value + page;
+        fetch(target, { method: "HEAD" }).then(function (answer) {
+          location.href = answer.ok ? target : home;
+        }, function () { location.href = home; });
+      });
+    }).catch(function () {});
+  })();
+  </script>
+
+          </div>
+          
+        </aside>
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="En-tête">
+    <a href="./.." title="Sioul" class="md-header__button md-logo" aria-label="Sioul" data-md-component="logo">
+      
+  <img src="../assets/images/logo.svg" alt="Sioul">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer" aria-label="Navigation">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-menu" viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Sioul
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              La santé
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Passer aux couleurs claires"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Passer aux couleurs claires" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun-moon" viewBox="0 0 24 24"><path d="M12 2v2M14.837 16.385a6 6 0 1 1-7.223-7.222c.624-.147.97.66.715 1.248a4 4 0 0 0 5.26 5.259c.589-.255 1.396.09 1.248.715M16 12a4 4 0 0 0-4-4M19 5l-1.256 1.256M20 12h2"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Passer aux couleurs sombres"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Passer aux couleurs sombres" for="__palette_2" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Couleurs comme le système les a"  type="radio" name="__palette" id="__palette_2">
+    
+      <label class="md-header__button md-icon" title="Couleurs comme le système les a" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-moon" viewBox="0 0 24 24"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+      <div class="md-header__option">
+  <div class="md-select">
+    
+    <button class="md-header__button md-icon" aria-label="Sélectionner la langue">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-languages" viewBox="0 0 24 24"><path d="m5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6"/></svg>
+    </button>
+    <div class="md-select__inner">
+      <ul class="md-select__list">
+        
+          <li class="md-select__item">
+            <a href="/0.2.1/" hreflang="en" class="md-select__link">
+              English
+            </a>
+          </li>
+        
+          <li class="md-select__item">
+            <a href="/0.2.1/fr/" hreflang="fr" class="md-select__link">
+              Français
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</div>
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search" aria-label="Recherche">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog" aria-label="Recherche">
+  <button type="button" class="md-search__button">
+    Recherche
+  </button>
+</div>
+      
+    
+    <div class="md-header__source">
+      
+        <a href="https://github.com/aurelienpierre/sioul" title="Aller au dépôt" class="md-source" rel="noopener">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    aurelienpierre/sioul
+  </div>
+</a>
+      
+    </div>
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="./.." title="Sioul" class="md-nav__button md-logo" aria-label="Sioul" data-md-component="logo">
+      
+  <img src="../assets/images/logo.svg" alt="Sioul">
+
+    </a>
+    Sioul
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/aurelienpierre/sioul" title="Aller au dépôt" class="md-source" rel="noopener">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    aurelienpierre/sioul
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_1" id="__nav_1_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Guide
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_1_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_1">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Guide
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Accueil
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_2" id="__nav_1_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  À propos de Sioul
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  À propos de Sioul
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./why.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Pourquoi Sioul fonctionne ainsi
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./how-it-is-built.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Comment Sioul est construit
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Fondé sur la recherche, et sur des refus
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./glossary.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les mots de Sioul
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_3" id="__nav_1_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Pour commencer
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Pour commencer
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./getting-started.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Pour commencer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./install.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Installer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./first-steps.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  La fenêtre et les connexions
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./going-further.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Aller plus loin
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./second-device.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Un deuxième appareil
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_4" id="__nav_1_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sioul pour…
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_4_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_4">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Sioul pour…
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-parents.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les parents
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./clients.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les consultants et indépendants
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-developers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les développeurs
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-coworking.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Le coworking
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-beauticians.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les esthéticiennes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-makers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les artisans et artistes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-health-professionals.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les soignants
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_5" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_1_5" id="__nav_1_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  La fenêtre
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_5_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_1_5">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  La fenêtre
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./porch.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Le Porche
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./mail.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les courriels
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./tasks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les tâches
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./agenda.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  L’agenda
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./contacts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les contacts et la carte
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./notes.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les notes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./projects.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les projets
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./supplies.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les stocks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./time.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Le temps et les factures
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./budgets.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les budgets et les comptes bancaires
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./papers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les papiers et les lettres
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  La santé
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="health.html" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  La santé
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+
+<nav class="md-nav md-nav--secondary" aria-label="Table des matières">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table des matières
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#in-short" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        En bref
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-is-protected" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Protégé par défaut
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-day-and-the-week" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        La journée, et la semaine
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#medicines" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Les médicaments
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Les médicaments">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#show-to-a-doctor-or-pharmacist" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Montrer à un médecin ou un pharmacien
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#today" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Aujourd’hui
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#reminders" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Les rappels
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#on-several-computers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Sur plusieurs appareils
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#meals-rest-and-sleep" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Repas, repos et sommeil
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#before-sleep" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Avant de dormir
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#prescriptions" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Les ordonnances
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#moving" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Bouger
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#chats" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Les discussions
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#even-days" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Des journées égales
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#where-it-is-kept" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Où tout est gardé
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#going-further" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Pour aller plus loin
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Pour aller plus loin">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-wake-up-alarm" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Le réveil au lever
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-an-ai-agent-sees" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Ce qu’un agent d’IA voit
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#why-it-works-this-way" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Pourquoi cela fonctionne ainsi
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#compared-with-other-apps" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Comparé à d’autres applications
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#for-technical-readers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Côté technique
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./sites.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les sites
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./bookmarks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les signets
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./rules.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les règles : ce que fait Sioul quand quelque chose arrive
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./accounts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les comptes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./settings.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les paramètres
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_6" id="__nav_1_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Dans tout Sioul
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_6_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_6">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Dans tout Sioul
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./hours.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les heures : travail, démarches, loisirs, repas, sommeil
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./notifications.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Ce qui vous joint, et quand
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./pauses.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les pauses : temps libre et pause
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./calls.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les appels : qui peut sonner, et quand
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./texts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les SMS : lus et envoyés depuis votre ordinateur
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./ties.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les liens : la chaîne de chaque chose
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./sharing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Partager entre vos appareils
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./ai-agent.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Avec un agent d’IA
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_7" id="__nav_1_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Référence
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_7">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Référence
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./status.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Ce qui est construit, et jusqu’où c’est essayé
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./testing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Comment Sioul est testé
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./compatibility.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Fonctionne avec
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./without-sioul.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Votre administratif reste utilisable sans Sioul
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./every-app.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Toutes les applications qui lisent ce que vous gardez
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./privacy-security.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Vie privée et sécurité
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./security-plan.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Un plan de sécurité qu’on peut tenir
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./health-data.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Données de santé et hébergeur certifié
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./technical.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Côté technique
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://sioul.aurelienpierre.com/dev/index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Pour qui développe : les notes de conception (en anglais)
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../privacy.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Politique de confidentialité
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../terms.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Conditions d’utilisation
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../support.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Soutenir Sioul
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  
+                    
+                    
+                    
+                      
+                    
+                    
+                      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+                      <div class="md-sidebar-button__wrapper">
+                        <label class="md-sidebar-button" for="__toc"></label>
+                      </div>
+                    
+                  
+                  <div class="md-sidebar__inner">
+                    
+
+
+<nav class="md-nav md-nav--secondary" aria-label="Table des matières">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table des matières
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#in-short" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        En bref
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-is-protected" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Protégé par défaut
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-day-and-the-week" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        La journée, et la semaine
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#medicines" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Les médicaments
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Les médicaments">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#show-to-a-doctor-or-pharmacist" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Montrer à un médecin ou un pharmacien
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#today" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Aujourd’hui
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#reminders" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Les rappels
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#on-several-computers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Sur plusieurs appareils
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#meals-rest-and-sleep" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Repas, repos et sommeil
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#before-sleep" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Avant de dormir
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#prescriptions" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Les ordonnances
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#moving" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Bouger
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#chats" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Les discussions
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#even-days" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Des journées égales
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#where-it-is-kept" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Où tout est gardé
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#going-further" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Pour aller plus loin
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Pour aller plus loin">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-wake-up-alarm" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Le réveil au lever
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-an-ai-agent-sees" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Ce qu’un agent d’IA voit
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#why-it-works-this-way" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Pourquoi cela fonctionne ainsi
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#compared-with-other-apps" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Comparé à d’autres applications
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#for-technical-readers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Côté technique
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+  
+  
+
+
+<h1 id="health">La santé<a class="headerlink" href="#health" title="Permanent link">&para;</a></h1>
+<h2 id="in-short">En bref<a class="headerlink" href="#in-short" title="Permanent link">&para;</a></h2>
+<p>La page Santé met d’abord les besoins de votre journée. Vos repas, vos repos et vos nuits se règlent une fois et restent libres : Sioul place votre travail autour d’eux, et un jour qui sort de l’ordinaire se change d’un geste. Vos médicaments sont rappelés une fois et discrètement, sur l’appareil où vous êtes ; une prise marquée sur l’un de vos appareils est connue des autres, et quand Sioul ne peut pas savoir, il le dit plutôt que « pas pris ». Rien sur la nourriture, le poids ou ce qui a été manqué n’est demandé ni gardé : aucun score, aucune série, rien ne devient rouge. Sioul garde l’heure et vous rappelle ; il ne donne aucun conseil médical et ne prétend à aucun effet sur la santé.</p>
+<figure>
+  <a href="../assets/screens/fr/health.png" title="Ouvrir l’image en grand"><img alt="La page Santé : « Aujourd’hui, lundi 5 octobre » entre deux flèches ; « La semaine, dans l’agenda » et la roue des réglages. La journée en liste : chaque repas avec ses heures et « le repas à… », une prise « Pris à 07:41 », les suivantes avec Pris, le dîner et la nuit avec « 15 min plus tard » et un menu ; puis « Ajouter un repas ou un repos… ». Dessous, les médicaments, chacun avec sa dose, ses heures et Modifier, et les ordonnances." loading="lazy" src="../assets/screens/fr/health.png" /></a>
+<br />
+<figcaption>La journée d’un coup d’œil, en liste.</figcaption>
+</figure>
+<h2 id="what-is-protected">Protégé par défaut<a class="headerlink" href="#what-is-protected" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Sur vos appareils seulement.</strong> Vos médicaments, vos prises, vos repas et vos nuits restent sur vos appareils, dans des fichiers que vous seul pouvez lire là. Il n’y a pas de serveur de Sioul.</li>
+<li><strong>Scellé entre vos appareils.</strong> Vos appareils n’échangent les prises que par un dossier que votre propre application de synchronisation transporte, scellé : le dossier et son serveur n’en peuvent rien lire (<a href="sharing.html">Le partage</a>).</li>
+<li><strong>Un seul rappel, d’un seul appareil.</strong> Seul l’appareil où vous êtes vous fait le rappel, pour qu’une prise ne soit pas rappelée deux fois ; et quand Sioul ne peut pas savoir si une prise a été prise sur un autre appareil, il le dit plutôt que « pas pris », parce qu’un médicament pris deux fois peut faire du mal.</li>
+<li><strong>Discret sur un écran verrouillé.</strong> Un avis pour un repas ou un repos ne montre que son nom et son heure, pour pouvoir se lire sur un écran verrouillé ou un bureau partagé.</li>
+<li><strong>Hors des applications récentes.</strong> Sur un téléphone avec Android 13 ou plus récent, tant que cette page, la question d’une prise, la date d’une ordonnance ou une démarche de pharmacie ou de renouvellement est ouverte, la liste des applications récentes montre l’icône et le nom de Sioul au lieu de la page. Les versions plus anciennes d’Android y montrent la page : leur seul moyen de la cacher empêcherait aussi vos propres captures d’écran.</li>
+<li><strong>Hors de portée d’un agent d’IA.</strong> Un agent d’IA que vous connectez n’a aucun outil qui lise cette page, et les démarches de pharmacie et de renouvellement lui sont cachées aussi. Il lui est seulement dit quand le moment présent est un repas, une sieste ou le sommeil, et jusqu’à quand.</li>
+<li><strong>Les démarches sont des tâches.</strong> Les démarches de pharmacie et de médecin vont dans votre liste de tâches, et leurs titres nomment le médicament : elles sont gardées là où est cette liste. Choisissez une liste gardée sur cet appareil si vous préférez qu’elles restent ici.</li>
+</ul>
+<h2 id="the-day-and-the-week">La journée, et la semaine<a class="headerlink" href="#the-day-and-the-week" title="Permanent link">&para;</a></h2>
+<p>La page s’ouvre sur aujourd’hui : <strong>‹ Aujourd’hui, lundi 5 octobre ›</strong>, un jour à la fois avec les flèches (une semaine en arrière au plus : les jours passés restent tels qu’ils étaient), <strong>Aujourd’hui</strong> pour y revenir.</p>
+<p>La journée est une liste : vos repas, siestes et la nuit, et vos prises, dans l’ordre de l’heure, chacun avec ses heures, ce que ce jour-là en fait et ce qui le change ; un toucher sur un repas, une sieste ou la nuit ouvre aussi sa carte, avec ce qui le change ce jour-là, comme dans l’<a href="agenda.html">agenda</a>. Viennent ensuite vos <a href="#medicines">médicaments</a> et vos <a href="#prescriptions">ordonnances</a> : sous la liste, ou dans une colonne à part sur un écran large. La même journée dessinée dans le temps, parmi vos rendez-vous et les étapes du plan, est le <a href="agenda.html#day-and-week">Jour</a> de l’agenda ; <strong>La semaine, dans l’agenda</strong> ouvre sa Semaine, où un jour qui va sortir de l’ordinaire (un déjeuner dehors, pas de sieste, une nuit tardive) se règle à l’avance de la même façon.</p>
+<p><strong>Après minuit, cette nuit reste cette nuit.</strong> Jusqu’au lever, la liste d’aujourd’hui montre d’abord la nuit en cours, commencée la veille au soir, dite « en cours, depuis hier soir » : la changer change cette nuit-là, son lever et le réveil de ce matin-là compris. La nuit de ce soir reste à sa place, dite « ce soir », puisque les deux se lisent aux mêmes heures. L’avis de la nuit (<strong>Options…</strong>) et Ce qui vient, dans l’agenda, parlent aussi de la nuit en cours.</p>
+<p><strong>Changer un jour</strong>, ce jour-là seulement, sans question : <strong>15 min plus tard</strong> (autant de fois que vous voulez), <strong>Déplacer à…</strong> une autre heure, <strong>Changer ses heures…</strong> (de, à ; pour un repas les minutes pour le préparer, pour une sieste les minutes pour revenir, pour la nuit le coucher et le lever), <strong>Pas aujourd’hui</strong> (pas d’avis ce jour-là, mais son temps reste libre de tâches ; <strong>Finalement aujourd’hui</strong> le reprend), <strong>Comme d’habitude</strong>, et <strong>Retirer d’aujourd’hui</strong> : son temps revient à vos tâches, et la ligne reste, discrète, avec <strong>Remettre</strong>. <strong>Ajouter un repas ou un repos…</strong> en ajoute un pour ce jour-là seulement. Un repas ou une sieste d’aujourd’hui qui n’a pas encore commencé a aussi <strong>Déjà fait…</strong> dans sa carte : son bloc se place quand il a eu lieu, et aucun avis ne vient plus pour lui (<a href="agenda.html#had-it">L’agenda</a>). La nuit et une sieste ont aussi chacune un interrupteur pour son réveil, pour elle seule (<a href="#the-wake-up-alarm">Le réveil au lever</a>). Vos repas, siestes et nuit habituels ne changent jamais d’ici : ils sont dans <a href="settings.html#hours">Paramètres ▸ Heures</a>. Vos autres appareils reçoivent aussi ces changements, quand vous partagez avec eux.</p>
+<p><strong>Le déplacer à la main</strong> dans le Jour ou la Semaine de l’agenda : faites glisser un repas, une sieste ou la nuit vers une autre heure de son jour ; il garde sa durée. Faites glisser son bord du bas pour changer la durée d’un repas ou d’une sieste ; le bord du haut de la nuit est le coucher, son bord du bas le lever. Pendant que vous faites glisser, ses nouvelles heures s’affichent au-dessus, de cinq en cinq minutes. Lâchez : c’est le changement de ce jour-là, comme le fait <strong>Déplacer à…</strong>, et <strong>Annuler</strong> attend dix secondes dans la ligne d’état, et ne remet que ce que le glissement a changé ; lâché là où il était, rien ne change. Les jours passés et ce qui est déjà fini restent tels quels (la nuit en cours, après minuit, se déplace encore) ; un repas reste sur son jour. À la souris, appuyez et faites glisser ; sur un écran tactile, gardez le doigt dessus jusqu’à ce qu’il se soulève, puis faites-le glisser (un simple balayage fait défiler ; gardé puis lâché sans bouger, il ouvre son menu). Sur un téléphone, le Jour de l’agenda a des heures assez hautes pour un doigt.</p>
+<p>Les menus (<strong>Déplacer à…</strong>, <strong>Changer ses heures…</strong>) font de même au clavier.</p>
+<p>Si des prises étaient prévues pendant que Sioul était fermé, la question à leur sujet vient au-dessus de la journée.</p>
+<h2 id="medicines">Les médicaments<a class="headerlink" href="#medicines" title="Permanent link">&para;</a></h2>
+<p>Sur la page, après la journée (sous sa liste, ou à côté sur un écran large), <strong>Ajouter un médicament</strong> : son <strong>Nom commercial, ou votre mot</strong> pour lui, que disent les rappels ; si vous voulez, sa <strong>DCI (dénomination commune internationale)</strong>, la molécule (« lévothyroxine »), et son <strong>Dosage</strong> (« 75 µg », « 500 mg par comprimé »), que lit un médecin ou un pharmacien ; sa <strong>Dose</strong> à chaque prise (« 1 comprimé ») ; et <strong>Quand</strong> :</p>
+<ul>
+<li><strong>À heures fixes chaque jour</strong> : ses <strong>Prises</strong>, une ligne chacune, l’heure et la minute choisies dans de courtes listes (la touche Tab et les flèches les atteignent aussi). <strong>Ajouter une prise</strong> ajoute une ligne ; le bouton en bout de ligne la retire. Une prise n’a sa propre quantité que si elle diffère de la dose : pour un comprimé à 08:00 et deux à 20:00, écrivez « 1 comprimé » comme dose et « 2 comprimés » sur la ligne de 20:00 ;</li>
+<li><strong>Tous les quelques jours</strong>, à une heure donnée, à partir d’un jour donné : « un jour sur deux à 08:00 » ;</li>
+<li><strong>Toutes les quelques heures</strong>, à partir d’une heure donnée : « toutes les 6 heures, à partir de 18:30 ».</li>
+</ul>
+<p>Puis <strong>Jusqu’au</strong> : un jour, ou aussi longtemps que le traitement dure ; <strong>Pris depuis le</strong>, si vous savez quand il a commencé ; l’<strong>Ordonnance</strong> d’où il vient ; <strong>En pause pour l’instant</strong>.</p>
+<p>Chaque médicament y est alors listé avec son nom, sa DCI et son dosage (« Thyrolan — lévothyroxine 75 µg »), sa dose et ses heures (« 07:30 », « 12:30 · 20:00 »), ou chaque prise avec sa propre quantité quand elles diffèrent (« 08:00 · 1 comprimé, 20:00 · 2 comprimés »), et jusqu’à quand ; en pause, ou passé son dernier jour, un peu plus discret. <strong>Modifier</strong> rouvre sa fiche, où <strong>Le retirer</strong> l’enlève après une question. Si les prises du jour ont été prises, c’est la liste de la journée qui le dit, pas celle-ci. Chaque prise dit sa quantité partout où elle paraît : la liste de la journée, son rappel, le Porche, l’écran d’accueil de votre téléphone ; ceux-ci gardent le nom court.</p>
+<h3 id="show-to-a-doctor-or-pharmacist">Montrer à un médecin ou un pharmacien<a class="headerlink" href="#show-to-a-doctor-or-pharmacist" title="Permanent link">&para;</a></h3>
+<p>À la pharmacie ou chez un médecin, <strong>Montrer à un médecin ou un pharmacien</strong>, sous vos médicaments, remplit l’écran de tous ceux que vous prenez en ce moment ; sur une ordonnance, de ses médicaments. En grands caractères, à lire à bout de bras, un médicament par bloc : sa DCI et son dosage d’abord, puis le nom sur la boîte, chaque prise avec son heure et sa quantité, depuis combien de temps vous le prenez, qui l’a prescrit. Rien ne s’y modifie : un seul bouton, <strong>Fermer</strong>, et le bouton Retour le ferme aussi, si bien que rien ne change si quelqu’un le touche.</p>
+<h3 id="today">Aujourd’hui<a class="headerlink" href="#today" title="Permanent link">&para;</a></h3>
+<p>Chaque prise du jour, dans la liste de la journée avec <strong>Pris</strong>, et en marque dans le Jour de l’agenda. Une prise faite dit à quelle heure ; un clic l’annule. Une prise non marquée est simplement non marquée. Un autre jour montre ses prises simplement : aucun relevé du passé.</p>
+<p><strong>Pris en retard</strong> : plus d’une demi-heure après son heure, <strong>Pris…</strong> demande quand vous l’avez prise (maintenant, sauf si vous changez l’heure), ou vous laisse dire qu’elle n’a pas été prise.</p>
+<p><strong>Deux types de médicaments.</strong> Ceux pris à heures fixes dans la journée gardent leurs heures. Ceux pris toutes les quelques heures gardent les heures entre deux prises, dont le corps a besoin pour éliminer l’une avant la suivante : chaque prise que vous marquez, à l’heure, en avance ou en retard, place la suivante autant d’heures après. Retirer la marque remet les prises à leur place.</p>
+<h3 id="reminders">Les rappels<a class="headerlink" href="#reminders" title="Permanent link">&para;</a></h3>
+<p>Sur un ordinateur, une notification par prise, dans la demi-heure qui suit son heure, sans son, avec <strong>Pris</strong> (sous Windows et macOS, la notification n’a pas de bouton : marquez la prise sur cette page). Jamais répétée. Les rappels viennent aussi pendant le calme : ils sont à vous. Ils viennent aussi pendant le sommeil, puisque c’est vous qui avez réglé leurs heures ; pour qu’ils restent silencieux alors, ajoutez une exception dans Paramètres ▸ <a href="notifications.html#doses">Ce qui vous joint</a> : <strong>Quoi</strong>, les prises ; <strong>Quand cela vous joint</strong>, vos propres moments, <strong>Plus tard</strong> au Sommeil. Chacun vient alors au réveil, comme la question sur les prises dues pendant que Sioul était fermé. Sioul ne fait jamais taire une prise sans ce choix.</p>
+<p><strong>Sur un téléphone</strong>, Android arrête les applications qu’il ne montre pas : Sioul confie donc chaque prise des deux jours qui viennent, à l’avance, au réveil d’Android. À l’heure de la prise, le téléphone réveille Sioul un instant, même s’il était arrêté : Sioul lit d’abord ce que vos autres appareils ont marqué, sur votre Nextcloud lui-même quand le dossier de partage y est trouvé, sinon en demandant à votre application de synchronisation de regarder tout de suite quand il le peut ; puis il vous fait le rappel, ou ne dit rien si la prise a été marquée ailleurs, ou dit <strong>À vérifier d’abord</strong> quand il ne peut pas savoir. <strong>Pris</strong> la marque depuis la notification ; plus d’une demi-heure après son heure, un appui ouvre Sioul pour demander quand vous l’avez prise. Toucher la notification ouvre la prise dans Sioul, et une prise marquée n’importe où retire sa notification. Ces rappels passent par le canal « Doses » d’Android, avec le son habituel des notifications du téléphone, sauf si vous le changez dans les paramètres d’Android. Si Android ne laisse pas Sioul poser d’alarmes exactes (Paramètres ▸ Applications ▸ Sioul ▸ Alarmes et rappels), les rappels peuvent arriver en retard, jusqu’à une heure, et cette page le dit.</p>
+<p>Si Sioul était fermé à ce moment-là, une prise des douze dernières heures qui n’a été ni marquée ni rappelée est demandée sur le Porche au démarrage suivant, et sur cette page : avec <strong>Pris…</strong> (quand vous l’avez prise) et <strong>Pas pris</strong>. C’est une question sur le passé, jamais un rappel d’en prendre une maintenant.</p>
+<p><strong>Un seul rappel sans réserve, les autres disent « À vérifier d’abord ».</strong> Le rappel d’une prise vient sans réserve seulement de l’appareil qui sait qu’il est le premier : votre ordinateur à l’heure de la prise (ou à votre réveil, ou au retour d’une pause), une fois que votre téléphone a dit l’avoir vu ouvert ; ou l’alarme de votre téléphone une fois que vos autres appareils ont dit ne pas vous l’avoir rappelée. Tout autre rappel de la même prise, sur n’importe quel appareil, commence par <strong>À vérifier d’abord</strong> et dit pourquoi : on vous l’a peut-être déjà rappelée, ou vous l’avez prise sans la noter. Deux téléphones, un téléphone éteint, un ordinateur bloqué un moment, Sioul relancé juste avant une prise : au plus un <strong>À vérifier d’abord</strong> de plus, jamais un second rappel sans réserve, sauf dans ces quelques cas :</p>
+<ul>
+<li>un ordinateur ouvert sans réseau qui n’a jamais vu votre téléphone dans le dossier partagé se croit seul, et tous deux vous la rappellent sans réserve ; de même avec deux ordinateurs et aucun téléphone, l’un ouvert hors ligne ;</li>
+<li>un ordinateur resté allumé alors qu’il ne peut joindre le partage dans aucun sens (son réseau ou le serveur en panne), dit éteint sur votre téléphone dans les deux heures après qu’il a perdu le contact ;</li>
+<li>un téléphone oublié sur un ordinateur alors qu’il sonne encore ;</li>
+<li>un ordinateur dit éteint sur votre téléphone alors qu’il tourne bel et bien (il entend votre téléphone mais ne peut pas envoyer), moins longtemps avant une prise que les nouvelles du téléphone ne mettent à lui parvenir : tant qu’elles ne sont pas arrivées, il peut vous rappeler la prise sans réserve lui aussi, quelles que soient les horloges ;</li>
+<li>quitter Sioul sur l’ordinateur dans la minute même d’une prise.</li>
+</ul>
+<p><strong>Quand le rappel d’un ordinateur ne vous a peut-être pas atteint.</strong> Sioul ne compte jamais un rappel dont il ne sait pas qu’il s’est affiché, et ne vous rappelle jamais une prise deux fois sans le dire :</p>
+<ul>
+<li>la notification de l’ordinateur s’est affichée : c’est le rappel ; votre téléphone reste silencieux dès qu’il le sait ;</li>
+<li>un ordinateur ouvert juste avant la prise (ou sorti de veille), avant que chacun de vos téléphones ait pu dire l’avoir vu ouvert : il se tait jusqu’à ce que l’alarme du téléphone ait sonné, puis vous la rappelle en commençant par <strong>À vérifier d’abord</strong>, en disant que votre téléphone vous l’a peut-être rappelée aussi ; de même tant qu’un téléphone de votre dossier partagé ne l’a pas dit, même silencieux depuis des jours ou compté comme éteint par l’un de vos appareils (seul un téléphone oublié sur cet ordinateur, ou qui a cessé de partager, n’est pas attendu) ;</li>
+<li>elle ne s’est sûrement pas affichée (les notifications de cet ordinateur ne marchaient pas) : l’ordinateur réessaie quelques minutes, chaque fois en commençant par <strong>À vérifier d’abord</strong> ; si un téléphone partage vos prises, il se tait ensuite jusqu’à ce que l’alarme du téléphone ait sonné, dix minutes après l’heure de la prise, et le téléphone vous la rappelle sans réserve si l’ordinateur a dit n’avoir rien affiché, sinon en commençant par <strong>À vérifier d’abord</strong> ; après cela, si rien n’a été noté ni rappelé nulle part, l’ordinateur réessaie, en commençant par <strong>À vérifier d’abord</strong>, jusqu’à une demi-heure après la prise ; demandée plus tard, « Prévus pendant que Sioul tournait, mais leur rappel n’a pas pu s’afficher » ;</li>
+<li>elle s’est peut-être affichée (le bureau n’a pas répondu à temps) : si le bureau dit plus tard qu’elle s’est affichée, c’est le rappel, ses mots devenus <strong>À vérifier d’abord</strong> (« n’a pas été confirmé à temps »), son <strong>Pris</strong> marchant toujours, une fois ; votre téléphone vous la rappelle dix minutes après son heure, en commençant par <strong>À vérifier d’abord</strong> : « bureau a peut-être affiché son rappel à 08:00. Vérifiez avant de la prendre. » ; demandée plus tard, elle dit « leur rappel ne s’est peut-être pas affiché » ;</li>
+<li>avec deux téléphones (le nouveau et l’ancien, ou une tablette), l’alarme de chacun commence par <strong>À vérifier d’abord</strong> : l’autre vous l’a peut-être rappelée aussi. Une tablette sonne les prises comme un téléphone, puisqu’Android les sonne, mais Sioul la nomme par son nom, comme un ordinateur, jamais « le téléphone », si bien que le téléphone à côté reste « le téléphone » ; réglée sur téléphone dans Réglages ▸ Appareils, <strong>Ce qu’est cet appareil</strong>, elle redevient le téléphone ;</li>
+<li>une notification encore à l’écran s’en va dès que la prise est notée sur un autre appareil.</li>
+</ul>
+<p>Ce que cela coûte : un téléphone qui ne donne jamais sa parole (un Sioul plus ancien, un téléphone éteint ou à plat, une tablette rarement ouverte, l’entrée d’un ancien téléphone) fait venir chaque prise de l’ordinateur quinze minutes après son heure, en commençant par <strong>À vérifier d’abord</strong>, jusqu’à ce que vous oubliiez ce téléphone dans Paramètres ▸ Appareils, sur sa carte (proposé une fois qu’il est silencieux depuis une semaine, ou dit éteint) ; un téléphone dont les nouvelles ne viennent que par une application de synchronisation (la récupération propre de Sioul désactivée) commence chaque alarme par <strong>À vérifier d’abord</strong> tant qu’un ordinateur partage vos prises ; et un ordinateur qui n’a pas eu de nouvelles de votre téléphone depuis deux heures n’est pas le premier non plus : votre téléphone vous rappelle la prise sans réserve, dix minutes après son heure, et l’ordinateur, silencieux jusque-là, se tait dès qu’il le sait, ou sinon vous la rappelle un quart d’heure après son heure, en commençant par <strong>À vérifier d’abord</strong> ; l’ordinateur hors ligne, tous deux commencent par <strong>À vérifier d’abord</strong>. Cela arrive après une heure environ sans réseau d’un côté ou de l’autre avant une prise, à la plupart des prises quand Sioul ne garde pas vos appareils à jour en arrière-plan sur le téléphone, et la plupart des nuits quand seule une application de synchronisation porte les fichiers du téléphone, sauf si l’optimisation de la batterie d’Android est désactivée pour cette application.</p>
+<p><strong>Sur le Porche</strong> aussi, chaque prise du jour pas encore marquée attend à partir de son heure, que sa notification vous soit parvenue ou non : son heure, son nom et <strong>Pris</strong> (plus d’une demi-heure en retard, <strong>Pris…</strong> demande quand vous l’avez prise). Elle s’affiche quelles que soient vos heures, et reste jusqu’à ce que vous la marquiez, que la journée finisse ou que douze heures soient passées ; pendant votre sommeil, si les prises restent silencieuses, elle attend votre réveil.</p>
+<h3 id="on-several-computers">Sur plusieurs appareils<a class="headerlink" href="#on-several-computers" title="Permanent link">&para;</a></h3>
+<p>Seul l’appareil où vous êtes vous fait le rappel. Une prise marquée sur l’un passe tout de suite aux autres. Pour cela, <a href="sharing.html">partagez entre vos appareils</a> ; sans cela, la page dit que les prises ne sont connues que de cet appareil.</p>
+<p><strong>Quand Sioul ne peut pas savoir.</strong> Un médicament pris deux fois peut faire du mal : Sioul ne dit donc jamais qu’une prise n’a pas été prise s’il ne le sait pas. Vos appareils échangent par un dossier qu’un autre programme synchronise, parfois en retard : la synchronisation d’un téléphone peut n’apporter les fichiers que toutes les demi-heures. Quand l’un de vos autres appareils n’a pas partagé depuis l’heure de la prise, ou pas depuis un moment, Sioul le dit sous la prise, sur le Porche et sur cette page, en le nommant : « Sioul ne peut pas savoir si elle a été prise : le téléphone était utilisé et a partagé pour la dernière fois à 07:45. Vérifiez avant de la prendre. » De même quand une partie de ce qu’un appareil a écrit n’a pas pu être lue, ou que le registre des prises de cet appareil n’a pas pu être lu. Et, une minute ou deux après l’heure de la prise, quand un appareil fermé avant a pu être pris en main à ce moment pour la marquer, ses nouvelles lentes à venir : Sioul mesure combien de temps les nouvelles de cet appareil mettent d’habitude à venir quand il s’ouvre, et attend ce temps-là, plus deux minutes pour les horloges. Un rappel attend alors des nouvelles jusqu’à dix minutes, puis vient avec le titre <strong>À vérifier d’abord</strong>. Regardez l’autre appareil, ou votre pilulier, avant de la prendre. Comment chaque appareil le sait : <a href="#for-technical-readers">côté technique</a>.</p>
+<p>Le doute s’en va de lui-même dès que cet appareil partage de nouveau, ou se ferme proprement. Si l’appareil est éteint (une batterie vide, un portable arrêté sans se fermer), dites-le : <strong>Cet appareil est éteint</strong>, sous le doute. Sioul le laisse alors de côté jusqu’à ce qu’il redémarre, et le dit sur cette page ; il ne le prend jamais pour une réponse : la prise reste à vous de la marquer. Ne le dites que d’un appareil vraiment éteint : dit d’un ordinateur qui tourne encore mais ne joint plus le partage, il peut vous rappeler la prise sans réserve en même temps que votre téléphone, pendant les deux heures après qu’il a perdu le contact, ou, tant qu’il entend encore votre téléphone, jusqu’à ce que les nouvelles du téléphone lui parviennent. Un appareil silencieux depuis une semaine ne compte plus non plus. <a href="sharing.html#your-devices">Paramètres ▸ Appareils</a> liste vos appareils, où en est chacun, et quand il a partagé pour la dernière fois.</p>
+<p><strong>Des réponses différentes sur deux appareils.</strong> Chaque prise qui arrive à son heure est un registre que vos appareils partagent : pas encore prise, jusqu’à ce que l’un d’eux note votre réponse. Si deux appareils ont noté des réponses différentes (prise sur le téléphone, pas prise ici), les deux sont gardées et dites, jamais l’une choisie pour vous : « Marquée prise sur le téléphone à 08:02, pas prise ici à 08:10. Vérifiez ce qui est juste avant de la prendre. » Choisissez avec <strong>Pris</strong> ou <strong>Pas pris</strong>.</p>
+<h2 id="meals-rest-and-sleep">Repas, repos et sommeil<a class="headerlink" href="#meals-rest-and-sleep" title="Permanent link">&para;</a></h2>
+<p>Des heures gardées libres, réglées avant tout travail : Sioul n’y prévoit aucune tâche, et prévoit le reste de la journée autour d’elles.</p>
+<p>Réglés une fois dans <a href="settings.html#hours">Paramètres ▸ Heures</a>, sous <strong>Repas, repos et sommeil</strong>, puisque toutes les pages les suivent (la carte d’un repas, d’une sieste ou de la nuit a <strong>Vos repas et siestes habituels…</strong>, qui les y ouvre), puis changés pour un jour sur cette page (plus haut, « Changer un jour »). Chacun des trois n’est gardé qu’une fois coché :</p>
+<ul>
+<li><strong>Repas</strong> : trois pour commencer (petit déjeuner, déjeuner, dîner), chacun à l’heure que vous choisissez, avec les minutes pour le préparer et pour manger. <strong>Ajouter un repas ou un en-cas</strong> pour davantage. Si deux repas sont prévus à plus de quatre heures d’écart, c’est dit là, discrètement.</li>
+<li><strong>Siestes</strong> : une pour commencer : quand, combien de temps, et quelques minutes pour revenir après. <strong>Ajouter une sieste</strong> pour davantage.</li>
+<li><strong>La nuit</strong> : coucher, lever, et le temps de se préparer à dormir.</li>
+</ul>
+<p>Nommez chaque repas et chaque sieste comme vous voulez, et choisissez ses jours ; la nuit, elle, vaut pour tous les jours. Coupez les avis de l’un ou de l’autre si vous préférez vous en passer : il reste gardé libre. Sous eux, <strong>Avis avant, en minutes</strong> règle combien de temps avant chacun vient son premier avis, et <strong>« Plus tard » décale de, en minutes</strong> de combien <strong>15 min plus tard</strong> le déplace : un quart d’heure chacun, sauf si vous le changez.</p>
+<p>Un repas qui tomberait pendant un événement passe après lui de lui-même, ce jour-là, avec le temps d’en revenir (l’<strong>Après</strong> de l’événement) ; pas un repas dont vous avez réglé l’heure pour ce jour-là.</p>
+<p><strong>Avis</strong> : deux au plus pour chacun, une fois chacun. D’abord, un quart d’heure avant (à votre choix), « Pas de nouvelle grosse tâche » avec son nom et son heure, pour ne pas commencer ce qu’il faudrait quitter. Puis un à l’heure. Sous Linux et sur un téléphone, chacun a <strong>Options…</strong> : plus tard (pressé une fois un repas ou un repos passé, il recommence dans les cinq minutes, aussi long qu’il était : pas pris, il reste nécessaire), à une autre heure, pas aujourd’hui, et une ligne sur où vous en êtes, qui revient à votre retour ; sur un Mac et sous Windows la notification n’a pas de bouton : un clic dessus fait venir Sioul (sous Windows, ouvre la même question), et les mêmes déplacements sont sur la journée de la page. Sur un téléphone, ils viennent seulement quand vous n’êtes devant aucun de vos ordinateurs (l’ordinateur devant lequel vous êtes les dit) ; « Un moment pour bouger » ne vient jamais sur un téléphone. Déplacer un repas n’amène jamais d’autres avis. Rien pendant une réunion, rien pendant une pause ou le temps libre sauf si vous le changez (<a href="notifications.html#sioul-s-own">Ce qui vous joint</a>), rien pour celui qui n’est pas pour aujourd’hui, rien quand il passe. Un avis ne montre qu’un nom et une heure.</p>
+<p><strong>Pendant le sommeil</strong>, du moment de se détendre au réveil et pendant une sieste, presque rien ne dérange : aucune notification sauf les prises (plus haut, « Les rappels »), l’alarme d’un événement qui tombe à ce moment-là, et les appels et les messages des personnes qui passent toujours (<a href="notifications.html#what-comes-through-anyway">Ce qui vous joint</a>). L’avis propre à la nuit vient à son début ; quand le sommeil met « Ne pas déranger » (Ce qui vous joint ▸ « Ne pas déranger » se met tout seul ▸ <strong>Pendant mon sommeil</strong>), une minute avant, comme celui d’une sieste, pour que le « Ne pas déranger » qu’il commence ne le retienne pas : c’est une chose à savoir, qui ne passe jamais « Ne pas déranger » (<a href="notifications.html#to-know-or-to-do">Ce qui vous joint</a>). Sans nuit réglée, rien n’éloigne les notifications la nuit : le Porche la demande dans une carte. Voir <a href="hours.html#sleep">Les heures</a>. Sur un téléphone Android, la nuit peut aussi finir par un réveil : <a href="#the-wake-up-alarm">Le réveil au lever</a>.</p>
+<p>Rien de ce que vous mangez ni de votre sommeil n’est demandé ni noté : ni comptes, ni historique. Pourquoi cela fonctionne ainsi, et ce que la recherche qui l’appuie peut dire ou non : <a href="#why-it-works-this-way">plus bas</a>.</p>
+<h2 id="before-sleep">Avant de dormir<a class="headerlink" href="#before-sleep" title="Permanent link">&para;</a></h2>
+<p>Quand le moment de se détendre commence, l’avis de la nuit a <strong>Journée finie, avant de dormir</strong> à côté d’<strong>Options…</strong>, tant que la journée n’est pas close : en boutons sous Linux et sur un téléphone ; sur un Mac et sous Windows la notification n’a pas de bouton, et un clic dessus fait venir Sioul (sous Windows, ouvre la feuille). Pressé le lendemain, il n’ouvre rien. Sur un téléphone, il ne vient à l’heure qu’avec « Alarmes et rappels » autorisé dans Android (Paramètres ▸ Appareils, la carte de ce téléphone) ; sans cela, le plus souvent il ne vient pas. Le soir, à partir de trois heures avant, la ligne d’état le propose aussi ; et sur cette page, sous aujourd’hui, <strong>Journée finie, avant de dormir</strong> le soir et pendant la nuit.</p>
+<p>Il ouvre la même feuille qu’à la fin du travail, sur toute la journée : ce que vous avez dit du matin, la fin du travail telle que vous l’avez dite alors, la première étape de demain si elle a été nommée, et ce que la journée a demandé et donné, en mots seulement (« Réflexion : charge lourde pour vous. », « Du temps vous a ressourcé. »). Puis comment la journée a été, son mélange, et une note, chacun facultatif. <strong>Journée finie, avant de dormir</strong> les garde ; <strong>Pas maintenant</strong> ne change rien.</p>
+<p>Aucun nombre, aucun score, aucune couleur. Sous chaque jour passé, sur cette page, les mots que vous aviez dits alors et vos notes. Dès le moment de se détendre, la ligne d’état ne propose plus rien.</p>
+<h2 id="prescriptions">Les ordonnances<a class="headerlink" href="#prescriptions" title="Permanent link">&para;</a></h2>
+<p>Sur la page, sous vos médicaments, <strong>Ajouter une ordonnance</strong> : ce qu’elle prescrit, qui l’a écrite, jusqu’à quand elle est valable, combien de jours la pharmacie donne à la fois, la date du dernier retrait, et une note si vous voulez ; et <strong>Son papier scanné</strong>, l’un de vos <a href="papers.html">Papiers</a> (ceux de la santé d’abord), si vous l’avez scannée. Chacune est ensuite listée avec qui l’a écrite, le prochain passage à la pharmacie et le jour où la renouveler, en mots (« pharmacie à partir du mardi 27 octobre · à renouveler d’ici le jeudi 4 février 2027 »), et les médicaments qui viennent avec elle ; <strong>Ouvrir son papier</strong> ouvre le scan, sur un appareil où se trouve son fichier (le choix du papier reste sur l’appareil où vous l’avez fait) ; <strong>Modifier</strong> la rouvre.</p>
+<p>Ses médicaments sont aussi dans sa fiche, une ligne chacun : le nom, la dose, et les prises, chacune avec son heure et sa propre quantité quand elle diffère, comme dans la fiche d’un médicament. <strong>Ajouter un médicament</strong> ajoute une ligne ; une ligne laissée vide n’est pas gardée. Le bouton en bout de ligne retire le médicament : ajouté là, il part aussitôt ; enregistré avant, la ligne dit qu’il part à l’enregistrement, sans plus de rappels, et <strong>Le garder</strong> le remet. Un médicament pris tous les quelques jours ou toutes les quelques heures dit quand, en mots ; sa propre fiche le change. Un médicament créé là est comme les autres : listé sur la page, rappelé, ses prises dans la journée. Si quelque chose ne peut pas être enregistré (une ligne sans nom, deux prises à la même heure), la fiche dit quel médicament, et rien ne change.</p>
+<p>Sioul crée alors les démarches, une fois chacune :</p>
+<ul>
+<li>deux jours avant que les médicaments ne manquent, une tâche « Pharmacie : … » ;</li>
+<li>deux semaines avant la fin de l’ordonnance, une tâche « Médecin : renouveler l’ordonnance de … ».</li>
+</ul>
+<p>Elles vont dans la liste que vous choisissez sous <strong>Les démarches vont dans</strong>, dans les réglages de la page (⚙), pour que votre téléphone les ait. <strong>Retiré aujourd’hui</strong> compte le prochain passage à partir d’aujourd’hui. Le jour où l’une commence, une ligne de la page le dit.</p>
+<div class="admonition note">
+<p class="admonition-title">Ces démarches sont des tâches</p>
+<p>Les titres des démarches nomment le médicament, et elles vont dans votre liste de tâches, sur votre serveur d’agenda quand la liste s’y trouve. Choisissez une liste « sur cet appareil seulement » si vous préférez les garder ici.</p>
+</div>
+<h2 id="moving">Bouger<a class="headerlink" href="#moving" title="Permanent link">&para;</a></h2>
+<p><strong>Une pause pour bouger</strong>, toutes les 45 minutes sauf si vous changez ce réglage dans le ⚙ de la page : une notification discrète dit qu’il est temps de bouger et de s’étirer, même la fenêtre cachée, seulement quand vous êtes à l’ordinateur (absent, les minutes recomptent depuis votre retour) ; une à la fois, partie après quelques minutes (<a href="notifications.html#to-know-or-to-do">Ce qui vous joint</a>) ; sous Linux, son <strong>Où j’en suis…</strong> laisse une ligne pour votre retour. D’ordinaire, elle ne vient pas pendant le sommeil, une pause ou le temps libre : les minutes recomptent quand ce moment finit. Pendant une séance de concentration, la pause est proposée, jamais imposée : <strong>Faire la pause</strong> met la séance en pause et vous laisse noter en une ligne où vous en êtes ; <strong>Pas maintenant</strong> continue, et redemande plus tard. Si vous la manquez, la séance continue de compter. <strong>Y retourner</strong> la relance.</p>
+<p>Sioul ne tient pas pour acquis que bouger fait du bien à tout le monde : la pause est à régler comme vous voulez, ou à désactiver dans le ⚙. Avec les <a href="#even-days">journées égales</a>, le temps libre ne propose plus de mouvement ni d’exercice, sauf si vous le demandez ; la pause pour bouger reste telle que vous l’avez réglée.</p>
+<h2 id="chats">Les discussions<a class="headerlink" href="#chats" title="Permanent link">&para;</a></h2>
+<p><strong>Une limite par jour pour les discussions</strong>, désactivée sauf si vous l’activez dans le ⚙ de la page. Une fois les minutes choisies passées (comptées pendant qu’une discussion est devant vous), les discussions de <a href="sites.html">Sites</a> sont couvertes, muettes et silencieuses, pendant le temps choisi. Puis elles reviennent d’elles-mêmes, quoi qu’il arrive.</p>
+<h2 id="even-days">Des journées égales<a class="headerlink" href="#even-days" title="Permanent link">&para;</a></h2>
+<p><strong>Des journées égales</strong> répartit la charge de la semaine pour que chaque jour en tienne à peu près autant, plutôt que des journées pleines et d’autres vides. Ce réglage est pensé pour une maladie qui limite l’énergie, comme l’EM/SFC ou le covid long. Il se règle avec le plan, dans le ⚙ des tâches, sous <a href="tasks.html#what-a-day-holds">Ce que tient une journée</a>, et reste désactivé sauf si vous l’activez.</p>
+<p>Ce que tient une journée s’apprend des journées que vous avez dites de trop, à peu près bien ou trop vides : cela monte lentement, seulement après une semaine stable, et baisse aussitôt quand une journée de trop suit une journée pleine. <strong>Plus léger</strong> ou <strong>Bien plus léger</strong>, au même endroit, partent en dessous de vos heures habituelles. Avec les journées égales, le temps libre ne propose plus de mouvement ni d’exercice, sauf si vous le demandez.</p>
+<h2 id="where-it-is-kept">Où tout est gardé<a class="headerlink" href="#where-it-is-kept" title="Permanent link">&para;</a></h2>
+<p>Sur cet appareil, dans des fichiers des dossiers propres à Sioul que vous seul pouvez lire : ce que vous saisissez, les jours qui sortent de l’ordinaire, les prises marquées, chaque prise arrivée à son heure avec les réponses de vos appareils, et ce que chaque appareil a fait pour vous la rappeler. Ils ne vont nulle part, sauf si vous partagez entre vos appareils : ils voyagent alors scellés, par votre propre dossier synchronisé (<a href="sharing.html">Le partage</a>). Les démarches sont l’exception : ce sont des tâches, et elles vont dans votre liste de tâches.</p>
+<h2 id="going-further">Pour aller plus loin<a class="headerlink" href="#going-further" title="Permanent link">&para;</a></h2>
+<h3 id="the-wake-up-alarm">Le réveil au lever<a class="headerlink" href="#the-wake-up-alarm" title="Permanent link">&para;</a></h3>
+<p>Sur un téléphone avec Sioul pour Android : sous la nuit, dans <a href="settings.html#hours">Paramètres ▸ Heures</a>, cochez les matins où il sonne. Il sonne à la fin de la nuit, telle que chaque nuit est sur la page : une nuit changée ce jour-là sonne à son propre lever, une nuit retirée ce jour-là ne sonne pas, et le menu et la carte de la nuit ont un interrupteur, <strong>Réveil pour cette nuit</strong>, pour l’éteindre ce matin-là seulement, ou l’allumer pour un matin que vous n’avez pas coché, même après minuit. Une sieste peut aussi sonner à sa fin, avant ses minutes pour revenir : chaque jour où elle a lieu, avec <strong>Réveil à la fin</strong> dans ses réglages, ou ce jour-là seulement avec l’interrupteur <strong>Réveil à la fin de cette sieste</strong> de son menu et de sa carte. Un Sioul plus ancien sur un téléphone ne sonne que les matins cochés (la page le dit sur un ordinateur, à côté d’un tel réveil), et oublie un réveil allumé pour une nuit ou une sieste quand il change un jour, et le réveil habituel d’une sieste dès qu’il écrit quoi que ce soit de la Santé : mettez à jour tous vos appareils. Il sonne avec le son d’alarme du téléphone, très bas d’abord puis de plus en plus fort pendant une demi-minute, par-dessus l’écran de verrouillage, jusqu’à <strong>Arrêter</strong> ou <strong>10 min plus tard</strong>, et dix minutes au plus : il s’arrête alors de lui-même, comme avec Arrêter. Il ne vibre que si <strong>Vibrer quand il sonne</strong> est coché, sous les matins (décoché au départ). Toucher le prochain réveil dans le volet des notifications d’Android ouvre les alarmes de votre application Horloge, où celui de Sioul est parmi les autres. Le mode Ne pas déranger d’Android laisse passer les alarmes. Android doit laisser Sioul poser des alarmes exactes (« Alarmes et rappels ») : le réglage dit quand ce n’est pas le cas, avec un bouton pour l’autoriser. Réglé sur n’importe lequel de vos appareils, il ne sonne que sur le téléphone. Sur le téléphone, <strong>Essayer le réveil</strong> le fait sonner dix secondes plus tard, comme au lever, sans rien changer : votre nuit et votre prochain réveil restent tels quels ; quand Android refuse ce qu’il lui faut, il dit pourquoi à la place. Pas encore essayé sur un téléphone.</p>
+<p><strong>Sur plusieurs téléphones ou tablettes</strong>, un seul sonne, et les autres affichent le réveil sans bruit (« Votre réveil de 07:00 sonne sur … »). Il sonne sur celui dont vous vous servez le plus (Sioul ouvert là les jours les plus nombreux des deux dernières semaines), en laissant de côté tout appareil dont Réglages ▸ Appareils dit que rien n’y arrive pendant votre sommeil : pour garder une tablette silencieuse la nuit, mettez sa case du sommeil sur Rien. Tant que l’appareil choisi n’a pas dit qu’il sonne ce réveil, les deux sonnent ; et si l’appareil choisi ne s’est pas manifesté depuis deux heures (batterie vide dans la nuit, éteint ou perdu), les autres sonnent aussi. Un appareil avec un Sioul plus ancien sonne chaque réveil, comme avant.</p>
+<p><strong>Les alarmes de votre application Horloge sont à vous.</strong> Sioul ne les règle, ne les déplace ni ne les retire jamais, ses modes Ne pas déranger laissent toujours passer les alarmes, et il ne retient ni ne rend muettes les notifications de votre Horloge.</p>
+<h3 id="what-an-ai-agent-sees">Ce qu’un agent d’IA voit<a class="headerlink" href="#what-an-ai-agent-sees" title="Permanent link">&para;</a></h3>
+<p>Un agent d’IA que vous connectez (<a href="ai-agent.html">Avec un agent d’IA</a>) n’a aucun outil qui lise cette page : ni vos médicaments, ni vos prises, ni vos repas, ni vos nuits. Les démarches de pharmacie et de renouvellement lui sont cachées aussi, quels que soient leurs projets : leurs tâches, leurs étapes et le temps prévu pour elles sont laissés hors de ce qu’il liste, et il ne peut pas les changer. Une seule chose lui est dite, pour qu’il ne vous presse pas à ce moment-là : quand le moment présent est un repas, une sieste ou le sommeil, et jusqu’à quand.</p>
+<h2 id="why-it-works-this-way">Pourquoi cela fonctionne ainsi<a class="headerlink" href="#why-it-works-this-way" title="Permanent link">&para;</a></h2>
+<p>La page Santé suit l’informatique sensible au trauma (Chen et al. 2022), qui demande aux logiciels la sécurité, la confiance et le choix de la personne. Concrètement : un seul rappel, jamais répété ; rien qui dise « manqué » ; tout réglé par vous, et changé pour un jour d’un geste ; et quand Sioul ne peut pas savoir, il dit pourquoi (« le téléphone était utilisé et a partagé pour la dernière fois à 07:45 »).</p>
+<p>Les repas sont conçus en pensant aux troubles des conduites alimentaires, à partir de la recherche à leur sujet et sur les rappels de repas. Manger à heures prévues, plutôt que d’attendre la faim, est une première étape commune à des traitements éprouvés de plusieurs troubles des conduites alimentaires (CBT-E ; NICE NG69), et la faim est un signal peu fiable dans plusieurs situations, dont le TDAH et la dépression. Mais dans les études auprès de personnes qui utilisaient des rappels de repas, le même rappel a aidé les unes et gêné les autres, et les chiffres sur la nourriture, les journaux, les séries, les couleurs et les messages de « repas manqué » sont liés à des torts chez les personnes à risque. Les repas ne font donc que garder l’heure : des heures que vous réglez, deux avis au plus, en mots sur le travail plutôt que sur la nourriture, des noms que vous choisissez, le silence quand un repas passe, et ni calories, ni portions, ni poids, ni comptes, ni séries, ni couleurs. Rien n’enregistre si un repas a été pris.</p>
+<p>Pour une maladie qui limite l’énergie, la recommandation du NICE (NG206) est de trouver un niveau d’activité que l’on peut tenir, et de ne pas l’augmenter par paliers fixes. Les journées égales et ce que tient une journée sont bâtis sur cette recommandation.</p>
+<p>Ce que la recherche peut dire, et ce qu’elle ne peut pas dire : les preuves solides portent sur le fait de manger et de dormir à heures régulières ; la façon de concevoir les rappels repose surtout sur de petites études qualitatives, de 11 à 41 personnes chacune ; les preuves en faveur du rythme dosé (le « pacing ») sont minces, et la plupart des seuils sont des suppositions éclairées. Sioul n’a pas encore été mis à l’épreuve avec les personnes pour qui il est fait : la recherche appuie sa conception, pas encore ses résultats. Les personnes diffèrent plus que tout réglage par défaut, et c’est pourquoi chaque partie peut se changer ou se désactiver. Les détails, avec la force de chaque constat : <a href="https://sioul.aurelienpierre.com/dev/research/meal-prompts.html">repas, siestes et sommeil (en anglais)</a>, <a href="https://sioul.aurelienpierre.com/dev/capacity.html">ce que tient une journée (en anglais)</a>, <a href="https://sioul.aurelienpierre.com/dev/research/capacity-budget.html">la recherche à ce sujet (en anglais)</a>.</p>
+<h2 id="compared-with-other-apps">Comparé à d’autres applications<a class="headerlink" href="#compared-with-other-apps" title="Permanent link">&para;</a></h2>
+<p>En octobre 2026, d’après la documentation de chaque application. Ce tableau compare ce que fait chaque application, pas à quel point elle aide qui que ce soit.</p>
+<p>✓ documenté ; <strong>en partie</strong>, avec une note ; ✗ introuvable dans la documentation de l’application (pour Sioul : pas fait) ; ? pas confirmé ; — sans objet. La colonne de Sioul a été vérifiée dans son code.</p>
+<p><strong>Pour tout le monde</strong></p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Sioul</th>
+<th>Medisafe</th>
+<th>MyTherapy</th>
+<th>Apple Health</th>
+<th>Visible</th>
+<th>Bearable</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Rappelle chaque prise</td>
+<td>✓¹</td>
+<td>✓</td>
+<td>✓</td>
+<td>✓</td>
+<td>✗</td>
+<td>✓</td>
+</tr>
+<tr>
+<td>Rappelle de nouveau tant que la prise n’est pas notée</td>
+<td>✗²</td>
+<td>✗</td>
+<td>en partie³</td>
+<td>✓⁴</td>
+<td>—</td>
+<td>✗</td>
+</tr>
+<tr>
+<td>Une prise marquée sur un appareil est connue des autres</td>
+<td>✓⁵</td>
+<td>✓⁶</td>
+<td>✗</td>
+<td>✓</td>
+<td>—</td>
+<td>en partie⁷</td>
+</tr>
+<tr>
+<td>Une personne qui vous aide est prévenue de vos prises</td>
+<td>✗⁸</td>
+<td>✓⁹</td>
+<td>✗</td>
+<td>en partie¹⁰</td>
+<td>—</td>
+<td>✗</td>
+</tr>
+<tr>
+<td>Un historique des prises, et un rapport pour votre médecin</td>
+<td>✗¹¹</td>
+<td>✓</td>
+<td>✓</td>
+<td>✓</td>
+<td>—</td>
+<td>en partie¹²</td>
+</tr>
+<tr>
+<td>Le réapprovisionnement et le renouvellement des ordonnances</td>
+<td>✓¹³</td>
+<td>✓</td>
+<td>✓</td>
+<td>✗</td>
+<td>—</td>
+<td>✗</td>
+</tr>
+<tr>
+<td>Prévient des interactions entre médicaments</td>
+<td>✗</td>
+<td>✓</td>
+<td>✗</td>
+<td>✓¹⁴</td>
+<td>—</td>
+<td>✗</td>
+</tr>
+<tr>
+<td>Les repas, les siestes et la nuit gardés libres dans le plan de votre journée</td>
+<td>✓</td>
+<td>✗</td>
+<td>✗</td>
+<td>en partie¹⁵</td>
+<td>✗</td>
+<td>✗</td>
+</tr>
+<tr>
+<td>Ne montre ni calories, ni portions, ni poids</td>
+<td>✓</td>
+<td>✗¹⁶</td>
+<td>✗¹⁶</td>
+<td>✗¹⁷</td>
+<td>—</td>
+<td>en partie¹⁸</td>
+</tr>
+<tr>
+<td>Une pause pour bouger après être resté assis</td>
+<td>✓¹⁹</td>
+<td>✗</td>
+<td>✗</td>
+<td>✓²⁰</td>
+<td>✗²¹</td>
+<td>✗</td>
+</tr>
+<tr>
+<td>Planifie pour une maladie qui limite l’énergie</td>
+<td>✓²²</td>
+<td>✗</td>
+<td>✗</td>
+<td>✗</td>
+<td>✓²³</td>
+<td>en partie²⁴</td>
+</tr>
+<tr>
+<td>Montre un score, un anneau ou une série</td>
+<td>✗²⁵</td>
+<td>en partie²⁶</td>
+<td>✗</td>
+<td>✓</td>
+<td>✓</td>
+<td>en partie²⁷</td>
+</tr>
+<tr>
+<td>Lit une montre</td>
+<td>✗²⁸</td>
+<td>✗</td>
+<td>✗</td>
+<td>✓</td>
+<td>✓²⁹</td>
+<td>✓³⁰</td>
+</tr>
+</tbody>
+</table>
+<ol>
+<li>Une fois, discrètement, sur l’appareil où vous êtes ; sur un téléphone par le réveil d’Android, même quand Sioul était arrêté.</li>
+<li>Par choix : un seul rappel ; la prise attend ensuite sur le Porche jusqu’à ce que vous répondiez, que la journée finisse ou que douze heures passent.</li>
+<li>Plusieurs façons de reporter le rappel.</li>
+<li>Un rappel de suivi 30 minutes plus tard quand une prise n’est pas notée ; les alertes critiques sonnent même téléphone en silencieux.</li>
+<li>Scellé, par votre propre dossier synchronisé ; seul l’appareil où vous êtes fait le rappel.</li>
+<li>Par son compte : « Synchronizes the family’s medicine pillboxes to one place, in real time. »</li>
+<li>« Restore across devices », dans sa propre description de l’App Store.</li>
+<li>Par choix : rien de vos prises ne va à personne.</li>
+<li>Medfriend, « a family member or loved one who gets notified if you miss a dose ».</li>
+<li>Votre liste de médicaments peut être partagée avec un proche.</li>
+<li>Par choix : la page ne garde aucun relevé des prises passées.</li>
+<li>Ce que vous avez saisi peut être exporté.</li>
+<li>En tâches : la pharmacie deux jours avant que les médicaments ne manquent, le médecin deux semaines avant la fin de l’ordonnance.</li>
+<li>Aux États-Unis seulement, y compris des facteurs comme l’alcool.</li>
+<li>Un horaire de sommeil avec des rappels avant le coucher et un réveil ; pas de plan pour le reste de la journée.</li>
+<li>Le poids fait partie des mesures qu’il enregistre.</li>
+<li>L’anneau Bouger compte les calories actives.</li>
+<li>Il les enregistre, et permet de cacher les calories et le poids : « a deliberate choice made to protect our community ».</li>
+<li>Toutes les 45 minutes sauf si vous changez ce réglage, proposée, jamais imposée ; elle peut se désactiver.</li>
+<li>L’anneau Me lever : se lever et bouger au moins une minute dans chaque heure, avec des rappels.</li>
+<li>Il vous prévient quand vous en faites trop.</li>
+<li>Des journées égales, et ce que tient une journée appris des journées que vous décrivez.</li>
+<li>Un budget quotidien de PacePoints tiré de la fréquence cardiaque, que son équipe d’assistance peut ajuster après vos quatre premiers jours, et un score du matin sur 5.</li>
+<li>L’énergie se note au fil de la journée, avec des corrélations.</li>
+<li>Par choix : ni objectif, ni score, ni série, rien en rouge.</li>
+<li>Des progrès quotidiens, hebdomadaires et mensuels.</li>
+<li>Un « energy score », la moyenne des niveaux d’énergie que vous avez saisis ce jour-là.</li>
+<li>Retiré le 8 octobre 2026 : les chiffres de santé d’une montre ne sont pas démontrés exacts, et Garmin n’offre aucun moyen officiel de les lire.</li>
+<li>Son propre bracelet, fabriqué par Polar.</li>
+<li>Par Apple Health, Google Fit ou Fitbit.</li>
+</ol>
+<p><strong>Côté technique</strong></p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Sioul</th>
+<th>Medisafe</th>
+<th>MyTherapy</th>
+<th>Apple Health</th>
+<th>Visible</th>
+<th>Bearable</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Dit quand il ne peut pas savoir si une prise a été prise sur un autre appareil</td>
+<td>✓</td>
+<td>✗</td>
+<td>✗</td>
+<td>✗</td>
+<td>—</td>
+<td>✗</td>
+</tr>
+<tr>
+<td>Où vos données de santé sont gardées</td>
+<td>vos appareils, dans des fichiers que vous seul pouvez lire</td>
+<td>les serveurs de Medisafe, avec un compte</td>
+<td>non précisé</td>
+<td>vos appareils ; iCloud si vous synchronisez</td>
+<td>les serveurs de Visible, « an encrypted database »</td>
+<td>les serveurs de Bearable, chiffrées avant la sauvegarde</td>
+</tr>
+<tr>
+<td>Chiffré de bout en bout entre vos appareils</td>
+<td>✓¹</td>
+<td>✗²</td>
+<td>✗</td>
+<td>✓³</td>
+<td>✗</td>
+<td>✓⁴</td>
+</tr>
+<tr>
+<td>Logiciel libre</td>
+<td>✓ GPL-3.0+</td>
+<td>✗</td>
+<td>✗</td>
+<td>✗</td>
+<td>✗</td>
+<td>✗</td>
+</tr>
+</tbody>
+</table>
+<ol>
+<li>XChaCha20-Poly1305, avec une clé tirée de votre phrase de passe par Argon2id ; par un dossier que votre propre application de synchronisation transporte.</li>
+<li>Il cite HIPAA, SOC 2 Type II, le RGPD et ISO 27001 ; le chiffrement de bout en bout n’est pas mentionné.</li>
+<li>« If you have the default two-factor authentication enabled. »</li>
+<li>« Your data is encrypted and thus cannot be read by anyone but yourself. »</li>
+</ol>
+<p>D’autres en font plus par endroits : Apple rappelle de nouveau tant qu’une prise n’est pas notée, avec des alertes qui sonnent téléphone en silencieux ; Medfriend, chez Medisafe, prévient une personne qui vous aide d’une prise manquée ; Medisafe, MyTherapy et Apple gardent un historique des prises et font un rapport pour votre médecin ; Medisafe prévient des interactions entre médicaments, et Apple aussi aux États-Unis ; Visible donne un budget de rythme à partir de votre fréquence cardiaque, fait pour l’EM/SFC et le covid long ; MyTherapy et Bearable notent bien plus de types de mesures et de symptômes.</p>
+<details class="info">
+<summary>Sources</summary>
+<p>Toutes lues le 8 octobre 2026.</p>
+<ul>
+<li><strong>Medisafe</strong>, ses pages pour les patients et pour télécharger l’application, et sa propre description dans l’App Store d’Apple (son centre d’aide n’a pas pu être lu) : <a href="https://www.medisafe.com/solutions/for-patients">https://www.medisafe.com/solutions/for-patients</a>, <a href="https://www.medisafe.com/download-the-app">https://www.medisafe.com/download-the-app</a>, <a href="https://apps.apple.com/us/app/medisafe-pill-med-reminder/id573916946">https://apps.apple.com/us/app/medisafe-pill-med-reminder/id573916946</a></li>
+<li><strong>MyTherapy</strong>, sa page d’accueil et sa propre description dans l’App Store d’Apple : <a href="https://www.mytherapyapp.com/">https://www.mytherapyapp.com/</a>, <a href="https://apps.apple.com/us/app/mytherapy-pill-reminder/id662170995">https://apps.apple.com/us/app/mytherapy-pill-reminder/id662170995</a></li>
+<li><strong>Apple Health</strong>, les guides d’utilisation de l’iPhone et de l’Apple Watch sur les médicaments, les horaires de sommeil, le sommeil et l’activité quotidienne, et sa page Santé : <a href="https://support.apple.com/guide/iphone/track-your-medications-iph811670c81/ios">https://support.apple.com/guide/iphone/track-your-medications-iph811670c81/ios</a>, <a href="https://support.apple.com/guide/iphone/learn-more-about-your-medications-iph2fcefa8d6/ios">https://support.apple.com/guide/iphone/learn-more-about-your-medications-iph2fcefa8d6/ios</a>, <a href="https://support.apple.com/guide/watch/medications-apd3dd24d78b/watchos">https://support.apple.com/guide/watch/medications-apd3dd24d78b/watchos</a>, <a href="https://support.apple.com/guide/watch/set-up-sleep-schedules-apd830528336/watchos">https://support.apple.com/guide/watch/set-up-sleep-schedules-apd830528336/watchos</a>, <a href="https://support.apple.com/guide/watch/track-your-sleep-crpxel1lvun9/watchos">https://support.apple.com/guide/watch/track-your-sleep-crpxel1lvun9/watchos</a>, <a href="https://support.apple.com/guide/watch/track-daily-activity-apd3bf6d85a6/watchos">https://support.apple.com/guide/watch/track-daily-activity-apd3bf6d85a6/watchos</a>, <a href="https://www.apple.com/ios/health/">https://www.apple.com/ios/health/</a></li>
+<li><strong>Visible</strong>, sa page d’accueil, sa FAQ, son article sur le Morning Stability Score et son aide sur le POTS : <a href="https://www.makevisible.com/">https://www.makevisible.com/</a>, <a href="https://www.makevisible.com/faqs">https://www.makevisible.com/faqs</a>, <a href="https://www.makevisible.com/blog/introducing-the-morning-stability-score">https://www.makevisible.com/blog/introducing-the-morning-stability-score</a>, <a href="https://help.makevisible.com/en/articles/10632758-can-i-use-visible-if-i-have-pots">https://help.makevisible.com/en/articles/10632758-can-i-use-visible-if-i-have-pots</a></li>
+<li><strong>Bearable</strong>, sa page d’accueil, son aide sur la saisie des données, et sa propre description dans l’App Store d’Apple : <a href="https://bearable.app/">https://bearable.app/</a>, <a href="https://bearable.app/support/howto/configure-and-enter-data-into-bearable/">https://bearable.app/support/howto/configure-and-enter-data-into-bearable/</a>, <a href="https://apps.apple.com/us/app/bearable-symptom-tracker/id1482581097">https://apps.apple.com/us/app/bearable-symptom-tracker/id1482581097</a></li>
+</ul>
+</details>
+<h2 id="for-technical-readers">Côté technique<a class="headerlink" href="#for-technical-readers" title="Permanent link">&para;</a></h2>
+<p><strong>Les fichiers.</strong> <code>health.toml</code> (ce que vous saisissez) et <code>health-days.toml</code> (les jours qui sortent de l’ordinaire) dans le dossier de données de Sioul (<code>~/.local/share/sioul/</code> sous Linux) ; <code>health-state.toml</code> (les prises marquées, les rappels donnés, les démarches faites, les minutes de discussion), <code>health-doses.toml</code> (chaque prise arrivée à son heure, et la réponse de chaque appareil), <code>health-reminders.toml</code> (ce que chaque appareil a fait pour rappeler chaque prise, gardé deux jours) et <code>health-back.toml</code> (pour un médicament pris toutes les quelques heures, les prises suivantes à remettre à leur place quand une marque est retirée ou son heure corrigée, gardé une semaine) dans son dossier d’état (<code>~/.local/state/sioul/</code>). Là aussi, <code>needs-today.toml</code> note lesquels des avis du jour (repas, siestes, nuit) cet appareil a donnés ; il n’est pas partagé. Sous Linux et macOS, chacun est écrit en entier à côté de sa place, puis déplacé à sa place, lisible par vous seul (mode 0600), dans des dossiers que vous seul pouvez ouvrir (0700), quelle que soit la valeur par défaut du système ; sous Windows, dans les dossiers propres à votre profil.</p>
+<p><strong>Les prises comme registres.</strong> Chaque prise qui arrive à son heure est un registre que vos appareils partagent. L’appareil qui la voit arriver l’ouvre ; le premier qui note votre réponse l’écrit, avec l’heure à laquelle vous l’avez prise. Chaque appareil n’écrit que ses propres entrées : le partage n’a jamais deux appareils qui s’écrasent l’un l’autre ; les réponses sont fusionnées à la lecture, la plus ancienne d’abord, et les réponses qui diffèrent sont toutes gardées. Les registres sont gardés neuf jours.</p>
+<p><strong>Comment Sioul sait.</strong> Chaque appareil dit de lui-même, dans le dossier de partage, quand il a démarré, s’il s’est fermé proprement, s’il est utilisé, et quand il a partagé pour la dernière fois. Une prise due à une heure T n’est connue comme non prise que si chacun des autres appareils qui comptent s’est fermé proprement (tout ce qu’il a écrit a été lu ici ; fermé avant T, une fois que les nouvelles de ses ouvertures, telles que mesurées dernièrement pendant que les propres nouvelles de cet appareil arrivaient à temps, et deux minutes pour les horloges, ont eu le temps de venir), ou est utilisé et a partagé depuis T et dans les cinq dernières minutes, avec deux minutes de marge pour les horloges. Un appareil utilisé et silencieux depuis une heure s’est peut-être arrêté sans se fermer : Sioul doute. Un appareil silencieux depuis sept jours ne compte plus. Un appareil n’est déclaré éteint que par vous, jamais par une supposition. Un rappel dans le doute attend des nouvelles jusqu’à dix minutes, puis vient avec le titre <strong>À vérifier d’abord</strong>.</p>
+<p><strong>Un seul appareil rappelle.</strong> L’appareil dont vous vous êtes servi le plus récemment garde les rappels des médicaments, par un bail dans le dossier de partage qui vous suit, et agit une fois qu’il les a gardés une minute et demie, le temps que les autres le sachent (<a href="sharing.html#some-things-one-device-at-a-time">Le partage</a>).</p>
+<p><strong>Un registre qui ne se lit jamais vide.</strong> Le registre des prises est changé sous un verrou partagé avec le partage. S’il ne peut pas être lu, s’il est vide alors qu’il avait été écrit, ou s’il a disparu alors qu’un fichier témoin dit qu’il existait (l’un à côté de lui, l’autre avec vos médicaments), il est reconstruit à partir des registres de chaque appareil, celui qui est abîmé est mis de côté, et les prises de la veille et du reste de ce jour restent « pas connues » : une prise peut être marquée avant son heure, et sa marque était peut-être dans ce qui a été perdu.</p>
+<p><strong>Sur un téléphone Android.</strong> Les prises des deux jours qui viennent (48 heures) sont confiées au réveil d’Android comme alarmes exactes, qui réveillent Sioul à chacune, même quand il était arrêté ; Sioul lit d’abord les nouvelles de vos autres appareils sur votre Nextcloud, quand le dossier de partage y est trouvé, sinon demande d’abord à votre application de synchronisation de regarder, quand elle offre un moyen de le faire. Quand ni l’un ni l’autre n’apporte rien à l’heure de la prise (le téléphone hors ligne), un appareil connu fermé n’est plus tenu pour fermé : le rappel dit de vérifier d’abord, avec l’heure à laquelle cet appareil s’est fermé. Sans l’autorisation des alarmes exactes, un rappel peut arriver jusqu’à une heure en retard, et la page le dit. Le canal « Doses » a l’importance par défaut d’Android.</p>
+<p><strong>Scellé entre vos appareils.</strong> La partie <strong>Santé</strong> du partage de Sioul porte les six fichiers de santé nommés plus haut, fusionnés entrée par entrée, scellés comme toute partie : XChaCha20-Poly1305 (un nonce aléatoire de 192 bits chacun), chaque enregistrement lié à l’appareil qui l’a écrit, à sa place et à son heure, sous une clé tirée de votre phrase de passe (12 caractères au moins) par Argon2id (64 Mio, trois passes), et gardée sous forme de clé dérivée dans le trousseau de chaque appareil (<a href="sharing.html#what-it-protects-and-what-it-cannot-hide">Le partage</a>).</p>
+<p><strong>Des journées égales.</strong> Le plan est fait une première fois pour voir la charge de la semaine, événements compris, puis de nouveau avec chaque jour tenu à la moyenne de la semaine sur chaque coût, jamais au-dessus de 85 % de son budget (<a href="https://sioul.aurelienpierre.com/dev/capacity.html">les notes de conception, en anglais</a>).</p>
+<p><strong>Ce qui quitte l’appareil.</strong> La page Santé elle-même ne fait aucune requête sur le réseau. Ce qui quitte l’appareil, c’est le dossier de partage, transporté par votre propre application de synchronisation, et les démarches, qui sont des tâches et vont là où votre liste de tâches est gardée. Parmi les outils d’un agent d’IA (<code>sioul mcp</code>), aucun ne concerne la santé, et tous laissent les démarches hors de leurs listes ; <code>now</code> dit seulement que le moment présent est un repas, une sieste ou le sommeil, et jusqu’à quand.</p>
+
+
+
+
+
+
+
+
+
+  
+  
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Pied de page" >
+        
+          
+          <a href="./papers.html" class="md-footer__link md-footer__link--prev" aria-label="Précédent: Les papiers et les lettres">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Précédent
+              </span>
+              <div class="md-ellipsis">
+                Les papiers et les lettres
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="./sites.html" class="md-footer__link md-footer__link--next" aria-label="Suivant: Les sites">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Suivant
+              </span>
+              <div class="md-ellipsis">
+                Les sites
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; 2026 Aurélien Pierre · Sioul est un logiciel libre, sous licence GPL-3.0-or-later.
+    </div>
+  
+  
+    <nav class="sioul-footer-links" aria-label="Plus sur Sioul">
+      <a href="../privacy.html">Politique de confidentialité</a>
+      <a href="../terms.html">Conditions d’utilisation</a>
+      <a href="../../dev/index.html" hreflang="en">Pour les développeurs (en anglais)</a>
+      <a href="https://github.com/aurelienpierre/sioul" rel="noopener">Le code source sur GitHub</a>
+      <a href="https://github.com/aurelienpierre/sioul/issues" rel="noopener">Questions et signalements, sur GitHub</a>
+    </nav>
+  
+  
+    <div class="sioul-footer-made">
+      Fait avec
+      <a href="https://zensical.org/" target="_blank" rel="noopener">Zensical</a>
+    </div>
+  
+</div>
+      
+        
+<div class="md-social">
+  
+    
+    
+    
+    
+    <a href="https://github.com/aurelienpierre/sioul" target="_blank" rel="noopener" title="Les sources de Sioul et ses questions, sur GitHub" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M216.5 362.5c-66-8-112.5-55.5-112.5-117 0-25 9-52 24-70-6.5-16.5-5.5-51.5 2-66 20-2.5 47 8 63 22.5 19-6 39-9 63.5-9s44.5 3 62.5 8.5c15.5-14 43-24.5 63-22 7 13.5 8 48.5 1.5 65.5 16 19 24.5 44.5 24.5 70.5 0 61.5-46.5 108-113.5 116.5 17 11 28.5 35 28.5 62.5v52c0 15 12.5 23.5 27.5 17.5C441 459.5 512 369 512 257 512 115.5 397 0 255.5 0S0 115.5 0 257c0 111 70.5 203 165.5 237.5 13.5 5 26.5-4 26.5-17.5v-40c-7 3-16 5-24 5-33 0-52.5-18-66.5-51.5-5.5-13.5-11.5-21.5-23-23-6-.5-8-3-8-6 0-6 10-10.5 20-10.5 14.5 0 27 9 40 27.5 10 14.5 20.5 21 33 21s20.5-4.5 32-16c8.5-8.5 15-16 21-21"/></svg>
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog" role="status" aria-atomic="true">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      
+      
+        
+        
+      <script id="__config" type="application/json">{"annotate":null,"base":"..","features":["content.code.copy","content.tooltips","navigation.footer","navigation.instant","navigation.sections","navigation.tabs","search.highlight"],"redirect":null,"search":"../assets/javascripts/workers/search.7d14d953.min.js","tags":null,"translations":{"clipboard.copied":"Copié dans le presse-papier","clipboard.copy":"Copier dans le presse-papier","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 de plus sur cette page","search.result.more.other":"# de plus sur cette page","search.result.none":"Aucun document trouvé","search.result.one":"1 document trouvé","search.result.other":"# documents trouvés","search.result.placeholder":"Taper pour démarrer la recherche","search.result.term.missing":"Non trouvé","select.version":"Sélectionner la version"},"version":null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.67a597eb.min.js"></script>
+      
+    
+  </body>
+</html>
