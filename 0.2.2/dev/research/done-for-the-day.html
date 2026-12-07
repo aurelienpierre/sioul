@@ -1,0 +1,6558 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Sioul adapts the demands of work, institutions and money to the person: mail, tasks and everyday admin planned around attention, energy, health and rest, on your own devices.">
+      
+      
+        <meta name="author" content="Aurélien Pierre">
+      
+      
+        <link rel="canonical" href="https://sioul.aurelienpierre.com/0.2.2/dev/research/done-for-the-day.html">
+      
+      
+        <link rel="prev" href="./tasks.html">
+      
+      
+        <link rel="next" href="./life-admin.html">
+      
+      
+        
+          <link rel="alternate" href="/0.2.2/" hreflang="en">
+        
+          <link rel="alternate" href="/0.2.2/fr/" hreflang="fr">
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.svg">
+      <meta name="generator" content="zensical-0.0.67">
+    
+    
+      
+        <title>Done for today - Sioul</title>
+      
+    
+    
+      
+        
+      
+      <link rel="stylesheet" href="../../assets/stylesheets/modern/main.4ae390e2.min.css">
+      
+        
+          
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/modern/palette.96d1a7e4.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("../..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
+    
+      
+
+    
+    
+  
+  <meta name="robots" content="noindex">
+  
+  <link rel="icon" type="image/png" sizes="32x32" href="../../assets/images/favicon-32.png">
+  <link rel="apple-touch-icon" href="../../assets/images/apple-touch-icon.png">
+
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer" aria-label="Navigation"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#done-for-today-stopping-when-resources-run-out" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+        <aside class="md-banner">
+          <div class="md-banner__inner md-grid md-typeset">
+            
+            <div class="sioul-version">This is the guide of Sioul 0.2.2, published on 7 December 2026, as it was that day.
+      <a href="/">The guide of the version in development</a> ·
+      <a href="https://github.com/aurelienpierre/sioul/releases/tag/v0.2.2" rel="noopener">Download 0.2.2</a>
+  <label class="sioul-version__choice" hidden>Guide for
+    <select data-sioul-versions data-lang="en"></select>
+  </label>
+  </div>
+  <script>
+  (function () {
+    var select = document.querySelector("[data-sioul-versions]");
+    if (!select || !window.fetch) return;
+    var french = select.getAttribute("data-lang") === "fr";
+    fetch("/versions.json").then(function (answer) {
+      return answer.ok ? answer.json() : Promise.reject();
+    }).then(function (versions) {
+      // The version this page belongs to: the folder its address starts with, else main (the root).
+      function split() {
+        var rest = location.pathname.replace(/^\//, ""), here = "";
+        versions.forEach(function (v) { if (v.path && rest.indexOf(v.path) === 0) here = v.path; });
+        return { here: here, page: rest.slice(here.length) };
+      }
+      var now = split();
+      versions.forEach(function (v) {
+        var option = document.createElement("option"), title = v.version;
+        if (!v.path) {
+          title = french ? "en développement (main)" : "in development (main)";
+        } else if (v.date) {
+          var day = new Date(v.date + "T12:00:00");
+          title += " (" + day.toLocaleDateString(french ? "fr-FR" : "en-GB", { day: "numeric", month: "long", year: "numeric" }) + ")";
+        }
+        option.value = v.path;
+        option.textContent = title;
+        option.selected = v.path === now.here;
+        select.appendChild(option);
+      });
+      select.parentNode.hidden = false;
+      select.addEventListener("change", function () {
+        var page = split().page;
+        var home = "/" + select.value + (page.indexOf("fr/") === 0 ? "fr/" : "");
+        var target = "/" + select.value + page;
+        fetch(target, { method: "HEAD" }).then(function (answer) {
+          location.href = answer.ok ? target : home;
+        }, function () { location.href = home; });
+      });
+    }).catch(function () {});
+  })();
+  </script>
+
+          </div>
+          
+        </aside>
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="Sioul" class="md-header__button md-logo" aria-label="Sioul" data-md-component="logo">
+      
+  <img src="../../assets/images/logo.svg" alt="Sioul">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer" aria-label="Navigation">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-menu" viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Sioul
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Done for today
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to light colours"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to light colours" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun-moon" viewBox="0 0 24 24"><path d="M12 2v2M14.837 16.385a6 6 0 1 1-7.223-7.222c.624-.147.97.66.715 1.248a4 4 0 0 0 5.26 5.259c.589-.255 1.396.09 1.248.715M16 12a4 4 0 0 0-4-4M19 5l-1.256 1.256M20 12h2"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to dark colours"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to dark colours" for="__palette_2" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Colours as the system has them"  type="radio" name="__palette" id="__palette_2">
+    
+      <label class="md-header__button md-icon" title="Colours as the system has them" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-moon" viewBox="0 0 24 24"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+      <div class="md-header__option">
+  <div class="md-select">
+    
+    <button class="md-header__button md-icon" aria-label="Select language">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-languages" viewBox="0 0 24 24"><path d="m5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6"/></svg>
+    </button>
+    <div class="md-select__inner">
+      <ul class="md-select__list">
+        
+          <li class="md-select__item">
+            <a href="/0.2.2/" hreflang="en" class="md-select__link">
+              English
+            </a>
+          </li>
+        
+          <li class="md-select__item">
+            <a href="/0.2.2/fr/" hreflang="fr" class="md-select__link">
+              Français
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</div>
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search" aria-label="Search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog" aria-label="Search">
+  <button type="button" class="md-search__button">
+    Search
+  </button>
+</div>
+      
+    
+    <div class="md-header__source">
+      
+        <a href="https://github.com/aurelienpierre/sioul" title="Go to repository" class="md-source" rel="noopener">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    aurelienpierre/sioul
+  </div>
+</a>
+      
+    </div>
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="Sioul" class="md-nav__button md-logo" aria-label="Sioul" data-md-component="logo">
+      
+  <img src="../../assets/images/logo.svg" alt="Sioul">
+
+    </a>
+    Sioul
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/aurelienpierre/sioul" title="Go to repository" class="md-source" rel="noopener">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    aurelienpierre/sioul
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1" >
+        
+          
+          <label class="md-nav__link" for="__nav_1" id="__nav_1_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  User guide
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_1_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  User guide
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Home
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_2" id="__nav_1_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  About Sioul
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  About Sioul
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/why.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Why Sioul works this way
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/how-it-is-built.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  How Sioul is built
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/research.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Built on research, and on refusals
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/glossary.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sioul's words
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_3" id="__nav_1_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Getting started
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Getting started
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/getting-started.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Getting started
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/install.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Install
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/first-steps.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The window and signing in
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/going-further.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Going further
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/second-device.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A second device
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_4" id="__nav_1_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sioul for…
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_4_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_4">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Sioul for…
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/for-parents.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Parents
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/clients.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Consultants and freelancers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/for-developers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Developers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/for-coworking.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Co-working
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/for-beauticians.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Beauticians
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/for-makers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Craftsmen and artists
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/for-health-professionals.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Health professionals
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_5" id="__nav_1_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The window
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_5_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_5">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  The window
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/porch.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The Porch
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/mail.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Mail
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/tasks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tasks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/agenda.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Agenda
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/contacts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Contacts and the map
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/notes.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Notes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/projects.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Projects
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/supplies.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Supplies
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/time.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Time and invoices
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/budgets.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Budgets and bank accounts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/papers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Papers and letters
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/health.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Health
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/sites.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sites
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/bookmarks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Bookmarks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/rules.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Rules: what Sioul does when something happens
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/accounts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Accounts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/settings.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Settings
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_6" id="__nav_1_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Across Sioul
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_6_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_6">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Across Sioul
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/hours.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Hours: work, your admin, leisure, meals, sleep
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/notifications.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What reaches you, and when
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/pauses.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Pauses: Free time and Pause
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/calls.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Calls: who may ring, and when
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/texts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Texts: read and sent from your computer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/ties.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Ties: the chain from any thing
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/sharing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sharing between your devices
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/ai-agent.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Using an AI agent
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_7" id="__nav_1_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reference
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_7">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Reference
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/status.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What is built, and how far it was tried
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/testing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  How Sioul is tested
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/compatibility.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Works with
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/without-sioul.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Your admin stays usable without Sioul
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/every-app.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Every app that reads what you keep
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/privacy-security.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Privacy and security
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/security-plan.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A security plan you can live with
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/health-data.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Health data and a certified host
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/technical.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  For technical readers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://sioul.aurelienpierre.com/dev/index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  For developers: the design notes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../privacy.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Privacy policy
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../terms.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Terms of use
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../support.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Support Sioul
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  For developers
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  For developers
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Overview
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_2" id="__nav_2_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Start here
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Start here
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../start-here.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A map of the code
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../rust.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Rust
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../qt-quick.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Qt Quick and QML
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cxx-qt.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The bridge: CXX-Qt
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../fluent.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Strings: Fluent
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../android-basics.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Android, the basics
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../end-to-end.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A feature, end to end
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_3" id="__nav_2_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Design
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Design
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../design.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Design
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../research.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What the research says
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../roadmap.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Roadmap
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_4" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_2_4" id="__nav_2_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Research
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_4_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_2_4">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Research
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The research notes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./tasks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Starting and keeping up with tasks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Done for today
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="done-for-the-day.html" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Done for today
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-unfinished-tasks-intrusive-thoughts-and-plan-making" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        1. Unfinished tasks, intrusive thoughts and plan-making
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-psychological-detachment-and-recovery-after-work" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        2. Psychological detachment and recovery after work
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-self-compassion-self-forgiveness-and-procrastination" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        3. Self-compassion, self-forgiveness and procrastination
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-guilt-against-shame-and-wording-that-avoids-shame" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        4. Guilt against shame, and wording that avoids shame
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-adhd-time-emotion-initiation-external-structure" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        5. ADHD: time, emotion, initiation, external structure
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-depression-burnout-chronic-fatigue-activation-pacing-boom-and-bust" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        6. Depression, burnout, chronic fatigue: activation, pacing, boom and bust
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="6. Depression, burnout, chronic fatigue: activation, pacing, boom and bust">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#what-an-exhausted-mind-can-do-when-the-button-is-pressed" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What an exhausted mind can do when the button is pressed
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#behavioural-activation-small-valued-activities-and-the-trap-of-avoidance" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Behavioural activation: small, valued activities, and the trap of avoidance
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#pacing-the-energy-envelope-boom-and-bust" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Pacing, the energy envelope, boom and bust
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-done-lists-progress-gratitude-savouring-end-of-day-rituals" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        7. Done lists, progress, gratitude, savouring, end-of-day rituals
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="7. Done lists, progress, gratitude, savouring, end-of-day rituals">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#progress-and-the-done-list" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Progress and the done list
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#gratitude-and-savouring" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Gratitude and savouring
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#end-of-day-rituals" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        End-of-day rituals
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8-notifications-e-mail-interruptions-counters-red-labels-streaks" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        8. Notifications, e-mail, interruptions, counters, red labels, streaks
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#9-tone-of-voice-positivity-validation-autonomy-concreteness" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        9. Tone of voice: positivity, validation, autonomy, concreteness
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#10-the-next-morning" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        10. The next morning
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#11-studies-of-task-tools-rest-and-collapse" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        11. Studies of task tools, rest and collapse
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#12-what-the-evidence-does-not-settle" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        12. What the evidence does not settle
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#design-recommendations-and-where-they-stand" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Design recommendations, and where they stand
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Design recommendations, and where they stand">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-button" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The button
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-the-software-does" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What the software does
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-screen-after-pressing-read-in-ten-seconds" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The screen after pressing (read in ten seconds)
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-personal-mode" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The personal mode
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-next-morning" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The next morning
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#repeated-use" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Repeated use
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#optional-lines-a-setting-off-by-default-one-at-random-impersonal-no-imperative" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Optional lines (a setting, off by default; one at random; impersonal; no imperative)
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-copy-check-for-every-string-of-this-flow" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        A copy check for every string of this flow
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./life-admin.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Life admin, beyond tasks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./wearables.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  One's own watch
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./platform.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Google, security keys, GitHub
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./bundling.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Bitwarden, antivirus, sounds, weather
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./capacity-budget.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A day's capacity
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./wellbeing-gain.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Well-being gain as a budget
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./time-estimation.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  How long things take
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./meal-prompts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Meals, naps and sleep prompts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./emergency-pause.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The pause for overwhelming moments
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./global-pause.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Free time, the good moment
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./call-screening.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Screening phone calls
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./android-chats.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Chats on Android
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./sms.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Texts and notifications on the computer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./android-providers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Android's providers and DAVx⁵
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./spam-filter.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The spam filter's evidence
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./openpgp-card.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  OpenPGP on a security key
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./colour.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Colours on the screen
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./calls.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Devices of calls in sites
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./secure-mailboxes.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Secure mailboxes and their record
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./agendas.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Parents, children and two homes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./availability-sharing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sharing one's availability
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./budgets.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Budgets from one income to the next
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./money-ledger.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Money movements, fees and payouts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./persons.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The persons one does admin for
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./mail-topics.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sorting mail by topic
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./link-graph.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The chain of ties
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./android-holding.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Holding other apps' notifications
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./devices.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A device for each part of life
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./invoicing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Invoices: the law and the standard
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./calendar-contacts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  An event's contact and categories
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_5" id="__nav_2_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Building
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_5_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_5">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Building
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../building.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Building and running
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../android.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Android
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../architecture.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Architecture
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../i18n.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Languages
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../words.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The words Sioul looks for
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_6" id="__nav_2_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reference
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_6_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_6">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Reference
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  API reference
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../qml.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  QML files
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_7" id="__nav_2_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Mail
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_7">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Mail
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../porch.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The Porch
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../spam-filter.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Your own spam filter
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../topics.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Mail topics
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../client.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Mail, contacts, calendars
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../servers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What Sioul asks of a server
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../persons.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Persons
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../clients.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Clients and their files
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../notes-folder.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The notes folder
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../virtual-secretary.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Virtual Secretary
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_8" id="__nav_2_8_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tasks and time
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_8_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_8">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Tasks and time
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tasks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tasks, notes, links, focus
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../capacity.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What a day holds
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../pauses.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The two pauses
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../attention.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What reaches you, and when
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../notifications.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Notifications
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../do-not-disturb.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Do not disturb
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reviews.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The end of the day
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../areas.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Areas and hours
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reminders.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reminders
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../rules.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Rules
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../projects.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Projects, time, invoices
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sounds.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sounds
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_9" id="__nav_2_9_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Money and papers
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_9_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_9">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Money and papers
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../accounting.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Accounting
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../papers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Papers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../supplies.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Supplies
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_10" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_10" id="__nav_2_10_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Elsewhere
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_10_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_10">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Elsewhere
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../formats.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Formats and the way out
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../compatibility.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Compatibility
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../extensions.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Extensions
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../google.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Google
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../microsoft.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Microsoft
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../github.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  GitHub
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sites.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sites
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../bookmarks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Bookmarks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../colour.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Colours on the screen
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../health.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Health
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../database.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Several devices
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../store.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The sealed store
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../texts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Texts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ai.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  AI
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../mcp.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  AI agents (MCP)
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  
+                    
+                    
+                    
+                      
+                    
+                    
+                      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+                      <div class="md-sidebar-button__wrapper">
+                        <label class="md-sidebar-button" for="__toc"></label>
+                      </div>
+                    
+                  
+                  <div class="md-sidebar__inner">
+                    
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-unfinished-tasks-intrusive-thoughts-and-plan-making" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        1. Unfinished tasks, intrusive thoughts and plan-making
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-psychological-detachment-and-recovery-after-work" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        2. Psychological detachment and recovery after work
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-self-compassion-self-forgiveness-and-procrastination" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        3. Self-compassion, self-forgiveness and procrastination
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-guilt-against-shame-and-wording-that-avoids-shame" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        4. Guilt against shame, and wording that avoids shame
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-adhd-time-emotion-initiation-external-structure" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        5. ADHD: time, emotion, initiation, external structure
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-depression-burnout-chronic-fatigue-activation-pacing-boom-and-bust" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        6. Depression, burnout, chronic fatigue: activation, pacing, boom and bust
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="6. Depression, burnout, chronic fatigue: activation, pacing, boom and bust">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#what-an-exhausted-mind-can-do-when-the-button-is-pressed" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What an exhausted mind can do when the button is pressed
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#behavioural-activation-small-valued-activities-and-the-trap-of-avoidance" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Behavioural activation: small, valued activities, and the trap of avoidance
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#pacing-the-energy-envelope-boom-and-bust" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Pacing, the energy envelope, boom and bust
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-done-lists-progress-gratitude-savouring-end-of-day-rituals" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        7. Done lists, progress, gratitude, savouring, end-of-day rituals
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="7. Done lists, progress, gratitude, savouring, end-of-day rituals">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#progress-and-the-done-list" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Progress and the done list
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#gratitude-and-savouring" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Gratitude and savouring
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#end-of-day-rituals" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        End-of-day rituals
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8-notifications-e-mail-interruptions-counters-red-labels-streaks" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        8. Notifications, e-mail, interruptions, counters, red labels, streaks
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#9-tone-of-voice-positivity-validation-autonomy-concreteness" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        9. Tone of voice: positivity, validation, autonomy, concreteness
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#10-the-next-morning" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        10. The next morning
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#11-studies-of-task-tools-rest-and-collapse" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        11. Studies of task tools, rest and collapse
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#12-what-the-evidence-does-not-settle" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        12. What the evidence does not settle
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#design-recommendations-and-where-they-stand" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Design recommendations, and where they stand
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Design recommendations, and where they stand">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-button" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The button
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-the-software-does" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What the software does
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-screen-after-pressing-read-in-ten-seconds" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The screen after pressing (read in ten seconds)
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-personal-mode" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The personal mode
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-next-morning" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The next morning
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#repeated-use" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Repeated use
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#optional-lines-a-setting-off-by-default-one-at-random-impersonal-no-imperative" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Optional lines (a setting, off by default; one at random; impersonal; no imperative)
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-copy-check-for-every-string-of-this-flow" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        A copy check for every string of this flow
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+  
+  
+
+
+<h1 id="done-for-today-stopping-when-resources-run-out">"Done for today": stopping when resources run out<a class="headerlink" href="#done-for-today-stopping-when-resources-run-out" title="Permanent link">&para;</a></h1>
+<p><strong>The question</strong>: what does research say about guilt, shame and rumination over unfinished tasks when a person has run out of resources (burnout, ADHD, depression, chronic illness)? And what follows for a "Done for today" button that moves today's unfinished tasks, and what waits on them, to the next working day, and switches Sioul to a personal-only mode until then?</p>
+<p>Researched on 3 October 2026. "Built", "next" and "not built" say where Sioul stood on 4 October 2026. The feature: <a href="../tasks.html">tasks.md</a>, rule 11, and quiet time in <a href="../porch.html">porch.md</a>. The rules in short: findings 21 to 23 of <a href="../research.html">research.md</a>. Task design in general: <a href="tasks.html">tasks.md</a> in this folder.</p>
+<p><strong>How evidence is graded</strong>:</p>
+<ul>
+<li><strong>meta</strong>: meta-analysis or systematic review;</li>
+<li><strong>RCT</strong>: randomised trial(s);</li>
+<li><strong>experiment</strong>: lab experiment(s), usually with students;</li>
+<li><strong>diary/field</strong>: repeated-measures field study (correlational, within-person);</li>
+<li><strong>correlational</strong>: cross-sectional survey;</li>
+<li><strong>qualitative</strong>: interviews, focus groups, corpus analysis;</li>
+<li><strong>clinical model</strong>: a clinician's framework, without trials;</li>
+<li><strong>popular</strong>: a book or blog claim without research behind it.</li>
+</ul>
+<p>A few sources carry their own kind (review, cohort, guideline). "Reading" lines are design inferences, not findings.</p>
+<h2 id="1-unfinished-tasks-intrusive-thoughts-and-plan-making">1. Unfinished tasks, intrusive thoughts and plan-making<a class="headerlink" href="#1-unfinished-tasks-intrusive-thoughts-and-plan-making" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>The memory claim of the Zeigarnik effect does not hold; the urge to resume does.</strong> Across 37 publications (Zeigarnik's own excluded), interrupted tasks were recalled as often as finished ones: weighted ratio 0.99; mean effect d_z = 0.15 where computable. Interrupted tasks were resumed about 67 % of the time when the chance arose (20 publications; 50 % is chance). The authors think the old Zeigarnik results needed high task involvement and an authoritative experimenter.<ul>
+<li>Ghibellini R, Meier B (2025). Interruption, recall and resumption: a meta-analysis of the Zeigarnik and Ovsiankina effects. <em>Humanities and Social Sciences Communications</em> 12:962. https://doi.org/10.1057/s41599-025-05000-w — meta (descriptive, weighted means; narrow search terms, as the authors say).</li>
+</ul>
+</li>
+<li><strong>Unfinished tasks go with work thoughts after hours, and the harmful kind is affective rumination.</strong> Unfinished tasks correlate with work-related thoughts during off-job time: ρ = .38 between persons (k = 17, N = 2,473) and ρ = .25 within persons (k = 14, N = 12,129), strongest for affective rumination. Moderators: how much the goal matters, planning, trait temporal focus, a boss's performance expectations.<ul>
+<li>Wendsche J, Weigelt O, Syrek CJ (2026). Unfinished work tasks and work-related thoughts during off-job time: meta-analysis of the Zeigarnik effect in a work-recovery context. <em>Anxiety, Stress &amp; Coping</em> 39(4):385–407. https://doi.org/10.1080/10615806.2026.2616302 — meta of diary/field studies.</li>
+</ul>
+</li>
+<li><strong>The path to poor sleep is affective rumination, not problem-solving.</strong> 59 employees, 357 Friday–Monday pairs over 12 weeks: more unfinished tasks on Friday → more affective rumination → worse weekend sleep; problem-solving pondering did not carry the harm.<ul>
+<li>Syrek CJ, Weigelt O, Peifer C, Antoni CH (2017). Zeigarnik's sleepless nights: how unfinished tasks at the end of the week impair employee sleep on the weekend through rumination. <em>J Occup Health Psychol</em> 22(2):225–238. https://doi.org/10.1037/ocp0000031 — diary/field.</li>
+<li>Earlier: Syrek CJ, Antoni CH (2014). Unfinished tasks foster rumination and impair sleeping, particularly if leaders have high performance expectations. <em>J Occup Health Psychol</em> 19(4):490–499. https://doi.org/10.1037/a0037127 — diary/field.</li>
+</ul>
+</li>
+<li><strong>Unfinished tasks hurt through a felt loss of competence.</strong> 58 employees, 12 weeks: unfinished tasks at the week's end → lower satisfaction of the need for competence at the weekend → more rumination. Proactive behaviour during the week softened it.<ul>
+<li>Weigelt O, Syrek CJ, Schmitt A, Urbach T (2019). Finding peace of mind when there still is so much left undone. <em>J Occup Health Psychol</em> 24(3):373–386. https://doi.org/10.1037/ocp0000117 — diary/field.</li>
+<li>Reading: what restores the sense of competence (seeing what was done) belongs with the unfinished list, not after it.</li>
+</ul>
+</li>
+<li><strong>Weekend work helped only when it made real progress.</strong> 83 employees, 14 weeks: unfinished tasks lowered detachment; weekend work itself lowered it too, but progress buffered the harm of unfinished tasks.<ul>
+<li>Weigelt O, Syrek CJ (2017). Ovsiankina's great relief: how supplemental work during the weekend may contribute to recovery in the face of unfinished tasks. <em>IJERPH</em> 14(12):1606. https://doi.org/10.3390/ijerph14121606 — diary/field.</li>
+<li>Reading: not a licence to nudge evening work; a sense of progress is what calms.</li>
+</ul>
+</li>
+<li><strong>Writing a specific plan for an unfinished goal removed its intrusions, in the lab.</strong> Five studies with undergraduates (Study 1: 73, about 23 per condition; the others 68–174). Writing about two unfinished tasks raised intrusive thoughts during a reading task and lowered comprehension; writing <em>how, when and where</em> each would be done removed the effect, to the level of people who wrote about completed tasks.<ul>
+<li>Masicampo EJ, Baumeister RF (2011). Consider it done! Plan making can eliminate the cognitive effects of unfulfilled goals. <em>J Pers Soc Psychol</em> 101(4):667–683. https://doi.org/10.1037/a0024192 (PDF: https://users.wfu.edu/masicaej/MasicampoBaumeister2011JPSP.pdf) — experiment, unreplicated: no direct or registered replication was found; cells are small, several key tests sit near p = .04, and it comes from the lab whose ego-depletion work failed large replications. The field studies below are the better support.</li>
+<li>Counterpoint, same authors: specific plans can make people less open to alternatives when circumstances change. Masicampo EJ, Baumeister RF (2012). Committed but closed-minded: when making a specific plan for a goal hinders success. <em>Social Cognition</em> 30(1):37–55. https://doi.org/10.1521/soco.2012.30.1.37 — experiment. Reading: the plan for tomorrow is one first step, easy to change, not a binding script.</li>
+</ul>
+</li>
+<li><strong>The field version works, best for people who struggle to switch off.</strong> 103 employees tracking 1,127 goals: detaching in the evening was harder for incomplete goals than for completed ones, more so when the goal mattered. An experimental arm that wrote, at the end of the work day, <em>where, when and how</em> each unfinished goal would be completed detached better; the plan helped mainly people with high work centrality and, in the companion paper, people low in dispositional self-control; people high in self-control detached anyway.<ul>
+<li>Smit BW (2016). Successfully leaving work at work: the self-regulatory underpinnings of psychological detachment. <em>J Occup Organ Psychol</em> 89(3):493–514. https://doi.org/10.1111/joop.12137</li>
+<li>Smit BW, Barber LK (2016). Psychologically detaching despite high workloads: the role of attentional processes. <em>J Occup Health Psychol</em> 21(4):432–442. https://doi.org/10.1037/ocp0000019</li>
+<li>Diary/field with an experimental manipulation (one sample, one lab). Low self-control is close to the ADHD profile.</li>
+</ul>
+</li>
+<li><strong>A one-minute "ready-to-resume" plan reduces attention residue.</strong> Four studies (one a field survey of 202 professionals): leaving a task that will be resumed under time pressure keeps attention stuck on it; a brief note on where one stopped and how to resume reduced the residue and restored performance on the next task.<ul>
+<li>Leroy S, Glomb TM (2018). Tasks interrupted: how anticipating time pressure on resumption of an interrupted task causes attention residue and low performance on interrupting tasks and how a "ready-to-resume" plan mitigates the effects. <em>Organization Science</em> 29(3):380–397. https://doi.org/10.1287/orsc.2017.1184 — experiment + field.</li>
+</ul>
+</li>
+<li><strong>Writing tomorrow's tasks helped people fall asleep; listing what was done did not.</strong> 57 healthy young adults, randomised, with polysomnography: 5 minutes writing a to-do list for the next days → asleep about 9 minutes faster than writing about completed activities; the more specific the list, the faster sleep came; the opposite trend for lists of completed activities.<ul>
+<li>Scullin MK, Krueger ML, Ballard HK, Pruett N, Bliwise DL (2018). The effects of bedtime writing on difficulty falling asleep: a polysomnographic study comparing to-do lists and completed activity lists. <em>J Exp Psychol Gen</em> 147(1):139–146. https://doi.org/10.1037/xge0000374 — RCT, small, single study, healthy students, at bedtime rather than the end of work.</li>
+</ul>
+</li>
+<li><strong>Synthesis.</strong> The worry is not memory ("I'll forget") but an open loop that keeps pulling (Ovsiankina) and feeds affective rumination. What quiets it: a concrete <em>where, when and how</em> for each unfinished item, ideally a first step; and a felt sense of progress. Nothing supports simply hiding the list; giving each unfinished item a specific place is supported.</li>
+</ul>
+<h2 id="2-psychological-detachment-and-recovery-after-work">2. Psychological detachment and recovery after work<a class="headerlink" href="#2-psychological-detachment-and-recovery-after-work" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Four recovery experiences</strong> are measured apart: psychological detachment (not thinking about work), relaxation, mastery (challenging, learning activities), control (deciding what to do with one's free time). Validated on N = 930.<ul>
+<li>Sonnentag S, Fritz C (2007). The Recovery Experience Questionnaire. <em>J Occup Health Psychol</em> 12(3):204–221. https://doi.org/10.1037/1076-8998.12.3.204 — psychometric study.</li>
+<li>The stressor-detachment model: job stressors lower detachment, and low detachment carries their harm to well-being. Sonnentag S, Fritz C (2015). Recovery from job stress: the stressor-detachment model as an integrative framework. <em>J Organ Behav</em> 36(S1):S72–S103. https://doi.org/10.1002/job.1924 — review.</li>
+</ul>
+</li>
+<li><strong>Detachment goes with less exhaustion and fatigue.</strong> 86 publications, 91 samples, N = 38,124: detachment correlated with exhaustion r = −.38 [−.43, −.33], fatigue r = −.43, sleep r = .28, well-being r = .30. Work-related activity during non-work time had a medium negative relation with detachment; heavy work investment (workaholism, overcommitment) too.<ul>
+<li>Wendsche J, Lohmann-Haislah A (2017). A meta-analysis on antecedents and outcomes of detachment from work. <em>Front Psychol</em> 7:2072. https://doi.org/10.3389/fpsyg.2016.02072 — meta (mostly cross-sectional; heterogeneity moderate to high; little publication bias).</li>
+</ul>
+</li>
+<li><strong>Each recovery experience does something different.</strong> 54 samples, N = 26,592: detachment had the strongest link to lower fatigue; control over leisure the strongest link to vigour.<ul>
+<li>Bennett AA, Bakker AB, Field JG (2018). Recovery from work-related effort: a meta-analysis. <em>J Organ Behav</em> 39(3):262–275. https://doi.org/10.1002/job.2217 — meta.</li>
+<li>Broader, 198 samples: recovery relates to better sleep, less fatigue, well-being and life satisfaction; definitions of "recovery" are only modestly related. Steed LB, Swider BW, Keem S, Liu JT (2021). Leaving work at work: a meta-analysis on employee recovery from work. <em>J Manage</em> 47(4):867–897. https://doi.org/10.1177/0149206319864153 — meta.</li>
+</ul>
+</li>
+<li><strong>The recovery paradox: the most exhausted detach least.</strong> 109 employees, 4-week lag: exhaustion predicted a <em>decrease</em> in detachment, strongest under time pressure and among people without pleasurable leisure.<ul>
+<li>Sonnentag S, Arbeus H, Mahn C, Fritz C (2014). Exhaustion and lack of psychological detachment from work during off-job time: moderator effects of time pressure and leisure experiences. <em>J Occup Health Psychol</em> 19(2):206–216. https://doi.org/10.1037/a0035760 — prospective field study.</li>
+<li>Sonnentag S (2018). The recovery paradox: portraying the complex interplay between job stressors, lack of recovery, and poor well-being. <em>Research in Organizational Behavior</em> 38:169–185. https://doi.org/10.1016/j.riob.2018.11.002 — review.</li>
+<li>Reading: a person in burnout cannot be expected to detach by will; the software has to do part of it (remove the cues), and the personal mode should make pleasant things easy to reach.</li>
+</ul>
+</li>
+<li><strong>Social weekend activity and positive work reflection predicted less burnout</strong> (87 emergency workers, 3 waves). Fritz C, Sonnentag S (2005). Recovery, health, and job performance: effects of weekend experiences. <em>J Occup Health Psychol</em> 10(3):187–199. https://doi.org/10.1037/1076-8998.10.3.187 — field, small.</li>
+<li><strong>Detachment can be trained, best by those already impaired.</strong> 30 studies, 34 interventions, N = 3,725: d = 0.36 on detachment; longer, higher-dose interventions worked better, with larger effects among participants with health or recovery impairments at the start.<ul>
+<li>Karabinski T, Haun VC, Nübold A, Wendsche J, Wegge J (2021). Interventions for improving psychological detachment from work: a meta-analysis. <em>J Occup Health Psychol</em> 26(3):224–242. https://doi.org/10.1037/ocp0000280 — meta of intervention studies.</li>
+</ul>
+</li>
+<li><strong>Work cues in the evening.</strong><ul>
+<li>Work-related smartphone use after work lowered same-evening detachment (116 employees, 5 days), whatever the telepressure. Van Laethem M, van Vianen AEM, Derks D (2018). <em>Front Psychol</em> 9:1808. https://doi.org/10.3389/fpsyg.2018.01808 — diary. Earlier: Derks D, van Mierlo H, Schmitz EB (2014). A diary study on work-related smartphone use, psychological detachment and exhaustion: examining the role of the perceived segmentation norm. <em>J Occup Health Psychol</em> 19(1):74–84. https://doi.org/10.1037/a0035076 — diary.</li>
+<li>341 adults, 7 days of experience sampling: the affective tone of a work message received in the evening and the time it required both raised anger, which carried them into work-to-nonwork conflict; tone alone also lowered happiness. Butts MM, Becker WJ, Boswell WR (2015). Hot buttons and time sinks: the effects of electronic communication during nonwork time on emotions and work-nonwork conflict. <em>Academy of Management Journal</em> 58(3):763–788. https://doi.org/10.5465/amj.2014.0170 — experience sampling. Reading: one unpleasant letter seen at 19:00 costs the evening.</li>
+<li>The <em>expectation</em> of monitoring work e-mail after hours raised anxiety and harmed health and relationship satisfaction, for the employee and the partner, whatever the time actually spent on e-mail (3 studies: 108 ESM, 138 couples, 162 two-wave). Becker WJ, Belkin LY, Conroy SA, Tuskey S (2021). Killing me softly: organizational e-mail monitoring expectations' impact on employee and significant other well-being. <em>J Manage</em> 47(4):1024–1052. https://doi.org/10.1177/0149206319890655 — ESM + dyads. Reading: an inbox that may hold something, in the evening, is itself the stressor, even unopened.</li>
+<li>"Telepressure" (the urge to answer messages fast) predicted burnout, worse sleep and absenteeism. Barber LK, Santuzzi AM (2015). Please respond ASAP: workplace telepressure and employee recovery. <em>J Occup Health Psychol</em> 20(2):172–189. https://doi.org/10.1037/a0038278 — correlational, scale validation.</li>
+<li>Preferring and having a norm of segmenting work and home predicted more detachment, partly through less technology use at home. Park Y, Fritz C, Jex SM (2011). Relationships between work-home segmentation and psychological detachment from work: the role of communication technology use at home. <em>J Occup Health Psychol</em> 16(4):457–467. https://doi.org/10.1037/a0023594 — correlational. Reading: for a freelancer, the software is where that norm can live.</li>
+</ul>
+</li>
+<li><strong>Synthesis.</strong> Detachment is the recovery experience most tied to lower exhaustion; the exhausted find it hardest; work cues in the evening (unread counts, a letter with a tone, the mere possibility of them) undo it. Control over leisure matters too, so the personal mode offers and does not prescribe.</li>
+</ul>
+<h2 id="3-self-compassion-self-forgiveness-and-procrastination">3. Self-compassion, self-forgiveness and procrastination<a class="headerlink" href="#3-self-compassion-self-forgiveness-and-procrastination" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Definition.</strong> Self-compassion has three parts, each against its opposite: self-kindness (against self-judgment), common humanity (against isolation: others go through this too), mindfulness (against over-identification).<ul>
+<li>Neff KD (2003). Self-compassion: an alternative conceptualization of a healthy attitude toward oneself. <em>Self and Identity</em> 2(2):85–101. https://doi.org/10.1080/15298860309032</li>
+<li>Neff KD (2003). The development and validation of a scale to measure self-compassion. <em>Self and Identity</em> 2(3):223–250. https://doi.org/10.1080/15298860309027</li>
+</ul>
+</li>
+<li><strong>Lower self-compassion goes with more psychopathology</strong>: r = −.54 (20 samples, 14 studies, all with Neff's scale).<ul>
+<li>MacBeth A, Gumley A (2012). Exploring compassion: a meta-analysis of the association between self-compassion and psychopathology. <em>Clin Psychol Rev</em> 32(6):545–552. https://doi.org/10.1016/j.cpr.2012.06.003 — meta of correlational studies.</li>
+<li><strong>Caveat</strong>: half of the scale's items measure the negative side (self-judgment, isolation, over-identification), and those carry much of the link; the positive items protect, but less. Muris P, Petrocchi N (2017). Protection or vulnerability? A meta-analysis of the relations between the positive and negative components of self-compassion and psychopathology. <em>Clin Psychol Psychother</em> 24(2):373–383. https://doi.org/10.1002/cpp.2005 — meta (18 studies). Reading: removing what triggers self-judgment (red, counts, "overdue") is at least as well supported as adding kind words.</li>
+</ul>
+</li>
+<li><strong>Self-compassion programmes work.</strong> 27 RCTs: rumination g = 1.37, stress 0.67, depression 0.66, self-criticism 0.56, anxiety 0.57; depression gains kept growing at follow-up.<ul>
+<li>Ferrari M, Hunt C, Harrysunker A, Abbott MJ, Beath AP, Einstein DA (2019). Self-compassion interventions and psychosocial outcomes: a meta-analysis of RCTs. <em>Mindfulness</em> 10(8):1455–1473. https://doi.org/10.1007/s12671-019-01134-6 — meta of RCTs. These are structured programmes; one line of text in an app is far weaker than anything tested there.</li>
+</ul>
+</li>
+<li><strong>Self-compassion after a failure raised the wish to improve, more than a self-esteem boost.</strong> Four experiments: an induced self-compassionate view of a weakness, a moral transgression or a failed test led to more belief that the weakness can change, more wish to make amends, more time studying after a failure, more motivation to change, compared with a self-esteem condition and neutral controls.<ul>
+<li>Breines JG, Chen S (2012). Self-compassion increases self-improvement motivation. <em>Pers Soc Psychol Bull</em> 38(9):1133–1143. https://doi.org/10.1177/0146167212445599 — experiments (students); no direct replication found.</li>
+<li>Related: Zhang JW, Chen S (2016). Self-compassion promotes personal improvement from regret experiences via acceptance. <em>Pers Soc Psychol Bull</em> 42(2):244–258. https://doi.org/10.1177/0146167215623271 — experiments.</li>
+<li>Pooled: 55 studies, 45 articles, N = 13,558: self-compassion correlated r = .25 with self-improvement motivation (intrinsic, not extrinsic), also in the 7 experimental studies. Baillargeon S (2026). Self-compassion and motivation for self-improvement: a meta-analysis. <em>Research Square</em> preprint, https://doi.org/10.21203/rs.3.rs-9408192/v1 — preprint, single author, not peer-reviewed.</li>
+<li>Answer to the common fear ("if I'm kind to myself I'll stop trying"): the evidence points the other way, moderately.</li>
+</ul>
+</li>
+<li><strong>Self-compassion lets people own their part without drowning.</strong> In Study 5 of five, an induced self-compassionate perspective made people acknowledge their role in negative events without being overwhelmed by negative feelings.<ul>
+<li>Leary MR, Tate EB, Adams CE, Allen AB, Hancock J (2007). Self-compassion and reactions to unpleasant self-relevant events: the implications of treating oneself kindly. <em>J Pers Soc Psychol</em> 92(5):887–904. https://doi.org/10.1037/0022-3514.92.5.887 — correlational + experiment.</li>
+</ul>
+</li>
+<li><strong>Procrastination is mood repair, and low self-compassion links it to stress.</strong> Procrastination puts short-term mood repair before the future self. In four samples (145, 339, 190 students; 94 community adults), procrastinators had lower self-compassion and more stress, and self-compassion explained part of the link.<ul>
+<li>Sirois FM, Pychyl TA (2013). <em>Social and Personality Psychology Compass</em> 7(2):115–127. https://doi.org/10.1111/spc3.12011 — review.</li>
+<li>Sirois FM (2014). Procrastination and stress: exploring the role of self-compassion. <em>Self and Identity</em> 13(2):128–145. https://doi.org/10.1080/15298868.2013.763404 — correlational, cross-sectional mediation.</li>
+</ul>
+</li>
+<li><strong>Forgiving oneself for procrastinating predicted less procrastination next time.</strong> 119 first-year students across two midterms: those who forgave themselves before the first exam had less negative affect afterwards and procrastinated less before the second, especially heavy procrastinators.<ul>
+<li>Wohl MJA, Pychyl TA, Bennett SH (2010). I forgive myself, now I can study: how self-forgiveness for procrastinating can reduce future procrastination. <em>Pers Individ Dif</em> 48(7):803–808. https://doi.org/10.1016/j.paid.2010.01.029 — prospective correlational, single study.</li>
+<li>Self-forgiveness correlates r = .45 with psychological well-being (65 samples, N = 17,939) and .32 with physical health. Davis DE et al. (2015). Forgiving the self and physical and mental health correlates: a meta-analytic review. <em>J Couns Psychol</em> 62(2):329–335. https://doi.org/10.1037/cou0000063 — meta, correlational.</li>
+<li>Reading (an inference, not tested): "forgive yourself" presupposes a fault. Stopping because one is exhausted is not a fault; the better frame is that nothing needs forgiving ("the plan was bigger than the day"), and "forgiveness" stays out of the wording.</li>
+</ul>
+</li>
+<li><strong>ADHD.</strong> In 543 adults with ADHD against 313 without, lower self-compassion partly explained the poorer mental health of the ADHD group. 162 adults with ADHD traits described criticism (mostly for inattentive behaviour) as damaging to self-worth; being understood changed whether it was felt as criticism.<ul>
+<li>Beaton DM, Sirois F, Milne E (2022). The role of self-compassion in the mental health of adults with ADHD. <em>J Clin Psychol</em> 78(12):2497–2512. https://doi.org/10.1002/jclp.23354 — correlational.</li>
+<li>Beaton DM, Sirois F, Milne E (2022). <em>PLoS ONE</em> 17(2):e0263366. https://doi.org/10.1371/journal.pone.0263366 — qualitative.</li>
+</ul>
+</li>
+<li><strong>Warning: compassion can feel threatening to the most self-critical.</strong> Fears of self-compassion correlate r = .49 with mental-health difficulties, strongest with shame, self-criticism and depression, more strongly in clinical samples (19 studies, 22 samples, N = 4,723).<ul>
+<li>Kirby JN, Day J, Sagar V (2019). The "flow" of compassion: a meta-analysis of the fears of compassion scales and psychological functioning. <em>Clin Psychol Rev</em> 70:26–39. https://doi.org/10.1016/j.cpr.2019.03.001 — meta, correlational.</li>
+<li>The concept's origin: Gilbert P, McEwan K, Matos M, Rivis A (2011). Fears of compassion: development of three self-report measures. <em>Psychol Psychother</em> 84(3):239–255. https://doi.org/10.1348/147608310X526511 — correlational.</li>
+<li>Reading: warm, emotional lines ("be kind to yourself") can raise resistance in exactly the depressed, self-critical person. Kindness shows mostly in <strong>what the app does</strong> (moves things, removes cues, gives each task a place), with plain, factual, brief words; any explicitly compassionate line is optional.</li>
+</ul>
+</li>
+</ul>
+<h2 id="4-guilt-against-shame-and-wording-that-avoids-shame">4. Guilt against shame, and wording that avoids shame<a class="headerlink" href="#4-guilt-against-shame-and-wording-that-avoids-shame" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>The distinction.</strong> Guilt is about a behaviour ("I did a bad thing") and tends to motivate repair; shame is about the self ("I am bad") and tends to motivate hiding, withdrawal and avoidance. Proneness to shame, not to guilt, goes with psychological symptoms.<ul>
+<li>Tangney JP, Stuewig J, Mashek DJ (2007). Moral emotions and moral behavior. <em>Annu Rev Psychol</em> 58:345–372. https://doi.org/10.1146/annurev.psych.56.091103.070145 — review (correlational and scenario studies; the distinction goes back to Helen Block Lewis, 1971). Book: Tangney JP, Dearing RL (2002). <em>Shame and Guilt</em>. Guilford Press.</li>
+</ul>
+</li>
+<li><strong>Shame tracks depression more than guilt, except two kinds of guilt.</strong> 108 studies, N = 22,411: shame r = .43 with depressive symptoms, guilt r = .28. But guilt that takes exaggerated responsibility for uncontrollable events ("contextual-maladaptive") r = .39, and free-floating generalised guilt r = .42, were as bad as shame. External shame (the self as seen through others' eyes) r = .56 was worse than internal shame (.42).<ul>
+<li>Kim S, Thibodeau R, Jorgensen RS (2011). Shame, guilt, and depressive symptoms: a meta-analytic review. <em>Psychol Bull</em> 137(1):68–96. https://doi.org/10.1037/a0021466 — meta, correlational (causal direction open).</li>
+<li>Reading: guilt over being too exhausted to finish is guilt for something uncontrollable, the maladaptive kind. A tool that records and displays lapses plays the observer, the source of external shame.</li>
+</ul>
+</li>
+<li><strong>Procrastination goes with shame, not guilt.</strong> Two student studies found procrastination correlated with shame-proneness, not guilt-proneness (Fee RL, Tangney JP (2000). Procrastination: a means of avoiding shame or guilt? <em>J Soc Behav Pers</em> 15(5):167–184; no DOI; the paper was not read, the finding is as reported by Oflazian &amp; Borders). In a later survey, brooding and reflective pondering mediated the link from shame to procrastination; guilt directly predicted <em>less</em> procrastination.<ul>
+<li>Oflazian JS, Borders A (2023). Does rumination mediate the unique effects of shame and guilt on procrastination? <em>J Ration Emot Cogn Behav Ther</em> 41(1):237–246. https://doi.org/10.1007/s10942-022-00466-y — correlational, students.</li>
+<li>The loop to break: unfinished task → shame → rumination (brooding) → avoidance → more unfinished tasks.</li>
+</ul>
+</li>
+<li><strong>Shame turns constructive when repair looks possible.</strong> Shame was linked to constructive approach (repair, self-improvement) when the failure was framed as reparable, and to avoidance when the damage seemed fixed and the self-image at stake.<ul>
+<li>Leach CW, Cidam A (2015). When is shame linked to constructive approach orientation? A meta-analysis. <em>J Pers Soc Psychol</em> 109(6):983–1002. https://doi.org/10.1037/pspa0000037 — meta.</li>
+<li>Reading: "the rest has a place tomorrow, here is the first step" signals repair is possible; a red pile with no path is the opposite.</li>
+</ul>
+</li>
+<li><strong>Feedback that points at the self lowers performance.</strong> 607 effect sizes, 23,663 observations: feedback improved performance on average (d = .41), but more than a third of feedback interventions made it worse; effectiveness fell as feedback drew attention from the task to the self.<ul>
+<li>Kluger AN, DeNisi A (1996). The effects of feedback interventions on performance: a historical review, a meta-analysis, and a preliminary feedback intervention theory. <em>Psychol Bull</em> 119(2):254–284. https://doi.org/10.1037/0033-2909.119.2.254 — meta.</li>
+<li>Reading: summaries about the person ("you completed 40% of your plan", "you stopped early 3 times this week") are feedback on the self; statements about tasks ("the letter is planned for Tuesday 9:00") are about the task.</li>
+</ul>
+</li>
+<li><strong>Wording rules that follow</strong> (derived, not tested as app copy):<ol>
+<li>Talk about tasks and plans, never about the person's traits or performance.</li>
+<li>Put the stop on capacity and the plan, not the person: "Today's plan was bigger than today's energy", not "You didn't finish".</li>
+<li>Show that repair is possible: each moved task has a named place.</li>
+<li>No observer: no tally, no history of early stops, no comparison with other days.</li>
+<li>No moral vocabulary: "late", "overdue", "missed", "failed", "behind", "forgive yourself", "you deserve rest" (the last implies rest is earned).</li>
+</ol>
+</li>
+</ul>
+<h2 id="5-adhd-time-emotion-initiation-external-structure">5. ADHD: time, emotion, initiation, external structure<a class="headerlink" href="#5-adhd-time-emotion-initiation-external-structure" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Time perception is measurably off in ADHD.</strong> 824 effect sizes across the lifespan: mean g = 0.69 for time-perception deficits; in children, timing less accurate (g &gt; 0.40) and less precise (g = 0.66), tending to overestimate durations. Adult studies are fewer and less consistent.<ul>
+<li>Metcalfe KB, McFeaters CD, Voyer D (2024). Time-perception deficits in attention-deficit/hyperactivity disorder: a systematic review and meta-analysis. <em>Dev Neuropsychol</em> 49(1):1–24. https://doi.org/10.1080/87565641.2023.2293712 — meta.</li>
+<li>Zheng Q, Wang X, Chiu KY, Shum KKM (2022). Time perception deficits in children and adolescents with ADHD: a meta-analysis. <em>J Atten Disord</em> 26(2):267–281. https://doi.org/10.1177/1087054720978557 — meta.</li>
+<li>Mette C (2023). Time perception in adult ADHD: findings from a decade, a review. <em>IJERPH</em> 20(4):3098. https://doi.org/10.3390/ijerph20043098 — review: "very scarce" adult studies, mixed results.</li>
+<li>"Time blindness" as a felt "now / not now" is Barkley's clinical theory; help must be external and at the point of performance (Barkley RA, fact sheet <em>ADHD, executive functioning and self-regulation</em>, http://www.russellbarkley.org/factsheets/ADHD_EF_and_SR.pdf — clinical model; more in <a href="tasks.html">tasks.md</a>).</li>
+<li>Reading: "tomorrow" is not a place. A moved task needs a concrete window ("Monday, morning window, after coffee"), shown when it applies.</li>
+</ul>
+</li>
+<li><strong>Emotion dysregulation is large in adult ADHD; "rejection sensitive dysphoria" is not an established construct.</strong> 13 studies, N = 2,535: general emotion dysregulation g = 1.17 against controls, emotional lability g = 1.20.<ul>
+<li>Beheshti A, Chavanon ML, Christiansen H (2020). Emotion dysregulation in adults with attention deficit hyperactivity disorder: a meta-analysis. <em>BMC Psychiatry</em> 20:120. https://doi.org/10.1186/s12888-020-2442-7 — meta.</li>
+<li>"Rejection sensitive dysphoria" (William Dodson) is a clinician's term, not a diagnosis. Research on rejection sensitivity and ADHD symptoms is described as mixed; a 2026 survey of 4,150 students found a positive correlation: de Arellano AB, Rother Y, Canu WH, Flory K (2026). <em>Substance Use &amp; Misuse</em>. https://doi.org/10.1080/10826084.2026.2693052 — correlational. A first qualitative study had five participants: Rowney-Smith A et al. (2026), <em>PLoS ONE</em> 21(1):e0314669, https://doi.org/10.1371/journal.pone.0314669. Weak; the robust fact is emotional lability plus a long history of criticism (Beaton et al. 2022, section 3).</li>
+<li>Reading: one critical-sounding line from the app can cost far more than for others; copy is reviewed for implied criticism.</li>
+</ul>
+</li>
+<li><strong>Task initiation and the Wall of Awful.</strong> Inattention, not impulsivity, correlated with general procrastination in 54 students with varying ADHD traits: Niermann HCM, Scheres A (2014). <em>Int J Methods Psychiatr Res</em> 23(4):411–421. https://doi.org/10.1002/mpr.1440 — correlational, small. Brendan Mahan's Wall of Awful: each avoided or failed attempt adds an emotional brick, so a task dodged ten times is harder than the same task new (<em>Overcoming the Wall of Awful</em>, Balance/Hachette, 2026) — clinical model, no trials.<ul>
+<li>Reading: a "Done for today" that silently piles tasks onto tomorrow, every day, would build the wall. Moving needs a smaller, concrete first step for tomorrow and an easy way to drop or rescope tasks that keep moving, without showing the history.</li>
+</ul>
+</li>
+<li><strong>Excessive mind wandering is common in adult ADHD and adds impairment beyond the core symptoms</strong> (a validated scale, MEWS; sensitivity and specificity about .9). Mowlem FD et al. (2019). <em>J Atten Disord</em> 23(6):624–634. https://doi.org/10.1177/1087054716651927 — case-control. Reading: open loops are more likely to intrude, which strengthens the case for a specific plan per unfinished item.</li>
+<li><strong>External structure helps, modestly, in trials.</strong><ul>
+<li>CBT for adults with ADHD (organisation, planning, calendar and task-list systems, plus cognitive work): low-quality evidence of short-term benefit on core symptoms and on depression and anxiety (14 RCTs, 700 participants). Lopez PL et al. (2018). Cognitive-behavioural interventions for attention deficit hyperactivity disorder (ADHD) in adults. <em>Cochrane Database Syst Rev</em> 3:CD010840. https://doi.org/10.1002/14651858.CD010840.pub2 — meta of RCTs.</li>
+<li>Two of the main trials: Safren SA et al. (2010). CBT vs relaxation with educational support for medication-treated adults with ADHD and persistent symptoms. <em>JAMA</em> 304(8):875–880. https://doi.org/10.1001/jama.2010.1192 (86 adults, 12 sessions; benefit kept at 12 months) — RCT. Solanto MV et al. (2010). Efficacy of meta-cognitive therapy for adult ADHD. <em>Am J Psychiatry</em> 167(8):958–968. https://doi.org/10.1176/appi.ajp.2009.09081123 (88 adults, a 12-week group on time management, organisation and planning) — RCT.</li>
+</ul>
+</li>
+<li><strong>Implementation intentions ("if or when X, then I do Y").</strong> d = 0.65 on goal attainment across 94 tests: Gollwitzer PM, Sheeran P (2006). Implementation intentions and goal achievement: a meta-analysis of effects and processes. <em>Adv Exp Soc Psychol</em> 38:69–119. https://doi.org/10.1016/S0065-2601(06)38002-1 — meta. In clinical and analogue samples with mental-health problems, d+ = 0.99 (k = 28, N = 1,636): Toli A, Webb TL, Hardy GE (2016). <em>Br J Clin Psychol</em> 55(1):69–90. https://doi.org/10.1111/bjc.12086 — meta (funnel asymmetry, smaller effects on initiation). In children with ADHD, if-then plans improved response inhibition: Gawrilow C, Gollwitzer PM (2008). <em>Cognit Ther Res</em> 32(2):261–280. https://doi.org/10.1007/s10608-007-9150-1 — experiment. For adults with ADHD, no trial beyond a small dissertation. Overall: strong in general, weak for adult ADHD.<ul>
+<li>Reading: tomorrow's first step is best written as a cue and an action ("after breakfast, open the form"), the same form as Smit's end-of-day plans.</li>
+</ul>
+</li>
+</ul>
+<h2 id="6-depression-burnout-chronic-fatigue-activation-pacing-boom-and-bust">6. Depression, burnout, chronic fatigue: activation, pacing, boom and bust<a class="headerlink" href="#6-depression-burnout-chronic-fatigue-activation-pacing-boom-and-bust" title="Permanent link">&para;</a></h2>
+<h3 id="what-an-exhausted-mind-can-do-when-the-button-is-pressed">What an exhausted mind can do when the button is pressed<a class="headerlink" href="#what-an-exhausted-mind-can-do-when-the-button-is-pressed" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Depression impairs executive function broadly</strong>: 113 studies, d = 0.32 to 0.97 across measures, worse with more severe current symptoms. Snyder HR (2013). Major depressive disorder is associated with broad impairments on neuropsychological measures of executive function: a meta-analysis and review. <em>Psychol Bull</em> 139(1):81–132. https://doi.org/10.1037/a0028727 — meta.</li>
+<li><strong>Burnout goes with poorer attention, memory and executive function</strong> on objective tests (15 studies, 2005–2013). Deligkaris P, Panagopoulou E, Montgomery AJ, Masoura E (2014). Job burnout and cognitive functioning: a systematic review. <em>Work &amp; Stress</em> 28(2):107–123. https://doi.org/10.1080/02678373.2014.909545 — systematic review.</li>
+<li><strong>Recovery from clinical exhaustion is slow.</strong> 217 Swedish patients treated for exhaustion disorder: 7 years later almost half still reported fatigue, 73 % reduced stress tolerance; a third were still clinically exhausted. Glise K, Wiegner L, Jonsdottir IH (2020). Long-term follow-up of residual symptoms in patients treated for stress-related exhaustion. <em>BMC Psychol</em> 8:26. https://doi.org/10.1186/s40359-020-0395-8 — cohort.</li>
+<li><strong>Excessive or inappropriate guilt</strong> is one of the diagnostic criteria of a major depressive episode (DSM-5, American Psychiatric Association 2013). An app must not feed a symptom.</li>
+<li>Reading: the button is pressed at the lowest capacity of the day, so it requires no decision and almost no reading. The software does all the sorting, moving and rescheduling; any optional choice can wait until the next morning, except a real date that would pass before then (recommendation 5).</li>
+</ul>
+<h3 id="behavioural-activation-small-valued-activities-and-the-trap-of-avoidance">Behavioural activation: small, valued activities, and the trap of avoidance<a class="headerlink" href="#behavioural-activation-small-valued-activities-and-the-trap-of-avoidance" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Behavioural activation (BA) treats depression by scheduling small, concrete, valued or pleasant activities and acting "from the outside in" (according to plan, not mood); it targets avoidance that brings short-term relief and long-term cost (Martell, Addis &amp; Jacobson's TRAP → TRAC). Martell CR, Addis ME, Jacobson NS (2001). <em>Depression in Context: Strategies for Guided Action</em>. Norton; Martell CR, Dimidjian S, Herman-Dunn R (2010). <em>Behavioral Activation for Depression: A Clinician's Guide</em>. Guilford — clinical manuals.</li>
+<li><strong>Evidence</strong>: BA beat inactive controls on depression (g = 0.83), anxiety (0.37) and activation (0.64), but <strong>not active controls</strong>; adding values work did not help; study quality was generally low, with publication bias (28 RCTs). Stein AT, Carl E, Cuijpers P, Karyotaki E, Smits JAJ (2021). Looking beyond depression: a meta-analysis of the effect of behavioral activation on depression, anxiety, and activation. <em>Psychol Med</em> 51(9):1491–1504. https://doi.org/10.1017/S0033291720000239 — meta. Earlier: Cuijpers P, van Straten A, Warmerdam L (2007). Behavioral activation treatments of depression: a meta-analysis. <em>Clin Psychol Rev</em> 27(3):318–326. https://doi.org/10.1016/j.cpr.2006.11.001 — meta.</li>
+<li>BA delivered by junior mental-health workers was <strong>non-inferior to CBT</strong>, and cheaper (COBRA, 440 adults). Richards DA et al. (2016). Cost and Outcome of Behavioural Activation versus Cognitive Behavioural Therapy for Depression (COBRA): a randomised, controlled, non-inferiority trial. <em>Lancet</em> 388(10047):871–880. https://doi.org/10.1016/S0140-6736(16)31140-0 — RCT.</li>
+<li>Reading:<ul>
+<li>the personal mode makes small, valued, social or pleasant things easy to reach (a call to a friend, a walk, music, cooking), not only removes work: in the BA model, withdrawal and rumination keep depression going;</li>
+<li>"Done for today" could itself become avoidance of a dreaded task. The protection is not a warning (shame) but a smaller first step for that task tomorrow and, if it keeps moving, a calm offer to split, rescope, hand over or drop it.</li>
+</ul>
+</li>
+</ul>
+<h3 id="pacing-the-energy-envelope-boom-and-bust">Pacing, the energy envelope, boom and bust<a class="headerlink" href="#pacing-the-energy-envelope-boom-and-bust" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Energy envelope theory</strong> (Jason): people with ME/CFS function better when the energy they spend stays within the energy they have. In 44 adults, those within their envelope before treatment improved more in physical function and fatigue. Brown M, Khorana N, Jason LA (2011). <em>J Clin Psychol</em> 67(3):253–260. https://doi.org/10.1002/jclp.20744 — cohort, small. Overview: Jason LA et al. (2013). Energy conservation/envelope theory interventions to help patients with ME/CFS. <em>Fatigue: Biomedicine, Health &amp; Behavior</em> 1(1–2):27–42. https://doi.org/10.1080/21641846.2012.733602 — review by the theory's authors. Consensus: Goudsmit EM, Nijs J, Jason LA, Wallman KE (2012). Pacing as a strategy to improve energy management in ME/CFS: a consensus document. <em>Disabil Rehabil</em> 34(13):1140–1147. https://doi.org/10.3109/09638288.2011.635746 — expert consensus.</li>
+<li><strong>Guideline</strong>: NICE NG206 (2021) advises people with ME/CFS to stay within their energy limit for activity of any kind and <strong>not to push through symptoms to complete tasks</strong>; programmes with fixed incremental increases (graded exercise therapy) should not be offered. https://www.nice.org.uk/guidance/ng206 — national guideline; its reviews rated the trial evidence for graded exercise and CBT low to very low.<ul>
+<li><strong>Counterpoint</strong>: in the one large trial with a pacing arm, adaptive pacing therapy was no better than specialist medical care alone on fatigue or physical function, while CBT and graded exercise did better (641 patients). White PD et al. (2011). Comparison of adaptive pacing therapy, cognitive behaviour therapy, graded exercise therapy, and specialist medical care for chronic fatigue syndrome (PACE): a randomised trial. <em>Lancet</em> 377(9768):823–836. https://doi.org/10.1016/S0140-6736(11)60096-2 — RCT, heavily contested (unblinded self-report outcomes, changed outcome definitions; NICE 2021 departed from it). Pacing rests on patient surveys, consensus and small cohorts, not on a clean trial; what every camp supports is avoiding the push-and-crash pattern.</li>
+</ul>
+</li>
+<li><strong>Long COVID</strong>: a 6-week structured pacing protocol cut post-exertional symptom exacerbations from 3.4 to 1.1 a week and improved EQ-5D (31 completers, no control group). Parker M et al. (2023). <em>J Med Virol</em> 95(1):e28373. https://doi.org/10.1002/jmv.28373 — uncontrolled cohort. Exertion that triggered symptoms was physical, <strong>cognitive and emotional</strong>: admin counts.</li>
+<li><strong>Chronic pain</strong>: activity avoidance and overactivity (pushing until symptoms flare) were both linked to worse outcomes; pacing was linked to better psychological functioning but, cross-sectionally, to more pain and disability (41 studies). Andrews NE, Strong J, Meredith PJ (2012). Activity pacing, avoidance, endurance, and associations with patient functioning in chronic pain: a systematic review and meta-analysis. <em>Arch Phys Med Rehabil</em> 93(11):2109–2121. https://doi.org/10.1016/j.apmr.2012.05.029 — meta, correlational. A 2026 review of quota-based ("operant") pacing interventions found very low confidence in their effectiveness: Antcliff D et al. (2026). <em>Clin J Pain</em> 42(9). https://doi.org/10.1097/AJP.0000000000001393 — systematic review.</li>
+<li><strong>Boom and bust is named by patients themselves</strong> ("task fluctuation"), beside avoidance, persistence and pacing. Antcliff D, Keeley P, Campbell M, Woby S, McGowan L (2016). <em>Physiotherapy</em> 102(3):300–307. https://doi.org/10.1016/j.physio.2015.08.001 — qualitative. Habitual overactivity proved hard to change with education alone: Andrews NE et al. (2015). "It's very hard to change yourself". <em>Pain</em> 156(7):1215–1231. https://doi.org/10.1097/j.pain.0000000000000161 — qualitative.</li>
+<li><strong>Spoon theory</strong> (Christine Miserandino's 2003 essay) uses spoons as units of a limited daily energy budget; widely used in chronic-illness and neurodivergent communities; no trials: a metaphor, not a model with evidence. Popular. Accessibility work with chronically ill people stresses fluctuating capacity and the energy cost of using a tool: Mack K, McDonnell EJ, Findlater L, Evans HD (2022). Chronically under-addressed: considerations for HCI accessibility practice with chronically ill people. <em>ASSETS '22</em>. https://doi.org/10.1145/3517428.3544803 — review/position (only its metadata was read).<ul>
+<li>Caution: spoons are not explained with "willpower runs out"; the ego-depletion account failed large replications: Hagger MS et al. (2016). A multilab preregistered replication of the ego-depletion effect. <em>Perspect Psychol Sci</em> 11(4):546–573. https://doi.org/10.1177/1745691616652873; Vohs KD et al. (2021). A multisite preregistered paradigmatic test of the ego-depletion effect. <em>Psychol Sci</em> 32(10):1566–1581. https://doi.org/10.1177/0956797621989733. Fatigue in these conditions is clinical, not a willpower tank.</li>
+</ul>
+</li>
+<li><strong>Synthesis.</strong><ul>
+<li>Stopping before a crash is the recommended behaviour in energy-limiting conditions: "Done for today" is pacing, not quitting. The software says so through what it does, without a lecture.</li>
+<li>The day after an early stop is the boom-and-bust risk: if every moved task lands on top of tomorrow's plan, tomorrow is overfull and the next crash is scheduled. Moved tasks are planned within tomorrow's room, the overflow to later days.</li>
+<li>Tomorrow's room stays what the person set (Sioul infers nothing from behaviour, rule 7 of <a href="../tasks.html">tasks.md</a>); the morning's weather question can shrink it without a word about yesterday.</li>
+</ul>
+</li>
+</ul>
+<h2 id="7-done-lists-progress-gratitude-savouring-end-of-day-rituals">7. Done lists, progress, gratitude, savouring, end-of-day rituals<a class="headerlink" href="#7-done-lists-progress-gratitude-savouring-end-of-day-rituals" title="Permanent link">&para;</a></h2>
+<h3 id="progress-and-the-done-list">Progress and the done list<a class="headerlink" href="#progress-and-the-done-list" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>The progress principle.</strong> In about 12,000 daily diary entries from over 200 knowledge workers in 7 companies, the days rated best were most often days of progress in meaningful work, even small steps; setbacks weighed heavily on the worst days. Amabile TM, Kramer SJ (2011). The power of small wins. <em>Harvard Business Review</em>, May 2011, https://hbr.org/2011/05/the-power-of-small-wins ; book <em>The Progress Principle</em>, Harvard Business Review Press, 2011 — diary study, correlational, not an intervention trial.</li>
+<li><strong>Depressed mood biases memory toward the negative.</strong> Matt GE, Vázquez C, Campbell WK (1992). Mood-congruent recall of affectively toned stimuli: a meta-analytic review. <em>Clin Psychol Rev</em> 12(2):227–255. https://doi.org/10.1016/0272-7358(92)90116-P — meta. Reading (inference): a depressed person at noon will under-remember what they did; an external, factual list of what got done corrects the record without asking them to feel anything.</li>
+<li><strong>But listing completed tasks did not calm the mind at bedtime</strong> (Scullin et al. 2018, section 1: the completed list was the control that did worse). Reading: the done list is a glance (a few lines the software already knows), not a writing exercise; the calming part is the specific plan for what remains.</li>
+<li><strong>Positive reflection at the end of the work day: mixed but promising.</strong><ul>
+<li>Writing what went well at the end of the workday lowered evening stress and improved health in a 3-week field study with an experimental intervention. Bono JE, Glomb TM, Shen W, Kim E, Koch AJ (2013). Building positive resources: effects of positive events and positive reflection on work stress and health. <em>Academy of Management Journal</em> 56(6):1601–1627. https://doi.org/10.5465/amj.2011.0272 — field experiment.</li>
+<li>A daily positive work reflection reduced emotional exhaustion and fatigue in caregivers (46 against 44 on a waitlist), mainly in those with a high need for recovery. Clauss E et al. (2018). Promoting personal resources and reducing exhaustion through positive work reflection among caregivers. <em>J Occup Health Psychol</em> 23(1):127–140. https://doi.org/10.1037/ocp0000063 — controlled trial, waitlist, small.</li>
+<li>Positive work reflection during leisure went with better mood in three diary studies, but the randomised intervention to increase it had no effect. Meier LL, Cho E, Dumani S (2016). The effect of positive work reflection during leisure time on affective well-being: results from three diary studies. <em>J Organ Behav</em> 37(2):255–278. https://doi.org/10.1002/job.2039 — diary + null RCT.</li>
+</ul>
+</li>
+</ul>
+<h3 id="gratitude-and-savouring">Gratitude and savouring<a class="headerlink" href="#gratitude-and-savouring" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Positive psychology interventions are small once small-study bias is removed</strong>: about r = .10 on well-being; effects on depression variable and generally not significant. White CA, Uttl B, Holder MD (2019). Meta-analyses of positive psychology interventions: the effects are much smaller than previously reported. <em>PLoS ONE</em> 14(5):e0216588. https://doi.org/10.1371/journal.pone.0216588 — meta re-analysis.</li>
+<li><strong>"Three good things", replicated</strong>: happiness rose, but equally with a positive placebo; no advantage on depression. Mongrain M, Anselmo-Matthews T (2012). Do positive psychology exercises work? A replication of Seligman et al. (2005). <em>J Clin Psychol</em> 68(4):382–389. https://doi.org/10.1002/jclp.21839 — RCT replication.</li>
+<li><strong>Gratitude interventions</strong> beat measurement-only controls on well-being (d = .31), only marginally beat matched activities (d = .14), and did not beat psychologically active comparisons (d = −.03). Davis DE et al. (2016). Thankful for the little things: a meta-analysis of gratitude interventions. <em>J Couns Psychol</em> 63(1):20–31. https://doi.org/10.1037/cou0000107 — meta. On depression and anxiety: small effects (27 studies, N = 3,675), and the authors would not recommend them as treatment. Cregg DR, Cheavens JS (2021). Gratitude interventions: effective self-help? A meta-analysis of the impact on symptoms of depression and anxiety. <em>J Happiness Stud</em> 22(1):413–445. https://doi.org/10.1007/s10902-020-00236-6 — meta.</li>
+<li><strong>Savouring interventions</strong>: 20 RCTs, N = 4,805, pooled g = 0.51, little sign of publication bias; larger against passive than active controls. Chen PH, Tung HH, Wu YC, Sie J (2026). Effectiveness of savoring interventions: a systematic review and meta-analysis of randomized controlled trials. <em>Appl Psychol Health Well Being</em> 18(2):e70134. https://doi.org/10.1111/aphw.70134 — meta (recent, not yet scrutinised).</li>
+<li>Reading: a gratitude prompt at "Done for today" is weakly supported and adds a demand at the worst moment. Savouring belongs, if anywhere, in the personal mode, by making pleasant things easy to <em>do</em>, not as a form to fill.</li>
+</ul>
+<h3 id="end-of-day-rituals">End-of-day rituals<a class="headerlink" href="#end-of-day-rituals" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>The popular claim</strong>: Cal Newport's shutdown ritual: review every open task, make sure each has a trusted plan, check the calendar, then say "schedule shutdown, complete". Newport C, <em>Drastically Reduce Stress with a Work Shutdown Ritual</em> (2009), https://calnewport.com/drastically-reduce-stress-with-a-work-shutdown-ritual/ ; <em>Deep Work</em> (Grand Central, 2016) — popular; no study of the ritual as a package was found.</li>
+<li><strong>What its parts have behind them</strong>:<ul>
+<li>end-of-day plans for unfinished goals → more evening detachment: Smit 2016 (field experiment, section 1);</li>
+<li>a specific to-do list before sleep → faster sleep: Scullin et al. 2018 (small RCT);</li>
+<li>a ready-to-resume note → less attention residue: Leroy &amp; Glomb 2018 (experiments);</li>
+<li>a structured end-of-day and start-of-day dialogue with a chatbot (evening: "What did you work on today? What do you want to work on tomorrow?"; morning: "Do you still want to work on …? What's the first step you can take?"): 34 information workers, one baseline week and one week with the bot → fewer work e-mails sent after hours; the morning dialogue was rated very helpful (4.7/5) and people felt more productive and engaged in the first hour, but also less relaxed; the emotion-centred variant helped detachment for people without a ritual of their own. Williams AC, Kaur H, Mark G, Thompson AL, Iqbal ST, Teevan J (2018). Supporting workplace detachment and reattachment with conversational intelligence. <em>CHI '18</em>, paper 88. https://doi.org/10.1145/3173574.3173662 (PDF: https://ics.uci.edu/~gmark/Home_page/Publications_files/CHI2018-SwitchBot.pdf) — field study, small, two weeks;</li>
+<li>boundary theory: transitions between roles are eased by rites and markers. Ashforth BE, Kreiner GE, Fugate M (2000). All in a day's work: boundaries and micro role transitions. <em>Acad Manage Rev</em> 25(3):472–491. https://doi.org/10.2307/259305 — theory. People manage the border between work and home with temporal, physical, behavioural and communicative tactics, technology settings included. Kreiner GE, Hollensbe EC, Sheep ML (2009). Balancing borders and bridges: negotiating the work-home interface via boundary work tactics. <em>Academy of Management Journal</em> 52(4):704–730. https://doi.org/10.5465/amj.2009.43669916 — qualitative.</li>
+</ul>
+</li>
+<li><strong>"A ritual calms you" is unproven.</strong> A review proposes that rituals regulate emotion, goal states and social connection (Hobson NM, Schroeder J, Risen JL, Xygalatas D, Inzlicht M (2018). <em>Pers Soc Psychol Rev</em> 22(3):260–284. https://doi.org/10.1177/1088868317734944 — review/framework), but the flagship experiment, <em>Don't stop believing: rituals improve performance by decreasing anxiety</em> (Brooks AW et al., <em>OBHDP</em> 137:71–85, 2016, https://doi.org/10.1016/j.obhdp.2016.07.004), was <strong>retracted in 2024</strong> (https://doi.org/10.1016/j.obhdp.2024.104377). Several other ritual and commuting-transition papers share Francesca Gino as co-author and are under the Many Co-Authors data audit (https://manycoauthors.org/gino/papers).</li>
+<li><strong>Verdict</strong>: a shutdown <em>ritual</em> is unsupported; a shutdown <em>plan</em> is supported. What has evidence: a specific next place and first step for each unfinished item, kept brief, then the work cues removed. A spoken phrase or ceremony adds nothing proven.</li>
+</ul>
+<h2 id="8-notifications-e-mail-interruptions-counters-red-labels-streaks">8. Notifications, e-mail, interruptions, counters, red labels, streaks<a class="headerlink" href="#8-notifications-e-mail-interruptions-counters-red-labels-streaks" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Checking e-mail less often lowered daily stress.</strong> 124 adults (two-thirds students), one week limited to three checks a day against one week unlimited, in random order: lower daily stress in the limited week, and lower stress predicted higher well-being. Kushlev K, Dunn EW (2015). Checking email less frequently reduces stress. <em>Comput Human Behav</em> 43:220–228. https://doi.org/10.1016/j.chb.2014.11.005 — randomised within-person field experiment.</li>
+<li><strong>Predictable batches beat both constant and zero notifications.</strong> 237 participants randomised: notifications batched three times a day → happier, more attentive, more productive, less stressed, more in control; hourly batches did nothing; no notifications at all made people more anxious than usual (fear of missing out). Fitz N, Kushlev K, Jagannathan R, Lewis T, Paliwal D, Ariely D (2019). Batching smartphone notifications can improve well-being. <em>Comput Human Behav</em> 101:84–94. https://doi.org/10.1016/j.chb.2019.07.016 — RCT, field. Similar: 30 volunteers without notifications for 24 h felt less distracted and more productive, but some felt anxious about responsiveness and less connected. Pielot M, Rello L (2017). Productive, anxious, lonely: 24 hours without push notifications. <em>MobileHCI '17</em>. https://doi.org/10.1145/3098279.3098526 — within-person, small.<ul>
+<li>Reading: the personal mode must not make work vanish without a word. It says <strong>when</strong> work comes back and <strong>what still gets through</strong>, so the silence is predictable rather than worrying.</li>
+</ul>
+</li>
+<li><strong>Time on e-mail goes with stress; batching alone is not proven.</strong> 40 information workers, 12 days of logs and heart-rate sensors: more daily time on e-mail → lower perceived productivity and higher measured stress; no evidence that batching lowered stress. Mark G, Iqbal ST, Czerwinski M, Johns P, Sano A, Lutchyn Y (2016). Email duration, batching and self-interruption: patterns of email use on productivity and stress. <em>CHI '16</em>:1717–1728. https://doi.org/10.1145/2858036.2858262 — field, sensors. Five days without e-mail (13 workers) gave longer focus and lower stress by heart-rate variability: Mark G, Voida S, Cardello A (2012). "A pace not dictated by electrons": an empirical study of work without email. <em>CHI '12</em>:555–564. https://doi.org/10.1145/2207676.2207754 — field, very small.</li>
+<li><strong>Interruptions are paid for in stress.</strong> People made up for interruptions by working faster, at the cost of more stress, frustration, time pressure and effort (48 participants): Mark G, Gudith D, Klocke U (2008). The cost of interrupted work: more speed and stress. <em>CHI '08</em>:107–110. https://doi.org/10.1145/1357054.1357072 — experiment. A notification alone, unanswered, disrupted an attention task as much as using the phone: Stothart C, Mitchum A, Yehnert C (2015). The attentional cost of receiving a cell phone notification. <em>J Exp Psychol Hum Percept Perform</em> 41(4):893–897. https://doi.org/10.1037/xhp0000100 — experiment.</li>
+<li><strong>E-mail as a symbol of overload.</strong> The more time people spent on e-mail, the more overloaded they felt; e-mail became the cultural symbol of overload and drew attention away from its other sources. Barley SR, Meyerson DE, Grodal S (2011). E-mail as a source and symbol of stress. <em>Organization Science</em> 22(4):887–906. https://doi.org/10.1287/orsc.1100.0573 — mixed methods. Reading: an unread count is a symbol of the same kind; seen in the evening, it stands for everything unfinished.</li>
+<li><strong>Counters and "overdue" labels</strong>: no controlled study of "overdue" labels, red due dates or unread badges was found. The case against them is indirect: feedback on the self (Kluger &amp; DeNisi 1996), external shame (Kim et al. 2011), repair (Leach &amp; Cidam 2015), e-mail as a symbol (Barley et al. 2011), and users' complaints (<a href="tasks.html">tasks.md</a>, anti-patterns). Inference from adjacent evidence + popular complaint.<ul>
+<li>Red itself: the claim that seeing red impairs performance did not hold up: no effect on anagram or knowledge tests, a small effect on reasoning tests only (d = −0.34), close replications failed. Gnambs T (2020). Limited evidence for the effect of red color on cognitive performance: a meta-analysis. <em>Psychon Bull Rev</em> 27(6):1374–1382. https://doi.org/10.3758/s13423-020-01772-1 — meta. So the problem with an "overdue" red is its <strong>meaning</strong> (alarm, failure, judgement), not the hue.</li>
+</ul>
+</li>
+<li><strong>Broken streaks reduce engagement, more so with self-blame.</strong> Seven studies: showing an intact streak in a log increased later engagement relative to a broken one, whatever the actual behaviour; the drop was larger when people blamed themselves for the break, smaller when the streak could be "repaired". Silverman J, Barasch A (2023). On or off track: how (broken) streaks affect consumer decisions. <em>J Consum Res</em> 49(6):1095–1117. https://doi.org/10.1093/jcr/ucac029 — experiments. Reading: a record of "days stopped early" is a streak by another name.</li>
+<li><strong>Self-tracking is work, and emotionally loaded, for the chronically ill.</strong> 22 patients with several chronic conditions: tracking felt like work, and personal data were "not simply objective facts" but provoked strong emotions and value judgements; the title's quote: "You get reminded you're a sick person". Ancker JS, Witteman HO, Hafeez B, Provencher T, Van de Graaf M, Wei E (2015). <em>J Med Internet Res</em> 17(8):e202. https://doi.org/10.2196/jmir.4209 — qualitative. Reading: no statistics about how often "Done for today" is used, not even private ones.</li>
+</ul>
+<h2 id="9-tone-of-voice-positivity-validation-autonomy-concreteness">9. Tone of voice: positivity, validation, autonomy, concreteness<a class="headerlink" href="#9-tone-of-voice-positivity-validation-autonomy-concreteness" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Positive self-statements backfire for those who need them most.</strong> Repeating "I'm a lovable person" made people with low self-esteem feel worse; people with high self-esteem gained a little. Wood JV, Perunovic WQE, Lee JW (2009). Positive self-statements: power for some, peril for others. <em>Psychol Sci</em> 20(7):860–866. https://doi.org/10.1111/j.1467-9280.2009.02370.x — experiments (2) + survey. Reading: no affirmations ("You're doing amazing!").</li>
+<li><strong>Feeling expected not to be sad makes sadness worse.</strong> Four studies (Australia, Japan; two experimental): perceived social expectations not to feel negative emotions led to more frequent and intense negative emotion, through negative self-evaluation. Bastian B, Kuppens P, Hornsey MJ, Park J, Koval P, Uchida Y (2012). Feeling bad about being sad: the role of social expectancies in amplifying negative mood. <em>Emotion</em> 12(1):69–80. https://doi.org/10.1037/a0024755 — correlational + experiments. Reading: a cheerful voice at the moment of collapse is an expectation of cheerfulness; the app neither cheers nor consoles, it acknowledges.</li>
+<li><strong>Accepting negative feelings predicts better mental health</strong>, through less negative emotion under stress (N = 1,003; lab N = 156; 6-month longitudinal N = 222). Ford BQ, Lam P, John OP, Mauss IB (2018). The psychological health benefits of accepting negative emotions and thoughts: laboratory, diary, and longitudinal evidence. <em>J Pers Soc Psychol</em> 115(6):1075–1092. https://doi.org/10.1037/pspp0000157 — correlational + longitudinal.</li>
+<li><strong>Validation calms; invalidation arouses.</strong> During a stressful math task, invalidating responses raised negative affect, heart rate and skin conductance; validating ones did not (heart rate fell). Shenk CE, Fruzzetti AE (2011). The impact of validating and invalidating responses on emotional reactivity. <em>J Soc Clin Psychol</em> 30(2):163–183. https://doi.org/10.1521/jscp.2011.30.2.163 — experiment, students. Reading: the screen after pressing treats the stop as reasonable on its face, and nothing questions it ("Are you sure?").</li>
+<li><strong>Controlling language provokes reactance.</strong> Commands and "must/should" in health messages raised reactance, which is anger plus counter-arguing (meta-analysis, k = 20, N = 4,942). Miller CH, Lane LT, Deatrick LM, Young AM, Potts KA (2007). Psychological reactance and promotional health messages: the effects of controlling language, lexical concreteness, and the restoration of freedom. <em>Hum Commun Res</em> 33(2):219–240. https://doi.org/10.1111/j.1468-2958.2007.00297.x — experiment. Rains SA (2013). The nature of psychological reactance revisited: a meta-analytic review. <em>Hum Commun Res</em> 39(1):47–73. https://doi.org/10.1111/j.1468-2958.2012.01443.x — meta. With demand avoidance in autistic and anxious adults (<a href="tasks.html">tasks.md</a>), this argues for descriptions, not instructions: "Tomorrow starts with …", not "Start tomorrow with …"; no "take care of yourself", "you should rest".</li>
+<li><strong>Concrete beats abstract for repetitive thought.</strong> Repetitive thinking is constructive when concrete and specific (how, what next) and harmful when abstract and evaluative (why, what it says about me). Watkins ER (2008). Constructive and unconstructive repetitive thought. <em>Psychol Bull</em> 134(2):163–206. https://doi.org/10.1037/0033-2909.134.2.163 — review. Concreteness training reduced depressive symptoms, rumination and overgeneralisation against usual care in 121 depressed primary-care patients (no better than relaxation on symptoms, better on rumination). Watkins ER et al. (2012). <em>Psychol Med</em> 42(7):1359–1371. https://doi.org/10.1017/S0033291711002480 — RCT, phase II. Reading: the text after stopping is concrete and about things ("The letter → Monday 9:00, first step: open the form"), never abstract or evaluative ("You're behind on admin").</li>
+<li><strong>Leisure seen as wasteful is enjoyed less.</strong> People who believed leisure is wasteful enjoyed it less and reported more depression, anxiety and stress; framing a leisure activity as serving a goal helped them. Tonietto GN, Malkoc SA, Reczek RW, Norton MI (2021). Viewing leisure as wasteful undermines enjoyment. <em>J Exp Soc Psychol</em> 97:104198. https://doi.org/10.1016/j.jesp.2021.104198 — correlational + experiments. Reading: the personal mode is presented as part of the plan (in pacing, rest is scheduled, not earned), without calling rest "productive".</li>
+<li><strong>Infantilising speech provokes rejection (a weak analogue).</strong> In hospital dementia care, elderspeak was nearly universal, and less of it went with much lower odds of care being rejected (88 encounters). Shaw CA, Ward C, Gordon J, Williams KN, Herr K (2022). <em>J Am Geriatr Soc</em> 70(8):2258–2268. https://doi.org/10.1111/jgs.17910 — observational, dementia; the transfer to a competent adult is only by analogy. Reading: no diminutives, no "little" wins, no emoji hearts, no exclamation marks, no first names; adult, plain, brief.</li>
+<li><strong>Postponing worry by instruction alone did not work online.</strong> 996 enrolled, 361 completed: an online instruction to postpone worry to a 30-minute evening slot did not reduce worry or health complaints against registration only. Versluis A, Verkuil B, Brosschot JF (2016). <em>Br J Health Psychol</em> 21(2):318–335. https://doi.org/10.1111/bjhp.12170 — RCT, null, high attrition. Reading: "think about it tomorrow" is not enough; what helps is a concrete place for each item, made by the software, not by the person's effort.</li>
+<li><strong>"Don't think about it" backfires, more so under load.</strong> Trying to suppress a thought makes it come back afterwards (rebound, reliable), and under cognitive load it also intrudes during suppression (k = 31). Wang DC, Hagger MS, Chatzisarantis NLD (2020). Ironic effects of thought suppression: a meta-analysis. <em>Perspect Psychol Sci</em> 15(3):778–793. https://doi.org/10.1177/1745691619898795 — meta. Theory: Wegner DM (1994). Ironic processes of mental control. <em>Psychol Rev</em> 101(1):34–52. https://doi.org/10.1037/0033-295X.101.1.34. Reading: never "Don't worry", "Don't feel guilty", "Forget about work" (« Ne culpabilisez pas », « N'y pensez plus »): they name the very thought, to a person under maximal load. Say where things are instead.</li>
+</ul>
+<h2 id="10-the-next-morning">10. The next morning<a class="headerlink" href="#10-the-next-morning" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Fresh starts motivate.</strong> Goal-directed behaviour rises after temporal landmarks (a new week, month, a birthday). Dai H, Milkman KL, Riis J (2014). The fresh start effect: temporal landmarks motivate aspirational behavior. <em>Manage Sci</em> 60(10):2563–2582. https://doi.org/10.1287/mnsc.2014.1901 — archival field data. A new working day is a weak landmark, but "a new day, not the rest of yesterday" follows the same logic (inference).</li>
+<li><strong>Start-of-day mood colours the whole day.</strong> In a call centre, employees' mood at the start of the workday shaped how they perceived later events, their affect afterwards, and objective performance, more than events during the day. Rothbard NP, Wilk SL (2011). Waking up on the right or wrong side of the bed: start-of-workday mood, work events, employee affect, and performance. <em>Academy of Management Journal</em> 54(5):959–980. https://doi.org/10.5465/amj.2007.0056 — experience sampling + performance data. Reading: the first screen of the next working day matters out of proportion; it must not open on yesterday's leftovers.</li>
+<li><strong>A short reattachment dialogue helped.</strong> The morning confirmation of yesterday's plan and "What's the first step?" were rated very positively and raised felt productivity and engagement in the first hour, at some cost in relaxation (Williams et al. 2018, section 7) — field, small.</li>
+<li><strong>Daily planning helps engagement; planning for interruptions holds up.</strong> Two weeks of experience sampling: planning time (lists, priorities, when) raised engagement and performance unless the day had many interruptions; planning for likely interruptions helped regardless. Parke MR, Weinhardt JM, Brodsky A, Tangirala S, DeVoe SE (2018). When daily planning improves employee performance: the importance of planning type, engagement, and interruptions. <em>J Appl Psychol</em> 103(3):300–312. https://doi.org/10.1037/apl0000278 — experience sampling.</li>
+<li>Reading: the next morning (1) opens on the day as planned, which already holds yesterday's moved tasks, unmarked; (2) shows <strong>one</strong> first step, the one named last night; (3) asks nothing about yesterday; (4) leaves yesterday's stop unmentioned. What moved is one click away, worded neutrally, for whoever wants to see it.</li>
+</ul>
+<h2 id="11-studies-of-task-tools-rest-and-collapse">11. Studies of task tools, rest and collapse<a class="headerlink" href="#11-studies-of-task-tools-rest-and-collapse" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Adults with ADHD on rest days, debriefs and being watched.</strong> 22 interviews, then 13 AI concepts shown to 20 more adults with ADHD. Most preferred: a "brain weather" view (one participant found "mild haze" more comforting than "red overdue tasks"), an AI social presence, and "emotionally aware pause days" (rest framed as care, not failure; participants asked for transparency and control over when they are suggested). Mixed: an "emotional debrief after task collapse" (supportive for some; others "worried about revisiting failure too directly"). Disliked: nudges based on patterns ("Even if I know it's trying to help, it feels like it's watching me"), emotional check-ins before committing, ambient transition cues. Dual goals ("ideal" and "baseline") "stopped them from hating themselves for not completing everything". Self-blame persists despite knowing the cause: "I know it's ADHD, but I still feel like I should just try harder."<ul>
+<li>Chen J, Meng Y, Nie K (2026). "Not just me and my to-do list": understanding challenges of task management for adults with ADHD and the need for AI-augmented social scaffolds. <em>CSCW 2026</em> (accepted); preprint https://arxiv.org/abs/2603.17258 — qualitative + design probes.</li>
+</ul>
+</li>
+<li><strong>Tools fail exactly when needed.</strong> Kamsin A, Blandford A, Cox AL (2012). Personal task management: my tools fall apart when I'm very busy! <em>CHI '12 Extended Abstracts</em>:1369–1374. https://doi.org/10.1145/2212776.2212457 — interview study (only its title and venue were checked). Reading: the stop costs nothing to perform: no sorting, rescheduling or typing at that moment.</li>
+<li><strong>Fluctuating capacity is the norm for chronically ill users</strong>, and the energy cost of using the tool counts (Mack et al. 2022, section 6).</li>
+<li><strong>Structured end-of-day and start-of-day dialogues</strong> (Williams et al. 2018, section 7): fewer after-hours e-mails; morning reattachment valued.</li>
+</ul>
+<h2 id="12-what-the-evidence-does-not-settle">12. What the evidence does not settle<a class="headerlink" href="#12-what-the-evidence-does-not-settle" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Plans made by software.</strong> Every plan-making study (Masicampo &amp; Baumeister; Smit; Leroy &amp; Glomb; Scullin) had people <strong>write their own</strong> plan. Whether a plan proposed by software quiets the mind as well is untested. A plausible condition is trust: having seen, many times, that moved tasks come back at the stated time (Newport's "trusted system" is a popular claim, not a finding). One look at the first step, or one tap to accept or change it, may give the minimal ownership the studies had, at little cost.</li>
+<li><strong>A done list or not.</strong> End-of-day positive reflection helped in one field experiment and one small trial, failed as an intervention in another, and a list of completed activities did worse than a to-do list for sleep. A short factual list is the cautious middle.</li>
+<li><strong>Self-compassion text in apps.</strong> No trial tests one-line self-compassion messages in productivity software; the evidence comes from structured programmes and lab inductions, and the fears of compassion and the backfire of positive self-statements argue for restraint.</li>
+<li><strong>Shutdown rituals as packages</strong> are untested; the claim that rituals reduce anxiety rests partly on a retracted paper.</li>
+<li><strong>Adults with ADHD</strong>: little direct evidence on implementation intentions, end-of-day plans or detachment in this group.</li>
+<li><strong>Avoidance</strong>: whether an easy early stop increases avoidance of dreaded tasks over time (the BA concern) or prevents crashes (the promise of pacing) has not been studied for software. The design below aims for the second without the first.</li>
+</ul>
+<h2 id="design-recommendations-and-where-they-stand">Design recommendations, and where they stand<a class="headerlink" href="#design-recommendations-and-where-they-stand" title="Permanent link">&para;</a></h2>
+<p>They follow the rules already in <a href="../tasks.html">tasks.md</a>: nothing is ever overdue, "Not now" is honoured without argument, the day's weather sets its room, nothing counts what was not done, and the plan is recomputed from today, never written into the tasks. French strings use "vous", like the rest of Sioul's French, or impersonal phrasing, which also keeps the text about the plan.</p>
+<h3 id="the-button">The button<a class="headerlink" href="#the-button" title="Permanent link">&para;</a></h3>
+<ol>
+<li><strong>One action closes the day, every day.</strong> The same button ends the day at the normal end and at noon on a bad day, so stopping early is not a separate failure path. EN "Done for today", FR « Fini pour aujourd'hui »; never "Give up", "Quit", "Pause", "I can't", « J'abandonne ». Same place always, one click. <em>Evidence</em>: end-of-day plans help detachment on ordinary days too (Smit 2016; Williams et al. 2018); shame comes from framings about the self (Tangney et al. 2007; Kluger &amp; DeNisi 1996); executive function is at its lowest then (Snyder 2013; Deligkaris et al. 2014). <strong>Built</strong>: on the Now page and in the focus window (<a href="../tasks.html">tasks.md</a>, rule 11).</li>
+<li><strong>No confirmation and no question; an undo instead.</strong> Pressing acts at once; "Undo" sits in the status line, and "Back to today's plan" in the quiet-time menu, both without comment. Never "Are you sure?", a reason field or a mood check. <em>Evidence</em>: validation lowers arousal, invalidation raises it (Shenk &amp; Fruzzetti 2011); controlling language provokes reactance (Miller et al. 2007; Rains 2013); control is a recovery experience (Bennett et al. 2018); emotional check-ins were among the least liked concepts (Chen, Meng &amp; Nie 2026). <strong>Built</strong>.</li>
+</ol>
+<h3 id="what-the-software-does">What the software does<a class="headerlink" href="#what-the-software-does" title="Permanent link">&para;</a></h3>
+<ol>
+<li><strong>Close today's room and let the plan flow.</strong> Today's remaining room becomes zero; unfinished steps and what waits on them move, in order, into the first days with room, never above a day's room, the overflow to later days. Nothing is written into the tasks. A running focus session stops, keeping its "next time, start by…" line. <em>Evidence</em>: pacing guidance warns against boom and bust and pushing through (NICE NG206; Andrews et al. 2012; Antcliff et al. 2016); the energy envelope (Brown, Khorana &amp; Jason 2011); ready-to-resume notes (Leroy &amp; Glomb 2018); started tasks pull people back (Ghibellini &amp; Meier 2025). <strong>Built</strong>: from the focus window, "Done for today" stops the session with its line. Pre-filling that line from the last action: not built.</li>
+<li><strong>Name tomorrow's first step, concretely, with its cue.</strong> One step, the smallest useful one, with when and how long ("Monday, 9:00 window: open the form (2 min)"), from the stopped task's line if any, else from the plan. One tap changes it; nothing is required. <em>Evidence</em>: specific plans remove intrusions (Masicampo &amp; Baumeister 2011) and raise evening detachment, most for people low in self-control (Smit 2016; Smit &amp; Barber 2016); if-then plans (Gollwitzer &amp; Sheeran 2006; Toli et al. 2016); concrete beats abstract (Watkins 2008, 2012); a plan stays easy to change (Masicampo &amp; Baumeister 2012); plans made by software are untested (section 12), hence the one-tap ownership. <strong>Built</strong>: the line left when a session stopped, else the plan's first step, with "Change" and the hint "A cue and an action: 'After breakfast, open the form'". Offering the smallest sub-step of a task that already moved: not built.</li>
+<li><strong>A real date asked is said once, and only if it falls before work comes back.</strong> One factual line with the smallest protective action and an equal way to leave it ("The date asked for the form is today." · "Ask for more time" · "Leave it for Monday"). Never blocks the stop. <em>Evidence</em>: shame turns constructive when repair is possible (Leach &amp; Cidam 2015); uncertainty feeds avoidance (<a href="tasks.html">tasks.md</a>); hiding a real consequence would be a false kindness. <strong>Built</strong>.</li>
+</ol>
+<h3 id="the-screen-after-pressing-read-in-ten-seconds">The screen after pressing (read in ten seconds)<a class="headerlink" href="#the-screen-after-pressing-read-in-ten-seconds" title="Permanent link">&para;</a></h3>
+<ol>
+<li><strong>Content, in this order, and nothing else</strong>: what happened, about things ("Work is put away until Monday, 9:00."); what got done or worked on, only if something was, a few lines at most ("Done today: the form sent. Worked on: the tax letter (25 min)."), never "0" or "nothing"; where the rest is, without a number ("Everything else has its place, from Monday, in the usual order."); the first step ("Monday starts with: open the form (2 min)."); what rests and what still gets through ("Mail and tasks are resting. One-time codes still arrive, and messages from the people you marked as close."); one plain line about the plan ("Stopping before you run out is part of the plan."); one button, "Close". <em>Evidence</em>: progress and felt competence calm rumination (Amabile &amp; Kramer 2011; Weigelt et al. 2019); depressed recall under-counts what was done (Matt et al. 1992); a done list is short, not an exercise (Scullin et al. 2018; Meier et al. 2016); repair (Leach &amp; Cidam 2015); counts act as symbols of overload (Barley et al. 2011); a predictable silence calms, total silence worries (Fitz et al. 2019; Pielot &amp; Rello 2017; Becker et al. 2021); stopping before exhaustion is the pacing advice (section 6). <strong>Built</strong>, in English and French.</li>
+<li><strong>Never shown</strong>: counts or percentages of undone work; "overdue", "late", "missed", "behind", red; streaks, "days in a row", comparisons with other days or with the plan; any history of early stops; motivational quotes; exclamation marks; emoji; "Are you sure?"; "Don't worry", "Don't feel guilty", "Forget about work" (« Ne vous inquiétez pas », « Ne culpabilisez pas », « N'y pensez plus »); "You deserve a rest"; "productive rest"; diminutives ("little wins", « petites victoires »); the person's first name. <em>Evidence</em>: external shame and maladaptive guilt (Kim et al. 2011); feedback on the self (Kluger &amp; DeNisi 1996); broken streaks with self-blame (Silverman &amp; Barasch 2023); ironic rebound under load (Wang et al. 2020); positive self-statements and expected cheerfulness backfire (Wood et al. 2009; Bastian et al. 2012); leisure framed as earned or wasteful (Tonietto et al. 2021); infantilising speech (Shaw et al. 2022). <strong>Built</strong> (none of these appear).</li>
+</ol>
+<h3 id="the-personal-mode">The personal mode<a class="headerlink" href="#the-personal-mode" title="Permanent link">&para;</a></h3>
+<ol>
+<li><strong>Remove work cues until the next working day starts.</strong> Only what is yours stays in view, the people marked as close still reach you, and one sentence says when work comes back: "Work comes back Monday at 9:00." <em>Evidence</em>: detachment goes with less exhaustion and fatigue (Wendsche &amp; Lohmann-Haislah 2017; Bennett et al. 2018); evening work cues lower detachment, and one unpleasant message costs the evening (Van Laethem et al. 2018; Derks et al. 2014; Butts et al. 2015); the mere expectation of checking harms (Becker et al. 2021); segmentation helps detachment (Park, Fritz &amp; Jex 2011; Kreiner et al. 2009); the exhausted detach least, unless leisure is pleasant (Sonnentag et al. 2014). <strong>Built</strong>: quiet time. The Porch shows only one-time codes and mail from safe senders; work addresses fold without their marks; work sites keep their notifications for later; budgets show only leisure money; Projects and Tasks show only yours (<a href="../porch.html">porch.md</a>, "Working hours, and quiet time").</li>
+<li><strong>Offer, never prescribe; quiet rest is as valid as company.</strong> No "Call a friend!", no activity goals: pleasant and social things are reachable, quiet ones just as much. <em>Evidence</em>: control over leisure goes with vigour (Bennett et al. 2018); small valued and social activities help in depression (Stein et al. 2021; Richards et al. 2016); socialising costs energy for many autistic people (Raymaker et al. 2020); reactance (section 9). <strong>Built</strong>: quiet time shows what is yours and proposes nothing.</li>
+<li><strong>Part of the plan, not a reward.</strong> The header is EN "Rest of the day", FR « Le reste de la journée ». <em>Evidence</em>: leisure seen as wasteful is enjoyed less, and a goal framing helps (Tonietto et al. 2021); in pacing, rest is scheduled, not earned (NICE NG206; Goudsmit et al. 2012). <strong>Built</strong>.</li>
+<li><strong>A place for the work thoughts that still come.</strong> One line drops a thought into the next working time without opening anything else ("Note for when work comes back"). <em>Evidence</em>: suppressed thoughts rebound (Wang et al. 2020); writing specific to-dos helps sleep (Scullin et al. 2018); a specific place quiets intrusions (Masicampo &amp; Baumeister 2011); instructions to postpone worry alone failed (Versluis et al. 2016). <strong>Built</strong>: the thought waits, out of sight, for work to come back.</li>
+<li><strong>Going back to work stays possible, quietly.</strong> "Back to today's plan" in the status line's menu; no comment either way; never suggested. <em>Evidence</em>: autonomy and reactance (section 9); weekend work calmed only when it made progress, and it lowered detachment (Weigelt &amp; Syrek 2017). <strong>Built</strong> (<a href="../porch.html">porch.md</a>: "The way back is never suggested").</li>
+</ol>
+<h3 id="the-next-morning">The next morning<a class="headerlink" href="#the-next-morning" title="Permanent link">&para;</a></h3>
+<ol>
+<li><strong>Open on the day, not on yesterday.</strong> The first screen of the next working day: the plan starting with the named step; then the usual weather question, not preset from yesterday. No "Welcome back", no "Yesterday you stopped at…", no debrief, no list of moved tasks unless asked. Moved tasks look like any other; the first step offers the usual two-minute start. <em>Evidence</em>: start-of-day mood colours the day (Rothbard &amp; Wilk 2011); morning reattachment with a first step (Williams et al. 2018); debriefs after a collapse were mixed (Chen, Meng &amp; Nie 2026); plans quiet the mind when carried out (Masicampo &amp; Baumeister 2011), so the step must be easy to start; fresh starts (Dai et al. 2014). <strong>Built</strong>: the next working day opens on that step, never on yesterday. A neutral "what moved" view, one click away: not built.</li>
+</ol>
+<h3 id="repeated-use">Repeated use<a class="headerlink" href="#repeated-use" title="Permanent link">&para;</a></h3>
+<ol>
+<li><strong>No statistics, no counter, no inference.</strong> The stop leaves no visible trace: no log, no weekly summary of stops, no nudge from patterns, no suggestion triggered by how often it is used. <em>Evidence</em>: broken streaks with self-blame (Silverman &amp; Barasch 2023); tracking reminds people they are ill (Ancker et al. 2015); external shame (Kim et al. 2011); "it feels like it's watching me" (Chen, Meng &amp; Nie 2026); rules 7 and 9 of <a href="../tasks.html">tasks.md</a>. <strong>Built</strong>.</li>
+<li><strong>"The plan never fits" is handled by structure, not by feedback.</strong> Static help beside the daily room setting: "If days often end early, a smaller room lets the plan fit; you can change it any time." Tasks that keep sliding get, at a window and never at stop time, the offer to make them smaller, hand them over or drop them, without saying how often they slid. <em>Evidence</em>: the energy envelope (section 6); the Wall of Awful and the avoidance trap of BA (sections 5, 6); feedback on the self (section 4). <strong>Built</strong>: the help line in the settings, and a date that cannot fit said once with "doing it sooner, making it smaller, handing it over" (<a href="../tasks.html">tasks.md</a>, "The plan"). The pass over tasks that keep sliding: next ("still relevant?").</li>
+<li><strong>Static help, never triggered.</strong> A help page reachable from the settings on when tiredness may be more than tiredness (a doctor, occupational health, crisis lines), never shown because of how the button is used. <em>Evidence</em>: clinical exhaustion can last years (Glise et al. 2020); excessive guilt is a criterion of depression (DSM-5); no inference (rule 7). <strong>Not built</strong>.</li>
+</ol>
+<h3 id="optional-lines-a-setting-off-by-default-one-at-random-impersonal-no-imperative">Optional lines (a setting, off by default; one at random; impersonal; no imperative)<a class="headerlink" href="#optional-lines-a-setting-off-by-default-one-at-random-impersonal-no-imperative" title="Permanent link">&para;</a></h3>
+<ol>
+<li>Lines that acknowledge and locate, with common humanity, never affirmations:<ul>
+<li>EN "Today held less than planned. The plan adjusts; that is what it is for." / FR « La journée a tenu moins que prévu. Le plan s'ajuste : il est fait pour ça. »</li>
+<li>EN "Energy runs out at different hours on different days. The work will keep." / FR « L'énergie ne s'épuise pas à la même heure chaque jour. Le travail attendra. »</li>
+<li>EN "Running out of energy before the day ends is common with exhaustion and illness. Nothing here is lost." / FR « Manquer d'énergie avant la fin de la journée est courant avec l'épuisement ou la maladie. Rien n'est perdu ici. »</li>
+<li>EN "What got done today counts. The rest has its place." / FR « Ce qui a été fait aujourd'hui compte. Le reste a sa place. »</li>
+<li>EN "Rest is part of the plan, not a reward for finishing it." / FR « Le repos fait partie du plan ; ce n'est pas une récompense. »</li>
+<li>Avoided: "Great job!" / « Bravo ! »; "You deserve it" / « Vous l'avez bien mérité »; "Be kind to yourself" / « Soyez bienveillant envers vous-même »; "Take care of yourself ❤️" / « Prenez soin de vous ❤️ »; "You're doing your best" / « Vous faites de votre mieux »; "Tomorrow is another day!" / « Demain est un autre jour ! »; "It's okay not to be okay"; "Recharge your batteries 🔋" / « Rechargez vos batteries »; "spoons" (a popular metaphor; the day's weather is used instead).</li>
+<li><em>Evidence</em>: compassion threatens the most self-critical (Kirby et al. 2019; Gilbert et al. 2011); positive self-statements backfire (Wood et al. 2009); expected cheerfulness amplifies sadness (Bastian et al. 2012); common humanity is part of self-compassion (Neff 2003); self-compassion raises the wish to improve (Breines &amp; Chen 2012); removing self-judgment cues matters at least as much as adding kind words (Muris &amp; Petrocchi 2017); spoon theory has no evidence (section 6). <strong>Not built</strong>: the screen has its one plain line about the plan, and no optional lines.</li>
+</ul>
+</li>
+</ol>
+<h3 id="a-copy-check-for-every-string-of-this-flow">A copy check for every string of this flow<a class="headerlink" href="#a-copy-check-for-every-string-of-this-flow" title="Permanent link">&para;</a></h3>
+<ol>
+<li>Before a string ships: about tasks, not the person? No number about undone work? No imperative? No evaluation ("great", "only", "still")? No negation naming the feared thought? Readable in ten seconds? Says where each thing went and when work comes back? <em>Evidence</em>: sections 4, 8 and 9. <strong>In use</strong>: the closing screen's strings above pass it.</li>
+</ol>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="./tasks.html" class="md-footer__link md-footer__link--prev" aria-label="Previous: Starting and keeping up with tasks">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                Starting and keeping up with tasks
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="./life-admin.html" class="md-footer__link md-footer__link--next" aria-label="Next: Life admin, beyond tasks">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                Life admin, beyond tasks
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; 2026 Aurélien Pierre · Sioul is free software, under the GPL-3.0-or-later licence.
+    </div>
+  
+  
+    <nav class="sioul-footer-links" aria-label="More about Sioul">
+      <a href="../../privacy.html">Privacy policy</a>
+      <a href="../../terms.html">Terms of use</a>
+      <a href="../index.html">For developers</a>
+      <a href="https://github.com/aurelienpierre/sioul" rel="noopener">Source code on GitHub</a>
+      <a href="https://github.com/aurelienpierre/sioul/issues" rel="noopener">Questions and reports, on GitHub</a>
+    </nav>
+  
+  
+    <div class="sioul-footer-made">
+      Made with
+      <a href="https://zensical.org/" target="_blank" rel="noopener">Zensical</a>
+    </div>
+  
+</div>
+      
+        
+<div class="md-social">
+  
+    
+    
+    
+    
+    <a href="https://github.com/aurelienpierre/sioul" target="_blank" rel="noopener" title="Sioul&#x27;s sources and issues, on GitHub" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M216.5 362.5c-66-8-112.5-55.5-112.5-117 0-25 9-52 24-70-6.5-16.5-5.5-51.5 2-66 20-2.5 47 8 63 22.5 19-6 39-9 63.5-9s44.5 3 62.5 8.5c15.5-14 43-24.5 63-22 7 13.5 8 48.5 1.5 65.5 16 19 24.5 44.5 24.5 70.5 0 61.5-46.5 108-113.5 116.5 17 11 28.5 35 28.5 62.5v52c0 15 12.5 23.5 27.5 17.5C441 459.5 512 369 512 257 512 115.5 397 0 255.5 0S0 115.5 0 257c0 111 70.5 203 165.5 237.5 13.5 5 26.5-4 26.5-17.5v-40c-7 3-16 5-24 5-33 0-52.5-18-66.5-51.5-5.5-13.5-11.5-21.5-23-23-6-.5-8-3-8-6 0-6 10-10.5 20-10.5 14.5 0 27 9 40 27.5 10 14.5 20.5 21 33 21s20.5-4.5 32-16c8.5-8.5 15-16 21-21"/></svg>
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog" role="status" aria-atomic="true">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      
+      
+        
+        
+      <script id="__config" type="application/json">{"annotate":null,"base":"../..","features":["content.code.copy","content.tooltips","navigation.footer","navigation.instant","navigation.sections","navigation.tabs","search.highlight"],"redirect":null,"search":"../../assets/javascripts/workers/search.7d14d953.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.67a597eb.min.js"></script>
+      
+    
+  </body>
+</html>

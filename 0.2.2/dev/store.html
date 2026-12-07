@@ -1,0 +1,6250 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Sioul adapts the demands of work, institutions and money to the person: mail, tasks and everyday admin planned around attention, energy, health and rest, on your own devices.">
+      
+      
+        <meta name="author" content="Aurélien Pierre">
+      
+      
+        <link rel="canonical" href="https://sioul.aurelienpierre.com/0.2.2/dev/store.html">
+      
+      
+        <link rel="prev" href="./database.html">
+      
+      
+        <link rel="next" href="./texts.html">
+      
+      
+        
+          <link rel="alternate" href="/0.2.2/" hreflang="en">
+        
+          <link rel="alternate" href="/0.2.2/fr/" hreflang="fr">
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.svg">
+      <meta name="generator" content="zensical-0.0.67">
+    
+    
+      
+        <title>The sealed store - Sioul</title>
+      
+    
+    
+      
+        
+      
+      <link rel="stylesheet" href="../assets/stylesheets/modern/main.4ae390e2.min.css">
+      
+        
+          
+        
+        <link rel="stylesheet" href="../assets/stylesheets/modern/palette.96d1a7e4.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
+    
+      
+
+    
+    
+  
+  <meta name="robots" content="noindex">
+  
+  <link rel="icon" type="image/png" sizes="32x32" href="../assets/images/favicon-32.png">
+  <link rel="apple-touch-icon" href="../assets/images/apple-touch-icon.png">
+
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer" aria-label="Navigation"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#the-sealed-store" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+        <aside class="md-banner">
+          <div class="md-banner__inner md-grid md-typeset">
+            
+            <div class="sioul-version">This is the guide of Sioul 0.2.2, published on 7 December 2026, as it was that day.
+      <a href="/">The guide of the version in development</a> ·
+      <a href="https://github.com/aurelienpierre/sioul/releases/tag/v0.2.2" rel="noopener">Download 0.2.2</a>
+  <label class="sioul-version__choice" hidden>Guide for
+    <select data-sioul-versions data-lang="en"></select>
+  </label>
+  </div>
+  <script>
+  (function () {
+    var select = document.querySelector("[data-sioul-versions]");
+    if (!select || !window.fetch) return;
+    var french = select.getAttribute("data-lang") === "fr";
+    fetch("/versions.json").then(function (answer) {
+      return answer.ok ? answer.json() : Promise.reject();
+    }).then(function (versions) {
+      // The version this page belongs to: the folder its address starts with, else main (the root).
+      function split() {
+        var rest = location.pathname.replace(/^\//, ""), here = "";
+        versions.forEach(function (v) { if (v.path && rest.indexOf(v.path) === 0) here = v.path; });
+        return { here: here, page: rest.slice(here.length) };
+      }
+      var now = split();
+      versions.forEach(function (v) {
+        var option = document.createElement("option"), title = v.version;
+        if (!v.path) {
+          title = french ? "en développement (main)" : "in development (main)";
+        } else if (v.date) {
+          var day = new Date(v.date + "T12:00:00");
+          title += " (" + day.toLocaleDateString(french ? "fr-FR" : "en-GB", { day: "numeric", month: "long", year: "numeric" }) + ")";
+        }
+        option.value = v.path;
+        option.textContent = title;
+        option.selected = v.path === now.here;
+        select.appendChild(option);
+      });
+      select.parentNode.hidden = false;
+      select.addEventListener("change", function () {
+        var page = split().page;
+        var home = "/" + select.value + (page.indexOf("fr/") === 0 ? "fr/" : "");
+        var target = "/" + select.value + page;
+        fetch(target, { method: "HEAD" }).then(function (answer) {
+          location.href = answer.ok ? target : home;
+        }, function () { location.href = home; });
+      });
+    }).catch(function () {});
+  })();
+  </script>
+
+          </div>
+          
+        </aside>
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="./.." title="Sioul" class="md-header__button md-logo" aria-label="Sioul" data-md-component="logo">
+      
+  <img src="../assets/images/logo.svg" alt="Sioul">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer" aria-label="Navigation">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-menu" viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Sioul
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              The sealed store
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to light colours"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to light colours" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun-moon" viewBox="0 0 24 24"><path d="M12 2v2M14.837 16.385a6 6 0 1 1-7.223-7.222c.624-.147.97.66.715 1.248a4 4 0 0 0 5.26 5.259c.589-.255 1.396.09 1.248.715M16 12a4 4 0 0 0-4-4M19 5l-1.256 1.256M20 12h2"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to dark colours"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to dark colours" for="__palette_2" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Colours as the system has them"  type="radio" name="__palette" id="__palette_2">
+    
+      <label class="md-header__button md-icon" title="Colours as the system has them" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-moon" viewBox="0 0 24 24"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+      <div class="md-header__option">
+  <div class="md-select">
+    
+    <button class="md-header__button md-icon" aria-label="Select language">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-languages" viewBox="0 0 24 24"><path d="m5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6"/></svg>
+    </button>
+    <div class="md-select__inner">
+      <ul class="md-select__list">
+        
+          <li class="md-select__item">
+            <a href="/0.2.2/" hreflang="en" class="md-select__link">
+              English
+            </a>
+          </li>
+        
+          <li class="md-select__item">
+            <a href="/0.2.2/fr/" hreflang="fr" class="md-select__link">
+              Français
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</div>
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search" aria-label="Search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog" aria-label="Search">
+  <button type="button" class="md-search__button">
+    Search
+  </button>
+</div>
+      
+    
+    <div class="md-header__source">
+      
+        <a href="https://github.com/aurelienpierre/sioul" title="Go to repository" class="md-source" rel="noopener">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    aurelienpierre/sioul
+  </div>
+</a>
+      
+    </div>
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="./.." title="Sioul" class="md-nav__button md-logo" aria-label="Sioul" data-md-component="logo">
+      
+  <img src="../assets/images/logo.svg" alt="Sioul">
+
+    </a>
+    Sioul
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/aurelienpierre/sioul" title="Go to repository" class="md-source" rel="noopener">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    aurelienpierre/sioul
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1" >
+        
+          
+          <label class="md-nav__link" for="__nav_1" id="__nav_1_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  User guide
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_1_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  User guide
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Home
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_2" id="__nav_1_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  About Sioul
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  About Sioul
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/why.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Why Sioul works this way
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/how-it-is-built.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  How Sioul is built
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/research.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Built on research, and on refusals
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/glossary.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sioul's words
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_3" id="__nav_1_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Getting started
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Getting started
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/getting-started.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Getting started
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/install.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Install
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/first-steps.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The window and signing in
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/going-further.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Going further
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/second-device.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A second device
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_4" id="__nav_1_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sioul for…
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_4_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_4">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Sioul for…
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/for-parents.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Parents
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/clients.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Consultants and freelancers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/for-developers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Developers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/for-coworking.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Co-working
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/for-beauticians.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Beauticians
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/for-makers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Craftsmen and artists
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/for-health-professionals.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Health professionals
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_5" id="__nav_1_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The window
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_5_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_5">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  The window
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/porch.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The Porch
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/mail.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Mail
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/tasks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tasks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/agenda.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Agenda
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/contacts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Contacts and the map
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/notes.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Notes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/projects.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Projects
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/supplies.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Supplies
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/time.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Time and invoices
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/budgets.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Budgets and bank accounts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/papers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Papers and letters
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/health.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Health
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/sites.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sites
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/bookmarks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Bookmarks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/rules.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Rules: what Sioul does when something happens
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/accounts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Accounts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/settings.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Settings
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_6" id="__nav_1_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Across Sioul
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_6_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_6">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Across Sioul
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/hours.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Hours: work, your admin, leisure, meals, sleep
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/notifications.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What reaches you, and when
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/pauses.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Pauses: Free time and Pause
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/calls.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Calls: who may ring, and when
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/texts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Texts: read and sent from your computer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/ties.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Ties: the chain from any thing
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/sharing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sharing between your devices
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/ai-agent.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Using an AI agent
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_7" id="__nav_1_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reference
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_7">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Reference
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/status.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What is built, and how far it was tried
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/testing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  How Sioul is tested
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/compatibility.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Works with
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/without-sioul.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Your admin stays usable without Sioul
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/every-app.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Every app that reads what you keep
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/privacy-security.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Privacy and security
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/security-plan.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A security plan you can live with
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/health-data.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Health data and a certified host
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/technical.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  For technical readers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://sioul.aurelienpierre.com/dev/index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  For developers: the design notes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../privacy.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Privacy policy
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../terms.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Terms of use
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../support.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Support Sioul
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  For developers
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  For developers
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Overview
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_2" id="__nav_2_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Start here
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Start here
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./start-here.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A map of the code
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./rust.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Rust
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./qt-quick.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Qt Quick and QML
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./cxx-qt.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The bridge: CXX-Qt
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./fluent.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Strings: Fluent
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./android-basics.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Android, the basics
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./end-to-end.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A feature, end to end
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_3" id="__nav_2_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Design
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Design
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./design.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Design
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What the research says
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./roadmap.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Roadmap
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_4" id="__nav_2_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Research
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_4_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_4">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Research
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The research notes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/tasks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Starting and keeping up with tasks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/done-for-the-day.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Done for today
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/life-admin.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Life admin, beyond tasks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/wearables.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  One's own watch
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/platform.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Google, security keys, GitHub
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/bundling.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Bitwarden, antivirus, sounds, weather
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/capacity-budget.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A day's capacity
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/wellbeing-gain.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Well-being gain as a budget
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/time-estimation.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  How long things take
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/meal-prompts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Meals, naps and sleep prompts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/emergency-pause.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The pause for overwhelming moments
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/global-pause.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Free time, the good moment
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/call-screening.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Screening phone calls
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/android-chats.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Chats on Android
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/sms.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Texts and notifications on the computer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/android-providers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Android's providers and DAVx⁵
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/spam-filter.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The spam filter's evidence
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/openpgp-card.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  OpenPGP on a security key
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/colour.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Colours on the screen
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/calls.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Devices of calls in sites
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/secure-mailboxes.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Secure mailboxes and their record
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/agendas.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Parents, children and two homes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/availability-sharing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sharing one's availability
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/budgets.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Budgets from one income to the next
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/money-ledger.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Money movements, fees and payouts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/persons.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The persons one does admin for
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/mail-topics.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sorting mail by topic
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/link-graph.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The chain of ties
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/android-holding.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Holding other apps' notifications
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/devices.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A device for each part of life
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/invoicing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Invoices: the law and the standard
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/calendar-contacts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  An event's contact and categories
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_5" id="__nav_2_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Building
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_5_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_5">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Building
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./building.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Building and running
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./android.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Android
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./architecture.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Architecture
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./i18n.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Languages
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./words.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The words Sioul looks for
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_6" id="__nav_2_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reference
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_6_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_6">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Reference
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./api.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  API reference
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./qml.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  QML files
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_7" id="__nav_2_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Mail
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_7">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Mail
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./porch.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The Porch
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./spam-filter.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Your own spam filter
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./topics.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Mail topics
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./client.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Mail, contacts, calendars
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./servers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What Sioul asks of a server
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./persons.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Persons
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./clients.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Clients and their files
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./notes-folder.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The notes folder
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./virtual-secretary.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Virtual Secretary
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_8" id="__nav_2_8_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tasks and time
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_8_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_8">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Tasks and time
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./tasks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tasks, notes, links, focus
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./capacity.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What a day holds
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./pauses.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The two pauses
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./attention.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What reaches you, and when
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./notifications.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Notifications
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./do-not-disturb.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Do not disturb
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./reviews.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The end of the day
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./areas.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Areas and hours
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./reminders.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reminders
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./rules.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Rules
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./projects.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Projects, time, invoices
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./sounds.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sounds
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_9" id="__nav_2_9_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Money and papers
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_9_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_9">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Money and papers
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./accounting.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Accounting
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./papers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Papers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./supplies.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Supplies
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_10" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_2_10" id="__nav_2_10_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Elsewhere
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_10_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_2_10">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Elsewhere
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./formats.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Formats and the way out
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./compatibility.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Compatibility
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./extensions.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Extensions
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./google.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Google
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./microsoft.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Microsoft
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./github.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  GitHub
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./sites.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sites
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./bookmarks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Bookmarks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./colour.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Colours on the screen
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./health.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Health
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./database.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Several devices
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The sealed store
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="store.html" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The sealed store
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#what-it-guarantees-and-what-it-does-not" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What it guarantees, and what it does not
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#who-reads-what" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Who reads what
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-door-sioul_coresealed" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The door (<code>sioul_core::sealed</code>)
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#paths-how-every-reader-and-writer-reaches-it-sealedfiles" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Paths: how every reader and writer reaches it (<code>sealed::files</code>)
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#your-folders-inside-sioul-s" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Your folders inside Sioul's
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-move" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The move
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#on-a-phone" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        On a phone
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#at-start" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        At start: the screen before the window
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#ways-back" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Ways back
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#devices-of-other-versions" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Devices of other versions
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-export" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The export
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#locks" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Locks
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#caches" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Caches
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#threads" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Threads
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-format" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The format
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#earlier-versions-and-their-collection" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Earlier versions and their collection
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-check" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The check
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-each-system-does" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What each system does
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#starting-waiting-and-tests" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Starting, waiting, and tests
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#words" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Words
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#commands" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Commands
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#bench" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Bench
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./texts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Texts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./ai.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  AI
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./mcp.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  AI agents (MCP)
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  
+                    
+                    
+                    
+                      
+                    
+                    
+                      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+                      <div class="md-sidebar-button__wrapper">
+                        <label class="md-sidebar-button" for="__toc"></label>
+                      </div>
+                    
+                  
+                  <div class="md-sidebar__inner">
+                    
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#what-it-guarantees-and-what-it-does-not" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What it guarantees, and what it does not
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#who-reads-what" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Who reads what
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-door-sioul_coresealed" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The door (<code>sioul_core::sealed</code>)
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#paths-how-every-reader-and-writer-reaches-it-sealedfiles" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Paths: how every reader and writer reaches it (<code>sealed::files</code>)
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#your-folders-inside-sioul-s" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Your folders inside Sioul's
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-move" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The move
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#on-a-phone" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        On a phone
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#at-start" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        At start: the screen before the window
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#ways-back" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Ways back
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#devices-of-other-versions" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Devices of other versions
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-export" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The export
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#locks" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Locks
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#caches" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Caches
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#threads" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Threads
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-format" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The format
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#earlier-versions-and-their-collection" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Earlier versions and their collection
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-check" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The check
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-each-system-does" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What each system does
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#starting-waiting-and-tests" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Starting, waiting, and tests
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#words" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Words
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#commands" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Commands
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#bench" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Bench
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+  
+  
+
+
+<h1 id="the-sealed-store">The sealed store<a class="headerlink" href="#the-sealed-store" title="Permanent link">&para;</a></h1>
+<p><strong>The rule it follows</strong>, as given (24 and 26 November 2026), quoted as it was written:</p>
+<ul>
+<li>24 November: Sioul's own files go into a sealed store.</li>
+<li>"Obsidian notes vault is not supposed to be within Sioul encrypted store, it lives outside. Only client files are encrypted, but once decrypted, they stay .md and databases."</li>
+<li>""seal everything" meant "every Sioul config file". It was explicitely stated that latters, papers and notes would stay out of it, hosted on the filesystem in clear for interoperability with the OS."</li>
+<li>"Placing notes, papers or letters folders inside Sioul folders could actually be a feature allowing implicit encryption at the sake of interoperability. It shouldn't be forbidden, but the GUI should make it clear that it's a tradeoff and explain what is gained, what is lost."</li>
+<li>And the ground of everything: "your admin stays usable without Sioul". Sioul keeps nothing in a closed format: what it keeps stays standard or plain text (<code>.md</code>, <code>.ics</code>, <code>.vcf</code>, Maildir, PDF, TOML, JSON), sealed on the disk and written out in clear by <code>sioul store export</code>.</li>
+</ul>
+<p>So: every file Sioul keeps under its four folders (configuration, data, state, cache) is sealed on the device; the notes folder, the papers' and the letters' folders stay <strong>outside, in clear</strong>, unless the person places one of them inside Sioul's folders, after the window says what that gains and what it loses (<a href="#your-folders-inside-sioul-s">below</a>).</p>
+<p>Code: <code>crates/sioul-core/src/sealed/</code> (the door; <code>files.rs</code>, the door through paths every reader and writer uses; <code>moving.rs</code>, the move), <code>crates/sioul-sync/src/storekey.rs</code> (its key in the keyring, the window's start, the opener of every other program), <code>crates/sioul-cli/src/store.rs</code> (<code>sioul store</code>, <code>sioul settings</code>), <code>tools/check-store-door.py</code> (no file call around the door).</p>
+<h2 id="what-it-guarantees-and-what-it-does-not">What it guarantees, and what it does not<a class="headerlink" href="#what-it-guarantees-and-what-it-does-not" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Sealed on the disk.</strong> Each file is compressed and sealed (XChaCha20-Poly1305) under a key kept in the system's keyring. The names on the disk are opaque: a mailbox's folders, an account's name, a calendar's or a client's name, even whether a given file exists, say nothing there. Sizes and times still show.</li>
+<li><strong>Whole or not at all.</strong> A write is made beside its place, flushed, renamed into place and its folder flushed, then one sealed line in its folder's journal makes the change: after a power cut, a reader finds the old content or the new, never half of one.</li>
+<li><strong>A failure is never an empty file.</strong> A file that does not open is said damaged (<code>Error::Damaged</code>), never absent and never empty; a lock that cannot be taken is an error, never passed over. A reader that gets an error keeps what it has.</li>
+<li><strong>Earlier versions, to mend and to undo.</strong> Every file that changes keeps its <em>n</em> earlier versions (2 until the person sets <em>n</em>): a damaged copy is mended from them, and any of them can be put back (<code>restore</code>), itself undone the same way. Whatever exists nowhere else (no server holds it, no other device has it yet) can be written twice at once (a twin), until its caller says it has travelled.</li>
+<li><strong>A wrong key is told at once</strong>, from a value sealed in <code>store.toml</code>, before anything is read or written: never taken for damage.</li>
+<li><strong>What it does not do.</strong> It does not hide anything from a program running as the person and reading the keyring (on Linux and Windows the keyring gives any program of the session what it holds, as for any application), nor from someone at an unlocked session. <strong>Nothing here is a lock of Sioul's own</strong>: the session's lock and the disk's encryption are the guards. It does not erase what a disk keeps of removed files (on flash, "removed" means unlinked); only the disk's own encryption covers that.</li>
+</ul>
+<h2 id="who-reads-what">Who reads what<a class="headerlink" href="#who-reads-what" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Who</th>
+<th>What they read</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A powered-off disk encrypted by the system (LUKS, FileVault, BitLocker; every Android)</td>
+<td>nothing</td>
+</tr>
+<tr>
+<td>A powered-off disk not encrypted</td>
+<td>the blobs, their sizes and times; the keyring's file opens at the strength of the session's password, and with it everything Sioul keeps</td>
+</tr>
+<tr>
+<td>Someone at the unlocked session, or a program running as the person</td>
+<td>everything, as with any application that keeps a key in the keyring</td>
+</tr>
+<tr>
+<td>A backup of the folders put back elsewhere</td>
+<td>blobs, unreadable without the key</td>
+</tr>
+<tr>
+<td>A phone's storage copied to another phone (Android's device-to-device transfer, a backup app)</td>
+<td>blobs and Java's sealed notes, unreadable: the KeyStore's keys never leave their phone, and the SharedPreferences file that holds the store's wrapped key is not transferred (<code>sioul_data_extraction_rules.xml</code>); the clear files of B49 (the doses' alarms' record, the call screening's table)</td>
+</tr>
+<tr>
+<td>A phone that is on and locked, after its first unlock since it started, to a program that acts as Sioul (a flaw of the app, root)</td>
+<td>everything: neither KeyStore key asks for an unlock (<code>sioul</code>, android-keyring's; <code>sioul-kept</code>, <code>Kept.java</code>), so that Sioul's processes work while the screen is locked. No other app: Android's sandbox</td>
+</tr>
+<tr>
+<td>The same, before the first unlock</td>
+<td>of the store, nothing (the store's wrapped key is in credential-encrypted storage); Java's sealed notes and the clear files in device-protected storage (the call screening's notes and table, the wake-up list), since keys without user authentication are usable then (keystore2 superencrypts only keys bound to the lock screen)</td>
+</tr>
+</tbody>
+</table>
+<h2 id="the-door-sioul_coresealed">The door (<code>sioul_core::sealed</code>)<a class="headerlink" href="#the-door-sioul_coresealed" title="Permanent link">&para;</a></h2>
+<p>A file is named by a <strong>logical path</strong>: its first part one of the four folders (<code>config</code>, <code>data</code>, <code>state</code>, <code>cache</code>), the rest the layout of today (<code>config/config.toml</code>, <code>data/mail/&lt;account&gt;/&lt;folder&gt;/&lt;unique&gt;</code>). Any byte but a NUL, a slash or a backslash is allowed in a name, up to 255 bytes a part and 4 096 a path: the names on the disk are opaque, so no system's rule applies.</p>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">store</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Store</span><span class="p">::</span><span class="n">open</span><span class="p">(</span><span class="o">&amp;</span><span class="n">Folders</span><span class="p">::</span><span class="n">of_profile</span><span class="p">(),</span><span class="w"> </span><span class="o">&amp;</span><span class="n">key</span><span class="p">,</span><span class="w"> </span><span class="n">Options</span><span class="p">::</span><span class="n">for_profile</span><span class="p">(</span><span class="s">"window"</span><span class="p">))</span><span class="o">?</span><span class="p">;</span>
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="n">store</span><span class="p">.</span><span class="n">read</span><span class="p">(</span><span class="o">&amp;</span><span class="n">path</span><span class="p">)</span><span class="o">?</span><span class="p">;</span><span class="w">                    </span><span class="c1">// Ok(None): absent; Ok(Some(opened)); Err(Damaged | NotOpen | …)</span>
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="n">store</span><span class="p">.</span><span class="n">write</span><span class="p">(</span><span class="o">&amp;</span><span class="n">path</span><span class="p">,</span><span class="w"> </span><span class="n">bytes</span><span class="p">,</span><span class="w"> </span><span class="n">How</span><span class="p">::</span><span class="n">default</span><span class="p">())</span><span class="o">?</span><span class="p">;</span>
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="n">store</span><span class="p">.</span><span class="n">update</span><span class="p">(</span><span class="o">&amp;</span><span class="n">path</span><span class="p">,</span><span class="w"> </span><span class="n">How</span><span class="p">::</span><span class="n">default</span><span class="p">(),</span><span class="w"> </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="o">|</span><span class="n">old</span><span class="o">|</span><span class="w"> </span><span class="nb">Ok</span><span class="p">(</span><span class="nb">Some</span><span class="p">(</span><span class="n">new_bytes</span><span class="p">(</span><span class="n">old</span><span class="p">))))</span><span class="o">?</span><span class="p">;</span><span class="w">   </span><span class="c1">// read, change, write under the folder's lock</span>
+</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="n">store</span><span class="p">.</span><span class="n">list</span><span class="p">(</span><span class="o">&amp;</span><span class="n">folder</span><span class="p">)</span><span class="o">?</span><span class="p">;</span><span class="w">                  </span><span class="c1">// one manifest read: names, sizes, generations, attributes</span>
+</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="n">store</span><span class="p">.</span><span class="n">set_attrs</span><span class="p">(</span><span class="o">&amp;</span><span class="n">message</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="p">[(</span><span class="s">"flags"</span><span class="p">,</span><span class="w"> </span><span class="nb">Some</span><span class="p">(</span><span class="s">"RS"</span><span class="p">))])</span><span class="o">?</span><span class="p">;</span><span class="w">                       </span><span class="c1">// one journal line, the blob untouched</span>
+</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="n">store</span><span class="p">.</span><span class="n">append_line</span><span class="p">(</span><span class="o">&amp;</span><span class="n">log</span><span class="p">,</span><span class="w"> </span><span class="n">line</span><span class="p">)</span><span class="o">?</span><span class="p">;</span><span class="w">        </span><span class="c1">// a file that only grows, sealed line by line</span>
+</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="n">store</span><span class="p">.</span><span class="n">versions</span><span class="p">(</span><span class="o">&amp;</span><span class="n">path</span><span class="p">)</span><span class="o">?</span><span class="p">;</span><span class="w"> </span><span class="n">store</span><span class="p">.</span><span class="n">restore</span><span class="p">(</span><span class="o">&amp;</span><span class="n">path</span><span class="p">,</span><span class="w"> </span><span class="n">generation</span><span class="p">)</span><span class="o">?</span><span class="p">;</span><span class="w"> </span><span class="n">store</span><span class="p">.</span><span class="n">purge</span><span class="p">(</span><span class="o">&amp;</span><span class="n">path</span><span class="p">)</span><span class="o">?</span><span class="p">;</span>
+</span></code></pre></div>
+<p>The contract other changes code against, with every call and error: the module's own documentation (<code>cargo doc -p sioul-core</code>), its tests (<code>sealed/tests.rs</code>), and the errors: <code>Absent</code> (never written, or removed), <code>Damaged</code> (named, and no copy opens), <code>NotOpen</code> (no store in this process yet: its key is not had), <code>WrongKey</code>, <code>Changed</code> (written meanwhile: read again), <code>Locked</code>, <code>NoRoom</code> (the old content intact), <code>Synced</code> (the store refuses a folder a sync app carries), <code>Refused</code>.</p>
+<h2 id="paths-how-every-reader-and-writer-reaches-it-sealedfiles">Paths: how every reader and writer reaches it (<code>sealed::files</code>)<a class="headerlink" href="#paths-how-every-reader-and-writer-reaches-it-sealedfiles" title="Permanent link">&para;</a></h2>
+<p>Sioul's code reads and writes files by their paths, through <code>sioul_core::sealed::files</code> (each crate names it <code>crate::files</code>): the standard library's calls with the same shape (<code>read</code>, <code>read_to_string</code>, <code>write</code>, <code>rename</code>, <code>copy</code>, <code>remove_file</code>, <code>create_dir_all</code>, <code>read_dir</code>, <code>metadata</code>, <code>exists</code>, <code>File</code>, <code>OpenOptions</code>, <code>DirBuilder</code>), and <code>Probe</code> (<code>present</code>, <code>present_file</code>, <code>present_dir</code>) for what <code>Path::exists</code>, <code>is_file</code> and <code>is_dir</code> would answer of the system's files alone. <code>std::fs</code> is used nowhere else but in the door itself and in <code>filelock.rs</code> (which keeps the system's mechanics for a file of the system: written beside and renamed, overwritten before it goes, read through its descriptor, and takes the door's way at each entry for a sealed file).</p>
+<ul>
+<li><strong>A path under one of the profile's four folders</strong> is a file of the profile's store, under its logical path (<code>&lt;config&gt;/config.toml</code> is <code>config/config.toml</code>, <code>&lt;data&gt;/mail/&lt;account&gt;/INBOX/cur/&lt;name&gt;</code> keeps its name): the layout of today, so that the export is that layout in clear. <strong>Any other path</strong> (the notes folder, papers and letters outside, a file the person picks, the sharing folder, a temporary folder) is the system's file, as before.</li>
+<li><strong>What stays in clear inside Sioul's folders, by rule</strong> (<code>files::stays_plain</code>): the store's own files (<code>sealed/</code>, <code>store.toml</code>); lock, process and socket files (<code>*.lock</code>, <code>*.pid</code>, <code>*.sock</code>: empty, or a number; a sealed file's lock at an opaque place, below); and what another program reads or writes by its path: the sounds Qt plays (<code>cache/sounds</code>) and the voice messages of calls (<code>cache/calls</code>), icons and pictures Qt shows (<code>cache/favicons</code>, <code>cache/photos</code>), a text's media while shown (<code>cache/texts</code>), copies of attachments opened in another application (<code>cache/attachments</code>, <code>cache/texts-attached</code>), a voice memo while Qt records it, before it is sealed into the notes (<code>data/memos-recording</code>, outside the cache, which is emptied), on a phone what another app shares to Sioul, which Java writes by its path (<code>data/handed</code>, <a href="android.html#javas-files">android.md</a>), files a site downloads, which Chromium writes (<code>cache/downloads</code>), a page the web view saves while Sioul reads it into a bookmark's capture, which Chromium writes too (<code>cache/captures</code>), files chosen in a dialog while they are copied (<code>cache/chosen</code>), the pages Poppler and Tesseract read a scan from (<code>cache/ocr</code>), Qt's own caches (<code>cache/qmlcache</code>, <code>cache/qtpipelinecache*</code>), the spam filter's and the topics' training input, which fastText reads by its path (<code>cache/spam</code>), the virus scanner's database (<code>data/clamav</code>) and Chromium's profile where a system puts it inside the data folder (<code>data/QtWebEngine</code>), and the plain copy the move holds aside for a moment while it checks it (<code>&lt;folder&gt;/sealed-moving/</code>). A copy in clear of a sealed paper, letter or note opened in another program goes to the session's runtime folder (<code>$XDG_RUNTIME_DIR/sioul-opened-&lt;profile&gt;/</code>, in memory, gone at the session's end; without one, <code>cache/attachments/opened/</code>), emptied at each start. The other caches above are Sioul's, made again, and the disk's encryption covers them.</li>
+<li><strong>Which store</strong>: those mounted in the process (<code>files::mount</code>, a guard: the window's, a test's), else the profile's own once <code>store.toml</code> exists, opened at the first call that needs it by the opener the program set as it started (<code>files::set_opener</code>; <code>storekey::open_on_demand</code> reads the key from the keyring without ever asking it to open). <strong>While it cannot be opened</strong> (the keyring locked) every call under the profile's folders fails, <code>NotOpen</code>: a program never reads or writes a plain file beside a sealed profile.</li>
+<li><strong>A write to the system's file under the profile's folders</strong> (before the profile is sealed, or a file the move has not taken yet) holds the profile's lock shared (<code>plain_write</code>, and <code>files::while_plain</code> for <code>filelock</code>'s own writes), so that the move never runs under a writer; under the lock the path is routed again, and a file the move took meanwhile is written through the store (<code>Rerouted</code>), never in clear where the move just removed it. A read that finds a plain file gone that the store now holds is routed again too: a file being moved never reads as gone.</li>
+<li><strong>Folders inside the store are implicit</strong>: one exists while a file lives below it, or since this process made it (<code>create_dir_all</code>), until it is removed; the store keeps no empty folder. <code>read_dir</code> gives a folder's files from its list, the folders below it, and what stays in clear there by name. Each entry's path is the folder's path as the caller wrote it, joined with the entry's name, as the standard library makes it: the door routes by a normal spelling of the path (absolute, without <code>.</code> parts or doubled separators, and on Windows with <code>\</code> for each <code>/</code>), and handing that spelling back made a listed path's text differ from the one its readers join themselves, so a message's key or a link's address no longer matched on Windows.</li>
+<li><strong>A file held open</strong> (<code>File</code>) is read whole when it is opened and held in memory; one opened to write is sealed at <code>flush</code>, <code>sync_all</code>, <code>sync_data</code> and when it is let go. Appending rewrites the file whole: fine for Sioul's logs, which are small; one that grows large is a file that only grows (<code>append_line</code>) to move to later.</li>
+<li><strong>Earlier versions</strong>: a cache's files and a mail message (<code>data/mail/…</code>) are written <code>unversioned</code> (made again, or kept by their server); everything else keeps its <em>n</em> earlier versions.</li>
+<li>
+<p><strong>Locks of a sealed file</strong> (<code>filelock::with_lock</code>) are under its store's <code>sealed/.locks/</code>, their names opaque (<code>files::lock_place</code>): a lock beside the file would name it in clear.</p>
+</li>
+<li>
+<p><strong>What the disk holds.</strong> A link, and whatever lies behind one, stays the system's, read and written as before: a configuration linked from a dotfiles folder, a calendar folder on another disk. So does a plain file in a folder the move has not taken yet, and one the move could not take (noted as left) or put back after a write reached it while it was moved: a path that exists is never read as gone (a calendar sync would take a file it does not find for one deleted here). <strong>In a folder moved before, a plain file is not the profile's</strong>: written there since by a process that does not know the store (an older Sioul still running, an agents' server started before the update, another program, a backup put back by hand), it is never read as current; reads and writes of its path go to the store, and the next start sets it aside (below). A folder alone is the store's.</p>
+</li>
+<li><strong>Lock files never name what they lock.</strong> A <code>*.lock</code> whose file is sealed (<code>filelock</code>'s <code>.&lt;name&gt;.lock</code> beside it, an account's <code>state/dav/&lt;id&gt;.lock</code>, any lock named after a folder or an account) lives at an opaque place under its store's <code>sealed/.locks/</code> (<code>files::lock_target</code>), whatever path the code gives; the empty lock files of the layout before are taken away by the move once nobody holds them. Only the profile's own (<code>.profile.lock</code>, <code>.store-create.lock</code>) and those beside what stays in clear keep their names.</li>
+<li><strong>Held files keep the system's meaning</strong>: an append adds to the file as it is now, under its folder's lock (no other writer's line lost); <code>create_new</code> claims the file at once; <code>lock</code> and <code>try_lock</code> lock the file's opaque lock; a small write seals at once and returns its error. Each later seal of the same handle replaces the content it sealed first without making an earlier version of it (<code>Store::amend</code>), under a generation of its own, the replaced blob going once the new line is written: a power cut at any step leaves the old content or the new, whole.</li>
+<li><strong>Room</strong>: earlier versions go first when the disk is short; a current write is refused only by a disk really full, the old content intact.</li>
+<li><strong>Sioul's own lists still in the notes folder</strong> (a device that has not moved them to <code>data/records/</code>) stay in clear there, as the notes do, until they move; the card "What Sioul keeps here" says so.</li>
+</ul>
+<h2 id="your-folders-inside-sioul-s">Your folders inside Sioul's<a class="headerlink" href="#your-folders-inside-sioul-s" title="Permanent link">&para;</a></h2>
+<p>The notes folder, the papers' and the letters' folders, and where scans arrive, are the person's, outside Sioul's folders by default, in clear, for Obsidian, Nextcloud Notes, the file manager and the system's search and previews. <strong>Placing one inside Sioul's folders is allowed</strong>, as a trade the person makes: where such a folder is chosen (a folder's row in Settings, the papers' and letters' folders in the window of the move of the lists), one paragraph says it (<code>folder_sealed</code>, words <code>storage-sealed-tradeoff</code>): what is gained (the folder is sealed on the disk, unreadable without the session on a lost or stolen device, carried sealed) and what is lost (Obsidian, Nextcloud Notes, the file manager, the system's search and previews no longer read it; getting the files out takes Sioul or <code>sioul store export</code>).</p>
+<p>Placed there, a paper, a letter or a note's file opens in another program through a copy in clear (in the session's memory-backed runtime folder where there is one, emptied at each start), and a voice memo is recorded in clear beside (<code>data/memos-recording/</code>), then sealed into its place when it ends, or at the next start when Sioul stopped meanwhile. Placed there, the folder's files are sealed by the same routing as everything else: the notes', papers' and letters' readers and writers need nothing of their own, they already go through <code>files</code>. <strong>The move never seals such a folder where it finds it</strong>: one that lies inside Sioul's folders when they are first sealed (placed there before this version) is kept in clear there (<code>Store::keep_in_clear</code>, a list sealed in the store; <code>files::would_seal</code> then says no paragraph for it), until the person chooses otherwise where the folder is set, with the paragraph above; one placed there later, knowing the trade, is sealed, and plain files found in it at a start are sealed in place. Where these folders are is read from the configuration by the process that moves (the screen before the window is one of its own), as the configuration is on the disk then; a configuration that does not read stops the move rather than seal a folder where it lies.</p>
+<h2 id="the-move">The move<a class="headerlink" href="#the-move" title="Permanent link">&para;</a></h2>
+<p>At the window's start, before any other file is read (<code>storekey::begin</code>, then the screen before the window, below): the profile's store is opened (the keyring may ask to be opened; the screen waits for it, and the window never starts on an empty profile beside the store); or, when the profile has none, it is made (its key kept in the keyring first; with no keyring to keep it in, or one that refuses it, the profile stays in clear this time, the window says so once on the device with the keyring's reason (<code>store-not-sealed</code>), and the next start tries again. The key is 32 random bytes, not text: in the Secret Service it is declared <code>application/octet-stream</code> (<code>secret::save_named_bytes</code>), since KDE's Secret Service refuses bytes that are not UTF-8 declared <code>text/plain</code>, the type the <code>keyring</code> crate gives every secret) and <strong>every plain file is moved in</strong> (<code>Store::move_plain_files_beside</code>): under the profile's lock held exclusive (every other writer of Sioul waits), one folder of the four after the other. Each file is read and sealed (streamed past 32 MB) while it stays where it is, so that a reader goes on reading it; then it is renamed aside (<code>&lt;folder&gt;/sealed-moving/&lt;its path&gt;</code>), found unchanged (its number, size and time) and the same as its sealed copy, and only then removed. Sioul's own writers wait meanwhile (the profile's lock). Another program's write that reached the file before it was found unchanged puts it back where it was (what it held then sealed as the file's newest version), to be taken at the next start; one made by its path once it was renamed aside makes a new file there, read as the profile's and taken at the next start. Only a write through a descriptor that program opened before the rename and that lands in the instant between the check and the removal is not seen. Folders left empty go. A move stopped half way goes on at the next start, the plain files being the truth until they are gone, and the same content is never sealed twice; a copy a cut left aside is found first: one a version of its file holds goes, one never sealed goes back to its place, any other is sealed apart under <code>data/set-aside/&lt;day&gt;/</code> and said once (<code>store-set-aside</code>). Each folder done is marked moved for good in the store.</p>
+<p><strong>A file the move cannot take</strong> (unreadable, a name the store cannot hold, the disk full, a file written to while it was moved) stays where it is, in clear, read as before: said once by the window (<code>store-left-plain</code>), noted in the store (<code>left</code>, with its size, time and number), tried again at the next start away from the window (<code>Store::retry_left</code>), and never counted again for the screen before the window until it changes. The window always opens.</p>
+<p><strong>A plain file found later in a folder already moved is set aside</strong>, never sealed over the current file: written by an older Sioul still running, an agents' server of the version before, another program, or a backup put back by hand, it was never read as current meanwhile (above), so nothing this version wrote is rolled back, and nothing an old process wrote becomes the truth without the person's word. It is sealed under <code>data/set-aside/&lt;day&gt;/&lt;its path&gt;</code>, and the window says once how many and where (<code>store-set-aside</code>); <code>sioul store bring-in data/set-aside/&lt;day&gt;/&lt;its path&gt;</code> takes one in on purpose, what it replaces kept as an earlier version. Two kinds stay the profile's and are sealed in place: a file the move noted as left, tried again; and a new file in a folder of the person's placed inside Sioul's knowingly (one whose path the store does not hold yet; one that would replace a sealed file is set aside like the others).</p>
+<p>Only the window moves; the command line, the watcher and the agents' server open a sealed profile at their first file call, and work in clear on a profile not sealed yet.</p>
+<p><strong>Writes heard.</strong> <code>sealed::set_on_written(hook)</code> has a process hear each write of a profile's file by its logical path (<code>state/quiet.toml</code>): sealed, from <code>Store::record</code>, the one place a folder's change is made (the store's own files never); in clear, from <code>files::plain_write</code>, through which every plain writer under the profile's folders goes. The hook is quick and never reaches a store (the written folder's lock is held). A phone tells its notifications' listener so (<a href="android.html#javas-files">android.md</a>).</p>
+<h2 id="on-a-phone">On a phone<a class="headerlink" href="#on-a-phone" title="Permanent link">&para;</a></h2>
+<p>A phone's sealing is the person's choice (4 December 2026): <code>storekey::begin</code> never makes a store there by itself (nor on a computer run with <code>SIOUL_SEAL_WHEN_ASKED</code>, the demo's and the tests' way to try it). Settings ▸ Devices, on this phone's card, in its Details, "What Sioul keeps here" offers it (<code>StoreCard.qml</code>, <code>phonestore.rs</code>; Settings ▸ Sharing keeps one link to it, <code>settings:devices.store</code>). When it is not offered and no other line of the card says why, a line does (<code>phonestore::why_not_offered</code>: a store already here that did not open in this window, a start again under way): never an empty card, with a paragraph that says what it does and what stays outside: <strong>Seal what Sioul keeps on this phone</strong>. It runs on a thread of the window's process, never on the window's thread and never in the background step (<code>storekey::seal_here</code>: the store made, its key kept in Android's KeyStore through the keyring, read back, then every plain file moved in as on a computer), its progress on the card. The move runs <strong>in turns</strong> there (<code>Store::move_plain_files_in_turns</code>, <code>storekey::move_in_turns</code>): the profile's lock held 150 ms at a time, then let go, each turn looking at the plain files again and a folder marked moved only by a turn that found nothing left in it; the window's own writes wait one turn at most (held for the whole move, the window's thread waited on a write and Android said the app was not responding: the trial phone, 4 December 2026). Sioul's other processes (the background step, the listener, an alarm's) open the store at their next file call with the same key (<code>open_on_demand</code>, set in <code>sioul_android_init</code>), and their writes meanwhile wait for the move under the profile's lock, as a computer's watcher's do.</p>
+<ul>
+<li><strong>Killed half way</strong> (the battery out, Sioul ended by Android): the move goes on at the next start of the window where it stopped, on a thread, the window open meanwhile (<code>phonestore::resume</code>): the plain files are the truth until each is sealed, as on a computer.</li>
+<li><strong>Back in clear</strong> (<strong>Put it back in clear</strong>, the same card, <code>Store::unseal_in_place</code>): Sioul's other processes are ended first (each keeps the store it opened for its life), then every file is written in clear beside (<code>&lt;folder&gt;/sealed-unsealing/</code>) without the profile's lock, its generation noted; then, under the lock held exclusive, a moment, each file written since its copy or new is copied again and the copy of one gone removed, a mark says the copy is whole (<code>config/sealed-unsealing.ready</code>), and only then the store goes (<code>store.toml</code> and the <code>sealed/</code> folders set aside, the staged files renamed into their places, what was set aside removed). <strong>Killed before the mark, it rolls back</strong> (the store untouched, the copy removed at the next start); <strong>after it, it finishes</strong> at the next start of any of Sioul's programs, before a file is read (<code>sealed::finish_unsealing</code>, called by <code>storekey::begin</code> and <code>sioul_android_init</code>). The process that puts it back in clear holds a lock of its own for its whole run (<code>config/.unsealing.lock</code>): a process Android starts meanwhile (the notifications' listener rebound, an alarm, a text) finds it held and leaves the copy alone; without it, that start rolled the copy back under the window's feet and the files copied before were lost once the store went (the review of 4 December 2026, B1). Once the store went, the profile's lock still held, the window's process lets it go (<code>files::forget_profile</code>: what it writes in its last seconds lands in clear) and Sioul's other processes are ended, so that none writes into the store that went (its blobs would also make a later sealing refuse). A file that does not open stops it all and changes nothing. Then Sioul closes, and the person opens it again. Tested at seven kill points, with a process starting during the copy, and with a write after the end (<code>sealed::unsealing::tests</code>).</li>
+<li><strong>Java's readers</strong> go through Rust's door, keep their own sealed copies, or stay in clear outside the store (the doses' alarms at the files folder's root, the wake-up list and the call screening's table in device-protected storage: decision B49): <a href="android.html#javas-files">android.md</a>. Only the wake-up list works before the first unlock after a restart.</li>
+<li><strong>Clients' files</strong> reach the phone once it is sealed, as any sealed device (<code>share::client_files_here</code>); a phone in clear never takes them.</li>
+<li><strong>Its card</strong> in Settings ▸ Devices says "Sealed" once it is (<code>devices::Entry::sealed</code>, from <code>files::profile_store()</code>).</li>
+<li><strong>A phone whose key is gone</strong> (the app's data moved to another phone by Android's device-to-device transfer or a backup app, which carry the sealed folders but never the KeyStore's key; or a KeyStore that lost it): nothing of the store is read or written in clear beside it. The card "What Sioul keeps here" says so (<code>phonestore::key_lost</code>: a store here, and the keyring answers that it holds no key for it, never while it merely waits) instead of offering the sealing, and offers <strong>Start again from your servers and your other devices</strong>: what is sealed is set aside whole under the profile's lock, never removed (<code>storekey::set_aside_sealed</code>, as on a computer), and Sioul closes, to open again in clear and empty; mail, agendas and contacts come back from their servers, the rest from the sharing once the phone joins it again.</li>
+<li><strong>Not built</strong>: the screen before the window on a phone (<code>--store-gate</code> is a process of its own, which Android does not start): the ways back can be kept on a phone's card but are not offered at its start; a store set aside on a phone stays there, whole and unread, until a phone can take a way back.</li>
+</ul>
+<p>The sharing between a phone and a computer is unchanged (below).</p>
+<h2 id="at-start">At start: the screen before the window<a class="headerlink" href="#at-start" title="Permanent link">&para;</a></h2>
+<p>The window's start opens what Sioul keeps before any other file is read (<code>storekey::begin</code>, quick: it never waits). When the keyring gives the key at once and nothing is left to move, the window opens as before. Otherwise a screen comes first (<code>sioul-app/src/storegate.rs</code>, <code>StoreGateWindow.qml</code>), and the window opens only once the store is open:</p>
+<ul>
+<li><strong>The keyring not open yet</strong>: "Sioul waits for your keyring to open." The keyring is asked once (it may ask for the session's password), then looked at again each second, quietly; Sioul goes on by itself. <strong>Use a way back…</strong> shows the ways back meanwhile.</li>
+<li><strong>The keyring holds no key for it any more</strong>: said, and the ways back shown at once: the passphrase (with the day it was kept, and whether it was the sharing's then), the recovery code, the security key with its PIN. A key a way back gives is kept in the keyring again when the keyring takes it, so that the next start needs nothing; when it does not (locked for good, no keyring at all, an item refused), Sioul opens all the same. Without any way back: <strong>Start again from your servers and your other devices</strong>, offered only here (never while the keyring is merely locked, and asked again of the keyring when pressed), and only once a second step said what it sets aside and the person confirmed. A new key is kept in the keyring and read back first, so that nothing is set aside when the keyring cannot keep one; then what is sealed is set aside whole (<code>sealed-unopened-&lt;when&gt;</code> beside each <code>sealed/</code> folder, <code>store.toml</code> with it: never removed) and a new store is made. <code>sioul store reopen</code> lists what was set aside and its ways back, and <code>sioul store reopen &lt;when&gt;</code> opens it again with one of them (its passphrase, <code>--code</code>, <code>--card</code>), putting it back as what Sioul keeps here (the store made meanwhile set aside in its turn, never removed; Sioul's window closed meanwhile); from there <code>sioul store export</code> writes it out. Mail, agendas and contacts come back from their servers, and what the sharing carries from the other devices once this one joins it again with its passphrase.</li>
+<li><strong>Plain files to move</strong> (the first sealing, a move stopped half way, files written in clear since): the move's progress, file by file; stopped, it goes on at the next start where it stopped. At the first sealing, the ways back are then offered once (below), and the window opens on <strong>Open Sioul</strong>, whatever stays in clear (said once in the window).</li>
+</ul>
+<p>The screen is a process of its own (<code>sioul-app --store-gate</code>), which the window starts and waits for. At its end it hands the window the key the store opened with and what is said once, on a pipe of the window's own whose end the screen gets as its descriptor 3 (<code>SIOUL_GATE_HAND_OVER</code>; taken only when it is one end of a pipe, then kept closed to any program the screen starts): never its standard output, so that a terminal or a log never shows the key, and nothing of it touches the disk. The window opens the store with that key, whatever the keyring does. The screen run by hand, or on a system without such a pipe (Windows, macOS), hands nothing, and the window asks the keyring itself. The window listens for later starts of Sioul before it opens anything (<code>outside::listen</code>): a start made while the screen shows (the icon clicked again, a mail link, a calendar file) hands over to it, what it handed waiting in memory until the store is open; never a second screen, a second store made, or a second window.</p>
+<h2 id="ways-back">Ways back<a class="headerlink" href="#ways-back" title="Permanent link">&para;</a></h2>
+<p>The root key lives in the keyring alone until the person keeps a way back. Each way is an option the person chooses (the rule of 24 November: no lock beyond the system's, each protection explained), offered once at the first sealing and always on the card "What Sioul keeps here" (Settings ▸ Devices, this device's card, in its Details; in Settings ▸ Sharing until 6 December 2026, which keeps one link to it), with what it protects against; none is made without being asked. Each is the root key sealed under another secret, kept in clear in <code>store.toml</code> (both copies, <code>[[ways]]</code>: an older Sioul passes over them), and each is checked against the store before it is kept and when it is used (<code>sealed::key_opens</code>):</p>
+<table>
+<thead>
+<tr>
+<th>Way</th>
+<th>Sealed how</th>
+<th>Protects against</th>
+<th>Cannot</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A passphrase (the sharing's, if the person likes; 12 characters at least)</td>
+<td>Argon2id (64 MiB, 3 passes) as the sharing's, then XChaCha20-Poly1305, bound to the way and the store's id</td>
+<td>a keyring lost or reset</td>
+<td>a passphrase forgotten; whoever knows it and holds the disk opens the store</td>
+</tr>
+<tr>
+<td>A recovery code: 32 random bytes shown once as 13 groups of four (Crockford's base32: no I, L, O, U; typed back in any case, with spaces or dashes)</td>
+<td>HKDF-SHA-256 of the code (256 bits: no stretching), then XChaCha20-Poly1305</td>
+<td>a keyring lost</td>
+<td>a code lost; a new code replaces the one before</td>
+</tr>
+<tr>
+<td>The person's security key (each one Sioul knows that decrypts)</td>
+<td>an OpenPGP message to the card's encryption key (no PIN to seal); beside it only what finds the card and opens the message: the card's serial, the fingerprints of its certificate and of its encryption key, and the certificate stripped of its names and addresses</td>
+<td>a keyring lost, while the card and its PIN remain</td>
+<td>a card lost, reset, or given a new encryption key (its way is then said stale on the card, to keep again)</td>
+</tr>
+</tbody>
+</table>
+<p>A passphrase way stays the passphrase it was kept with: changing the sharing's passphrase later does not change it, and the screen says the day it was kept. The cost Argon2id is asked is read from <code>store.toml</code>, never more than Sioul writes there (64 MiB, 3 passes): a damaged or forged file never makes a try take gigabytes or minutes.</p>
+<p><strong>With no way back kept</strong>, the card says plainly what a lost keyring entry would cost: what only this device holds; mail, agendas and contacts come back from their servers, and, when the device shares, what the sharing carries from the other devices.</p>
+<p>Not built: the root key sealed into the sharing folder itself (the design's first way back), a way back used at a phone's start (kept on its card, but a phone has no screen before the window yet: <a href="#on-a-phone">On a phone</a>), a passphrase asked at each start on a system with no keyring (<code>wrapped</code>: the command line's way only).</p>
+<h2 id="devices-of-other-versions">Devices of other versions<a class="headerlink" href="#devices-of-other-versions" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Through the sharing</strong>: nothing changes. The sharing folder lies outside Sioul's folders and keeps its own format (sealed records, <code>docs/database.md</code>); a device on an older version and one whose files are sealed read and write it alike, each writing what it receives into its own files, sealed or not.</li>
+<li><strong>On the same device</strong>: an older Sioul started on a sealed profile finds no configuration and starts as a new, empty profile; what it writes is never read by this version and is set aside at its next start (above). The watcher and the agents' server follow their program's file and run the new one within seconds of an install (<code>mcp/follow.rs</code>, <code>remind.rs</code>), so on Linux only those seconds, a long call, a training started by the old window, and other programs remain. A device whose files were sealed must not run an older Sioul; <code>sioul store unseal --to DIR</code> writes the whole profile in clear in its old layout, for that.</li>
+</ul>
+<h2 id="the-export">The export<a class="headerlink" href="#the-export" title="Permanent link">&para;</a></h2>
+<p><code>sioul store export --to DIR</code> writes every file Sioul keeps in clear under <code>DIR</code>, at its logical path, so in the layout Sioul has always used: <code>config/config.toml</code>, <code>data/mail/&lt;account&gt;/&lt;folder&gt;/cur/…</code> (Maildir), <code>data/calendars/…/*.ics</code> and <code>data/contacts/…/*.vcf</code> (vdir, which khal, khard and vdirsyncer read), <code>data/records/*.toml</code>, <code>state/…</code>. A file that only grows is written as its lines. Health and the person's own keys go too (it is their copy), each secret key still encrypted: the copy of its passphrase a sealed profile keeps beside it (<code>pgp/own/&lt;fingerprint&gt;.passphrase</code>, and in <code>pgp/removed/</code> with a key removed) never goes, so that a key and what opens it are never in clear side by side; a client's file only with <code>--clients</code>. <code>sioul store unseal</code>, <code>ls</code> and <code>cat</code> treat <code>pgp/removed/</code> as the person's own keys (<code>--any</code>). A file that does not open is said and skipped (<code>sioul store check</code> names it). <code>DIR</code> must be empty and outside Sioul's folders.</p>
+<p><strong>Clients' files</strong> (<a href="clients.html">clients.md</a>) are files of the store like the others, under <code>data/clients/&lt;id&gt;/</code>: their description and notes in Markdown, their record, rows and ties in TOML, their attachments as they came. With <code>--clients</code> the export writes them at their paths, and, for each client with records, <code>records.sqlite</code> beside them (a table per kind of record, a column per field, named as the template names them: SQLite, which every system and many programs open) and <code>records/&lt;kind&gt;.csv</code> (the same tables, for a spreadsheet). The rows stay one TOML file each in the store, which the sharing carries one by one; the database is made at the export, from them (<code>sioul-cli/src/clientsdb.rs</code>). Nothing of a client is ever written in clear by Sioul itself: on a profile without a store (a phone today) no client is kept at all.</p>
+<h2 id="locks">Locks<a class="headerlink" href="#locks" title="Permanent link">&para;</a></h2>
+<p>The door takes its own: each logical folder's lock (exclusive for a change, shared for a read that must hold it: below, "Caches"), and the profile's lock (<code>&lt;config&gt;/.profile.lock</code>), shared around every change, which the move and <code>check --repair</code> take exclusive so that nothing writes meanwhile. A writer of a plain file under the profile's folders takes the same profile lock (<code>ProfileLock::shared</code>) before it writes, and asks its route again under it. Inside an <code>update</code>'s change, the store refuses its own folder rather than write under itself.</p>
+<h2 id="caches">Caches<a class="headerlink" href="#caches" title="Permanent link">&para;</a></h2>
+<p>The window reads the same files at every page and every minute (settings, lists, a calendar's events), and asks a folder about its files one at a time. Each process of Sioul keeps, in memory only:</p>
+<ul>
+<li><strong>Each folder's list, shared, never copied for a reader.</strong> It was copied whole at each <code>stat</code>, <code>list</code> and <code>read</code> (a folder of 3 700 messages for every file a page asked about), with the folder's lock file taken each time. Now <code>stat</code>, <code>list</code> and <code>read</code> borrow the list kept here <strong>while the folder's manifest and journal are the very files it was read from</strong>: two <code>stat</code>s of the disk at each call, no lock, no copy. Every change of a folder, by any process (the window, the watcher, the command line, the agents' server, another thread), grows its journal or puts a new manifest or journal in its place, so the next call of every process sees it: <strong>there is no delay</strong>, not even a few hundred milliseconds. The identities kept are taken under the folder's lock, after the read or the change they describe. <strong>This rests on the file system's times</strong>: a local file system with fine times (ext4, btrfs, XFS, f2fs, APFS, NTFS), as the folders of a profile are. On FAT or exFAT (times of 10 ms to 2 s, numbers made up at each mount), on NFS or SMB (attributes cached for seconds) or another file system that caches attributes, a change by another process could go unseen until the folder's next change: a store there is not supported for several processes at once. The test is the one the folder's cache used under its lock before. A writer still takes the folder's lock exclusive and reads the list under it, as before.</li>
+<li><strong>Each root's list of folders</strong>, on the same rule: read again only once one of its two copies changed on the disk (a path's <code>metadata</code>, <code>exists</code> and a listing ask it of the folders below).</li>
+<li><strong>Files' contents</strong>, decrypted, bounded: 64 MB in all on a computer, 16 MB on a phone (each process keeps its own: up to four on a computer, the window, the watcher, the command line and the agents' server; one on a phone), the least recently read going first, no file over 1 MB (a message with its attachments, a database, a large log are read or streamed as before). A content is kept under the file's identity in its list (its path, its generation and the hash of its sealed bytes): a write, a rename, a removal or a restore gives the file another generation, so a kept content is never given for a file that changed; it is simply no longer asked for. A read without the folder's lock opens only the current copy its list names, whose bytes are bound to its name and checked against that list; anything else (a copy a writer just took out, a copy that does not open) is read again under the lock, which alone marks a copy damaged, so a reader beside a writer never takes a replaced copy for a damaged one.</li>
+<li>
+<p><strong>Never written to a file by Sioul.</strong> The contents are held in buffers zeroed when they go, and let go with their store (<code>sealed::uninstall</code>, <code>files::unmount</code>, and when the store is dropped); a file removed or purged has its contents let go at once in the process that removed it (other processes' copies are never given again, and go as they are pushed out). They are not locked in memory (<code>mlock</code>): the same contents live unlocked in every view of the window, and the system's limit on locked memory is a few MB. <strong>Where the swap is on the disk</strong> (Ubuntu's swap file, Debian's swap partition, Windows' <code>pagefile.sys</code>), the system may write these pages there in clear, as it may any memory of a running program, the window's views included: the disk's encryption is what covers that. Where the swap is in memory (zram, as on Fedora and on Android) or absent, nothing reaches the disk. Core files are refused at start (<code>coredump</code>). The store does not lock while Sioul runs: there is no lock of Sioul's own (above).</p>
+</li>
+<li>
+<p><strong>A file's head alone</strong> (<code>Store::read_head</code>, <code>files::read_head</code>): a message's headers, the start of a note or of a file to recognise, read through <code>files::File::open(…)?.take(n)</code> decrypted the whole file first, a message of megabytes for 16 KB of it. Now only the pieces holding those first bytes are opened, each bound to the blob's name (so to its path, generation and copy), the rest never read, and what inflates past the head is dropped as it comes. A head read to the blob's end is held to its list's hash, as <code>read</code> is; a part of a blob is authentic for its name alone, not checked against the list's hash, and damage after it is seen at the next whole read or by <code>sioul store check</code>. Whatever does not open so is read whole, as <code>read</code> reads it, then cut.</p>
+</li>
+<li><strong>Folders asked whether they hold anything</strong> (<code>Store::holds_files</code>, and <code>read_dir</code>'s listing by <code>Store::stamps</code>): from the list kept, without making an entry per file (a mail account's folder was listed whole, its thousands of messages, for each listing of the folder above it).</li>
+</ul>
+<p>A page that asks each file of a folder about itself is given the folder's listing with each file's metadata instead (<code>vdir::Collection::items_with_metadata</code>: the agenda's and the time blocks' calendars).</p>
+<h2 id="threads">Threads<a class="headerlink" href="#threads" title="Permanent link">&para;</a></h2>
+<p>The window's thread draws; it never waits for what Sioul keeps. A content read there was opened and decrypted while the window stood still: at the start of a sealed profile of real size, thousands of files (every calendar, the texts' logs, every contact), and at each minute the sharing's memory and the extensions' state.</p>
+<ul>
+<li><strong>Counted, and found.</strong> The window marks its thread (<code>sealed::mark_window_thread</code>, at its start); each call of a store on it is counted by what it cost (<code>sealed::window_reads</code>): a content <strong>decrypted</strong>, a content <strong>given from memory</strong> (a copy of bytes decrypted before), a folder's list <strong>asked</strong> (two <code>stat</code>s). <code>SIOUL_STORE_WINDOW=1</code> says each place of Sioul's code that decrypted there, once, with its folder's logical name, and at the window's close how many times each did (never a content). The step lists <code>speed</code> and <code>window-reads</code> log the three counts for the start and for each act (a page made, shown again, a message opened, a task ticked).</li>
+<li><strong>The check</strong>: <code>SEALED=1 tools/demo/run.sh OUT en window-reads</code>, with a build that has <code>--features sioul-sync/test-store-key</code>: the demo profile sealed at the start under the tests' key, the main pages made and shown again, a message opened from the Porch and from the Mailbox, a task ticked and unticked; it fails when the window's thread decrypted anything during one of them (a read, a head, a part, a file's lines, a stream, an earlier version, or a change that opens the content it changes, an append included), when the profile was not sealed, or when the run ends without saying that it passed. It counts what the window's thread decrypts itself, not what it waits for while another thread decrypts.</li>
+<li><strong>What a page asks</strong> is made off the window's thread (<code>asked.rs</code> in the window): the page is given at once what was last made for the same question (nothing the first time) and shows it, and the new answer comes by a signal (<code>answered</code>) when it differs. One job at a time for a kind of answer, on a thread of its own that lives with the window (so that what a thread keeps between two asks stays); asked again while one runs, only the newest ask is made after it and the answer it was making is dropped: an older answer never overwrites a newer one. The Porch's notices, its calls and its phone's messages, and the agenda's questions of who takes a child's event, come so. The pages that already came so (the Porch's mail, the agenda's days, the tasks, the mailbox's pages) are unchanged.</li>
+<li><strong>What a page reads of the hours and of its calendars</strong> (<code>sealed::OffWindow</code>): what now is for reads today's events and the busy stretches each minute, through every calendar the first time; on the window's thread the value last read is given meanwhile (none the first seconds of a start: no meal moved past an event, no busy stretch, for that second) while a thread reads them again; any other thread reads them at once, as before.</li>
+<li><strong>The minute's work that reads what Sioul keeps</strong> (the extensions' state, the sharing's exchange, its memory and its lanes, the plain files' step) runs on a thread of its own, one minute's after the other; what it says to the window goes back as before.</li>
+<li><strong>Read ahead</strong>: what the window and its first pages read as they are made (the tasks' view, the contacts' filter, the weather, do-not-disturb's state, the devices and the switch, the mailbox's kept view, the topics, the agenda's view and its questions) is read off the window's thread while the window's code loads, so that the window's thread is given it from memory. A page made in the very first instant may still open one of these small files itself.</li>
+<li><strong>Many files at once</strong> (<code>sioul_core::pool</code>): the agenda's first read opens every calendar file on a pool of threads, the cores but one on a computer, two on a phone; the bound is the process's, not a call's (two calls share it; one that finds none free reads on its own thread, as before). Each read goes through the door with its checks unchanged.</li>
+<li><strong>A large file's pieces</strong> are opened one after the other, on the reading thread. Opening them several at a time on the pool was measured (11 MB: 1.7 to 2.7 times faster in a debug build, no faster in a release build, where inflating and hashing take the time and the seals a tenth of it) and left out: a gain in debug builds alone would have made the tests run another path than the one installed.</li>
+<li><strong>The texts' logs</strong> (<code>data/texts/log/</code>, a phone's history of texts, megabytes each) are sealed uncompressed (what others wrote, whose size they drive; their lines are sealed already) and read on from where they were read (<code>files::read_range</code>, <code>Store::read_range</code>): only the pieces holding the bytes after that place are opened, each bound to the file's name and to its index. A piece's length and whether it is the last are sealed only inside the piece, so the pieces passed over must be whole (the writer fills each but the last), which places each piece by its index, and the end, when the part reaches it, is opened and its size held to the bytes counted: a log cut short or shifted on the disk does not read so, and is read whole, from its twin when its first copy is damaged. The file is read whole only when it is not the same file grown. A log written before stays compressed, and read whole, until its next line.</li>
+</ul>
+<h2 id="the-format">The format<a class="headerlink" href="#the-format" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>A blob</strong>: a clear header (<code>sioul-sealed</code>, the format, its role, its copy, its piece size, its generation), then pieces of 64 KiB, each sealed with XChaCha20-Poly1305 under a random 192-bit nonce and bound to the clear header, the blob's own name, the piece's index and whether it is the last, as the sharing binds its pieces (<code>sioul-sync/src/blobs.rs</code>). Piece 0 holds the logical path, when and by whom it was written and whether the content is compressed, padded to 512 bytes so that its length says nothing of the path's; the pieces after it the content, compressed (gzip, its fastest level) unless its writer said not (<code>How::uncompressed</code>, for what an outsider can drive the size of); the last one its size. A blob copied under another name, or an older generation put in a newer one's place, does not open there; a copy is read only when its sealed bytes are the ones its record names. A format this Sioul does not know is damage, never "a newer Sioul": the store's own format is said by <code>store.toml</code>, not by a byte a flipped bit can change; an error of the disk stays one, and the next copy is tried.</li>
+<li><strong>Names</strong>: base32 (lower case: one name on systems that ignore case) of HMAC-SHA-256 under the naming key, of the role, the path, the generation and the copy; stored as <code>&lt;folder&gt;/sealed/ab/&lt;the rest&gt;</code>.</li>
+<li><strong>Manifests</strong>: one per logical folder (each file's generation, sizes, the hash of its sealed bytes and of its twin's, its versions, its attributes; the highest generation the folder ever gave, so that a generation never comes back and an old blob of a path removed, purged or renamed never opens as a new file there), written twice, and a journal of sealed lines bound to the folder and the manifest's generation, folded into a new manifest past 512 lines or 256 KiB. A root manifest per folder of the four lists its logical folders. Lost or damaged, a manifest is <strong>made again from the blobs</strong> (each opens by its own name and gives its path), what its other copy and its journal still say laid over them; a file its list named and no blob holds stays named, damaged. Attributes (mail's flags) live only there: lost with every copy of the list, they come back from the mail's server.</li>
+<li><strong>Files that only grow</strong> (logs): each line sealed alone, its number in clear and bound to it and to the file's own name; a line that does not open is that line lost, whatever it did to the line ends; a head that does not open stops nothing; the record keeps the count, so that a cut at a line's end is seen. What exists nowhere else has every line in two copies (<code>How::only_here</code>).</li>
+<li><strong>Formats and their versions.</strong> <code>store.toml</code> says the store's format (1); a newer one is refused whole ("this store was made by a newer Sioul"), never read in part. A blob's and a line's own format byte is damage when unknown, never "newer". A manifest's records carry the fields they do not know through a fold (<code>Rec::rest</code>, <code>Ver::rest</code>): a later Sioul may add a field to a record without changing the format, and this one keeps it; a change of meaning changes <code>store.toml</code>'s format. The move's progress is the store's own record (<code>moved</code>), never going back; the files it left in clear are another (<code>left</code>: each one's size, time, number and its number's change time, then its logical path, a line each), kept only while there are some.</li>
+<li><strong><code>store.toml</code></strong>, in clear on purpose: the format, the store's id (what its key is kept under), the check value; on a system without a keyring, the key wrapped under a passphrase. Kept twice (beside the configuration and in the data folder's <code>sealed/</code>), both tried, written last when a store is made; a store is never made over sealed files whose <code>store.toml</code> is gone.</li>
+<li><strong>Keys</strong>: one root key per store, 256 random bits, kept as "Sioul store <id>" in the keyring (the Secret Service, the Credential Manager, the Keychain, Android's KeyStore). From it, HKDF-SHA-256 (salt: the store's id) makes the sealing key, the naming key, the lines' key and the check key; the root key seals nothing itself.</li>
+</ul>
+<h2 id="earlier-versions-and-their-collection">Earlier versions and their collection<a class="headerlink" href="#earlier-versions-and-their-collection" title="Permanent link">&para;</a></h2>
+<p><em>n</em> is one value for every file, kept in the store itself so that every process has the same (<code>Store::set_versions</code>; 2 until set). A write makes the replaced content an earlier version where it lies, and takes out the one beyond <em>n</em>; a removal keeps the removed content as an earlier version (so it can be put back), unless <em>n</em> is 0 or the file is one that never changes and has a source (<code>How::unversioned</code>: a message), whose removal is final. The collection (<code>Store::collect</code>, run when idle, under the profile's lock held exclusive) follows the sharing's earlier versions (<code>history.rs</code>): by count, then by size past a GB (or a twentieth of the disk if less) in each of the four folders, the oldest first. When the disk is short (less than a quarter of a GB, or a hundredth of the disk, would be left), earlier versions go before a write is refused; never a twin, never a file's last good copy. It finds folders from their lists and from the blobs, takes a blob newer than its list as its file's content (a backup put back, an interrupted write), and removes only blobs that open with this store's key and that no list names. A purge takes out every blob of the file (every generation its folder gave, both copies, the copies set aside) first, then its record, and writes its folder's list again at once so that no list names it; <code>purge_under</code> does so for everything under a folder (a client's file erased).</p>
+<h2 id="the-check">The check<a class="headerlink" href="#the-check" title="Permanent link">&para;</a></h2>
+<p><code>sioul store check</code> opens every piece of every file, twin and earlier version, and says by folder how many files are whole, how many good copies each has, what is lost here; <code>--repair</code> sets damaged copies aside (<code>sealed/.aside/</code>, removed after 30 days), makes a damaged current copy again from its twin or puts its newest good version back, takes a blob newer than its list as the file's content (an interrupted write, or a list put back older), and takes out blobs no list names.</p>
+<h2 id="what-each-system-does">What each system does<a class="headerlink" href="#what-each-system-does" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Linux, Android, the BSDs, macOS</strong>: a folder is flushed by <code>fsync</code> on it, so that a rename survives a power cut; folders 0700, files 0600.</li>
+<li><strong>Windows</strong>: a folder cannot be flushed (NTFS journals its names itself); a rename over a file that an indexer, an antivirus or a sync app holds a moment is tried again for a tenth of a second, the store's writes, Sioul's lists and settings and the sharing's alike (<code>sealed::disk::rename_over</code>; ReFS, FAT and network shares refuse such a rename where NTFS lets a reader's file go). It is tried again only while the file keeps its size, time and identity: a program that saves the file in place holds it too, and once it lets go, a rename would replace what it saved, unread. Then the rename fails, and the next pass reads that program's bytes first.</li>
+<li><strong>Android</strong>: the app's private folders. Java reaches Sioul's files through Rust's door, keeps its own sealed with a KeyStore key, and leaves the few that work before the first unlock in device-protected storage, in clear (<a href="android.html#javas-files">android.md</a>).</li>
+<li><strong>A folder a sync app carries</strong> is refused (<code>Error::Synced</code>): recognised by Nextcloud's, Syncthing's and Dropbox's lists, the usual names in the home folder, and a sync app's own mark in the folder or above it.</li>
+</ul>
+<h2 id="starting-waiting-and-tests">Starting, waiting, and tests<a class="headerlink" href="#starting-waiting-and-tests" title="Permanent link">&para;</a></h2>
+<p>The key comes before the configuration. <code>storekey::root_key</code> reads it without ever asking the keyring to unlock: a keyring there and not open yet is <code>Locked</code> (wait for it), no keyring service at all is <code>NoService</code> (a passphrase stands in, Argon2id as the sharing's), no key for this store is <code>Missing</code> (a way back is needed). <code>storekey::wait_for_root_key</code> waits for the keyring and never prompts, for the watcher started at login, which systemd gives up on after five failed starts.</p>
+<p>Tests and the demo never reach a keyring: the core's tests use <code>RootKey::test()</code>, another crate's tests turn on the <code>test-store-key</code> feature and set <code>SIOUL_TEST_STORE_KEY</code>. That feature is never in Sioul's builds; it leaves the mark <code>SIOUL_TEST_STORE_KEY</code> in a binary, which <code>tools/check-test-marks.sh</code> refuses in anything about to ship (the packages' workflows, the Flatpak, <code>install.sh</code> and <code>final-pass.sh</code> run it).</p>
+<h2 id="words">Words<a class="headerlink" href="#words" title="Permanent link">&para;</a></h2>
+<p>"Store" is the developers' word, and the command's (<code>sioul store</code>). What people read never names it: the window and the guide say "what Sioul keeps on this device" (« ce que Sioul garde sur cet appareil ») and that it is sealed (« scellé »); the card in Accounts is "What Sioul keeps here" (« Ce que Sioul garde ici »). In French, never « magasin » nor « coffre » (the password manager's vault). Earlier versions are "earlier versions", « versions précédentes ».</p>
+<h2 id="commands">Commands<a class="headerlink" href="#commands" title="Permanent link">&para;</a></h2>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>sioul store ls [PATH]                   a folder's files: sizes, generations, copies
+</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>sioul store cat PATH                    a configuration file unsealed to the standard output
+</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>sioul store put PATH &lt; FILE             a configuration file sealed from the standard input
+</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>sioul store edit PATH                   in $EDITOR, through the memory-backed folder (Linux)
+</span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>sioul store versions PATH               a file's earlier versions
+</span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a>sioul store restore PATH --version N    one put back (undone the same way)
+</span><span id="__span-1-7"><a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a>sioul store check [--repair]            the check
+</span><span id="__span-1-8"><a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a>sioul store export --to DIR [--clients] every file in clear, each in its standard format (clients' records also as SQLite and CSV)
+</span><span id="__span-1-9"><a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a>sioul store unseal --to DIR             the store's files in today's plain layout, for an older Sioul
+</span><span id="__span-1-10"><a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a>sioul store reopen [WHEN] [--code|--card]  what "Start again" set aside: listed, or opened again with a way back and put back
+</span><span id="__span-1-11"><a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a>sioul store bring-in PATH [--any]       a file set aside at a start taken in on purpose, what it replaces kept
+</span><span id="__span-1-12"><a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a>sioul settings get KEY | set KEY VALUE  one setting, as the window changes it, in the configuration where it lives now
+</span></code></pre></div>
+<p><code>cat</code>, <code>put</code> and <code>edit</code> reach the configuration (<code>config/</code>) by default; any other file only with <code>--any</code>, and a client's file only with <code>--clients</code> (a client's file is any place a client's bytes live: <code>data/clients/</code>, <code>state/clients/</code>, the sharing's earlier versions of their files, any part <code>clients</code> below <code>state/share/</code>, and a copy of one a start set aside, <code>data/set-aside/&lt;day&gt;/</code> followed by any of these); <code>ls</code>, <code>check</code> and <code>unseal</code> neither name nor write out a client's file without <code>--clients</code>, nor health or the person's own keys without <code>--any</code>. <code>put</code> and <code>edit</code> refuse a file that does not read as its kind (TOML, JSON) and a file changed meanwhile; each write keeps the replaced version; <code>cat</code> says when what it prints is an earlier version; <code>edit</code> keeps the edited copy when the write is refused. <code>sioul settings set</code> takes its value in JSON and goes through <code>settings::change</code>, as the window; the settings the window handles itself (a key, a folder moved) are refused, and a change after which the configuration no longer reads is undone.</p>
+<h2 id="bench">Bench<a class="headerlink" href="#bench" title="Permanent link">&para;</a></h2>
+<p><code>cargo test --release -p sioul-core --lib sealed::bench::bench -- --ignored --nocapture</code> seals a made-up profile of 6 000 files and 600 MB (one folder of 3 700 messages) and measures sealing and opening, listing that folder, one flag changed, a write with <em>n</em> = 2 and the check's full pass. The figures of the first run are in the change's notes; nothing is promised to the person before a bench on the phone too.</p>
+<p><strong>On a copy of a real profile.</strong> <code>sealed::bench::real_profile</code> (ignored, run on demand) times the reads the window's pages make (the configuration, the tasks, the agenda's coming weeks, the window's minute, each calendar file's metadata, the largest mail folder listed, a message read, a task ticked and unticked), plain and sealed, one way per process; <code>SIOUL_STORE_BENCH_PROFILE</code> names a folder holding <code>plain/{config,data,state,cache}/sioul</code> (as <code>sioul store unseal --any --clients</code> writes them, with the files kept in clear beside them), and the sealed way seals a copy of it once under the test key into <code>sealed-test/</code>. Both write to their copy: never a profile in use. The window itself: the step list <code>speed</code> (offline only: <code>SIOUL_DEMO</code>, as in the sandbox of <code>run-real-copy.sh</code>) makes each main page, shows each again, opens a message from the Porch and from the Mailbox and ticks and unticks a task, each logged from the act to its first frame (<code>sioul-perf: speed: …</code>, with <code>QT_LOGGING_RULES="js.info=true;qml.info=true"</code>); a build with <code>--features sioul-sync/test-store-key</code> and <code>SIOUL_TEST_STORE_KEY</code> opens the sealed copy. <code>SIOUL_STORE_COUNTS=1</code> says each second, on the error output, how many calls the door answered and in what time, by kind (routed, <code>stat</code>, <code>list</code>, a content kept, a copy opened without the lock, a read under the lock, a write), and the folders whose reads took longest.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="./database.html" class="md-footer__link md-footer__link--prev" aria-label="Previous: Several devices">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                Several devices
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="./texts.html" class="md-footer__link md-footer__link--next" aria-label="Next: Texts">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                Texts
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; 2026 Aurélien Pierre · Sioul is free software, under the GPL-3.0-or-later licence.
+    </div>
+  
+  
+    <nav class="sioul-footer-links" aria-label="More about Sioul">
+      <a href="../privacy.html">Privacy policy</a>
+      <a href="../terms.html">Terms of use</a>
+      <a href="./index.html">For developers</a>
+      <a href="https://github.com/aurelienpierre/sioul" rel="noopener">Source code on GitHub</a>
+      <a href="https://github.com/aurelienpierre/sioul/issues" rel="noopener">Questions and reports, on GitHub</a>
+    </nav>
+  
+  
+    <div class="sioul-footer-made">
+      Made with
+      <a href="https://zensical.org/" target="_blank" rel="noopener">Zensical</a>
+    </div>
+  
+</div>
+      
+        
+<div class="md-social">
+  
+    
+    
+    
+    
+    <a href="https://github.com/aurelienpierre/sioul" target="_blank" rel="noopener" title="Sioul&#x27;s sources and issues, on GitHub" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M216.5 362.5c-66-8-112.5-55.5-112.5-117 0-25 9-52 24-70-6.5-16.5-5.5-51.5 2-66 20-2.5 47 8 63 22.5 19-6 39-9 63.5-9s44.5 3 62.5 8.5c15.5-14 43-24.5 63-22 7 13.5 8 48.5 1.5 65.5 16 19 24.5 44.5 24.5 70.5 0 61.5-46.5 108-113.5 116.5 17 11 28.5 35 28.5 62.5v52c0 15 12.5 23.5 27.5 17.5C441 459.5 512 369 512 257 512 115.5 397 0 255.5 0S0 115.5 0 257c0 111 70.5 203 165.5 237.5 13.5 5 26.5-4 26.5-17.5v-40c-7 3-16 5-24 5-33 0-52.5-18-66.5-51.5-5.5-13.5-11.5-21.5-23-23-6-.5-8-3-8-6 0-6 10-10.5 20-10.5 14.5 0 27 9 40 27.5 10 14.5 20.5 21 33 21s20.5-4.5 32-16c8.5-8.5 15-16 21-21"/></svg>
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog" role="status" aria-atomic="true">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      
+      
+        
+        
+      <script id="__config" type="application/json">{"annotate":null,"base":"..","features":["content.code.copy","content.tooltips","navigation.footer","navigation.instant","navigation.sections","navigation.tabs","search.highlight"],"redirect":null,"search":"../assets/javascripts/workers/search.7d14d953.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.67a597eb.min.js"></script>
+      
+    
+  </body>
+</html>

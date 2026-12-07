@@ -1,0 +1,3480 @@
+
+<!doctype html>
+<html lang="fr" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Les contacts dans Sioul – les noms d’abord, les détails repliés ; les doublons trouvés et fusionnés quand vous le dites, chaque fusion annulable pendant trente jours ; la carte de tout le monde, placée seulement si vous le permettez ; qui vous joint, et quand ; comparés aux autres carnets d’adresses.">
+      
+      
+        <meta name="author" content="Aurélien Pierre">
+      
+      
+        <link rel="canonical" href="https://sioul.aurelienpierre.com/0.2.2/fr/guide/contacts.html">
+      
+      
+        <link rel="prev" href="./agenda.html">
+      
+      
+        <link rel="next" href="./notes.html">
+      
+      
+        
+          <link rel="alternate" href="/0.2.2/" hreflang="en">
+        
+          <link rel="alternate" href="/0.2.2/fr/" hreflang="fr">
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.svg">
+      <meta name="generator" content="zensical-0.0.67">
+    
+    
+      
+        <title>Les contacts et la carte - Sioul</title>
+      
+    
+    
+      
+        
+      
+      <link rel="stylesheet" href="../assets/stylesheets/modern/main.4ae390e2.min.css">
+      
+        
+          
+        
+        <link rel="stylesheet" href="../assets/stylesheets/modern/palette.96d1a7e4.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
+    
+      
+
+    
+    
+  
+  <meta name="robots" content="noindex">
+  
+  <link rel="icon" type="image/png" sizes="32x32" href="../assets/images/favicon-32.png">
+  <link rel="apple-touch-icon" href="../assets/images/apple-touch-icon.png">
+
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer" aria-label="Navigation"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#contacts-and-the-map" class="md-skip">
+          Aller au contenu
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+        <aside class="md-banner">
+          <div class="md-banner__inner md-grid md-typeset">
+            
+            <div class="sioul-version">Ce guide est celui de Sioul 0.2.2, publiée le 7 décembre 2026, tel qu’il était ce jour-là.
+      <a href="/fr/">Le guide de la version en développement</a> ·
+      <a href="https://github.com/aurelienpierre/sioul/releases/tag/v0.2.2" rel="noopener">Télécharger la 0.2.2</a>
+  <label class="sioul-version__choice" hidden>Version du guide
+    <select data-sioul-versions data-lang="fr"></select>
+  </label>
+  </div>
+  <script>
+  (function () {
+    var select = document.querySelector("[data-sioul-versions]");
+    if (!select || !window.fetch) return;
+    var french = select.getAttribute("data-lang") === "fr";
+    fetch("/versions.json").then(function (answer) {
+      return answer.ok ? answer.json() : Promise.reject();
+    }).then(function (versions) {
+      // The version this page belongs to: the folder its address starts with, else main (the root).
+      function split() {
+        var rest = location.pathname.replace(/^\//, ""), here = "";
+        versions.forEach(function (v) { if (v.path && rest.indexOf(v.path) === 0) here = v.path; });
+        return { here: here, page: rest.slice(here.length) };
+      }
+      var now = split();
+      versions.forEach(function (v) {
+        var option = document.createElement("option"), title = v.version;
+        if (!v.path) {
+          title = french ? "en développement (main)" : "in development (main)";
+        } else if (v.date) {
+          var day = new Date(v.date + "T12:00:00");
+          title += " (" + day.toLocaleDateString(french ? "fr-FR" : "en-GB", { day: "numeric", month: "long", year: "numeric" }) + ")";
+        }
+        option.value = v.path;
+        option.textContent = title;
+        option.selected = v.path === now.here;
+        select.appendChild(option);
+      });
+      select.parentNode.hidden = false;
+      select.addEventListener("change", function () {
+        var page = split().page;
+        var home = "/" + select.value + (page.indexOf("fr/") === 0 ? "fr/" : "");
+        var target = "/" + select.value + page;
+        fetch(target, { method: "HEAD" }).then(function (answer) {
+          location.href = answer.ok ? target : home;
+        }, function () { location.href = home; });
+      });
+    }).catch(function () {});
+  })();
+  </script>
+
+          </div>
+          
+        </aside>
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="En-tête">
+    <a href="./.." title="Sioul" class="md-header__button md-logo" aria-label="Sioul" data-md-component="logo">
+      
+  <img src="../assets/images/logo.svg" alt="Sioul">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer" aria-label="Navigation">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-menu" viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Sioul
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Les contacts et la carte
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Passer aux couleurs claires"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Passer aux couleurs claires" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun-moon" viewBox="0 0 24 24"><path d="M12 2v2M14.837 16.385a6 6 0 1 1-7.223-7.222c.624-.147.97.66.715 1.248a4 4 0 0 0 5.26 5.259c.589-.255 1.396.09 1.248.715M16 12a4 4 0 0 0-4-4M19 5l-1.256 1.256M20 12h2"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Passer aux couleurs sombres"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Passer aux couleurs sombres" for="__palette_2" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Couleurs comme le système les a"  type="radio" name="__palette" id="__palette_2">
+    
+      <label class="md-header__button md-icon" title="Couleurs comme le système les a" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-moon" viewBox="0 0 24 24"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+      <div class="md-header__option">
+  <div class="md-select">
+    
+    <button class="md-header__button md-icon" aria-label="Sélectionner la langue">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-languages" viewBox="0 0 24 24"><path d="m5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6"/></svg>
+    </button>
+    <div class="md-select__inner">
+      <ul class="md-select__list">
+        
+          <li class="md-select__item">
+            <a href="/0.2.2/" hreflang="en" class="md-select__link">
+              English
+            </a>
+          </li>
+        
+          <li class="md-select__item">
+            <a href="/0.2.2/fr/" hreflang="fr" class="md-select__link">
+              Français
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</div>
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search" aria-label="Recherche">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog" aria-label="Recherche">
+  <button type="button" class="md-search__button">
+    Recherche
+  </button>
+</div>
+      
+    
+    <div class="md-header__source">
+      
+        <a href="https://github.com/aurelienpierre/sioul" title="Aller au dépôt" class="md-source" rel="noopener">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    aurelienpierre/sioul
+  </div>
+</a>
+      
+    </div>
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="./.." title="Sioul" class="md-nav__button md-logo" aria-label="Sioul" data-md-component="logo">
+      
+  <img src="../assets/images/logo.svg" alt="Sioul">
+
+    </a>
+    Sioul
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/aurelienpierre/sioul" title="Aller au dépôt" class="md-source" rel="noopener">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    aurelienpierre/sioul
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_1" id="__nav_1_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Guide
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_1_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_1">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Guide
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Accueil
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_2" id="__nav_1_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  À propos de Sioul
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  À propos de Sioul
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./why.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Pourquoi Sioul fonctionne ainsi
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./how-it-is-built.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Comment Sioul est construit
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Fondé sur la recherche, et sur des refus
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./glossary.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les mots de Sioul
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_3" id="__nav_1_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Pour commencer
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Pour commencer
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./getting-started.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Pour commencer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./install.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Installer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./first-steps.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  La fenêtre et les connexions
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./going-further.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Aller plus loin
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./second-device.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Un deuxième appareil
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_4" id="__nav_1_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sioul pour…
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_4_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_4">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Sioul pour…
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-parents.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les parents
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./clients.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les consultants et indépendants
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-developers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les développeurs
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-coworking.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Le coworking
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-beauticians.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les esthéticiennes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-makers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les artisans et artistes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-health-professionals.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les soignants
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_5" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_1_5" id="__nav_1_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  La fenêtre
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_5_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_1_5">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  La fenêtre
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./porch.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Le Porche
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./mail.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les courriels
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./tasks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les tâches
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./agenda.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  L’agenda
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les contacts et la carte
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="contacts.html" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les contacts et la carte
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+
+<nav class="md-nav md-nav--secondary" aria-label="Table des matières">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table des matières
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#in-short" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        En bref
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-is-protected" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Protégé par défaut
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-list" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        La liste
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#household" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Vos proches
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#a-contact" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Un contact
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#opening-hours" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Horaires d’ouverture
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-they-reach-you" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Comment on vous joint
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#categories" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Les catégories
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#address-books" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Les carnets d’adresses
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#many-at-once" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Plusieurs contacts à la fois
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#importing" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Importer des contacts
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#duplicates" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Les doublons
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-map" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        La carte
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#on-a-phone" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Sur Android
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-contacts-settings" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Les réglages des contacts
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#where-contacts-live" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Où vivent les contacts
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#not-there-yet" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Pas encore là
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#going-further" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Pour aller plus loin
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#why-it-works-this-way" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Pourquoi cela fonctionne ainsi
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#compared-with-other-apps" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Comparé à d’autres applications
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#for-technical-readers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Côté technique
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./notes.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les notes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./projects.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les projets
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./supplies.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les stocks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./time.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Le temps et les factures
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./budgets.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les budgets et les comptes bancaires
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./papers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les papiers et les lettres
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./health.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  La santé
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./sites.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les sites
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./bookmarks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les signets
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./rules.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les règles : ce que fait Sioul quand quelque chose arrive
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./accounts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les comptes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./settings.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les paramètres
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_6" id="__nav_1_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Dans tout Sioul
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_6_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_6">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Dans tout Sioul
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./hours.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les heures : travail, démarches, loisirs, repas, sommeil
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./notifications.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Ce qui vous joint, et quand
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./pauses.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les pauses : temps libre et pause
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./calls.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les appels : qui peut sonner, et quand
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./texts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les SMS : lus et envoyés depuis votre ordinateur
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./ties.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les liens : la chaîne de chaque chose
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./sharing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Partager entre vos appareils
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./ai-agent.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Avec un agent d’IA
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_7" id="__nav_1_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Référence
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_7">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Référence
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./status.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Ce qui est construit, et jusqu’où c’est essayé
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./testing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Comment Sioul est testé
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./compatibility.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Fonctionne avec
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./without-sioul.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Votre administratif reste utilisable sans Sioul
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./every-app.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Toutes les applications qui lisent ce que vous gardez
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./privacy-security.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Vie privée et sécurité
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./security-plan.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Un plan de sécurité qu’on peut tenir
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./health-data.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Données de santé et hébergeur certifié
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./technical.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Côté technique
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://sioul.aurelienpierre.com/dev/index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Pour qui développe : les notes de conception (en anglais)
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../privacy.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Politique de confidentialité
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../terms.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Conditions d’utilisation
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../support.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Soutenir Sioul
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  
+                    
+                    
+                    
+                      
+                    
+                    
+                      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+                      <div class="md-sidebar-button__wrapper">
+                        <label class="md-sidebar-button" for="__toc"></label>
+                      </div>
+                    
+                  
+                  <div class="md-sidebar__inner">
+                    
+
+
+<nav class="md-nav md-nav--secondary" aria-label="Table des matières">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table des matières
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#in-short" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        En bref
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-is-protected" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Protégé par défaut
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-list" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        La liste
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#household" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Vos proches
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#a-contact" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Un contact
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#opening-hours" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Horaires d’ouverture
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-they-reach-you" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Comment on vous joint
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#categories" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Les catégories
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#address-books" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Les carnets d’adresses
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#many-at-once" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Plusieurs contacts à la fois
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#importing" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Importer des contacts
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#duplicates" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Les doublons
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-map" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        La carte
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#on-a-phone" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Sur Android
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-contacts-settings" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Les réglages des contacts
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#where-contacts-live" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Où vivent les contacts
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#not-there-yet" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Pas encore là
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#going-further" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Pour aller plus loin
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#why-it-works-this-way" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Pourquoi cela fonctionne ainsi
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#compared-with-other-apps" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Comparé à d’autres applications
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#for-technical-readers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Côté technique
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+  
+  
+
+
+<h1 id="contacts-and-the-map">Les contacts et la carte<a class="headerlink" href="#contacts-and-the-map" title="Permanent link">&para;</a></h1>
+<h2 id="in-short">En bref<a class="headerlink" href="#in-short" title="Permanent link">&para;</a></h2>
+<p>Les contacts réunissent les personnes à qui vous avez affaire : leur nom d’abord, leurs détails repliés jusqu’à ce que vous les ouvriez. Sioul trouve la même personne écrite deux fois et fusionne les fiches quand vous le dites, avec trente jours pour annuler chaque fusion. Il montre sur une seule carte toutes les personnes qui ont une adresse postale, une fois que vous l’avez permis. Les carnets d’adresses se créent, se renomment, se fusionnent et se suppriment depuis le ⚙ de la page ; plusieurs contacts à la fois se déplacent, reçoivent un groupe ou s’importent, et chaque changement s’annule d’un seul coup. Chaque personne est dans un cercle (Sûrs, Vos contacts, Restreints, Tous les autres pour les inconnus, ou Bloqués ; quelques-unes passent aussi toujours), et ce cercle décide quand ses courriels, ses appels et ses messages vous joignent ; un courriel falsifié ne peut pas prendre sa place. Vos contacts restent sur votre propre serveur, chez Google ou sur cet appareil, et Sioul ne les joint que par une connexion chiffrée. En tête de la page, vos proches : les personnes pour qui vous faites des démarches, chacune avec ses papiers.</p>
+<figure>
+  <a href="../assets/screens/fr/contacts.png" title="Ouvrir l’image en grand"><img alt="La page Contacts : vos proches en une rangée avec Ajouter une personne, puis un champ de recherche, des boutons pour un nouveau contact, la carte, les doublons, une sélection et un import, et les filtres au-dessus d’une liste de noms, chacun avec une adresse ou un numéro dessous ; un contact ouvert à droite, avec sa fonction et son organisation, une adresse électronique avec Écrire, un numéro de téléphone avec Appeler, « Vos contacts : dans votre carnet d’adresses, sur aucune liste. », C’est une personne de vos proches… et Comment Iris Calvet vous joint, la fiche client avec Facturer ce client, puis ce qui lui est lié : deux tâches et deux événements." loading="lazy" src="../assets/screens/fr/contacts.png" /></a>
+<br />
+<figcaption>Un contact : comment le joindre, et ce qui le concerne.</figcaption>
+</figure>
+<h2 id="what-is-protected">Protégé par défaut<a class="headerlink" href="#what-is-protected" title="Permanent link">&para;</a></h2>
+<ul>
+<li>Vos contacts restent là où vous les gardez : sur votre propre serveur de contacts (un Nextcloud, par exemple), chez Google, ou sur cet appareil. Sioul n’a pas de serveur à lui, et n’envoie vos contacts nulle part ailleurs.</li>
+<li>Sioul ne joint votre serveur que par une connexion chiffrée, et refuse celle qui ne l’est pas. Votre mot de passe reste dans le trousseau de votre système, jamais dans un fichier.</li>
+<li>La carte n’envoie rien tant que vous ne l’avez pas permis. Ensuite, elle n’envoie que des adresses postales, une à la fois, au géocodeur d’OpenStreetMap, et une adresse qu’il ne sait pas lire à un ou deux autres services d’adresses (<a href="#the-map">La carte</a>) : jamais un nom, un numéro ni une adresse électronique.</li>
+<li>Personne ne peut emprunter une place sur vos listes. Un courriel qui montre l’adresse d’un contact sûr mais échoue aux vérifications de cette adresse compte comme celui d’un inconnu, et un courriel franchement falsifié est mis de côté. Quelqu’un que vous avez bloqué reste bloqué, quoi que prouve son courriel.</li>
+<li>Qui est sur quelle liste, et les appels que vos téléphones ont filtrés, voyagent entre vos appareils scellés par votre phrase de passe : le serveur du dossier partagé ne les lit jamais.</li>
+<li>Vos proches restent sur vos propres appareils, scellés quand ils voyagent : jamais écrits dans un contact, jamais envoyés à un serveur, chacun fermé aux agents d’IA tant que vous ne l’ouvrez pas (<a href="#household">Vos proches</a>).</li>
+</ul>
+<h2 id="the-list">La liste<a class="headerlink" href="#the-list" title="Permanent link">&para;</a></h2>
+<p>Les noms viennent d’abord, avec une ligne sous chacun, et un champ de recherche est en haut : quelques lettres d’un nom, d’une organisation, d’une adresse électronique ou d’un numéro de téléphone suffisent à trouver un contact. La recherche ne regarde pas les adresses postales.</p>
+<p>Au-dessus de la liste, des filtres la resserrent, chacun gardé sur cet appareil jusqu’à ce que vous le changiez : les carnets d’adresses montrés (tous, un ou plusieurs, dès que vous en avez plus d’un), un groupe ou <strong>Dans aucun groupe</strong>, et si une fiche a ou n’a pas de numéro de téléphone, d’adresse électronique, d’adresse postale ou de civilité (M., Mme…). Ils s’ajoutent à la recherche, et la ligne dit combien se montrent : « 132 sur 840 ». <strong>Tout montrer</strong> retire les filtres ; la recherche reste jusqu’à ce que vous l’effaciez, et n’est jamais gardée sur le disque. Sur un téléphone, les filtres se replient derrière un seul bouton <strong>Filtres</strong>, qui dit combien sont mis (« Filtres (2) »), avec <strong>Tout montrer</strong> et le compte à côté : le premier contact vient juste après une ligne.</p>
+<p>Une civilité que la fiche garde dans son propre champ se montre en grisé avant le nom.</p>
+<h2 id="household">Vos proches<a class="headerlink" href="#household" title="Permanent link">&para;</a></h2>
+<p>En tête de la page, <strong>Proches</strong> est une rangée de noms : vous d’abord, puis les personnes pour qui vous faites des démarches, un enfant, un parent que vous aidez, un ou une partenaire, de la famille, une personne que vous aidez, et après un petit espace l’autre parent d’un enfant. Un nom ouvre la page de cette personne, à la place d’une fiche ; sur un petit écran, elle prend la page. Un clic droit, ou un appui long sur un écran tactile, propose <strong>Ouvrir</strong>, <strong>Renommer</strong> et <strong>Ce n’est pas une personne</strong>. <strong>Ajouter une personne</strong>, au bout de la rangée, en ajoute une.</p>
+<p>Quand Sioul ajoute des proches d’après ce que nommaient déjà vos agendas et vos papiers (l’agenda d’un enfant, le titulaire d’un papier), le Porche dit une fois qui, et d’après quoi, pendant vos heures de démarches ; il n’y a rien à répondre.</p>
+<p>Une personne n’est pas un contact. Un contact est une fiche pour joindre quelqu’un ; une personne est celle pour qui sont vos papiers. Un bébé est une personne sans fiche ; quelqu’un qui a une fiche personnelle et une fiche professionnelle est une seule personne avec deux fiches.</p>
+<p><strong>La page d’une personne</strong> montre son nom et une ligne, par exemple « Enfant · 12 ans · vit avec vous », puis :</p>
+<ul>
+<li><strong>Papiers</strong> : les papiers qui sont les siens, chacun avec où il en est, comme sur la page des <a href="papers.html#papers">Papiers</a>, et <strong>Ajouter un papier pour Léa</strong> ;</li>
+<li><strong>Agendas</strong> : ses agendas, celui d’un enfant avec <strong>Qui fait quoi</strong> ; pour l’autre parent d’un enfant, les agendas des enfants qu’il ou elle partage ;</li>
+<li><strong>Lettres</strong> : les lettres qui lui sont adressées ;</li>
+<li><strong>Argent</strong> : les budgets pour cette personne et les sites que vous ouvrez pour elle ;</li>
+<li><strong>Contacts</strong> : les fiches qui sont elle, chacune ouvrant sa fiche, avec <strong>Comment ce contact vous joint</strong> (sa <a href="notifications.html#a-persons-sheet">fiche</a>) et <strong>Délier</strong>, et <strong>Lier un contact…</strong> ; dessous, « Léa fait partie de vos proches. » : chaque personne ici, sauf vous, l’autre parent d’un enfant et une relation qui a pris fin, a sa propre ligne dans <a href="notifications.html#by-person">Ce qui vous joint</a>, ses appels sonnant à tout moment tant que vous ne le changez pas. Sans contact lié, la page dit que Sioul ne peut reconnaître ni ses courriels, ni ses appels, ni ses messages tant qu’aucun ne l’est ;</li>
+<li>en bas, discrets : <strong>Ce que Sioul garde sur Léa…</strong>, un PDF de ses papiers, agendas et lettres et un dossier des fichiers de ses papiers, enregistrés où vous voulez, pour les lui remettre (ses budgets et les sites que vous ouvrez pour cette personne n’y sont pas) ; <strong>Fin…</strong>, pour toute personne sauf un enfant : le jour où cela a pris fin, et pour un ou une partenaire, ses propres papiers enregistrés dans un dossier pour les lui rendre, puis retirés de vos papiers si vous le dites ; <strong>Même personne que…</strong>, pour ne faire qu’une de deux personnes (« Léa » et « Léa M. ») ; <strong>Ce n’est pas une personne</strong>, pour un nom lu sur un papier qui n’est personne (« Banque »), plus jamais refait ;</li>
+<li><strong>Ouvert aux agents d’IA</strong>, éteint tant que vous ne l’allumez pas. Votre propre page n’a pas cet interrupteur : vous êtes ouvert comme avant.</li>
+</ul>
+<p>Sur la page d’un enfant, une fois chacune et pendant vos heures de démarches, une ligne dit ce qui lui revient : à 16 ans, une carte Vitale et un compte de remboursement possibles à son nom ; à 18 ans, ses papiers qui lui reviennent, avec <strong>Ce que Sioul garde sur Léa…</strong> à côté. Un papier dont le nom pour quelqu’un ne nomme personne ici propose <strong>Faire une personne de « … »</strong> sur sa fiche.</p>
+<p><strong>Modifier</strong> change son nom, la façon dont les papiers l’écrivent (« Léa Martin »), son type, sa date de naissance, si elle vit avec vous, et pour l’autre parent d’un enfant, de quel enfant. Un nouveau nom s’écrit aussi dans les papiers qui portaient l’ancien, pour qu’un appareil resté sur un Sioul plus ancien le montre aussi.</p>
+<p><strong>Sur la fiche d’un contact</strong>, <strong>C’est une personne de vos proches…</strong> lie la fiche à l’une d’elles, ou en fait une nouvelle personne. Une fois liée, le bouton ouvre plutôt sa page.</p>
+<p><strong>D’où elles viennent.</strong> La première fois, Sioul lit les noms que vos agendas et vos papiers donnaient déjà : l’agenda d’un enfant donne cet enfant, et son autre parent ; un papier « pour Odile » donne Odile. Un papier sans nom, ou à votre nom, est le vôtre. Ces personnes comptent dès lors ; une erreur se corrige sur sa page. Rien d’autre n’est écrit.</p>
+<h2 id="a-contact">Un contact<a class="headerlink" href="#a-contact" title="Permanent link">&para;</a></h2>
+<p>Un contact s’ouvre à droite ; sur un téléphone, il prend la page :</p>
+<ul>
+<li>sous son nom, sa fonction et son organisation, puis ses <strong>catégories</strong>, de petites étiquettes : un clic sur l’une d’elles montre la liste de cette catégorie ;</li>
+<li>ses <strong>adresses électroniques</strong>, chacune avec <strong>Écrire</strong>, et ses <strong>numéros de téléphone</strong>, chacun avec <strong>Appeler</strong>, qui donne le numéro à votre téléphone, ou sur un ordinateur au programme qui répond aux liens de téléphone ;</li>
+<li>sur la fiche d’un bureau, à côté de ses numéros, ses <strong>Horaires d’ouverture</strong> : ce qui est vrai maintenant, ses horaires jour par jour, et <strong>Les chercher…</strong>, <strong>Modifier</strong>, <strong>Rappeler…</strong> (<a href="#opening-hours">Horaires d’ouverture</a>, plus bas) ; sur une autre fiche, sous <strong>Plus</strong> ;</li>
+<li><strong>Comment cette personne vous joint</strong> : qui elle est pour vous, en une phrase (« Vos contacts : dans votre carnet d’adresses, sur aucune liste. »), et sa fiche (<a href="#how-they-reach-you">plus bas</a>) ;</li>
+<li><strong>Carnet d’adresses</strong>, dès que vous en avez plus d’un : le carnet où se trouve la fiche, où en choisir un autre la déplace (plus bas) ; une fiche d’un carnet en lecture seule nomme son carnet ;</li>
+<li>une petite carte avec une épingle à son adresse, une fois celle-ci placée (<a href="#the-map">La carte</a>) ;</li>
+<li>replié sous <strong>Plus</strong> : ses adresses postales, son anniversaire, ses notes et ses sites web, puis, avec un seul carnet d’adresses, ce carnet. <strong>Plus</strong> ne se montre que sur une fiche qui a l’un des quatre premiers. Une fiche d’un carnet en lecture seule ne propose ni <strong>Modifier</strong> ni <strong>Supprimer</strong> ;</li>
+<li>à côté de chaque adresse postale, <strong>Itinéraire</strong>, qui ouvre le chemin comme le fait le lieu d’un événement (<a href="agenda.html#status-map-directions">Agenda</a>) : dans votre application de cartes quand ce système en a une pour les liens <code>geo:</code>, avec le point où la carte l’a placée quand elle l’a, sinon sur la page d’OpenStreetMap, ou celle d’Apple sur un Mac ;</li>
+<li><strong>Lié à cela</strong> : les tâches qui la nomment, les événements où elle est invitée, les notes qui la mentionnent, et ce que vous lui avez lié à la main. Un courriel s’y montre quand vous le lui avez lié, de même que chaque courriel qu’elle vous a envoyé et dont Sioul a prouvé qu’il vient d’elle ; la <a href="mail.html#searching">recherche des courriels</a> trouve le reste, dont ce que vous lui avez envoyé.</li>
+<li><strong>Facturer ce client</strong>, qui ouvre un brouillon de facture pour ce contact dans Budgets ▸ Factures, et <strong>Fiche client…</strong> : ce qu’impriment ses factures (une entreprise, un particulier ou un organisme public, la dénomination, les adresses, un SIREN ou un numéro de TVA, la langue, la devise et le délai de ses factures), gardé parmi les propres listes de Sioul à côté de vos projets, jamais dans la fiche sur votre serveur de contacts. Une fois faite, la fiche se montre en une ligne au-dessus d’eux, « Fiche client : Une entreprise · Belgique · BE0123456789 · factures en français » ; sans fiche encore, le bouton dit <strong>Faire sa fiche client…</strong>, et part de la fiche de contact (<a href="time.html#your-clients">Vos clients</a>).</li>
+</ul>
+<p><strong>Pour le changer</strong>, <strong>Modifier</strong>, puis <strong>Enregistrer</strong> : il est modifié sur place. Sous le nom, <strong>Civilité, prénoms, nom de famille</strong> ouvre les parties du nom : sa civilité (M., Mme…), ses prénoms, son nom de famille et son suffixe, selon lesquels les autres programmes trient et s’adressent. Les parties que vous tapez sont gardées telles que vous les avez tapées ; une fiche qui n’en donne aucune les reçoit de son nom, une civilité au début allant à la civilité. Sur Android, <strong>Retour</strong> quitte le formulaire sans enregistrer. <strong>Pour en ajouter un</strong>, <strong>Nouveau contact</strong> au-dessus de la liste (un <strong>+</strong> seul à côté d’une fiche ouverte, et sur un téléphone), ou <strong>Nouveau ▾ ▸ Un contact</strong>. Quand plus d’un carnet d’adresses peut le recevoir, le formulaire demande lequel sous <strong>Carnet d’adresses</strong>, l’un déjà choisi : le carnet sur lequel la liste est filtrée, sinon celui où est allé votre dernier nouveau contact sur cet appareil, sinon le premier dans l’ordre où Contacts ⚙ les montre. Depuis un courriel, <strong>Ajouter aux contacts</strong> fait de l’expéditeur un contact en un clic, dans ce même carnet.</p>
+<p><strong>Pour en supprimer un</strong>, <strong>Supprimer</strong> sous sa fiche, à côté de <strong>Modifier</strong>, ou un clic droit sur son nom dans la liste (un appui long sur un écran tactile), puis <strong>Supprimer</strong> : la fiche se ferme, et la suppression attend dix secondes, avec <strong>Annuler</strong>. Une fiche d’un carnet d’adresses en lecture seule n’est jamais modifiée ni supprimée : sa fiche ne propose ni l’un ni l’autre, et le menu de sa ligne le dit.</p>
+<p><strong>Pour en déplacer un</strong> vers un autre carnet d’adresses, y compris d’un compte à l’autre, choisissez ce carnet sous <strong>Carnet d’adresses</strong>, sur sa fiche, qui montre le carnet où elle est. Quand l’autre endroit ne garderait pas quelque chose (Google garde moins qu’un serveur ouvert), ou quand le déplacement change qui peut vous joindre, Sioul dit quoi, et demande avant de le déplacer. Pour en déplacer plusieurs, sélectionnez-les (<a href="#many-at-once">Plusieurs contacts à la fois</a>).</p>
+<p>Quand vous écrivez un courriel, les adresses se complètent depuis vos contacts.</p>
+<h2 id="opening-hours">Horaires d’ouverture<a class="headerlink" href="#opening-hours" title="Permanent link">&para;</a></h2>
+<p>Les horaires d’un bureau s’écrivent une fois, sur sa fiche, à côté du numéro que vous appelez, et chaque tâche qui concerne ce bureau les suit.</p>
+<ul>
+<li><strong>Où</strong> : sur la fiche d’une organisation (une mairie, un centre des impôts, un cabinet, une boutique), ou de toute fiche qui a des horaires, la partie <strong>Horaires d’ouverture</strong> vient juste sous ses numéros ; sur une autre fiche, elle est sous <strong>Plus</strong>, avec <strong>Ajouter des horaires d’ouverture</strong> et un lien, <strong>C’est un bureau, une boutique ou un cabinet</strong>, qui marque la fiche comme celle d’une organisation, comme les autres programmes le lisent (son nom écrit comme son organisation, ou <code>KIND:org</code> en vCard 4.0) ; tout le reste de la fiche reste comme il était. Marquée par erreur, la fiche est remise comme avant avec <strong>Annuler</strong> dans la ligne d’état, ou plus tard, pendant trente jours, sous <strong>Fait récemment</strong> dans Contacts ▸ <strong>Doublons</strong>.</li>
+<li><strong>Ce qu’elle dit</strong> : en une ligne, ce qui est vrai maintenant (« Ouvert jusqu’à 12:00 », « Fermé : ouvre lundi à 9:00 », « Fermé pour le jour férié : ouvre demain à 9:00 ») ; puis ses horaires jour par jour (« Du lundi au vendredi : 9:00–12:00, 14:00–17:00 »), et « Fermé les jours fériés. », les jours fériés que Sioul connaît (Paramètres ▸ Heures), ou, quand Sioul n’en connaît encore aucun, où ajouter leur agenda ; sous <strong>Au téléphone</strong>, quand il répond au téléphone à d’autres heures, celles-là ; sa ligne libre, pour ce que Sioul ne sait pas compter (« Fermé en août, sur rendez-vous le jeudi »), montrée et jamais comptée ; et d’où viennent les horaires : « Saisis par vous le 20 novembre 2026 », ou « De l’annuaire de l’administration (service-public.gouv.fr), vérifiés le… », ou « D’OpenStreetMap (© les contributeurs d’OpenStreetMap), vérifiés le… ». Des horaires vérifiés il y a plus d’un an le disent, doucement, et proposent <strong>Les chercher à nouveau…</strong>.</li>
+<li><strong>Modifier</strong> (<strong>Ajouter des horaires d’ouverture</strong> sur une fiche qui n’en a pas) ouvre la semaine à remplir, une ligne par jour, vide quand c’est fermé, ou la même chose saisie en bref au-dessus : les jours, puis les heures, « lu-ve 9-12, 14-17 ; sa 9-12 » (les jours en deux lettres, en français ou en anglais, « mo-fr 9-12, 14-17 », ou en toutes lettres ; les heures en « 9 », « 9:30 » ou « 9h30 », chaque plage après la précédente) ; dessous, ce que Sioul y lit. Un jour que Sioul ne sait pas compter garde ce que vous avez saisi dans son champ, le dit dessous, et va dans la ligne libre quand vous enregistrez. « Di » est dimanche parmi des jours français et mardi parmi des jours allemands : écrit à côté de jours anglais, Sioul ne devine pas, et le dit. <strong>Ouvert les jours fériés</strong>, décoché, garde le bureau fermé les jours fériés que Sioul connaît ; « 24/7 » le coche. <strong>Répond au téléphone à d’autres heures</strong> ajoute celles-là, saisies de la même façon. Ce que Sioul ne sait pas compter va dans la ligne libre quand vous enregistrez ; rien de ce qui est saisi n’est perdu. Enregistrée sans que ses horaires changent, la fiche n’est pas écrite.</li>
+<li><strong>Les chercher…</strong> n’est proposé que sur une fiche qui dit être celle d’une organisation, ou qui a déjà des horaires ou une ligne libre (les saisir, c’est dire que c’est celle d’un bureau). Il ouvre ce qui serait envoyé, le nom du bureau et où il est, que vous pouvez corriger, et à qui : l’annuaire de l’administration (service-public.gouv.fr) pour un bureau dont l’adresse est en France (un code postal suivi de « France », ou votre région la France), et le service de recherche de la carte, celui d’OpenStreetMap sauf si vous en avez choisi un autre dans les réglages des Contacts. Avec les mots partent le nom et la version de Sioul, et vers la carte la langue de la fenêtre. Rien ne part avant que vous appuyiez sur <strong>Chercher</strong> ; alors une question part vers chacun, les deux en même temps. La réponse est une courte liste, <strong>Est-ce celui-ci ?</strong>, chaque bureau avec son adresse et ses horaires, sa source nommée. <strong>Celui-ci</strong> écrit ses horaires sur la fiche, avec leur source et le jour, et « Ouvert les jours fériés » quand la source le dit ; ce qu’il dit que Sioul ne sait pas compter s’ajoute à la ligne libre. Un numéro ou une adresse qui manque à la fiche est proposé ensuite (<strong>Ajouter son numéro … à la fiche</strong>), jamais écrit tout seul. Rien de trouvé ne change rien, et une recherche n’ôte jamais d’horaires à une fiche. La fiche d’une personne ne propose aucune recherche : le nom d’une personne n’est jamais envoyé nulle part. Google n’est pas une source : ses conditions ne laissent pas garder sur une fiche les horaires qu’il donne ; des horaires lus sur sa page peuvent être saisis en bref.</li>
+<li><strong>Rappeler…</strong> crée tout de suite la tâche « Appeler ‹nom› » : un appel, ce bureau attaché, proposée quand il répond. Un appui, aucun formulaire ; un second appui aussitôt ne crée rien de plus. Sur une fiche qui n’est pas celle d’un bureau et n’a pas d’horaires, c’est un simple appel, proposé à toute heure.</li>
+<li><strong>Les tâches qui les suivent</strong> : une tâche qui demande un bureau ouvert suit les horaires saisis sur elle, sinon ceux de la fiche du premier bureau qu’elle concerne qui en a (ceux du téléphone pour un appel), sinon les horaires habituels des bureaux (⚙ des tâches). Modifier la fiche modifie chaque tâche de ce bureau. Un appel ou une sortie à qui l’on donne un bureau dont la fiche a des horaires est coché <strong>Demande un bureau ouvert</strong> tout seul, comme les appels et sorties déjà liés à un bureau quand vous donnez pour la première fois des horaires à sa fiche sur cet appareil (saisis ou cherchés ; jamais quand la fiche arrive d’un autre appareil, où la coche a déjà été faite ou non) ; décochez-le et il le reste. Une tâche décochée dit qu’elle ne suit pas les horaires de son bureau, avec <strong>Les suivre</strong> (<a href="tasks.html#offices-have-hours">Tâches</a>).</li>
+<li><strong>Un bureau à l’étranger</strong> : ses horaires se lisent sur l’horloge de votre appareil, et les jours fériés sont ceux de vos agendas de jours fériés ; pour un bureau d’un autre pays ou d’un autre fuseau horaire, saisissez ses horaires tels qu’ils tombent sur votre horloge, et ses jours de fermeture dans la ligne libre.</li>
+<li><strong>Où ils sont gardés</strong> : sur la fiche, dans des lignes propres à Sioul, que les autres programmes et un Sioul plus ancien gardent telles qu’elles sont. La fiche d’un carnet que vous ne pouvez que lire montre ses horaires, et dit qu’ils ne peuvent pas y être écrits. Les carnets de Google pourraient ne pas les garder : y déplacer une telle fiche le dit d’abord.</li>
+</ul>
+<h2 id="how-they-reach-you">Comment on vous joint<a class="headerlink" href="#how-they-reach-you" title="Permanent link">&para;</a></h2>
+<p>Chaque personne est sur une liste, et la même liste vaut pour ses courriels, ses appels et ses messages dans les autres applications :</p>
+<ul>
+<li><strong>Sûrs</strong> : la famille, les amis, les collègues que vous choisissez. Vous seul y mettez quelqu’un.</li>
+<li><strong>Vos contacts</strong> (autrefois « Neutres ») : toute personne de vos carnets d’adresses, tant que vous n’en décidez pas autrement.</li>
+<li><strong>Restreints</strong> : les personnes dont vous préférez n’avoir des nouvelles qu’aux moments que vous choisissez.</li>
+<li><strong>Bloqués</strong> : jamais, sur aucun canal. Leurs courriels sont mis de côté pour de bon, et leurs appels sont refusés.</li>
+<li><strong>Inconnus</strong> (« Tous les autres » dans Ce qui vous joint) : toutes les personnes qui ne sont dans aucun de vos carnets d’adresses ni sur aucune liste. Leur premier courriel attend sur <a href="porch.html#the-lanes">le Porche</a>, dans le filtre des nouveaux expéditeurs, jusqu’à ce que vous les laissiez entrer.</li>
+</ul>
+<p>Votre choix pour la personne passe d’abord quand il la restreint ou la bloque ; puis <strong>Vos proches</strong>, pour une fiche liée à quelqu’un de <a href="#household">Vos proches</a> (sa propre ligne dans Ce qui vous joint, sûr partout ailleurs), au-dessus de Sûr ou de Vos contacts choisis à la main ; puis vos autres choix, puis ses catégories, quand une liste en nomme une (« Amis » sont sûrs) ; puis son carnet d’adresses. <strong>Comment … vous joint</strong> ouvre sa fiche : sa liste et pourquoi, <strong>Sa liste</strong> pour la choisir (<strong>Comme le disent ses groupes</strong>, ou l’une des quatre listes), <strong>Passe toujours</strong> pour les quelques personnes qui doivent toujours passer, ce qui vous joint de sa part à chaque moment de votre journée, <strong>Leurs propres heures</strong> pour ses appels et ses messages, ses appels du mois, sonnés ou refusés, et ses messages de la semaine quand un de vos téléphones les partage (<a href="notifications.html#a-persons-sheet">La fiche d’une personne</a>). Quand les courriels et les messages de chaque liste vous joignent, c’est à vous de le changer, dans Paramètres ▸ <a href="notifications.html#by-person">Ce qui vous joint</a> ; les appels se règlent pour chaque téléphone, dans Paramètres ▸ Appareils (<a href="calls.html#calls-per-phone">À chaque téléphone ses appels</a>). Par défaut, par exemple, les courriels d’un de vos contacts viennent pendant vos heures de travail et de démarches, et l’appel d’un inconnu part sur votre messagerie dès qu’un de vos téléphones filtre les appels.</p>
+<h2 id="categories">Les catégories<a class="headerlink" href="#categories" title="Permanent link">&para;</a></h2>
+<p>Les catégories sont les groupes que montre Nextcloud Contacts : « Famille », « Amis », « Voisins » ; une fiche peut en avoir plusieurs. Dans le formulaire, sous <strong>Catégories</strong>, × en retire une, et le champ qui les suit en ajoute une, choisie parmi celles qu’ont déjà vos fiches ou tapée. « amis » et « Amis » sont une seule catégorie, écrite comme vos fiches l’ont écrite d’abord. Les filtres, les changements de plusieurs contacts et Ce qui vous joint les appellent des groupes : c’est la même chose.</p>
+<p>Elles sont enregistrées dans la fiche elle-même : Nextcloud, votre téléphone et les autres programmes les voient, et une fiche enregistrée dans Sioul garde celles qu’elle avait. Une liste peut nommer une catégorie (Paramètres ▸ <a href="notifications.html#who-is-on-which-list">Ce qui vous joint</a>, sous <strong>Groupes</strong>) : ses personnes vous joignent alors comme le dit cette liste, par courriel, par téléphone et par les messages des autres applications, sauf si vous avez choisi autre chose pour elles sur leur fiche. Rien ne va sur une liste tout seul, famille et amis compris.</p>
+<h2 id="address-books">Les carnets d’adresses<a class="headerlink" href="#address-books" title="Permanent link">&para;</a></h2>
+<p>Un carnet d’adresses est l’endroit où des fiches sont gardées, et avec qui elles sont partagées : un sur votre Nextcloud, celui de Google, un sur cet appareil seulement. Contacts ⚙ ▸ <strong>Carnets d’adresses</strong> les montre chacun avec l’endroit où il est gardé, combien de contacts il contient, à qui il est (« À vous », « Partagé avec vous par Sam ») et s’il est modifiable. Une ligne s’ouvre sur ce qu’on peut en faire ; ce que vous choisissez ou tapez dans une ligne reste quand une synchronisation redessine la liste :</p>
+<ul>
+<li><strong>Nouveau carnet d’adresses…</strong> : sur un compte dont le serveur en crée, ou sur cet appareil seulement. Il est créé sur le serveur à la prochaine synchronisation.</li>
+<li><strong>Renommer</strong> : ici, et sur le serveur à la prochaine synchronisation, avec <strong>Annuler</strong>.</li>
+<li><strong>Fusionner avec…</strong> : d’abord la question, qui dit combien de contacts vont dans quel carnet, ce que ce carnet ne garderait pas, et qui le voit (« “Professionnel” est partagé avec bureau »). Puis tous les contacts vont dans l’autre carnet, et le carnet vidé est supprimé, ici et sur son serveur une fois qu’une réponse entière de son serveur le montre vide. Un carnet auquel quelqu’un a ajouté des contacts sur son serveur entre-temps est gardé, et revient ici avec eux, en disant pourquoi. <strong>Annuler</strong> les ramène tous, le carnet recréé quand il était sur cet appareil seulement.</li>
+<li><strong>Exporter…</strong>, sur un ordinateur : ses contacts en un fichier vCard, là où vous le choisissez : la copie à garder avant un grand changement, ou pour un autre programme. <strong>Avec eux… ▸ Exporter…</strong> fait de même pour une sélection. Un téléphone ne le propose pas encore.</li>
+<li><strong>Supprimer…</strong> : un carnet vide part tout de suite. Un carnet qui contient des contacts demande où ils vont : déplacés vers un autre carnet (avec la même question qu’une fusion), ou supprimés avec lui, après une copie gardée sur cet appareil. Le compte est celui de cet appareil : sur son serveur, le carnet part pour tous ceux avec qui il est partagé, et un carnet qui contient des contacts ajoutés là-bas depuis la dernière synchronisation est gardé et revient ici. <strong>Annuler</strong> le fait revenir tant que son serveur ne l’a pas supprimé ; ensuite, la copie est là pour être importée.</li>
+<li><strong>Partager</strong>, sur un Nextcloud : un utilisateur ou un groupe de ce serveur, pour lire ou pour modifier les contacts ; la ligne dit qui l’a, et <strong>Arrêter</strong> le reprend.</li>
+<li><strong>Ne plus montrer</strong>, pour un carnet que quelqu’un d’autre partage avec vous : il quitte cet appareil, et reste le sien.</li>
+<li><strong>Ses groupes décident qui peut me joindre</strong> : activé pour un carnet que vous seul pouvez modifier, et pour un carnet dont le serveur ne dit ni à qui il est ni avec qui il est partagé (sa ligne le dit : « Ce serveur ne dit pas qui peut modifier ce carnet ») ; désactivé, jusqu’à ce que vous l’activiez, pour un carnet que quelqu’un d’autre peut modifier (un que vous partagez avec d’autres pour le modifier, ou celui de quelqu’un d’autre), parce que quelqu’un qui peut le modifier pourrait sinon y ajouter une fiche dans un groupe qu’une liste laisse passer. Désactivé, ses contacts restent les vôtres, leurs groupes sont montrés et filtrés comme avant, et la place d’une fiche elle-même sur une liste compte toujours ; seuls ses groupes sont tenus à l’écart des listes. Quand ceux qui peuvent modifier un carnet changent (partagé pour modification ici ou ailleurs, une personne ajoutée ou retirée), une notification le dit une fois (une seule, qui nomme chaque carnet, quand plusieurs cessent ensemble), et sa ligne aussi, avec comment réactiver ses groupes. <strong>Ajouter vos expéditeurs sûrs</strong>, sous la liste Passent toujours (<a href="notifications.html#always-through">Passent toujours</a>), lit les groupes de la même façon. Un groupe tapé sur une fiche d’un tel carnet dit, sous les groupes, qu’il ne décide pas là qui peut vous joindre, avec le chemin vers l’interrupteur.</li>
+</ul>
+<p>Google garde un seul carnet d’adresses : Sioul le dit sur sa ligne et ne propose rien que Google refuserait. Les contacts y entrent et en sortent comme dans tout autre.</p>
+<h2 id="many-at-once">Plusieurs contacts à la fois<a class="headerlink" href="#many-at-once" title="Permanent link">&para;</a></h2>
+<p><strong>Sélectionner</strong>, au-dessus de la liste, donne une case à chaque ligne ; <strong>Sélectionner les 132 montrés</strong> prend tout ce que montrent les filtres. Un autre filtre ou une autre recherche ne laisse cochées que les fiches encore montrées, et <strong>Terminé</strong> range les cases. Sur un téléphone, la barre tient en une ligne : le compte est lui-même une case, qui prend tout ce que montrent les filtres, ou rien une fois tous cochés. Puis <strong>Avec eux…</strong> :</p>
+<ul>
+<li><strong>Déplacer vers un carnet d’adresses…</strong> : chaque fiche garde son identifiant, et rien de ce qui la désigne ne change (une tâche, une personne, une liste qui la nomme) ; deux fiches d’un même identifiant n’arrivent jamais dans un même carnet. La question dit qui voit ce carnet. Là où son serveur a son propre déplacement, la fiche y est déplacée, un changement pas encore envoyé partant d’abord ; sinon elle est copiée, et l’ancienne copie n’est supprimée qu’une fois la nouvelle arrivée. Une fiche que quelqu’un a changée sur le serveur avant que votre déplacement l’atteigne est gardée dans les deux carnets, telle que vous l’avez laissée et telle qu’il l’a changée, et c’est dit.</li>
+<li><strong>Ajouter à un groupe…</strong> et <strong>Retirer d’un groupe…</strong> : un groupe déjà utilisé, ou un nouveau tapé.</li>
+<li><strong>Mettre la civilité dans son champ…</strong> : une civilité au début d’un nom (M., Mr, Mme, Mlle, Dr, Me, Pr, Mrs, Ms, Miss, Monsieur, Madame…) va dans le champ de civilité de la fiche, et le nom montré la perd. Chaque fiche montre son nom avant et après, avec sa propre case : cochée quand le mot ne peut être qu’une civilité (suivi d’un point, ou Mme, Mlle, Mrs, Ms, Miss suivis d’un nom), décochée quand il peut faire partie d’un nom ou d’une entreprise (« Me », « Pr », « M » sans point, « Dr » sur la fiche d’une entreprise) ; vous cochez ce que vous voulez. Un nom de deux personnes (« M. et Mme Dupont », « Mr and Mrs Smith ») n’est jamais changé, et c’est dit. Le reste de la ligne du nom (ses autres noms, ses paramètres) reste tel quel. <strong>Les ajouter aussi à un groupe</strong> leur donne un groupe dans le même pas.</li>
+<li><strong>Exporter…</strong>, sur un ordinateur : les fiches sélectionnées en un fichier vCard, là où vous le choisissez (<a href="#address-books">Les carnets d’adresses</a>). Aucune fiche n’est changée.</li>
+<li><strong>Supprimer…</strong></li>
+</ul>
+<p>Chacune dit combien de fiches elle changera avant de commencer, et pourquoi certaines ne le peuvent pas (« son carnet d’adresses est en lecture seule »). Elle avance avec sa progression et un bouton <strong>Arrêter</strong>, et finit en nommant ce qu’elle n’a pas pu faire, fiche par fiche. Une fiche changée depuis qu’elle a été comptée reste telle quelle, et c’est dit. <strong>Annuler</strong>, dans la ligne d’état, reprend tout le changement pendant dix secondes ; ensuite, Contacts ⚙ ▸ Changements de nombreux contacts montre ceux des trente derniers jours, chacun avec <strong>Annuler…</strong>, demandé d’abord, ou la raison pour laquelle il ne peut plus l’être. Annuler remet chaque fiche touchée tant qu’elle est telle que le changement l’a laissée ; une fiche changée, déplacée ou supprimée depuis reste telle quelle, et est nommée.</p>
+<h2 id="importing">Importer des contacts<a class="headerlink" href="#importing" title="Permanent link">&para;</a></h2>
+<p><strong>Importer…</strong>, au-dessus de la liste (avec son mot ; sur un téléphone, dans le <strong>⋮</strong> de la liste), lit un fichier vCard (<code>.vcf</code>, comme l’écrivent Google, un téléphone ou un Nextcloud) ou un fichier CSV (<code>.csv</code>, comme l’exporte un tableur ou un carnet d’adresses). Sur un ordinateur, un fichier <code>.vcf</code> ouvert avec Sioul arrive dans la même fenêtre (un fichier <code>.csv</code> par « Ouvrir avec »). Sur Android, <strong>Importer…</strong> prend le fichier partout où va le sélecteur de fichiers d’Android (Sioul lit une copie qu’Android lui donne, retirée une fois lue) ; ouvrir le fichier avec Sioul depuis l’endroit où il est (Fichiers, un message) marche aussi. Le fichier est lu sur cet appareil ; rien n’est envoyé nulle part. Un fichier de plus de 32 Mo n’est pas lu. La fenêtre dit comment elle l’a lu : son encodage, et chaque limite atteinte (20 000 fiches ou lignes, 200 colonnes, une fiche de plus de 2 Mo, une cellule de plus de 64 Ko), un guillemet jamais fermé, une ligne avec plus de cellules que de colonnes, chacun en une phrase.</p>
+<ul>
+<li><strong>Pour un fichier CSV, comment ses colonnes sont séparées</strong> (points-virgules, virgules ou tabulations : trouvé par sa première ligne, et à vous de le changer), puis <strong>quelle colonne est quoi</strong> : chaque colonne se voit proposer un champ (civilité, prénoms, autres prénoms, nom de famille, le nom entier, suffixe, organisation, fonction, portable, téléphone, adresse électronique, rue, code postal, ville, région, pays, l’adresse postale entière, anniversaire, note, groupes, site web) ou <strong>Laisser de côté</strong>, deviné d’après son titre en français ou en anglais et montré avec ses premières valeurs. Les exports de Google et d’Outlook sont reconnus. Les colonnes peuvent être gardées sous un nom, gardées quand vous appuyez sur <strong>Importer</strong>, et reviennent d’elles-mêmes pour un fichier aux mêmes titres.</li>
+<li><strong>Où ils vont</strong> : un carnet d’adresses modifiable, ou un nouveau créé dans le même pas, et des groupes ajoutés à chaque nouveau contact (à ceux déjà là aussi, seulement si vous cochez la case).</li>
+<li><strong>Ceux déjà là</strong> sont trouvés par leur identifiant, ou par le même nom avec la même adresse électronique ou le même numéro, deux civilités différentes étant deux personnes (« M. Martin » et « Mme Martin ») : jamais écrits deux fois. Le même numéro ou la même adresse sous un autre nom est une autre personne (un foyer, un standard), importée comme sa propre fiche et comptée. Une fiche dont l’identifiant est déjà là sous un nom clairement autre est listée comme « même identifiant, autre nom », laissée telle quelle, avec sa propre case pour la compléter quand même. Un contact déjà là reste exactement tel qu’il est : le compte les liste un par un avec ce que le fichier leur ajouterait, et <strong>Les compléter avec ce que le fichier ajoute</strong>, décoché d’abord, l’ajoute. Rien de ce qu’ils contiennent n’est jamais remplacé. Deux fiches au seul même nom sont gardées toutes deux, pour que <a href="#duplicates">les doublons</a> les proposent. Les groupes que le fichier donne à ses nouveaux contacts sont listés, avec leur nombre ; l’un d’eux qu’une de vos listes lit n’est gardé que si vous cochez « Garder aussi les groupes qui décident qui peut vous joindre » ; la même case décide de ce que « Les compléter » donne à un contact déjà là.</li>
+<li><strong>Les compter</strong> dit ce qui va se passer avant que rien ne soit écrit : combien de lignes ont été lues comme contacts, les nouveaux, ceux déjà là, ceux trouvés deux fois dans le fichier, ceux importés à part, les numéros réécrits, les anniversaires qui se lisent de deux façons (gardés tels qu’écrits dans la note de la fiche), et les lignes qui ne se lisent pas. <strong>Importer</strong> le fait avec sa progression, et s’annule d’un seul coup avec <strong>Annuler</strong>.</li>
+</ul>
+<p>Les numéros écrits sans leur indicatif sont écrits avec (« +33 6… »), selon le pays choisi dans les réglages des contacts, quand vous cochez la case (cochée d’abord pour un fichier CSV) ; le compte dit combien. Une colonne de civilité va au champ de civilité ; une civilité au début d’un nom y va aussi quand vous cochez la case, là où elle ne peut être qu’une civilité. Le fichier <code>.xlsx</code> d’un tableur n’est pas lu : enregistrez-le d’abord en CSV.</p>
+<h2 id="duplicates">Les doublons<a class="headerlink" href="#duplicates" title="Permanent link">&para;</a></h2>
+<p><strong>Doublons</strong>, au-dessus de la liste, cherche deux choses, et ne change rien avant votre clic :</p>
+<ul>
+<li><strong>Un numéro ou une adresse électronique écrits deux fois sur une même fiche.</strong> « 04 65 71 12 34 » et « +33 4 65 71 12 34 » sont un seul numéro : les espaces, les points et l’indicatif du pays n’y changent rien. Chaque fiche concernée est listée avec ce qui partirait, coché ; <strong>Retirer les doublons</strong> garde un exemplaire de chaque, celui qui est écrit avec son pays, avec ce que les autres en disaient (mobile, travail).</li>
+<li><strong>Deux fiches qui pourraient être une seule personne</strong> : le même nom (dans n’importe quel ordre, sans tenir compte des majuscules ni des accents), le même numéro, ou la même adresse électronique. Elles viennent une paire à la fois, côte à côte, avec ce qu’elles ont en commun. Choisissez le nom gardé, puis <strong>Fusionner</strong> : une fiche garde tout des deux (numéros, adresses électroniques et postales, sites web, catégories, notes, et la photo, l’organisation et l’anniversaire du nom gardé quand elle en a), et l’autre est supprimée, ici et sur le serveur. <strong>Pas la même personne</strong> les garde à part et ne le redemande jamais, sur cet appareil et sur vos autres appareils une fois qu’ils partagent avec lui et ont tous un Sioul qui le connaît (un appareil encore sous 0.1.0 garde les siennes) ; <strong>Plus tard</strong> montre la paire suivante.</li>
+</ul>
+<p>Quand la fiche gardée est dans un carnet dont les groupes décident qui peut vous joindre et l’autre dans un carnet dont les groupes ne décident pas (quelqu’un d’autre peut le modifier), les groupes que seule l’autre porte sont laissés de côté : la fusion les nomme, avec une case, décochée, pour les prendre aussi, et dit ce que les prendre changerait.</p>
+<p><strong>Fait récemment</strong> liste ce qui a été nettoyé et fusionné, chacun avec <strong>Annuler</strong>, pendant trente jours : les fiches reviennent comme elles étaient, ici et sur le serveur. Les contacts gardés sur cet appareil seulement sont traités de la même façon.</p>
+<div class="admonition note">
+<p class="admonition-title">Les numéros écrits sans leur pays</p>
+<p>« 04 65 71 12 34 » n’a pas de pays : Sioul le lit comme un numéro du pays choisi dans les réglages des contacts, par défaut celui de votre système (la France en français). Cela ne sert qu’à comparer les numéros : vos fiches les gardent tels qu’ils sont écrits.</p>
+</div>
+<h2 id="the-map">La carte<a class="headerlink" href="#the-map" title="Permanent link">&para;</a></h2>
+<p><strong>Carte</strong>, au-dessus de la liste, montre sur une seule carte toutes les personnes qui ont une adresse postale, une épingle chacune ; une épingle ouvre la fiche, et <strong>Liste</strong> ramène la liste.</p>
+<p>Pour être placée, une adresse doit être transformée en un point sur la carte. Sioul ne le fait pas de lui-même : la première fois, il demande.</p>
+<div class="admonition note">
+<p class="admonition-title">Placer vos contacts</p>
+<p><strong>Les placer</strong> envoie les adresses postales de vos contacts au géocodeur d’OpenStreetMap (Nominatim), une fois chacune, une par seconde. Une adresse qu’il ne sait pas lire (le nom d’un lieu avant sa rue) est demandée une fois à la Base Adresse Nationale quand votre région est la France, puis à Photon, qui tolèrent les mots qu’ils ne connaissent pas. Rien d’autre ne part avec. Les lieux trouvés sont gardés sur cet appareil, et chaque adresse n’est demandée qu’une fois.</p>
+</div>
+<p>Les images de la carte viennent d’OpenStreetMap, demandées avec mesure et gardées. Vous pouvez donner une autre source dans les réglages.</p>
+<h2 id="on-a-phone">Sur Android<a class="headerlink" href="#on-a-phone" title="Permanent link">&para;</a></h2>
+<p>Sous Android, Sioul synchronise lui-même vos carnets d’adresses et en garde sa propre copie, à part des contacts de l’appareil. Avec votre accord (Paramètres ▸ Appareils, la carte de ce téléphone, <strong>Ce qu’Android doit permettre</strong> ▸ <strong>Contacts</strong>), il lit les contacts de l’appareil, et seulement pour trois choses : nommer un appelant que vos carnets d’adresses ne connaissent pas, reconnaître qui a écrit dans la notification d’une autre application, et voir lesquelles des personnes qui passent toujours sont en favori pour le mode « Ne pas déranger » d’Android. Il n’écrit jamais un contact, un nom ni un numéro : pour une personne qui devrait être en favori, il ouvre son contact dans votre application Contacts, ou le propre formulaire de cette application, rempli, pour que vous l’enregistriez. Il ne met lui-même un favori, et rien d’autre, qu’une fois que vous activez <strong>Les contacts favoris passent toujours, dans les deux sens</strong>, sous votre liste Passent toujours (désactivé tant que vous ne l’activez pas ; Android demande alors si Sioul peut modifier vos contacts) : un contact que vous mettez en favori sur le téléphone rejoint la liste sur chaque appareil, et chaque personne de la liste est mise en favori là où se trouve son contact. Un favori sur un serveur qui garde les favoris (un Nextcloud) compte de la même façon (<a href="notifications.html#always-through">Passent toujours</a>). Quand le téléphone filtre vos appels (<a href="calls.html">Les appels</a>), les appels d’une personne bloquée sont refusés avant que le téléphone sonne.</p>
+<h2 id="the-contacts-settings">Les réglages des contacts<a class="headerlink" href="#the-contacts-settings" title="Permanent link">&para;</a></h2>
+<p>Le ⚙ au-dessus de la liste, après ses boutons, a trois parties, <strong>Carnets d’adresses</strong>, <strong>Changements de nombreux contacts, ces trente derniers jours</strong> et <strong>Carte et numéros</strong> :</p>
+<ul>
+<li><strong>Carnets d’adresses</strong> : chacun avec l’endroit où il est gardé (une icône aussi : un disque pour celui sur cet appareil seulement, un nuage pour celui sur un serveur, comme dans chaque liste de carnets), combien de contacts, à qui il est et s’il est modifiable ; créés, renommés, fusionnés, supprimés et partagés là (<a href="#address-books">Les carnets d’adresses</a>). Sioul n’ajoute jamais de carnet de lui-même : c’est vous qui le faites, ici.</li>
+<li><strong>Les nouveaux contacts vont dans</strong> : le carnet où va un nouveau contact ; le formulaire du contact peut en choisir un autre. Sans choix, le carnet que la liste montre seul, sinon le dernier utilisé sur cet appareil, sinon le premier.</li>
+<li><strong>Changements de nombreux contacts</strong> : ceux des trente derniers jours, le plus récent d’abord, chacun avec ce qu’il a fait et quand, et <strong>Annuler…</strong> ou la raison pour laquelle il ne peut plus l’être (<a href="#many-at-once">Plusieurs contacts à la fois</a>).</li>
+<li><strong>Placer les contacts sur la carte</strong> : activé ou désactivé.</li>
+<li><strong>Le service de recherche de la carte</strong> : là où Sioul demande où se trouve une adresse (la carte des contacts, celle d’un événement) et où est un bureau et ses horaires (<strong>Les chercher…</strong>), seulement quand vous le demandez : par défaut celui d’OpenStreetMap (Nominatim) ; une autre adresse (<code>https://…</code>), ou <strong>Aucun</strong>, qui arrête les deux. Les règles d’OpenStreetMap demandent qu’une application puisse quitter son service, ou s’arrêter, sans mise à jour : Sioul n’est jamais commandé à distance, par principe, et ce réglage est donc cet interrupteur ; il suit vos réglages sur vos autres appareils. Quand le service demande à Sioul d’attendre (il répond 403 ou 429), Sioul le dit une fois et ne l’interroge plus de la journée, pour les deux usages.</li>
+<li><strong>Tuiles de carte</strong> : d’où viennent les images de la carte, en <code>https://…/{z}/{x}/{y}.png</code>. Vide : celles d’OpenStreetMap.</li>
+<li><strong>Pays des numéros de téléphone écrits sans indicatif</strong> : le pays auquel appartient « 04 65 71 12 34 », pour retrouver le même numéro écrit « +33 4 65 71 12 34 ». Par défaut, celui de votre système, quand c’est l’un des 34 pays et territoires dont Sioul connaît la numérotation ; sinon ces numéros sont comparés tels qu’ils sont écrits, jusqu’à ce que vous choisissiez un pays.</li>
+</ul>
+<h2 id="where-contacts-live">Où vivent les contacts<a class="headerlink" href="#where-contacts-live" title="Permanent link">&para;</a></h2>
+<p>Sur votre serveur de contacts, en fiches standard : votre téléphone et les autres programmes les voient. Modifier un contact dans Sioul ne change que ce que vous avez changé : une photo ou les champs d’un autre programme restent tels qu’ils étaient. Quand une fiche a été modifiée ici et sur le serveur entre deux synchronisations, la version du serveur est gardée, et la vôtre est mise de côté parmi les versions précédentes (<strong>Paramètres ▸ Partage ▸ Voir les versions précédentes</strong>, sous <strong>Vos agendas et contacts</strong>), sur Android aussi, à remettre si vous la préférez ; la ligne d’état le dit.</p>
+<p>Les contacts Google marchent de la même façon, en gardant moins : Sioul les écrit comme Google les lit, et dit ce qui serait perdu avant d’y déplacer un contact.</p>
+<h2 id="not-there-yet">Pas encore là<a class="headerlink" href="#not-there-yet" title="Permanent link">&para;</a></h2>
+<p>Changer la photo d’un contact dans Sioul est prévu. Sioul ne fait pas d’agenda des anniversaires de vos contacts, et ne garde pas de corbeille pour les contacts supprimés au-delà d’<strong>Annuler</strong> : dix secondes dans la ligne d’état, trente jours pour un changement de plusieurs contacts à la fois (Contacts ⚙ ▸ Changements de nombreux contacts).</p>
+<h2 id="going-further">Pour aller plus loin<a class="headerlink" href="#going-further" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Quand deux fiches sont prises pour une seule personne</strong> : un numéro, une adresse électronique ou un nom que partagent plus de quatre fiches (un standard, un bureau, un nom courant) ne dit rien d’une personne, et ne forme donc aucune paire. Les paires qui ont le plus en commun viennent d’abord. Les fiches que vous ne pouvez que lire ne sont jamais nettoyées ni fusionnées.</li>
+<li><strong>Ce que garde une fusion</strong> : la fiche du nom gardé reste telle qu’elle est, et prend à l’autre ce qui lui manque : numéros, adresses électroniques et postales, sites web, adresses de messagerie instantanée, catégories, surnoms, clés publiques ; les notes des deux, mises bout à bout ; la photo, l’organisation et l’anniversaire de l’autre seulement quand la fiche gardée n’en a pas ; et les champs d’autres programmes qu’elle porte, sauf si la fiche gardée a les mêmes.</li>
+<li><strong>Annuler après une synchronisation</strong> : quand une fiche a changé après son nettoyage ou sa fusion (une synchronisation, une modification), sa nouvelle version est mise de côté dans un fichier avant que l’ancienne soit réécrite : rien n’est perdu, dans un sens comme dans l’autre.</li>
+<li><strong>Qui décide de la liste d’une personne</strong>, le plus précis d’abord : son adresse ou son numéro sur une liste ; sa fiche ; ses catégories ; un domaine ou le début d’un numéro (<code>*@example.org</code>, les premiers chiffres d’un standard) ; puis Vos contacts, quand elle est dans un carnet d’adresses ou que vous l’avez laissée entrer. À niveau égal, bloqué passe avant restreint, vos contacts et sûr.</li>
+<li><strong>La photo d’une fiche</strong> est lue dans la fiche elle-même. Une fiche dont la photo est une adresse web (<code>https</code> seulement) ne la fait jamais venir d’elle-même : la fiche propose <strong>Charger la photo</strong>, en nommant le serveur. Si vous appuyez, Sioul le demande une fois à ce serveur (vingt secondes et un mégaoctet au plus, une image seulement) et en garde la copie ici, que la fiche montre ensuite.</li>
+</ul>
+<h2 id="why-it-works-this-way">Pourquoi cela fonctionne ainsi<a class="headerlink" href="#why-it-works-this-way" title="Permanent link">&para;</a></h2>
+<p><strong>Les carnets pour garder et partager, les groupes pour décider.</strong> Un carnet d’adresses dit où une fiche est gardée et avec qui elle est partagée ; un groupe dit ce que la personne est pour vous (un client, un fournisseur, la famille). Seuls les groupes, avec vos propres choix, décident de qui vous joint, jamais un carnet (une exception, de confiance : les groupes d’un carnet que quelqu’un d’autre peut modifier ne comptent qu’une fois que vous le dites pour ce carnet, puisqu’il pourrait sinon y ajouter une fiche dans un groupe qu’une liste laisse passer) : ranger des contacts entre des carnets dont les groupes comptent ne change jamais qui peut vous joindre, et une fiche déplacée vers un autre carnet garde son identifiant, ses groupes et sa liste. Un déplacement, une fusion, un groupe donné ou un import qui entre dans un carnet dont les groupes sont tenus à l’écart, ou qui en sort, dit avant de commencer, chiffres à l’appui, ce qu’il change. Les groupes voyagent dans chaque fiche vers toutes les applications, et vers Google, qui ne garde qu’un carnet d’adresses ; la même règle vaut donc partout où sont vos contacts.</p>
+<p>Une personne n’est pas une fiche. Une fiche sert à joindre quelqu’un, et toutes les applications de votre téléphone la lisent, comme le serveur qui la garde ; un bébé n’a pas de fiche, et une personne peut en avoir deux. Une personne est donc une fiche de Sioul, gardée sur vos appareils, liée aux contacts qui sont elle.</p>
+<p>Rien n’est écrit dans vos fiches. Le format vCard a une ligne pour les liens entre personnes (RFC 6350), mais aucun carnet d’adresses ne la garde comme un lien que toutes les applications suivent : Google garde un nom et un type, Apple un nom étiqueté, Nextcloud un texte typé, et le serveur de contacts de Google n’a aucune place pour elle. Écrit dans une fiche, « Léa : enfant » serait lu par toutes les applications qui lisent vos contacts, et ce sont les plus proches qui peuvent mal user de tels détails : des partenaires violents font des fonctions familiales ordinaires un moyen de surveiller (Freed et al. 2018 ; Levy et Schneier 2020).</p>
+<p>Chaque personne est fermée aux agents d’IA tant que vous ne l’ouvrez pas. Garder les papiers de votre famille sur vos propres appareils est une affaire domestique, que le droit des données vous laisse (RGPD, art. 2, § 2, c) ; ce qu’un agent lit part chez l’entreprise qui fait tourner son modèle, hors de votre foyer, et les données des enfants méritent une protection particulière (RGPD, considérant 38). Un agent ne voit donc les papiers d’une personne qu’une fois cette personne ouverte, et jamais les papiers de santé de personne d’autre que vous.</p>
+<p>Sioul ne surveille personne : pas de position, pas de « vu à », pas de lecture des messages de quiconque, pas de compte de ce qui a été fait pour qui. Les enfants ont mis une étoile aux applications de contrôle parental dans trois avis sur quatre, et plus de contrôle allait avec plus de risques, non moins (Ghosh et al. 2018) ; des enfants adultes voulaient des capteurs et du suivi plus que leurs mères (Berridge et Wetle 2020). Le soin s’achève dans la réponse de qui le reçoit (Tronto 1993) : Sioul ne garde rien sur quelqu’un que vous ne pourriez lui montrer.</p>
+<p>Plus de détails dans <a href="https://sioul.aurelienpierre.com/dev/research.html">ce que dit la recherche (en anglais)</a>, constats 55 à 60.</p>
+<h2 id="compared-with-other-apps">Comparé à d’autres applications<a class="headerlink" href="#compared-with-other-apps" title="Permanent link">&para;</a></h2>
+<p><strong>Trouver les doublons n’est pas propre à Sioul.</strong> Google Contacts propose des fusions sous « Fusionner et corriger ». Apple Contacts cherche les doublons sur le Mac, et sur iPhone et iPad trouve les fiches qui ont le même prénom et le même nom. KAddressBook trouve les fiches qui ont le même nom ou le même surnom, ou une adresse électronique en commun, et Proton Contacts propose de fusionner les fiches qui portent le même nom. Ce que Sioul fait à sa façon :</p>
+<ul>
+<li><strong>Il fusionne les fiches elles-mêmes, sur le serveur qui les garde</strong>, le vôtre ou celui de Google, pour que votre téléphone et toutes les autres applications ne voient ensuite qu’une fiche. KAddressBook le fait aussi ; GNOME Contacts et Fossify ne font que montrer deux fiches comme une seule, dans leur propre fenêtre.</li>
+<li><strong>Il compare les numéros selon le plan de numérotation de chaque pays</strong>, pour que « 04 65 71 12 34 » et « +33 4 65 71 12 34 » soient un seul numéro, là où GNOME Contacts compare leurs sept derniers chiffres.</li>
+<li><strong>Il laisse de côté ce que beaucoup de fiches partagent</strong> : un numéro, une adresse électronique ou un nom présents sur plus de quatre fiches ne forment aucune paire.</li>
+<li><strong>Il annule chaque fusion à part, pendant trente jours</strong>, ici et sur le serveur, là où Google, et Apple sur iCloud.com, ne peuvent que remettre tout le carnet d’adresses à un moment antérieur, et où KAddressBook, Proton et Nextcloud ne décrivent aucune annulation.</li>
+</ul>
+<p>En octobre 2026, d’après la documentation de chaque application.</p>
+<p>✓ documenté ; <strong>en partie</strong>, avec une note ; ✗ introuvable dans la documentation de l’application (pour Sioul : pas fait) ; ? pas confirmé ; — sans objet. La colonne de Sioul a été vérifiée dans son code.</p>
+<div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">Au quotidien</label><label for="__tabbed_1_2">Technique</label></div>
+<div class="tabbed-content">
+<div class="tabbed-block">
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Sioul</th>
+<th>Google</th>
+<th>Apple</th>
+<th>Outlook</th>
+<th>Thunderbird</th>
+<th>DAVx⁵ + Fossify</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Trouve les doublons et les fusionne quand vous le dites</td>
+<td>✓</td>
+<td>✓</td>
+<td>✓</td>
+<td>en partie¹</td>
+<td>en partie²</td>
+<td>en partie³</td>
+</tr>
+<tr>
+<td>Prend « 04 65 71 12 34 » et « +33 4 65 71 12 34 » pour un seul numéro</td>
+<td>✓</td>
+<td>?⁴</td>
+<td>?</td>
+<td>?</td>
+<td>en partie⁵</td>
+<td>en partie⁶</td>
+</tr>
+<tr>
+<td>Annule une fusion plus tard</td>
+<td>✓⁷</td>
+<td>en partie⁸</td>
+<td>en partie⁹</td>
+<td>?¹⁰</td>
+<td>✗</td>
+<td>—¹¹</td>
+</tr>
+<tr>
+<td>Montre vos contacts sur une carte</td>
+<td>✓</td>
+<td>en partie¹²</td>
+<td>en partie¹²</td>
+<td>?</td>
+<td>✗¹³</td>
+<td>en partie¹⁴</td>
+</tr>
+<tr>
+<td>Des groupes qui vous suivent sur vos autres appareils</td>
+<td>✓</td>
+<td>en partie¹⁵</td>
+<td>✓</td>
+<td>✓¹⁶</td>
+<td>en partie¹⁷</td>
+<td>✓</td>
+</tr>
+<tr>
+<td>Bloque quelqu’un sur tous les canaux à la fois</td>
+<td>✓¹⁸</td>
+<td>en partie¹⁹</td>
+<td>✓²⁰</td>
+<td>en partie²¹</td>
+<td>en partie²¹</td>
+<td>en partie²²</td>
+</tr>
+<tr>
+<td>Laisse passer les personnes choisies aux moments choisis</td>
+<td>✓²³</td>
+<td>en partie²⁴</td>
+<td>✓</td>
+<td>en partie²⁵</td>
+<td>✗</td>
+<td>en partie²⁶</td>
+</tr>
+<tr>
+<td>Liste les tâches, les événements et les notes liés à la personne</td>
+<td>✓</td>
+<td>en partie²⁷</td>
+<td>?</td>
+<td>en partie²⁸</td>
+<td>✗²⁹</td>
+<td>✗</td>
+</tr>
+<tr>
+<td>Liste les courriels échangés avec elle</td>
+<td>en partie³⁰</td>
+<td>en partie²⁷</td>
+<td>?</td>
+<td>✓</td>
+<td>en partie²⁹</td>
+<td>✗</td>
+</tr>
+<tr>
+<td>Retrouve un contact supprimé</td>
+<td>en partie³¹</td>
+<td>✓</td>
+<td>en partie⁹</td>
+<td>✓</td>
+<td>✗</td>
+<td>✗</td>
+</tr>
+<tr>
+<td>Importe et exporte des fichiers vCard</td>
+<td>✓³²</td>
+<td>✓</td>
+<td>✓</td>
+<td>en partie³³</td>
+<td>✓</td>
+<td>✓</td>
+</tr>
+<tr>
+<td>Met les anniversaires de vos contacts dans votre agenda</td>
+<td>✗³⁴</td>
+<td>✓</td>
+<td>✓</td>
+<td>✓</td>
+<td>✗</td>
+<td>✓³⁵</td>
+</tr>
+<tr>
+<td>Pour d’autres personnes : celles pour qui vous faites des démarches</td>
+<td>✓³⁶</td>
+<td>en partie³⁷</td>
+<td>en partie³⁸</td>
+<td>?</td>
+<td>?</td>
+<td>?</td>
+</tr>
+</tbody>
+</table>
+<ol>
+<li>Le nouvel Outlook et Outlook sur le web cachent une fiche qui est la copie exacte d’une autre, ou une partie d’une autre, sans demander et sans fusionner ; Outlook classique ne demande que quand vous enregistrez ou importez un doublon.</li>
+<li>Seulement avec le module complémentaire Duplicate Contacts Manager, fait par quelqu’un d’autre : vous modifiez ou supprimez une fiche de chaque paire.</li>
+<li>Fossify montre les fiches qui portent le même nom comme une seule entrée, sans demander ; les fiches enregistrées ne sont pas fusionnées.</li>
+<li>Google garde la forme internationale de chaque numéro, mais ne dit pas s’il s’en sert pour trouver les doublons.</li>
+<li>Avec le module de la note 2, une fois qu’on lui a donné un indicatif de pays ; les numéros sont comparés, jamais réécrits.</li>
+<li>Sur l’écran d’un contact, les numéros qui finissent par les mêmes neuf chiffres ne sont montrés qu’une fois.</li>
+<li>Chaque nettoyage et chaque fusion à part, pendant trente jours.</li>
+<li>« Annuler les modifications » remet tout le carnet d’adresses à un moment des 30 derniers jours, en annulant chaque changement fait depuis.</li>
+<li>Aucune annulation de fusion ni aucune corbeille ne sont décrites ; iCloud.com peut remettre une copie antérieure de tous vos contacts.</li>
+<li>Le nouvel Outlook ne fusionne rien ; Outlook classique ne décrit aucune annulation de sa mise à jour d’un contact existant.</li>
+<li>Rien n’est fusionné dans les fiches enregistrées : désactiver le réglage montre de nouveau les fiches séparées.</li>
+<li>L’adresse d’un contact s’ouvre dans Google Maps, ou dans Plans d’Apple ; une carte de tous vos contacts n’est pas décrite.</li>
+<li>« Get Map » a disparu avec le nouveau carnet d’adresses de Thunderbird 102 ; la demande pour le faire revenir est ouverte.</li>
+<li>Une adresse postale s’ouvre dans l’application de cartes que vous avez installée.</li>
+<li>Les libellés s’affichent dans Gmail et dans l’application Android de Google ; le CardDAV de Google ne les transmet pas aux autres applications.</li>
+<li>Entre les applications d’Outlook, sur le même compte Microsoft.</li>
+<li>Des listes de diffusion, dans les carnets gardés sur l’ordinateur seulement ; les groupes d’un serveur ne s’affichent pas encore.</li>
+<li>Leurs courriels sont mis de côté, leurs messages dans les autres applications ne viennent jamais, et leurs appels sont refusés sur un téléphone Android qui filtre les appels.</li>
+<li>L’application Contacts d’Android bloque les appels et les SMS d’un contact ; Gmail bloque les courriels à part, et l’un ne s’applique pas à l’autre.</li>
+<li>Un seul blocage couvre Téléphone, FaceTime, Messages et Mail, sur tous les appareils du même compte Apple.</li>
+<li>Les courriels seulement, par une liste de blocage ou un filtre ; il ne gère pas les appels.</li>
+<li>Les appels et les SMS, par les numéros bloqués d’Android ; pas les courriels.</li>
+<li>Les courriels sur chaque appareil ; les appels et les messages des autres applications sur un téléphone Android où Sioul tourne.</li>
+<li>Les modes d’Android laissent passer les appels et les messages de personnes choisies ; les courriels sont à part.</li>
+<li>Son application pour téléphone coupe ses notifications selon un horaire ; laisser passer des personnes choisies n’est pas décrit.</li>
+<li>Le mode « Ne pas déranger » d’Android peut laisser passer les contacts en favori.</li>
+<li>Pour les comptes professionnels et scolaires seulement : les conversations et les réunions avec les personnes de votre organisation.</li>
+<li>La fiche de profil, dans l’application d’Outlook pour téléphone, montre les événements que vous partagez.</li>
+<li>Un bouton cherche les courriels du contact, un autre crée un événement avec lui ; la fiche ne liste rien.</li>
+<li>Les courriels qu’elle vous a envoyés et dont Sioul a prouvé qu’ils viennent d’elle, et ceux que vous lui avez liés ; ce que vous lui avez envoyé, par la recherche des courriels.</li>
+<li><strong>Annuler</strong> pendant dix secondes après <strong>Supprimer</strong> ; les contacts supprimés depuis une sélection reviennent pendant trente jours (Contacts ⚙ ▸ Changements de nombreux contacts) ; pas de corbeille.</li>
+<li>Les fichiers vCard et CSV s’importent, ceux déjà là trouvés par leur identifiant ou leur nom et laissés tels quels sauf si vous demandez de les compléter ; un carnet ou une sélection s’exporte en un fichier vCard, sur un ordinateur.</li>
+<li>Outlook classique ouvre et enregistre des vCard une par une ; le nouvel Outlook et le web importent et exportent du CSV seulement.</li>
+<li>Sioul ne fait pas d’agenda des anniversaires ; celui que garde votre serveur (Nextcloud en garde un) s’affiche comme tout agenda que vous ne pouvez que lire.</li>
+<li>Dans Fossify Calendar ; Etar n’en a pas.</li>
+<li>Des personnes gardées par vous, sur vos appareils, liées à leurs papiers et à leurs fiches, chacune fermée aux agents d’IA tant qu’elle n’est pas ouverte (<a href="#household">Vos proches</a>).</li>
+<li>La « relation » d’un contact garde le nom d’une autre personne et un type, en texte ; Family Link fait du compte d’un enfant un membre d’un groupe familial, dont le parent voit la position.</li>
+<li>Les « noms associés » sont des noms étiquetés, liés à aucune fiche ; l’organisateur du Partage familial voit le Temps d’écran des membres, et les membres partagent leur position à moins de l’éteindre.</li>
+</ol>
+</div>
+<div class="tabbed-block">
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Sioul</th>
+<th>Google</th>
+<th>Apple</th>
+<th>Outlook</th>
+<th>Thunderbird</th>
+<th>DAVx⁵ + Fossify</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Tout serveur CardDAV, en lecture et en écriture</td>
+<td>✓</td>
+<td>en partie¹</td>
+<td>✓</td>
+<td>✗²</td>
+<td>✓</td>
+<td>✓</td>
+</tr>
+<tr>
+<td>Les contacts Google, en lecture et en écriture</td>
+<td>✓</td>
+<td>—</td>
+<td>en partie³</td>
+<td>en partie⁴</td>
+<td>✓⁵</td>
+<td>✓⁶</td>
+</tr>
+<tr>
+<td>Garde les groupes dans chaque fiche, où les autres applications les trouvent</td>
+<td>✓</td>
+<td>✗⁷</td>
+<td>✗⁷</td>
+<td>en partie⁸</td>
+<td>✗⁹</td>
+<td>✓¹⁰</td>
+</tr>
+<tr>
+<td>Contacts chiffrés de bout en bout</td>
+<td>✗¹¹</td>
+<td>✗</td>
+<td>✗¹²</td>
+<td>✗¹³</td>
+<td>✗</td>
+<td>✗</td>
+</tr>
+<tr>
+<td>Logiciel libre</td>
+<td>✓ GPL-3.0+</td>
+<td>✗</td>
+<td>✗</td>
+<td>✗</td>
+<td>✓ MPL-2.0</td>
+<td>✓ GPL-3.0</td>
+</tr>
+</tbody>
+</table>
+<ol>
+<li>Les autres applications joignent les contacts de Google par CardDAV ; Google Contacts ne peut pas ajouter le carnet d’adresses d’un autre serveur.</li>
+<li>Microsoft ne cite pas CardDAV parmi les comptes qu’ajoute Outlook, et dit qu’Outlook pour Mac ne le prend pas en charge.</li>
+<li>En lecture et en écriture sur iPhone et iPad ; en lecture seule sur le Mac.</li>
+<li>Le nouvel Outlook et l’application d’Outlook pour téléphone copient les contacts d’un compte Gmail dans le nuage de Microsoft ; Outlook classique importe un export CSV.</li>
+<li>Par le CardDAV de Google et la connexion de Google ; les libellés ne passent pas.</li>
+<li>Par le propre compte Google d’Android, ou par DAVx⁵, qui le dit « pas officiellement pris en charge » ; les libellés ne passent pas.</li>
+<li>Les groupes sont des objets à part (les libellés de Google, les groupes d’Apple), pas des mots dans chaque fiche.</li>
+<li>Les catégories sont gardées sur chaque contact, dans le format propre à Microsoft.</li>
+<li>Les groupes et les catégories d’un serveur ne s’affichent pas encore.</li>
+<li>DAVx⁵ garde les groupes en catégories dans chaque fiche, ou en fiches à part, comme vous le choisissez pour chaque compte.</li>
+<li>Les contacts d’un serveur peuvent être lus par ce serveur, comme avec toute application CardDAV. Ce que Sioul partage entre vos appareils (qui est sur quelle liste, les appels filtrés, les carnets d’adresses gardés sur un appareil) est scellé.</li>
+<li>Pas non plus avec la protection avancée des données : Apple dit que CardDAV n’a pas de chiffrement de bout en bout intégré.</li>
+<li>Chiffrés en chemin et sur les disques de Microsoft, avec des clés que Microsoft détient.</li>
+</ol>
+</div>
+</div>
+</div>
+<p><strong>Les autres carnets d’adresses.</strong> GNOME Contacts propose de lier deux fiches qui ont un numéro, une adresse électronique ou un nom proche en commun, se souvient d’un « non », et vous laisse les délier à tout moment ; il laisse les deux fiches telles qu’elles sont dans leurs carnets. Nextcloud Contacts fusionne deux fiches que vous choisissez, côte à côte, champ par champ, et garde les groupes dans chaque fiche, comme Sioul les lit ; il ne cherche pas les doublons de lui-même. Proton Contacts chiffre de bout en bout chaque champ d’une fiche, sauf le nom et les adresses électroniques, et n’a pas de CardDAV.</p>
+<details class="info">
+<summary>Sources (en anglais)</summary>
+<ul>
+<li>Google Contacts : fusionner les doublons (« Fusionner et corriger »), <a href="https://support.google.com/contacts/answer/7078226">https://support.google.com/contacts/answer/7078226</a>, lu le 8 octobre 2026.</li>
+<li>Google Contacts : supprimer, restaurer et bloquer des contacts, et annuler des modifications, <a href="https://support.google.com/contacts/answer/7280886">https://support.google.com/contacts/answer/7280886</a>, lu le 8 octobre 2026.</li>
+<li>Google Contacts : les contacts sous Android, regroupés et libellés, <a href="https://support.google.com/contacts/answer/30970">https://support.google.com/contacts/answer/30970</a>, lu le 8 octobre 2026.</li>
+<li>Google Maps : l’adresse d’un contact sur la carte, <a href="https://support.google.com/maps/answer/3131570">https://support.google.com/maps/answer/3131570</a>, lu le 8 octobre 2026.</li>
+<li>Compte Google : les utilisateurs bloqués, et ce que couvre un blocage, <a href="https://support.google.com/accounts/answer/6388749">https://support.google.com/accounts/answer/6388749</a>, lu le 8 octobre 2026.</li>
+<li>Gmail : bloquer un expéditeur, <a href="https://support.google.com/mail/answer/8151">https://support.google.com/mail/answer/8151</a>, lu le 8 octobre 2026.</li>
+<li>Android : les modes et « Ne pas déranger », <a href="https://support.google.com/android/answer/9069335">https://support.google.com/android/answer/9069335</a>, lu le 8 octobre 2026.</li>
+<li>Téléphone de Google : le filtrage des appels, <a href="https://support.google.com/phoneapp/answer/9118387">https://support.google.com/phoneapp/answer/9118387</a>, lu le 8 octobre 2026.</li>
+<li>Google Workspace Updates : la page d’un contact pour les comptes professionnels (juin 2021), <a href="https://workspaceupdates.googleblog.com/2021/06/update-google-contacts-experience.html">https://workspaceupdates.googleblog.com/2021/06/update-google-contacts-experience.html</a>, lu le 8 octobre 2026.</li>
+<li>Google Agenda : les anniversaires, <a href="https://support.google.com/calendar/answer/6084659">https://support.google.com/calendar/answer/6084659</a>, lu le 8 octobre 2026.</li>
+<li>API Google People : CardDAV, <a href="https://developers.google.com/people/carddav">https://developers.google.com/people/carddav</a>, lu le 8 octobre 2026.</li>
+<li>API Google People : la ressource « person » (la forme internationale des numéros), <a href="https://developers.google.com/people/api/rest/v1/people">https://developers.google.com/people/api/rest/v1/people</a>, lu le 8 octobre 2026.</li>
+<li>API Google People : les groupes de contacts, <a href="https://developers.google.com/people/api/rest/v1/contactGroups">https://developers.google.com/people/api/rest/v1/contactGroups</a>, lu le 8 octobre 2026.</li>
+<li>Contacts pour Mac : fusionner des fiches, <a href="https://support.apple.com/guide/contacts/merge-contact-cards-adrbk1456/mac">https://support.apple.com/guide/contacts/merge-contact-cards-adrbk1456/mac</a>, lu le 8 octobre 2026.</li>
+<li>Guide de l’iPhone : fusionner ou masquer des contacts en double, <a href="https://support.apple.com/guide/iphone/merge-or-hide-duplicate-contacts-iph2ab28320d/ios">https://support.apple.com/guide/iphone/merge-or-hide-duplicate-contacts-iph2ab28320d/ios</a>, lu le 8 octobre 2026.</li>
+<li>Guide d’iCloud : restaurer des contacts, <a href="https://support.apple.com/guide/icloud/restore-contacts-mm1d9cfdb498/icloud">https://support.apple.com/guide/icloud/restore-contacts-mm1d9cfdb498/icloud</a>, lu le 8 octobre 2026.</li>
+<li>Contacts pour Mac : l’adresse d’un contact sur une carte, <a href="https://support.apple.com/guide/contacts/show-a-contacts-address-on-a-map-adrb183385bb/mac">https://support.apple.com/guide/contacts/show-a-contacts-address-on-a-map-adrb183385bb/mac</a>, lu le 8 octobre 2026.</li>
+<li>Guide de sécurité personnelle d’Apple : bloquer les appels et les messages, <a href="https://support.apple.com/guide/personal-safety/block-calls-and-messages-ipsac1e87c54/web">https://support.apple.com/guide/personal-safety/block-calls-and-messages-ipsac1e87c54/web</a>, lu le 8 octobre 2026.</li>
+<li>Guide de l’iPhone : laisser passer des personnes avec un mode Concentration, <a href="https://support.apple.com/guide/iphone/allow-or-silence-notifications-for-a-focus-iph21d43af5b/ios">https://support.apple.com/guide/iphone/allow-or-silence-notifications-for-a-focus-iph21d43af5b/ios</a>, lu le 8 octobre 2026.</li>
+<li>Guide de l’iPhone : filtrer et bloquer les appels, <a href="https://support.apple.com/guide/iphone/screen-and-block-calls-iphe4b3f7823/ios">https://support.apple.com/guide/iphone/screen-and-block-calls-iphe4b3f7823/ios</a>, lu le 8 octobre 2026.</li>
+<li>Calendrier pour Mac : les jours fériés et les anniversaires, <a href="https://support.apple.com/guide/calendar/show-holidays-and-birthdays-iclead4e0ec3/mac">https://support.apple.com/guide/calendar/show-holidays-and-birthdays-iclead4e0ec3/mac</a>, lu le 8 octobre 2026.</li>
+<li>Contacts pour Mac : les comptes et ce qu’ils laissent modifier, <a href="https://support.apple.com/guide/contacts/update-contact-information-adrbk1515/mac">https://support.apple.com/guide/contacts/update-contact-information-adrbk1515/mac</a>, lu le 8 octobre 2026.</li>
+<li>Apple Developer : CNGroup, <a href="https://developer.apple.com/documentation/contacts/cngroup">https://developer.apple.com/documentation/contacts/cngroup</a>, lu le 8 octobre 2026.</li>
+<li>Apple : vue d’ensemble de la sécurité des données iCloud, <a href="https://support.apple.com/en-us/102651">https://support.apple.com/en-us/102651</a>, lu le 8 octobre 2026.</li>
+<li>Outlook : gérer les contacts en double, <a href="https://support.microsoft.com/en-us/Outlook/people/manage-duplicate-contacts-in-outlook">https://support.microsoft.com/en-us/Outlook/people/manage-duplicate-contacts-in-outlook</a>, lu le 8 octobre 2026.</li>
+<li>Outlook sur le web : contacts et listes, <a href="https://support.microsoft.com/en-us/outlook/using-contacts-people-in-outlook-on-the-web">https://support.microsoft.com/en-us/outlook/using-contacts-people-in-outlook-on-the-web</a>, lu le 8 octobre 2026.</li>
+<li>Outlook : bloquer des expéditeurs, <a href="https://support.microsoft.com/en-us/Outlook/mail/block-or-unblock-senders-in-outlook">https://support.microsoft.com/en-us/Outlook/mail/block-or-unblock-senders-in-outlook</a>, lu le 8 octobre 2026.</li>
+<li>Outlook : les notifications sur un téléphone, <a href="https://support.microsoft.com/en-us/outlook/how-can-i-turn-push-notifications-and-sounds-on-or-off">https://support.microsoft.com/en-us/outlook/how-can-i-turn-push-notifications-and-sounds-on-or-off</a>, lu le 8 octobre 2026.</li>
+<li>Microsoft 365 : les fiches de profil, <a href="https://support.microsoft.com/en-us/Outlook/profile-cards-in-microsoft-365">https://support.microsoft.com/en-us/Outlook/profile-cards-in-microsoft-365</a>, lu le 8 octobre 2026.</li>
+<li>Outlook.com : contacts et listes de contacts, <a href="https://support.microsoft.com/en-us/outlook/create-view-and-edit-contacts-and-contact-lists-in-outlook-com">https://support.microsoft.com/en-us/outlook/create-view-and-edit-contacts-and-contact-lists-in-outlook-com</a>, lu le 8 octobre 2026.</li>
+<li>Outlook : restaurer un contact supprimé, <a href="https://support.microsoft.com/en-us/Outlook/people/restore-or-recover-a-deleted-contact-in-outlook">https://support.microsoft.com/en-us/Outlook/people/restore-or-recover-a-deleted-contact-in-outlook</a>, lu le 8 octobre 2026.</li>
+<li>Outlook : importer des vCard, <a href="https://support.microsoft.com/en-us/outlook/import-vcards-to-outlook-contacts">https://support.microsoft.com/en-us/outlook/import-vcards-to-outlook-contacts</a>, lu le 8 octobre 2026.</li>
+<li>Outlook pour Mac : les agendas iCloud, et ni CalDAV ni CardDAV, <a href="https://support.microsoft.com/en-us/outlook/sync-your-icloud-calendar-with-outlook-for-mac">https://support.microsoft.com/en-us/outlook/sync-your-icloud-calendar-with-outlook-for-mac</a>, lu le 8 octobre 2026.</li>
+<li>Outlook : les comptes synchronisés par le nuage de Microsoft, <a href="https://support.microsoft.com/en-us/Outlook/getstarted/sync-your-account-in-outlook-to-the-microsoft-cloud">https://support.microsoft.com/en-us/Outlook/getstarted/sync-your-account-in-outlook-to-the-microsoft-cloud</a>, lu le 8 octobre 2026.</li>
+<li>Microsoft Purview : le chiffrement dans Microsoft 365, <a href="https://learn.microsoft.com/en-us/purview/encryption">https://learn.microsoft.com/en-us/purview/encryption</a>, lu le 8 octobre 2026.</li>
+<li>Outlook : un agenda des anniversaires, <a href="https://support.microsoft.com/en-us/outlook/calendar/add-a-birthday-calendar-and-reminder-in-outlook">https://support.microsoft.com/en-us/outlook/calendar/add-a-birthday-calendar-and-reminder-in-outlook</a>, lu le 8 octobre 2026.</li>
+<li>Thunderbird : bogue 259531, fusionner les contacts en double (ouvert depuis 2004), <a href="https://bugzilla.mozilla.org/show_bug.cgi?id=259531">https://bugzilla.mozilla.org/show_bug.cgi?id=259531</a>, lu le 8 octobre 2026.</li>
+<li>Modules de Thunderbird : Duplicate Contacts Manager, <a href="https://addons.thunderbird.net/en-US/thunderbird/addon/duplicate-contacts-manager/">https://addons.thunderbird.net/en-US/thunderbird/addon/duplicate-contacts-manager/</a>, lu le 8 octobre 2026.</li>
+<li>Thunderbird : bogue 94407, annuler la suppression d’une fiche, <a href="https://bugzilla.mozilla.org/show_bug.cgi?id=94407">https://bugzilla.mozilla.org/show_bug.cgi?id=94407</a>, lu le 8 octobre 2026.</li>
+<li>Thunderbird : bogue 1781076, « Get Map » dans le nouveau carnet d’adresses, <a href="https://bugzilla.mozilla.org/show_bug.cgi?id=1781076">https://bugzilla.mozilla.org/show_bug.cgi?id=1781076</a>, lu le 8 octobre 2026.</li>
+<li>Thunderbird : bogue 1764184, les groupes d’un serveur CardDAV, <a href="https://bugzilla.mozilla.org/show_bug.cgi?id=1764184">https://bugzilla.mozilla.org/show_bug.cgi?id=1764184</a>, lu le 8 octobre 2026.</li>
+<li>Assistance de Thunderbird : bloquer un expéditeur, <a href="https://support.mozilla.org/en-US/kb/blocking-sender">https://support.mozilla.org/en-US/kb/blocking-sender</a>, lu le 8 octobre 2026.</li>
+<li>Assistance de Thunderbird : les indésirables et vos carnets d’adresses, <a href="https://support.mozilla.org/en-US/kb/thunderbird-and-junk-spam-messages">https://support.mozilla.org/en-US/kb/thunderbird-and-junk-spam-messages</a>, lu le 8 octobre 2026.</li>
+<li>Blog de Thunderbird : le carnet d’adresses de Thunderbird 102, <a href="https://blog.thunderbird.net/2022/05/7-great-new-features-coming-to-thunderbird-102/">https://blog.thunderbird.net/2022/05/7-great-new-features-coming-to-thunderbird-102/</a>, lu le 8 octobre 2026.</li>
+<li>Thunderbird : bogue 151994, un agenda des anniversaires tiré du carnet d’adresses, <a href="https://bugzilla.mozilla.org/show_bug.cgi?id=151994">https://bugzilla.mozilla.org/show_bug.cgi?id=151994</a>, lu le 8 octobre 2026.</li>
+<li>Fossify Commons : ContactsHelper.kt, les fiches de même nom montrées comme une seule, <a href="https://github.com/FossifyOrg/Commons/blob/main/commons/src/main/kotlin/org/fossify/commons/helpers/ContactsHelper.kt">https://github.com/FossifyOrg/Commons/blob/main/commons/src/main/kotlin/org/fossify/commons/helpers/ContactsHelper.kt</a>, lu le 8 octobre 2026.</li>
+<li>Fossify Contacts : ticket 607, la fusion par le nom seul, <a href="https://github.com/FossifyOrg/Contacts/issues/607">https://github.com/FossifyOrg/Contacts/issues/607</a>, lu le 8 octobre 2026.</li>
+<li>Fossify Contacts : ViewContactActivity.kt, les numéros comparés sur neuf chiffres, <a href="https://github.com/FossifyOrg/Contacts/blob/main/app/src/main/kotlin/org/fossify/contacts/activities/ViewContactActivity.kt">https://github.com/FossifyOrg/Contacts/blob/main/app/src/main/kotlin/org/fossify/contacts/activities/ViewContactActivity.kt</a>, lu le 8 octobre 2026.</li>
+<li>Android Developers : BlockedNumberContract, <a href="https://developer.android.com/reference/android/provider/BlockedNumberContract">https://developer.android.com/reference/android/provider/BlockedNumberContract</a>, lu le 8 octobre 2026.</li>
+<li>Android Developers : NotificationManager.Policy, <a href="https://developer.android.com/reference/android/app/NotificationManager.Policy">https://developer.android.com/reference/android/app/NotificationManager.Policy</a>, lu le 8 octobre 2026.</li>
+<li>Fossify Calendar : ses chaînes (« Add contact birthdays »), <a href="https://github.com/FossifyOrg/Calendar/blob/main/app/src/main/res/values/strings.xml">https://github.com/FossifyOrg/Calendar/blob/main/app/src/main/res/values/strings.xml</a>, lu le 8 octobre 2026.</li>
+<li>Etar : ticket 234, les anniversaires, <a href="https://github.com/Etar-Group/Etar-Calendar/issues/234">https://github.com/Etar-Group/Etar-Calendar/issues/234</a>, lu le 8 octobre 2026.</li>
+<li>DAVx⁵ : essayé avec Google, <a href="https://www.davx5.com/tested-with/google">https://www.davx5.com/tested-with/google</a>, lu le 8 octobre 2026.</li>
+<li>Manuel de DAVx⁵ : informations techniques (les groupes), <a href="https://manual.davx5.com/technical_information.html">https://manual.davx5.com/technical_information.html</a>, lu le 8 octobre 2026.</li>
+<li>KAddressBook : sa page, <a href="https://apps.kde.org/kaddressbook/">https://apps.kde.org/kaddressbook/</a>, lu le 8 octobre 2026.</li>
+<li>KAddressBook : le code de la recherche des doublons, <a href="https://invent.kde.org/pim/kdepim-addons/-/blob/master/kaddressbook/plugins/mergelib/job/searchpotentialduplicatecontactjob.cpp">https://invent.kde.org/pim/kdepim-addons/-/blob/master/kaddressbook/plugins/mergelib/job/searchpotentialduplicatecontactjob.cpp</a>, lu le 8 octobre 2026.</li>
+<li>Manuel de KAddressBook : les commandes, <a href="https://docs.kde.org/stable_kf6/en/kaddressbook/kaddressbook/commands.html">https://docs.kde.org/stable_kf6/en/kaddressbook/kaddressbook/commands.html</a>, lu le 8 octobre 2026.</li>
+<li>Proton : fusionner des contacts, <a href="https://proton.me/support/merge-contacts">https://proton.me/support/merge-contacts</a>, lu le 8 octobre 2026.</li>
+<li>Proton : Proton Contacts et son chiffrement, <a href="https://proton.me/support/proton-contacts">https://proton.me/support/proton-contacts</a>, lu le 8 octobre 2026.</li>
+<li>Proton : ajouter et importer des contacts, <a href="https://proton.me/support/adding-contacts">https://proton.me/support/adding-contacts</a>, lu le 8 octobre 2026.</li>
+<li>Aide de GNOME : lier et délier des contacts, <a href="https://help.gnome.org/gnome-help/contacts-link-unlink.html">https://help.gnome.org/gnome-help/contacts-link-unlink.html</a>, lu le 8 octobre 2026.</li>
+<li>GNOME Contacts : contacts-store.vala, <a href="https://gitlab.gnome.org/GNOME/gnome-contacts/-/blob/main/src/contacts-store.vala">https://gitlab.gnome.org/GNOME/gnome-contacts/-/blob/main/src/contacts-store.vala</a>, lu le 8 octobre 2026.</li>
+<li>GNOME folks : phone-details.vala, les numéros comparés sur sept chiffres, <a href="https://gitlab.gnome.org/GNOME/folks/-/blob/main/folks/phone-details.vala">https://gitlab.gnome.org/GNOME/folks/-/blob/main/folks/phone-details.vala</a>, lu le 8 octobre 2026.</li>
+<li>GNOME Contacts : ticket 145, lier deux fiches d’un même carnet Nextcloud, <a href="https://gitlab.gnome.org/GNOME/gnome-contacts/-/issues/145">https://gitlab.gnome.org/GNOME/gnome-contacts/-/issues/145</a>, lu le 8 octobre 2026.</li>
+<li>Manuel de Nextcloud : Contacts, <a href="https://docs.nextcloud.com/server/latest/user_manual/en/groupware/contacts.html">https://docs.nextcloud.com/server/latest/user_manual/en/groupware/contacts.html</a>, lu le 8 octobre 2026.</li>
+<li>Nextcloud Contacts : ticket 5619, trouver les doublons, <a href="https://github.com/nextcloud/contacts/issues/5619">https://github.com/nextcloud/contacts/issues/5619</a>, lu le 8 octobre 2026.</li>
+</ul>
+</details>
+<h2 id="for-technical-readers">Côté technique<a class="headerlink" href="#for-technical-readers" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>vCard</strong> : Sioul lit vCard 4.0 (RFC 6350) et 3.0 (RFC 2426), avec calcard, et écrit les nouvelles fiches en 3.0. Une modification ne réécrit que les lignes qui ont changé : une fiche inchangée revient octet pour octet, et les libellés groupés d’Apple (<code>item1.X-ABLabel</code>), les photos et les champs des autres programmes sont gardés. Les catégories sont les lignes <code>CATEGORIES</code> de la fiche, comme Nextcloud Contacts écrit ses groupes. Les groupes gardés comme des fiches à part (le <code>KIND:group</code> de vCard 4, le <code>X-ADDRESSBOOKSERVER-KIND</code> d’Apple) s’affichent comme des fiches, pas comme des catégories (<a href="compatibility.html#calendars-tasks-and-contacts">Fonctionne avec</a>).</li>
+<li><strong>CardDAV</strong> (RFC 6352, sur WebDAV, RFC 4918) : découverte par <code>/.well-known/carddav</code> (RFC 6764) et le principal de l’utilisateur (RFC 5397) ; changements relevés avec le jeton de synchronisation (RFC 6578), sinon par les ETag, par lots <code>addressbook-multiget</code> de 50 ; écritures avec <code>If-Match</code>, pour que rien ne soit écrasé en silence, et <code>If-None-Match: *</code> pour une nouvelle fiche. Quand les deux côtés ont changé une fiche, la version du serveur l’emporte et la vôtre est gardée parmi les versions précédentes de cet appareil, à remettre depuis la fenêtre. Une synchronisation interrompue reprend.</li>
+<li><strong>Le transport</strong> : HTTPS seulement (une adresse <code>http://</code> est refusée), TLS par rustls avec les certificats racine du système. Pendant la découverte, une redirection vers un autre domaine n’est pas suivie : votre mot de passe ne part jamais vers un hôte vers lequel votre domaine ne fait que pointer. Authentification Basic, par TLS seulement.</li>
+<li><strong>Les contacts Google</strong> passent par le propre CardDAV de Google, avec une connexion OAuth 2.0 pour les applications natives (RFC 8252, une redirection en boucle locale) et PKCE (RFC 7636) : le jeton de renouvellement dans le trousseau, le jeton d’accès en mémoire seulement. Les fiches sont écrites en vCard 3.0 pour Google : les libellés, les anniversaires sans année et les champs plus récents s’y perdent, ce que Sioul dit avant un déplacement.</li>
+<li><strong>Les secrets</strong> : les mots de passe dans le Secret Service (KWallet, GNOME Keyring), le trousseau de macOS, le gestionnaire d’identifiants de Windows, ou le KeyStore d’Android. Les mots de passe ne voyagent jamais entre vos appareils : un compte partagé depuis un autre appareil demande son mot de passe, que le serveur vérifie avant que le trousseau de cet appareil le garde.</li>
+<li><strong>Les numéros de téléphone</strong> sont comparés par une clé E.164, faite à partir d’une table des plans de numérotation de 34 pays et territoires (le préfixe national, le préfixe international, la longueur des numéros, les départements d’outre-mer), pas par libphonenumber. Les numéros courts (« 112 », « 3631 ») et ceux qui contiennent des lettres sont comparés tels qu’ils sont écrits. Les valeurs ne sont jamais réécrites.</li>
+<li><strong>Les doublons</strong> : les noms sont comparés sans tenir compte des majuscules, des accents, des ligatures (ß, æ, œ) ni de la ponctuation, leurs mots triés ; un nom, un numéro ou une adresse électronique que partagent de deux à quatre fiches forment des paires, classées selon le nombre de sortes d’indices qu’elles partagent. « Pas la même personne » est gardé par UID dans <code>$XDG_STATE_HOME/sioul/contacts-not-the-same.toml</code>. Une fusion garde les propriétés à valeur unique de la fiche gardée (<code>ORG</code>, <code>TITLE</code>, <code>BDAY</code>, <code>PHOTO</code>, <code>TZ</code>, <code>GEO</code>…) et ajoute les propriétés à plusieurs valeurs qui lui manquent (<code>ADR</code>, <code>URL</code>, <code>IMPP</code>, <code>RELATED</code>, <code>NICKNAME</code>, <code>KEY</code>, <code>CALURI</code>…) ; une ligne vCard 4.0 qui entre dans une fiche 3.0 est convertie. Chaque changement est d’abord noté, avec les fiches avant et après, dans <code>$XDG_STATE_HOME/sioul/contacts-undo</code>, pendant trente jours ; une écriture qui échoue défait celles qui la précèdent.</li>
+<li><strong>Qui est une personne</strong> : son adresse ou son numéro sur une liste, puis sa fiche (<code>contact:&lt;UID&gt;</code>), puis ses catégories, puis le motif le plus précis (<code>*@example.org</code>, <code>tel:+3319900*</code>), puis Vos contacts (<code>neutral</code> dans les fichiers) quand elle est dans un carnet d’adresses ou a été laissée entrer, sinon inconnue ; à précision égale, bloqué avant restreint, vos contacts et sûr. Les listes sont de simples fichiers texte ; les numéros sont reconnus par leur clé E.164.</li>
+<li><strong>La preuve avant les listes</strong> : un courriel dont SPF et DKIM échouent tous les deux, sans DMARC réussi, est jugé comme celui d’un inconnu quelle que soit la liste de son adresse, sauf si un sceau ARC (RFC 8617) de votre propre fournisseur ou de votre domaine s’en porte garant une fois le courriel transféré. Un échec DMARC sous une politique <code>quarantine</code> ou <code>reject</code> est jugé falsifié et mis de côté avant cela. Bloqué est vérifié d’abord et vaut toujours. Un nom lu dans la notification d’une autre application ne peut que faire baisser le rang de quelqu’un, jamais l’élever, puisque n’importe qui peut prendre n’importe quel nom dans une discussion.</li>
+<li><strong>Le géocodage</strong> suit la politique d’utilisation de Nominatim : un User-Agent qui nomme Sioul, une demande toutes les 1,1 seconde, par HTTPS seulement (redirections comprises), l’adresse seule (ses lignes mises bout à bout), à l’adresse du service de recherche de la carte (<code>[map] search</code>, réglages des Contacts ; <code>none</code> l’arrête ; après un 403 ou un 429, plus rien de la journée locale, gardé dans <code>$XDG_STATE_HOME/sioul/map-search-wait</code>) ; une adresse pour laquelle il ne trouve rien est demandée une fois à la Base Adresse Nationale (région France), puis à Photon, leur première réponse gardée (<code>sioul_sync::geocode::locate</code>) ; les réponses, trouvées ou non, sont gardées dans <code>$XDG_CACHE_HOME/sioul/places.toml</code>. La carte est le greffon OpenStreetMap de Qt Location, avec la recherche de fournisseurs en ligne de Qt désactivée ; la grande carte ne charge des tuiles qu’une fois au moins une adresse placée. Le serveur de tuiles, comme pour toute carte en ligne, voit quelles zones vous regardez.</li>
+<li><strong>L’affichage d’une fiche</strong> : une fiche vient d’un serveur ou du vCard de n’importe qui, elle est donc montrée sans balisage : les notes en texte brut, les sites web en liens seulement quand ils sont en <code>http</code> ou <code>https</code>, leur texte échappé. Une photo intégrée est gardée dans le cache, nommée d’après son contenu.</li>
+<li><strong>Le stockage</strong> : un fichier <code>.vcf</code> par fiche dans des dossiers vdir (<code>~/.local/share/sioul/contacts</code>), que khard et vdirsyncer lisent aussi ; l’état de la synchronisation est gardé à part. Sioul ne les chiffre pas sur le disque : le chiffrement de votre disque s’en charge. Les dossiers de données, d’état et de cache de Sioul sont créés, ou restreints, au mode 0700 à chaque démarrage sous Linux et macOS, pour que les autres comptes de l’ordinateur ne puissent pas les lire ; sous Android, ils sont dans le stockage privé de l’application.</li>
+<li><strong>Carnets d’adresses</strong> : créés par un MKCOL étendu (RFC 5689) à la prochaine synchronisation, renommés par PROPPATCH, supprimés par DELETE (un carnet vidé par une fusion seulement quand son serveur n’en garde plus aucune fiche) ; une fiche déplacée entre deux carnets d’un même serveur par le MOVE de WebDAV (RFC 4918, § 9.9) avec <code>If-Match</code> et <code>Overwrite: F</code>, sinon envoyée à nouveau avec <code>If-None-Match: *</code> et son ancienne copie supprimée une fois la nouvelle dotée de son ETag. Partagés par le partage de Nextcloud (<code>oc:share</code>, <code>oc:invite</code>), comme les agendas. Tout ce qui écrit une fiche passe par une seule porte, qui refuse un carnet que son serveur met en lecture seule.</li>
+<li><strong>Plusieurs à la fois</strong> : un lot garde tout son plan, chaque fiche telle qu’elle était, dans <code>$XDG_STATE_HOME/sioul/contacts-batches/</code> avant de commencer (trente jours), puis change une fiche après l’autre ; une note à côté dit chaque pas fait. Son Annuler reprend chaque pas fait tant que sa fiche est telle que le pas l’a laissée, et laisse les autres. Les filtres sont gardés dans <code>$XDG_STATE_HOME/sioul/contacts-view.toml</code> (jamais la recherche), les colonnes gardées de l’import dans <code>contacts-import.toml</code> à côté. Les civilités sont des données (<code>crates/sioul-core/data/titles.toml</code>), et vont au préfixe honorifique de <code>N</code> (RFC 6350, § 6.2.2) ; <code>TITLE</code>, la fonction, n’est pas touché.</li>
+<li><strong>Import</strong> : vCard 2.1, 3.0 et 4.0 lus par calcard (lignes repliées, quoted-printable, jeux de caractères) ; une fiche 2.1 est écrite en 3.0, les autres telles qu’elles viennent, chacune gardant son UID ou en recevant un. CSV : marque d’ordre des octets retirée, UTF-16 quand elle le dit, UTF-8 sinon Windows-1252, séparateur trouvé parmi point-virgule, virgule et tabulation (ou choisi), cellules entre guillemets avec retours à la ligne ; la table des titres de colonnes est une donnée (<code>contact-columns.toml</code>). 32 Mo au plus, 20 000 fiches ou lignes, 200 colonnes, 2 Mo par fiche, 64 Ko par cellule. Une fiche est celle d’ici qui a son UID, ou son nom et une adresse ou un numéro.</li>
+<li><strong>Vos proches</strong> : <code>persons.toml</code> dans le dossier de données de Sioul (<code>~/.local/share/sioul/</code>), à côté des liens, jamais dans le dossier de notes, une fiche ni un serveur de contacts (<a href="https://sioul.aurelienpierre.com/dev/persons.html">la note de conception</a>, en anglais).</li>
+<li><strong>Le partage scellé</strong> : chaque enregistrement est chiffré avec XChaCha20-Poly1305, sous une clé faite à partir de votre phrase de passe par Argon2id et gardée dans le trousseau de chaque appareil ; le serveur du dossier partagé voit quel appareil a écrit, quand et combien, jamais quoi. La partie <strong>Expéditeurs</strong> porte les quatre listes, les expéditeurs laissés entrer, les personnes qui passent toujours et les clés publiques des autres ; <strong>Appels</strong> porte les appels filtrés, jamais ceux d’un numéro bloqué ; <strong>Listes gardées ici</strong> porte les carnets d’adresses gardés sur un seul appareil ; <strong>Réglages et comptes</strong> porte vos proches, chaque champ de chaque personne à part, pour qu’un nom changé sur un appareil et une date de naissance ajoutée sur un autre restent tous les deux. Les contacts d’un serveur ne sont pas dans le partage : ils voyagent par leur serveur (<a href="sharing.html#what-it-protects-and-what-it-cannot-hide">Le partage</a>).</li>
+<li><strong>Android</strong> : Sioul synchronise les carnets d’adresses dans son stockage privé, pas dans les contacts d’Android. Il demande <code>READ_CONTACTS</code>, et <code>WRITE_CONTACTS</code> seulement une fois que vous activez les favoris dans les deux sens (<code>[dnd] stars</code>, désactivé tant que vous ne l’activez pas) : il écrit alors une seule colonne, <code>Contacts.STARRED</code>, d’un contact qui existe, et ne crée, ne modifie ni ne supprime jamais un contact. Sur un serveur qui garde un favori par fiche (la propriété <code>favorite</code> de Nextcloud), le même interrupteur écrit cette propriété sur les fiches de vos propres carnets, et rien d’autre, une fois que le serveur en a donné une comme la sienne. Les appels sont filtrés en tant qu’« appli numéro de l’appelant et spam » d’Android (<code>CallScreeningService</code>), d’après une table que Rust écrit à l’avance et que Java lit en quelques millisecondes, sans le réseau ; un appel qui ne peut pas être décidé sonne.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+  
+  
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Pied de page" >
+        
+          
+          <a href="./agenda.html" class="md-footer__link md-footer__link--prev" aria-label="Précédent: L’agenda">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Précédent
+              </span>
+              <div class="md-ellipsis">
+                L’agenda
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="./notes.html" class="md-footer__link md-footer__link--next" aria-label="Suivant: Les notes">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Suivant
+              </span>
+              <div class="md-ellipsis">
+                Les notes
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; 2026 Aurélien Pierre · Sioul est un logiciel libre, sous licence GPL-3.0-or-later.
+    </div>
+  
+  
+    <nav class="sioul-footer-links" aria-label="Plus sur Sioul">
+      <a href="../privacy.html">Politique de confidentialité</a>
+      <a href="../terms.html">Conditions d’utilisation</a>
+      <a href="../../dev/index.html" hreflang="en">Pour les développeurs (en anglais)</a>
+      <a href="https://github.com/aurelienpierre/sioul" rel="noopener">Le code source sur GitHub</a>
+      <a href="https://github.com/aurelienpierre/sioul/issues" rel="noopener">Questions et signalements, sur GitHub</a>
+    </nav>
+  
+  
+    <div class="sioul-footer-made">
+      Fait avec
+      <a href="https://zensical.org/" target="_blank" rel="noopener">Zensical</a>
+    </div>
+  
+</div>
+      
+        
+<div class="md-social">
+  
+    
+    
+    
+    
+    <a href="https://github.com/aurelienpierre/sioul" target="_blank" rel="noopener" title="Les sources de Sioul et ses questions, sur GitHub" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M216.5 362.5c-66-8-112.5-55.5-112.5-117 0-25 9-52 24-70-6.5-16.5-5.5-51.5 2-66 20-2.5 47 8 63 22.5 19-6 39-9 63.5-9s44.5 3 62.5 8.5c15.5-14 43-24.5 63-22 7 13.5 8 48.5 1.5 65.5 16 19 24.5 44.5 24.5 70.5 0 61.5-46.5 108-113.5 116.5 17 11 28.5 35 28.5 62.5v52c0 15 12.5 23.5 27.5 17.5C441 459.5 512 369 512 257 512 115.5 397 0 255.5 0S0 115.5 0 257c0 111 70.5 203 165.5 237.5 13.5 5 26.5-4 26.5-17.5v-40c-7 3-16 5-24 5-33 0-52.5-18-66.5-51.5-5.5-13.5-11.5-21.5-23-23-6-.5-8-3-8-6 0-6 10-10.5 20-10.5 14.5 0 27 9 40 27.5 10 14.5 20.5 21 33 21s20.5-4.5 32-16c8.5-8.5 15-16 21-21"/></svg>
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog" role="status" aria-atomic="true">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      
+      
+        
+        
+      <script id="__config" type="application/json">{"annotate":null,"base":"..","features":["content.code.copy","content.tooltips","navigation.footer","navigation.instant","navigation.sections","navigation.tabs","search.highlight"],"redirect":null,"search":"../assets/javascripts/workers/search.7d14d953.min.js","tags":null,"translations":{"clipboard.copied":"Copié dans le presse-papier","clipboard.copy":"Copier dans le presse-papier","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 de plus sur cette page","search.result.more.other":"# de plus sur cette page","search.result.none":"Aucun document trouvé","search.result.one":"1 document trouvé","search.result.other":"# documents trouvés","search.result.placeholder":"Taper pour démarrer la recherche","search.result.term.missing":"Non trouvé","select.version":"Sélectionner la version"},"version":null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.67a597eb.min.js"></script>
+      
+    
+  </body>
+</html>
