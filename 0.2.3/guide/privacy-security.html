@@ -1,0 +1,6760 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Privacy and security in Sioul - why Sioul encrypts mail, when banks and offices keep their letters behind secure mailboxes; what is protected by default, without setting anything up; how every message and attachment is checked; how what travels between your devices is sealed; security keys and Bitwarden; what leaves your device and when; what Sioul cannot protect; and how it compares with other apps.">
+      
+      
+        <meta name="author" content="Aurélien Pierre">
+      
+      
+        <link rel="canonical" href="https://sioul.aurelienpierre.com/0.2.3/guide/privacy-security.html">
+      
+      
+        <link rel="prev" href="./every-app.html">
+      
+      
+        <link rel="next" href="./security-plan.html">
+      
+      
+        
+          <link rel="alternate" href="/0.2.3/" hreflang="en">
+        
+          <link rel="alternate" href="/0.2.3/fr/" hreflang="fr">
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.svg">
+      <meta name="generator" content="zensical-0.0.67">
+    
+    
+      
+        <title>Privacy and security - Sioul</title>
+      
+    
+    
+      
+        
+      
+      <link rel="stylesheet" href="../assets/stylesheets/modern/main.4ae390e2.min.css">
+      
+        
+          
+        
+        <link rel="stylesheet" href="../assets/stylesheets/modern/palette.96d1a7e4.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
+    
+      
+
+    
+    
+  
+  <meta name="robots" content="noindex">
+  
+  <link rel="icon" type="image/png" sizes="32x32" href="../assets/images/favicon-32.png">
+  <link rel="apple-touch-icon" href="../assets/images/apple-touch-icon.png">
+
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer" aria-label="Navigation"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#privacy-and-security" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+        <aside class="md-banner">
+          <div class="md-banner__inner md-grid md-typeset">
+            
+            <div class="sioul-version">This is the guide of Sioul 0.2.3, published on 7 December 2026, as it was that day.
+      <a href="/">The guide of the version in development</a> ·
+      <a href="https://github.com/aurelienpierre/sioul/releases/tag/v0.2.3" rel="noopener">Download 0.2.3</a>
+  <label class="sioul-version__choice" hidden>Guide for
+    <select data-sioul-versions data-lang="en"></select>
+  </label>
+  </div>
+  <script>
+  (function () {
+    var select = document.querySelector("[data-sioul-versions]");
+    if (!select || !window.fetch) return;
+    var french = select.getAttribute("data-lang") === "fr";
+    fetch("/versions.json").then(function (answer) {
+      return answer.ok ? answer.json() : Promise.reject();
+    }).then(function (versions) {
+      // The version this page belongs to: the folder its address starts with, else main (the root).
+      function split() {
+        var rest = location.pathname.replace(/^\//, ""), here = "";
+        versions.forEach(function (v) { if (v.path && rest.indexOf(v.path) === 0) here = v.path; });
+        return { here: here, page: rest.slice(here.length) };
+      }
+      var now = split();
+      versions.forEach(function (v) {
+        var option = document.createElement("option"), title = v.version;
+        if (!v.path) {
+          title = french ? "en développement (main)" : "in development (main)";
+        } else if (v.date) {
+          var day = new Date(v.date + "T12:00:00");
+          title += " (" + day.toLocaleDateString(french ? "fr-FR" : "en-GB", { day: "numeric", month: "long", year: "numeric" }) + ")";
+        }
+        option.value = v.path;
+        option.textContent = title;
+        option.selected = v.path === now.here;
+        select.appendChild(option);
+      });
+      select.parentNode.hidden = false;
+      select.addEventListener("change", function () {
+        var page = split().page;
+        var home = "/" + select.value + (page.indexOf("fr/") === 0 ? "fr/" : "");
+        var target = "/" + select.value + page;
+        fetch(target, { method: "HEAD" }).then(function (answer) {
+          location.href = answer.ok ? target : home;
+        }, function () { location.href = home; });
+      });
+    }).catch(function () {});
+  })();
+  </script>
+
+          </div>
+          
+        </aside>
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="./.." title="Sioul" class="md-header__button md-logo" aria-label="Sioul" data-md-component="logo">
+      
+  <img src="../assets/images/logo.svg" alt="Sioul">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer" aria-label="Navigation">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-menu" viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Sioul
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Privacy and security
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to light colours"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to light colours" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun-moon" viewBox="0 0 24 24"><path d="M12 2v2M14.837 16.385a6 6 0 1 1-7.223-7.222c.624-.147.97.66.715 1.248a4 4 0 0 0 5.26 5.259c.589-.255 1.396.09 1.248.715M16 12a4 4 0 0 0-4-4M19 5l-1.256 1.256M20 12h2"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to dark colours"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to dark colours" for="__palette_2" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Colours as the system has them"  type="radio" name="__palette" id="__palette_2">
+    
+      <label class="md-header__button md-icon" title="Colours as the system has them" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-moon" viewBox="0 0 24 24"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+      <div class="md-header__option">
+  <div class="md-select">
+    
+    <button class="md-header__button md-icon" aria-label="Select language">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-languages" viewBox="0 0 24 24"><path d="m5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6"/></svg>
+    </button>
+    <div class="md-select__inner">
+      <ul class="md-select__list">
+        
+          <li class="md-select__item">
+            <a href="/0.2.3/" hreflang="en" class="md-select__link">
+              English
+            </a>
+          </li>
+        
+          <li class="md-select__item">
+            <a href="/0.2.3/fr/" hreflang="fr" class="md-select__link">
+              Français
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</div>
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search" aria-label="Search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog" aria-label="Search">
+  <button type="button" class="md-search__button">
+    Search
+  </button>
+</div>
+      
+    
+    <div class="md-header__source">
+      
+        <a href="https://github.com/aurelienpierre/sioul" title="Go to repository" class="md-source" rel="noopener">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    aurelienpierre/sioul
+  </div>
+</a>
+      
+    </div>
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="./.." title="Sioul" class="md-nav__button md-logo" aria-label="Sioul" data-md-component="logo">
+      
+  <img src="../assets/images/logo.svg" alt="Sioul">
+
+    </a>
+    Sioul
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/aurelienpierre/sioul" title="Go to repository" class="md-source" rel="noopener">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    aurelienpierre/sioul
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_1" id="__nav_1_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  User guide
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_1_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_1">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  User guide
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Home
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_2" id="__nav_1_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  About Sioul
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  About Sioul
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./why.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Why Sioul works this way
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./how-it-is-built.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  How Sioul is built
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Built on research, and on refusals
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./glossary.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sioul's words
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_3" id="__nav_1_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Getting started
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Getting started
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./getting-started.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Getting started
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./install.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Install
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./first-steps.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The window and signing in
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./going-further.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Going further
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./second-device.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A second device
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_4" id="__nav_1_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sioul for…
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_4_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_4">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Sioul for…
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-parents.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Parents
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./clients.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Consultants and freelancers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-developers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Developers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-coworking.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Co-working
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-beauticians.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Beauticians
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-makers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Craftsmen and artists
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-health-professionals.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Health professionals
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_5" id="__nav_1_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The window
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_5_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_5">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  The window
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./porch.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The Porch
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./mail.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Mail
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./tasks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tasks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./agenda.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Agenda
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./contacts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Contacts and the map
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./notes.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Notes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./projects.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Projects
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./supplies.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Supplies
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./time.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Time and invoices
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./budgets.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Budgets and bank accounts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./papers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Papers and letters
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./health.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Health
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./sites.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sites
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./bookmarks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Bookmarks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./rules.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Rules: what Sioul does when something happens
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./accounts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Accounts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./settings.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Settings
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_6" id="__nav_1_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Across Sioul
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_6_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_6">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Across Sioul
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./hours.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Hours: work, your admin, leisure, meals, sleep
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./notifications.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What reaches you, and when
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./pauses.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Pauses: Free time and Pause
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./calls.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Calls: who may ring, and when
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./texts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Texts: read and sent from your computer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./ties.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Ties: the chain from any thing
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./sharing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sharing between your devices
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./ai-agent.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Using an AI agent
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_7" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_1_7" id="__nav_1_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reference
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_7_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_1_7">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Reference
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./status.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What is built, and how far it was tried
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./testing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  How Sioul is tested
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./compatibility.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Works with
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./without-sioul.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Your admin stays usable without Sioul
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./every-app.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Every app that reads what you keep
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Privacy and security
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="privacy-security.html" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Privacy and security
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#in-short" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        In short
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#why-sioul-encrypts-mail" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Why Sioul encrypts mail
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-is-protected" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What is protected by default
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="What is protected by default">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#what-stays-on-your-computer" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Your data stays yours
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Your data stays yours">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#on-a-phone" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        On a phone
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#your-disk-encryption" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Your disk's encryption
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#every-connection-encrypted" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Every connection encrypted
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#every-message-checked" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Every message checked
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#reading-safely" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Reading safely
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#attachments-and-the-antivirus" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Attachments and the antivirus
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#your-own-spam-filter" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Your own spam filter
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#sites" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Sites, Bitwarden and security keys
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#encrypted-mail" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Encrypted mail
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#between-your-devices" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Between your devices
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#pictures-sent-by-text" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Pictures sent by text
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#ai-only-if-you-ask" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        AI, only if you ask
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-public-address" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        A public address
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#your-mail-server" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Your mail server
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-leaves-your-computer-and-when" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What leaves your device, and when
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-sioul-cannot-protect" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What Sioul cannot protect
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#this-website" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        This website
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#reporting-a-problem" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Reporting a problem
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#compared-with-other-apps" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Compared with other apps
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#for-technical-readers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        For technical readers
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./security-plan.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A security plan you can live with
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./health-data.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Health data and a certified host
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./technical.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  For technical readers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://sioul.aurelienpierre.com/dev/index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  For developers: the design notes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../privacy.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Privacy policy
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../terms.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Terms of use
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../support.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Support Sioul
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  For developers
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  For developers
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Overview
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_2" id="__nav_2_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Start here
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Start here
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/start-here.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A map of the code
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/rust.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Rust
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/qt-quick.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Qt Quick and QML
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/cxx-qt.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The bridge: CXX-Qt
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/fluent.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Strings: Fluent
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/android-basics.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Android, the basics
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/end-to-end.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A feature, end to end
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_3" id="__nav_2_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Design
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Design
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/design.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Design
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What the research says
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/roadmap.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Roadmap
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_4" id="__nav_2_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Research
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_4_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_4">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Research
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The research notes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/tasks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Starting and keeping up with tasks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/done-for-the-day.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Done for today
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/life-admin.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Life admin, beyond tasks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/wearables.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  One's own watch
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/platform.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Google, security keys, GitHub
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/bundling.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Bitwarden, antivirus, sounds, weather
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/capacity-budget.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A day's capacity
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/wellbeing-gain.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Well-being gain as a budget
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/time-estimation.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  How long things take
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/meal-prompts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Meals, naps and sleep prompts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/emergency-pause.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The pause for overwhelming moments
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/global-pause.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Free time, the good moment
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/call-screening.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Screening phone calls
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/android-chats.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Chats on Android
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/sms.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Texts and notifications on the computer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/android-providers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Android's providers and DAVx⁵
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/spam-filter.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The spam filter's evidence
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/openpgp-card.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  OpenPGP on a security key
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/colour.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Colours on the screen
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/calls.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Devices of calls in sites
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/secure-mailboxes.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Secure mailboxes and their record
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/agendas.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Parents, children and two homes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/availability-sharing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sharing one's availability
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/budgets.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Budgets from one income to the next
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/money-ledger.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Money movements, fees and payouts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/persons.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The persons one does admin for
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/mail-topics.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sorting mail by topic
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/link-graph.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The chain of ties
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/android-holding.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Holding other apps' notifications
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/devices.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A device for each part of life
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/invoicing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Invoices: the law and the standard
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/calendar-contacts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  An event's contact and categories
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_5" id="__nav_2_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Building
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_5_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_5">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Building
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/building.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Building and running
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/android.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Android
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/architecture.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Architecture
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/i18n.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Languages
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/words.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The words Sioul looks for
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_6" id="__nav_2_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reference
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_6_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_6">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Reference
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/api.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  API reference
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/qml.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  QML files
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_7" id="__nav_2_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Mail
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_7">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Mail
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/porch.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The Porch
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/spam-filter.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Your own spam filter
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/topics.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Mail topics
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/client.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Mail, contacts, calendars
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/servers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What Sioul asks of a server
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/persons.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Persons
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/clients.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Clients and their files
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/notes-folder.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The notes folder
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/virtual-secretary.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Virtual Secretary
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_8" id="__nav_2_8_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tasks and time
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_8_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_8">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Tasks and time
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/tasks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tasks, notes, links, focus
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/capacity.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What a day holds
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/pauses.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The two pauses
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/attention.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What reaches you, and when
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/notifications.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Notifications
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/do-not-disturb.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Do not disturb
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/reviews.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The end of the day
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/areas.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Areas and hours
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/reminders.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reminders
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/rules.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Rules
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/projects.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Projects, time, invoices
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/sounds.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sounds
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_9" id="__nav_2_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Money and papers
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_9_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_9">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Money and papers
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/accounting.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Accounting
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/papers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Papers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/supplies.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Supplies
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_10" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_10" id="__nav_2_10_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Elsewhere
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_10_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_10">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Elsewhere
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/formats.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Formats and the way out
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/compatibility.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Compatibility
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/extensions.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Extensions
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/google.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Google
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/microsoft.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Microsoft
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/github.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  GitHub
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/sites.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sites
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/bookmarks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Bookmarks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/colour.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Colours on the screen
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/health.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Health
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/database.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Several devices
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/store.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The sealed store
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/texts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Texts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/ai.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  AI
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/mcp.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  AI agents (MCP)
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  
+                    
+                    
+                    
+                      
+                    
+                    
+                      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+                      <div class="md-sidebar-button__wrapper">
+                        <label class="md-sidebar-button" for="__toc"></label>
+                      </div>
+                    
+                  
+                  <div class="md-sidebar__inner">
+                    
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#in-short" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        In short
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#why-sioul-encrypts-mail" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Why Sioul encrypts mail
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-is-protected" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What is protected by default
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="What is protected by default">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#what-stays-on-your-computer" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Your data stays yours
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Your data stays yours">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#on-a-phone" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        On a phone
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#your-disk-encryption" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Your disk's encryption
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#every-connection-encrypted" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Every connection encrypted
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#every-message-checked" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Every message checked
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#reading-safely" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Reading safely
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#attachments-and-the-antivirus" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Attachments and the antivirus
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#your-own-spam-filter" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Your own spam filter
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#sites" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Sites, Bitwarden and security keys
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#encrypted-mail" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Encrypted mail
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#between-your-devices" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Between your devices
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#pictures-sent-by-text" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Pictures sent by text
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#ai-only-if-you-ask" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        AI, only if you ask
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-public-address" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        A public address
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#your-mail-server" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Your mail server
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-leaves-your-computer-and-when" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What leaves your device, and when
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-sioul-cannot-protect" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What Sioul cannot protect
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#this-website" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        This website
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#reporting-a-problem" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Reporting a problem
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#compared-with-other-apps" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Compared with other apps
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#for-technical-readers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        For technical readers
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+  
+  
+
+
+<h1 id="privacy-and-security">Privacy and security<a class="headerlink" href="#privacy-and-security" title="Permanent link">&para;</a></h1>
+<h2 id="in-short">In short<a class="headerlink" href="#in-short" title="Permanent link">&para;</a></h2>
+<p>Admin mail is where scams aim, and you should not have to be on guard every time you open it. So Sioul protects you by default, without asking you to set anything up. It runs on your devices, keeps your data in ordinary files and open formats in your own folders, its own sealed on a computer's disk, and on a phone if you turn it on, and has no server of its own: nothing reaches the developer. Every message is checked before you see it, nothing loads from the network while you read, and an attachment goes to your antivirus before it opens. What travels between your devices is sealed with a key only you hold, passwords stay in your system's keyring, and a security key can guard your encrypted mail, the sites you keep and your Bitwarden vault.</p>
+<p>The formal text, for Google's sign-in among others: <a href="../privacy.html">Privacy policy</a>.</p>
+<h2 id="why-sioul-encrypts-mail">Why Sioul encrypts mail<a class="headerlink" href="#why-sioul-encrypts-mail" title="Permanent link">&para;</a></h2>
+<p>Sioul does not support encryption for its own sake. It is there so that the letters of banks, insurers and public offices can come back to mail, safely, and so that you can stop watching one portal per office.</p>
+<p><strong>The real problem.</strong> Mail was not built to be private. Servers encrypt it between them only when both agree, and an attacker who can delete one line of their exchange can make them send it in clear (RFC 3207, RFC 8461). It then waits, readable, in each mailbox it reaches. The GDPR asks whoever sends personal data to protect it, and lists encryption among the first measures (article 32); the CNIL, France's data protection authority, warns that everyday channels such as mail are "rarely" a safe way to send personal data without further measures, and that whoever has access to the servers on the way may read their content (2024).</p>
+<p><strong>The answer organisations chose.</strong> Each built its own "secure mailbox", behind its own login and its own code, and your own mailbox gets, at most, a note. The tax office's guide says it plainly: an e-mail will tell you that your request was handled, and you must log in to read the answer. The Défenseur des droits, France's rights ombudsman, described what this moved onto people: informing themselves, filling in forms alone, following their mail "sur une ou plusieurs messageries" (on one or several mailboxes); opening a personal space often means accepting that every exchange happens there, so that someone who does not look in time risks losing rights (2022). In 2026 the Défenseur des droits adds that online procedures were built on an idealised user, "disponible, autonome et connecté" (available, autonomous and connected), that the systems for logging in "changent sans cesse" (keep changing), and that without help from family or friends, nearly one person in four, from lost time, discouragement or anxiety, ends up giving up rights they are owed.</p>
+<p>Each portal asks you to remember, to plan and to keep track: on average, what ADHD, depression, burnout and PTSD make harder (meta-analyses: Willcutt et al. 2005; Snyder 2013; Scott et al. 2015; a review for burnout: Deligkaris et al. 2014). No study has measured portals in these groups: that they weigh most there is an inference from these findings, not a finding. The W3C, which writes the web's accessibility rules, names remembered passwords and copied codes as barriers for people whose memory or executive function is impaired, and password managers as one remedy (WCAG 2.2, criterion 3.3.8).</p>
+<p><strong>The stores behind the portals were not safe.</strong> These stores gather the data of millions of people in one place, reachable through the accounts of staff, partners and providers. Since 2020:</p>
+<ul>
+<li>2021: the Paris hospitals (AP-HP) had files stolen from a "secure file-sharing service" they hosted: about 1.4 million people tested for Covid-19 in 2020 (<a href="https://www.aphp.fr/actualites/lap-hp-porte-plainte-suite-une-attaque-informatique-sur-son-service-securise-de-partage">AP-HP, September 2021</a>).</li>
+<li>2022: nineteen health professionals' accounts on amelipro, the professional portal of the Assurance Maladie (France's public health insurance), whose e-mail addresses had been compromised, gave out the data of 510,000 insured people (<a href="https://www.assurance-maladie.ameli.fr/presse/2022-03-17-infopresse-connexions-non-autorisees-comptes-amel">Assurance Maladie, 17 March 2022</a>).</li>
+<li>2023: a provider of Pôle emploi (now France Travail) was breached: the names and social security numbers of people registered in February 2022, and of former users, may have been taken (<a href="https://francetravail.org/files/live/sites/peorg/files/documents/Communiqu%C3%A9%20de%20presse/20230823%20-%20POLE%20EMPLOI%20-%20CP%20-%20Un%20prestataire%20de%20P%C3%B4le%20emploi%20victime%20d%E2%80%99un%20acte%20de%20cyber-malveillance-1.pdf">Pôle emploi, 23 August 2023</a>).</li>
+<li>2024: Viamedis and Almerys, which handle third-party payment for complementary health insurers: more than 33 million people (<a href="https://cnil.fr/fr/violation-de-donnees-de-deux-operateurs-de-tiers-payant-la-cnil-ouvre-une-enquete-et-rappelle-aux">CNIL, 7 February 2024</a>).</li>
+<li>2024: France Travail and Cap emploi: attackers using the usurped accounts of advisers at Cap emploi, which helps disabled people into work, reached the data of everyone registered as a job seeker now or in the past twenty years, potentially 43 million people by the CNIL's first figure; in January 2026, the CNIL fined France Travail 5 million euros, finding the advisers' authentication not robust enough (<a href="https://www.cnil.fr/fr/france-travail-la-cnil-enquete-sur-la-fuite-de-donnees-et-donne-des-conseils-pour-se-proteger">CNIL, 13 March 2024</a>; <a href="https://cnil.fr/fr/violation-de-donnees-sanction-5millions-france-travail">29 January 2026</a>).</li>
+<li>2026: FICOBA, the register of every bank account in France: a part of it was read from late January to 13 February through the usurped login of an official of another administration (<a href="https://www.assemblee-nationale.fr/dyn/17/questions/QANR5L17QE13264">the ministry's answer to Parliament, 28 April 2026</a>).</li>
+<li>2026: France Titres (ANTS), the portal for identity cards, passports, driving licences and vehicle registration: an incident that may have exposed data from 11.7 million of its accounts (<a href="https://www.info.gouv.fr/actualite/france-titres-le-point-sur-l-incident-de-securite">the government, 22 April 2026</a>).</li>
+<li>2026: Vacaf, the holiday-aid platform of the family allowance funds (Caf), hosted by an outside provider: a leak of the beneficiaries' data was reported (<a href="https://www.caf.fr/sites/default/files/medias/cnaf/Nous_connaitre/Presse/2026/261010%20CPIncident%20de%20cybers%C3%A9curit%C3%A9%20concernant%20Vacaf_0.pdf">Cnaf, 10 October 2026</a>).</li>
+<li>Beyond France: one flaw in one file-transfer tool, MOVEit Transfer, was exploited from 27 May 2023 to steal data from the organisations whose servers ran it (<a href="https://www.cisa.gov/news-events/cybersecurity-advisories/aa23-158a">CISA and FBI, 7 June 2023</a>); at one US company, Change Healthcare, about 192.7 million people were affected (<a href="https://www.hhs.gov/hipaa/for-professionals/special-topics/change-healthcare-cybersecurity-incident-frequently-asked-questions/index.html">HHS, 2025</a>).</li>
+</ul>
+<p>The CNIL sums it up: in 2024, breaches affecting more than a million people doubled in a year; it names compromised logins, phishing and providers among the ways in, and some breaches were found only when the data went on sale (<a href="https://www.cnil.fr/fr/violations-massives-de-donnees-en-2024-quels-sont-les-principaux-enseignements-mesures-a-prendre">CNIL, 28 January 2025</a>).</p>
+<p><strong>Sioul's answer.</strong> A message encrypted with OpenPGP to the person it is for, and opened by a key that person holds, can sit on any server and cross any network without being readable: a breach of a mail provider on the way, or of your own mailbox, then yields nothing of what the letter says, and no portal holds a store of everyone's messages to take. (The office still keeps its own files: encryption protects the letter, not the office's records.) The GDPR says the same in its own terms: a breach of data made unintelligible to anyone not authorised need not even be told to the people concerned (article 34). On your side, everything stays in one window: your key, on a security key if you like, which never gives it out; your logins, in your password manager; and a security key that a fake page cannot fool. This is what the official advice asks: a password manager (ANSSI, France's cybersecurity agency; the CNIL; NIST, in the United States), a different password for each service, and a second factor, preferably an object you hold (ANSSI). Until offices write this way, the <a href="sites.html">Sites</a> page keeps their portals in one place: on a computer, each logged in once, its news held for your hours and said in one line on the Porch; on Android, opened in your browser.</p>
+<p><strong>What it cannot do alone.</strong> An office has to send encrypted mail for it to arrive encrypted. Some already take or send it: CERT-FR, the French national computer-emergency team, publishes its OpenPGP key; in 2019, a German savings bank let its customers choose between its portal and S/MIME or OpenPGP mail, read directly in their own mailbox (with a mail program, not with webmail); in 2019 too, the justice administration of Lower Saxony set out how it exchanges S/MIME and PGP mail for administrative matters. Encryption hides what a letter says, not who wrote to whom and when, nor, in Sioul as in most mail programs, its subject. A key lost without a backup takes with it the means to open past messages. And your OpenPGP key on a security key was tried with a real key on a Linux computer only; on Android, held against it or plugged in, only against a stand-in card.</p>
+<details class="info">
+<summary>Sources</summary>
+<p>Read on 18 October 2026. The pages of AP-HP, of the government on France Titres, of HHS and of La Banque Postale refuse automated reading: they were read in the Internet Archive's copies.</p>
+<ul>
+<li>Mail between servers, encrypted only when both agree: RFC 3207, SMTP over TLS (2002), section 6, <a href="https://www.rfc-editor.org/rfc/rfc3207">https://www.rfc-editor.org/rfc/rfc3207</a>; RFC 8461, MTA-STS (2018), section 1, <a href="https://www.rfc-editor.org/rfc/rfc8461">https://www.rfc-editor.org/rfc/rfc8461</a>.</li>
+<li>The GDPR, Regulation (EU) 2016/679, articles 32 and 34: <a href="https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32016R0679">https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32016R0679</a>.</li>
+<li>CNIL, "Sécurité : Sécuriser les échanges avec l'extérieur", 14 March 2024: <a href="https://www.cnil.fr/fr/securite-securiser-les-echanges-avec-lexterieur">https://www.cnil.fr/fr/securite-securiser-les-echanges-avec-lexterieur</a>.</li>
+<li>Two banks' secure mailboxes, in their own words: Société Générale ("de façon renforcée par rapport à une boîte mail classique"), <a href="https://particuliers.sg.fr/services-en-ligne/messagerie-securisee-conseiller">https://particuliers.sg.fr/services-en-ligne/messagerie-securisee-conseiller</a>; La Banque Postale, <a href="https://www.labanquepostale.fr/particulier/comptes-et-cartes/espaces-clients/messagerie-securisee.html">https://www.labanquepostale.fr/particulier/comptes-et-cartes/espaces-clients/messagerie-securisee.html</a>.</li>
+<li>A code per portal: a second factor for impots.gouv.fr since June 2025, in the ministry's answer to written question 13264, 28 April 2026, <a href="https://www.assemblee-nationale.fr/dyn/17/questions/QANR5L17QE13264">https://www.assemblee-nationale.fr/dyn/17/questions/QANR5L17QE13264</a>; strong customer authentication at every bank, Directive (EU) 2015/2366, article 97, <a href="https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32015L2366">https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32015L2366</a>.</li>
+<li>DGFiP, "J'utilise ma messagerie sécurisée", guide sheet 09, January 2026: <a href="https://www.impots.gouv.fr/sites/default/files/media/srp/plsu/fiches/09_impots_gouv_fr_utiliser_messagerie_securisee.pdf">https://www.impots.gouv.fr/sites/default/files/media/srp/plsu/fiches/09_impots_gouv_fr_utiliser_messagerie_securisee.pdf</a>.</li>
+<li>Défenseur des droits, "Dématérialisation des services publics : trois ans après, où en est-on ?", February 2022, pp. 23 and 58–59: <a href="https://www.vie-publique.fr/files/rapport/pdf/283832.pdf">https://www.vie-publique.fr/files/rapport/pdf/283832.pdf</a>.</li>
+<li>Défenseur des droits, "Rapport annuel d'activité 2025", April 2026: <a href="https://www.defenseurdesdroits.fr/sites/default/files/2026-04/ddd_rapport-annuel-2025_20260407.pdf">https://www.defenseurdesdroits.fr/sites/default/files/2026-04/ddd_rapport-annuel-2025_20260407.pdf</a>.</li>
+<li>Executive function, on average: Willcutt, Doyle, Nigg, Faraone &amp; Pennington (2005), ADHD, a meta-analysis of 83 studies, <em>Biological Psychiatry</em> 57(11), <a href="https://doi.org/10.1016/j.biopsych.2005.02.006">https://doi.org/10.1016/j.biopsych.2005.02.006</a>; Snyder (2013), depression, 113 studies, <em>Psychological Bulletin</em> 139(1), <a href="https://doi.org/10.1037/a0028727">https://doi.org/10.1037/a0028727</a>; Scott et al. (2015), PTSD, 60 studies, <em>Psychological Bulletin</em> 141(1), <a href="https://doi.org/10.1037/a0038039">https://doi.org/10.1037/a0038039</a>; Deligkaris, Panagopoulou, Montgomery &amp; Masoura (2014), burnout, a systematic review of 15 studies, <em>Work &amp; Stress</em> 28(2), <a href="https://doi.org/10.1080/02678373.2014.909545">https://doi.org/10.1080/02678373.2014.909545</a>.</li>
+<li>W3C, WCAG 2.2, success criterion 3.3.8, Accessible Authentication (Minimum), <a href="https://www.w3.org/TR/WCAG22/#accessible-authentication-minimum">https://www.w3.org/TR/WCAG22/#accessible-authentication-minimum</a>, and its explanation, <a href="https://www.w3.org/WAI/WCAG22/Understanding/accessible-authentication-minimum.html">https://www.w3.org/WAI/WCAG22/Understanding/accessible-authentication-minimum.html</a>; W3C, "Making Content Usable for People with Cognitive and Learning Disabilities" (2021), <a href="https://www.w3.org/TR/coga-usable/">https://www.w3.org/TR/coga-usable/</a>.</li>
+<li>The breaches: each organisation's own notice, or the regulator's, linked above; each organisation is named as that notice names it.</li>
+<li>Passwords and second factors: ANSSI, "Recommandations relatives à l'authentification multifacteur et aux mots de passe" (2021), R33, R34 and its summary for users, <a href="https://messervices.cyber.gouv.fr/documents-guides/anssi-guide-authentification_multifacteur_et_mots_de_passe.pdf">https://messervices.cyber.gouv.fr/documents-guides/anssi-guide-authentification_multifacteur_et_mots_de_passe.pdf</a>; CNIL, deliberation 2022-100 on passwords, § 32, <a href="https://www.cnil.fr/sites/cnil/files/atoms/files/deliberation-2022-100-du-21-juillet-2022_recommandation-aux-mots-de-passe.pdf">https://www.cnil.fr/sites/cnil/files/atoms/files/deliberation-2022-100-du-21-juillet-2022_recommandation-aux-mots-de-passe.pdf</a>; NIST SP 800-63B (2025), <a href="https://pages.nist.gov/800-63-4/sp800-63b.html">https://pages.nist.gov/800-63-4/sp800-63b.html</a>.</li>
+<li>CERT-FR, its contact page and OpenPGP key: <a href="https://cert.cyber.gouv.fr/contact/">https://cert.cyber.gouv.fr/contact/</a>.</li>
+<li>Sparkasse Rhein-Nahe, "Secure E-Mail - Kundeninformation", September 2019: <a href="https://www.sparkasse-rhein-nahe.de/content/dam/myif/spk-rhein-nahe/work/dokumente/pdf/allgemein/Secure%20E-Mail%20Kundeninformation.pdf">https://www.sparkasse-rhein-nahe.de/content/dam/myif/spk-rhein-nahe/work/dokumente/pdf/allgemein/Secure%20E-Mail%20Kundeninformation.pdf</a>.</li>
+<li>Niedersächsische Justiz, "Informationen zur sicheren E-Mail-Kommunikation mit der Nds. Justiz", 25 March 2019: <a href="https://cert.justiz.niedersachsen.de/Informationen_externe_Partner.pdf">https://cert.justiz.niedersachsen.de/Informationen_externe_Partner.pdf</a>.</li>
+<li>What encryption leaves readable: RFC 9580, OpenPGP (2024), section 13.11, <a href="https://www.rfc-editor.org/rfc/rfc9580">https://www.rfc-editor.org/rfc/rfc9580</a>.</li>
+<li>The whole record, each source quoted, and what the sources do not say: <a href="../dev/research/secure-mailboxes.html">Secure mailboxes and their record</a>.</li>
+</ul>
+</details>
+<h2 id="what-is-protected">What is protected by default<a class="headerlink" href="#what-is-protected" title="Permanent link">&para;</a></h2>
+<h3 id="what-stays-on-your-computer">Your data stays yours<a class="headerlink" href="#what-stays-on-your-computer" title="Permanent link">&para;</a></h3>
+<p>Sioul runs on your device. There is no Sioul server and no account with us; Sioul sends no statistics, no crash reports and no update checks, and never contacts the developer. Your mail, calendars, tasks and contacts travel only between your device and your own providers.</p>
+<p>What Sioul keeps on a computer is sealed on the disk: each file compressed and encrypted under a key your system's keyring keeps, with names that say nothing, so that a lost or stolen disk, or a backup in other hands, gives nothing without your session. Sioul opens it with your session, as any application does: lock your session when you walk away. Inside, each file stays a standard one, and <code>sioul store export --to &lt;folder&gt;</code> writes them all out in clear, in the folders below (which programs open each kind, and where this does not hold yet: <a href="without-sioul.html">Your admin stays usable without Sioul</a>):</p>
+<table>
+<thead>
+<tr>
+<th>What</th>
+<th>Where, on Linux</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Settings, the senders you let in, safe, neutral, restricted or blocked</td>
+<td><code>~/.config/sioul/</code></td>
+</tr>
+<tr>
+<td>Mail (one Maildir per address), calendars and contacts (one file per item), drafts, time spent, invoices, medicines, your people, your phone's texts and their media (all of them, sealed) and those written for it to send</td>
+<td><code>~/.local/share/sioul/</code></td>
+</tr>
+<tr>
+<td>Where each fetch stopped, where the Porch was closed, the doses you marked and each dose's record, the sites' news, the log of an AI agent's calls, what the AI said of a protected address's mail, the calls your phones screened (a month of them), the messages your phone's notifications brought for the apps you send to your computers (a week of them) and the replies you wrote to them from a computer (a week), a dated copy of each agenda you removed</td>
+<td><code>~/.local/state/sioul/</code></td>
+</tr>
+<tr>
+<td>Your own spam filter: what its training read of your mail, the language model it learned, its table; what you said is spam or not</td>
+<td><code>~/.local/share/sioul/spam/</code>, <code>~/.local/state/sioul/spam/</code></td>
+</tr>
+<tr>
+<td>Sioul's own lists: projects, client profiles, budgets, the bank's lines, money movements, contracts, the lists of your papers and letters with the letters' texts (plain text files you may edit by hand); a dated copy of what moved, until thirty days after you take the old files out of your notes folder</td>
+<td><code>~/.local/share/sioul/records/</code>; <code>~/.local/share/sioul/moved/</code></td>
+</tr>
+<tr>
+<td>Notes, in clear</td>
+<td>your notes folder, wherever you chose it</td>
+</tr>
+<tr>
+<td>Your papers' files; your letters' scans, in clear</td>
+<td>the papers' and the letters' folders, <code>~/Documents/Papers</code> and <code>~/Documents/Letters</code> unless you chose others</td>
+</tr>
+</tbody>
+</table>
+<p>Your notes, papers and letters stay plain files, outside what Sioul seals, so that Obsidian, Nextcloud Notes, your file manager and your system's search keep reading them. You may place one of those folders inside Sioul's own folders: it is then sealed with the rest, and the window says what that gains (unreadable on the disk without your session, carried sealed) and what it loses (other programs no longer read it; getting the files out takes Sioul or its export). On a phone, Sioul seals them when you choose it (<a href="#on-a-phone">On a phone</a>).</p>
+<p>On a device that used Sioul before version 0.0.12, Sioul's lists, your papers and your scanned letters are in your notes folder until you move them out of it (<a href="sharing.html#where-sioul-keeps-its-lists">Where Sioul keeps its lists</a>). On Windows, Sioul's settings are in <code>%APPDATA%\sioul</code>, its data in <code>%LOCALAPPDATA%\sioul</code>, and what Linux keeps in <code>~/.local/state/sioul/</code> in <code>%LOCALAPPDATA%\state\sioul</code>; on macOS, its settings and its data are in <code>~/Library/Application Support/sioul</code>, and what Linux keeps in <code>~/.local/state/sioul/</code> in <code>~/Library/Application Support/state/sioul</code>. On Linux and macOS, Sioul makes its own folders yours alone each time it starts: other accounts on the same computer cannot open them. Your notes, papers' and letters' folders keep the permissions you gave them.</p>
+<p><strong>Passwords</strong>, Google's access, the keys and tokens of the services you turn on, and passphrases go to your system's keyring: GNOME Keyring or KWallet on Linux, the Credential Manager on Windows, the Keychain on macOS; on Android, encrypted with a key that its KeyStore keeps. Never in a plain file. On Linux, a keyring that does not answer within ten seconds (a minute and a half while you type its password to unlock it) is given up for that time, said, and asked again at the next turn: Sioul never stays stuck waiting for it.</p>
+<p><strong>A way back to it</strong>, if you like. Your keyring keeps the key that opens what Sioul keeps on your computer. In Settings ▸ Devices, on this computer's card, under its Details, the card What Sioul keeps here lets you keep a way back in case the keyring ever loses it: a passphrase (your sharing's, if you like), a recovery code to write down, or your security key with its PIN. Each one says what it protects against, and none is needed. With none kept, the card says what a lost key would cost: your mail, agendas and contacts come back from their servers, and what your sharing carries from your other devices. When Sioul starts and your keyring is not open yet, it says "Sioul waits for your keyring to open." and goes on by itself; if the keyring refuses to keep the key the first time, what Sioul keeps stays in clear for now, Sioul says so once with the keyring's reason, and it tries again at each start; if the keyring lost the key, it asks for a way back, or starts again from your servers and your other devices once it has said what it sets aside: what was sealed, whole, never removed. A way back found later opens it again (<code>sioul store reopen</code>), and <code>sioul store export</code> writes it out in clear. A passphrase you kept stays the one of the day you kept it, even if your sharing's changes later; a security key reset, or given a new encryption key, no longer opens it: the card says so, and you keep it again. Where each way back fits among your other recovery codes, and what to do when a key, a password or every device is lost: <a href="security-plan.html">A security plan you can live with</a>.</p>
+<h4 id="on-a-phone">On a phone<a class="headerlink" href="#on-a-phone" title="Permanent link">&para;</a></h4>
+<p>What Sioul keeps on a phone lies in the app's own storage, which no other app reads and which Android encrypts while the phone is off. Settings ▸ Devices, on this phone's card, under its Details, offers to seal it too in the card What Sioul keeps here, as on a computer: <strong>Seal what Sioul keeps on this phone</strong> seals each file under a key that Android's keystore keeps for Sioul alone. It takes a few minutes and Sioul stays open meanwhile; stopped half way (the battery out, Sioul closed), it goes on where it stopped at the next start. The phone's card in Settings ▸ Devices then says it is sealed. <strong>Put it back in clear</strong>, on the same card, writes every file back in clear where it lies; stopped half way, it either finishes at the next start or leaves the phone sealed as it was, never half of each. Sioul then closes, and you open it again.</p>
+<p>Three things stay outside the sealing, under Android's own encryption alone: <strong>the doses' alarms, the wake-up list and the call screening's table</strong>. The home screen's card, the call screening's notes and the texts' results Android hands Sioul are sealed apart, under another key that Android's keystore keeps.</p>
+<p>What the seal guards: a copy of the app's storage taken off the phone (a backup, a repair, a move to another phone, which never takes Android's keys along): nothing sealed opens there. What it does not guard: a phone that is on. Both keys open without your PIN, so that Sioul works while the screen is locked; once the phone was unlocked after it started, a program that manages to act as Sioul (a flaw, a rooted phone) opens what is sealed. No other app reads any of it: Android keeps each app's storage to itself.</p>
+<p><strong>Why it works this way.</strong> On a computer the key lives in your session's keyring, which opens when you log in, so Sioul seals at its first start. On a phone the key lives in Android's keystore, which no other app reaches: sealing adds a guard against a copy of the app's storage (a backup, a repair), not against someone who holds your unlocked phone, and the phone does a little more work at each read. So it is offered rather than imposed, and you can go back. The doses' alarms, the wake-up list and the call screening's table are read by small parts of Sioul that run on their own, at the moment an alarm or a call comes, without Sioul's window or its key: they stay outside so that nothing there waits. The wake-up alarm rings even before you first unlock the phone after a restart; the doses' reminders and the call screening start once you have unlocked it, as before the sealing.</p>
+<h4 id="your-disk-encryption">Your disk's encryption<a class="headerlink" href="#your-disk-encryption" title="Permanent link">&para;</a></h4>
+<p>Your system's disk encryption still matters: it covers everything else on the disk (your notes, papers and letters, the sites' browser profile, what other programs keep, and the old blocks of files Sioul wrote before it sealed them). If it is not on yet, turn it on: BitLocker or device encryption on Windows, FileVault on macOS, the encryption your Linux installer offers. Android phones encrypt their storage already.</p>
+<h3 id="every-connection-encrypted">Every connection encrypted<a class="headerlink" href="#every-connection-encrypted" title="Permanent link">&para;</a></h3>
+<p>Your mail, calendars, contacts, your Bitwarden vault and the lookups of encryption keys always travel encrypted, and each server's certificate is checked: your mail servers' against your system's own certificates, the others' against the list of authorities that Mozilla keeps, built into Sioul. There is no setting to send them in clear. The password of your calendars and contacts goes only to your provider's servers: an address on another server, named in their answers, is never asked. Google's sign-in happens on Google's own page, in your usual browser, with whatever Google asks there (your password, your security key, a passkey): Sioul never sees your Google password, and receives Google's answer on your own device only.</p>
+<h3 id="every-message-checked">Every message checked<a class="headerlink" href="#every-message-checked" title="Permanent link">&para;</a></h3>
+<p>When a message arrives, Sioul checks it itself, through your system's DNS:</p>
+<ul>
+<li><strong>SPF</strong>, on the server that handed the message to your provider;</li>
+<li><strong>DKIM</strong>, each signature against the key its domain publishes, checked at arrival, since keys change;</li>
+<li><strong>DMARC</strong>, with the domain's own policy;</li>
+<li><strong>ARC</strong>, for forwarded mail, and the sending server's <strong>reverse DNS</strong>.</li>
+</ul>
+<p>The results are kept with the message, under a name only your copy of Sioul uses, so that no sender can write results that pass for Sioul's. A message is then <strong>verified</strong>, <strong>not verified</strong> (with the reason), or <strong>forged</strong>. A signature vouches for the sender when it comes from the sender's own organisation: <code>mail.example.org</code> signs for <code>shop.example.org</code>, while two names under a suffix shared by many owners, such as <code>github.io</code>, stay strangers to each other (the Public Suffix List tells which). Forged mail is set aside, with the reason; nothing is deleted. Your provider's spam verdicts count too, for strangers' mail only (<a href="#your-own-spam-filter">below</a>).</p>
+<p><strong>A copied address is not enough.</strong> A message that nothing authenticates (it fails SPF and DKIM, and nothing vouches for it) is treated as a stranger's, whatever address it shows. Someone who writes from your bank's address, or a friend's, does not get their place on the Porch, their hours, or their protection from the spam filter.</p>
+<p><strong>Borrowed names</strong> are caught: a sender calling itself after a bank, a public service, or your own domain, from an address that is not theirs, is set aside. A brand whose name is also an everyday word or a place (Apple, Amazon, Orange, La Poste…) counts only when it stands alone or beside the words of a service, such as "Apple Support", "Amazon.com" or "Service client Orange", so that "Orange County Library" or "Café de la Poste" borrow nothing; any other brand counts wherever it is in the name. Look-alike letters (a lowercase l for a capital I, a 0 for an O, Cyrillic letters) do not hide the name. Look-alike <em>domains</em>, such as a bank's name with one letter changed, are not caught yet.</p>
+<p><strong>The codes you ask for</strong> come at once, whatever the time. If their sender is not verified, Sioul says to use them only if you just asked that site for one, since fake codes are a phishing trick; a forged one is set aside.</p>
+<h3 id="reading-safely">Reading safely<a class="headerlink" href="#reading-safely" title="Permanent link">&para;</a></h3>
+<p><strong>HTML mail</strong> is shown with its paragraphs, lists, bold text and links only: no images, no styles, no scripts, no forms. Nothing loads from the network, ever, and no setting makes it: no tracking image learns that you opened a message. Sioul never sends a read receipt either.</p>
+<p><strong>Names and titles</strong> that come with your mail and your calendars (a sender's name, a subject, an event's title from a shared calendar or an invitation, a contact's or a folder's name) are shown as plain words wherever they appear: a picture's tag hidden in one shows as it is written, and loads nothing. A message, however large or strangely built, opens on its own, the window saying so meanwhile, and never holds the window.</p>
+<p><strong>Links</strong> show their full address before they open: under the pointer, or after a first tap on a touch screen. Only web and mail links open. A mail link starts a message to its address alone, without the subject or text it would fill in for you.</p>
+<h3 id="attachments-and-the-antivirus">Attachments and the antivirus<a class="headerlink" href="#attachments-and-the-antivirus" title="Permanent link">&para;</a></h3>
+<p>An attachment is checked before it opens or is saved, by your system's own antivirus:</p>
+<ul>
+<li><strong>On Linux and macOS</strong>: ClamAV, when it is installed (<a href="install.html#the-packages">Install</a>).</li>
+<li><strong>On Windows</strong>: Windows' own antivirus, Microsoft Defender or the one you installed, through the Antimalware Scan Interface, else through Windows' attachment service, which gives no verdict: a file it lets through is said not checked. Above a message's attachments, Sioul names the antivirus Windows names, or says that Windows does not say, or that none is turned on.</li>
+</ul>
+<p>When a threat is found, nothing opens, and the copy is deleted. A program, a script, a shortcut or an installer is never started from a mail, even checked: save it if you trust it. On Windows and macOS, a file you open or save from a mail carries your system's mark that it came from the Internet, so that Office opens it in Protected View and macOS checks it before it runs. The attachments of mail set aside are not opened at all.</p>
+<p>Without an antivirus, or when it gives no answer, Sioul does not refuse: it says the file was not checked and may be dangerous, asks once before opening or saving it (<strong>Open it unchecked</strong>), and says how to get one or turn one on. A file larger than the antivirus scans (ClamAV stops at its limits on a file's size and on what an archive holds) is never called clean: Sioul says it was not scanned because it is too big, and asks the same way. Android has no antivirus for Sioul to ask: attachments are not checked there, and Sioul says so rather than asking each time. The app you choose reads that one file and nothing else of Sioul's, and Android's installers never open.</p>
+<h3 id="your-own-spam-filter">Your own spam filter<a class="headerlink" href="#your-own-spam-filter" title="Permanent link">&para;</a></h3>
+<p>Sioul's own spam filter runs on each of your devices, your phone too: each judges the strangers' mail it fetches with the table it holds. Each also learns from your own mail, when you press <strong>Train now</strong> and again by itself once a week while that device charges and is idle: a computer while Sioul runs on it, a phone or a tablet in its background step, while it shares with your other devices and keeps in step in the background (<a href="mail.html#your-own-spam-filter">Mail, Your own spam filter</a>):</p>
+<ul>
+<li><strong>What training reads</strong>: every folder of every address (a Microsoft one only once named under <strong>Train now</strong> at your last press, a work or school one never) but the trash, drafts and sent mail (from Gmail's All Mail, only the archived mail that no other folder holds, never your own), without changing anything on the server. Of each message it keeps the headers, the names and types of its parts and the start of its text, never the attachments themselves; to check its sender as Sioul checks the mail it stores, it reads each message of up to 2 MB whole, in memory only, keeps only the results, and asks your system's DNS about the sender's domain. What it keeps stays on this device (<code>~/.local/share/sioul/spam/corpus/</code>), so that junk stays known after your provider empties its junk folder.</li>
+<li><strong>What it learns</strong>: a language model of your mail's words, kept beside it (<code>language.bin</code>). It holds the words of your mail in plain text: it never leaves this device.</li>
+<li><strong>What travels</strong>: what you said, below. Its table, the result, stays on the device that made it, as do your topics' table; while one of your devices does not learn (an older Sioul, a new device not trained yet, one whose training is switched off or stopped by its guard), the newest of both tables still goes to it through your folder, while the sharing's part <strong>Spam filter</strong> is on, sealed like everything there: numbers, the words as hashes, never in plain text.</li>
+<li><strong>What you said</strong>: <strong>Junk</strong>, <strong>Not junk</strong>, <strong>Spam</strong>, <strong>Not spam</strong> and blocking a sender from a message add a line to this device's record (<code>~/.local/state/sioul/spam/labels/</code>), each message the filter moves into a Junk folder another (<code>~/.local/state/sioul/spam/moved/</code>), and each it flags where it is another (<code>~/.local/state/sioul/spam/flagged/</code>): when, where, which message by its number and its Message-ID, spam or not; never a word of it. Each device keeps its own; they travel sealed to your other devices, so that a message you said is not spam on one is never flagged again on another.</li>
+<li><strong>Outside material</strong>, if you import some (<code>sioul spam import</code>): the subjects and texts of mail labelled elsewhere, kept on that computer only, apart from your mail (<code>~/.local/share/sioul/spam/external/</code>), yours alone, never shared; <code>sioul spam import --remove</code> takes it away.</li>
+<li><strong>What it asks your device</strong>, to train by itself: whether it is on mains power, saving power, idle or locked (Android: its screen off), whether your connection is metered, and the battery's temperature where the system says it, from the system's own services; asked on this device, kept nowhere, sent nowhere.</li>
+<li><strong>Nothing to anyone else</strong>: no server, no AI of Sioul's. Its numbers are totals only; the words that weighed in one message are for you, in your own terminal (<code>sioul spam why</code>), never offered to an AI agent. An AI agent you connect yourself can run the filter's tools, which list its worst mistakes by sender and subject, with codes and account numbers masked, unless you keep those tools from it (<a href="ai-agent.html#the-spam-filters-tools">Using an AI agent</a>).</li>
+</ul>
+<p>To forget it all, delete <code>~/.local/share/sioul/spam/</code> on each device.</p>
+<h3 id="sites">Sites, Bitwarden and security keys<a class="headerlink" href="#sites" title="Permanent link">&para;</a></h3>
+<p>A security key cannot be fooled by a fake page: it answers only the site it was made for. That is why Sioul lets you use one wherever you sign in.</p>
+<p>The sites you pin live in one browser profile of Sioul's own, apart from your usual browser. Their notifications are kept by Sioul. The microphone, the camera and sharing the screen are allowed per site, by you; your location is never given, nor the list of your computer's fonts, which sites use to tell computers apart. Downloads go to your downloads folder.</p>
+<p>A site that asks for a security key gets it (FIDO2 and WebAuthn: a YubiKey, a Nitrokey), and so do the passkeys kept on it; the key's PIN is asked in Sioul's own dialog. Passkeys kept in a phone or in the system do not work in Sioul's sites on Linux and macOS.</p>
+<p>Logins come from your Bitwarden vault, opened by Sioul itself, read only: nothing is ever written to it, your master password and keys are never kept, and the logins stay in memory until you lock the vault, until the time without use that you chose has passed, or until Sioul closes. Your Bitwarden account is set once, in <strong>Accounts ▸ Your accounts</strong>, under <strong>Password manager</strong>: the Sites page fills logins from it, and the account forms can take a password from it. On a computer, from Accounts or from the Sites page, the vault can open with your security key, as its second step, or alone when Bitwarden knows the key as a passkey. A login made for another domain says so, so that a look-alike site shows. See <a href="sites.html">Sites</a>.</p>
+<p>On Android, a site opens in a screen of Sioul's own, on Android's web engine, with one store of logins kept on that device alone, third-party cookies refused and https only; where the phone's engine cannot carry it, in your browser, with its own protections (<a href="sites.html#on-a-phone-or-a-tablet">Sites</a>).</p>
+<h3 id="encrypted-mail">Encrypted mail<a class="headerlink" href="#encrypted-mail" title="Permanent link">&para;</a></h3>
+<p>With OpenPGP, Sioul signs and encrypts your messages as you send them, decrypts and checks those you receive, and gives your public key to those you write to (Autocrypt). It keeps a sender's key only from a message it verified, so that a forged message cannot slip in a key for someone you write to. It looks for someone's key on the network only when you ask (<strong>Look for their keys</strong>), since that tells a server to whom you write.</p>
+<p>Your secret keys stay on the device they were made on. A key kept on a <a href="accounts.html#security-key">security key</a> never leaves it: the key signs and opens itself, after its PIN, which Sioul keeps in memory fifteen minutes without use on a computer, asks for each use on Android, and never writes or logs anywhere. Sioul only uses the key: it never asks for its administration PIN and never changes what is on it. See <a href="mail.html#signing-and-encrypting">Mail</a>.</p>
+<p>When you answer or forward an encrypted message, the copy Sioul keeps with your draft stays encrypted, as it came. It opens only when you press <strong>Send</strong>, in memory, with the same PIN as the signature, and its quote leaves encrypted. Sent without encryption, your answer goes without the quote, and a forward does not go: the window says so as soon as you untick <strong>Encrypt</strong>. On a device where no key of yours opens it, such as a phone or a tablet with neither NFC nor a USB-C port for your security key, the draft says so, the copy stays encrypted, and an answer sent from there goes without the quote. What you type in your answer is kept as any draft is: in clear on each of your devices, and sealed in the folder between them. Encrypting it too would make each draft ask for your key, and a phone or a tablet could not open it. Its copy in your server's Drafts folder, which other mail programs read, is encrypted to your own key, its subject too, <strong>Encrypt</strong> ticked or not, or not written there at all when your key is not on that device, and the message you answer never goes into it (<a href="mail.html#writing">Mail</a>).</p>
+<p>The subject of an encrypted message stays readable, as in most mail programs today.</p>
+<h3 id="between-your-devices">Between your devices<a class="headerlink" href="#between-your-devices" title="Permanent link">&para;</a></h3>
+<p>Each device keeps its own data. What must travel between your computers and your phone goes through a folder your own sync app carries (Nextcloud, Dropbox, Syncthing, Google Drive, OneDrive…), sealed on your device before it is written there, with a key made from your passphrase. There is no server of ours in between. The folder's server sees which device wrote, when and how much, and the size of each sealed note or paper; never what. Nothing that happens in that folder, a file damaged or deleted, can take data away from your devices. A notification's words travel only if you turn on <strong>Messages from your phone</strong>, for the apps you choose, a week at most (<a href="notifications.html#messages-on-your-computers">On your computers</a>). How it works, what it protects and what it cannot hide: <a href="sharing.html">Sharing between your devices</a>.</p>
+<h3 id="pictures-sent-by-text">Pictures sent by text<a class="headerlink" href="#pictures-sent-by-text" title="Permanent link">&para;</a></h3>
+<p>A picture you attach to a text on a computer is written again there, from its pixels alone, before anything leaves it (<a href="texts.html#pictures-and-files">Texts</a>).</p>
+<ul>
+<li><strong>It keeps</strong> what it shows: turned the way the camera was held, in standard colours (sRGB), at most 1,600 pixels on its long side, as a JPEG.</li>
+<li><strong>It loses</strong> everything else a camera, a phone or an editing program writes in a picture's file: the GPS position where it was taken, the camera or phone that took it, the time, the settings, comments, captions and keywords (EXIF, XMP, IPTC, a PNG's texts), and its colour profile. Its file's name never goes either: the message calls it <code>image1.jpg</code>.</li>
+<li><strong>An animated GIF</strong> keeps its frames alone: its comments and other programs' blocks (XMP, a colour profile) go.</li>
+<li><strong>A video, a sound or a contact card</strong> goes as it is, with whatever its file holds (a video can hold where it was filmed, a sound its tags): attach one only where you would send it by mail.</li>
+</ul>
+<p>It is then sealed as all your texts' media are, travels through your own sharing to your phone, and your phone sends it through your carrier to the other person's phone: your carrier and theirs carry it, as any multimedia message.</p>
+<h3 id="ai-only-if-you-ask">AI, only if you ask<a class="headerlink" href="#ai-only-if-you-ask" title="Permanent link">&para;</a></h3>
+<p>Sioul connects no AI by itself.</p>
+<p>An AI agent you connect, such as Claude Code, can read what you open to it on this device and prepare tasks, events, notes and drafts: each project is closed to agents until you open it, and things in no project can be closed too (<a href="ai-agent.html#choosing-what-an-agent-sees">Choosing what an agent sees</a>); each of your people is closed until you open them on their page, and nobody's health papers but yours are ever given (<a href="contacts.html#household">Your people</a>). It cannot send, delete, move money or read a password, and one-time codes, card numbers and bank account numbers are hidden from it; the company behind it receives what it reads. It can also run your own spam filter's tools, which read your mail servers without changing anything there; you can keep these tools from agents. See <a href="ai-agent.html">Using an AI agent</a>.</p>
+<p>For an address you protect against harassment, <strong>Let the AI read it first</strong> is off unless you turn it on. Then Sioul sends Anthropic, with your own key, each message in that address's inbox, from anyone, those already there included: its subject and the first 4,000 characters of its text, masked as an agent gets them: codes, sign-in links, account, card and social security numbers hidden, and a message that gives a password withheld whole. See <a href="porch.html#a-public-address-protected">the Porch</a>.</p>
+<h3 id="a-public-address">A public address<a class="headerlink" href="#a-public-address" title="Permanent link">&para;</a></h3>
+<p>An address you publish can be protected against harassment: its mail is read on your device before you see it, and hostile messages are set aside without their words being shown. See <a href="porch.html#a-public-address-protected">the Porch</a>.</p>
+<h3 id="your-mail-server">Your mail server<a class="headerlink" href="#your-mail-server" title="Permanent link">&para;</a></h3>
+<p>Fetching changes nothing on the server: no message is marked read by being fetched. Sioul writes there only when you act: opening a message marks it read, as any mail program does; archiving, deleting, junking and moving happen ten seconds after you asked, so that <strong>Undo</strong> can stop them. Mail leaves only when you send it, or when you ask a mailing list to let you go. Removing an account removes its password, not its mail.</p>
+<h2 id="what-leaves-your-computer-and-when">What leaves your device, and when<a class="headerlink" href="#what-leaves-your-computer-and-when" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>To</th>
+<th>What</th>
+<th>When</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Your mail provider</td>
+<td>your mail: fetched, filed as you ask, sent when you send</td>
+<td>always: it is your mail</td>
+</tr>
+<tr>
+<td>Your calendar and contacts server, or Google</td>
+<td>your calendars, tasks and contacts, both ways</td>
+<td>always</td>
+</tr>
+<tr>
+<td>Your mobile carrier, through your phone</td>
+<td>a text or a multimedia message you send from a computer, its pictures written again without their details</td>
+<td>when you send one</td>
+</tr>
+<tr>
+<td>The sites you pin</td>
+<td>what any browser sends them</td>
+<td>when they are open</td>
+</tr>
+<tr>
+<td>Your provider's own settings page</td>
+<td>your address, to find the server</td>
+<td>when you add an account, when the Accounts page looks at what an address's server offers, and at the first message an account sends without a sending server kept</td>
+</tr>
+<tr>
+<td>Thunderbird's list of providers</td>
+<td>your address's domain, then the names of the servers that receive its mail, never your address nor another of your domains</td>
+<td>when you add an account, when the Accounts page looks at what an address's server offers, and at the first message an account sends without a sending server kept</td>
+</tr>
+<tr>
+<td>A server named in your domain's records, or guessed from its name</td>
+<td>an encrypted handshake and nothing else, to check its certificate (on the ports that need it, the protocol's own request to start encrypting first: nothing of yours); when the Accounts page looks, also a request for its calendars' well-known address and for a Nextcloud's status page, with nothing of yours</td>
+<td>when you add an account, when the Accounts page looks at what an address's server offers, and at the first message an account sends without a sending server kept</td>
+</tr>
+<tr>
+<td>Your system's DNS resolver</td>
+<td>lookups of senders' domains, to check them; your own domain's mail servers and service records, to find your server</td>
+<td>when mail arrives, and when your spam filter's training downloads your mail; when you add an account, when the Accounts page looks at what an address's server offers, and at the first message an account sends without a sending server kept</td>
+</tr>
+<tr>
+<td>A mailing list's own unsubscribe address</td>
+<td>a one-click request, with nothing of yours but what the list wrote in it; or a short message to that address, from yours; or its page, in your browser</td>
+<td>only when you choose <strong>Unsubscribe</strong>; the one-click request alone also when you say <strong>Spam</strong> on a message from a proven sender (a switch in the Mail page's ⚙), or choose to <a href="mail.html#unsubscribing">leave the lists of the mail you called spam</a>, each with ten seconds to undo</td>
+</tr>
+<tr>
+<td>Open-Meteo</td>
+<td>the coordinates of the place you chose, rounded to two decimals, or the name of a town you search</td>
+<td>only if you choose a place for the weather; every half hour at most</td>
+</tr>
+<tr>
+<td>OpenStreetMap's geocoder (Nominatim), or the map's search service you chose instead (Contacts settings: another address, or None, which stops it); when it finds nothing, the Base Adresse Nationale (your region France), then Photon (komoot)</td>
+<td>your contacts' postal addresses, once each, nothing else</td>
+<td>only after you choose <strong>Place them</strong>; never while the map's search service is None, nor the day it asked Sioul to wait</td>
+</tr>
+<tr>
+<td>The same</td>
+<td>an event's place, once, nothing else</td>
+<td>only when you press <strong>Map</strong> in its card, and only when the event has no point of its own and the place was never looked up</td>
+</tr>
+<tr>
+<td>OpenStreetMap's map images, or those you chose</td>
+<td>which part of the map is shown</td>
+<td>while the map is open</td>
+</tr>
+<tr>
+<td>The administration's directory (service-public.gouv.fr), for an office in France, and OpenStreetMap's Nominatim (or the map's search service you chose instead)</td>
+<td>an office's name and where it is, as the dialog shows them, once each, with Sioul's name and version, and the window's language to the map; never a person's name</td>
+<td>only when you press <strong>Look up</strong> in <strong>Look them up…</strong> on its card, offered only on a card that says it is an organisation's or already holds opening hours</td>
+</tr>
+<tr>
+<td>The Base Adresse Nationale (France), or Photon (komoot) elsewhere</td>
+<td>what you type in an event's place, three characters at least, never its title</td>
+<td>as you type a place, after a pause, while <strong>Suggest addresses as you type</strong> is on (the Agenda's ⚙)</td>
+</tr>
+<tr>
+<td>The maps app or page you open</td>
+<td>an event's place, and its point when known</td>
+<td>only when you press <strong>Directions</strong></td>
+</tr>
+<tr>
+<td>Your guests</td>
+<td>an invitation to a meeting you organise: its title, times, place, notes and who else is invited, never your time around it, its costs, your reminder, what ties it to your messages, notes and projects, nor who takes a child's event; later its changes, or its cancellation</td>
+<td>when you save it with guests, move it, give it a status, or delete it or one time of it: for a meeting made in Sioul, by you, from your drafts; for one made elsewhere, by your calendar's server when it schedules meetings itself, else by you (<a href="agenda.html#inviting-people">Agenda</a>)</td>
+</tr>
+<tr>
+<td>Your calendar server</td>
+<td>a question: whether it schedules meetings itself, and by which addresses it knows you</td>
+<td>once a day, during a sync</td>
+</tr>
+<tr>
+<td>Your calendar server, or Google, and through it those you share with</td>
+<td>an agenda you share, with whom; of an availability, your busy times alone, never what fills them; your working hours, to a Nextcloud</td>
+<td>only once you share an agenda or an availability (Agenda ⚙), until you stop; your working hours only while <strong>Send my working hours</strong> is on (<a href="agenda.html#your-availability">Agenda</a>)</td>
+</tr>
+<tr>
+<td>Their domain's Web Key Directory, then keys.openpgp.org</td>
+<td>the addresses you write to</td>
+<td>only when you choose <strong>Look for their keys</strong></td>
+</tr>
+<tr>
+<td>The address written on your security key, your domain's key directory, then keys.openpgp.org</td>
+<td>your security key's fingerprint; to your domain's key directory, your addresses</td>
+<td>only when you choose <strong>Look for it</strong> or <strong>Look for a newer version</strong></td>
+</tr>
+<tr>
+<td>keys.openpgp.org</td>
+<td>your public key, with the addresses it names; keys.openpgp.org then mails each of them a link to confirm</td>
+<td>only when you choose <strong>Send it to keys.openpgp.org</strong></td>
+</tr>
+<tr>
+<td>Each site you pin</td>
+<td>a request for its own icon</td>
+<td>about once a week</td>
+</tr>
+<tr>
+<td>The address of each calendar you subscribe to; for France's ready-made holidays, Etalab's files (on GitHub Pages) and the Ministry of Education's open data (on Opendatasoft); for the United Kingdom's, GOV.UK</td>
+<td>a request for the calendar's file, with nothing of yours</td>
+<td>once you subscribe to it (Agenda ⚙): then when Sioul opens and every three hours on a computer, a few times a day on a phone; a calendar of holidays once a day</td>
+</tr>
+<tr>
+<td>The server a contact's card names for its photo</td>
+<td>a request for the picture, with nothing of yours</td>
+<td>only when you press <strong>Load the photo</strong> on that card, once</td>
+</tr>
+<tr>
+<td>Anthropic</td>
+<td>the subject and the first 4,000 characters of the text of each message in an address you protect, codes and account numbers masked</td>
+<td>only with <strong>Let the AI read it first</strong>, and your own key</td>
+</tr>
+<tr>
+<td>The AI agent you connect, and its provider</td>
+<td>what it reads</td>
+<td>only if you connect one (<a href="ai-agent.html">Using an AI agent</a>)</td>
+</tr>
+<tr>
+<td>GitHub, through its extension</td>
+<td>your token; searches for your issues and pull requests</td>
+<td>only if you enable the GitHub extension</td>
+</tr>
+<tr>
+<td>Your Bitwarden server, and its own security-key page when your key is your second step</td>
+<td>your login, to open your vault</td>
+<td>when you unlock your vault</td>
+</tr>
+<tr>
+<td>Your Nextcloud (Murena's included)</td>
+<td>the sharing folder's sealed files; to join through its sign-in, the questions of its login flow, then the app password it gave, given back when you cancel or stop sharing</td>
+<td>only if Sioul keeps that folder in step itself, or fetches it from there as a backup; when you choose <strong>Sign in to Murena</strong> or <strong>Sign in to another Nextcloud</strong></td>
+</tr>
+<tr>
+<td>ClamAV's update servers</td>
+<td>a request for virus signatures</td>
+<td>once a day, only when your system keeps none of its own</td>
+</tr>
+</tbody>
+</table>
+<p>Sioul has no analytics, no advertising, no crash reports and no update checks.</p>
+<h2 id="what-sioul-cannot-protect">What Sioul cannot protect<a class="headerlink" href="#what-sioul-cannot-protect" title="Permanent link">&para;</a></h2>
+<p>Saying where protection stops is part of it:</p>
+<ul>
+<li><strong>Your mailbox stays at your provider.</strong> Sioul is a mail program: your mail, calendars, tasks and contacts stay on your providers' servers, and what those servers can read depends on them. Only the mail you encrypt with OpenPGP is unreadable to them, its subject aside. Choose a provider you trust.</li>
+<li><strong>Patients' data and the law.</strong> For a health professional, where you work the law may ask that whoever keeps your patients' data on their servers be certified for it, even when Sioul seals them: in France it does. Sioul cannot be certified itself; it can send all it keeps off your devices to a host that is (<a href="health-data.html">Health data and a certified host</a>).</li>
+<li><strong>Your device is protected by your system.</strong> On a computer, Sioul seals its own files on the disk; your notes, papers and letters stay plain files, so that you and other programs can read them, and your system's disk encryption and your session's password keep others out of them. On a phone, Sioul's files are in its private storage, which other apps cannot open, and sealed there too if you turn it on.</li>
+<li><strong>What a disk keeps of a file replaced.</strong> Until 19 October 2026, answering an encrypted message kept its decrypted text with the draft, on each device the draft reached. Sioul now encrypts those copies again and overwrites each old copy it replaces itself; the earlier copies the sharing replaced on your other devices are freed as any deleted file is, without being overwritten. SSDs, phones and some filesystems (Btrfs, APFS) keep the old blocks until they are reused, and backups keep what they saved: your system's disk encryption is what makes those unreadable (<a href="#what-stays-on-your-computer">Your data stays yours</a>). The folder between your devices and its server keep the old copies too, sealed with your sharing's key, until Sioul takes their files out of the folder and the server forgets them (its file versions, its trash): anyone holding your sharing's passphrase could open them meanwhile.</li>
+<li><strong>Attachments, crashes and swap.</strong> An attachment you open is written to Sioul's cache for the program that opens it, decrypted when its message was encrypted; Sioul overwrites it when it goes: at once when you save it, the next day when a program opened it. A crash leaves no copy of Sioul's memory on the disk, where your system would keep one (<code>SIOUL_CORE_DUMP=1</code> allows one, to debug it). Your system may still write memory to its swap, or all of it when a laptop hibernates: your disk encryption covers that when the swap is on the encrypted disk, as encrypted installs set it up (<a href="../dev/client.html#what-a-disk-keeps">Technical details</a>).</li>
+<li><strong>The folder between your devices tells a little.</strong> Its server sees which device wrote, when and how much (<a href="sharing.html#what-it-protects-and-what-it-cannot-hide">details</a>).</li>
+<li><strong>Android has fewer protections.</strong> There is no antivirus Sioul can call to check attachments, sites get no security key or passkey inside Sioul, what Sioul keeps is sealed on a phone only once you choose it, the doses' alarms, the wake-up list and the call screening's table staying outside, and a security key serves your encrypted mail alone, not your Bitwarden vault.</li>
+<li><strong>Look-alike domains are not caught yet</strong>, only borrowed names, and the list of brands is short: mostly French services and large platforms, to which you can add your own in <strong>Settings ▸ Words</strong>, under <strong>Borrowed names</strong>.</li>
+<li><strong>An AI agent you connect reads what you open to it</strong> on that device (the projects and the people you open, and things in no project unless you close them), never passwords, codes, account numbers, medicines and doses, and the company behind it receives what it reads.</li>
+<li><strong>The AI reading of a protected address sends each message's start to Anthropic</strong>: its subject and first 4,000 characters, codes, sign-in links and account and card numbers masked, the rest of its words as they are.</li>
+<li><strong>Some protections are not yet tried on real hardware</strong>: the antivirus on Windows; security keys in the sites and for your Bitwarden vault; your OpenPGP key on a security key on Windows, on macOS and on Android (it was tried with a real key on Linux; on Android, against a stand-in card) (<a href="#for-technical-readers">For technical readers</a>).</li>
+<li><strong>The Windows and macOS packages are not signed yet</strong>: your system warns the first time (<a href="install.html">Install</a>).</li>
+</ul>
+<h2 id="this-website">This website<a class="headerlink" href="#this-website" title="Permanent link">&para;</a></h2>
+<p>This website has no analytics, no advertising and no cookies, and loads nothing from other sites. It is hosted by GitHub Pages, which keeps its own server logs, under <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub's privacy statement</a>.</p>
+<h2 id="reporting-a-problem">Reporting a problem<a class="headerlink" href="#reporting-a-problem" title="Permanent link">&para;</a></h2>
+<p>A security problem: report it privately through GitHub's form, <a href="https://github.com/aurelienpierre/sioul/security/advisories/new">Report a vulnerability</a>, never in a public issue. Anything else that worries you: <a href="https://github.com/aurelienpierre/sioul/issues">GitHub issues</a>.</p>
+<h2 id="compared-with-other-apps">Compared with other apps<a class="headerlink" href="#compared-with-other-apps" title="Permanent link">&para;</a></h2>
+<p>As of October 2026, from each app's own documentation.</p>
+<p>✓ documented · partly, with a note · ✗ not found in the app's own documentation (for Sioul: not built) · ? not confirmed · — not applicable.</p>
+<p>Each column is a whole set of tools: Thunderbird with Firefox and its password manager; Google, Gmail and Workspace with Chrome and Google Password Manager; Microsoft, Outlook and Microsoft 365 with Edge and Defender for Office 365; Proton, its Mail, Calendar, Drive and Pass with Bridge; Nextcloud, Nextcloud Hub with Mail and Calendar. The mail programs alone are compared on <a href="mail.html#compared-with-other-apps">the Mail page</a>.</p>
+<div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">Everyday</label><label for="__tabbed_1_2">Technical</label></div>
+<div class="tabbed-content">
+<div class="tabbed-block">
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Sioul</th>
+<th>Thunderbird</th>
+<th>Google</th>
+<th>Microsoft</th>
+<th>Proton</th>
+<th>Nextcloud</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>No telemetry by default</td>
+<td>✓</td>
+<td>✗¹</td>
+<td>✗²</td>
+<td>✗³</td>
+<td>✗⁴</td>
+<td>partly⁵</td>
+</tr>
+<tr>
+<td>Each sender's authentication checked and shown</td>
+<td>✓⁶</td>
+<td>✗⁷</td>
+<td>partly⁸</td>
+<td>partly⁹</td>
+<td>partly¹⁰</td>
+<td>✗</td>
+</tr>
+<tr>
+<td>Borrowed names and look-alike domains caught</td>
+<td>partly¹¹</td>
+<td>✗¹²</td>
+<td>partly¹³</td>
+<td>partly¹⁴</td>
+<td>partly¹⁵</td>
+<td>partly¹⁶</td>
+</tr>
+<tr>
+<td>Remote content blocked by default</td>
+<td>✓¹⁷</td>
+<td>✓</td>
+<td>partly¹⁸</td>
+<td>partly¹⁹</td>
+<td>partly²⁰</td>
+<td>✓</td>
+</tr>
+<tr>
+<td>Attachments checked for malware</td>
+<td>✓²¹</td>
+<td>partly²²</td>
+<td>✓²³</td>
+<td>✓²⁴</td>
+<td>partly²⁵</td>
+<td>partly²⁶</td>
+</tr>
+<tr>
+<td>What syncs between your devices is end-to-end encrypted</td>
+<td>✓²⁷</td>
+<td>partly²⁸</td>
+<td>partly²⁹</td>
+<td>partly³⁰</td>
+<td>✓³¹</td>
+<td>partly³²</td>
+</tr>
+<tr>
+<td>Where your data lives</td>
+<td>your devices³³</td>
+<td>your computer³⁴</td>
+<td>Google</td>
+<td>Microsoft³⁵</td>
+<td>Proton³⁶</td>
+<td>your server³⁷</td>
+</tr>
+<tr>
+<td>Open source</td>
+<td>✓</td>
+<td>✓</td>
+<td>✗³⁸</td>
+<td>✗</td>
+<td>partly³⁹</td>
+<td>✓</td>
+</tr>
+</tbody>
+</table>
+<ol>
+<li>Thunderbird and Firefox send technical and interaction data until you turn it off.</li>
+<li>Google collects activity, device information and crash reports, as its privacy policy says.</li>
+<li>Microsoft 365 sends optional diagnostic data until an administrator changes it, and required service data always.</li>
+<li>Proton Mail, Drive, Calendar and Bridge share usage diagnostics until you turn them off.</li>
+<li>A Nextcloud server checks for updates by default, sending its version; the usage survey is a separate app.</li>
+<li>Sioul checks SPF, DKIM, DMARC, ARC and reverse DNS itself, as each message arrives, and says on every message whether it is verified, not verified or forged.</li>
+<li>Thunderbird: only through an add-on.</li>
+<li>Gmail: a question mark on mail that is not authenticated; "Mailed by" and "Signed by" in a message's details, on a computer and on Android.</li>
+<li>Outlook: a "?" when it cannot verify the sender, and "via" when the real sender differs.</li>
+<li>Proton Mail: a warning on mail that fails its domain's checks; nothing is said when it passes.</li>
+<li>Sioul: the names of about fifty brands and public services, and your own domains, even written with look-alike letters; look-alike domains are not caught yet.</li>
+<li>Thunderbird flags deceptive links, not borrowed names.</li>
+<li>In Workspace, set by the administrator: domains that look like the company's, and its people's names; in Gmail, a look-alike of a known sender's address is one reason for spam.</li>
+<li>In Defender for Office 365, for the people and domains an administrator lists.</li>
+<li>Proton Mail: PhishGuard flags potentially spoofed addresses; link confirmation warns of look-alike letters in links.</li>
+<li>Nextcloud Mail: a sender whose address differs from the one in your address book, a Reply-To that differs, a link that leads elsewhere than its text.</li>
+<li>Never loaded: no setting loads it.</li>
+<li>Gmail: shown at once, through Google's servers, which hide your device and location; a setting makes it ask first.</li>
+<li>Classic Outlook blocks pictures by default; Outlook.com loads them through Microsoft's proxy.</li>
+<li>Proton Mail: trackers removed and images loaded through Proton's proxy, shown at once.</li>
+<li>By your system's antivirus (ClamAV, Microsoft Defender) before an attachment opens; programs never open. Not on Android.</li>
+<li>Thunderbird lets your system's antivirus quarantine new messages; it has no scanner of its own.</li>
+<li>Executable files blocked and attachments scanned; a sandbox in Business Standard and above.</li>
+<li>On by default for every mailbox; detonation in Defender for Office 365.</li>
+<li>Proton Mail: on its servers, for mail that is not end-to-end encrypted; Proton Drive checks files against a list of known malicious ones.</li>
+<li>Files uploaded to Nextcloud, with its antivirus app; not mail attachments.</li>
+<li>What Sioul carries between your devices, with no server of Sioul's; your mail, calendars, tasks and contacts travel through your own providers, as with any mail program.</li>
+<li>Firefox Sync is end to end; Thunderbird has no sync of its own.</li>
+<li>Not Gmail or Drive; client-side encryption in Enterprise Plus, Education Standard and Plus, Frontline Plus; passwords once on-device encryption is set up.</li>
+<li>Microsoft holds the keys, except with Double Key Encryption (Microsoft 365 E5); Edge encrypts passwords before syncing them.</li>
+<li>Mail, calendar, Drive and Pass; subjects and addresses are not end to end.</li>
+<li>Chosen empty folders, from the desktop and mobile apps; not calendars, contacts or mail.</li>
+<li>In ordinary files and open formats, Sioul's own sealed on a computer's disk, and on a phone if you turn it on; your mail also at your provider; the sharing folder sealed, on the cloud you choose.</li>
+<li>Thunderbird's profile; your mail at your provider; Firefox Sync's data at Mozilla, encrypted.</li>
+<li>The EU Data Boundary for organisations signed up in the EU or EFTA.</li>
+<li>Proton AG, in Switzerland.</li>
+<li>Or your provider's; your mail at your mail provider.</li>
+<li>Chromium, which Chrome is built on, is open source.</li>
+<li>Its apps, independently audited; not its servers.</li>
+</ol>
+</div>
+<div class="tabbed-block">
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Sioul</th>
+<th>Thunderbird</th>
+<th>Google</th>
+<th>Microsoft</th>
+<th>Proton</th>
+<th>Nextcloud</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Your mail key on a security key or smart card</td>
+<td>partly¹</td>
+<td>partly²</td>
+<td>partly³</td>
+<td>?⁴</td>
+<td>✗⁵</td>
+<td>✗</td>
+</tr>
+<tr>
+<td>OpenPGP built in</td>
+<td>✓⁶</td>
+<td>✓⁷</td>
+<td>✗</td>
+<td>✗</td>
+<td>✓</td>
+<td>partly⁸</td>
+</tr>
+<tr>
+<td>Security keys and passkeys to sign in</td>
+<td>partly⁹</td>
+<td>✓¹⁰</td>
+<td>✓¹¹</td>
+<td>✓</td>
+<td>✓¹²</td>
+<td>✓¹³</td>
+</tr>
+<tr>
+<td>Password manager</td>
+<td>✓¹⁴</td>
+<td>✓</td>
+<td>✓</td>
+<td>✓</td>
+<td>✓¹⁵</td>
+<td>partly¹⁶</td>
+</tr>
+<tr>
+<td>S/MIME</td>
+<td>✗</td>
+<td>✓</td>
+<td>partly¹⁷</td>
+<td>✓</td>
+<td>✗</td>
+<td>✓</td>
+</tr>
+<tr>
+<td>Stored mail unreadable to the provider</td>
+<td>partly¹⁸</td>
+<td>partly¹⁸</td>
+<td>partly¹⁹</td>
+<td>partly²⁰</td>
+<td>✓²¹</td>
+<td>partly¹⁸</td>
+</tr>
+</tbody>
+</table>
+<ol>
+<li>Sioul: an OpenPGP card (YubiKey, Nitrokey) signs and opens, its PIN held in memory only, never written or logged; on computers, and on phones and tablets held against them (NFC) or plugged in (USB-C), where the PIN is typed for each use; tried with a real key, a YubiKey 5, on Linux (8 October 2026), on Android against a stand-in card only.</li>
+<li>Thunderbird: through GnuPG, which you install and set up yourself.</li>
+<li>Google: a PIV smart card holds the S/MIME key, with client-side encryption, on Windows, in the top Workspace editions with Assured Controls.</li>
+<li>Microsoft: a smart card for Outlook's S/MIME is not confirmed on the pages read.</li>
+<li>Proton: its key documentation mentions no smart card or security key.</li>
+<li>Sioul: with Autocrypt (keys taken from verified mail only) and the Web Key Directory.</li>
+<li>Thunderbird: keys found by WKD and keys.openpgp.org; Autocrypt in part.</li>
+<li>Nextcloud: through the Mailvelope browser extension.</li>
+<li>Sioul: security keys, and the passkeys kept on them, in the sites you keep and to open your Bitwarden vault, from the Sites page or from Accounts; on computers; built on Chromium's WebAuthn and not yet tried with a real key; passkeys kept in a phone or in the system do not work on Linux and macOS.</li>
+<li>Firefox: USB keys with their PIN, and passkeys; the Mozilla account itself takes authenticator codes.</li>
+<li>Google: passkeys, security keys, and Advanced Protection.</li>
+<li>Proton: security keys as the account's second step; passkeys saved in Proton Pass.</li>
+<li>Nextcloud: WebAuthn login, and FIDO2 keys as a second step.</li>
+<li>Sioul: reads your Bitwarden vault, without ever writing to it, and fills logins and their codes.</li>
+<li>Proton Pass, with passkeys.</li>
+<li>Nextcloud: a community app in its app store.</li>
+<li>Google: in Workspace; the editions were not confirmed on the page read.</li>
+<li>Only the mail you encrypt (OpenPGP, or S/MIME where offered); the rest stays as your provider keeps it.</li>
+<li>Google: client-side encryption in some Workspace editions; not Gmail otherwise.</li>
+<li>Microsoft: S/MIME, and Double Key Encryption in Microsoft 365 E5.</li>
+<li>Proton: zero-access encryption of every stored message.</li>
+</ol>
+</div>
+</div>
+</div>
+<details class="info">
+<summary>Sources</summary>
+<p>Mozilla's help articles were read in the Internet Archive's copies, since support.mozilla.org refused automated reading that day.</p>
+<ul>
+<li>Thunderbird, OpenPGP and smart cards: <a href="https://support.mozilla.org/en-US/kb/openpgp-thunderbird-howto-and-faq">https://support.mozilla.org/en-US/kb/openpgp-thunderbird-howto-and-faq</a>, read 8 October 2026.</li>
+<li>Thunderbird, remote content: <a href="https://support.mozilla.org/en-US/kb/remote-content-in-messages">https://support.mozilla.org/en-US/kb/remote-content-in-messages</a>, read 8 October 2026.</li>
+<li>Thunderbird, scam detection: <a href="https://support.mozilla.org/en-US/kb/thunderbirds-scam-detection">https://support.mozilla.org/en-US/kb/thunderbirds-scam-detection</a>, read 8 October 2026.</li>
+<li>Thunderbird, security panel (antivirus, passwords): <a href="https://support.mozilla.org/en-US/kb/security-panel-settings-in-thunderbird">https://support.mozilla.org/en-US/kb/security-panel-settings-in-thunderbird</a>, read 8 October 2026.</li>
+<li>Firefox, Sync: <a href="https://support.mozilla.org/en-US/kb/sync">https://support.mozilla.org/en-US/kb/sync</a>, read 8 October 2026.</li>
+<li>Firefox, password manager: <a href="https://support.mozilla.org/en-US/kb/password-manager-remember-delete-edit-logins">https://support.mozilla.org/en-US/kb/password-manager-remember-delete-edit-logins</a>, read 8 October 2026.</li>
+<li>Mozilla account, two-step authentication: <a href="https://support.mozilla.org/en-US/kb/secure-mozilla-account-two-step-authentication">https://support.mozilla.org/en-US/kb/secure-mozilla-account-two-step-authentication</a>, read 8 October 2026.</li>
+<li>Thunderbird, privacy notice (telemetry): <a href="https://www.mozilla.org/en-US/privacy/thunderbird/">https://www.mozilla.org/en-US/privacy/thunderbird/</a>, read 8 October 2026.</li>
+<li>Firefox, privacy notice (telemetry): <a href="https://www.mozilla.org/en-US/privacy/firefox/">https://www.mozilla.org/en-US/privacy/firefox/</a>, read 8 October 2026.</li>
+<li>Firefox 114, release notes (FIDO2): <a href="https://www.firefox.com/en-US/firefox/114.0/releasenotes/">https://www.firefox.com/en-US/firefox/114.0/releasenotes/</a>, read 8 October 2026.</li>
+<li>Firefox 122, release notes (passkeys): <a href="https://www.firefox.com/en-US/firefox/122.0/releasenotes/">https://www.firefox.com/en-US/firefox/122.0/releasenotes/</a>, read 8 October 2026.</li>
+<li>Mozilla, licensing: <a href="https://www.mozilla.org/en-US/foundation/licensing/">https://www.mozilla.org/en-US/foundation/licensing/</a>, read 8 October 2026.</li>
+<li>Firefox Sync's server (licence): <a href="https://github.com/mozilla-services/syncstorage-rs">https://github.com/mozilla-services/syncstorage-rs</a>, read 8 October 2026.</li>
+<li>Thunderbird, downloads (platforms): <a href="https://www.thunderbird.net/en-US/download/">https://www.thunderbird.net/en-US/download/</a>, read 8 October 2026.</li>
+<li>Gmail, TLS and S/MIME: <a href="https://support.google.com/mail/answer/6330403">https://support.google.com/mail/answer/6330403</a>, read 8 October 2026.</li>
+<li>Google Workspace, client-side encryption: <a href="https://knowledge.workspace.google.com/admin/security/about-client-side-encryption">https://knowledge.workspace.google.com/admin/security/about-client-side-encryption</a>, read 8 October 2026.</li>
+<li>Google Workspace, hardware key encryption: <a href="https://knowledge.workspace.google.com/admin/security/gmail-only-set-up-and-manage-hardware-key-encryption">https://knowledge.workspace.google.com/admin/security/gmail-only-set-up-and-manage-hardware-key-encryption</a>, read 8 October 2026.</li>
+<li>Google Password Manager, on-device encryption: <a href="https://support.google.com/accounts/answer/11350823">https://support.google.com/accounts/answer/11350823</a>, read 8 October 2026.</li>
+<li>Google Workspace, data regions: <a href="https://knowledge.workspace.google.com/admin/compliance/choose-a-geographic-location-for-your-data">https://knowledge.workspace.google.com/admin/compliance/choose-a-geographic-location-for-your-data</a>, read 8 October 2026.</li>
+<li>Gmail, authentication shown: <a href="https://support.google.com/mail/answer/180707">https://support.google.com/mail/answer/180707</a> and <a href="https://support.google.com/mail/answer/1311182">https://support.google.com/mail/answer/1311182</a>, read 8 October 2026.</li>
+<li>Gmail, spam and the reasons shown: <a href="https://support.google.com/mail/answer/1366858">https://support.google.com/mail/answer/1366858</a>, read 8 October 2026.</li>
+<li>Google Workspace, impersonation and malware protection: <a href="https://knowledge.workspace.google.com/admin/gmail/advanced/advanced-phishing-and-malware-protection">https://knowledge.workspace.google.com/admin/gmail/advanced/advanced-phishing-and-malware-protection</a>, read 8 October 2026.</li>
+<li>Gmail, blocked files: <a href="https://support.google.com/mail/answer/6590">https://support.google.com/mail/answer/6590</a>, read 8 October 2026.</li>
+<li>Google Workspace, attachment sandbox: <a href="https://knowledge.workspace.google.com/admin/gmail/advanced/set-up-rules-to-detect-harmful-attachments">https://knowledge.workspace.google.com/admin/gmail/advanced/set-up-rules-to-detect-harmful-attachments</a>, read 8 October 2026.</li>
+<li>Gmail, images: <a href="https://support.google.com/mail/answer/145919">https://support.google.com/mail/answer/145919</a>, read 8 October 2026.</li>
+<li>Google, passkeys: <a href="https://support.google.com/accounts/answer/13548313">https://support.google.com/accounts/answer/13548313</a>, read 8 October 2026.</li>
+<li>Google, Advanced Protection: <a href="https://landing.google.com/advancedprotection/">https://landing.google.com/advancedprotection/</a>, read 8 October 2026.</li>
+<li>Google, privacy policy: <a href="https://policies.google.com/privacy">https://policies.google.com/privacy</a>, read 8 October 2026.</li>
+<li>Chrome, crash reports: <a href="https://support.google.com/chrome/answer/96817">https://support.google.com/chrome/answer/96817</a>, read 8 October 2026.</li>
+<li>Chromium: <a href="https://www.chromium.org/chromium-projects/">https://www.chromium.org/chromium-projects/</a>, read 8 October 2026.</li>
+<li>Microsoft, anti-phishing policies (impersonation): <a href="https://learn.microsoft.com/en-us/defender-office-365/anti-phishing-policies-about">https://learn.microsoft.com/en-us/defender-office-365/anti-phishing-policies-about</a>, read 8 October 2026.</li>
+<li>Microsoft, spoofing protection: <a href="https://learn.microsoft.com/en-us/defender-office-365/anti-phishing-protection-spoofing-about">https://learn.microsoft.com/en-us/defender-office-365/anti-phishing-protection-spoofing-about</a>, read 8 October 2026.</li>
+<li>Outlook, phishing and suspicious behaviour ("?", "via"): <a href="https://support.microsoft.com/en-us/outlook/mail/phishing-and-suspicious-behavior-in-outlook">https://support.microsoft.com/en-us/outlook/mail/phishing-and-suspicious-behavior-in-outlook</a>, read 8 October 2026.</li>
+<li>Microsoft, anti-malware protection: <a href="https://learn.microsoft.com/en-us/defender-office-365/anti-malware-protection-about">https://learn.microsoft.com/en-us/defender-office-365/anti-malware-protection-about</a>, read 8 October 2026.</li>
+<li>Outlook, picture downloads: <a href="https://support.microsoft.com/en-us/office/block-or-unblock-automatic-picture-downloads-in-email-messages-15e08854-6808-49b1-9a0a-50b81f2d617a">https://support.microsoft.com/en-us/office/block-or-unblock-automatic-picture-downloads-in-email-messages-15e08854-6808-49b1-9a0a-50b81f2d617a</a>, read 8 October 2026.</li>
+<li>Outlook.com, external image protection: <a href="https://support.microsoft.com/en-us/office/external-image-protection-in-outlook-com-43c0c17e-8fd1-41c6-93fe-ffe54638e82b">https://support.microsoft.com/en-us/office/external-image-protection-in-outlook-com-43c0c17e-8fd1-41c6-93fe-ffe54638e82b</a>, read 8 October 2026.</li>
+<li>Exchange Online, S/MIME: <a href="https://learn.microsoft.com/en-us/exchange/security-and-compliance/smime-exo/smime-exo">https://learn.microsoft.com/en-us/exchange/security-and-compliance/smime-exo/smime-exo</a>, read 8 October 2026.</li>
+<li>Microsoft, Double Key Encryption: <a href="https://learn.microsoft.com/en-us/purview/double-key-encryption">https://learn.microsoft.com/en-us/purview/double-key-encryption</a>, read 8 October 2026.</li>
+<li>Microsoft, EU Data Boundary: <a href="https://learn.microsoft.com/en-us/privacy/eudb/eu-data-boundary-learn">https://learn.microsoft.com/en-us/privacy/eudb/eu-data-boundary-learn</a>, read 8 October 2026.</li>
+<li>Microsoft, passkeys and FIDO2: <a href="https://learn.microsoft.com/en-us/entra/identity/authentication/how-to-enable-passkey-fido2">https://learn.microsoft.com/en-us/entra/identity/authentication/how-to-enable-passkey-fido2</a> and <a href="https://www.microsoft.com/en-us/security/blog/2025/05/01/pushing-passkeys-forward-microsofts-latest-updates-for-simpler-safer-sign-ins/">https://www.microsoft.com/en-us/security/blog/2025/05/01/pushing-passkeys-forward-microsofts-latest-updates-for-simpler-safer-sign-ins/</a>, read 8 October 2026.</li>
+<li>Edge, password manager security: <a href="https://learn.microsoft.com/en-us/deployedge/microsoft-edge-security-password-manager-security">https://learn.microsoft.com/en-us/deployedge/microsoft-edge-security-password-manager-security</a>, read 8 October 2026.</li>
+<li>Microsoft 365 Apps, diagnostic data: <a href="https://learn.microsoft.com/en-us/microsoft-365-apps/privacy/overview-privacy-controls">https://learn.microsoft.com/en-us/microsoft-365-apps/privacy/overview-privacy-controls</a>, read 8 October 2026.</li>
+<li>Outlook, digital IDs: <a href="https://support.microsoft.com/en-us/office/get-a-digital-id-0eaa0ab9-b8a2-4a7e-828b-9bded6370b7b">https://support.microsoft.com/en-us/office/get-a-digital-id-0eaa0ab9-b8a2-4a7e-828b-9bded6370b7b</a>, read 8 October 2026.</li>
+<li>Proton Mail, encryption: <a href="https://proton.me/support/proton-mail-encryption-explained">https://proton.me/support/proton-mail-encryption-explained</a>, read 8 October 2026.</li>
+<li>Proton Mail, authentication warning: <a href="https://proton.me/support/email-has-failed-its-domains-authentication-requirements-warning">https://proton.me/support/email-has-failed-its-domains-authentication-requirements-warning</a>, read 8 October 2026.</li>
+<li>Proton Mail, security features (PhishGuard): <a href="https://proton.me/mail/security">https://proton.me/mail/security</a>, read 8 October 2026.</li>
+<li>Proton Mail, homograph links: <a href="https://proton.me/support/homograph-attacks">https://proton.me/support/homograph-attacks</a>, read 8 October 2026.</li>
+<li>Proton Mail, reporting phishing: <a href="https://proton.me/support/report-phishing">https://proton.me/support/report-phishing</a>, read 8 October 2026.</li>
+<li>Proton Mail, link confirmation: <a href="https://proton.me/support/link-confirmation">https://proton.me/support/link-confirmation</a>, read 8 October 2026.</li>
+<li>Proton Mail, privacy policy (virus scanning): <a href="https://proton.me/mail/privacy-policy">https://proton.me/mail/privacy-policy</a>, read 8 October 2026.</li>
+<li>Proton Drive, malware protection: <a href="https://proton.me/support/proton-drive-malware-protection">https://proton.me/support/proton-drive-malware-protection</a>, read 8 October 2026.</li>
+<li>Proton Mail, tracker protection: <a href="https://proton.me/support/email-tracker-protection">https://proton.me/support/email-tracker-protection</a>, read 8 October 2026.</li>
+<li>Proton Mail, images: <a href="https://proton.me/support/protonmail-images">https://proton.me/support/protonmail-images</a>, read 8 October 2026.</li>
+<li>Proton Mail, PGP: <a href="https://proton.me/support/how-to-use-pgp">https://proton.me/support/how-to-use-pgp</a>, read 8 October 2026.</li>
+<li>Proton, encryption keys: <a href="https://proton.me/support/account/security-privacy/encryption-keys">https://proton.me/support/account/security-privacy/encryption-keys</a> and <a href="https://proton.me/support/openpgp-keys-security">https://proton.me/support/openpgp-keys-security</a>, read 8 October 2026.</li>
+<li>Proton, security keys: <a href="https://proton.me/support/2fa-security-key">https://proton.me/support/2fa-security-key</a>, read 8 October 2026.</li>
+<li>Proton Pass, passkeys: <a href="https://proton.me/support/pass-use-passkeys">https://proton.me/support/pass-use-passkeys</a>, read 8 October 2026.</li>
+<li>Proton, usage statistics: <a href="https://proton.me/support/share-usage-statistics">https://proton.me/support/share-usage-statistics</a>, read 8 October 2026.</li>
+<li>Proton, privacy policy: <a href="https://proton.me/legal/privacy">https://proton.me/legal/privacy</a>, read 8 October 2026.</li>
+<li>Proton, open source: <a href="https://proton.me/community/open-source">https://proton.me/community/open-source</a>, read 8 October 2026.</li>
+<li>Proton Mail, desktop app: <a href="https://proton.me/support/mail-desktop-app">https://proton.me/support/mail-desktop-app</a>, read 8 October 2026.</li>
+<li>Nextcloud, server-side encryption: <a href="https://docs.nextcloud.com/server/latest/admin_manual/configuration_files/encryption_configuration.html">https://docs.nextcloud.com/server/latest/admin_manual/configuration_files/encryption_configuration.html</a>, read 8 October 2026.</li>
+<li>Nextcloud, end-to-end encryption: <a href="https://docs.nextcloud.com/server/latest/user_manual/en/files/using_e2ee.html">https://docs.nextcloud.com/server/latest/user_manual/en/files/using_e2ee.html</a>, read 8 October 2026.</li>
+<li>Nextcloud Mail, phishing detection: <a href="https://docs.nextcloud.com/server/latest/user_manual/en/groupware/mail.html">https://docs.nextcloud.com/server/latest/user_manual/en/groupware/mail.html</a>, read 8 October 2026.</li>
+<li>Nextcloud, antivirus: <a href="https://docs.nextcloud.com/server/latest/admin_manual/configuration_server/antivirus_configuration.html">https://docs.nextcloud.com/server/latest/admin_manual/configuration_server/antivirus_configuration.html</a>, read 8 October 2026.</li>
+<li>Nextcloud Mail, blocked images: <a href="https://github.com/nextcloud/mail/blob/main/src/components/BlockedContentWarning.vue">https://github.com/nextcloud/mail/blob/main/src/components/BlockedContentWarning.vue</a>, read 8 October 2026.</li>
+<li>Nextcloud Mail, Mailvelope and S/MIME: <a href="https://github.com/nextcloud/mail/blob/main/README.md">https://github.com/nextcloud/mail/blob/main/README.md</a>, read 8 October 2026.</li>
+<li>Nextcloud, two-factor authentication and WebAuthn: <a href="https://docs.nextcloud.com/server/latest/user_manual/en/user_2fa.html">https://docs.nextcloud.com/server/latest/user_manual/en/user_2fa.html</a>, read 8 October 2026.</li>
+<li>Nextcloud, Passwords app: <a href="https://apps.nextcloud.com/apps/passwords">https://apps.nextcloud.com/apps/passwords</a>, read 8 October 2026.</li>
+<li>Nextcloud, update check: <a href="https://docs.nextcloud.com/server/latest/admin_manual/configuration_server/config_sample_php_parameters.html">https://docs.nextcloud.com/server/latest/admin_manual/configuration_server/config_sample_php_parameters.html</a>, read 8 October 2026.</li>
+<li>Nextcloud, usage survey: <a href="https://github.com/nextcloud/survey_client">https://github.com/nextcloud/survey_client</a>, read 8 October 2026.</li>
+<li>Nextcloud Mail, licence: <a href="https://github.com/nextcloud/mail/blob/main/appinfo/info.xml">https://github.com/nextcloud/mail/blob/main/appinfo/info.xml</a>, read 8 October 2026.</li>
+</ul>
+</details>
+<h2 id="for-technical-readers">For technical readers<a class="headerlink" href="#for-technical-readers" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Sender checks</strong>: Stalwart's <code>mail-auth</code>, at arrival, through the system's resolver: SPF (RFC 7208) on the hop where the message entered your provider, DKIM (RFC 6376), DMARC (RFC 7489), ARC (RFC 8617), iprev. Results are prepended as <code>Authentication-Results</code> (RFC 8601) under an authserv-id unique to the installation (<code>sioul-….invalid</code>); a provider's own results count only under its id, learned from its mail. Verified: DMARC pass, else a valid DKIM signature of the From domain. Forged: DMARC fail, unless the domain's policy is <code>p=none</code> or a mailing list that rewrites what it relays answers for it. Not authenticated: SPF and DKIM fail, no DMARC pass, no ARC sealed by your provider or your domains; such a sender is a stranger for every rule of the Porch. More: <a href="mail.html#how-a-sender-is-checked">Mail, how a sender is checked</a>.</li>
+<li><strong>Borrowed names</strong>: Unicode confusable skeletons (UTS #39), against the brands and public services of <strong>Settings ▸ Words</strong> (about fifty for France and international ones) and your own domains.</li>
+<li><strong>HTML</strong>: an ammonia allow-list of text tags; <code>href</code> the only attribute; http, https and mailto the only schemes; relative links refused; no <code>&lt;img&gt;</code>, no style, no script. A link's site is read after any <code>name@</code> put before it to mislead.</li>
+<li><strong>Attachments</strong>: ClamAV (<code>clamdscan --fdpass</code>, else <code>clamscan</code>; signatures refreshed daily with <code>freshclam</code> when the system keeps none), or on Windows AMSI, then the attachment service (<code>IAttachmentExecute::Save</code>), neither linked at start, with Windows Security Center saying which antivirus is there; programs only saved; names cleaned of folders, and on Windows of device names and streams; the Mark of the Web (<code>Zone.Identifier</code>, ZoneId=3) and <code>com.apple.quarantine</code> on what is opened or saved.</li>
+<li><strong>Transport</strong>: rustls with <em>ring</em>, TLS 1.2 and 1.3. For IMAP, SMTP and finding a server, the system's root certificates checked by webpki (Mozilla's when a system has none), and on Windows and macOS the system's own verifier (rustls-platform-verifier: revocation, the system's distrust); for HTTPS (ureq), Mozilla's roots built in (webpki-roots). IMAP and SMTP over TLS from the first byte (RFC 8314) or STARTTLS, with no clear-text option, and a server without STARTTLS refused; CalDAV, CardDAV, Bitwarden and key lookups over HTTPS only. SMTP greets as <code>[127.0.0.1]</code>, so that your computer's name stays out of <code>Received</code> lines. Google: OAuth 2.0 for native apps (RFC 8252) on a random loopback port, PKCE S256 (RFC 7636), the state compared in constant time; the refresh token in the keyring, the access token in memory.</li>
+<li><strong>Sharing</strong>: XChaCha20-Poly1305 with a random 192-bit nonce per record, each bound to its device, round, place and clock as associated data. The key comes from Argon2id (64 MiB, 3 passes, a 16-byte salt), and each device's keyring keeps the key, not the passphrase. Notes and papers are gzip-compressed and sealed in 1 MiB pieces under an HKDF-SHA-256 sub-key, named by an HMAC-SHA-256 of their content. Details: <a href="sharing.html#for-technical-readers">Sharing, for technical readers</a>.</li>
+<li><strong>OpenPGP</strong>: Sequoia, pure-Rust cryptography, standard policy; RFC 9580, PGP/MIME (RFC 3156), inline read. New keys are version 4 on Curve25519 (EdDSA, ECDH), valid three years. Encrypted mail is signed inside, to every recipient and to you. Autocrypt sends your key and takes keys from verified mail only. "Look for their keys" asks the Web Key Directory, then keys.openpgp.org, over HTTPS. Tested both ways with GnuPG 2.4.</li>
+<li><strong>OpenPGP on a security key</strong>: OpenPGP card 3.4 (YubiKey, Nitrokey) over PC/SC, in shared mode, one transaction per operation, the card reset after. Each signature is verified with the certificate before use, and a certificate is accepted only if it holds the card's own public keys. The PIN is held in memory only (Sequoia's <code>Password</code>), forgotten after 15 minutes without use, when the key is pulled out, or at close. No logger is installed, and logging is capped as each program starts, so that the card library's traces, which would include the PIN, are never written. Never the Admin PIN; nothing is written to the card. On Android, the same card over NFC (Android's IsoDep) or USB-C (CCID, its smart card interface alone): the PIN typed for each use and never kept, the screen kept from captures meanwhile, and the PIN's checks undone after each use (VERIFY reset, OpenPGP card 3.4.1 §7.2.2).</li>
+<li><strong>Sites</strong>: Qt WebEngine's Chromium WebAuthn (FIDO2, CTAP2 over USB, passkeys on the key), with Sioul's own dialog for the account and the PIN; a profile of its own; location, local fonts and pointer lock refused; no certificate error ever accepted by Sioul.</li>
+<li><strong>Bitwarden</strong>: Sioul's own client, read only. PBKDF2-SHA256 or Argon2id as your account says, held to Bitwarden's own bounds so that a server cannot make your password cheaper to guess; the login sends a hash, never the password; HKDF stretching, AES-256-CBC with HMAC-SHA256 (the MAC checked first, in constant time) or COSE, organisation keys through RSA-OAEP. Keys live in zeroizing memory, and the keyring keeps only the device's token. The second step can be a FIDO2 key, through Bitwarden's own security-key page; passkey login uses the WebAuthn PRF extension; one-time codes follow RFC 6238.</li>
+<li><strong>Keyring</strong>: the Secret Service, the Windows Credential Manager, the macOS Keychain, Android's KeyStore (AES-GCM, the key never leaving the KeyStore).</li>
+<li><strong>Files</strong>: Sioul's folders 0700, made or narrowed so as Sioul starts, and its sensitive files 0600, on Linux and macOS.</li>
+<li><strong>AI agents</strong>: MCP over standard input and output only, so no network port is opened. Codes, sign-in links, IBANs (mod 97), card numbers (Luhn) and French social security numbers are masked; mail and notes come framed as data; each call is logged by its addresses and length, never its words. More: <a href="ai-agent.html#for-technical-readers">Using an AI agent</a>.</li>
+<li><strong>The shield's AI</strong>: Claude Haiku 4.5 through Anthropic's API, with your key from the keyring; the subject and the first 4,000 characters of each message to that address, with the agents' masks; no redirect followed, so that the key goes to Anthropic alone.</li>
+<li><strong>No telemetry</strong>: no analytics, crash-report or update-check code exists. The only network destinations in the code are those of the table above.</li>
+<li><strong>As tested</strong>: the antivirus on Windows (AMSI, the attachment service, the Security Center) follows Microsoft's documentation, its decisions tested on every system, and is built by the project's automatic builds, but has not yet run on Windows; the OpenPGP security key is tested against a software card, and was tried with a real key, a YubiKey 5, on Linux on 8 October 2026 (set up, renewed through GnuPG, signing and encrypting at Send, opening encrypted mail); on Android, by NFC and USB-C, it is tested against an emulated card only; security keys in sites are not yet tried with a real key; Google's sign-in is tried against stand-ins of Google only.</li>
+<li><strong>The code</strong> is free software, under the GPL-3.0-or-later licence, so that all of this can be checked: <a href="https://github.com/aurelienpierre/sioul">github.com/aurelienpierre/sioul</a>. The Android package is signed with Sioul's own key; the Windows installer is not signed yet, and the macOS image is not notarised yet.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+  
+  
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="./every-app.html" class="md-footer__link md-footer__link--prev" aria-label="Previous: Every app that reads what you keep">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                Every app that reads what you keep
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="./security-plan.html" class="md-footer__link md-footer__link--next" aria-label="Next: A security plan you can live with">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                A security plan you can live with
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; 2026 Aurélien Pierre · Sioul is free software, under the GPL-3.0-or-later licence.
+    </div>
+  
+  
+    <nav class="sioul-footer-links" aria-label="More about Sioul">
+      <a href="../privacy.html">Privacy policy</a>
+      <a href="../terms.html">Terms of use</a>
+      <a href="../dev/index.html">For developers</a>
+      <a href="https://github.com/aurelienpierre/sioul" rel="noopener">Source code on GitHub</a>
+      <a href="https://github.com/aurelienpierre/sioul/issues" rel="noopener">Questions and reports, on GitHub</a>
+    </nav>
+  
+  
+    <div class="sioul-footer-made">
+      Made with
+      <a href="https://zensical.org/" target="_blank" rel="noopener">Zensical</a>
+    </div>
+  
+</div>
+      
+        
+<div class="md-social">
+  
+    
+    
+    
+    
+    <a href="https://github.com/aurelienpierre/sioul" target="_blank" rel="noopener" title="Sioul&#x27;s sources and issues, on GitHub" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M216.5 362.5c-66-8-112.5-55.5-112.5-117 0-25 9-52 24-70-6.5-16.5-5.5-51.5 2-66 20-2.5 47 8 63 22.5 19-6 39-9 63.5-9s44.5 3 62.5 8.5c15.5-14 43-24.5 63-22 7 13.5 8 48.5 1.5 65.5 16 19 24.5 44.5 24.5 70.5 0 61.5-46.5 108-113.5 116.5 17 11 28.5 35 28.5 62.5v52c0 15 12.5 23.5 27.5 17.5C441 459.5 512 369 512 257 512 115.5 397 0 255.5 0S0 115.5 0 257c0 111 70.5 203 165.5 237.5 13.5 5 26.5-4 26.5-17.5v-40c-7 3-16 5-24 5-33 0-52.5-18-66.5-51.5-5.5-13.5-11.5-21.5-23-23-6-.5-8-3-8-6 0-6 10-10.5 20-10.5 14.5 0 27 9 40 27.5 10 14.5 20.5 21 33 21s20.5-4.5 32-16c8.5-8.5 15-16 21-21"/></svg>
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog" role="status" aria-atomic="true">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      
+      
+        
+        
+      <script id="__config" type="application/json">{"annotate":null,"base":"..","features":["content.code.copy","content.tooltips","navigation.footer","navigation.instant","navigation.sections","navigation.tabs","search.highlight"],"redirect":null,"search":"../assets/javascripts/workers/search.7d14d953.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.67a597eb.min.js"></script>
+      
+    
+  </body>
+</html>

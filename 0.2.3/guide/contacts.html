@@ -1,0 +1,6509 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Contacts in Sioul - names first, details folded; duplicates found and merged when you say so, each merge undone for thirty days; the map of everyone, placed only when you allow it; who reaches you, and when; compared with other address books.">
+      
+      
+        <meta name="author" content="Aurélien Pierre">
+      
+      
+        <link rel="canonical" href="https://sioul.aurelienpierre.com/0.2.3/guide/contacts.html">
+      
+      
+        <link rel="prev" href="./agenda.html">
+      
+      
+        <link rel="next" href="./notes.html">
+      
+      
+        
+          <link rel="alternate" href="/0.2.3/" hreflang="en">
+        
+          <link rel="alternate" href="/0.2.3/fr/" hreflang="fr">
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.svg">
+      <meta name="generator" content="zensical-0.0.67">
+    
+    
+      
+        <title>Contacts and the map - Sioul</title>
+      
+    
+    
+      
+        
+      
+      <link rel="stylesheet" href="../assets/stylesheets/modern/main.4ae390e2.min.css">
+      
+        
+          
+        
+        <link rel="stylesheet" href="../assets/stylesheets/modern/palette.96d1a7e4.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
+    
+      
+
+    
+    
+  
+  <meta name="robots" content="noindex">
+  
+  <link rel="icon" type="image/png" sizes="32x32" href="../assets/images/favicon-32.png">
+  <link rel="apple-touch-icon" href="../assets/images/apple-touch-icon.png">
+
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer" aria-label="Navigation"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#contacts-and-the-map" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+        <aside class="md-banner">
+          <div class="md-banner__inner md-grid md-typeset">
+            
+            <div class="sioul-version">This is the guide of Sioul 0.2.3, published on 7 December 2026, as it was that day.
+      <a href="/">The guide of the version in development</a> ·
+      <a href="https://github.com/aurelienpierre/sioul/releases/tag/v0.2.3" rel="noopener">Download 0.2.3</a>
+  <label class="sioul-version__choice" hidden>Guide for
+    <select data-sioul-versions data-lang="en"></select>
+  </label>
+  </div>
+  <script>
+  (function () {
+    var select = document.querySelector("[data-sioul-versions]");
+    if (!select || !window.fetch) return;
+    var french = select.getAttribute("data-lang") === "fr";
+    fetch("/versions.json").then(function (answer) {
+      return answer.ok ? answer.json() : Promise.reject();
+    }).then(function (versions) {
+      // The version this page belongs to: the folder its address starts with, else main (the root).
+      function split() {
+        var rest = location.pathname.replace(/^\//, ""), here = "";
+        versions.forEach(function (v) { if (v.path && rest.indexOf(v.path) === 0) here = v.path; });
+        return { here: here, page: rest.slice(here.length) };
+      }
+      var now = split();
+      versions.forEach(function (v) {
+        var option = document.createElement("option"), title = v.version;
+        if (!v.path) {
+          title = french ? "en développement (main)" : "in development (main)";
+        } else if (v.date) {
+          var day = new Date(v.date + "T12:00:00");
+          title += " (" + day.toLocaleDateString(french ? "fr-FR" : "en-GB", { day: "numeric", month: "long", year: "numeric" }) + ")";
+        }
+        option.value = v.path;
+        option.textContent = title;
+        option.selected = v.path === now.here;
+        select.appendChild(option);
+      });
+      select.parentNode.hidden = false;
+      select.addEventListener("change", function () {
+        var page = split().page;
+        var home = "/" + select.value + (page.indexOf("fr/") === 0 ? "fr/" : "");
+        var target = "/" + select.value + page;
+        fetch(target, { method: "HEAD" }).then(function (answer) {
+          location.href = answer.ok ? target : home;
+        }, function () { location.href = home; });
+      });
+    }).catch(function () {});
+  })();
+  </script>
+
+          </div>
+          
+        </aside>
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="./.." title="Sioul" class="md-header__button md-logo" aria-label="Sioul" data-md-component="logo">
+      
+  <img src="../assets/images/logo.svg" alt="Sioul">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer" aria-label="Navigation">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-menu" viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Sioul
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Contacts and the map
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to light colours"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to light colours" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun-moon" viewBox="0 0 24 24"><path d="M12 2v2M14.837 16.385a6 6 0 1 1-7.223-7.222c.624-.147.97.66.715 1.248a4 4 0 0 0 5.26 5.259c.589-.255 1.396.09 1.248.715M16 12a4 4 0 0 0-4-4M19 5l-1.256 1.256M20 12h2"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to dark colours"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to dark colours" for="__palette_2" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Colours as the system has them"  type="radio" name="__palette" id="__palette_2">
+    
+      <label class="md-header__button md-icon" title="Colours as the system has them" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-moon" viewBox="0 0 24 24"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+      <div class="md-header__option">
+  <div class="md-select">
+    
+    <button class="md-header__button md-icon" aria-label="Select language">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-languages" viewBox="0 0 24 24"><path d="m5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6"/></svg>
+    </button>
+    <div class="md-select__inner">
+      <ul class="md-select__list">
+        
+          <li class="md-select__item">
+            <a href="/0.2.3/" hreflang="en" class="md-select__link">
+              English
+            </a>
+          </li>
+        
+          <li class="md-select__item">
+            <a href="/0.2.3/fr/" hreflang="fr" class="md-select__link">
+              Français
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</div>
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search" aria-label="Search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog" aria-label="Search">
+  <button type="button" class="md-search__button">
+    Search
+  </button>
+</div>
+      
+    
+    <div class="md-header__source">
+      
+        <a href="https://github.com/aurelienpierre/sioul" title="Go to repository" class="md-source" rel="noopener">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    aurelienpierre/sioul
+  </div>
+</a>
+      
+    </div>
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="./.." title="Sioul" class="md-nav__button md-logo" aria-label="Sioul" data-md-component="logo">
+      
+  <img src="../assets/images/logo.svg" alt="Sioul">
+
+    </a>
+    Sioul
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/aurelienpierre/sioul" title="Go to repository" class="md-source" rel="noopener">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    aurelienpierre/sioul
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_1" id="__nav_1_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  User guide
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_1_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_1">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  User guide
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Home
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_2" id="__nav_1_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  About Sioul
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  About Sioul
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./why.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Why Sioul works this way
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./how-it-is-built.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  How Sioul is built
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Built on research, and on refusals
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./glossary.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sioul's words
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_3" id="__nav_1_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Getting started
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Getting started
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./getting-started.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Getting started
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./install.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Install
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./first-steps.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The window and signing in
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./going-further.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Going further
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./second-device.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A second device
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_4" id="__nav_1_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sioul for…
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_4_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_4">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Sioul for…
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-parents.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Parents
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./clients.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Consultants and freelancers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-developers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Developers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-coworking.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Co-working
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-beauticians.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Beauticians
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-makers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Craftsmen and artists
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-health-professionals.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Health professionals
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_5" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_1_5" id="__nav_1_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The window
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_5_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_1_5">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  The window
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./porch.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The Porch
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./mail.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Mail
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./tasks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tasks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./agenda.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Agenda
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Contacts and the map
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="contacts.html" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Contacts and the map
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#in-short" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        In short
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-is-protected" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Protected by default
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-list" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The list
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#household" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Your people
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#a-contact" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        A contact
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#opening-hours" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Opening hours
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-they-reach-you" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        How they reach you
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#categories" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Categories
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#address-books" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Address books
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#many-at-once" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Many contacts at once
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#importing" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Importing contacts
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#duplicates" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Duplicates
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-map" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The map
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#on-a-phone" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        On Android
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-contacts-settings" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The Contacts settings
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#where-contacts-live" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Where contacts live
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#not-there-yet" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Not there yet
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#going-further" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Going further
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#why-it-works-this-way" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Why it works this way
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#compared-with-other-apps" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Compared with other apps
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#for-technical-readers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        For technical readers
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./notes.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Notes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./projects.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Projects
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./supplies.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Supplies
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./time.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Time and invoices
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./budgets.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Budgets and bank accounts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./papers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Papers and letters
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./health.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Health
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./sites.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sites
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./bookmarks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Bookmarks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./rules.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Rules: what Sioul does when something happens
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./accounts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Accounts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./settings.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Settings
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_6" id="__nav_1_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Across Sioul
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_6_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_6">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Across Sioul
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./hours.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Hours: work, your admin, leisure, meals, sleep
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./notifications.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What reaches you, and when
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./pauses.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Pauses: Free time and Pause
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./calls.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Calls: who may ring, and when
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./texts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Texts: read and sent from your computer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./ties.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Ties: the chain from any thing
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./sharing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sharing between your devices
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./ai-agent.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Using an AI agent
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_7" id="__nav_1_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reference
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_7">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Reference
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./status.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What is built, and how far it was tried
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./testing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  How Sioul is tested
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./compatibility.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Works with
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./without-sioul.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Your admin stays usable without Sioul
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./every-app.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Every app that reads what you keep
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./privacy-security.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Privacy and security
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./security-plan.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A security plan you can live with
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./health-data.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Health data and a certified host
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./technical.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  For technical readers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://sioul.aurelienpierre.com/dev/index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  For developers: the design notes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../privacy.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Privacy policy
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../terms.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Terms of use
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../support.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Support Sioul
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  For developers
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  For developers
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Overview
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_2" id="__nav_2_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Start here
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Start here
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/start-here.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A map of the code
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/rust.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Rust
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/qt-quick.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Qt Quick and QML
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/cxx-qt.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The bridge: CXX-Qt
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/fluent.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Strings: Fluent
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/android-basics.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Android, the basics
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/end-to-end.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A feature, end to end
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_3" id="__nav_2_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Design
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Design
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/design.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Design
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What the research says
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/roadmap.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Roadmap
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_4" id="__nav_2_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Research
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_4_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_4">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Research
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The research notes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/tasks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Starting and keeping up with tasks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/done-for-the-day.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Done for today
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/life-admin.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Life admin, beyond tasks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/wearables.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  One's own watch
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/platform.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Google, security keys, GitHub
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/bundling.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Bitwarden, antivirus, sounds, weather
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/capacity-budget.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A day's capacity
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/wellbeing-gain.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Well-being gain as a budget
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/time-estimation.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  How long things take
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/meal-prompts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Meals, naps and sleep prompts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/emergency-pause.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The pause for overwhelming moments
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/global-pause.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Free time, the good moment
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/call-screening.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Screening phone calls
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/android-chats.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Chats on Android
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/sms.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Texts and notifications on the computer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/android-providers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Android's providers and DAVx⁵
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/spam-filter.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The spam filter's evidence
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/openpgp-card.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  OpenPGP on a security key
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/colour.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Colours on the screen
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/calls.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Devices of calls in sites
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/secure-mailboxes.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Secure mailboxes and their record
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/agendas.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Parents, children and two homes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/availability-sharing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sharing one's availability
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/budgets.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Budgets from one income to the next
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/money-ledger.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Money movements, fees and payouts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/persons.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The persons one does admin for
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/mail-topics.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sorting mail by topic
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/link-graph.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The chain of ties
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/android-holding.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Holding other apps' notifications
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/devices.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A device for each part of life
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/invoicing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Invoices: the law and the standard
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/calendar-contacts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  An event's contact and categories
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_5" id="__nav_2_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Building
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_5_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_5">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Building
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/building.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Building and running
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/android.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Android
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/architecture.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Architecture
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/i18n.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Languages
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/words.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The words Sioul looks for
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_6" id="__nav_2_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reference
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_6_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_6">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Reference
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/api.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  API reference
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/qml.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  QML files
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_7" id="__nav_2_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Mail
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_7">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Mail
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/porch.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The Porch
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/spam-filter.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Your own spam filter
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/topics.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Mail topics
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/client.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Mail, contacts, calendars
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/servers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What Sioul asks of a server
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/persons.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Persons
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/clients.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Clients and their files
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/notes-folder.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The notes folder
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/virtual-secretary.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Virtual Secretary
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_8" id="__nav_2_8_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tasks and time
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_8_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_8">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Tasks and time
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/tasks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tasks, notes, links, focus
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/capacity.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What a day holds
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/pauses.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The two pauses
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/attention.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What reaches you, and when
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/notifications.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Notifications
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/do-not-disturb.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Do not disturb
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/reviews.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The end of the day
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/areas.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Areas and hours
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/reminders.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reminders
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/rules.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Rules
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/projects.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Projects, time, invoices
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/sounds.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sounds
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_9" id="__nav_2_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Money and papers
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_9_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_9">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Money and papers
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/accounting.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Accounting
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/papers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Papers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/supplies.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Supplies
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_10" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_10" id="__nav_2_10_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Elsewhere
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_10_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_10">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Elsewhere
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/formats.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Formats and the way out
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/compatibility.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Compatibility
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/extensions.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Extensions
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/google.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Google
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/microsoft.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Microsoft
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/github.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  GitHub
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/sites.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sites
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/bookmarks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Bookmarks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/colour.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Colours on the screen
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/health.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Health
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/database.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Several devices
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/store.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The sealed store
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/texts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Texts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/ai.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  AI
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/mcp.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  AI agents (MCP)
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  
+                    
+                    
+                    
+                      
+                    
+                    
+                      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+                      <div class="md-sidebar-button__wrapper">
+                        <label class="md-sidebar-button" for="__toc"></label>
+                      </div>
+                    
+                  
+                  <div class="md-sidebar__inner">
+                    
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#in-short" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        In short
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-is-protected" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Protected by default
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-list" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The list
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#household" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Your people
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#a-contact" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        A contact
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#opening-hours" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Opening hours
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-they-reach-you" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        How they reach you
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#categories" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Categories
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#address-books" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Address books
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#many-at-once" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Many contacts at once
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#importing" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Importing contacts
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#duplicates" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Duplicates
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-map" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The map
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#on-a-phone" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        On Android
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-contacts-settings" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The Contacts settings
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#where-contacts-live" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Where contacts live
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#not-there-yet" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Not there yet
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#going-further" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Going further
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#why-it-works-this-way" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Why it works this way
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#compared-with-other-apps" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Compared with other apps
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#for-technical-readers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        For technical readers
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+  
+  
+
+
+<h1 id="contacts-and-the-map">Contacts and the map<a class="headerlink" href="#contacts-and-the-map" title="Permanent link">&para;</a></h1>
+<h2 id="in-short">In short<a class="headerlink" href="#in-short" title="Permanent link">&para;</a></h2>
+<p>Contacts holds the people you deal with: their names first, their details folded until you open them. Sioul finds the same person written twice and merges the cards when you say so, with thirty days to undo each merge. It shows everyone with a postal address on one map, once you allow it. Address books are made, renamed, merged and removed from the page's ⚙; many contacts at once are moved, given a group or imported, each change undone as a whole. Each person is in a circle (Safe, Your contacts, Restricted, Everyone else for strangers, or Blocked; a few are also Always through), and that circle decides when their mail, their calls and their messages reach you; a forged message cannot take their place. Your contacts stay on your own server, at Google or on this device, and Sioul reaches them only over an encrypted connection. At the head of the page, your people: those your admin is done for, each with their papers.</p>
+<figure>
+  <a href="../assets/screens/contacts.png" title="Open the picture at full size"><img alt="The Contacts page: your people in a row with Add a person, then a search field, buttons for a new contact, the map, the duplicates, a selection and an import, and the filters above a list of names, each with an address or a number under it; one contact open on the right, with their role and organisation, an e-mail address with Write, a phone number with Call, &quot;Your contacts: in your address book, on no list.&quot;, This is one of your people… and How Iris Calloway reaches you, the client profile with Bill this client, then what is tied to them: two tasks and two events." loading="lazy" src="../assets/screens/contacts.png" /></a>
+<br />
+<figcaption>A contact: how to reach them, and what involves them.</figcaption>
+</figure>
+<h2 id="what-is-protected">Protected by default<a class="headerlink" href="#what-is-protected" title="Permanent link">&para;</a></h2>
+<ul>
+<li>Your contacts stay where you keep them: on your own contacts server (a Nextcloud, say), at Google, or on this device. Sioul has no server of its own, and sends your contacts nowhere else.</li>
+<li>Sioul reaches your server only over an encrypted connection, and refuses one that is not. Your password stays in your system's keyring, never in a file.</li>
+<li>The map sends nothing until you allow it. Then it sends postal addresses alone, one at a time, to OpenStreetMap's geocoder, and an address it cannot read to one or two other address services (<a href="#the-map">The map</a>): never a name, a number or an e-mail address.</li>
+<li>Nobody can borrow a place on your lists. Mail that shows a safe contact's address but fails that address's checks counts as a stranger's, and mail forged outright is set aside. Someone you blocked stays blocked, whatever their message proves.</li>
+<li>Who is on which list, and the calls your phones screened, travel between your devices sealed with your passphrase: the server of the shared folder never reads them.</li>
+<li>Your people stay on your own devices, sealed when they travel: never written into a contact card, never sent to a server, each closed to AI agents until you open them (<a href="#household">Your people</a>).</li>
+</ul>
+<h2 id="the-list">The list<a class="headerlink" href="#the-list" title="Permanent link">&para;</a></h2>
+<p>Names come first, with one line under each, and a search field sits on top: a few letters of a name, an organisation, an e-mail address or a phone number find a contact. The search does not look into postal addresses.</p>
+<p>Above the list, filters narrow it, each kept on this device until you change it: the address books shown (all, one or several, once you have more than one), a group or <strong>In no group</strong>, and whether a card has or lacks a phone number, an e-mail address, a postal address or a title (Mr, Mrs…). They combine with the search, and the row says how many show: "132 of 840". <strong>Show all</strong> takes the filters off; the search stays until you clear it, and is never kept on disk. On a phone, the filters fold behind one <strong>Filters</strong> button, which says how many are set ("Filters (2)"), with <strong>Show all</strong> and the count beside it: the first contact comes right after one row.</p>
+<p>A title the card keeps in its own field shows greyed before the name.</p>
+<h2 id="household">Your people<a class="headerlink" href="#household" title="Permanent link">&para;</a></h2>
+<p>At the head of the page, <strong>Your people</strong> is a row of names: you first, then the people your admin is done for, a child, a parent you help, a partner, family, someone you help, and after a small gap a child's other parent. A name opens that person's page, in the place of a card; on a small screen it takes the page. Right click, or a long press on a touch screen, gives <strong>Open</strong>, <strong>Rename</strong> and <strong>This is not a person</strong>. <strong>Add a person</strong> at the end of the row adds one.</p>
+<p>When Sioul makes people from what your agendas and papers already named (a child's agenda, a paper's holder), the Porch says once who it made, and from what, in your admin hours; there is nothing to answer.</p>
+<p>A person is not a contact. A contact is a card for reaching someone; a person is who your papers are for. A baby is a person with no card; someone with a home card and a work card is one person with two.</p>
+<p><strong>A person's page</strong> shows their name and one line, such as "Child · 12 · lives with you", then:</p>
+<ul>
+<li><strong>Papers</strong>: the papers that are theirs, each with where it stands, as on the <a href="papers.html#papers">Papers</a> page, and <strong>Add a paper for Léa</strong>;</li>
+<li><strong>Agendas</strong>: their agendas, a child's with <strong>Who does what</strong>; for a child's other parent, the children's agendas they share;</li>
+<li><strong>Letters</strong>: the letters addressed to them;</li>
+<li><strong>Money</strong>: the budgets for them and the sites you open for them;</li>
+<li><strong>Contacts</strong>: the cards that are them, each opening its card, with <strong>How this contact reaches you</strong> (its <a href="notifications.html#a-persons-sheet">sheet</a>) and <strong>Unlink</strong>, and <strong>Link a card…</strong>; under them, "Léa is one of your people.": everyone here but you, a child's other parent and an ended relation has a line of their own in <a href="notifications.html#by-person">What reaches you</a>, their calls ringing at every time unless you change it. With no card linked, the page says that Sioul cannot recognise their mail, calls or messages until one is;</li>
+<li>at the foot, quiet: <strong>What Sioul keeps about Léa…</strong>, one PDF of their papers, agendas and letters and a folder with the papers' files, saved where you choose, for you to hand to them (their budgets and the sites you open for them are not in it); <strong>Ends…</strong>, for anyone but a child: the day it ended, and for a partner, their own papers saved in a folder to hand back, then taken out of your papers if you say so; <strong>Same as…</strong>, to make two persons one ("Léa" and "Léa M."); <strong>This is not a person</strong>, for a name read from a paper that is nobody ("Banque"), never made again;</li>
+<li><strong>Open to AI agents</strong>, off until you turn it on. Your own page has no such switch: you are open as before.</li>
+</ul>
+<p>On a child's page, once each and in your admin hours, a line says what passes to them: at 16, that they can have a carte Vitale and a reimbursement account in their own name; at 18, that their papers are their own, with <strong>What Sioul keeps about Léa…</strong> beside. A paper whose name for someone names nobody here offers <strong>Make a person of "…"</strong> on its card.</p>
+<p><strong>Edit</strong> changes their name, how papers write it ("Léa Martin"), who they are to you, their date of birth, whether they live with you, and for a child's other parent, whose. A new name is also written into the papers that named the old one, so that a device on an older Sioul shows it too.</p>
+<p><strong>On a contact's card</strong>, <strong>This is one of your people…</strong> links the card to one of them, or makes a new person of it. Once linked, the button opens their page instead.</p>
+<p><strong>Where they come from.</strong> The first time, Sioul reads the names your agendas and papers already gave: a child's agenda gives that child, and its other parent; a paper "for Odile" gives Odile. A paper with no name, or with yours, is yours. These persons count from then on; a wrong one is changed on its page. Nothing else is written.</p>
+<h2 id="a-contact">A contact<a class="headerlink" href="#a-contact" title="Permanent link">&para;</a></h2>
+<p>A contact opens on the right; on a phone, it takes the page:</p>
+<ul>
+<li>under its name, its role and its organisation, then its <strong>categories</strong>, small labels: a click on one shows that category's list;</li>
+<li>its <strong>e-mail addresses</strong>, each with <strong>Write</strong>, and its <strong>phone numbers</strong>, each with <strong>Call</strong>, which hands the number to your phone, or on a computer to the program that answers phone links;</li>
+<li>on an office's card, beside its numbers, its <strong>Opening hours</strong>: what is true now, its hours day by day, and <strong>Look them up…</strong>, <strong>Change</strong>, <strong>Call back…</strong> (<a href="#opening-hours">Opening hours</a>, below); on another card, under <strong>More</strong>;</li>
+<li><strong>How they reach you</strong>: who they are to you, in a sentence ("Your contacts: in your address book, on no list."), and their sheet (<a href="#how-they-reach-you">below</a>);</li>
+<li><strong>Address book</strong>, once you have more than one: the book the card is in, where choosing another moves it (below); a card of a book you can only read names its book;</li>
+<li>a small map with a pin at their address, once it is placed (<a href="#the-map">The map</a>);</li>
+<li>folded under <strong>More</strong>: their postal addresses, birthday, notes and web sites, then, with a single address book, that book. <strong>More</strong> shows only on a card that has one of the first four. A card of a book you can only read offers neither <strong>Edit</strong> nor <strong>Delete</strong>;</li>
+<li>beside each postal address, <strong>Directions</strong>, which opens the way there as an event's place does (<a href="agenda.html#status-map-directions">Agenda</a>): in your maps app when this system has one for <code>geo:</code> links, with the point the map placed it at when it has one, else on OpenStreetMap's page, or Apple's on a Mac;</li>
+<li>what is <strong>tied to it</strong>: the tasks that name them, the events they are invited to, the notes that mention them, and what you tied to them by hand. A message shows there when you tied it to them, and so does each message they sent you that Sioul proved comes from them; the <a href="mail.html#searching">mail search</a> finds the rest, what you sent them among it.</li>
+<li><strong>Bill this client</strong>, which opens a draft invoice for them in Budgets ▸ Invoices, and <strong>Client profile…</strong>: what their invoices print (a business, a person or a public body, the legal name, the addresses, a SIREN or a VAT number, the language, currency and terms of their invoices), kept among Sioul's own lists beside your projects, never in the card on your contacts' server. Once made, the profile shows in one line above them, "Client profile: A business · Belgium · BE0123456789 · invoices in French"; with none yet, the button reads <strong>Make its client profile…</strong>, and starts from the card (<a href="time.html#your-clients">Your clients</a>).</li>
+</ul>
+<p><strong>To change it</strong>, <strong>Edit</strong>, then <strong>Save</strong>: it is changed in place. Under the name, <strong>Title, given names, family name</strong> opens the name's parts: its title (Mr, Mrs…), given names, family name and suffix, which other programs sort and address by. Parts you type are kept as you typed them; a card that gives none gets them from its name, a title at its start going to the title. On Android, <strong>Back</strong> leaves the form without saving. <strong>To add one</strong>, <strong>New contact</strong> above the list (a <strong>+</strong> alone beside an open card, and on a phone), or <strong>New ▾ ▸ A contact</strong>. When more than one address book can take it, the form asks which under <strong>Address book</strong>, one already chosen: the book the list is filtered on, else the one your last new contact went into on this device, else the first in the order Contacts ⚙ lists them. From a message, <strong>Add to contacts</strong> makes the sender a contact in one click, in that same book.</p>
+<p><strong>To delete one</strong>, <strong>Delete</strong> under its card, beside <strong>Edit</strong>, or right click on its name in the list (a long press on a touch screen), then <strong>Delete</strong>: the card closes, and the contact waits ten seconds, with <strong>Undo</strong>. A card of an address book you can only read is never changed nor deleted: its card offers neither, and its row's menu says so.</p>
+<p><strong>To move one</strong> to another address book, across accounts too, choose it under <strong>Address book</strong> on its card, which shows the book it is in. When the other place would not keep something (Google keeps less than an open server), or when the move changes who may reach you, Sioul says what, and asks before moving. To move many, select them (<a href="#many-at-once">Many contacts at once</a>).</p>
+<p>When you write a message, addresses are completed from your contacts.</p>
+<h2 id="opening-hours">Opening hours<a class="headerlink" href="#opening-hours" title="Permanent link">&para;</a></h2>
+<p>An office's hours are written once, on its card, beside the number you call, and every task that involves that office follows them.</p>
+<ul>
+<li><strong>Where</strong>: on the card of an organisation (a town hall, a tax office, a practice, a shop), or of any card that has hours, the section <strong>Opening hours</strong> comes right under its numbers; on another card, it is under <strong>More</strong>, with <strong>Add opening hours</strong> and one link, <strong>This is an office, a shop or a practice</strong>, which marks the card as an organisation's, as other programs read it (its name written as its organisation, or vCard 4.0's <code>KIND:org</code>); everything else on the card stays as it was. Marked by mistake, the card is put back as it was with <strong>Undo</strong> in the status line, or later, for thirty days, under <strong>Done lately</strong> in Contacts ▸ <strong>Duplicates</strong>.</li>
+<li><strong>What it says</strong>: in one line, what is true now ("Open until 12:00", "Closed: opens Monday at 9:00", "Closed for the public holiday: opens tomorrow at 9:00"); then its hours day by day ("Monday to Friday: 9:00–12:00, 14:00–17:00"), and "Closed on public holidays.", the holidays Sioul knows (Settings ▸ Hours), or, when Sioul knows none yet, where to add their calendar; under <strong>By phone</strong>, when it answers the phone at other hours, those; its free line, for what Sioul cannot count ("Closed in August, by appointment on Thursdays"), shown and never counted; and where the hours come from: "Typed by you on 20 November 2026", or "From the administration's directory (service-public.gouv.fr), checked on…", or "From OpenStreetMap (© OpenStreetMap contributors), checked on…". Hours checked more than a year ago say so, quietly, and offer <strong>Look them up again…</strong>.</li>
+<li><strong>Change</strong> (<strong>Add opening hours</strong> on a card without them) opens the week to fill in, a line per day, empty when closed, or the same typed short above it: days, then hours, "mo-fr 9-12, 14-17; sa 9-12" (days in two letters, in English or in French, "lu-ve 9-12, 14-17", or their full names; hours as "9", "9:30" or "9h30", each range after the one before); under it, what Sioul reads. A day Sioul cannot count keeps what you typed in its field, says so under it, and goes into the free line when you save. "Di" is Sunday among French days and Tuesday among German ones: written beside English days, Sioul does not guess, and says so. <strong>Open on public holidays</strong>, unticked, keeps the office closed on the public holidays Sioul knows; "24/7" ticks it. <strong>Answers the phone at other hours</strong> adds those, typed the same way. What Sioul cannot count goes into the free line when you save; nothing typed is dropped. Saved with its hours unchanged, the card is not written.</li>
+<li><strong>Look them up…</strong> is offered only on a card that says it is an organisation's, or that already holds hours or a free line (typing them is your word that it is an office's). It opens what would be sent, the office's name and where it is, which you can correct, and to whom: the administration's directory (service-public.gouv.fr) for an office whose address is in France (a postal code with "France" after it, or your region France), and the map's search service, OpenStreetMap's unless you chose another in the Contacts settings. With the words go Sioul's name and version, and to the map the window's language. Nothing leaves before you press <strong>Look up</strong>; then one question goes to each, both at once. The answer is a short list, <strong>Is it this one?</strong>, each office with its address and hours, its source named. <strong>This one</strong> writes its hours on the card, with their source and the day, and "Open on public holidays" when the source says so; what it says that Sioul cannot count is added to the free line. A number or an address the card lacks is offered after (<strong>Add its number … to the card</strong>), never written by itself. Nothing found changes nothing, and a lookup never takes hours off a card. A person's card offers no lookup: a person's name is never sent anywhere. Google is not a source: its terms do not let hours it gives be kept on a card; hours read on its page can be typed in the short form.</li>
+<li><strong>Call back…</strong> makes the task "Call ‹name›" at once: a call, that office attached, proposed when it answers. One press, no form; a second press at once makes nothing more. On a card that is not an office's and has no hours, it is a plain call, proposed at any time.</li>
+<li><strong>The tasks that follow them</strong>: a task that needs an open office follows the hours typed on it, else those on the card of the first office it involves that has some (the phone's for a call), else offices' usual hours (Tasks ⚙). Changing the card changes every task of that office. A call or an outing given an office whose card has hours is ticked <strong>Needs an open office</strong> by itself, and so are the calls and outings already tied to an office when you first give its card hours on this device (typed or looked up; never when the card arrives from another device, where the tick was already made or not); untick it and it stays so. An unticked task says that it does not follow its office's hours, with <strong>Follow them</strong> (<a href="tasks.html#offices-have-hours">Tasks</a>).</li>
+<li><strong>An office abroad</strong>: its hours are read on your device's clock, and the public holidays are those of your own calendars of public holidays; for an office in another country or time zone, type its hours as they fall on your clock, and its closing days in the free line.</li>
+<li><strong>Where they are kept</strong>: on the card, in lines of Sioul's own that other programs and an older Sioul keep as they are. A card of an address book you can only read shows its hours, and says they cannot be written there. Google's address books may not keep them: moving such a card there says so first.</li>
+</ul>
+<h2 id="how-they-reach-you">How they reach you<a class="headerlink" href="#how-they-reach-you" title="Permanent link">&para;</a></h2>
+<p>Everyone is on one list, and the same list holds for their mail, their calls and their messages in other apps:</p>
+<ul>
+<li><strong>Safe</strong>: family, friends, chosen colleagues. Only you put someone there.</li>
+<li><strong>Your contacts</strong> (once "Neutral"): anyone in your address books, until you choose otherwise.</li>
+<li><strong>Restricted</strong>: people you would rather hear from only at times you choose.</li>
+<li><strong>Blocked</strong>: never, on any channel. Their mail is set aside for good, and their calls are declined.</li>
+<li><strong>Strangers</strong> ("Everyone else" in What reaches you): everyone in none of your address books and on no list. Their first message waits on <a href="porch.html#the-lanes">the Porch</a>, in the screener, until you let them in.</li>
+</ul>
+<p>Your choice for the person comes first when it restricts or blocks them; then <strong>Your people</strong>, for a card linked to someone of <a href="#household">Your people</a> (their own line in What reaches you, safe everywhere else), over Safe or Your contacts chosen by hand; then your other choices, then their categories, when a list names one of them ("Friends" are safe); then their address book. <strong>How … reaches you</strong> opens their sheet: their list and why, <strong>Their list</strong> to choose it (<strong>As their groups say</strong>, or one of the four lists), <strong>Always through</strong> for the few who should always get through, what reaches you from them at each time of your day, <strong>Their own times</strong> for their calls and their texts, their calls of the month, rung or declined, and their messages of the week when a phone of yours shares them (<a href="notifications.html#a-persons-sheet">A person's sheet</a>). When each list's mail and messages reach you is yours to change, in Settings ▸ <a href="notifications.html#by-person">What reaches you</a>; calls are set for each phone, in Settings ▸ Devices (<a href="calls.html#calls-per-phone">Each phone its own calls</a>). By default, for example, the mail of one of your contacts comes in your working and admin hours, and a stranger's call goes to your voicemail once a phone of yours screens calls.</p>
+<h2 id="categories">Categories<a class="headerlink" href="#categories" title="Permanent link">&para;</a></h2>
+<p>Categories are the groups Nextcloud Contacts shows: "Family", "Friends", "Neighbours"; a card can have several. In the form, under <strong>Categories</strong>, × takes one off, and the field after them adds one, chosen among those your cards already have or typed. "amis" and "Amis" are one category, written as your cards first wrote it. The filters, the changes to many contacts and What reaches you call them groups: they are the same thing.</p>
+<p>They are saved in the card itself, so Nextcloud, your phone and other programs see them, and a card saved in Sioul keeps those it had. A list can name a category (Settings ▸ <a href="notifications.html#who-is-on-which-list">What reaches you</a>, under <strong>Groups</strong>): its people then reach you as that list says, by mail, by phone and through other apps' messages, unless you chose otherwise for them on their card. Nothing goes on a list by itself, family and friends included.</p>
+<h2 id="address-books">Address books<a class="headerlink" href="#address-books" title="Permanent link">&para;</a></h2>
+<p>An address book is where cards are kept, and with whom they are shared: one on your Nextcloud, Google's, one on this device alone. Contacts ⚙ ▸ <strong>Address books</strong> lists each with where it is kept, how many contacts it holds, whose it is ("Yours", "Shared with you by Sam") and whether it can be written. A line opens to what may be done with it; what you choose or type in a line stays while a sync redraws the list:</p>
+<ul>
+<li><strong>New address book…</strong>: on an account whose server makes them, or on this device alone. It is made on the server at the next sync.</li>
+<li><strong>Rename</strong>: here, and on the server at the next sync, with <strong>Undo</strong>.</li>
+<li><strong>Merge into…</strong>: first it asks, saying how many contacts go into which book, what that book would not keep, and who sees it ("“Professional” is shared with office"). Then every contact moves into the other book, and the emptied book is removed, here and on its server once a whole answer of its server shows it empty. A book someone added contacts to on its server meanwhile is kept, and shows again here with them, saying why. <strong>Undo</strong> moves them all back, the book made again when it was on this device alone.</li>
+<li><strong>Export…</strong>, on a computer: its contacts as one vCard file, where you choose: the copy to keep before a large change, or for another program. <strong>With them… ▸ Export…</strong> does the same for a selection. A phone does not offer it yet.</li>
+<li><strong>Remove…</strong>: an empty book goes at once. A book holding contacts asks where they go: moved to another book (asked as a merge is), or deleted with it, a copy of them kept on this device first. The count is this device's: on its server, the book goes for everyone it is shared with, and one that holds contacts added there since the last sync is kept and shows again here. <strong>Undo</strong> brings it back while its server has not deleted it; after that, the copy is there to import.</li>
+<li><strong>Share</strong>, on a Nextcloud: a user or a group of that server, to read or to change contacts; the line says who has it, and <strong>Stop</strong> takes it back.</li>
+<li><strong>Stop showing</strong>, for a book someone else shares with you: it leaves this device, and stays theirs.</li>
+<li><strong>Its groups decide who may reach me</strong>: on for a book only you can write, and for one whose server says neither whose it is nor with whom it is shared (its line says so: "This server does not say who can write this book"); off, until you turn it on, for a book someone else can write (one you share with others to write, or someone else's), because someone who can write it could otherwise add a card in a group that a list lets through. Off, its contacts stay yours, their groups are shown and filtered as ever, and a card's own place on a list still counts; only its groups are held back from the lists. When a book's writers change (shared to write here or elsewhere, a writer added or taken off), a notice says once that its groups stopped deciding (one notice naming every book when several stop at once), and its line says it too, with how to turn them on. <strong>Add your safe senders</strong>, under the Always through list (<a href="notifications.html#always-through">Always through</a>), reads groups the same way. A group typed on a card of such a book says, under the groups, that it does not decide who may reach you there, with the way to the switch.</li>
+</ul>
+<p>Google keeps one address book: Sioul says so on its line and offers nothing it would refuse. Contacts move into it and out of it like any other.</p>
+<h2 id="many-at-once">Many contacts at once<a class="headerlink" href="#many-at-once" title="Permanent link">&para;</a></h2>
+<p><strong>Select</strong>, above the list, gives each row a box; <strong>Select the 132 shown</strong> takes all that the filters show. Another filter or another search keeps ticked only the cards still shown, and <strong>Done</strong> puts the boxes away. On a phone, the bar keeps to one row: the count is itself a box, which takes all that the filters show, or none once they are all ticked. Then <strong>With them…</strong>:</p>
+<ul>
+<li><strong>Move to an address book…</strong>: each card keeps its identifier, so that nothing that points at it changes (a task, a person, a list naming it), and two cards with one identifier never land in one book. The question says who sees that book. Where its server has its own move, the card is moved there, a change not yet sent going first; else it is copied, and the old copy deleted only once the new one is there. A card someone changed on the server before your move reached it is kept in both books, as you left it and as they changed it, and said.</li>
+<li><strong>Add to a group…</strong> and <strong>Remove from a group…</strong>: a group in use, or a new one typed.</li>
+<li><strong>Move the title into its field…</strong>: a title at the start of a name (M., Mr, Mme, Mlle, Dr, Me, Pr, Mrs, Ms, Miss, Monsieur, Madame…) goes into the card's title field, and the name shown loses it. Each card shows its name before and after, with its own box: ticked when the word cannot be anything but a title (a full stop after it, or Mme, Mlle, Mrs, Ms, Miss followed by a name), unticked when it may be part of a name or a company ("Me", "Pr", "M" without a full stop, "Dr" on a company's card); you tick what you want. A name of two people ("M. et Mme Dupont", "Mr and Mrs Smith") is never changed, and said. The rest of the name's line (its other names, its parameters) is kept as it is. <strong>Also add them to a group</strong> gives them a group in the same step.</li>
+<li><strong>Export…</strong>, on a computer: the cards selected as one vCard file, where you choose (<a href="#address-books">Address books</a>). It changes no card.</li>
+<li><strong>Delete…</strong></li>
+</ul>
+<p>Each says how many it will change before it runs, and why some cannot ("its address book can only be read"). It runs with its progress and a <strong>Stop</strong>, and ends by naming what it could not do, card by card. A card changed since it was counted is left as it is, and said. <strong>Undo</strong> in the status line takes the whole change back for ten seconds; then Contacts ⚙ ▸ Changes to many contacts lists those of the last thirty days, each with <strong>Undo…</strong>, asked first, or why it can no longer be undone. Undo puts back each card the change touched while it is as the change left it; a card changed, moved or deleted since stays as it is, and is named.</p>
+<h2 id="importing">Importing contacts<a class="headerlink" href="#importing" title="Permanent link">&para;</a></h2>
+<p><strong>Import…</strong>, above the list (with its word; on a phone, in the list's <strong>⋮</strong>), reads a vCard file (<code>.vcf</code>, as Google, a phone or a Nextcloud writes it) or a CSV file (<code>.csv</code>, as a spreadsheet or an address book exports it). On a computer, a <code>.vcf</code> file opened with Sioul goes to the same window (a <code>.csv</code> file through "Open with"). On Android, <strong>Import…</strong> takes the file from wherever Android's file chooser reaches (Sioul reads a copy Android hands it, removed once read); opening the file with Sioul from where it is (Files, a message) works too. The file is read on this device; nothing is sent anywhere. A file of more than 32 MB is not read. The window says how it read it: its encoding, and any limit reached (20,000 cards or rows, 200 columns, a card of more than 2 MB, a cell of more than 64 KB), a quote never closed, a row with more cells than columns, each in a sentence.</p>
+<ul>
+<li><strong>For a CSV file, how its columns are separated</strong> (semicolons, commas or tabs: found by its first line, and yours to change), then <strong>which column is what</strong>: each column is offered a field (title, given names, middle names, family name, the whole name, suffix, organisation, role, mobile, phone, e-mail address, street, postcode, town, region, country, the whole postal address, birthday, note, groups, web site) or <strong>Leave out</strong>, guessed from its heading in French or English and shown with its first values. Google's and Outlook's exports are recognised. The columns can be kept under a name, kept when you press <strong>Import</strong>, and come back by themselves for a file with the same headings.</li>
+<li><strong>Where they go</strong>: an address book that can be written, or a new one made in the same step, and groups added to every new contact (to those already here too, only when you tick it).</li>
+<li><strong>Those already here</strong> are found by their identifier, or by the same name with the same e-mail address or number, two different titles being two people ("M. Martin" and "Mme Martin"): never written twice. The same number or address under another name is another person (a household, a switchboard), imported as their own card and counted. A card whose identifier is here under a clearly different name is listed as "same identifier, another name", left alone, with its own box to complete it all the same. A contact already here is left exactly as it is: the count lists each one with what the file would add to it, and <strong>Complete them with what the file adds</strong>, off at first, adds it. Nothing it holds is ever replaced. Two cards with the same name alone are both kept, for <a href="#duplicates">Duplicates</a> to offer. The groups the file gives its new contacts are listed with how many; one of them that one of your lists reads is kept only when you tick "Also keep the groups that decide who may reach you"; the same box governs what "Complete them" gives a contact already here.</li>
+<li><strong>Count them</strong> says what will happen before anything is written: how many rows were read as contacts, the new ones, those already here, those found twice in the file, those imported apart, numbers rewritten, birthdays that read two ways (kept as written in the card's note), and the lines that do not read. <strong>Import</strong> runs it with its progress, undone as a whole with <strong>Undo</strong>.</li>
+</ul>
+<p>Numbers written without their country are written with it ("+33 6…"), by the country set in the Contacts settings, when you tick it (ticked at first for a CSV file); the count says how many. A title column goes to the title field; a title at the start of a name moves there too when you tick it, where it cannot be anything but a title. A spreadsheet's own <code>.xlsx</code> file is not read: save it as CSV first.</p>
+<h2 id="duplicates">Duplicates<a class="headerlink" href="#duplicates" title="Permanent link">&para;</a></h2>
+<p><strong>Duplicates</strong>, above the list, looks for two things, and changes nothing until you click:</p>
+<ul>
+<li><strong>A number or an e-mail address written twice on one card.</strong> "04 65 71 12 34" and "+33 4 65 71 12 34" are one number: spaces, dots and the country's prefix aside. Each card concerned is listed with what would go, ticked; <strong>Take the duplicates off</strong> keeps one of each, the one written with its country, with what the others said of it (mobile, work).</li>
+<li><strong>Two cards that may be one person</strong>: the same name (in any order, case and accents aside), the same number, or the same e-mail address. They come one pair at a time, side by side, with what they share. Choose the name kept, then <strong>Merge</strong>: one card keeps everything of both (numbers, e-mail and postal addresses, web sites, categories, notes, and the photo, organisation and birthday of the name kept when it has them), and the other is deleted, here and on the server. <strong>Not the same</strong> keeps them apart and never asks again, on this device and on your other devices once they share with it and all run a Sioul that knows it (a device still on 0.1.0 keeps its own); <strong>Later</strong> shows the next pair.</li>
+</ul>
+<p>When the card kept sits in a book whose groups decide who may reach you and the other in one whose groups do not (someone else can write it), the groups only the other carries are left out: the merge names them, with one box, unticked, to take them too, and says what taking them would change.</p>
+<p><strong>Done lately</strong> lists what was cleaned and merged, each with <strong>Undo</strong>, for thirty days: the cards come back as they were, here and on the server. Contacts kept on this device only are handled the same way.</p>
+<div class="admonition note">
+<p class="admonition-title">Numbers written without their country</p>
+<p>"04 65 71 12 34" has no country: Sioul reads it as a number of the country set in the Contacts settings, by default your system's (France for French). This only serves to compare numbers: your cards keep them as they are written.</p>
+</div>
+<h2 id="the-map">The map<a class="headerlink" href="#the-map" title="Permanent link">&para;</a></h2>
+<p><strong>Map</strong>, above the list, shows everyone with a postal address on one map, a pin each; a pin opens the card, and <strong>List</strong> brings the list back.</p>
+<p>To be placed, an address has to be turned into a point on the map. Sioul does not do it by itself: the first time, it asks.</p>
+<div class="admonition note">
+<p class="admonition-title">Placing your contacts</p>
+<p><strong>Place them</strong> sends your contacts' postal addresses to OpenStreetMap's geocoder (Nominatim), once each, one a second. An address it cannot read (a venue's name before its street) is asked once of the Base Adresse Nationale when your region is France, then of Photon, which tolerate words they don't know. Nothing else goes with them. The places found are kept on this device, and each address is asked only once.</p>
+</div>
+<p>The map images come from OpenStreetMap, fetched sparingly and kept. You can give another source in the settings.</p>
+<h2 id="on-a-phone">On Android<a class="headerlink" href="#on-a-phone" title="Permanent link">&para;</a></h2>
+<p>On Android, Sioul syncs your address books itself and keeps its own copy of them, apart from the device's own contacts. With your leave (Settings ▸ Devices, this phone's card, <strong>What Android must allow</strong> ▸ <strong>Contacts</strong>), it reads the device's own contacts, and only for three things: to name a caller your address books do not know, to recognise who wrote in another app's notification, and to see which of your Always through people are starred for Android's do-not-disturb. It never writes a contact, a name or a number: for someone who should be starred, it opens their contact in your Contacts app, or that app's own form, filled, for you to save. It sets a star itself, and nothing else, only once you turn on <strong>Starred contacts are Always through, both ways</strong>, under your Always through list (off until you do; Android then asks whether Sioul may modify your contacts): a contact you star on the phone joins the list on every device, and everyone on the list is starred where their contact is. A favourite on a server that keeps favourites (a Nextcloud) counts the same way (<a href="notifications.html#always-through">Always through</a>). When the phone screens your calls (<a href="calls.html">Calls</a>), a blocked person's calls are declined before the phone rings.</p>
+<h2 id="the-contacts-settings">The Contacts settings<a class="headerlink" href="#the-contacts-settings" title="Permanent link">&para;</a></h2>
+<p>The ⚙ above the list, after its buttons, has three parts, <strong>Address books</strong>, <strong>Changes to many contacts, the last thirty days</strong> and <strong>Map and numbers</strong>:</p>
+<ul>
+<li><strong>Address books</strong>: each with where it is kept (an icon too: a disk for one on this device only, a cloud for one on a server, as in every list of address books), how many contacts, whose it is and whether it can be written; made, renamed, merged, removed and shared there (<a href="#address-books">Address books</a>). Sioul never adds an address book by itself: only you do, here.</li>
+<li><strong>New contacts go into</strong>: the address book a new contact is put in; the contact's form can choose another. Unset, the book the list shows alone, else the last one used on this device, else the first.</li>
+<li><strong>Changes to many contacts</strong>: those of the last thirty days, the newest first, each with what it did and when, and <strong>Undo…</strong> or why it can no longer be undone (<a href="#many-at-once">Many contacts at once</a>).</li>
+<li><strong>Place contacts on the map</strong>: on or off.</li>
+<li><strong>The map's search service</strong>: where Sioul asks where an address is (the contacts' map, an event's map) and where an office is and its hours (<strong>Look them up…</strong>), only when you ask: by default OpenStreetMap's (Nominatim); another address (<code>https://…</code>), or <strong>None</strong>, which stops both. OpenStreetMap's rules ask that an application can be moved off its service, or stopped, without an update: Sioul is never switched from afar, by design, so this setting is that switch; it travels with your settings to your other devices. When the service asks Sioul to wait (it answers 403 or 429), Sioul says so once and asks it nothing more that day, for both uses.</li>
+<li><strong>Map tiles</strong>: where map images come from, as <code>https://…/{z}/{x}/{y}.png</code>. Empty: OpenStreetMap's.</li>
+<li><strong>Country for phone numbers written without one</strong>: the country "04 65 71 12 34" belongs to, to find the same number written "+33 4 65 71 12 34". By default, your system's, when it is one of the 34 countries and territories whose numbering Sioul knows; else such numbers are compared as they are written, until you choose a country.</li>
+</ul>
+<h2 id="where-contacts-live">Where contacts live<a class="headerlink" href="#where-contacts-live" title="Permanent link">&para;</a></h2>
+<p>On your contacts server, as standard cards: your phone and other programs see them. Editing in Sioul changes only what you changed: a photo or another program's fields stay as they were. When a card was changed both here and on the server between two syncs, the server's version is kept, and yours is set aside among the earlier versions (<strong>Settings ▸ Sharing ▸ Show earlier versions</strong>, under <strong>Your calendars and contacts</strong>), on Android too, to put back if you prefer it; the status line says so.</p>
+<p>Google contacts work the same way, with less kept: Sioul writes them as Google reads them, and says what would be lost before moving a contact there.</p>
+<h2 id="not-there-yet">Not there yet<a class="headerlink" href="#not-there-yet" title="Permanent link">&para;</a></h2>
+<p>Changing a contact's photo in Sioul is planned. Sioul makes no calendar of your contacts' birthdays, and keeps no bin for deleted contacts beyond <strong>Undo</strong>: ten seconds in the status line, thirty days for a change to many at once (Contacts ⚙ ▸ Changes to many contacts).</p>
+<h2 id="going-further">Going further<a class="headerlink" href="#going-further" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>When two cards are taken for one person</strong>: a number, an e-mail address or a name that more than four cards share (a switchboard, an office, a common name) says nothing of one person, so it makes no pair. The pairs that share most come first. Cards you can only read are never cleaned nor merged.</li>
+<li><strong>What a merge keeps</strong>: the card of the name kept stays as it is, and takes from the other what it lacks: numbers, e-mail and postal addresses, web sites, chat addresses, categories, nicknames, public keys; the notes of both, joined; the other's photo, organisation and birthday only when the kept card has none; and the other program's fields it holds, unless the kept card has the same.</li>
+<li><strong>Undo after a sync</strong>: when a card changed after its cleaning or merge (a sync, an edit), its new version is set aside in a file before the older one is written back, so nothing is lost either way.</li>
+<li><strong>Who decides a person's list</strong>, the most precise first: their own address or number on a list; their card; their categories; a domain or the start of a number (<code>*@example.org</code>, a switchboard's first digits); then Your contacts, when they are in an address book or you let them in. At the same level, blocked comes before restricted, your contacts and safe.</li>
+<li><strong>A card's photo</strong> is read from the card itself. A card whose photo is a web address (<code>https</code> only) never has it fetched by itself: the card offers <strong>Load the photo</strong>, naming the server. Pressed, Sioul asks that server once (twenty seconds and one megabyte at most, a picture only) and keeps the copy here, which the card shows from then on.</li>
+</ul>
+<h2 id="why-it-works-this-way">Why it works this way<a class="headerlink" href="#why-it-works-this-way" title="Permanent link">&para;</a></h2>
+<p><strong>Books for keeping and sharing, groups for deciding.</strong> An address book says where a card is kept and with whom it is shared; a group says what the person is to you (a client, a supplier, family). Only groups, with your own choices, decide who reaches you, never a book (one exception, about trust: the groups of a book someone else can write count only once you say so for that book, since they could otherwise add a card in a group that a list lets through): sorting contacts between books whose groups count never changes who can reach you, and a card moved to another book keeps its identifier, its groups and its list. A move, a merge, a group given or an import that crosses into or out of a book whose groups are held back says, with counts, what it changes before it runs. Groups travel inside each card to every app, and to Google, which keeps a single address book; so the same rule holds wherever your contacts are.</p>
+<p>A person is not a card. A card is for reaching someone, and every app of your phone reads it, as does the server that keeps it; a baby has no card, and one person may have two. So a person is Sioul's own record, kept on your devices, linked to the cards that are them.</p>
+<p>Nothing is written into your cards. vCard has a line for relations (RFC 6350), but no address book keeps it as a link that every app follows: Google keeps a name and a type, Apple a labelled name, Nextcloud a typed text, and Google's contacts server has no place for it at all. Written into a card, "Léa: child" would be read by every app that reads your contacts, and the people closest to us are the ones who can misuse such details: abusive partners turn ordinary family features into watching (Freed et al. 2018; Levy &amp; Schneier 2020).</p>
+<p>Each person is closed to AI agents until you open them. Keeping your family's papers on your own devices is a household matter, which data protection law leaves to you (GDPR art. 2(2)(c)); what an agent reads goes to the company that runs its model, outside your household, and children's data deserve particular protection (GDPR recital 38). So an agent sees a person's papers only once you open that person, and nobody's health papers but yours.</p>
+<p>Sioul watches nobody: no location, no "last seen", no reading of anyone's messages, no tally of what was done for whom. Children rated parental monitoring apps one star in three reviews out of four, and more control went with more risk, not less (Ghosh et al. 2018); adult children wanted sensors and tracking more than their mothers did (Berridge &amp; Wetle 2020). Care ends in the answer of the one cared for (Tronto 1993): Sioul keeps nothing about someone that you could not show them.</p>
+<p>More in <a href="../dev/research.html">what the research says</a>, findings 55 to 60.</p>
+<h2 id="compared-with-other-apps">Compared with other apps<a class="headerlink" href="#compared-with-other-apps" title="Permanent link">&para;</a></h2>
+<p><strong>Finding duplicates is not Sioul's alone.</strong> Google Contacts suggests merges under "Merge &amp; fix". Apple Contacts looks for duplicates on the Mac, and on iPhone and iPad finds cards with the same first and last name. KAddressBook finds cards with the same name or nickname, or a shared e-mail address, and Proton Contacts offers to merge cards with the same name. What Sioul does its own way:</p>
+<ul>
+<li><strong>It merges the cards themselves, on the server that keeps them</strong>, your own or Google's, so that your phone and every other app then see one card. KAddressBook does too; GNOME Contacts and Fossify only show two cards as one, in their own window.</li>
+<li><strong>It compares numbers by each country's numbering plan</strong>, so that "04 65 71 12 34" and "+33 4 65 71 12 34" are one number, where GNOME Contacts compares their last seven digits.</li>
+<li><strong>It leaves out what many cards share</strong>: a number, an e-mail address or a name on more than four cards makes no pair.</li>
+<li><strong>It undoes each merge on its own, for thirty days</strong>, here and on the server, where Google, and Apple on iCloud.com, can only put the whole address book back to an earlier moment, and KAddressBook, Proton and Nextcloud describe no undo.</li>
+</ul>
+<p>As of October 2026, from each app's own documentation.</p>
+<p>✓ documented; <strong>partly</strong>, with a note; ✗ not found in the app's own documentation (for Sioul: not built); ? not confirmed; — not applicable. Sioul's column was checked against its code.</p>
+<div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">Everyday</label><label for="__tabbed_1_2">Technical</label></div>
+<div class="tabbed-content">
+<div class="tabbed-block">
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Sioul</th>
+<th>Google</th>
+<th>Apple</th>
+<th>Outlook</th>
+<th>Thunderbird</th>
+<th>DAVx⁵ + Fossify</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Finds duplicates and merges them when you say so</td>
+<td>✓</td>
+<td>✓</td>
+<td>✓</td>
+<td>partly¹</td>
+<td>partly²</td>
+<td>partly³</td>
+</tr>
+<tr>
+<td>Takes "04 65 71 12 34" and "+33 4 65 71 12 34" as one number</td>
+<td>✓</td>
+<td>?⁴</td>
+<td>?</td>
+<td>?</td>
+<td>partly⁵</td>
+<td>partly⁶</td>
+</tr>
+<tr>
+<td>Undoes a merge later</td>
+<td>✓⁷</td>
+<td>partly⁸</td>
+<td>partly⁹</td>
+<td>?¹⁰</td>
+<td>✗</td>
+<td>—¹¹</td>
+</tr>
+<tr>
+<td>Shows your contacts on a map</td>
+<td>✓</td>
+<td>partly¹²</td>
+<td>partly¹²</td>
+<td>?</td>
+<td>✗¹³</td>
+<td>partly¹⁴</td>
+</tr>
+<tr>
+<td>Groups that follow you to your other devices</td>
+<td>✓</td>
+<td>partly¹⁵</td>
+<td>✓</td>
+<td>✓¹⁶</td>
+<td>partly¹⁷</td>
+<td>✓</td>
+</tr>
+<tr>
+<td>Blocks someone on every channel at once</td>
+<td>✓¹⁸</td>
+<td>partly¹⁹</td>
+<td>✓²⁰</td>
+<td>partly²¹</td>
+<td>partly²¹</td>
+<td>partly²²</td>
+</tr>
+<tr>
+<td>Lets chosen people through at chosen times</td>
+<td>✓²³</td>
+<td>partly²⁴</td>
+<td>✓</td>
+<td>partly²⁵</td>
+<td>✗</td>
+<td>partly²⁶</td>
+</tr>
+<tr>
+<td>Lists the tasks, events and notes tied to the person</td>
+<td>✓</td>
+<td>partly²⁷</td>
+<td>?</td>
+<td>partly²⁸</td>
+<td>✗²⁹</td>
+<td>✗</td>
+</tr>
+<tr>
+<td>Lists the mail you exchanged with them</td>
+<td>partly³⁰</td>
+<td>partly²⁷</td>
+<td>?</td>
+<td>✓</td>
+<td>partly²⁹</td>
+<td>✗</td>
+</tr>
+<tr>
+<td>Gets a deleted contact back</td>
+<td>partly³¹</td>
+<td>✓</td>
+<td>partly⁹</td>
+<td>✓</td>
+<td>✗</td>
+<td>✗</td>
+</tr>
+<tr>
+<td>Imports and exports vCard files</td>
+<td>✓³²</td>
+<td>✓</td>
+<td>✓</td>
+<td>partly³³</td>
+<td>✓</td>
+<td>✓</td>
+</tr>
+<tr>
+<td>Puts your contacts' birthdays in your calendar</td>
+<td>✗³⁴</td>
+<td>✓</td>
+<td>✓</td>
+<td>✓</td>
+<td>✗</td>
+<td>✓³⁵</td>
+</tr>
+<tr>
+<td>For other people: the people your admin is done for</td>
+<td>✓³⁶</td>
+<td>partly³⁷</td>
+<td>partly³⁸</td>
+<td>?</td>
+<td>?</td>
+<td>?</td>
+</tr>
+</tbody>
+</table>
+<ol>
+<li>New Outlook and Outlook on the web hide a card that is an exact copy or a subset of another, without asking and without merging; classic Outlook asks only when you save or import a duplicate.</li>
+<li>Only with the Duplicate Contacts Manager add-on, made by someone else: you edit or delete one card of each pair.</li>
+<li>Fossify shows cards with the same name as one entry, without asking; the stored cards are not merged.</li>
+<li>Google keeps each number's international form, but does not say whether it finds duplicates by it.</li>
+<li>With the add-on of note 2, once given a country code; numbers are compared, never rewritten.</li>
+<li>On a contact's screen, numbers that end with the same nine digits are shown once.</li>
+<li>Each cleaning and each merge on its own, for thirty days.</li>
+<li>"Undo changes" puts the whole address book back to a moment of the last 30 days, undoing every later change.</li>
+<li>No undo of a merge and no bin are described; iCloud.com can put back a whole earlier copy of your contacts.</li>
+<li>New Outlook merges nothing; classic Outlook describes no undo of its "Update information of selected contact".</li>
+<li>Nothing is merged in storage: turning the setting off shows the cards apart again.</li>
+<li>One contact's address opens in Google Maps, or in Apple's Maps; a map of all your contacts is not described.</li>
+<li>"Get Map" went away with the new address book of Thunderbird 102; the request to bring it back is open.</li>
+<li>A postal address opens in the map app you installed.</li>
+<li>Labels show in Gmail and in Google's Android app; Google's CardDAV does not carry them to other apps.</li>
+<li>Within Outlook's apps on the same Microsoft account.</li>
+<li>Mailing lists, in address books kept on the computer only; a server's groups are not shown yet.</li>
+<li>Their mail is set aside, their messages in other apps never come, and their calls are declined on an Android phone that screens calls.</li>
+<li>Android's Contacts app blocks a contact's calls and texts; Gmail blocks mail apart, and neither applies to the other.</li>
+<li>One block covers Phone, FaceTime, Messages and Mail, on every device of the same Apple Account.</li>
+<li>Mail only, through a block list or a filter; it handles no calls.</li>
+<li>Calls and texts, through Android's blocked numbers; no mail.</li>
+<li>Mail on every device; calls and other apps' messages on an Android phone that runs Sioul.</li>
+<li>Android's modes let chosen people's calls and messages through; mail is apart.</li>
+<li>Its phone app mutes its notifications on a schedule; letting chosen people through is not described.</li>
+<li>Android's do-not-disturb can let starred contacts through.</li>
+<li>For work and school accounts only: mail conversations and meetings with people of your organisation.</li>
+<li>The profile card in Outlook's phone app shows the events you share.</li>
+<li>A button searches the contact's mail, another makes an event with them; the card lists nothing.</li>
+<li>The messages they sent you that Sioul proved are theirs, and those you tied to them; what you sent them, through the mail search.</li>
+<li><strong>Undo</strong> for ten seconds after <strong>Delete</strong>; contacts deleted through a selection come back for thirty days (Contacts ⚙ ▸ Changes to many contacts); no bin.</li>
+<li>vCard and CSV files are imported, those already here found by their identifier or their name and left as they are unless you ask to complete them; a book or a selection is exported as one vCard file, on a computer.</li>
+<li>Classic Outlook opens and saves single vCards; new Outlook and the web import and export CSV only.</li>
+<li>Sioul makes no birthday calendar; one your server keeps (Nextcloud keeps one) shows as any other calendar you can only read.</li>
+<li>In Fossify Calendar; Etar has none.</li>
+<li>Persons kept by you, on your devices, linked to their papers and their cards, each closed to AI agents until opened (<a href="#household">Your people</a>).</li>
+<li>A contact's "Relation" keeps another person's name and a type, as text; Family Link makes a child's account part of a family group, whose parent sees its location.</li>
+<li>"Related names" are labelled names that link to no card; Family Sharing's organizer sees members' Screen Time, and members share their location unless they turn it off.</li>
+</ol>
+</div>
+<div class="tabbed-block">
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Sioul</th>
+<th>Google</th>
+<th>Apple</th>
+<th>Outlook</th>
+<th>Thunderbird</th>
+<th>DAVx⁵ + Fossify</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Any CardDAV server, read and write</td>
+<td>✓</td>
+<td>partly¹</td>
+<td>✓</td>
+<td>✗²</td>
+<td>✓</td>
+<td>✓</td>
+</tr>
+<tr>
+<td>Google contacts, read and write</td>
+<td>✓</td>
+<td>—</td>
+<td>partly³</td>
+<td>partly⁴</td>
+<td>✓⁵</td>
+<td>✓⁶</td>
+</tr>
+<tr>
+<td>Keeps groups inside each card, where other apps find them</td>
+<td>✓</td>
+<td>✗⁷</td>
+<td>✗⁷</td>
+<td>partly⁸</td>
+<td>✗⁹</td>
+<td>✓¹⁰</td>
+</tr>
+<tr>
+<td>Contacts encrypted end to end</td>
+<td>✗¹¹</td>
+<td>✗</td>
+<td>✗¹²</td>
+<td>✗¹³</td>
+<td>✗</td>
+<td>✗</td>
+</tr>
+<tr>
+<td>Free software</td>
+<td>✓ GPL-3.0+</td>
+<td>✗</td>
+<td>✗</td>
+<td>✗</td>
+<td>✓ MPL-2.0</td>
+<td>✓ GPL-3.0</td>
+</tr>
+</tbody>
+</table>
+<ol>
+<li>Other apps reach Google's contacts by CardDAV; Google Contacts cannot add another server's address book.</li>
+<li>Microsoft lists no CardDAV among the accounts Outlook adds, and says Outlook for Mac does not support it.</li>
+<li>Read and write on iPhone and iPad; read only on the Mac.</li>
+<li>New Outlook and Outlook's phone app copy a Gmail account's contacts into Microsoft's cloud; classic Outlook imports a CSV export.</li>
+<li>Through Google's CardDAV and Google's sign-in; labels do not come through.</li>
+<li>Through Android's own Google account, or through DAVx⁵, which calls it "not officially supported"; labels do not come through.</li>
+<li>Groups are objects of their own (Google's labels, Apple's groups), not words in each card.</li>
+<li>Categories are kept on each contact, in Microsoft's own format.</li>
+<li>A server's groups and categories are not shown yet.</li>
+<li>DAVx⁵ keeps groups as categories in each card, or as cards of their own, as you choose for each account.</li>
+<li>Contacts on a server can be read by that server, as with every CardDAV app. What Sioul shares between your devices (who is on which list, the calls screened, the address books kept on a device) is sealed.</li>
+<li>Not with Advanced Data Protection either: Apple says CardDAV has no end-to-end encryption built in.</li>
+<li>Encrypted on the way and on Microsoft's disks, with keys Microsoft holds.</li>
+</ol>
+</div>
+</div>
+</div>
+<p><strong>Other address books.</strong> GNOME Contacts suggests linking two cards that share a number, an e-mail address or a similar name, remembers a "no", and lets you unlink them at any time; it leaves both cards as they are in their address books. Nextcloud Contacts merges two cards you pick, side by side, field by field, and keeps groups in each card as Sioul reads them; it does not look for duplicates by itself. Proton Contacts encrypts every field of a card end to end, except the name and the e-mail addresses, and has no CardDAV.</p>
+<details class="info">
+<summary>Sources</summary>
+<ul>
+<li>Google Contacts: merging duplicates ("Merge &amp; fix"), <a href="https://support.google.com/contacts/answer/7078226">https://support.google.com/contacts/answer/7078226</a>, read 8 October 2026.</li>
+<li>Google Contacts: deleting, restoring and blocking contacts, and undoing changes, <a href="https://support.google.com/contacts/answer/7280886">https://support.google.com/contacts/answer/7280886</a>, read 8 October 2026.</li>
+<li>Google Contacts: contacts on Android, grouped and labelled, <a href="https://support.google.com/contacts/answer/30970">https://support.google.com/contacts/answer/30970</a>, read 8 October 2026.</li>
+<li>Google Maps: a contact's address on the map, <a href="https://support.google.com/maps/answer/3131570">https://support.google.com/maps/answer/3131570</a>, read 8 October 2026.</li>
+<li>Google Account: blocked users, and what a block covers, <a href="https://support.google.com/accounts/answer/6388749">https://support.google.com/accounts/answer/6388749</a>, read 8 October 2026.</li>
+<li>Gmail: blocking a sender, <a href="https://support.google.com/mail/answer/8151">https://support.google.com/mail/answer/8151</a>, read 8 October 2026.</li>
+<li>Android: modes and do-not-disturb, <a href="https://support.google.com/android/answer/9069335">https://support.google.com/android/answer/9069335</a>, read 8 October 2026.</li>
+<li>Phone by Google: Call Screen, <a href="https://support.google.com/phoneapp/answer/9118387">https://support.google.com/phoneapp/answer/9118387</a>, read 8 October 2026.</li>
+<li>Google Workspace Updates: the contact page for work accounts (June 2021), <a href="https://workspaceupdates.googleblog.com/2021/06/update-google-contacts-experience.html">https://workspaceupdates.googleblog.com/2021/06/update-google-contacts-experience.html</a>, read 8 October 2026.</li>
+<li>Google Calendar: birthdays, <a href="https://support.google.com/calendar/answer/6084659">https://support.google.com/calendar/answer/6084659</a>, read 8 October 2026.</li>
+<li>Google People API: CardDAV, <a href="https://developers.google.com/people/carddav">https://developers.google.com/people/carddav</a>, read 8 October 2026.</li>
+<li>Google People API: the person resource (numbers' international form), <a href="https://developers.google.com/people/api/rest/v1/people">https://developers.google.com/people/api/rest/v1/people</a>, read 8 October 2026.</li>
+<li>Google People API: contact groups, <a href="https://developers.google.com/people/api/rest/v1/contactGroups">https://developers.google.com/people/api/rest/v1/contactGroups</a>, read 8 October 2026.</li>
+<li>Apple Contacts for Mac: merging contact cards, <a href="https://support.apple.com/guide/contacts/merge-contact-cards-adrbk1456/mac">https://support.apple.com/guide/contacts/merge-contact-cards-adrbk1456/mac</a>, read 8 October 2026.</li>
+<li>iPhone User Guide: merging or hiding duplicate contacts, <a href="https://support.apple.com/guide/iphone/merge-or-hide-duplicate-contacts-iph2ab28320d/ios">https://support.apple.com/guide/iphone/merge-or-hide-duplicate-contacts-iph2ab28320d/ios</a>, read 8 October 2026.</li>
+<li>iCloud User Guide: restoring contacts, <a href="https://support.apple.com/guide/icloud/restore-contacts-mm1d9cfdb498/icloud">https://support.apple.com/guide/icloud/restore-contacts-mm1d9cfdb498/icloud</a>, read 8 October 2026.</li>
+<li>Apple Contacts for Mac: a contact's address on a map, <a href="https://support.apple.com/guide/contacts/show-a-contacts-address-on-a-map-adrb183385bb/mac">https://support.apple.com/guide/contacts/show-a-contacts-address-on-a-map-adrb183385bb/mac</a>, read 8 October 2026.</li>
+<li>Apple Personal Safety User Guide: blocking calls and messages, <a href="https://support.apple.com/guide/personal-safety/block-calls-and-messages-ipsac1e87c54/web">https://support.apple.com/guide/personal-safety/block-calls-and-messages-ipsac1e87c54/web</a>, read 8 October 2026.</li>
+<li>iPhone User Guide: Focus, allowing people, <a href="https://support.apple.com/guide/iphone/allow-or-silence-notifications-for-a-focus-iph21d43af5b/ios">https://support.apple.com/guide/iphone/allow-or-silence-notifications-for-a-focus-iph21d43af5b/ios</a>, read 8 October 2026.</li>
+<li>iPhone User Guide: screening and blocking calls, <a href="https://support.apple.com/guide/iphone/screen-and-block-calls-iphe4b3f7823/ios">https://support.apple.com/guide/iphone/screen-and-block-calls-iphe4b3f7823/ios</a>, read 8 October 2026.</li>
+<li>Apple Calendar for Mac: holidays and birthdays, <a href="https://support.apple.com/guide/calendar/show-holidays-and-birthdays-iclead4e0ec3/mac">https://support.apple.com/guide/calendar/show-holidays-and-birthdays-iclead4e0ec3/mac</a>, read 8 October 2026.</li>
+<li>Apple Contacts for Mac: accounts and what they let you change, <a href="https://support.apple.com/guide/contacts/update-contact-information-adrbk1515/mac">https://support.apple.com/guide/contacts/update-contact-information-adrbk1515/mac</a>, read 8 October 2026.</li>
+<li>Apple Developer: CNGroup, <a href="https://developer.apple.com/documentation/contacts/cngroup">https://developer.apple.com/documentation/contacts/cngroup</a>, read 8 October 2026.</li>
+<li>Apple: iCloud data security overview, <a href="https://support.apple.com/en-us/102651">https://support.apple.com/en-us/102651</a>, read 8 October 2026.</li>
+<li>Outlook: managing duplicate contacts, <a href="https://support.microsoft.com/en-us/Outlook/people/manage-duplicate-contacts-in-outlook">https://support.microsoft.com/en-us/Outlook/people/manage-duplicate-contacts-in-outlook</a>, read 8 October 2026.</li>
+<li>Outlook on the web: contacts and lists, <a href="https://support.microsoft.com/en-us/outlook/using-contacts-people-in-outlook-on-the-web">https://support.microsoft.com/en-us/outlook/using-contacts-people-in-outlook-on-the-web</a>, read 8 October 2026.</li>
+<li>Outlook: blocking senders, <a href="https://support.microsoft.com/en-us/Outlook/mail/block-or-unblock-senders-in-outlook">https://support.microsoft.com/en-us/Outlook/mail/block-or-unblock-senders-in-outlook</a>, read 8 October 2026.</li>
+<li>Outlook: notifications on a phone, <a href="https://support.microsoft.com/en-us/outlook/how-can-i-turn-push-notifications-and-sounds-on-or-off">https://support.microsoft.com/en-us/outlook/how-can-i-turn-push-notifications-and-sounds-on-or-off</a>, read 8 October 2026.</li>
+<li>Microsoft 365: profile cards, <a href="https://support.microsoft.com/en-us/Outlook/profile-cards-in-microsoft-365">https://support.microsoft.com/en-us/Outlook/profile-cards-in-microsoft-365</a>, read 8 October 2026.</li>
+<li>Outlook.com: contacts and contact lists, <a href="https://support.microsoft.com/en-us/outlook/create-view-and-edit-contacts-and-contact-lists-in-outlook-com">https://support.microsoft.com/en-us/outlook/create-view-and-edit-contacts-and-contact-lists-in-outlook-com</a>, read 8 October 2026.</li>
+<li>Outlook: restoring a deleted contact, <a href="https://support.microsoft.com/en-us/Outlook/people/restore-or-recover-a-deleted-contact-in-outlook">https://support.microsoft.com/en-us/Outlook/people/restore-or-recover-a-deleted-contact-in-outlook</a>, read 8 October 2026.</li>
+<li>Outlook: importing vCards, <a href="https://support.microsoft.com/en-us/outlook/import-vcards-to-outlook-contacts">https://support.microsoft.com/en-us/outlook/import-vcards-to-outlook-contacts</a>, read 8 October 2026.</li>
+<li>Outlook for Mac: iCloud calendars, and no CalDAV or CardDAV, <a href="https://support.microsoft.com/en-us/outlook/sync-your-icloud-calendar-with-outlook-for-mac">https://support.microsoft.com/en-us/outlook/sync-your-icloud-calendar-with-outlook-for-mac</a>, read 8 October 2026.</li>
+<li>Outlook: accounts synced through the Microsoft cloud, <a href="https://support.microsoft.com/en-us/Outlook/getstarted/sync-your-account-in-outlook-to-the-microsoft-cloud">https://support.microsoft.com/en-us/Outlook/getstarted/sync-your-account-in-outlook-to-the-microsoft-cloud</a>, read 8 October 2026.</li>
+<li>Microsoft Purview: encryption in Microsoft 365, <a href="https://learn.microsoft.com/en-us/purview/encryption">https://learn.microsoft.com/en-us/purview/encryption</a>, read 8 October 2026.</li>
+<li>Outlook: a birthday calendar, <a href="https://support.microsoft.com/en-us/outlook/calendar/add-a-birthday-calendar-and-reminder-in-outlook">https://support.microsoft.com/en-us/outlook/calendar/add-a-birthday-calendar-and-reminder-in-outlook</a>, read 8 October 2026.</li>
+<li>Thunderbird: bug 259531, merging duplicate contacts (open since 2004), <a href="https://bugzilla.mozilla.org/show_bug.cgi?id=259531">https://bugzilla.mozilla.org/show_bug.cgi?id=259531</a>, read 8 October 2026.</li>
+<li>Thunderbird add-ons: Duplicate Contacts Manager, <a href="https://addons.thunderbird.net/en-US/thunderbird/addon/duplicate-contacts-manager/">https://addons.thunderbird.net/en-US/thunderbird/addon/duplicate-contacts-manager/</a>, read 8 October 2026.</li>
+<li>Thunderbird: bug 94407, undo for a deleted card, <a href="https://bugzilla.mozilla.org/show_bug.cgi?id=94407">https://bugzilla.mozilla.org/show_bug.cgi?id=94407</a>, read 8 October 2026.</li>
+<li>Thunderbird: bug 1781076, "Get Map" in the new address book, <a href="https://bugzilla.mozilla.org/show_bug.cgi?id=1781076">https://bugzilla.mozilla.org/show_bug.cgi?id=1781076</a>, read 8 October 2026.</li>
+<li>Thunderbird: bug 1764184, a CardDAV server's groups, <a href="https://bugzilla.mozilla.org/show_bug.cgi?id=1764184">https://bugzilla.mozilla.org/show_bug.cgi?id=1764184</a>, read 8 October 2026.</li>
+<li>Thunderbird Support: blocking a sender, <a href="https://support.mozilla.org/en-US/kb/blocking-sender">https://support.mozilla.org/en-US/kb/blocking-sender</a>, read 8 October 2026.</li>
+<li>Thunderbird Support: junk mail and your address books, <a href="https://support.mozilla.org/en-US/kb/thunderbird-and-junk-spam-messages">https://support.mozilla.org/en-US/kb/thunderbird-and-junk-spam-messages</a>, read 8 October 2026.</li>
+<li>Thunderbird blog: the address book of Thunderbird 102, <a href="https://blog.thunderbird.net/2022/05/7-great-new-features-coming-to-thunderbird-102/">https://blog.thunderbird.net/2022/05/7-great-new-features-coming-to-thunderbird-102/</a>, read 8 October 2026.</li>
+<li>Thunderbird: bug 151994, a birthday calendar from the address book, <a href="https://bugzilla.mozilla.org/show_bug.cgi?id=151994">https://bugzilla.mozilla.org/show_bug.cgi?id=151994</a>, read 8 October 2026.</li>
+<li>Fossify Commons: ContactsHelper.kt, same-name cards shown as one, <a href="https://github.com/FossifyOrg/Commons/blob/main/commons/src/main/kotlin/org/fossify/commons/helpers/ContactsHelper.kt">https://github.com/FossifyOrg/Commons/blob/main/commons/src/main/kotlin/org/fossify/commons/helpers/ContactsHelper.kt</a>, read 8 October 2026.</li>
+<li>Fossify Contacts: issue 607, merging by name only, <a href="https://github.com/FossifyOrg/Contacts/issues/607">https://github.com/FossifyOrg/Contacts/issues/607</a>, read 8 October 2026.</li>
+<li>Fossify Contacts: ViewContactActivity.kt, numbers compared on nine digits, <a href="https://github.com/FossifyOrg/Contacts/blob/main/app/src/main/kotlin/org/fossify/contacts/activities/ViewContactActivity.kt">https://github.com/FossifyOrg/Contacts/blob/main/app/src/main/kotlin/org/fossify/contacts/activities/ViewContactActivity.kt</a>, read 8 October 2026.</li>
+<li>Android Developers: BlockedNumberContract, <a href="https://developer.android.com/reference/android/provider/BlockedNumberContract">https://developer.android.com/reference/android/provider/BlockedNumberContract</a>, read 8 October 2026.</li>
+<li>Android Developers: NotificationManager.Policy, <a href="https://developer.android.com/reference/android/app/NotificationManager.Policy">https://developer.android.com/reference/android/app/NotificationManager.Policy</a>, read 8 October 2026.</li>
+<li>Fossify Calendar: its strings ("Add contact birthdays"), <a href="https://github.com/FossifyOrg/Calendar/blob/main/app/src/main/res/values/strings.xml">https://github.com/FossifyOrg/Calendar/blob/main/app/src/main/res/values/strings.xml</a>, read 8 October 2026.</li>
+<li>Etar: issue 234, birthdays, <a href="https://github.com/Etar-Group/Etar-Calendar/issues/234">https://github.com/Etar-Group/Etar-Calendar/issues/234</a>, read 8 October 2026.</li>
+<li>DAVx⁵: tested with Google, <a href="https://www.davx5.com/tested-with/google">https://www.davx5.com/tested-with/google</a>, read 8 October 2026.</li>
+<li>DAVx⁵ manual: technical information (groups), <a href="https://manual.davx5.com/technical_information.html">https://manual.davx5.com/technical_information.html</a>, read 8 October 2026.</li>
+<li>KAddressBook: its page, <a href="https://apps.kde.org/kaddressbook/">https://apps.kde.org/kaddressbook/</a>, read 8 October 2026.</li>
+<li>KAddressBook: the duplicate search's code, <a href="https://invent.kde.org/pim/kdepim-addons/-/blob/master/kaddressbook/plugins/mergelib/job/searchpotentialduplicatecontactjob.cpp">https://invent.kde.org/pim/kdepim-addons/-/blob/master/kaddressbook/plugins/mergelib/job/searchpotentialduplicatecontactjob.cpp</a>, read 8 October 2026.</li>
+<li>KAddressBook Handbook: the command reference, <a href="https://docs.kde.org/stable_kf6/en/kaddressbook/kaddressbook/commands.html">https://docs.kde.org/stable_kf6/en/kaddressbook/kaddressbook/commands.html</a>, read 8 October 2026.</li>
+<li>Proton: merging contacts, <a href="https://proton.me/support/merge-contacts">https://proton.me/support/merge-contacts</a>, read 8 October 2026.</li>
+<li>Proton: Proton Contacts and its encryption, <a href="https://proton.me/support/proton-contacts">https://proton.me/support/proton-contacts</a>, read 8 October 2026.</li>
+<li>Proton: adding and importing contacts, <a href="https://proton.me/support/adding-contacts">https://proton.me/support/adding-contacts</a>, read 8 October 2026.</li>
+<li>GNOME Help: linking and unlinking contacts, <a href="https://help.gnome.org/gnome-help/contacts-link-unlink.html">https://help.gnome.org/gnome-help/contacts-link-unlink.html</a>, read 8 October 2026.</li>
+<li>GNOME Contacts: contacts-store.vala, <a href="https://gitlab.gnome.org/GNOME/gnome-contacts/-/blob/main/src/contacts-store.vala">https://gitlab.gnome.org/GNOME/gnome-contacts/-/blob/main/src/contacts-store.vala</a>, read 8 October 2026.</li>
+<li>GNOME folks: phone-details.vala, numbers compared on seven digits, <a href="https://gitlab.gnome.org/GNOME/folks/-/blob/main/folks/phone-details.vala">https://gitlab.gnome.org/GNOME/folks/-/blob/main/folks/phone-details.vala</a>, read 8 October 2026.</li>
+<li>GNOME Contacts: issue 145, linking two cards of one Nextcloud address book, <a href="https://gitlab.gnome.org/GNOME/gnome-contacts/-/issues/145">https://gitlab.gnome.org/GNOME/gnome-contacts/-/issues/145</a>, read 8 October 2026.</li>
+<li>Nextcloud user manual: Contacts, <a href="https://docs.nextcloud.com/server/latest/user_manual/en/groupware/contacts.html">https://docs.nextcloud.com/server/latest/user_manual/en/groupware/contacts.html</a>, read 8 October 2026.</li>
+<li>Nextcloud Contacts: issue 5619, finding duplicates, <a href="https://github.com/nextcloud/contacts/issues/5619">https://github.com/nextcloud/contacts/issues/5619</a>, read 8 October 2026.</li>
+</ul>
+</details>
+<h2 id="for-technical-readers">For technical readers<a class="headerlink" href="#for-technical-readers" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>vCard</strong>: Sioul reads vCard 4.0 (RFC 6350) and 3.0 (RFC 2426), through calcard, and writes new cards in 3.0. An edit rewrites only the lines that changed: an unchanged card comes back byte for byte, and Apple's grouped labels (<code>item1.X-ABLabel</code>), photos and other programs' fields are kept. Categories are the card's <code>CATEGORIES</code> lines, as Nextcloud Contacts writes its groups. Groups kept as cards of their own (vCard 4's <code>KIND:group</code>, Apple's <code>X-ADDRESSBOOKSERVER-KIND</code>) show as cards, not as categories (<a href="compatibility.html#calendars-tasks-and-contacts">Works with</a>).</li>
+<li><strong>CardDAV</strong> (RFC 6352, over WebDAV, RFC 4918): discovery by <code>/.well-known/carddav</code> (RFC 6764) and the current user's principal (RFC 5397); changes fetched with the sync token (RFC 6578), else by ETags, in <code>addressbook-multiget</code> batches of 50; writes with <code>If-Match</code>, so nothing is overwritten silently, and <code>If-None-Match: *</code> for a new card. When both sides changed a card, the server's version wins and yours is kept among this device's earlier versions, to put back from the window. An interrupted sync resumes.</li>
+<li><strong>Transport</strong>: HTTPS only (an <code>http://</code> address is refused), TLS by rustls with the system's root certificates. During discovery, a redirect to another domain is not followed, so your password never goes to a host your domain merely points at. Basic authentication, over TLS only.</li>
+<li><strong>Google contacts</strong> go through Google's own CardDAV, signed in with OAuth 2.0 for native apps (RFC 8252, a loopback redirect) and PKCE (RFC 7636): the refresh token in the keyring, the access token in memory only. Cards are written as vCard 3.0 for Google: labels, birthdays without a year and newer fields are lost there, which Sioul says before a move.</li>
+<li><strong>Secrets</strong>: passwords in the Secret Service (KWallet, GNOME Keyring), the macOS Keychain, the Windows Credential Manager, or Android's KeyStore. Passwords never travel between your devices: an account shared from another device asks for its password, which the server checks before this device's keyring keeps it.</li>
+<li><strong>Phone numbers</strong> are compared by an E.164 key, built from a table of the numbering plans of 34 countries and territories (the trunk prefix, the international prefix, the numbers' lengths, the French overseas departments), not by libphonenumber. Short codes ("112", "3631") and numbers with letters are compared as written. Values are never rewritten.</li>
+<li><strong>Duplicates</strong>: names are compared with case, accents, ligatures (ß, æ, œ) and punctuation folded and their words sorted; a name, number or e-mail address shared by two to four cards makes pairs, ranked by how many kinds of evidence they share. "Not the same" is kept by UID in <code>$XDG_STATE_HOME/sioul/contacts-not-the-same.toml</code>. A merge keeps the kept card's single-valued properties (<code>ORG</code>, <code>TITLE</code>, <code>BDAY</code>, <code>PHOTO</code>, <code>TZ</code>, <code>GEO</code>…) and adds the multi-valued ones it lacks (<code>ADR</code>, <code>URL</code>, <code>IMPP</code>, <code>RELATED</code>, <code>NICKNAME</code>, <code>KEY</code>, <code>CALURI</code>…); a vCard 4.0 line going into a 3.0 card is converted. Every change is first recorded, with the cards before and after, in <code>$XDG_STATE_HOME/sioul/contacts-undo</code>, for thirty days; a failed write rolls back the ones before it.</li>
+<li><strong>Who someone is</strong>: their own address or number on a list, then their card (<code>contact:&lt;UID&gt;</code>), then their categories, then the most precise pattern (<code>*@example.org</code>, <code>tel:+3319900*</code>), then Your contacts (<code>neutral</code> in the files) when they are in an address book or were let in, else a stranger; at the same precision, blocked before restricted, your contacts and safe. The lists are plain text files; numbers are matched by their E.164 key.</li>
+<li><strong>Proof before lists</strong>: a message whose SPF and DKIM both fail, with no DMARC pass, is judged a stranger's whatever list its address is on, unless an ARC seal (RFC 8617) from your own provider or domain vouches for it once forwarded. A DMARC failure under a <code>quarantine</code> or <code>reject</code> policy is judged forged and set aside before that. Blocked is checked first and always holds. A name read in another app's notification can only lower someone's standing, never raise it, since anyone can pick any name in a chat.</li>
+<li><strong>Geocoding</strong> follows Nominatim's usage policy: a User-Agent that names Sioul, one request every 1.1 seconds, over HTTPS only (redirects included), the address alone (its lines joined), at the address of the map's search service (<code>[map] search</code>, Contacts ⚙; <code>none</code> stops it; after a 403 or a 429, nothing more that local day, kept in <code>$XDG_STATE_HOME/sioul/map-search-wait</code>); an address it finds nothing for is asked once of the Base Adresse Nationale (region France), then of Photon, their first answer kept (<code>sioul_sync::geocode::locate</code>); the answers, found or not, are kept in <code>$XDG_CACHE_HOME/sioul/places.toml</code>. The map is Qt Location's OpenStreetMap plugin, with Qt's online lookup of providers turned off; the full map loads tiles only once at least one address is placed. The tile server, as with any web map, sees which areas you look at.</li>
+<li><strong>Showing a card</strong>: a card comes from a server or from anyone's vCard, so it is shown without markup: notes as plain text, web sites as links only when they are <code>http</code> or <code>https</code>, their text escaped. An embedded photo is kept in the cache, named by its content.</li>
+<li><strong>Storage</strong>: one <code>.vcf</code> file per card in vdir folders (<code>~/.local/share/sioul/contacts</code>), which khard and vdirsyncer read too; the sync's state is kept apart. Sioul does not encrypt them on the disk: your disk encryption does. Sioul's data, state and cache folders are made, or narrowed, to mode 0700 at each start on Linux and macOS, so that other accounts on the computer cannot read them; on Android, they are in the app's private storage.</li>
+<li><strong>Address books</strong>: made by an extended MKCOL (RFC 5689) at the next sync, renamed by PROPPATCH, deleted by DELETE (a book emptied by a merge only once its server holds none of its cards); a card moved between two books of one server by WebDAV's MOVE (RFC 4918 §9.9) with <code>If-Match</code> and <code>Overwrite: F</code>, else sent anew with <code>If-None-Match: *</code> and its old copy deleted once the new one has its ETag. Shared through Nextcloud's sharing (<code>oc:share</code>, <code>oc:invite</code>), as agendas are. Every writer of a card goes through one door that refuses a book its server makes read only.</li>
+<li><strong>Many at once</strong>: a batch keeps the whole plan, each card as it was, in <code>$XDG_STATE_HOME/sioul/contacts-batches/</code> before it runs (thirty days), then changes one card after the other; a note beside it says each step done. Its Undo takes back each step that was done while its card is as the step left it, and leaves the others. The filters are kept in <code>$XDG_STATE_HOME/sioul/contacts-view.toml</code> (never the search), the import's kept columns in <code>contacts-import.toml</code> beside it. Titles are data (<code>crates/sioul-core/data/titles.toml</code>), and go to <code>N</code>'s honorific prefix (RFC 6350 §6.2.2); <code>TITLE</code>, the job, is not touched.</li>
+<li><strong>Import</strong>: vCard 2.1, 3.0 and 4.0 read by calcard (folded lines, quoted-printable, charsets); a 2.1 card is written as 3.0, the others as they come, each keeping its UID or given one. CSV: the byte-order mark dropped, UTF-16 when it says so, UTF-8 else Windows-1252, the separator found among semicolon, comma and tab (or chosen), quoted cells with line breaks; the headings' table is data (<code>contact-columns.toml</code>). At most 32 MB, 20,000 cards or rows, 200 columns, 2 MB a card, 64 KB a cell. A card is the one here with its UID, or with its name and an address or a number.</li>
+<li><strong>Your people</strong>: <code>persons.toml</code> in Sioul's data folder (<code>~/.local/share/sioul/</code>), beside the ties, never in the notes folder, a card or a contacts server (<a href="../dev/persons.html">the design note</a>).</li>
+<li><strong>Sealed sharing</strong>: each record is encrypted with XChaCha20-Poly1305, under a key made from your passphrase by Argon2id and kept in each device's keyring; the shared folder's server sees which device wrote, when and how much, never what. The part <strong>Senders</strong> carries the four lists, the senders let in, Always through and others' public keys; <strong>Calls</strong> carries the screened calls, never a blocked number's; <strong>Lists kept here</strong> carries the address books kept on a device only; <strong>Settings and accounts</strong> carries your people, each field of each person apart, so that a name changed on one device and a date of birth added on another both stay. Contacts on a server are not in the sharing: they travel by their server (<a href="sharing.html#what-it-protects-and-what-it-cannot-hide">Sharing</a>).</li>
+<li><strong>Android</strong>: Sioul syncs address books into its private storage, not into Android's contacts provider. It asks for <code>READ_CONTACTS</code>, and for <code>WRITE_CONTACTS</code> only once you turn on starred contacts both ways (<code>[dnd] stars</code>, off unless you turn it on): it then writes one column, <code>Contacts.STARRED</code>, of a contact that exists, and never creates, edits nor deletes a contact. On a server that keeps a favourite per card (Nextcloud's <code>favorite</code> property), the same switch sets that property on the cards of your own books, and nothing else, once the server has answered one as its own. Calls are screened as Android's "Caller ID &amp; spam app" (<code>CallScreeningService</code>), from a table Rust writes ahead and Java reads in milliseconds, without the network; a call that cannot be decided rings.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+  
+  
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="./agenda.html" class="md-footer__link md-footer__link--prev" aria-label="Previous: Agenda">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                Agenda
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="./notes.html" class="md-footer__link md-footer__link--next" aria-label="Next: Notes">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                Notes
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; 2026 Aurélien Pierre · Sioul is free software, under the GPL-3.0-or-later licence.
+    </div>
+  
+  
+    <nav class="sioul-footer-links" aria-label="More about Sioul">
+      <a href="../privacy.html">Privacy policy</a>
+      <a href="../terms.html">Terms of use</a>
+      <a href="../dev/index.html">For developers</a>
+      <a href="https://github.com/aurelienpierre/sioul" rel="noopener">Source code on GitHub</a>
+      <a href="https://github.com/aurelienpierre/sioul/issues" rel="noopener">Questions and reports, on GitHub</a>
+    </nav>
+  
+  
+    <div class="sioul-footer-made">
+      Made with
+      <a href="https://zensical.org/" target="_blank" rel="noopener">Zensical</a>
+    </div>
+  
+</div>
+      
+        
+<div class="md-social">
+  
+    
+    
+    
+    
+    <a href="https://github.com/aurelienpierre/sioul" target="_blank" rel="noopener" title="Sioul&#x27;s sources and issues, on GitHub" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M216.5 362.5c-66-8-112.5-55.5-112.5-117 0-25 9-52 24-70-6.5-16.5-5.5-51.5 2-66 20-2.5 47 8 63 22.5 19-6 39-9 63.5-9s44.5 3 62.5 8.5c15.5-14 43-24.5 63-22 7 13.5 8 48.5 1.5 65.5 16 19 24.5 44.5 24.5 70.5 0 61.5-46.5 108-113.5 116.5 17 11 28.5 35 28.5 62.5v52c0 15 12.5 23.5 27.5 17.5C441 459.5 512 369 512 257 512 115.5 397 0 255.5 0S0 115.5 0 257c0 111 70.5 203 165.5 237.5 13.5 5 26.5-4 26.5-17.5v-40c-7 3-16 5-24 5-33 0-52.5-18-66.5-51.5-5.5-13.5-11.5-21.5-23-23-6-.5-8-3-8-6 0-6 10-10.5 20-10.5 14.5 0 27 9 40 27.5 10 14.5 20.5 21 33 21s20.5-4.5 32-16c8.5-8.5 15-16 21-21"/></svg>
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog" role="status" aria-atomic="true">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      
+      
+        
+        
+      <script id="__config" type="application/json">{"annotate":null,"base":"..","features":["content.code.copy","content.tooltips","navigation.footer","navigation.instant","navigation.sections","navigation.tabs","search.highlight"],"redirect":null,"search":"../assets/javascripts/workers/search.7d14d953.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.67a597eb.min.js"></script>
+      
+    
+  </body>
+</html>

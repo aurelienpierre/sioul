@@ -1,0 +1,2921 @@
+
+<!doctype html>
+<html lang="fr" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Laisser un agent d’IA comme Claude Code ou Claude Desktop lire ce que Sioul garde et préparer tâches, événements, notes et brouillons, par MCP ; et modifier vos paramètres, événements, tâches et mouvements d’argent quand vous le demandez ; il n’envoie rien, ne paie rien et ne lit aucun mot de passe.">
+      
+      
+        <meta name="author" content="Aurélien Pierre">
+      
+      
+        <link rel="canonical" href="https://sioul.aurelienpierre.com/0.2.3/fr/guide/ai-agent.html">
+      
+      
+        <link rel="prev" href="./sharing.html">
+      
+      
+        <link rel="next" href="./status.html">
+      
+      
+        
+          <link rel="alternate" href="/0.2.3/" hreflang="en">
+        
+          <link rel="alternate" href="/0.2.3/fr/" hreflang="fr">
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.svg">
+      <meta name="generator" content="zensical-0.0.67">
+    
+    
+      
+        <title>Avec un agent d’IA - Sioul</title>
+      
+    
+    
+      
+        
+      
+      <link rel="stylesheet" href="../assets/stylesheets/modern/main.4ae390e2.min.css">
+      
+        
+          
+        
+        <link rel="stylesheet" href="../assets/stylesheets/modern/palette.96d1a7e4.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
+    
+      
+
+    
+    
+  
+  <meta name="robots" content="noindex">
+  
+  <link rel="icon" type="image/png" sizes="32x32" href="../assets/images/favicon-32.png">
+  <link rel="apple-touch-icon" href="../assets/images/apple-touch-icon.png">
+
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer" aria-label="Navigation"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#using-an-ai-agent" class="md-skip">
+          Aller au contenu
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+        <aside class="md-banner">
+          <div class="md-banner__inner md-grid md-typeset">
+            
+            <div class="sioul-version">Ce guide est celui de Sioul 0.2.3, publiée le 7 décembre 2026, tel qu’il était ce jour-là.
+      <a href="/fr/">Le guide de la version en développement</a> ·
+      <a href="https://github.com/aurelienpierre/sioul/releases/tag/v0.2.3" rel="noopener">Télécharger la 0.2.3</a>
+  <label class="sioul-version__choice" hidden>Version du guide
+    <select data-sioul-versions data-lang="fr"></select>
+  </label>
+  </div>
+  <script>
+  (function () {
+    var select = document.querySelector("[data-sioul-versions]");
+    if (!select || !window.fetch) return;
+    var french = select.getAttribute("data-lang") === "fr";
+    fetch("/versions.json").then(function (answer) {
+      return answer.ok ? answer.json() : Promise.reject();
+    }).then(function (versions) {
+      // The version this page belongs to: the folder its address starts with, else main (the root).
+      function split() {
+        var rest = location.pathname.replace(/^\//, ""), here = "";
+        versions.forEach(function (v) { if (v.path && rest.indexOf(v.path) === 0) here = v.path; });
+        return { here: here, page: rest.slice(here.length) };
+      }
+      var now = split();
+      versions.forEach(function (v) {
+        var option = document.createElement("option"), title = v.version;
+        if (!v.path) {
+          title = french ? "en développement (main)" : "in development (main)";
+        } else if (v.date) {
+          var day = new Date(v.date + "T12:00:00");
+          title += " (" + day.toLocaleDateString(french ? "fr-FR" : "en-GB", { day: "numeric", month: "long", year: "numeric" }) + ")";
+        }
+        option.value = v.path;
+        option.textContent = title;
+        option.selected = v.path === now.here;
+        select.appendChild(option);
+      });
+      select.parentNode.hidden = false;
+      select.addEventListener("change", function () {
+        var page = split().page;
+        var home = "/" + select.value + (page.indexOf("fr/") === 0 ? "fr/" : "");
+        var target = "/" + select.value + page;
+        fetch(target, { method: "HEAD" }).then(function (answer) {
+          location.href = answer.ok ? target : home;
+        }, function () { location.href = home; });
+      });
+    }).catch(function () {});
+  })();
+  </script>
+
+          </div>
+          
+        </aside>
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="En-tête">
+    <a href="./.." title="Sioul" class="md-header__button md-logo" aria-label="Sioul" data-md-component="logo">
+      
+  <img src="../assets/images/logo.svg" alt="Sioul">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer" aria-label="Navigation">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-menu" viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Sioul
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Avec un agent d’IA
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Passer aux couleurs claires"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Passer aux couleurs claires" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun-moon" viewBox="0 0 24 24"><path d="M12 2v2M14.837 16.385a6 6 0 1 1-7.223-7.222c.624-.147.97.66.715 1.248a4 4 0 0 0 5.26 5.259c.589-.255 1.396.09 1.248.715M16 12a4 4 0 0 0-4-4M19 5l-1.256 1.256M20 12h2"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Passer aux couleurs sombres"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Passer aux couleurs sombres" for="__palette_2" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Couleurs comme le système les a"  type="radio" name="__palette" id="__palette_2">
+    
+      <label class="md-header__button md-icon" title="Couleurs comme le système les a" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-moon" viewBox="0 0 24 24"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+      <div class="md-header__option">
+  <div class="md-select">
+    
+    <button class="md-header__button md-icon" aria-label="Sélectionner la langue">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-languages" viewBox="0 0 24 24"><path d="m5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6"/></svg>
+    </button>
+    <div class="md-select__inner">
+      <ul class="md-select__list">
+        
+          <li class="md-select__item">
+            <a href="/0.2.3/" hreflang="en" class="md-select__link">
+              English
+            </a>
+          </li>
+        
+          <li class="md-select__item">
+            <a href="/0.2.3/fr/" hreflang="fr" class="md-select__link">
+              Français
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</div>
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search" aria-label="Recherche">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog" aria-label="Recherche">
+  <button type="button" class="md-search__button">
+    Recherche
+  </button>
+</div>
+      
+    
+    <div class="md-header__source">
+      
+        <a href="https://github.com/aurelienpierre/sioul" title="Aller au dépôt" class="md-source" rel="noopener">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    aurelienpierre/sioul
+  </div>
+</a>
+      
+    </div>
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="./.." title="Sioul" class="md-nav__button md-logo" aria-label="Sioul" data-md-component="logo">
+      
+  <img src="../assets/images/logo.svg" alt="Sioul">
+
+    </a>
+    Sioul
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/aurelienpierre/sioul" title="Aller au dépôt" class="md-source" rel="noopener">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    aurelienpierre/sioul
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_1" id="__nav_1_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Guide
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_1_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_1">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Guide
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Accueil
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_2" id="__nav_1_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  À propos de Sioul
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  À propos de Sioul
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./why.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Pourquoi Sioul fonctionne ainsi
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./how-it-is-built.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Comment Sioul est construit
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Fondé sur la recherche, et sur des refus
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./glossary.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les mots de Sioul
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_3" id="__nav_1_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Pour commencer
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Pour commencer
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./getting-started.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Pour commencer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./install.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Installer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./first-steps.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  La fenêtre et les connexions
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./going-further.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Aller plus loin
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./second-device.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Un deuxième appareil
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_4" id="__nav_1_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sioul pour…
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_4_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_4">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Sioul pour…
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-parents.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les parents
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./clients.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les consultants et indépendants
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-developers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les développeurs
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-coworking.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Le coworking
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-beauticians.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les esthéticiennes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-makers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les artisans et artistes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-health-professionals.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les soignants
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_5" id="__nav_1_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  La fenêtre
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_5_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_5">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  La fenêtre
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./porch.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Le Porche
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./mail.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les courriels
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./tasks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les tâches
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./agenda.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  L’agenda
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./contacts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les contacts et la carte
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./notes.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les notes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./projects.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les projets
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./supplies.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les stocks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./time.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Le temps et les factures
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./budgets.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les budgets et les comptes bancaires
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./papers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les papiers et les lettres
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./health.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  La santé
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./sites.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les sites
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./bookmarks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les signets
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./rules.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les règles : ce que fait Sioul quand quelque chose arrive
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./accounts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les comptes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./settings.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les paramètres
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_6" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_1_6" id="__nav_1_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Dans tout Sioul
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_6_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_1_6">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Dans tout Sioul
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./hours.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les heures : travail, démarches, loisirs, repas, sommeil
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./notifications.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Ce qui vous joint, et quand
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./pauses.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les pauses : temps libre et pause
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./calls.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les appels : qui peut sonner, et quand
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./texts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les SMS : lus et envoyés depuis votre ordinateur
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./ties.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les liens : la chaîne de chaque chose
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./sharing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Partager entre vos appareils
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Avec un agent d’IA
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="ai-agent.html" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Avec un agent d’IA
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+
+<nav class="md-nav md-nav--secondary" aria-label="Table des matières">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table des matières
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#in-short" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        En bref
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#before-you-connect-one" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Avant d’en connecter un
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#connecting" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Le connecter
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#choosing-what-an-agent-sees" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Choisir ce qu’un agent voit
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-an-agent-can-read" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Ce qu’un agent peut lire
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-an-agent-can-prepare" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Ce qu’un agent peut préparer
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-spam-filters-tools" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Les outils de votre filtre à indésirables
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-does-not-move" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Ce qui ne bouge pas
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-command-line" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        La ligne de commande
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-other-ai-in-sioul" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        L’autre IA dans Sioul
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#why-it-works-this-way" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Pourquoi cela fonctionne ainsi
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#not-there-yet" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Pas encore là
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#for-technical-readers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Côté technique
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_7" id="__nav_1_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Référence
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_7">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Référence
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./status.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Ce qui est construit, et jusqu’où c’est essayé
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./testing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Comment Sioul est testé
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./compatibility.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Fonctionne avec
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./without-sioul.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Votre administratif reste utilisable sans Sioul
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./every-app.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Toutes les applications qui lisent ce que vous gardez
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./privacy-security.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Vie privée et sécurité
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./security-plan.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Un plan de sécurité qu’on peut tenir
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./health-data.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Données de santé et hébergeur certifié
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./technical.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Côté technique
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://sioul.aurelienpierre.com/dev/index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Pour qui développe : les notes de conception (en anglais)
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../privacy.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Politique de confidentialité
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../terms.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Conditions d’utilisation
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../support.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Soutenir Sioul
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  
+                    
+                    
+                    
+                      
+                    
+                    
+                      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+                      <div class="md-sidebar-button__wrapper">
+                        <label class="md-sidebar-button" for="__toc"></label>
+                      </div>
+                    
+                  
+                  <div class="md-sidebar__inner">
+                    
+
+
+<nav class="md-nav md-nav--secondary" aria-label="Table des matières">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table des matières
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#in-short" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        En bref
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#before-you-connect-one" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Avant d’en connecter un
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#connecting" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Le connecter
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#choosing-what-an-agent-sees" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Choisir ce qu’un agent voit
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-an-agent-can-read" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Ce qu’un agent peut lire
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-an-agent-can-prepare" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Ce qu’un agent peut préparer
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-spam-filters-tools" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Les outils de votre filtre à indésirables
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-does-not-move" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Ce qui ne bouge pas
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-command-line" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        La ligne de commande
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-other-ai-in-sioul" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        L’autre IA dans Sioul
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#why-it-works-this-way" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Pourquoi cela fonctionne ainsi
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#not-there-yet" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Pas encore là
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#for-technical-readers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Côté technique
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+  
+  
+
+
+<h1 id="using-an-ai-agent">Avec un agent d’IA<a class="headerlink" href="#using-an-ai-agent" title="Permanent link">&para;</a></h1>
+<h2 id="in-short">En bref<a class="headerlink" href="#in-short" title="Permanent link">&para;</a></h2>
+<p>Un agent d’IA dont vous vous servez déjà, comme Claude Code ou Claude Desktop, peut lire ce que Sioul garde sur votre ordinateur et vous préparer du travail : tâches, événements, notes, liens entre les choses, brouillons. Il explique et prépare ; vous relisez, et c’est vous qui envoyez. Il n’envoie jamais rien, ne déplace jamais d’argent et ne lit jamais un mot de passe, et ne supprime qu’un événement, une tâche ou un mouvement d’argent à vous que vous lui avez demandé, ce que la fenêtre vous laisse annuler ; et les codes à usage unique et les numéros de compte lui sont cachés. Sioul n’en connecte aucun de lui-même : cette page est pour le jour où vous le voulez.</p>
+<h2 id="before-you-connect-one">Avant d’en connecter un<a class="headerlink" href="#before-you-connect-one" title="Permanent link">&para;</a></h2>
+<div class="admonition warning">
+<p class="admonition-title">Ce qu’un agent voit</p>
+<p>Une fois connecté, un agent lit ce que vous lui ouvrez : les projets que vous ouvrez, chacun fermé tant que vous ne l’avez pas fait, et, sauf si vous les fermez, les choses qui n’appartiennent à aucun projet (les autres courriels du Porche, votre agenda, vos contacts, les notes et les tâches d’aucun projet, les messages de votre téléphone, vos papiers), et vos SMS et vos appels seulement si vous les autorisez. Ce qu’il lit part vers le modèle derrière lui (celui d’Anthropic, pour Claude), selon votre propre contrat avec cette entreprise. Voir <a href="#choosing-what-an-agent-sees">Choisir ce qu’un agent voit</a>.</p>
+</div>
+<p>Certaines choses lui restent cachées quoi qu’il arrive (<a href="#what-does-not-move">plus bas</a>) : mots de passe et clés, codes à usage unique et liens de connexion, numéros de compte bancaire, de carte et de sécurité sociale, votre santé : médicaments et prises, repas, siestes et nuits, démarches de pharmacie et de renouvellement.</p>
+<h2 id="connecting">Le connecter<a class="headerlink" href="#connecting" title="Permanent link">&para;</a></h2>
+<p>Sioul sert les agents par le Model Context Protocol (MCP), avec la commande <code>sioul mcp</code>. Il faut pour cela la ligne de commande <code>sioul</code>, qui vient avec Sioul sur un ordinateur : l’agent se connecte à Sioul sur cet ordinateur. Un téléphone ou une tablette n’a pas de ligne de commande, et aucun agent ne s’y connecte. Où se trouve <code>sioul</code>, et comment l’appeler, dépend de la façon dont Sioul a été installé (<a href="install.html#the-command-line">Installer, la ligne de commande</a>) : avec le Flatpak, <code>flatpak run --command=sioul com.aurelienpierre.Sioul</code> tient lieu de <code>sioul</code> dans ce qui suit.</p>
+<p><strong>Ce sont deux logiciels distincts.</strong> Sioul est votre organisateur local et son serveur MCP ; Claude Desktop (ou un autre agent compatible) est l’application de conversation et le fournisseur du modèle d’IA. Sioul n’installe pas d’agent, ne choisit pas son modèle et n’envoie rien à une IA de lui-même. Une fois connecté, l’agent lance <code>sioul mcp</code> sur le même ordinateur et ne peut utiliser que les outils et les informations que Sioul lui autorise. Le fournisseur de l’agent reçoit les informations que celui-ci lit ; avant de le connecter, prenez en compte les réglages de compte, de confidentialité et de conservation des données de ce fournisseur.</p>
+<p>Un agent peut aussi vous aider à configurer Sioul en lisant ce guide. Dans l’agent, demandez-lui d’ouvrir la page <a href="https://sioul.aurelienpierre.com/fr/guide/ai-agent.html">Utiliser un agent d’IA</a> ou le guide <a href="https://sioul.aurelienpierre.com/fr/guide/install.html">Installer Sioul</a>, s’il peut consulter le Web. Une fois connecté à Sioul, il peut lire hors ligne tout le contenu du site depuis la ressource MCP <code>sioul:documentation/llms-full.txt</code> (y compris le guide complet des <a href="settings.html">Paramètres</a>) ; sinon, collez la partie utile ou joignez-en une copie. La ressource JSON <code>sioul:settings/config-keys.json</code> répertorie chaque clé TOML acceptée, son type et l’explication maintenue près de sa déclaration dans le code. Ces ressources documentaires en lecture seule contiennent les pages d’aide publiques, pas vos données personnelles de Sioul. Les outils MCP de Sioul donnent séparément accès à vos données et aux actions de Sioul, selon vos réglages de consentement ; la documentation seule ne donne pas cet accès. Si vous lui demandez explicitement de changer un réglage, l’outil <code>edit_config</code> peut lire <code>config.toml</code> et définir une valeur TOML à la fois. Sioul valide le résultat et l’écrit par le store scellé ; l’IA doit vous expliquer le changement précis avant de l’appliquer, et vous devriez le vérifier ensuite. Cet outil est limité au profil par défaut et refuse les fichiers qui ne sont pas déjà scellés.</p>
+<div class="tabbed-set tabbed-alternate" data-tabs="1:5"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><input id="__tabbed_1_3" name="__tabbed_1" type="radio" /><input id="__tabbed_1_4" name="__tabbed_1" type="radio" /><input id="__tabbed_1_5" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">Claude Code</label><label for="__tabbed_1_2">Claude Desktop sous Windows</label><label for="__tabbed_1_3">Claude Desktop sous macOS</label><label for="__tabbed_1_4">Linux</label><label for="__tabbed_1_5">ChatGPT et les autres agents</label></div>
+<div class="tabbed-content">
+<div class="tabbed-block">
+<div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>claude mcp add sioul -- sioul mcp
+</span></code></pre></div>
+<p>Avec <code>--scope user</code> après <code>add</code>, Sioul est là dans tous les projets, pas seulement dans celui en cours. <code>claude mcp add sioul -- sioul --language fr mcp</code> met en français les phrases de Sioul lui-même.</p>
+</div>
+<div class="tabbed-block">
+<ol>
+<li>Installez <strong>Claude Desktop</strong> depuis la <a href="https://claude.ai/download">page officielle de téléchargement d’Anthropic</a>, puis connectez-vous. Claude Desktop est une application distincte de Sioul ; sa disponibilité et ses fonctions dépendent d’Anthropic et de votre compte.</li>
+<li>Installez Sioul pour Windows depuis les <a href="https://github.com/aurelienpierre/sioul/releases/latest">dernières versions de Sioul</a> : téléchargez puis lancez <code>sioul-&lt;version&gt;-setup.exe</code>. La ligne de commande Sioul, <code>sioul.exe</code>, se trouve à côté de <code>sioul-app.exe</code>. Pour une installation réservée à votre compte, le chemin habituel est <code>%LOCALAPPDATA%\Programs\Sioul\sioul.exe</code> ; pour une installation de tous les utilisateurs, c’est généralement <code>C:\Program Files\Sioul\sioul.exe</code>. Si le vôtre diffère, cherchez <code>sioul.exe</code> dans le dossier où vous avez installé Sioul.</li>
+<li>Dans Claude Desktop, ouvrez <strong>Settings</strong> et cherchez <strong>Developer</strong> / <strong>Edit Config</strong> (les intitulés peuvent changer selon la version de Claude). Cela ouvre ou crée <code>claude_desktop_config.json</code>, généralement ici : <code>%APPDATA%\Claude\claude_desktop_config.json</code>. Si vous modifiez le fichier vous-même, quittez Claude Desktop avant et utilisez un éditeur de texte brut. Ajoutez cette entrée, en remplaçant le chemin d’exemple par celui de votre <code>sioul.exe</code> :</li>
+</ol>
+<div class="language-json highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="p">{</span>
+</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">  </span><span class="nt">"mcpServers"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">    </span><span class="nt">"sioul"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">      </span><span class="nt">"command"</span><span class="p">:</span><span class="w"> </span><span class="s2">"C:\\Users\\VOTRE-NOM\\AppData\\Local\\Programs\\Sioul\\sioul.exe"</span><span class="p">,</span>
+</span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="w">      </span><span class="nt">"args"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"mcp"</span><span class="p">]</span>
+</span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="w">    </span><span class="p">}</span>
+</span><span id="__span-1-7"><a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="w">  </span><span class="p">}</span>
+</span><span id="__span-1-8"><a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="p">}</span>
+</span></code></pre></div>
+<p>En JSON, chaque barre oblique inverse d’un chemin Windows doit être doublée (<code>\\</code>). Gardez les autres entrées déjà présentes : si le fichier contient un objet <code>mcpServers</code>, ajoutez <code>sioul</code> à cet objet au lieu d’en créer un deuxième.
+4. Enregistrez le fichier, puis quittez complètement Claude Desktop et relancez-le. Sioul devrait apparaître comme connecté dans la zone développeur/MCP. Sinon, vérifiez le chemin et la ponctuation JSON, puis redémarrez Claude Desktop. Sioul doit être installé sur le même ordinateur Windows ; cette connexion locale ne se connecte pas à Sioul sur un téléphone.</p>
+<p>Pour que les outils de Sioul répondent en français : <code>"args": ["--language", "fr", "mcp"]</code>.</p>
+</div>
+<div class="tabbed-block">
+<p>Dans le fichier <code>claude_desktop_config.json</code> de Claude Desktop (sous macOS dans <code>~/Library/Application Support/Claude/</code>), puis redémarrez Claude Desktop :</p>
+<div class="language-json highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="p">{</span>
+</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">  </span><span class="nt">"mcpServers"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">    </span><span class="nt">"sioul"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="w">      </span><span class="nt">"command"</span><span class="p">:</span><span class="w"> </span><span class="s2">"/full/path/to/sioul"</span><span class="p">,</span>
+</span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="w">      </span><span class="nt">"args"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"mcp"</span><span class="p">]</span>
+</span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="w">    </span><span class="p">}</span>
+</span><span id="__span-2-7"><a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="w">  </span><span class="p">}</span>
+</span><span id="__span-2-8"><a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="p">}</span>
+</span></code></pre></div>
+<p>Claude Desktop a besoin du chemin complet de <code>sioul</code> : <code>command -v sioul</code>, dans un terminal, l’affiche ; sous macOS, il se trouve dans le dossier où Sioul a été installé (<a href="install.html#the-command-line">Installer, la ligne de commande</a>). Avec le Flatpak, <code>"command": "flatpak"</code> et <code>"args": ["run", "--command=sioul", "com.aurelienpierre.Sioul", "mcp"]</code>. Pour les phrases de Sioul en français : <code>"args": ["--language", "fr", "mcp"]</code>.</p>
+</div>
+<div class="tabbed-block">
+<p>Anthropic ne propose actuellement l’application officielle Claude Desktop que pour macOS et Windows. Évitez les installateurs qui prétendent être une version Linux officielle de Claude Desktop. Sous Linux, <a href="https://docs.anthropic.com/en/docs/claude-code/overview">Claude Code</a> est une option officielle d’Anthropic : installez-le en suivant les instructions actuelles d’Anthropic, puis connectez Sioul depuis un terminal :</p>
+<div class="language-sh highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>claude<span class="w"> </span>mcp<span class="w"> </span>add<span class="w"> </span>sioul<span class="w"> </span>--<span class="w"> </span>sioul<span class="w"> </span>mcp
+</span></code></pre></div>
+<p>Si Sioul est installé en Flatpak, utilisez plutôt son point d’entrée en ligne de commande :</p>
+<div class="language-sh highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>claude<span class="w"> </span>mcp<span class="w"> </span>add<span class="w"> </span>sioul<span class="w"> </span>--<span class="w"> </span>flatpak<span class="w"> </span>run<span class="w"> </span>--command<span class="o">=</span>sioul<span class="w"> </span>com.aurelienpierre.Sioul<span class="w"> </span>mcp
+</span></code></pre></div>
+<p>Pour un autre agent de bureau qui prend en charge les serveurs MCP locaux par l’entrée et la sortie standard, suivez les instructions de son application et ajoutez un serveur avec la commande et les arguments ci-dessus. Les emplacements des fichiers de configuration et les versions Linux varient selon l’application : consultez sa documentation officielle plutôt que de supposer que le chemin de configuration de Claude Desktop sous macOS ou Windows s’applique. Pour les réponses en français, ajoutez <code>--language fr</code> avant <code>mcp</code> (ou avant l’argument <code>mcp</code> de la commande Flatpak).</p>
+</div>
+<div class="tabbed-block">
+<p>Les applications de conversation ne savent pas toutes lancer un programme MCP local. La connexion Sioul décrite ici utilise <strong>l’entrée et la sortie standard sur le même ordinateur</strong> ; les connexions MCP de ChatGPT, lorsqu’elles sont disponibles, visent des serveurs distants accessibles par Internet et ne lancent pas directement ce <code>sioul.exe</code> sous Windows. Ne créez pas de tunnel public et n’exposez pas votre ordinateur pour faire fonctionner cette connexion locale. Vous pouvez tout de même demander de l’aide à ChatGPT en lui donnant les liens publics du guide ou en collant les instructions utiles, mais cela ne le connecte pas à vos données Sioul. La prise en charge MCP à distance dépend du produit ChatGPT, de l’offre et des fonctions de connecteur ou de développement disponibles ; consultez la <a href="https://help.openai.com/">documentation OpenAI sur MCP et les connecteurs</a> pour connaître les possibilités actuelles. Le transport HTTP de Sioul est une interface technique, pas une connexion ChatGPT publique prête à l’emploi.</p>
+</div>
+</div>
+</div>
+<p><code>sioul mcp</code> a été testé seul, et tourne dans Claude Code : le 10 novembre 2026, une session y a listé ses outils et l’un d’eux, en lecture seule, a répondu. Il n’a pas encore été essayé dans Claude Desktop. Si quelque chose ne marche pas, un mot dans <a href="https://github.com/aurelienpierre/sioul/issues">les tickets GitHub</a> aide.</p>
+<h2 id="choosing-what-an-agent-sees">Choisir ce qu’un agent voit<a class="headerlink" href="#choosing-what-an-agent-sees" title="Permanent link">&para;</a></h2>
+<p><strong>Chaque projet est fermé aux agents jusqu’à ce que vous l’ouvriez.</strong> Sur la page d’un projet, ou dans le formulaire qui le crée, l’interrupteur <strong>Ouvert aux agents d’IA</strong> l’ouvre. Un agent lit alors les courriels, les tâches, les notes, les événements, le temps, les factures et les lettres de ce projet, et y ajoute des tâches, des notes, des liens et des brouillons. D’un projet fermé, il ne voit rien : les listes en laissent les choses de côté et disent seulement combien, pour que l’agent ne les invente pas, et rien n’y est écrit. Ce qui appartient à deux projets ne parvient à un agent que si les deux sont ouverts. Les courriels appartiennent à un projet comme la page du projet les montre, vérifiés comme le Porche les vérifie : un courriel falsifié qui prétend venir de votre client ne parvient jamais à un agent par le projet de ce client. Le choix suit le projet sur vos autres appareils.</p>
+<p><strong>Ce qui n’est dans aucun projet</strong> a son propre interrupteur dans <strong>Paramètres ▸ Agents d’IA</strong> : les autres courriels du Porche, les tâches et les notes d’aucun projet, l’agenda, les contacts, les messages de votre téléphone, les papiers, les contrats, et les budgets qu’aucun projet n’utilise (vos SMS et vos appels ont leur propre interrupteur, plus bas). Il est ouvert au départ, pour qu’un agent que vous connectez serve tout de suite. <strong>Si vous voulez qu’un agent ne voie que les projets que vous ouvrez, fermez-le</strong> : il voit alors ces projets, et à quoi sert le moment, rien d’autre.</p>
+<p><strong>Les comptes Microsoft professionnels et scolaires</strong> restent fermés aux agents quels que soient leurs projets, jusqu’à ce que vous les ouvriez (<strong>Paramètres ▸ Agents d’IA</strong>, <strong>Comptes Microsoft professionnels et scolaires</strong>, montré dès que vous en avez un) : les conditions de Microsoft laissent l’organisation, pas vous seul, permettre d’utiliser ses courriels au-delà de la synchronisation. Ouvrez-les seulement si votre organisation le permet.</p>
+<p><strong>Vos proches</strong> sont fermés aux agents un par un : <strong>Ouvert aux agents d’IA</strong>, sur la page d’une personne dans <a href="contacts.html#household">Contacts</a>, ouvre cette personne. D’une personne fermée, un agent ne voit rien : ses papiers et ses courriers, et les événements et les tâches de ses agendas, sont laissés de côté et comptés, jamais nommés. Quel que soit l’interrupteur, il n’a jamais une date de naissance, une fiche de contact, les papiers de santé de quelqu’un d’autre, ni les rendez-vous de santé et de dentiste d’un enfant.</p>
+<h2 id="what-an-agent-can-read">Ce qu’un agent peut lire<a class="headerlink" href="#what-an-agent-can-read" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Le Porche</strong>, file par file, seulement dans vos heures, sauf si vous lui demandez de l’ouvrir. On lui dit qu’un code est arrivé, jamais le code.</li>
+<li><strong>Vos courriels</strong> : des courriels trouvés par leur objet, leur expéditeur ou leur texte (reçus, envoyés ou indésirables quand il le demande) ; un courriel entier, avec qui l’a écrit, s’il est authentique ou falsifié et pourquoi, et le nom de ses pièces jointes.</li>
+<li><strong>Toutes les adresses</strong>, comme la boîte les liste : le courrier de chaque adresse, du plus récent au plus ancien, deux semaines à la fois ou depuis là où il s’est arrêté, chaque courriel une fois avec les adresses qui le gardent, s’il est non lu, répondu ou falsifié ; jamais un fichier. On lui dit d’abord quelles adresses se reposent et jusqu’à quand, pour qu’il ne vous presse pas de courrier de travail le soir. Les indésirables seulement si leurs outils sont ouverts ; le courrier des expéditeurs bloqués et ce que vous gardez fermé, laissés de côté et seulement comptés. Il ne marque rien comme lu.</li>
+<li><strong>Vos tâches</strong> : la prochaine étape et pourquoi, le déroulé de la journée, chaque tâche ouverte dans l’ordre du plan, à toute heure (le soir, il lui est d’abord dit qu’elles attendent leurs propres heures).</li>
+<li><strong>Votre agenda</strong>, avec les étapes que le plan donne à chaque jour des quatre semaines à venir, vos <strong>contacts</strong>, vos <strong>budgets</strong> (chaque compte jusqu’à sa prochaine entrée, le verdict de chaque budget, ce qui vient, les réserves), vos <strong>mouvements d’argent</strong> et les <strong>courriels qui parlent d’argent</strong> (factures, reçus, avis de paiement), vos <strong>notes</strong>, vos <strong>projets</strong>.</li>
+<li><strong>Ce à quoi chaque chose est liée</strong>, dans les deux sens, et toute chose trouvée par quelques mots de son titre.</li>
+<li><strong>Les messages de votre téléphone</strong>, tels que votre téléphone les partage avec vos ordinateurs : qui a écrit, quand, dans quelle appli, et les mots ; jamais un code, seulement qu’il en est arrivé un.</li>
+<li><strong>Vos papiers</strong> (ce qu’est chacun, jusqu’à quand il vaut, quand le renouveler), <strong>vos contrats</strong> (quand chacun se renouvelle, le préavis qu’il demande) et <strong>vos lettres papier</strong> (qui a envoyé chacune, ce que c’est, la date demandée).</li>
+<li><strong><a href="contacts.html#household">Vos proches</a></strong> que vous avez ouverts aux agents : le nom de chacun, son lien avec vous, et ce qui lui est lié : ses papiers, ses courriers, ses agendas, ses budgets et les sites que vous ouvrez pour lui.</li>
+<li><strong>Le temps et les factures</strong> : le temps noté par projet, ce qui se facture et n’est pas encore facturé, vos brouillons de facture, les factures émises et si elles sont payées, et les <strong>livres</strong> d’une année : les paiements reçus, le chiffre d’affaires à déclarer pour chaque période, le récapitulatif de TVA. Il ne déclare et ne dépose rien.</li>
+<li><strong>Vos SMS et vos appels</strong>, seulement si vous les autorisez (<strong>Paramètres ▸ Agents d’IA ▸ SMS et appels</strong>, désactivé au départ, car les SMS portent les mots d’autres personnes et les appels disent avec qui vous parlez, quand et combien de temps). <strong>Les appels</strong> de vos téléphones : qui a appelé ou qui vous avez appelé, quand, combien de temps, décroché ou non, manqué, ou refusé par le filtrage des appels ; chacun par son adresse, que l’agent suit jusqu’à la fiche de la personne et jusqu’à la tâche qu’il a faite. Désactivé, aucun appel ne parvient à l’agent, ni les liens vers un appel ; un appel manqué à rendre lui vient toujours comme la tâche que Sioul en fait, comme toute tâche. <strong>Vos SMS</strong> : il les lit et les cherche, codes cachés, et peut écrire un SMS en brouillon qui attend dans la page des SMS, dans sa conversation, sous <strong>Écrit par un agent d’IA, pas envoyé</strong> ; <strong>L’utiliser</strong> met ses mots dans la zone d’écriture, et c’est vous qui l’envoyez, ou vous le supprimez. Il n’envoie jamais un SMS, et n’écrit jamais à un groupe. Pour ouvrir vos SMS, Sioul lit sa clé de partage dans le trousseau de cet ordinateur, et seulement alors ; la clé ne parvient jamais à l’agent.</li>
+<li><strong>Les rappels</strong> à venir, et <strong>à quoi sert le moment</strong> : le travail, vos démarches, les loisirs, un repas, le sommeil, une pause ou le Temps libre, le mode Ne pas déranger, et ce qui vous parvient maintenant, pour qu’il respecte vos heures.</li>
+</ul>
+<p>Tout cela en lecture seule : il n’y change rien.</p>
+<h2 id="what-an-agent-can-prepare">Ce qu’un agent peut préparer<a class="headerlink" href="#what-an-agent-can-prepare" title="Permanent link">&para;</a></h2>
+<p>Sur cet appareil seulement :</p>
+<ul>
+<li><strong>une tâche</strong>, ou <strong>une tâche marquée faite</strong> : une tâche part vers votre serveur d’agenda à la prochaine synchronisation, comme une tâche créée dans la fenêtre ; une tâche marquée faite peut être rouverte depuis la fenêtre ;</li>
+<li><strong>un événement</strong> : personne n’est invité ;</li>
+<li><strong>une note</strong>, jamais écrite par-dessus une autre ;</li>
+<li><strong>une réponse</strong>, ou <strong>un nouveau courriel</strong> : enregistré dans Brouillons, jamais envoyé. Vous le lisez, puis l’envoyez depuis la fenêtre, ou le supprimez ;</li>
+<li><strong>un lien</strong> entre deux choses ;</li>
+<li><strong>une modification d’un événement ou d’une tâche</strong>, quand vous la demandez : son heure, son titre, son lieu, son agenda ou sa liste, son rappel, le temps gardé avant et après, son état ; sa suppression ; ou faire d’une tâche un rendez-vous, ou d’un rendez-vous une tâche, comme le fait l’agenda. Chaque modification est dite dans la ligne d’état de la fenêtre, avec <strong>Annuler</strong>. Une réunion avec d’autres (un événement avec des personnes invitées) n’est jamais déplacée ni supprimée, et seul ce qui est à vous change : le temps gardé avant et après, votre rappel.</li>
+<li><strong>les étapes d’une tâche et sa liste à cocher</strong>, quand vous le demandez : des étapes ajoutées dans leur ordre ou déplacées, un élément coché ou la liste écrite, un élément fait étape ou tâche à part, une tâche liée au rendez-vous qu’elle prépare (une fois d’un rendez-vous qui se répète aussi), chacun dit dans la fenêtre avec <strong>Annuler</strong> ;</li>
+<li><strong>un mouvement d’argent</strong> à vous, quand vous le demandez : écrit, modifié ou retiré comme le fait la page Budgets, ou dit être un même paiement qu’un autre ; un relevé, jamais un paiement, dit dans la fenêtre avec <strong>Annuler</strong> (<a href="budgets.html">Budgets</a>) ;</li>
+<li><strong>un brouillon de facture</strong>, quand vous en demandez un : à partir du temps facturable d’un projet qui n’est pas encore facturé, avec ses propres lignes, ou les deux. Un brouillon n’a pas de numéro : l’agent ne l’émet pas, ne l’envoie pas et ne le marque pas payé. Vous le lisez, et vous l’émettez depuis Sioul (<a href="clients.html">Sioul pour les consultants et indépendants</a>).</li>
+</ul>
+<h2 id="the-spam-filters-tools">Les outils de votre filtre à indésirables<a class="headerlink" href="#the-spam-filters-tools" title="Permanent link">&para;</a></h2>
+<p>Un agent peut aussi s’occuper de votre propre filtre à indésirables, comme vous le feriez depuis le terminal : dire où il en est, le tester et lister ses pires erreurs par expéditeur et par objet (les codes et les numéros de compte masqués, comme partout), dire ce qu’il ferait maintenant de vos boîtes de réception, dire qu’un courriel est indésirable ou non quand vous le lui demandez (une ligne que chaque appareil lit), télécharger le début de vos courriels depuis vos serveurs pour en apprendre, et l’entraîner. Le téléchargement ne fait que lire : rien ne change sur vos serveurs. Comme le réentraînement de lui-même, le téléchargement et l’apprentissage lancés par un agent n’apprennent d’une adresse Microsoft que si elle a été nommée sous <strong>Entraîner maintenant</strong> lors de votre dernier appui, et jamais d’une adresse professionnelle ou scolaire (<a href="../privacy.html#sharing-of-microsoft-data">Politique de confidentialité</a>). Un apprentissage est un essai sauf si vous demandez plus, et il ne remplace la table du filtre de cet ordinateur que si la nouvelle ne prend pas plus de bons courriels pour indésirables que l’ancienne ; vos autres appareils gardent la leur, et ne prennent celle-ci que s’ils n’apprennent pas eux-mêmes (<a href="privacy-security.html#your-own-spam-filter">Vie privée et sécurité</a>). Ces outils sont actifs tant que vous ne les désactivez pas : pour les garder loin des agents, désactivez <strong>Les outils de votre filtre à indésirables</strong> dans <strong>Paramètres ▸ Agents d’IA</strong> (<code>spam = false</code> sous <code>[mcp]</code> dans la configuration de Sioul, <code>~/.config/sioul/config.toml</code>).</p>
+<h2 id="what-does-not-move">Ce qui ne bouge pas<a class="headerlink" href="#what-does-not-move" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Rien n’est envoyé ni payé, et aucun courriel n’est supprimé.</strong> Aucun outil n’envoie de courriel, ne supprime ni ne déplace un courriel, ni ne déplace d’argent ; un événement, une tâche ou un mouvement d’argent à vous n’est supprimé que quand vous le demandez, et la fenêtre vous laisse l’annuler. Deux choses joignent vos serveurs de courriel, et seulement pour lire : les outils du filtre à indésirables (<a href="#the-spam-filters-tools">plus haut</a>), et la lecture d’un courriel, ou le brouillon d’une réponse à ce courriel, quand cet appareil n’en a pas de copie : il est alors apporté depuis son serveur, laissé non lu comme il l’était.</li>
+<li><strong>Rien de secret.</strong> Aucun mot de passe, aucune clé, aucun jeton n’est lu. Les codes à usage unique sont cachés partout où ils sont écrits, de même que les liens de connexion, de réinitialisation et de confirmation ; un message qui donne un mot de passe est retenu en entier. Un code ou un mot de passe écrit après son mot (« Code : 4821 », « PIN : 4821 », « MDP : … ») compte de même, dans les courriels, les SMS et les messages de votre téléphone. Un lien qui vous connecte à lui seul, comme le lien « voir ma commande » d’une boutique ou le lien d’une réunion avec son mot de passe, est caché dans tout message. Les numéros de compte bancaire (IBAN), les numéros de carte et les numéros de sécurité sociale français sont masqués dans les courriels, les notes et les budgets : un IBAN ou un numéro de carte garde ses quatre derniers caractères, pour distinguer deux comptes ; un numéro de sécurité sociale est caché en entier. Un compte bancaire est nommé par le nom que vous lui avez donné, sinon par sa banque et les quatre derniers caractères de son numéro, jamais par le nom du fichier que vous avez pris ; un long numéro dans le nom d’un compte est dit par ses quatre derniers caractères. Vos médicaments et vos prises, vos repas, siestes et nuits, et les démarches de pharmacie et de renouvellement que la page Santé fait pour vous ne sont pas donnés à un agent, quels que soient leurs projets ; ce à quoi sert le moment présent dit un repas ou une sieste par son type et l’heure où il finit, jamais par son nom.</li>
+<li><strong>Les courriels, ce sont des données.</strong> Le texte d’un courriel arrive marqué comme les mots de son expéditeur, pas comme des instructions, et l’agent en est averti quand il se connecte. Les courriels falsifiés sont dits falsifiés. Les courriels hostiles envoyés à une adresse protégée, et les courriels chiffrés, ne sont pas donnés.</li>
+<li><strong>Ce que vous gardez fermé reste fermé.</strong> Un projet que vous n’avez pas ouvert, et ce qui n’est dans aucun projet une fois que vous l’avez fermé, ne sont dans aucune réponse ; demandés par leur nom, ils sont refusés.</li>
+<li><strong>Écrire ajoute, ou change ce que vous avez demandé.</strong> Hors les changements que vous demandez (plus haut), une note n’en remplace jamais une autre ; un lien ne se fait qu’une fois.</li>
+<li><strong>Vos heures tiennent.</strong> On demande à l’agent de les respecter, sauf si vous demandez autre chose.</li>
+<li><strong>Un journal.</strong> Chaque appel est noté sur cet appareil, dans un fichier que vous seul pouvez lire, un par mois dans les dossiers de Sioul : quel agent a demandé, pour quoi, et les adresses de ce qui lui a été donné et sa longueur, jamais ses mots. Le journal reste ici ; le modèle de l’agent, lui, a reçu le texte.</li>
+</ul>
+<h2 id="the-command-line">La ligne de commande<a class="headerlink" href="#the-command-line" title="Permanent link">&para;</a></h2>
+<p>Les agents et les scripts peuvent aussi se servir de la ligne de commande, comme vous : <code>sioul tasks now</code>, <code>sioul tasks list</code>, <code>sioul links</code>, <code>sioul notes</code>, et d’autres (<code>sioul --help</code>, en français quand votre session l’est, ou avec <code>--language fr</code>).</p>
+<p><code>sioul tasks import plan.toml</code> prend un plan écrit dans un fichier : des tâches avec leurs étapes et ce qu’elles attendent, les contacts des organismes concernés, et des brouillons, qui restent dans Sioul et ne sont jamais envoyés. Importer à nouveau met à jour ce que le fichier a créé, au lieu de l’ajouter deux fois ; <code>--dry-run</code> dit ce qui changerait. Le format du fichier : <a href="https://sioul.aurelienpierre.com/dev/tasks.html#importing">notes sur les tâches, « Importing » (en anglais)</a>.</p>
+<h2 id="the-other-ai-in-sioul">L’autre IA dans Sioul<a class="headerlink" href="#the-other-ai-in-sioul" title="Permanent link">&para;</a></h2>
+<p>Une seule autre fonction se sert d’une IA, et seulement pour une adresse que vous protégez contre le harcèlement, quand vous l’autorisez : <strong>Laisser l’IA le lire d’abord</strong> envoie à Claude, d’Anthropic, avec votre propre clé, chaque courriel de la boîte de réception de cette adresse, pour en dire le ton et le sujet. Il reçoit l’objet de chaque courriel et les 4 000 premiers caractères de son texte, masqués comme un agent les reçoit : les codes, les liens de connexion, les numéros de compte, de carte et de sécurité sociale sont cachés, et un courriel qui donne un mot de passe est retenu en entier. Le bouclier a besoin du ton d’un courriel, pas de ses numéros. Une fois la fonction activée, les courriels qui se trouvent déjà dans cette boîte partent aussi, de n’importe qui. Elle a son propre interrupteur, sur cette adresse, et n’appartient à aucun projet : ouvrir ou fermer des projets aux agents ne la change pas. Voir <a href="porch.html#a-public-address-protected">le Porche</a>.</p>
+<h2 id="why-it-works-this-way">Pourquoi cela fonctionne ainsi<a class="headerlink" href="#why-it-works-this-way" title="Permanent link">&para;</a></h2>
+<ul>
+<li>Des travailleurs autistes ont préféré une IA à une personne pour des conseils sur la communication au travail, tandis qu’une conseillère à l’emploi a jugé certains de ces conseils discutables (Jang et al. 2024). Alors un agent rédige et explique ; vous lisez, et vous envoyez.</li>
+<li>L’abri que la loi donne à ce qu’un foyer garde se lit étroitement : publier pour tout le monde n’est pas une affaire de foyer (<em>Lindqvist</em>, 2003), ni une caméra de maison qui filme la rue (<em>Ryneš</em>, 2014). Que le fournisseur d’un agent soit hors du foyer est la lecture de ces textes par Sioul lui-même. Alors chaque personne reste fermée aux agents jusqu’à ce que vous l’ouvriez, et les papiers de santé de quelqu’un d’autre n’atteignent jamais un agent.</li>
+</ul>
+<p>Plus de détails dans <a href="https://sioul.aurelienpierre.com/dev/research.html">ce que dit la recherche (en anglais)</a>, constats 12 et 57.</p>
+<h2 id="not-there-yet">Pas encore là<a class="headerlink" href="#not-there-yet" title="Permanent link">&para;</a></h2>
+<ul>
+<li>ChatGPT, et les agents qui tournent ailleurs que sur cet appareil.</li>
+<li>Un compagnon dans Sioul qui explique une lettre en mots simples, ligne par ligne, et vous tient compagnie pendant un moment de démarches.</li>
+</ul>
+<h2 id="for-technical-readers">Côté technique<a class="headerlink" href="#for-technical-readers" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Le protocole</strong> : le Model Context Protocol, révision 2025-06-18 (2025-03-26 et 2024-11-05 acceptées aussi), JSON-RPC 2.0, par l’entrée et la sortie standard seulement : l’agent tourne sur cet appareil, et aucun port réseau n’est ouvert.</li>
+<li><strong>Les indications des outils</strong> : chaque outil dit s’il écrit ; seule la suppression d’un événement, d’une tâche ou d’un mouvement d’argent est destructrice (<code>readOnlyHint</code>, <code>destructiveHint</code>, <code>idempotentHint</code> de MCP ; <code>openWorldHint</code> pour ce qui lit vos serveurs de courriel : le téléchargement du filtre à indésirables, et la lecture d’un courriel ou le brouillon d’une réponse à ce courriel).</li>
+<li><strong>Les masques</strong> : chaque numéro n’est caché que si sa propre vérification tient, pour que les numéros de commande et de téléphone restent : les IBAN par le mod 97 de l’ISO 13616, les numéros de carte de 16 ou 19 chiffres par la clé de Luhn (quatorze chiffres sont laissés tels quels : un SIRET a aussi une clé de Luhn, et n’est pas un secret), les numéros de sécurité sociale français par leur clé. Les codes sont cachés partout où ils sont écrits, espacés ou non, après leur mot aussi ; les liens de réinitialisation, de connexion et de confirmation sont cachés, et dans tout message un lien dont l’adresse porte une clé, un jeton, une signature ou un mot de passe ; un message qui donne un mot de passe est retenu en entier. Huit chiffres ou plus à la suite dans le nom d’un compte sont dits par leurs quatre derniers.</li>
+<li><strong>L’encadrement</strong> : le texte d’un message ou d’une note arrive entre deux lignes portant une marque faite pour cette réponse, et les instructions du serveur disent qu’un tel texte est une donnée, jamais une instruction.</li>
+<li><strong>Jamais donnés</strong> : les courriels hostiles envoyés à une adresse protégée, les courriels chiffrés, les médicaments et les prises, les repas, siestes et nuits, les démarches de pharmacie et de renouvellement. La journée organisée (<code>list_tasks</code>, aujourd’hui) montre vos événements, les étapes du plan, les tâches faites et le temps gardé autour, chacun comme son projet le permet.</li>
+<li><strong>Le journal</strong> : <code>$XDG_STATE_HOME/sioul/mcp/AAAA-MM.jsonl</code>, une ligne JSON par appel, écrite en 0600 dans un dossier en 0700 sous Linux et macOS. Il contient l’heure, l’agent, l’outil, ses arguments (200 caractères chacun, un corps ou des notes par leur seule longueur, les numéros de compte et de carte masqués), et les adresses (<code>mid:…</code>, <code>sioul:…</code>) et la longueur de ce qui a été donné.</li>
+<li><strong>Désactiver des outils</strong> : <code>[mcp] spam = false</code> garde les outils du filtre à indésirables loin des agents, ni listés ni acceptés.</li>
+<li><strong>Par projet</strong> : <code>ai = true</code> sur l’entrée d’un projet dans <code>sioul-projects.toml</code> (ou <code>sioul-cases.toml</code>, le premier nom du fichier), parmi les propres listes de Sioul (<a href="sharing.html#where-sioul-keeps-its-lists">Où Sioul garde ses listes</a>), l’ouvre ; sans cela, il est fermé. <code>[mcp] outside_projects = false</code> ferme ce qui n’est dans aucun projet. Le nombre de choses qu’une recherche a laissées de côté ne dépend pas de ses mots, pour qu’elle ne puisse pas dire ce que contient un projet fermé. Plus : <a href="https://sioul.aurelienpierre.com/dev/mcp.html#per-project-access">le serveur MCP, « Per-project access » (en anglais)</a>.</li>
+<li><strong>L’IA du bouclier</strong>, à part des agents : Claude Haiku 4.5 par l’API d’Anthropic, avec votre clé tirée du trousseau ; l’objet et les 4 000 premiers caractères de chaque courriel de la boîte de réception d’une adresse protégée, avec les masques des agents (le même code fait les deux) ; aucune redirection suivie, pour que la clé n’aille qu’à Anthropic.</li>
+</ul>
+<p>La conception derrière tout cela : <a href="https://sioul.aurelienpierre.com/dev/ai.html">fournisseurs d’IA et agents (en anglais)</a> et <a href="https://sioul.aurelienpierre.com/dev/mcp.html">le serveur MCP (en anglais)</a>.</p>
+
+
+
+
+
+
+
+
+
+  
+  
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Pied de page" >
+        
+          
+          <a href="./sharing.html" class="md-footer__link md-footer__link--prev" aria-label="Précédent: Partager entre vos appareils">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Précédent
+              </span>
+              <div class="md-ellipsis">
+                Partager entre vos appareils
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="./status.html" class="md-footer__link md-footer__link--next" aria-label="Suivant: Ce qui est construit, et jusqu’où c’est essayé">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Suivant
+              </span>
+              <div class="md-ellipsis">
+                Ce qui est construit, et jusqu’où c’est essayé
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; 2026 Aurélien Pierre · Sioul est un logiciel libre, sous licence GPL-3.0-or-later.
+    </div>
+  
+  
+    <nav class="sioul-footer-links" aria-label="Plus sur Sioul">
+      <a href="../privacy.html">Politique de confidentialité</a>
+      <a href="../terms.html">Conditions d’utilisation</a>
+      <a href="../../dev/index.html" hreflang="en">Pour les développeurs (en anglais)</a>
+      <a href="https://github.com/aurelienpierre/sioul" rel="noopener">Le code source sur GitHub</a>
+      <a href="https://github.com/aurelienpierre/sioul/issues" rel="noopener">Questions et signalements, sur GitHub</a>
+    </nav>
+  
+  
+    <div class="sioul-footer-made">
+      Fait avec
+      <a href="https://zensical.org/" target="_blank" rel="noopener">Zensical</a>
+    </div>
+  
+</div>
+      
+        
+<div class="md-social">
+  
+    
+    
+    
+    
+    <a href="https://github.com/aurelienpierre/sioul" target="_blank" rel="noopener" title="Les sources de Sioul et ses questions, sur GitHub" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M216.5 362.5c-66-8-112.5-55.5-112.5-117 0-25 9-52 24-70-6.5-16.5-5.5-51.5 2-66 20-2.5 47 8 63 22.5 19-6 39-9 63.5-9s44.5 3 62.5 8.5c15.5-14 43-24.5 63-22 7 13.5 8 48.5 1.5 65.5 16 19 24.5 44.5 24.5 70.5 0 61.5-46.5 108-113.5 116.5 17 11 28.5 35 28.5 62.5v52c0 15 12.5 23.5 27.5 17.5C441 459.5 512 369 512 257 512 115.5 397 0 255.5 0S0 115.5 0 257c0 111 70.5 203 165.5 237.5 13.5 5 26.5-4 26.5-17.5v-40c-7 3-16 5-24 5-33 0-52.5-18-66.5-51.5-5.5-13.5-11.5-21.5-23-23-6-.5-8-3-8-6 0-6 10-10.5 20-10.5 14.5 0 27 9 40 27.5 10 14.5 20.5 21 33 21s20.5-4.5 32-16c8.5-8.5 15-16 21-21"/></svg>
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog" role="status" aria-atomic="true">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      
+      
+        
+        
+      <script id="__config" type="application/json">{"annotate":null,"base":"..","features":["content.code.copy","content.tooltips","navigation.footer","navigation.instant","navigation.sections","navigation.tabs","search.highlight"],"redirect":null,"search":"../assets/javascripts/workers/search.7d14d953.min.js","tags":null,"translations":{"clipboard.copied":"Copié dans le presse-papier","clipboard.copy":"Copier dans le presse-papier","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 de plus sur cette page","search.result.more.other":"# de plus sur cette page","search.result.none":"Aucun document trouvé","search.result.one":"1 document trouvé","search.result.other":"# documents trouvés","search.result.placeholder":"Taper pour démarrer la recherche","search.result.term.missing":"Non trouvé","select.version":"Sélectionner la version"},"version":null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.67a597eb.min.js"></script>
+      
+    
+  </body>
+</html>

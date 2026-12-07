@@ -1,0 +1,5983 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Sioul adapts the demands of work, institutions and money to the person: mail, tasks and everyday admin planned around attention, energy, health and rest, on your own devices.">
+      
+      
+        <meta name="author" content="Aurélien Pierre">
+      
+      
+        <link rel="canonical" href="https://sioul.aurelienpierre.com/0.2.3/dev/texts.html">
+      
+      
+        <link rel="prev" href="./store.html">
+      
+      
+        <link rel="next" href="./ai.html">
+      
+      
+        
+          <link rel="alternate" href="/0.2.3/" hreflang="en">
+        
+          <link rel="alternate" href="/0.2.3/fr/" hreflang="fr">
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.svg">
+      <meta name="generator" content="zensical-0.0.67">
+    
+    
+      
+        <title>Texts - Sioul</title>
+      
+    
+    
+      
+        
+      
+      <link rel="stylesheet" href="../assets/stylesheets/modern/main.4ae390e2.min.css">
+      
+        
+          
+        
+        <link rel="stylesheet" href="../assets/stylesheets/modern/palette.96d1a7e4.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
+    
+      
+
+    
+    
+  
+  <meta name="robots" content="noindex">
+  
+  <link rel="icon" type="image/png" sizes="32x32" href="../assets/images/favicon-32.png">
+  <link rel="apple-touch-icon" href="../assets/images/apple-touch-icon.png">
+
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer" aria-label="Navigation"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#texts-on-your-computers-read-and-sent-through-your-phone" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+        <aside class="md-banner">
+          <div class="md-banner__inner md-grid md-typeset">
+            
+            <div class="sioul-version">This is the guide of Sioul 0.2.3, published on 7 December 2026, as it was that day.
+      <a href="/">The guide of the version in development</a> ·
+      <a href="https://github.com/aurelienpierre/sioul/releases/tag/v0.2.3" rel="noopener">Download 0.2.3</a>
+  <label class="sioul-version__choice" hidden>Guide for
+    <select data-sioul-versions data-lang="en"></select>
+  </label>
+  </div>
+  <script>
+  (function () {
+    var select = document.querySelector("[data-sioul-versions]");
+    if (!select || !window.fetch) return;
+    var french = select.getAttribute("data-lang") === "fr";
+    fetch("/versions.json").then(function (answer) {
+      return answer.ok ? answer.json() : Promise.reject();
+    }).then(function (versions) {
+      // The version this page belongs to: the folder its address starts with, else main (the root).
+      function split() {
+        var rest = location.pathname.replace(/^\//, ""), here = "";
+        versions.forEach(function (v) { if (v.path && rest.indexOf(v.path) === 0) here = v.path; });
+        return { here: here, page: rest.slice(here.length) };
+      }
+      var now = split();
+      versions.forEach(function (v) {
+        var option = document.createElement("option"), title = v.version;
+        if (!v.path) {
+          title = french ? "en développement (main)" : "in development (main)";
+        } else if (v.date) {
+          var day = new Date(v.date + "T12:00:00");
+          title += " (" + day.toLocaleDateString(french ? "fr-FR" : "en-GB", { day: "numeric", month: "long", year: "numeric" }) + ")";
+        }
+        option.value = v.path;
+        option.textContent = title;
+        option.selected = v.path === now.here;
+        select.appendChild(option);
+      });
+      select.parentNode.hidden = false;
+      select.addEventListener("change", function () {
+        var page = split().page;
+        var home = "/" + select.value + (page.indexOf("fr/") === 0 ? "fr/" : "");
+        var target = "/" + select.value + page;
+        fetch(target, { method: "HEAD" }).then(function (answer) {
+          location.href = answer.ok ? target : home;
+        }, function () { location.href = home; });
+      });
+    }).catch(function () {});
+  })();
+  </script>
+
+          </div>
+          
+        </aside>
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="./.." title="Sioul" class="md-header__button md-logo" aria-label="Sioul" data-md-component="logo">
+      
+  <img src="../assets/images/logo.svg" alt="Sioul">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer" aria-label="Navigation">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-menu" viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Sioul
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Texts
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to light colours"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to light colours" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun-moon" viewBox="0 0 24 24"><path d="M12 2v2M14.837 16.385a6 6 0 1 1-7.223-7.222c.624-.147.97.66.715 1.248a4 4 0 0 0 5.26 5.259c.589-.255 1.396.09 1.248.715M16 12a4 4 0 0 0-4-4M19 5l-1.256 1.256M20 12h2"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to dark colours"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to dark colours" for="__palette_2" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Colours as the system has them"  type="radio" name="__palette" id="__palette_2">
+    
+      <label class="md-header__button md-icon" title="Colours as the system has them" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-moon" viewBox="0 0 24 24"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+      <div class="md-header__option">
+  <div class="md-select">
+    
+    <button class="md-header__button md-icon" aria-label="Select language">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-languages" viewBox="0 0 24 24"><path d="m5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6"/></svg>
+    </button>
+    <div class="md-select__inner">
+      <ul class="md-select__list">
+        
+          <li class="md-select__item">
+            <a href="/0.2.3/" hreflang="en" class="md-select__link">
+              English
+            </a>
+          </li>
+        
+          <li class="md-select__item">
+            <a href="/0.2.3/fr/" hreflang="fr" class="md-select__link">
+              Français
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</div>
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search" aria-label="Search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog" aria-label="Search">
+  <button type="button" class="md-search__button">
+    Search
+  </button>
+</div>
+      
+    
+    <div class="md-header__source">
+      
+        <a href="https://github.com/aurelienpierre/sioul" title="Go to repository" class="md-source" rel="noopener">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    aurelienpierre/sioul
+  </div>
+</a>
+      
+    </div>
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="./.." title="Sioul" class="md-nav__button md-logo" aria-label="Sioul" data-md-component="logo">
+      
+  <img src="../assets/images/logo.svg" alt="Sioul">
+
+    </a>
+    Sioul
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/aurelienpierre/sioul" title="Go to repository" class="md-source" rel="noopener">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    aurelienpierre/sioul
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1" >
+        
+          
+          <label class="md-nav__link" for="__nav_1" id="__nav_1_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  User guide
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_1_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  User guide
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Home
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_2" id="__nav_1_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  About Sioul
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  About Sioul
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/why.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Why Sioul works this way
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/how-it-is-built.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  How Sioul is built
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/research.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Built on research, and on refusals
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/glossary.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sioul's words
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_3" id="__nav_1_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Getting started
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Getting started
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/getting-started.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Getting started
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/install.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Install
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/first-steps.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The window and signing in
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/going-further.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Going further
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/second-device.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A second device
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_4" id="__nav_1_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sioul for…
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_4_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_4">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Sioul for…
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/for-parents.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Parents
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/clients.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Consultants and freelancers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/for-developers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Developers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/for-coworking.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Co-working
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/for-beauticians.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Beauticians
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/for-makers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Craftsmen and artists
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/for-health-professionals.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Health professionals
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_5" id="__nav_1_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The window
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_5_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_5">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  The window
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/porch.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The Porch
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/mail.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Mail
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/tasks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tasks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/agenda.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Agenda
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/contacts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Contacts and the map
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/notes.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Notes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/projects.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Projects
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/supplies.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Supplies
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/time.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Time and invoices
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/budgets.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Budgets and bank accounts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/papers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Papers and letters
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/health.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Health
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/sites.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sites
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/bookmarks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Bookmarks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/rules.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Rules: what Sioul does when something happens
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/accounts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Accounts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/settings.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Settings
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_6" id="__nav_1_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Across Sioul
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_6_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_6">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Across Sioul
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/hours.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Hours: work, your admin, leisure, meals, sleep
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/notifications.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What reaches you, and when
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/pauses.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Pauses: Free time and Pause
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/calls.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Calls: who may ring, and when
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/texts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Texts: read and sent from your computer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/ties.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Ties: the chain from any thing
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/sharing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sharing between your devices
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/ai-agent.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Using an AI agent
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_7" id="__nav_1_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reference
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_7">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Reference
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/status.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What is built, and how far it was tried
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/testing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  How Sioul is tested
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/compatibility.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Works with
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/without-sioul.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Your admin stays usable without Sioul
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/every-app.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Every app that reads what you keep
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/privacy-security.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Privacy and security
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/security-plan.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A security plan you can live with
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/health-data.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Health data and a certified host
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/technical.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  For technical readers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://sioul.aurelienpierre.com/dev/index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  For developers: the design notes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../privacy.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Privacy policy
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../terms.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Terms of use
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../support.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Support Sioul
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  For developers
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  For developers
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Overview
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_2" id="__nav_2_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Start here
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Start here
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./start-here.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A map of the code
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./rust.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Rust
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./qt-quick.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Qt Quick and QML
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./cxx-qt.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The bridge: CXX-Qt
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./fluent.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Strings: Fluent
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./android-basics.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Android, the basics
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./end-to-end.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A feature, end to end
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_3" id="__nav_2_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Design
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Design
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./design.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Design
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What the research says
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./roadmap.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Roadmap
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_4" id="__nav_2_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Research
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_4_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_4">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Research
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The research notes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/tasks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Starting and keeping up with tasks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/done-for-the-day.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Done for today
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/life-admin.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Life admin, beyond tasks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/wearables.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  One's own watch
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/platform.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Google, security keys, GitHub
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/bundling.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Bitwarden, antivirus, sounds, weather
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/capacity-budget.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A day's capacity
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/wellbeing-gain.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Well-being gain as a budget
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/time-estimation.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  How long things take
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/meal-prompts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Meals, naps and sleep prompts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/emergency-pause.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The pause for overwhelming moments
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/global-pause.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Free time, the good moment
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/call-screening.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Screening phone calls
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/android-chats.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Chats on Android
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/sms.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Texts and notifications on the computer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/android-providers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Android's providers and DAVx⁵
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/spam-filter.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The spam filter's evidence
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/openpgp-card.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  OpenPGP on a security key
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/colour.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Colours on the screen
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/calls.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Devices of calls in sites
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/secure-mailboxes.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Secure mailboxes and their record
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/agendas.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Parents, children and two homes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/availability-sharing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sharing one's availability
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/budgets.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Budgets from one income to the next
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/money-ledger.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Money movements, fees and payouts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/persons.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The persons one does admin for
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/mail-topics.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sorting mail by topic
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/link-graph.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The chain of ties
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/android-holding.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Holding other apps' notifications
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/devices.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A device for each part of life
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/invoicing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Invoices: the law and the standard
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/calendar-contacts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  An event's contact and categories
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_5" id="__nav_2_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Building
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_5_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_5">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Building
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./building.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Building and running
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./android.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Android
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./architecture.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Architecture
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./i18n.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Languages
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./words.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The words Sioul looks for
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_6" id="__nav_2_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reference
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_6_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_6">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Reference
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./api.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  API reference
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./qml.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  QML files
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_7" id="__nav_2_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Mail
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_7">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Mail
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./porch.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The Porch
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./spam-filter.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Your own spam filter
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./topics.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Mail topics
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./client.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Mail, contacts, calendars
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./servers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What Sioul asks of a server
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./persons.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Persons
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./clients.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Clients and their files
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./notes-folder.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The notes folder
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./virtual-secretary.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Virtual Secretary
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_8" id="__nav_2_8_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tasks and time
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_8_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_8">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Tasks and time
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./tasks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tasks, notes, links, focus
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./capacity.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What a day holds
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./pauses.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The two pauses
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./attention.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What reaches you, and when
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./notifications.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Notifications
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./do-not-disturb.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Do not disturb
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./reviews.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The end of the day
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./areas.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Areas and hours
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./reminders.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reminders
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./rules.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Rules
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./projects.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Projects, time, invoices
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./sounds.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sounds
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_9" id="__nav_2_9_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Money and papers
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_9_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_9">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Money and papers
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./accounting.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Accounting
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./papers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Papers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./supplies.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Supplies
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_10" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_2_10" id="__nav_2_10_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Elsewhere
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_10_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_2_10">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Elsewhere
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./formats.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Formats and the way out
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./compatibility.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Compatibility
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./extensions.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Extensions
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./google.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Google
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./microsoft.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Microsoft
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./github.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  GitHub
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./sites.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sites
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./bookmarks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Bookmarks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./colour.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Colours on the screen
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./health.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Health
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./database.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Several devices
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./store.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The sealed store
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Texts
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="texts.html" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Texts
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#what-the-phone-may-do" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What the phone may do
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-is-kept" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What is kept
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-travels" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What travels
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#reading-on-the-phone-paced" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Reading, on the phone: paced
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-sizes-said" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The sizes said
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sending-never-twice" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Sending: never twice
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#multimedia-messages-sent-from-a-computer" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Multimedia messages sent from a computer
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-page-on-a-computer" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The page, on a computer
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#when-a-text-was-sent" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        When a text was sent
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#parts-still-on-their-way" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Parts still on their way
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#each-text-once-across-phones" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Each text once, across phones
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#on-the-demo-profile" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        On the demo profile
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#not-checked-yet" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Not checked yet
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./ai.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  AI
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./mcp.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  AI agents (MCP)
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  
+                    
+                    
+                    
+                      
+                    
+                    
+                      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+                      <div class="md-sidebar-button__wrapper">
+                        <label class="md-sidebar-button" for="__toc"></label>
+                      </div>
+                    
+                  
+                  <div class="md-sidebar__inner">
+                    
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#what-the-phone-may-do" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What the phone may do
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-is-kept" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What is kept
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-travels" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What travels
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#reading-on-the-phone-paced" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Reading, on the phone: paced
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-sizes-said" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The sizes said
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sending-never-twice" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Sending: never twice
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#multimedia-messages-sent-from-a-computer" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Multimedia messages sent from a computer
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-page-on-a-computer" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The page, on a computer
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#when-a-text-was-sent" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        When a text was sent
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#parts-still-on-their-way" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Parts still on their way
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#each-text-once-across-phones" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Each text once, across phones
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#on-the-demo-profile" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        On the demo profile
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#not-checked-yet" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Not checked yet
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+  
+  
+
+
+<h1 id="texts-on-your-computers-read-and-sent-through-your-phone">Texts on your computers, read and sent through your phone<a class="headerlink" href="#texts-on-your-computers-read-and-sent-through-your-phone" title="Permanent link">&para;</a></h1>
+<p>Your phone's texts can be read on your computers, and texts written there can be sent by your phone, without Sioul becoming the phone's SMS app. The phone's messages app stays the record of your texts: a fault of Sioul's can delay a text on the computer, never lose one on the phone. Your computers keep the whole history, multimedia messages and their media included, sealed, as an archive that only grows. This is phase (b) of <a href="research/sms.html">research/sms.md</a>; phase (a), the phone's notifications on the Porch, is <a href="android.html#messages-on-your-computers">android.md</a>. Phase (c), Sioul as the SMS app, is not built.</p>
+<p>Code: <code>crates/sioul-core/src/texts.rs</code> (the lines, the ledger, the never-twice decision, the counting of parts, the page's model), <code>crates/sioul-sync/src/textseal.rs</code> (lines and media sealed at rest), <code>crates/sioul-app/src/texts.rs</code> (the phone's import and step, the computer's page, requests and media), <code>android/package/src/com/aurelienpierre/sioul/Texts.java</code>, <code>TextSend.java</code>, <code>TextsAsk.java</code>, <code>crates/sioul-app/qml/TextsPage.qml</code>, <code>TextsSetup.qml</code>.</p>
+<h2 id="what-the-phone-may-do">What the phone may do<a class="headerlink" href="#what-the-phone-may-do" title="Permanent link">&para;</a></h2>
+<p>Sioul asks Android, in Settings ▸ Devices ▸ this phone's card ▸ Texts, for <code>READ_SMS</code> (read your texts, so that your computers show them), <code>RECEIVE_SMS</code> (hear a new text, so that it reaches your computers within a minute or two), <code>SEND_SMS</code> (send the texts you write on a computer) and <code>READ_PHONE_STATE</code> (your SIMs' names). Each comes with its sentence on the page. It never asks for the SMS role.</p>
+<ul>
+<li><strong>What Android shows Sioul</strong>: the inbox and the sent box only. Drafts and texts that failed or wait to leave are the SMS app's alone; the page says so once. A multimedia message Android has not downloaded shows, when Android shows it at all, with its parts said "not downloaded".</li>
+<li><strong>Codes</strong>: from Android 16's December 2025 release, a text holding an app's verification code is hidden from Sioul for three hours. Nothing is done about it.</li>
+<li><strong>On an APK installed by hand</strong>, from Android 15, these permissions wait behind "Allow restricted settings", the switch you pass for notification access: the first time Sioul asks, Android answers with its own "Restricted setting", and only then does App info's ⋮ offer Allow restricted settings, after which the question can be asked again. No app can read whether Android keeps them so: once they were asked and are still not given, from Android 13 Sioul says these steps, in their order, with Sioul's app info, on this tab, in the join's result and on the Porch (<a href="android.html#what-android-withholds">android.md</a>).</li>
+</ul>
+<h2 id="what-is-kept">What is kept<a class="headerlink" href="#what-is-kept" title="Permanent link">&para;</a></h2>
+<p>The archive holds each text as the phone's provider holds it, so that nothing a later restore needs is lost:</p>
+<ul>
+<li><strong>A text</strong> (<code>texts::Text</code>): every column of its row in <code>content://sms</code> (<code>fields</code>), and, read from them, its row's name (<code>sms-&lt;_id&gt;@&lt;date&gt;</code>, below), when, its conversation on that phone, the other people's numbers as Sioul keys them (a group's from Android's list of the conversation's recipients), who wrote it in a group, the words, the SIM.</li>
+<li><strong>A multimedia message</strong>: every column of its row in <code>content://mms</code>, of its addresses (<code>content://mms/&lt;id&gt;/addr</code>) and of its parts (<code>content://mms/part</code>). A part's words and the SMIL that lays them out stay in the line; every other part's content (pictures, sounds, videos, contact cards, other files) travels as a file of its own, never inside a line.</li>
+<li><strong>A row's name</strong> (<code>texts::Row</code>): the provider's id with the row's own date, <code>sms-412@1791446340000</code>, <code>mms-31@1791446340</code> (the multimedia provider counts in seconds). The plain texts' table has no AUTOINCREMENT (AOSP's MmsSmsDatabaseHelper, Android 10 to 16): once the newest text is deleted, the next one takes its id, and a provider emptied starts again at 1; the date tells those texts apart in the log (each line once, by its name), in the reader, in the day's look for deletions, in the outcomes and on the page. The multimedia table has AUTOINCREMENT: its ids are never taken again. Lines written before 16 October 2026 keep their names (<code>sms-412</code>), read with their own time as their date: every device, of any version, reads both. A computer folds a phone's lines by row (<code>Row::of</code>: the name, or an older name with its time), never by name: a text logged under both names, as when a phone went back to 0.0.6 and its reader wrote again under the names of then each text this version read, shows once (<code>texts::tests::each_row_is_one_text_on_a_computer</code>, in the core). Until then a text that took a deleted text's id was never read (the review of 16 October 2026, HIGH 2); a phone of this version reads it at its reader's first step, while the phone still holds it.</li>
+<li><strong>Left out</strong>: a part's <code>_data</code>, the place of its file on that phone, which means nothing elsewhere; columns that are empty or hold binary data, which no provider column a restore needs does.</li>
+<li><strong>Media</strong>: on the phone, Java copies a part's content into Sioul's private folder; Rust hashes it (SHA-256), puts it in the sharing's <code>blobs/</code> (sealed with the sharing key, content-addressed: the same picture twice travels once) and deletes the copy. Each computer brings the blob and keeps it sealed in <code>texts/media/&lt;hash&gt;</code> in its data folder (XChaCha20-Poly1305, additional data "sioul-texts media"). A part over the largest size chosen on the phone (Settings ▸ Devices ▸ this phone's card ▸ Texts: 1, 5, 10, 25 or 50 MB; 10 by default) stays there: the page says "Too large to bring here: it is on your phone."</li>
+<li><strong>Every medium goes, not only those you open</strong>: carriers cap a multimedia message between a few hundred kilobytes and a few megabytes, so a phone's media weigh tens to hundreds of megabytes; fetching one when you open it would need the phone awake and its sync app running at that moment, which the sharing cannot promise.</li>
+<li><strong>Deletions</strong>: once a day the phone lists the provider's rows there are, each with its date. A text gone from the phone (its row gone, or its id another text's now) gets a line of its own in the phone's log (<code>deleted</code>: when it was found gone), once; the archive keeps the text, and the page says "Deleted on your phone, kept here." Texts are never trimmed; requests and outcomes are (below). A table Android could not list whole is left out of the listing (<code>Texts.ids</code>): nothing of it is read or said deleted, never "none there" taken from "not known"; the day's look then waits an hour, so that steps meanwhile never list (nor measure the media) twice each (<code>texts::tests::a_look_that_cannot_list_waits_an_hour</code>), and the media are measured only on a whole listing. <strong>A row whose date its provider rewrote</strong> (an MMS downloaded or sent writes its date after its row; a text resent) is read again under its new date, and its old line is marked moved (<code>moved</code>: the name of its line now, at the step that reads it and at the day's look), never "deleted", when the two are one message: a text of the same words, sent from the phone or dated within ten minutes of the other (<code>texts::MOVED_WITHIN_MS</code>); a multimedia message whose media are the same by their hashes, its words and media as complete or more (one read before its parts were attached comes whole). Computers show that message once, under its new name, and the old name goes into its <code>also</code>, so that a text sent from a computer still finds its request there. A text that took a deleted text's id otherwise leaves that one said deleted: other words, another picture, or the same words from the same person hours later (her "Oui." deleted, her next "Oui." under its id) (<code>texts::tests::a_row_its_provider_dated_again_is_one_text</code>, in the app; <code>each_row_is_one_text_on_a_computer</code>, in the core).</li>
+<li><strong>Nothing passed</strong>: Android hides a text from Sioul while it waits in the outbox. Each step compares every row the phone lists with the rows its log holds, by name, never with a mark: a row shown late is read at the step after Android shows it (<code>texts::tests::a_text_that_comes_during_a_long_import_goes_first</code>, <code>pictures_that_come_are_read_whatever_their_dates</code>, in the app).</li>
+<li><strong>A restore</strong>: the archive keeps every column and every media file a later restore onto a new phone would need. The restore itself is not built.</li>
+</ul>
+<h2 id="what-travels">What travels<a class="headerlink" href="#what-travels" title="Permanent link">&para;</a></h2>
+<p>The sharing's part <strong>Texts</strong> (<code>texts</code>), off until you turn it on, on each device: on the phone to read and send, on each computer that should read or write texts. Three folders of lines in the data folder, one writer per file (<a href="database.html#texts">database.md</a>), and the media's blobs:</p>
+<ul>
+<li><code>data/texts/log/&lt;phone&gt;.jsonl</code>: each phone's texts, the whole history, a line each, in and out, and a line per deletion. Never trimmed.</li>
+<li><code>data/texts/send/&lt;computer&gt;.jsonl</code>: the texts written on a computer (<code>texts::Request</code>: a random key of 32 hex digits, the phone that must send it, the number, the words, the SIM, when it was written, how far the writer's clock may run ahead of the phone's). Its lines travel in the records as every store's, and, so that a request reaches the phone within its quarter of an hour whatever the records' size, the file itself too: copied into the sharing folder as <code>texts/send/&lt;computer&gt;.jsonl</code>, sent to the server first on a lane of its own, right after a text is written, fetched by the phone's pull; the phone's decision reads it beside the records' copy, each key once (<a href="database.html#sent-to-the-server-too">database.md</a>).</li>
+<li><code>data/texts/outcome/&lt;phone&gt;.jsonl</code>: what became of each (<code>texts::Outcome</code>): handed to Android, sent, delivered, not sent and why, expired, refused, clocks apart, in doubt. A device takes its own requests and outcomes out after 31 days, another's after 45.</li>
+<li><code>blobs/</code>: the media, as above.</li>
+<li><strong>Private, never shared</strong> (the state folder's <code>texts/</code>): on the phone, the ledger and its mark, the reader's state and measures (<code>reader.json</code>), Java's results (<code>results.jsonl</code>), the media copied from Android for a moment (<code>incoming/</code>); on a computer, the clock's measure (<code>clock.json</code>).</li>
+</ul>
+<p><strong>Sealed at rest.</strong> Every line of these folders is sealed by the device that writes it (XChaCha20-Poly1305 with a key made from the sharing key, HKDF "sioul-texts 1"; <code>textseal</code>), and padded inside to a multiple of 256 bytes first; each media file kept on a computer is sealed with the same key. The sharing seals each line and each blob again in the folder. A computer's copy of your texts is unreadable without the sharing key, which each device keeps in its keyring (the Secret Service, the Credential Manager, the Keychain, Android's KeyStore). This differs from the calls' log, which a computer keeps plain. To show a picture or open a file, the page writes a plain copy in Sioul's cache (<code>~/.cache/sioul/texts/</code> on Linux, yours alone) and deletes the folder when the page goes out of sight.</p>
+<h2 id="reading-on-the-phone-paced">Reading, on the phone: paced<a class="headerlink" href="#reading-on-the-phone-paced" title="Permanent link">&para;</a></h2>
+<p>The phone's step has two parts, so that the history never holds back what must arrive first.</p>
+<ul>
+<li><strong>At every exchange, quick</strong>: Android's word on each text sent, the requests decided and sent, a lost claim looked for (below). Doses, do-not-disturb and calls travel in the same exchange, never behind the texts.</li>
+<li><strong>After the exchange, never inside it</strong>: the import's next step, after the background service's exchange (<code>steps.rs</code>), or in a thread of the window's. Each step lists every row the phone holds, each id with its date (<code>texts-ids</code>: one query per table), and reads those its log lacks (<code>texts::Reader</code>, <code>reader.json</code>, version 4: the rows its log holds, the rows that came and the history still to read, each as <code>[id, date]</code>). Rows that appeared since the last step are read at once, oldest first, on the battery too: 500 rows at most, 100 multimedia messages at most, with their media up to about 24 MB (the first medium of a step always, up to the largest size). A multimedia message whose media do not fit waits, with the multimedia messages after it, for the next step, which reads on whatever the battery (<code>left</code>). A step with nothing new asks Android that one listing, a history waiting or not (<code>texts::tests::a_step_with_a_history_waiting_costs_what_a_caught_up_step_costs</code>). A new text brings a step 20 seconds on (<code>Texts.Heard</code>, Android's <code>SMS_RECEIVED</code>, while the background service runs); so does a message received that no broadcast tells Sioul, a multimedia one once downloaded, seen as an inbox's newest id grown (<code>Texts.arrived</code>, from the background service's watch of the provider). A text sent from the phone waits for the next step.</li>
+<li><strong>A history, newest first</strong>: the first import, what the log of a reader of an older version lacks, and a block of 500 rows or more appearing at once (SMS Backup &amp; Restore restoring an old phone's history once put thousands of texts on the new phone, with ids above its own texts, and every text received during the restore took an id inside the block) are read newest first by date, never by id, so that no history holds back a text that comes meanwhile. On the charger, each step reads the 500 newest rows not read yet (100 multimedia messages at most beside the texts), their media within 24 MB. On the battery, it reads the rows that came after the history was found, whatever their dates (a picture's date is its download's, in seconds; one composed before a reply keeps the time it was composed), and of the history only what is dated within a day before it was found (the first import's start, or the block's finding; a row that came in the very step that found it is listed with the history, and read when dated within that day): a text that comes during a long import reaches your computers within a minute or two, as it does once the import is done (<code>texts::recent_now</code>, <code>texts::tests::a_row_that_comes_with_a_block_is_read_on_the_battery</code>). Each row once in the log, by its name; rows whose line could not be written (a full disk) are read again at the next step. Tested: <code>texts::tests::a_text_that_comes_during_a_long_import_goes_first</code> (a stand-in provider: two years of history and the last day's texts, a text during the import, then, caught up, 900 old texts put at once, one in the outbox, and a text after them; each row once, none passed), <code>the_newest_by_date_come_first_wherever_their_ids</code> (a phone's own texts under a restored block, a text during a restore), <code>a_text_that_takes_a_deleted_text_s_id_is_read</code>, <code>a_provider_emptied_and_filled_again_is_read</code>, <code>rows_a_log_could_not_take_are_read_again</code>, <code>a_block_found_late_reads_only_its_last_day_on_the_battery</code>.</li>
+<li><strong>From a reader of version 2 or 3</strong> (8 to 16 October 2026, rows known by their ids alone): at its first step, at once and on the battery too, the reader reads its log and takes the rows it holds from it; what the log lacks (a text that took a deleted text's id, never read then) is read as a history. Its counts are the log's own, whatever a stop between the log and <code>reader.json</code> left (<code>texts::tests::a_reader_of_an_older_version_reads_what_its_log_lacks</code>). Going back to 0.0.6 or earlier after this version costs one reading of the whole history: that reader starts again from the first row, on the charger, and writes again, under the names of then, each text this version read. Computers of this version show each such text once (they fold by row, above); a computer still on 0.0.6 shows it twice, and shows a moved line as a deletion beside its text: update every computer with the phone. Updated again, the phone reads nothing again (<code>Row::of</code> takes both names for one row).</li>
+<li><strong>When the import reads</strong> (<code>texts::import_now</code>): a history (the first import's, or such a block: <code>behind</code> in the reader's marks) goes on in full only while the phone is on its charger, batch after batch: it may write and send hundreds of megabytes, on mobile data too (8 October 2026: a first import of some ten thousand texts sent six full rounds of the records, each sent twice, beside its media). Meanwhile its newest texts go at the first step and at each change of the phone's texts, on the battery too. Caught up, the import asks Android only when the phone's texts changed since the last look, when the last step left texts that came, at a reader of an older version's first step, and with the day's look for deletions all the same (a change Android did not say): the background service watches Android's provider of texts (<code>Texts.watch</code>, <code>texts-changes</code>), and a new text heard marks them changed; the window's process watches too, without steps of its own (it exchanges each minute by itself): its exchanges ask Android for every row only after a change. While a heavy import goes on, or waits for the charger, no full round of the records starts (<code>share::set_importing</code>, until 64 MB were appended): the import's records go once, in the rounds that continue the last full one. Tested: <code>texts::tests::a_heavy_import_waits_for_the_charger</code>; Java's part, <code>android/jvm-checks/StepsCheck.java</code> (<code>Texts.changedSince</code>, <code>Texts.grew</code>).</li>
+<li><strong>On a computer</strong>, the media are brought from the blobs in a thread of the window, 24 MB at a time, when the phones' logs changed or media were left for later.</li>
+<li><strong>The window told</strong>: what the window's own thread read (a phone's import) or brought (a computer's media) is said to the window as an exchange's news are (<code>shared_in</code>, with <code>data/texts/log/</code> or <code>data/texts/media/</code>), so that the pages showing texts read them again at once; on a phone, Settings ▸ Devices ▸ this phone's card ▸ Texts, which also reads its counts again every ten seconds while an import goes on.</li>
+<li>Java reads; Rust keys the numbers, seals the lines and decides what travels. Java never writes a shared file.</li>
+<li>Tested in <code>crates/sioul-sync/src/share.rs</code>: <code>a_first_import_goes_in_batches_and_never_holds_back_the_doses</code> (3,000 texts in six steps of 500 and a blob, the doses' and do-not-disturb's news there at each exchange), <code>doses_are_never_known_wrongly_whatever_carries_them</code> (a texts import beside it, 20 texts a minute and a blob every ten minutes), <code>the_texts_archive_only_grows_and_a_deletion_is_marked_everywhere</code>.</li>
+</ul>
+<h2 id="the-sizes-said">The sizes said<a class="headerlink" href="#the-sizes-said" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>On the phone</strong>, Settings ▸ Devices ▸ this phone's card ▸ Texts says, before the import, how many texts the phone holds and how many megabytes of media ("Your phone holds 4,830 texts and 210 MB of media."); during it, how much has gone ("1,500 of 4,830 texts and 40 MB of 210 MB of media have gone to your computers"; off the charger during a heavy import, "the rest follows while your phone charges"), read again every ten seconds; then that all is there. The measure is taken when the tab first opens with the permissions given, then once a day with the look for deletions.</li>
+<li><strong>On a computer</strong>, the part's line in the sharing panel says what this computer keeps: "Keeps 4,830 texts and 210 MB of media here."</li>
+</ul>
+<h2 id="sending-never-twice">Sending: never twice<a class="headerlink" href="#sending-never-twice" title="Permanent link">&para;</a></h2>
+<p>A text sent twice can harm, as a dose taken twice can; a text sent hours late can harm too. Every rule below is tested (<code>cargo test --release -p sioul-core texts</code>, <code>-p sioul-sync text</code>).</p>
+<ol>
+<li><strong>A random key per text.</strong> Two computers writing to the same person make two texts, as asked.</li>
+<li><strong>One named phone.</strong> A request names the phone that must send it; another phone never does (<code>Verdict::NotMine</code>).
+    <strong>Only your own devices ask.</strong> Each request names its writer, the computer that wrote it, inside its seal (<code>texts::write_request</code>, as a reply's request does): a line read from another device's file than its writer's is passed over (<code>read_requests</code>), so that nothing, the server or a stray file, moves a request from one computer's name to another's; and the phone sends only for a device the sharing counts now (<code>share::asking</code>); one gone by a sealed fact (it left, you forgot it, another device replaces it) is refused, "Not sent: your phone does not count the computer that wrote it among your devices." (<code>Verdict::Refused("not-counted")</code>); one the sharing does not know yet (its records have not come: a new computer's first text may reach the phone before them; a file alone; a device silent for weeks that wakes) waits, nothing decided or said, judged again at each step while its quarter of an hour lasts, then expired (<code>Verdict::Wait</code>, <code>texts::Standing</code>; the replies' requests likewise; the review's re-check, I-a). Where a device stands is read only for a request not decided yet. A request of a Sioul before 19 October 2026 names no writer: judged by its file's device when it was written before the phone's ledger began to check writers (the mark's <code>writers</code>, set at the first step of a Sioul that checks), refused after, "Not sent: the computer that wrote it has an older Sioul than your phone." (<code>old-computer</code>). Any device that holds the passphrase can still write in any name: the boundary is the sharing key, as for replies.</li>
+<li><strong>The ledger.</strong> Before Android is asked, the phone writes the key in its private ledger (<code>texts/ledger.jsonl</code>, never shared), flushed to the disk, under a lock both of its processes take. A key in the ledger is never decided again, whatever the sharing reads again: a part switched off and on, <code>files.json</code> lost, a rebuild (<code>Verdict::Decided</code>).</li>
+<li><strong>The mark.</strong> The ledger has a mark, the moment it began. A request written before it is refused: a ledger lost with the phone's data cannot make old requests new (<code>Verdict::BeforeMark</code>).</li>
+<li><strong>The expiry.</strong> A request older than 15 minutes on the phone's clock is not sent (<code>Verdict::Expired</code>). The time written is corrected by how far the writer's clock may run ahead: each computer measures it at every exchange, as the least gap of the last day between the phone's entry's time and its own clock when that entry came. Transit is included, so the bound is high, and a request looks older, never younger. A request dated more than two minutes ahead of the phone's clock, once corrected, is refused: the clocks disagree (<code>Verdict::Clocks</code>).</li>
+<li><strong>No retry by Sioul.</strong> Android retries three times by itself, each marked "reject duplicates". A text not sent is said, never sent again by itself.</li>
+<li><strong>After a crash</strong> between the claim and Android's word, two minutes on, the phone looks among the texts Android filed in the sent box with Sioul as their creator, by the number and the words' hash. Found: sent. Not found: "Your phone may not have sent it: look in its messages before you send it again." (<code>texts::doubt_after</code>). Never sent again by itself.</li>
+<li><strong>Send again</strong> makes a new request, with a new key.</li>
+</ol>
+<p><strong>Refused from a computer</strong>, said at once and again by the phone: short numbers, which can cost money (Android would ask on the phone); several recipients, which make a multimedia message; texts with no words; texts over 1,600 characters. Pictures, videos, sounds and cards go as a multimedia message (<a href="#multimedia-messages-sent-from-a-computer">below</a>).</p>
+<p><strong>From the Porch</strong>: <strong>Reply</strong> on a text from a whole number, on a computer that reads the texts of the phone it came to, writes one of these requests for that phone (never the phone chosen to send others; <strong>Send again</strong> keeps the request's phone), by the same rules (<a href="porch.html#from-your-phone">porch.md</a>, <a href="android.html#replies-from-your-computers">android.md</a>: decision 12); its states show under the Porch's line. Once Android has it, the phone lets that number's next texts through at once for 20 minutes, but in a pause, as after a reply (<code>replies::texted</code>, a hash of the number). The same holds for a text written on this page.</p>
+<p><strong>On the phone</strong>, Java hands the text to Android (<code>SmsManager.createForSubscriptionId</code>, <code>divideMessage</code>, <code>sendMultipartTextMessage</code>), from the SIM asked, else the conversation's last, else the phone's default. Android files it in the sent box with Sioul as its creator, so the SMS app shows it in the conversation. Each part's sent and delivered results come to <code>TextSend.Result</code>, which writes them in Java's own file (<code>texts/results.jsonl</code>), flushed. Rust copies them into the phone's outcomes: sent when every part was; not sent, and why, when one was not; delivered only when the carrier reported every part received. The page never says or implies that a text was not delivered when no report came.</p>
+<h2 id="multimedia-messages-sent-from-a-computer">Multimedia messages sent from a computer<a class="headerlink" href="#multimedia-messages-sent-from-a-computer" title="Permanent link">&para;</a></h2>
+<p>Decided on 17 October 2026: pictures attached on a computer, made fit for the carrier's limit there, sent by the phone without being its SMS app. The message itself, in <code>sioul-core</code> (<code>mms</code>):</p>
+<ul>
+<li><strong>The message as Android sends it</strong> (<code>mms::encode</code>): an M-Send.req of MMS 1.2 (OMA's MMS encapsulation over WSP's encoding), byte for byte as AOSP's own composer writes one (<code>PduComposer</code>, android16-release): its key as the transaction id (Android files it in the provider's <code>tr_id</code>, where the phone finds it again), the MMS version, the date, From as the insert-address token (the carrier writes the sender's number), each number with <code>/TYPE=PLMN</code>, class Personal, no subject, no delivery or read report; the body <code>multipart/related</code>, its SMIL first (AOSP Messaging's layouts: pictures and videos above, the words below; a video or a sound plays its own length), then each medium, then the words in UTF-8.</li>
+<li><strong>Plain names</strong>: each part is named by its kind and rank (<code>image1.jpg</code>, <code>video1.mp4</code>, <code>contact1.vcf</code>, <code>text1.txt</code>), never by its file's own name, which can say where or who: a medium has no name in the encoder at all.</li>
+<li><strong>The measure</strong> (<code>mms::size</code>): the same code, counting instead of writing, so that the computer that reduces a picture and the phone that sends it hold the same number against the carrier's limit; and the room a limit leaves for the media's own bytes (<code>mms::room</code>: the message measured with its media empty, two bytes a medium kept for their lengths).</li>
+<li><strong>The carrier's answer</strong> (<code>mms::conf</code>): the M-Send.conf Android hands back, its status (Ok, else why not) and its Message-ID; any header not needed passed over by its form.</li>
+<li><strong>Checked</strong>: <code>cargo test --release -p sioul-core mms</code> (the headers byte for byte; a picture with words, words to two numbers, three media, lengths at their edges, a picture of 600 KB; the measure equal to the length; numbers written plainly; what cannot be written refused; the answer read), and Android's own parser on a computer's JVM (<code>android/jvm-checks/MmsCheck.java</code>): each message Rust writes (<code>android/jvm-checks/mms-samples.jsonl</code>, which the tests keep equal to what the encoder writes now; <code>SIOUL_MMS_SAMPLES_WRITE=1</code> writes it anew) reads as a SendReq with its key, numbers, version, date, class, reports, and each part's type, name, Content-ID, place, charset and very bytes; each answer as a SendConf. A message Android cannot read would be sent but never filed in your messages.</li>
+<li><strong>The request</strong> (<code>texts::Request</code>): its media (<code>media</code>: each a content's hash, its type and its size, never a file's name), its words in <code>words</code>, and <code>body</code> left empty, so that a phone whose Sioul predates multimedia messages refuses it ("empty") rather than sending its words alone; the computer then says "Not sent: your phone's Sioul cannot send pictures yet. Update it, then send it again." (<code>also</code>, a group's other numbers, is refused, "several", until groups come). Refused from a computer, said at once and again by the phone (<code>texts::refusal_mms</code>): no medium, more than five (<code>MEDIA_MAX</code>), a kind the phone does not send (pictures, videos, sounds, contact cards and calendar entries only), words over 1,600 characters, a short number.</li>
+<li><strong>Its media travel ahead of it</strong>, as sealed blobs of the sharing (content-addressed: one sent twice travels once), each also sealed on the computer that wrote it so that the message shows it at once; they go up first on the urgent lane, before the request that names them (<code>remote::send_urgent</code>, each asked of the server by its own name: <a href="database.html#sent-to-the-server-too">database.md</a>); the other computers bring them as they bring a received picture. Send again sends the same media again, already there.</li>
+<li><strong>On the phone</strong> (<code>texts.rs</code>, <code>Step::prepare</code>, at the quick step): a multimedia message that may go is made ready before anything is claimed: its media looked for first by their files alone (<code>sealed_here</code>, a look at each file's place): one not there yet is asked for by its name and nothing else is done, neither the log read nor Android asked nor any medium opened, so that each step while it waits for its media, a dose's alarm's included, is as quick as one with nothing to send (the review's re-check, L-a: with 20,000 texts in the log and a message waiting for one of its two media, a step took 205 ms here in the order of f79ef03, and takes 0.12 ms now, against 0.065 ms with nothing waiting); then each medium opened from the sharing (the folder, or the copy fetched from its server: the phone asks for one not there yet by its name, <code>blobs::Wanted::media</code>, which its own fetch brings too) and checked against its hash; its message built (<code>mms::encode</code>) and measured against what its SIM's carrier takes now (Android's live value, <code>getCarrierConfigValues</code>, never one raised): larger, it is refused, "Not sent: it is larger than your carrier takes from this phone.", never left to Android's error 5; then written and flushed in the private texts folder (<code>outgoing/&lt;key&gt;.pdu</code>). Only then is its key claimed in the ledger, flushed, and Java hands it to Android by its address in Sioul's file provider (<code>TextSend.sendMms</code>, <code>sendMultimediaMessage</code>, SEND_SMS alone). The phone's log is read for a conversation's last SIM only when a request about to go names none (<code>Step::sim_for</code>, once a step at most): never in a step whose requests are decided, as every step is but the one that sends, a dose's alarm's included (the review of 18 October 2026, M-1: with 20,000 texts in the log, such a step took 172 ms on this computer at d93874a, which read the log at each step, and takes 65 µs now; <code>texts::tests::a_quick_step_reads_the_log_only_for_a_text_about_to_go</code>, and <code>a_quick_step_s_time_with_twenty_thousand_texts</code>, ignored, run with <code>--ignored --nocapture</code>). A medium not there yet: nothing claimed, nothing said, looked at again at the next step; at the quarter of an hour, "Not sent: its pictures or files did not reach your phone within 15 minutes."</li>
+<li><strong>What became of it</strong>: Android's word comes to <code>TextSend.Result</code> by an explicit, mutable intent, with the carrier's answer (M-Send.conf) and the HTTP status Android adds to a failed post: sent only when Android said Ok and the carrier did (<code>texts::took</code>; Android's Ok alone is not the carrier's), its row named as the log names it (<code>mms-31@&lt;date&gt;</code>); Android's Ok with no answer of the carrier's Sioul can read, the provider decides (<code>Texts.findMms</code>: each row of Sioul's with the key, its box and the carrier's status Android read in it): in the sent box, sent; among the failed with a refusal Android read, not sent and why; else (Android filed it among the failed with an answer it could not read either, after the carrier's HTTP 2xx, which its Ok always follows, or in no box) "Your phone may have sent it: your carrier took it with an answer neither your phone nor Sioul could read. Ask whether it came before you attach it again.", with no Send again (the re-check, I-g); a sent box Sioul cannot read at that moment (the permission withdrawn, the query failed: <code>Texts.findMms</code> says so) is looked at again at the next step, and by the look below until Android's last word, never read as "not there". Android's code 4 with no HTTP status (or one under 400) says that each of its three tries ended on the network, a read timeout after the message was posted included (<code>MmsHttpClient</code>, <code>MmsRequest</code>, android16-release): the carrier may have taken it, once or more, so the page says "Your phone may have sent it: the mobile network failed at each of Android's tries, perhaps after your carrier took it. Ask whether it came before you attach it again.", with no Send again (the review of 18 October 2026, M-2); with a status of 400 or more, the carrier refused it. Android's code 0 (it stopped the request) and 1 (an unexpected failure, which may come after the message went), and any code Sioul does not know, are said in doubt too, "Your phone may not have sent it: Android met an unexpected failure. Look in its messages before you send it again.", with Send again. Every failure in words (<code>texts::mms_failure</code>): mobile data off ("Not sent: mobile data is off on your phone, and multimedia messages need it. Your phone will not try again."), no mobile network within Android's 30 minutes, no multimedia settings for the carrier, not readable, an inactive SIM, the carrier's messaging app asking for it to be tried again later (code 6), too large for the satellite link the phone was on (code 13); the carrier's refusal, its content refused (too large, or a kind it does not carry), a plan without multimedia messages, no credit left, or not taken at that moment. Never "Delivered": no report is asked. Its file goes once its outcome is written.</li>
+<li><strong>Never twice, for a multimedia message</strong>: the rules below hold as for a text: one random key (also the message's transaction id, which Android files in the provider's <code>tr_id</code>), one named phone, the ledger flushed before Android is asked (here after the message is built, measured and written: a crash before the claim leaves nothing done), the mark, the expiry, no retry by Sioul. After a crash, or a phone restarted while Android waited for a network (its queue lives in memory), a claim with no word, handed or not, is looked for <strong>by its key at each step from 40 minutes on</strong> (<code>texts::LOOK_AFTER_MMS_MS</code>: Android may wait 30 minutes for a network before its first try) <strong>until Android's last word, 100 minutes on</strong> (<code>texts::MMS_LAST_WORD_MS</code>: each of its three tries asks for the network again and may wait 30 minutes and 5 seconds for it, then two minutes on it, with 2 and 4 seconds between: some 97 minutes; <code>MmsRequest</code>, <code>MmsNetworkManager</code>, android16-release). Found in the sent box, sent. Meanwhile, past 40 minutes, the page says "Your phone is still trying to send it: Android may keep trying until about 16:20."; past that time with no word from the phone, which will say at its next step, "Waiting for your phone (it last shared at 15:02)." (the re-check, I-b). Not found by then: "Your phone may not have sent it: look in its messages before you send it again." Android may hold a message longer: it sends four at once, and holds one for another SIM until the current SIM's are done, so a fifth message, or one behind a slow one, may still go after the doubt is said (the re-check, I-c). Android itself posts a message again when the carrier's answer to it was lost (three tries): the carrier may, rarely, take it twice; Sioul never adds a try of its own.</li>
+<li><strong>What its carriers let the phone send</strong>, said in its outcomes (a line of no request's, <code>"state": "limits"</code>): each SIM's largest message, the picture size it advises, how many people one message may go to, whether groups and multimedia messages are allowed, numbers only, never a carrier's name; when it changes, else once a day (<code>Step::publish_limits</code>, <code>texts::limits_of</code>). A computer of an older Sioul passes it over: no request has its key. The page offers Attach only for a phone that said it, and Settings ▸ Devices ▸ this phone's card ▸ Texts shows the same values, as Android says them, read only.</li>
+<li><strong>Checked</strong>: <code>cargo test --release -p sioul-core texts</code> (the refusals, an older phone's "empty" and its words, the look until Android's last word and the words meanwhile and after, each result's words, codes 0 to 13 and one unknown, the limits line, the request shown with its words and media, the writers and where a device stands), <code>-p sioul-app texts</code> (a stand-in Android: the message waiting for its picture then claimed once, the log never read and nothing opened while it waits, its bytes as Android gets them, sent on the carrier's Ok with its row; too large, a carrier with none, Android refusing; expired with its media missing; Android's Ok alone, the sent box, a refusal Android read, an answer nobody could read; a look not made; Java's results kept a month and trimmed without loss; a device counted, gone, not known yet; the limits said), <code>-p sioul-sync lane</code> (its media up before it, never twice, the phone's fetch by name) and <code>asking</code> (counted, gone, not known yet), and the JVM checks (<code>TextsCheck</code>: Java's line of the result, the file's address in the provider, a SIM's values). Not tried on a phone yet (<a href="android.html#texts">android.md</a>).</li>
+<li><strong>What you attach, made fit on the computer</strong> (<code>crates/sioul-app/src/attach.rs</code>, Qt in <code>cpp/pictures.cpp</code>, in a thread of its own, never the window's), before anything travels, so that the sharing, the server and the phone only ever carry what will be sent:<ul>
+<li><strong>How much</strong>: the whole message at most the smaller of what the phone said its SIM's carrier takes (the SIM the conversation last used; not known, the smallest of those that take multimedia messages) and what the Texts page's ⚙ chose on this computer (<code>texts.toml</code>, <code>mms_kb</code>), never above Android's own ceiling for one (8 MB, <code>texts::MMS_MAX_EVER</code>), whatever a line says; a phone's line dated more than a day ahead of this computer's clock is passed over (<code>texts::limits_of</code>: a phone whose clock was once set ahead would be read by it until that date). The phone measures again against its SIM's live value at each send. The room for the media is the message's own measure (<code>mms::room</code>) with its media empty, its words the most they may weigh (1,600 characters of four bytes each) and the longest number a message goes to (<code>mms::LONGEST_NUMBER</code>, 15 digits after its +), so that neither typing nor the number the phone writes pushes it over; each medium's length is kept as many bytes as the limit's own (four from 2 MB on).</li>
+<li><strong>A picture</strong> is told by its first bytes, never by its name (<code>attach::sniff</code>): JPEG, PNG, WebP, TIFF, BMP, GIF, HEIC, AVIF, JPEG XL. Only that format's reader of Qt decodes it, no other tried, so that none of the documents Qt's plugins can also render (PDF, SVG, PostScript, a camera's raw file) is ever opened here. Where this computer's Qt reads no such picture (HEIC on most), it is refused: "this computer cannot read HEIC pictures. Send it from your phone." KDE's image formats read HEIC and AVIF on Linux; Apple's systems read HEIC.</li>
+<li><strong>Always written again</strong> as a baseline JPEG, even one that fits: read with its orientation applied (its EXIF tag), decoded at about the size wanted (a JPEG in eighths of its own), turned into sRGB from its own profile, laid on white where it is transparent, then written from a fresh copy of its pixels, which holds no metadata at all: no EXIF (no GPS position, no camera, no time), no XMP, no IPTC, no comment, no PNG text, no colour profile. Qt's readers keep a JPEG's comments and a PNG's texts as the image's own text, which its writer would write back, and its colour space as a profile: the fresh copy carries neither, and the file holds JFIF's header, the tables, one frame and one scan.</li>
+<li><strong>Made small in steps</strong> (<code>attach::fit</code>): the long side at most 1,600 pixels (OMA's guaranteed size), and the carrier's advice (a phone with no carrier file says 640 × 480: such pictures are smaller, never refused for it); quality 85; over its share, the quality searched down to 50, its interval halved four times at most; still over, a quarter smaller and searched again; never under 480 pixels: "this picture cannot be made small enough for a multimedia message."</li>
+<li><strong>As they are, when they fit</strong>: videos (MP4, 3GP, MOV, WebM), sounds (AMR, M4A, AAC, MP3, Ogg, WAV), contact cards (vCard) and calendar entries (vCalendar, iCalendar), told by their first bytes as pictures are, never by their names (<code>attach::sniff_medium</code>: ISO's boxes and their brands, WebM's header and its DocType, AMR's, Ogg's, WAV's, an ID3 tag, or a whole audio frame, AAC's or MPEG's, with the next frame's header where its own says, so that a text in UTF-16, which begins with FF FE, is no sound; BEGIN:VCARD and BEGIN:VCALENDAR; the name only tells an MP4 of sound from one of video; the first 16 KB read), copied no larger than they were weighed (a file grown since is refused, never cut), <strong>with whatever their files hold</strong>: a video may hold where it was filmed, a sound its tags. Too large, refused: "a multimedia message takes 600 kB at most. Send it from your phone." No re-encoding of videos or sounds. <strong>An animated GIF</strong> (more than one frame) keeps its frames as they are, written again without its comments, its plain-text blocks, other programs' blocks (XMP, a colour profile, an editor's notes) and what follows its end; each frame's timing written as its four bytes alone and the loop block as its count alone, whatever a crafted GIF puts in them besides; its end written when it lacks one, as Qt reads such a GIF (<code>attach::gif_pictures_alone</code>, no frame decoded: each block says its length).</li>
+<li><strong>Other files</strong> are refused, whatever their names say, "Send it by mail.": a phone may never open them in a multimedia message (a PDF named <code>.mp4</code> among them). A folder, a picture that does not decode, a file that does not read: "it could not be read."</li>
+<li><strong>Five at most</strong> a message (<code>texts::MEDIA_MAX</code>; a sixth: "one message holds five pictures or files at most."); what goes as it is first, in its order; the pictures share equally what is left (<code>attach::share</code>), 16 KB each at least, or the last ones are refused, "too many pictures for one message beside the rest."; then what a picture going at its best (its first long side, quality 85) leaves, with the shares of those refused, goes once to those made smaller.</li>
+<li><strong>Where they wait</strong>: in Sioul's cache, yours alone (<code>texts-attached/</code>, made 0700, its files named by when and rank, never by the file chosen), deleted once the message is shared, when you remove them all, open another conversation or go back to the list, when the page goes out of sight, and at the window's next start after Sioul quit or crashed with files attached (<code>texts::at_start</code>); made again from the files chosen when one is removed (the others then share anew) or when the limit changed since. Sent, each is sealed in the sharing and here as every medium (above), named in the message by its kind and rank (<code>image1.jpg</code>).</li>
+</ul>
+</li>
+<li><strong>The Texts page's ⚙</strong>, on a device without telephony (<code>TextsSending.qml</code> behind the row <code>texts.sending</code> of <code>settings::for_view("texts")</code>, <code>texts.rs</code> <code>sending</code>): how much a multimedia message sent from here may weigh, "Up to your carrier's limit (600 kB)" (the carrier's own, 614,400 bytes until the phone said) or "300 kB, for older phones and some networks abroad", saved at once; never above what this computer prepares (8 MB), whatever a line says; under it, what your phone said its carrier takes, a line for each SIM, read only. A phone has no such choice: Settings ▸ Devices ▸ this phone's card ▸ Texts shows its carriers' values, read only.</li>
+<li><strong>On the page</strong> (<code>TextsPage.qml</code>): <strong>Attach</strong> under <strong>Send</strong>, offered only once the phone said what its carrier takes (before, a file dropped says why); files dropped anywhere on the page are attached to the conversation open. While they are made fit, "Making them fit…" and Send waits. Each is shown as it will go: a picture as it was written again, with its size ("Picture, 412 kB"), the others by their kind and size, each with ×; why any did not go, a sentence each; under Send, how much the message takes, "One multimedia message (412 kB of 600 kB)", counted as you type from their sizes (<code>mms::size_with_lengths</code>, the same measure). Send then sends one multimedia message: its media sealed and on their way first, the words with them; a picture alone needs no words.</li>
+<li><strong>Checked</strong>: <code>cargo test --release -p sioul-app --test attach</code> (on each system's CI too, with its own Qt: <code>.github/workflows/build.yml</code>), with Qt, offscreen, on pictures the test makes byte by byte with made-up metadata in every field (a GPS position in the Atlantic): a camera's JPEG (EXIF with orientation 6, GPS, maker, model and time; XMP; IPTC; a comment; a profile whose red and blue are sRGB's blue and red) comes out turned, its red blue, holding only JFIF, the tables, one baseline frame and one scan, none of the made-up words; a PNG with texts, XMP and EXIF, its transparent half white; a TIFF with its description and GPS; a WebP with EXIF, XMP and the profile (made by Pillow); a BMP and a still GIF; an animated GIF given a comment, XMP and words after its end comes out its frames alone, byte for byte as before them, Qt reading its three frames, and is refused over 20 kB; a HEIC refused where Qt reads none; a large picture of noise decoded at 1,600 pixels, made small for a third of its size, at the carrier's 640 pixels, never into 4 KB; a whole message of five (a picture, a PNG, a video, a card, an animated GIF; a sixth too many) within 300 kB with the most words and the longest number, its files named by when and rank; the refusals (a PDF named <code>.mp4</code> among them: another file). Without the fresh copy, the test fails on the comment and the texts written back and on the profile; without the orientation or the sRGB, on the size and the colour (tried on 18 October 2026). With <code>SIOUL_ATTACH_SAMPLES</code> naming a folder, each picture in it is checked the same way: libheif's public HEIC example, given made-up EXIF, GPS and XMP, came out a clean JPEG. <code>-p sioul-app attach</code> (the steps, the shares, the first bytes of pictures and of media, whole audio frames, UTF-16 notes and a UTF-16 contact card refused, WebM by its DocType, the kinds, an animated GIF's frames alone, a crafted one's timing and loop values alone, one with no end, the room with any number and any words) and <code>texts::tests::what_a_message_from_here_may_weigh</code>; <code>tst_texts.qml</code> (Attach offered once the phone said, the round last asked alone taken, the counter, Send as one multimedia message, one removed, another conversation, a changed limit).</li>
+</ul>
+<h2 id="the-page-on-a-computer">The page, on a computer<a class="headerlink" href="#the-page-on-a-computer" title="Permanent link">&para;</a></h2>
+<p><strong>Texts</strong> is a page of the window, under Mail among the places on the left (<code>TextsPage.qml</code>, the window's page 14), laid out as Mail is: the list on the left, what you open on the right.</p>
+<ul>
+<li><strong>The conversations</strong>, on the left: newest first, people by your address books' names, their last words on one line, when, and "A draft by an AI agent waits here." where one does. Over them, the search looks through every text's words, a medium's name, and the people's names and numbers (<code>texts::search</code>, case and accents aside); each conversation found shows the newest text holding the words. With nothing in the list, the page says why: no texts yet, or none holding the words.</li>
+<li><strong>A conversation</strong>, on the right, as a thread: the whole history in the order it was written, a text that reached the phone late placed when it was sent and said so (<a href="#when-a-text-was-sent">below</a>), each day said once over its first text ("Today", "Yesterday", "Monday 5 October", the year added when it is another), yours on the right and theirs on the left on Sioul's quiet surfaces, each with its time. For a text written here, its state in words, never in red: "Waiting for your phone (it last shared at 14:02).", "Your phone is sending it.", "Sent at 14:03.", "Delivered at 14:03.", "Not sent: the phone had no signal. Your phone will not try again.", "Not sent: it waited more than 15 minutes for your phone.", "Your phone may not have sent it…", with <strong>Send again</strong> where it can be. The text Android filed shows once, with its state. A group is read only: answer it from your phone. A thread read to its end stays at its end as a text comes.</li>
+<li><strong>Read again at once</strong>: while the page is open, each exchange that brings texts, an outcome or media (the sharing's word, <code>sharedIn</code>, naming <code>data/texts/</code>; the media brought here say so too) reads the list and the conversation open again: the conversation stays open, the draft being typed stays, the row chosen stays chosen, the list at its top stays at its top (the conversation that just got a text shows there) and one scrolled down keeps its top row; a thread read to its end shows the new text, and one read back keeps the messages at its top where they were: the top one, found a few pixels down past the rows' spacing, and the next two, each by its words, its time within its second (its copy may be another phone's now, timed to another millisecond) and its rank among messages so alike; the first still there keeps its place (a request's bubble replaced by its text: the next one), else the top one's place does, never the view's old coordinates nor the conversation's first message. Only what the phones' logs added is read (<code>texts::Logs</code>: a log only grows; another file under its name, or one cut short, is read again whole; a file is taken for unchanged only by its size, time, inode and change time, so that one whose time was set back is read again; on Windows, Rust's standard library gives neither, though NTFS keeps a file ID and a change time, and NTFS's tunnelling gives a file made again within seconds under the same name the old one's creation time, so there such a file is read again once its size or time changes), and each text's fingerprint is made once, as its line is read, the line then kept without its raw columns (20,000 lines read whole and hashed at each refresh took 0.3 s on the window's thread; cloning their raw columns at each refresh, 0.14 s). Never on a clock of its own: the page is read again when something came, when it is shown again, and with the Porch's news. Tested: <code>crates/sioul-app/tests/qml/tst_texts.qml</code>, <code>texts::tests::the_logs_are_read_again_only_where_they_grew</code>.</li>
+<li><strong>Media</strong>: a picture shows in its message; a sound, a video, a contact card or another file says its kind and size, with <strong>Open</strong> (in the program your computer uses for it) and <strong>Save…</strong>. A medium not here says why: too large (on your phone), not downloaded by your phone, or on its way.</li>
+<li><strong>Deleted on your phone</strong>: the text stays, said so quietly.</li>
+<li><strong>Links, selection, copy</strong> (25 October 2026): a text's web links (http and https alone) are clickable, shown whole as written (<code>reading::linkify_whole</code>: a site said alone would hide where a link leads), and open in your browser, never in Sioul, which fetches nothing; the words are escaped in Rust, no other markup made. A text's words are selected with the mouse and copied (Ctrl+C), or the whole text, or the selection, from its menu (right click). The phone has no Texts page: its own texting app does all this.</li>
+<li><strong>Archive</strong> (25 October 2026): <strong>Archive</strong>, over a conversation, takes it out of the list, its texts kept, until a newer text comes; <strong>Archived</strong>, over the list, shows the archived ones, and <strong>Put back in the list</strong> restores one. A sealed mark in <code>data/texts/marks/</code> (<code>archived</code>: up to its newest text; <code>restored</code>), the latest written holding, so that every computer follows (<code>texts::tests::marks_read_hide_and_fold</code>).</li>
+<li><strong>Unread</strong> (23 October 2026): a text in, newer than a week (<code>texts::UNREAD_DAYS</code>), after the conversation's last read mark, counts as new; the list says how many, its name in bold. Opening a conversation writes a read mark (<code>texts::TextMark</code>, <code>read</code>: its newest text in) in this device's file of <code>data/texts/marks/</code>, so that it is read on every computer, and marks the phone's notifications of it seen (<code>phonemsgs::seen_for</code>).</li>
+<li><strong>On the Porch</strong> (<code>texts::notices</code>, under "From your phone"): one notice per conversation with new texts, "14:02, a text from Dr Martin: “…”", opening it here; it comes when the text does, and a text that came 5 minutes or more after it was sent says when it was sent too: "01:55, a text from Dr Martin: “…” (sent at 22:10, 3 h 45 earlier)". A phone's notification of a text (the SMS app's, from one number) is the same message as a text here when it came from that number within three minutes of it (<code>texts::folded_into</code>, <code>FOLD_MS</code>): it is folded into the notice, never a line of its own; a notification of a text Sioul does not hold (the part off here, the text not come yet) stays a line as before.</li>
+<li><strong>Read on the phone</strong> (4 November 2026): a conversation read in the phone's own SMS app is read in Sioul too, on every device: at a step after the phone's texts changed (Android's provider, watched, says a conversation read there as a change), and once an hour all the same, the phone asks Android the provider's <code>read</code> column of its own texts that no device read yet, a few rows by their ids (<code>Texts.flags</code>); each conversation read there up to a text gets a read mark up to it (<code>texts::TextMark</code>), its texts' notices are Read on every device's Porch, and the phone's notifications of them with them (<code>texts::read_on_phone</code>, in the app). A notification of the SMS app you open or swipe away on the phone, or that it withdraws, reads its messages too (<a href="android.html#notifications-from-other-apps">android.md</a>).</li>
+<li><strong>Mark read from a computer</strong>: the conversation is read in Sioul's Texts on every device, and on the phone the SMS app's notification of it is taken away through the listener (<code>cancelNotification</code>; <code>phonemsgs::withdrawn</code>, AppNotes.withdraw). The SMS app's own unread mark stays: only the default SMS app may change the SMS provider, and Sioul never takes that role.</li>
+<li><strong>Delete…</strong> (23 October 2026): Sioul is never the phone's SMS app (it asks no SMS role, above), and Android lets only that app delete from its provider, so nothing is deleted on the phone. Its texts until now (and the texts written from here to it) leave Sioul: a sealed mark (<code>hidden</code>) in <code>data/texts/marks/</code>, read by every device; the computers show them no more and drop their media; the phone writes its own log again without them (<code>texts::drop_hidden</code>, after each import step, its one writer), so every computer's copy follows, and never writes them back in (<code>texts::tests::a_conversation_deleted_in_sioul_leaves_the_phones_log_for_good</code>, in the app). The page says the phone's own texting app keeps them. A text that comes later starts the conversation again. Were Sioul the default SMS app, a real deletion with ten seconds to undo would be possible; it is not built, since Sioul never takes that role.</li>
+<li><strong>Writing</strong>, under the thread: an AI agent's drafts first (<strong>Use it</strong> puts their words in the box, and sending stays yours; docs/mcp.md), then what you attach, then the box, with how many texts it takes ("2 texts (180 characters)"; fewer characters per text with accents or signs outside GSM's alphabet), or with media how much of its limit the multimedia message takes, <strong>Send</strong>, and <strong>Attach</strong> (<a href="#multimedia-messages-sent-from-a-computer">above</a>).</li>
+<li><strong>The keyboard</strong>: Up and Down move in the list, Enter opens; in the thread, Up, Down, Page Up, Page Down, Home and End read back and forth; Escape closes the conversation. Tab goes from the search to the list, the thread, the drafts and the box.</li>
+<li><strong>A narrow window</strong> (under 720 pixels), as Mail: the list, then the conversation, and the window's Back.</li>
+<li><strong>Where</strong>: the places on the left; the Porch's "From your phone" lines (<strong>Reply</strong> on a text from a whole number sends one of these texts, <a href="porch.html#from-your-phone">porch.md</a>; <strong>Open on the Texts page</strong>, in its menu, opens the conversation; <strong>Text back</strong> where no Reply is offered) and a person's sheet (<strong>Texts with them…</strong>), through <code>window.openTexts</code>. A phone has no Texts page: its own SMS app is where a conversation opens there.</li>
+<li><strong>One phone sends</strong>: the phone chosen in <code>texts.toml</code> (configuration, this computer's own), else the only phone, else the one that shared last.</li>
+</ul>
+<h2 id="when-a-text-was-sent">When a text was sent<a class="headerlink" href="#when-a-text-was-sent" title="Permanent link">&para;</a></h2>
+<p>A text can reach the phone long after its sender wrote it: a carrier may hold the parts of a long text for minutes or hours, and Android shows a long text only once its last part is in. A thread in the order texts arrived then tells a false story: a text written in the evening shows at dawn, below the replies written while it was on its way, and seems to ignore them. Each thread is therefore in the order its texts were written, and says when a late one arrived.</p>
+<ul>
+<li><strong>Two times.</strong> Android's provider keeps two times for a text in: <code>date</code>, when the phone took it in, and <code>date_sent</code>, the time the sender's operator stamped on it (TP-SCTS; for a long text, that of one part, normally the first). The multimedia provider counts both in seconds. The phone's log keeps every column already, so every line written before this change holds it too: nothing travels again. <code>texts::Text::at</code> stays the phone's own time (the arrival, for a text in); <code>Text::sent</code> is made from the row's columns whenever a line is read (<code>Text::placed</code>, in its deserializer: the window's logs, which then drop the columns, the agents' tools, a phone's own log), and never written.</li>
+<li><strong>Plausible or not</strong> (<code>texts::sent_time</code>): a text in's sending time counts when it is above 0, no more than 2 minutes after its arrival (<code>SENT_AHEAD_MS</code>: more, and the operator's clock is wrong) and no more than 7 days before it (<code>SENT_BEFORE_MS</code>: beyond any operator's validity period, a wrong clock too). A sending time within those 2 minutes after the arrival is the arrival itself, since no text is sent after it came: a reply written at once never shows above the text it answers. Otherwise the arrival stands, with nothing said. A text out keeps its own <code>date</code>, when the phone sent it.</li>
+<li><strong>The thread</strong> is in the order of that time (<code>Text::time</code>), a tie by the message's name as before, so that a text that came late sits where its sender wrote it, before the replies written while it was on its way. When it reached the phone 5 minutes or more after it was sent (<code>texts::LATE_MS</code>), its time says when it arrived: "22:10 · arrived 01:55, 3 h 45 later" (<code>texts-arrived</code>, in each language: "12 min", "3 h 45", "1 day 3 h"). Under 5 minutes, nothing: operator clocks drift by seconds. The search of the archive gives the newest written first.</li>
+<li><strong>What stays on the arrival</strong>: a row's name (<code>sms-&lt;_id&gt;@&lt;date&gt;</code>, <code>Row</code>) and everything that points at it (outcomes, deletions, rows re-dated, a text sent from a computer found again); the list of conversations, its order, the time it shows and its last words; what is new (<code>texts::unread</code>, the read marks); a conversation deleted or archived in Sioul; a phone's notification folded into its text (<code>folded_into</code>); and the Porch's notice, which comes when the text does. A text that comes late is new when it comes: ordering conversations by when their texts were sent would bury it under those that came meanwhile.</li>
+<li><strong>Agents</strong> (<code>texts</code>, <code>search_texts</code>; <a href="mcp.html">mcp.md</a>): <code>at</code>, <code>when</code>, <code>day</code> and <code>time</code> are when a message was written; one that arrived 5 minutes or more later adds <code>arrived</code> (ms), <code>late_minutes</code>, and its line says "arrived 01:55, 3 h 45 later". The tools' descriptions say which time is which: an agent that took the arrival for the time a text was written would read a delay as a person's silence.</li>
+<li>Tested: <code>texts::tests::a_late_text_sits_where_it_was_written_and_says_when_it_arrived</code>, <code>a_sending_time_out_of_reason_is_the_arrival</code>, <code>a_multimedia_message_s_sending_time_counts_in_seconds</code>, <code>a_late_text_keeps_its_name_its_row_and_its_place_in_the_list</code>, <code>every_read_places_a_line_in_time</code>, <code>how_late_is_said_in_minutes_hours_and_days</code> (in the core); <code>mcp::tests::late_texts_say_when_written_and_when_arrived</code> (sioul-cli); <code>tst_texts.qml</code> and <code>tst_phonemessages.qml</code> (the note, the Porch's notice).</li>
+</ul>
+<h2 id="parts-still-on-their-way">Parts still on their way<a class="headerlink" href="#parts-still-on-their-way" title="Permanent link">&para;</a></h2>
+<p>A long text travels in parts (a text of more than 160 characters, or of 70 with accents and signs outside GSM's alphabet, is several), and Android hands it over only once its last part is in: until then no app, the phone's own texting app among them, shows any of it. A carrier may hold some parts for hours. The thread then says that a long text is on its way, so that a silence is not read as one.</p>
+<ul>
+<li><strong>What Android keeps</strong>: each part, as it comes, in <code>content://sms/raw</code> (AOSP's <code>InboundSmsHandler</code>, android16-release): its sender, the reference all parts of one text share, how many parts the text has, this part's place, the time the sender's operator stamped on it, its SIM, and its words and PDU. Once the text is whole and handed over, its parts are marked done (<code>deleted = 1</code>) and taken out an hour later; a text whose last part never comes has its parts deleted 7 days on (<code>SmsBroadcastUndelivered</code>).</li>
+<li><strong>Whether Sioul may read it</strong>: Android 16's <code>SmsProvider</code> asks <code>READ_SMS</code> to read anything under <code>content://sms</code> (its manifest's <code>readPermission</code>, with the matching app op), and its <code>raw</code> table nothing more: no SMS role, no privileged permission. An app that is not the SMS app gets a restricted view of the texts' own table and no subqueries; <code>raw</code> is read as it is, filtered by the user's SIMs.</li>
+<li><strong>What Sioul reads</strong> (<code>Texts.arriving</code>, <code>texts-arriving</code>): the parts of plain texts (a part with a port is a multimedia message's notice, never counted) of two parts or more not handed over yet, <code>deleted = 0 AND count &gt; 1 AND (destination_port &amp; 65536) != 0</code>; of each, its sender, reference, count, place, time and SIM (<code>Texts.SEGMENT_COLUMNS</code>), never its words nor its PDU.</li>
+<li><strong>On the phone</strong>, at each quick step (<code>Step::publish_arriving</code>): the parts grouped as Android groups them (sender, reference, count; and the SIM), each place once (<code>texts::arriving_from</code>); a text whose parts all came left out, since it comes as a text; said in the phone's outcomes as a line of no request's (<code>"state": "arriving"</code>, <code>texts::Arriving</code>: its sender's number as Sioul keys it, the parts come, the count, the earliest sending time) when it changed, and once more with none when the last parts came. A computer of an older Sioul passes it over: no request has its key.</li>
+<li><strong>On a computer</strong>: each phone's newest such line (<code>texts::arriving_now</code>), never one more than 7 days old (<code>ARRIVING_KEPT_MS</code>, Android's own limit) nor one dated more than a day ahead of this computer's clock; under the conversation's thread, quietly: "A long text is on its way to your phone: 4 of its 9 parts had come at 14:20; it was sent at 14:02." (<code>texts-on-the-way</code>). The words received so far are not shown: Android keeps them, but a text cut in its middle can say the opposite of the whole.</li>
+<li><strong>Agents</strong>: <code>texts</code>, on a conversation, says it after the messages, outside the frame of others' words, and gives it as data (<code>on_the_way</code>: parts, count, sent, and when the phone said so).</li>
+<li>Tested: <code>texts::tests::a_long_text_on_its_way_is_said_by_its_parts</code> (in the core), <code>texts::tests::a_long_text_on_its_way_is_said_when_it_changes</code> (in the app, a stand-in Android), <code>TextsCheck</code> (Java's part as Rust reads it, the columns and the selection), <code>mcp::tests::late_texts_say_when_written_and_when_arrived</code>, <code>tst_texts.qml</code>. Not tried on a phone yet.</li>
+</ul>
+<h2 id="each-text-once-across-phones">Each text once, across phones<a class="headerlink" href="#each-text-once-across-phones" title="Permanent link">&para;</a></h2>
+<p><strong>Written out</strong> (<code>sioul texts export --to DIR [--inline-media]</code>, <code>crates/sioul-cli/src/waysout.rs</code>, 4 December 2026): the archive opened with the sharing key from the keyring, each text once (<code>texts::one_each</code>), written as SMS Backup &amp; Restore writes its backups, <code>DIR/texts.xml</code>: <code>&lt;smses count&gt;</code>, an <code>&lt;sms&gt;</code> per text with every column its phone gave (<code>Text::fields</code>; a line without them gets <code>address</code>, <code>date</code>, <code>type</code> 1 in or 2 out, <code>body</code>, <code>read</code>, <code>date_sent</code>, <code>sub_id</code> from what it says), an <code>&lt;mms&gt;</code> per multimedia message with its columns, its <code>date</code> in milliseconds as that app reads every date (Android's provider keeps seconds in that column: given as is, every picture message would restore in January 1970), its <code>&lt;parts&gt;</code> (each part's columns, its words in <code>text</code>) and <code>&lt;addrs&gt;</code>; the media beside it, <code>DIR/media/&lt;hash&gt;.&lt;ext&gt;</code> named by the part's <code>src</code>, or inside the part's <code>data</code> (base64) with <code>--inline-media</code>, which that app restores. A part not kept on this computer (too big, not downloaded) is counted and said. Characters XML cannot carry are left out (<code>texts::xml_char</code>). Test: <code>waysout::tests::texts_are_written_as_sms_backup_and_restore_writes_them</code>.</p>
+<p>A text can be in two phones' logs. After SMS Backup &amp; Restore puts an old phone's texts on a new one, the new phone's import reads them again and writes them in its own log, under its own rows and conversations. Everything that lists texts on a computer shows each such text once: the Texts page's conversations and threads, its search, the part's line in the sharing panel ("Keeps 4,830 texts…"), and the agents' tools <code>texts</code> and <code>search_texts</code> (<a href="mcp.html">mcp.md</a>). The phones' logs keep every copy: a text is folded when it is read, never left out when it is written, so nothing is lost if either phone's log goes (<code>texts::one_each</code>). The Porch's lines from your phone are the phones' notifications (<a href="android.html#messages-on-your-computers">android.md</a>), which a restore never makes.</p>
+<ul>
+<li>
+<p><strong>The matching rule</strong> (<code>texts::Print</code>): two copies are one text when they agree on</p>
+<ul>
+<li>the kind (a text or a multimedia message) and the way (received or sent);</li>
+<li>the moment, to the second (the multimedia provider counts in seconds);</li>
+<li>the other people, keyed as Sioul keys numbers, in any order: a text's address; a multimedia message's sender when it was received, those it went to (to, copy, hidden copy) when it was sent, this phone's own address left out however Android or a backup wrote it;</li>
+<li>the words (each text part's, for a multimedia message), with the control characters XML cannot carry left out, since a backup never holds them; an empty part, or one a backup wrote "null", counts as none;</li>
+<li>the media's content types, whatever their case.</li>
+</ul>
+<p>Never the provider's row or conversation, which each phone numbers its own way, nor whether a medium came: a picture over one phone's size is the same message.</p>
+</li>
+<li>
+<p><strong>A text truly there twice stays twice</strong>: for each fingerprint, the page shows as many as the phone holding most of them. The same words sent twice within one second, two rows on each phone, are two texts.</p>
+</li>
+<li><strong>The copy shown</strong> has the most media here, else is the one not deleted, else is the first phone's by name. It is said deleted on the phone only when every copy is. A text sent from a computer is said on its own phone's row (an outcome names its phone as well as its row, and its row by its name: the id Android gave it with that row's date, read from Android when its result came), never on another phone's row of the same number, nor on an older text whose id it took; an outcome written before 16 October 2026 names its row by its id alone, and is said on that id's text only from when its request could be sent to two minutes after the outcome itself (Android files the row before its result comes): never on a text received days later under that id (<code>texts::tests::a_row_is_its_id_with_its_date</code>, <code>each_row_is_one_text_on_a_computer</code>).</li>
+<li>Tested, either way round: <code>texts::tests::a_text_in_two_phones_logs_shows_once_and_one_sent_twice_stays_twice</code>, <code>texts::tests::the_matching_rule_is_what_a_restore_keeps</code>, and the agents' tools in <code>sioul-cli</code> (<code>mcp::tests::texts_only_when_allowed_and_never_sent</code>, a text in two phones' logs).</li>
+</ul>
+<h2 id="on-the-demo-profile">On the demo profile<a class="headerlink" href="#on-the-demo-profile" title="Permanent link">&para;</a></h2>
+<p><code>SIOUL_DEMO_TEXTS=1 tools/demo/run.sh OUT en texts</code> shows the page on stand-in texts written by <code>tools/demo/make-demo.py --texts</code>: four conversations, among them a week's with Priya from the choir, a text deleted on the phone, a multimedia message with a drawn picture and a video left on the phone, texts sent from the computer in each state, and an AI agent's draft. The steps take the page at 1100 pixels, at the window's narrowest (680) and at 1600, and say in the log what passes the window's edge (<code>OVERFLOW</code>, <code>WIDE</code>). They are plain lines marked "demo:", and a plain media file, which only a demo profile reads (<code>SIOUL_DEMO</code>), with a stand-in phone.</p>
+<h2 id="not-checked-yet">Not checked yet<a class="headerlink" href="#not-checked-yet" title="Permanent link">&para;</a></h2>
+<ul>
+<li>On a phone: the permissions' screens on /e/OS, the parts' results, delivery reports from a real carrier, the times through eDrive and through Sioul's own sending; multimedia messages sent by the phone and group texts, on real data (only counts, sizes and states may be looked at).</li>
+<li>Sending: a real text, to a chosen number, with the phone's user present.</li>
+<li>The look after a crash on a real phone; two SIMs.</li>
+<li>Multimedia messages, with the phone's user present (counts, sizes, times and states only): the carrier's values as the phone says them (expected for a French carrier: 614,400 bytes, 2592 × 1944) on Settings ▸ Devices ▸ this phone's card ▸ Texts and in a computer's Texts page's ⚙; the mobile-data switch and /e/OS's words; a first message of some 100 kB, then one just under the limit; airplane mode and a restart during a send; how long the media take to reach the phone; a HEIC picture from the phone attached on a computer that reads them; the picture as received on another phone, its orientation and colours.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="./store.html" class="md-footer__link md-footer__link--prev" aria-label="Previous: The sealed store">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                The sealed store
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="./ai.html" class="md-footer__link md-footer__link--next" aria-label="Next: AI">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                AI
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; 2026 Aurélien Pierre · Sioul is free software, under the GPL-3.0-or-later licence.
+    </div>
+  
+  
+    <nav class="sioul-footer-links" aria-label="More about Sioul">
+      <a href="../privacy.html">Privacy policy</a>
+      <a href="../terms.html">Terms of use</a>
+      <a href="./index.html">For developers</a>
+      <a href="https://github.com/aurelienpierre/sioul" rel="noopener">Source code on GitHub</a>
+      <a href="https://github.com/aurelienpierre/sioul/issues" rel="noopener">Questions and reports, on GitHub</a>
+    </nav>
+  
+  
+    <div class="sioul-footer-made">
+      Made with
+      <a href="https://zensical.org/" target="_blank" rel="noopener">Zensical</a>
+    </div>
+  
+</div>
+      
+        
+<div class="md-social">
+  
+    
+    
+    
+    
+    <a href="https://github.com/aurelienpierre/sioul" target="_blank" rel="noopener" title="Sioul&#x27;s sources and issues, on GitHub" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M216.5 362.5c-66-8-112.5-55.5-112.5-117 0-25 9-52 24-70-6.5-16.5-5.5-51.5 2-66 20-2.5 47 8 63 22.5 19-6 39-9 63.5-9s44.5 3 62.5 8.5c15.5-14 43-24.5 63-22 7 13.5 8 48.5 1.5 65.5 16 19 24.5 44.5 24.5 70.5 0 61.5-46.5 108-113.5 116.5 17 11 28.5 35 28.5 62.5v52c0 15 12.5 23.5 27.5 17.5C441 459.5 512 369 512 257 512 115.5 397 0 255.5 0S0 115.5 0 257c0 111 70.5 203 165.5 237.5 13.5 5 26.5-4 26.5-17.5v-40c-7 3-16 5-24 5-33 0-52.5-18-66.5-51.5-5.5-13.5-11.5-21.5-23-23-6-.5-8-3-8-6 0-6 10-10.5 20-10.5 14.5 0 27 9 40 27.5 10 14.5 20.5 21 33 21s20.5-4.5 32-16c8.5-8.5 15-16 21-21"/></svg>
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog" role="status" aria-atomic="true">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      
+      
+        
+        
+      <script id="__config" type="application/json">{"annotate":null,"base":"..","features":["content.code.copy","content.tooltips","navigation.footer","navigation.instant","navigation.sections","navigation.tabs","search.highlight"],"redirect":null,"search":"../assets/javascripts/workers/search.7d14d953.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.67a597eb.min.js"></script>
+      
+    
+  </body>
+</html>

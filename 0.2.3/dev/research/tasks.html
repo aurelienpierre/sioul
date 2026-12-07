@@ -1,0 +1,7090 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Sioul adapts the demands of work, institutions and money to the person: mail, tasks and everyday admin planned around attention, energy, health and rest, on your own devices.">
+      
+      
+        <meta name="author" content="Aurélien Pierre">
+      
+      
+        <link rel="canonical" href="https://sioul.aurelienpierre.com/0.2.3/dev/research/tasks.html">
+      
+      
+        <link rel="prev" href="./index.html">
+      
+      
+        <link rel="next" href="./done-for-the-day.html">
+      
+      
+        
+          <link rel="alternate" href="/0.2.3/" hreflang="en">
+        
+          <link rel="alternate" href="/0.2.3/fr/" hreflang="fr">
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.svg">
+      <meta name="generator" content="zensical-0.0.67">
+    
+    
+      
+        <title>Starting and keeping up with tasks - Sioul</title>
+      
+    
+    
+      
+        
+      
+      <link rel="stylesheet" href="../../assets/stylesheets/modern/main.4ae390e2.min.css">
+      
+        
+          
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/modern/palette.96d1a7e4.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("../..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
+    
+      
+
+    
+    
+  
+  <meta name="robots" content="noindex">
+  
+  <link rel="icon" type="image/png" sizes="32x32" href="../../assets/images/favicon-32.png">
+  <link rel="apple-touch-icon" href="../../assets/images/apple-touch-icon.png">
+
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer" aria-label="Navigation"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#lowering-the-cost-of-engaging-with-tasks" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+        <aside class="md-banner">
+          <div class="md-banner__inner md-grid md-typeset">
+            
+            <div class="sioul-version">This is the guide of Sioul 0.2.3, published on 7 December 2026, as it was that day.
+      <a href="/">The guide of the version in development</a> ·
+      <a href="https://github.com/aurelienpierre/sioul/releases/tag/v0.2.3" rel="noopener">Download 0.2.3</a>
+  <label class="sioul-version__choice" hidden>Guide for
+    <select data-sioul-versions data-lang="en"></select>
+  </label>
+  </div>
+  <script>
+  (function () {
+    var select = document.querySelector("[data-sioul-versions]");
+    if (!select || !window.fetch) return;
+    var french = select.getAttribute("data-lang") === "fr";
+    fetch("/versions.json").then(function (answer) {
+      return answer.ok ? answer.json() : Promise.reject();
+    }).then(function (versions) {
+      // The version this page belongs to: the folder its address starts with, else main (the root).
+      function split() {
+        var rest = location.pathname.replace(/^\//, ""), here = "";
+        versions.forEach(function (v) { if (v.path && rest.indexOf(v.path) === 0) here = v.path; });
+        return { here: here, page: rest.slice(here.length) };
+      }
+      var now = split();
+      versions.forEach(function (v) {
+        var option = document.createElement("option"), title = v.version;
+        if (!v.path) {
+          title = french ? "en développement (main)" : "in development (main)";
+        } else if (v.date) {
+          var day = new Date(v.date + "T12:00:00");
+          title += " (" + day.toLocaleDateString(french ? "fr-FR" : "en-GB", { day: "numeric", month: "long", year: "numeric" }) + ")";
+        }
+        option.value = v.path;
+        option.textContent = title;
+        option.selected = v.path === now.here;
+        select.appendChild(option);
+      });
+      select.parentNode.hidden = false;
+      select.addEventListener("change", function () {
+        var page = split().page;
+        var home = "/" + select.value + (page.indexOf("fr/") === 0 ? "fr/" : "");
+        var target = "/" + select.value + page;
+        fetch(target, { method: "HEAD" }).then(function (answer) {
+          location.href = answer.ok ? target : home;
+        }, function () { location.href = home; });
+      });
+    }).catch(function () {});
+  })();
+  </script>
+
+          </div>
+          
+        </aside>
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="Sioul" class="md-header__button md-logo" aria-label="Sioul" data-md-component="logo">
+      
+  <img src="../../assets/images/logo.svg" alt="Sioul">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer" aria-label="Navigation">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-menu" viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Sioul
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Starting and keeping up with tasks
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to light colours"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to light colours" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun-moon" viewBox="0 0 24 24"><path d="M12 2v2M14.837 16.385a6 6 0 1 1-7.223-7.222c.624-.147.97.66.715 1.248a4 4 0 0 0 5.26 5.259c.589-.255 1.396.09 1.248.715M16 12a4 4 0 0 0-4-4M19 5l-1.256 1.256M20 12h2"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to dark colours"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to dark colours" for="__palette_2" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Colours as the system has them"  type="radio" name="__palette" id="__palette_2">
+    
+      <label class="md-header__button md-icon" title="Colours as the system has them" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-moon" viewBox="0 0 24 24"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+      <div class="md-header__option">
+  <div class="md-select">
+    
+    <button class="md-header__button md-icon" aria-label="Select language">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-languages" viewBox="0 0 24 24"><path d="m5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6"/></svg>
+    </button>
+    <div class="md-select__inner">
+      <ul class="md-select__list">
+        
+          <li class="md-select__item">
+            <a href="/0.2.3/" hreflang="en" class="md-select__link">
+              English
+            </a>
+          </li>
+        
+          <li class="md-select__item">
+            <a href="/0.2.3/fr/" hreflang="fr" class="md-select__link">
+              Français
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</div>
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search" aria-label="Search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog" aria-label="Search">
+  <button type="button" class="md-search__button">
+    Search
+  </button>
+</div>
+      
+    
+    <div class="md-header__source">
+      
+        <a href="https://github.com/aurelienpierre/sioul" title="Go to repository" class="md-source" rel="noopener">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    aurelienpierre/sioul
+  </div>
+</a>
+      
+    </div>
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="Sioul" class="md-nav__button md-logo" aria-label="Sioul" data-md-component="logo">
+      
+  <img src="../../assets/images/logo.svg" alt="Sioul">
+
+    </a>
+    Sioul
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/aurelienpierre/sioul" title="Go to repository" class="md-source" rel="noopener">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    aurelienpierre/sioul
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1" >
+        
+          
+          <label class="md-nav__link" for="__nav_1" id="__nav_1_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  User guide
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_1_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  User guide
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Home
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_2" id="__nav_1_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  About Sioul
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  About Sioul
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/why.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Why Sioul works this way
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/how-it-is-built.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  How Sioul is built
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/research.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Built on research, and on refusals
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/glossary.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sioul's words
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_3" id="__nav_1_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Getting started
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Getting started
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/getting-started.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Getting started
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/install.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Install
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/first-steps.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The window and signing in
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/going-further.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Going further
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/second-device.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A second device
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_4" id="__nav_1_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sioul for…
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_4_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_4">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Sioul for…
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/for-parents.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Parents
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/clients.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Consultants and freelancers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/for-developers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Developers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/for-coworking.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Co-working
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/for-beauticians.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Beauticians
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/for-makers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Craftsmen and artists
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/for-health-professionals.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Health professionals
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_5" id="__nav_1_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The window
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_5_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_5">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  The window
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/porch.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The Porch
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/mail.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Mail
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/tasks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tasks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/agenda.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Agenda
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/contacts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Contacts and the map
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/notes.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Notes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/projects.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Projects
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/supplies.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Supplies
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/time.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Time and invoices
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/budgets.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Budgets and bank accounts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/papers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Papers and letters
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/health.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Health
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/sites.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sites
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/bookmarks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Bookmarks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/rules.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Rules: what Sioul does when something happens
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/accounts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Accounts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/settings.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Settings
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_6" id="__nav_1_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Across Sioul
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_6_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_6">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Across Sioul
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/hours.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Hours: work, your admin, leisure, meals, sleep
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/notifications.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What reaches you, and when
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/pauses.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Pauses: Free time and Pause
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/calls.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Calls: who may ring, and when
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/texts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Texts: read and sent from your computer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/ties.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Ties: the chain from any thing
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/sharing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sharing between your devices
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/ai-agent.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Using an AI agent
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_7" id="__nav_1_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reference
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_7">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Reference
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/status.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What is built, and how far it was tried
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/testing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  How Sioul is tested
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/compatibility.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Works with
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/without-sioul.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Your admin stays usable without Sioul
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/every-app.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Every app that reads what you keep
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/privacy-security.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Privacy and security
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/security-plan.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A security plan you can live with
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/health-data.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Health data and a certified host
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/technical.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  For technical readers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://sioul.aurelienpierre.com/dev/index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  For developers: the design notes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../privacy.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Privacy policy
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../terms.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Terms of use
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../support.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Support Sioul
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  For developers
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  For developers
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Overview
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_2" id="__nav_2_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Start here
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Start here
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../start-here.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A map of the code
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../rust.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Rust
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../qt-quick.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Qt Quick and QML
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cxx-qt.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The bridge: CXX-Qt
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../fluent.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Strings: Fluent
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../android-basics.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Android, the basics
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../end-to-end.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A feature, end to end
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_3" id="__nav_2_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Design
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Design
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../design.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Design
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../research.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What the research says
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../roadmap.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Roadmap
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_4" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_2_4" id="__nav_2_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Research
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_4_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_2_4">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Research
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The research notes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Starting and keeping up with tasks
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="tasks.html" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Starting and keeping up with tasks
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#research" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Research
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Research">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#choice-overload-and-decision-fatigue" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Choice overload and decision fatigue
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#shame-rejection-sensitivity-and-the-overdue-pile" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Shame, rejection sensitivity and the overdue pile
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-wall-of-awful" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The Wall of Awful
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#starting-for-two-minutes" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Starting for two minutes
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#open-loops-and-plan-making" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Open loops and plan-making
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#interruptions-and-getting-back-in" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Interruptions and getting back in
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#implementation-intentions-when-x-i-do-y" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Implementation intentions ("when X, I do Y")
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#autistic-inertia-monotropism-and-transitions" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Autistic inertia, monotropism and transitions
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#autistic-burnout-and-energy-accounting" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Autistic burnout and energy accounting
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#demand-avoidance-and-the-voice-of-the-app" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Demand avoidance and the voice of the app
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#time-blindness-and-the-point-of-performance" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Time blindness and the point of performance
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#visual-timers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Visual timers
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#time-estimates-and-unpacking" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Time estimates and unpacking
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#breaks" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Breaks
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#fresh-starts-head-starts-and-visible-progress" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Fresh starts, head starts and visible progress
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#rewards-without-gamification" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Rewards without gamification
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#interest-based-motivation-and-the-dopamine-menu" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Interest-based motivation and the dopamine menu
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#body-doubling-and-company" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Body doubling and company
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#studies-of-neurodivergent-peoples-task-tools" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Studies of neurodivergent people's task tools
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#apps-what-each-does-well-and-what-sioul-took" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Apps: what each does well, and what Sioul took
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Apps: what each does well, and what Sioul took">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#tiimo-visual-planner" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Tiimo (visual planner)
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#goblin-tools" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Goblin Tools
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#llama-life-a-countdown-per-task" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Llama Life (a countdown per task)
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#structured-energy-monitor-replan" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Structured (Energy Monitor, Replan)
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#routinery-routines-played-step-by-step" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Routinery (routines played step by step)
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#amazing-marvin-opt-in-strategies" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Amazing Marvin (opt-in "strategies")
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#sunsama-guided-daily-planning" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Sunsama (guided daily planning)
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#lunatask-forgiving-workflows" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Lunatask ("forgiving" workflows)
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#inflow-a-cbt-programme-for-adult-adhd" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Inflow (a CBT programme for adult ADHD)
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#forest-a-tree-grows-while-you-focus" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Forest (a tree grows while you focus)
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#akiflow-and-motion" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Akiflow and Motion
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#sanerai" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Saner.ai
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#todoist" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Todoist
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#things-3-and-super-productivity" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Things 3 and Super Productivity
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#finch-and-habitica" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Finch and Habitica
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#nownext-boards-visual-schedules-time-aids-for-adults" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Now/Next boards, visual schedules, time aids for adults
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#views-against-overwhelm" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Views against overwhelm
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#anti-patterns-users-complain-about" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Anti-patterns users complain about
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#notes-links-and-time-tracking" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Notes, links and time tracking
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#ranked-ideas-and-where-they-stand" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Ranked ideas, and where they stand
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#conflicts-and-how-they-are-settled" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Conflicts, and how they are settled
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./done-for-the-day.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Done for today
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./life-admin.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Life admin, beyond tasks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./wearables.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  One's own watch
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./platform.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Google, security keys, GitHub
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./bundling.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Bitwarden, antivirus, sounds, weather
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./capacity-budget.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A day's capacity
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./wellbeing-gain.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Well-being gain as a budget
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./time-estimation.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  How long things take
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./meal-prompts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Meals, naps and sleep prompts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./emergency-pause.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The pause for overwhelming moments
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./global-pause.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Free time, the good moment
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./call-screening.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Screening phone calls
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./android-chats.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Chats on Android
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./sms.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Texts and notifications on the computer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./android-providers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Android's providers and DAVx⁵
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./spam-filter.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The spam filter's evidence
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./openpgp-card.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  OpenPGP on a security key
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./colour.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Colours on the screen
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./calls.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Devices of calls in sites
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./secure-mailboxes.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Secure mailboxes and their record
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./agendas.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Parents, children and two homes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./availability-sharing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sharing one's availability
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./budgets.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Budgets from one income to the next
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./money-ledger.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Money movements, fees and payouts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./persons.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The persons one does admin for
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./mail-topics.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sorting mail by topic
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./link-graph.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The chain of ties
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./android-holding.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Holding other apps' notifications
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./devices.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A device for each part of life
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./invoicing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Invoices: the law and the standard
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./calendar-contacts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  An event's contact and categories
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_5" id="__nav_2_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Building
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_5_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_5">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Building
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../building.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Building and running
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../android.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Android
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../architecture.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Architecture
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../i18n.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Languages
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../words.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The words Sioul looks for
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_6" id="__nav_2_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reference
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_6_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_6">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Reference
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  API reference
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../qml.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  QML files
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_7" id="__nav_2_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Mail
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_7">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Mail
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../porch.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The Porch
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../spam-filter.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Your own spam filter
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../topics.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Mail topics
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../client.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Mail, contacts, calendars
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../servers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What Sioul asks of a server
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../persons.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Persons
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../clients.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Clients and their files
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../notes-folder.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The notes folder
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../virtual-secretary.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Virtual Secretary
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_8" id="__nav_2_8_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tasks and time
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_8_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_8">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Tasks and time
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tasks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tasks, notes, links, focus
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../capacity.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What a day holds
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../pauses.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The two pauses
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../attention.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What reaches you, and when
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../notifications.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Notifications
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../do-not-disturb.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Do not disturb
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reviews.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The end of the day
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../areas.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Areas and hours
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reminders.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reminders
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../rules.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Rules
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../projects.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Projects, time, invoices
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sounds.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sounds
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_9" id="__nav_2_9_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Money and papers
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_9_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_9">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Money and papers
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../accounting.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Accounting
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../papers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Papers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../supplies.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Supplies
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_10" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_10" id="__nav_2_10_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Elsewhere
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_10_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_10">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Elsewhere
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../formats.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Formats and the way out
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../compatibility.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Compatibility
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../extensions.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Extensions
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../google.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Google
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../microsoft.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Microsoft
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../github.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  GitHub
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sites.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sites
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../bookmarks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Bookmarks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../colour.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Colours on the screen
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../health.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Health
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../database.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Several devices
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../store.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The sealed store
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../texts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Texts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ai.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  AI
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../mcp.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  AI agents (MCP)
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  
+                    
+                    
+                    
+                      
+                    
+                    
+                      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+                      <div class="md-sidebar-button__wrapper">
+                        <label class="md-sidebar-button" for="__toc"></label>
+                      </div>
+                    
+                  
+                  <div class="md-sidebar__inner">
+                    
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#research" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Research
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Research">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#choice-overload-and-decision-fatigue" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Choice overload and decision fatigue
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#shame-rejection-sensitivity-and-the-overdue-pile" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Shame, rejection sensitivity and the overdue pile
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-wall-of-awful" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The Wall of Awful
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#starting-for-two-minutes" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Starting for two minutes
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#open-loops-and-plan-making" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Open loops and plan-making
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#interruptions-and-getting-back-in" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Interruptions and getting back in
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#implementation-intentions-when-x-i-do-y" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Implementation intentions ("when X, I do Y")
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#autistic-inertia-monotropism-and-transitions" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Autistic inertia, monotropism and transitions
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#autistic-burnout-and-energy-accounting" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Autistic burnout and energy accounting
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#demand-avoidance-and-the-voice-of-the-app" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Demand avoidance and the voice of the app
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#time-blindness-and-the-point-of-performance" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Time blindness and the point of performance
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#visual-timers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Visual timers
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#time-estimates-and-unpacking" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Time estimates and unpacking
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#breaks" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Breaks
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#fresh-starts-head-starts-and-visible-progress" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Fresh starts, head starts and visible progress
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#rewards-without-gamification" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Rewards without gamification
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#interest-based-motivation-and-the-dopamine-menu" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Interest-based motivation and the dopamine menu
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#body-doubling-and-company" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Body doubling and company
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#studies-of-neurodivergent-peoples-task-tools" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Studies of neurodivergent people's task tools
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#apps-what-each-does-well-and-what-sioul-took" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Apps: what each does well, and what Sioul took
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Apps: what each does well, and what Sioul took">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#tiimo-visual-planner" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Tiimo (visual planner)
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#goblin-tools" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Goblin Tools
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#llama-life-a-countdown-per-task" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Llama Life (a countdown per task)
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#structured-energy-monitor-replan" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Structured (Energy Monitor, Replan)
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#routinery-routines-played-step-by-step" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Routinery (routines played step by step)
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#amazing-marvin-opt-in-strategies" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Amazing Marvin (opt-in "strategies")
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#sunsama-guided-daily-planning" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Sunsama (guided daily planning)
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#lunatask-forgiving-workflows" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Lunatask ("forgiving" workflows)
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#inflow-a-cbt-programme-for-adult-adhd" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Inflow (a CBT programme for adult ADHD)
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#forest-a-tree-grows-while-you-focus" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Forest (a tree grows while you focus)
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#akiflow-and-motion" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Akiflow and Motion
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#sanerai" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Saner.ai
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#todoist" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Todoist
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#things-3-and-super-productivity" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Things 3 and Super Productivity
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#finch-and-habitica" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Finch and Habitica
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#nownext-boards-visual-schedules-time-aids-for-adults" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Now/Next boards, visual schedules, time aids for adults
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#views-against-overwhelm" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Views against overwhelm
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#anti-patterns-users-complain-about" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Anti-patterns users complain about
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#notes-links-and-time-tracking" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Notes, links and time tracking
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#ranked-ideas-and-where-they-stand" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Ranked ideas, and where they stand
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#conflicts-and-how-they-are-settled" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Conflicts, and how they are settled
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+  
+  
+
+
+<h1 id="lowering-the-cost-of-engaging-with-tasks">Lowering the cost of engaging with tasks<a class="headerlink" href="#lowering-the-cost-of-engaging-with-tasks" title="Permanent link">&para;</a></h1>
+<p><strong>The question</strong>: what lowers the cost of starting a task, staying with it, stopping and coming back, for the people for whom that cost is highest: adults with ADHD, autistic adults, people in burnout? This note covers task initiation, time blindness, working memory, decision fatigue, transitions, shame and avoidance, and long lists. It draws on the research literature and on the task apps used in neurodivergent communities.</p>
+<p>Researched on 3 October 2026. "Built", "next" and "refused" say where Sioul stood on 4 October 2026. The rules in short are findings 6 to 20 of <a href="../research.html">research.md</a>; the features are in <a href="../tasks.html">tasks.md</a>.</p>
+<p><strong>How evidence is graded</strong>, as each source was graded at the time:</p>
+<ul>
+<li><strong>meta</strong>, <strong>RCT</strong>: meta-analyses, controlled trials;</li>
+<li><strong>study</strong>: smaller or observational research, its kind said (experiment, field, diary, qualitative);</li>
+<li><strong>clinical</strong>: a clinician's model, guidance or book, without trials;</li>
+<li><strong>user reports</strong>: reviews, Reddit, forums;</li>
+<li><strong>vendor</strong>: an app's own claims.</li>
+</ul>
+<p>Quotations are from the sources. Sources are listed under each section.</p>
+<h2 id="research">Research<a class="headerlink" href="#research" title="Permanent link">&para;</a></h2>
+<h3 id="choice-overload-and-decision-fatigue">Choice overload and decision fatigue<a class="headerlink" href="#choice-overload-and-decision-fatigue" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>More options do not hurt on average, but they do when choosing is hard.</strong> Across 50 experiments (N = 5,036), the mean effect of more options was virtually zero, with large variance (Scheibehenne, Greifeneder &amp; Todd, <em>J Consumer Research</em> 2010; meta). Overload appears reliably when the choice is hard, the options are hard to compare, preferences are uncertain, or the person wants to save effort (Chernev, Böckenholt &amp; Goodman, <em>J Consumer Psychology</em> 2015; meta).</li>
+<li>A to-do list for a tired, anxious person meets all four conditions: tasks cannot be compared (a tax letter against the dentist), preferences are unclear, energy is low.</li>
+<li>"Decision fatigue" as a depleting resource rests on ego-depletion research that failed large replications (Hagger et al. 2016). The robust part is the conditions above, not a willpower tank.</li>
+<li><strong>Rule</strong>: one recommended next step by default, with its reason (the closest date, how many steps it frees), and at most two alternatives behind a key. When several steps are equal, pick one and say so.</li>
+<li><strong>In Sioul</strong>: built. Now shows one step, why it comes now, and the one after it; equal steps are picked, with "Picked for you among equal steps"; two other choices wait behind one click (<a href="../tasks.html">tasks.md</a>, rule 1).</li>
+<li>Sources: https://abcwest.cogs.indiana.edu/pmwiki/pdf/scheibehenne.options.2010.pdf · https://www.kellogg.northwestern.edu/faculty/research/detail/2015/when-product-assortment-leads-to-choice-overload-a-conceptual · https://www.atticusli.com/replication-crisis/choice-overload-jam-study/</li>
+</ul>
+<h3 id="shame-rejection-sensitivity-and-the-overdue-pile">Shame, rejection sensitivity and the overdue pile<a class="headerlink" href="#shame-rejection-sensitivity-and-the-overdue-pile" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Rejection-sensitive dysphoria</strong> (William Dodson's term) is not a formal diagnosis. Research measures rejection sensitivity instead: students with more ADHD symptoms report more fear of negative evaluation (2024); adolescents with ADHD react more strongly to both praise and criticism (2018). The 2026 studies are in <a href="done-for-the-day.html">done-for-the-day.md</a>.</li>
+<li><strong>Criticism and self-compassion in adult ADHD.</strong> 162 adults with ADHD or high traits described criticism with "negative consequences for self-worth and wellbeing", most often for inattention; "receiving understanding from others played an important role in whether criticism was perceived" (Beaton, Sirois &amp; Milne, <em>PLoS ONE</em> 2022). In 543 adults with ADHD and 313 without, self-compassion was lower with more ADHD traits, partly through more perceived criticism, and low self-compassion went with poorer mental health (same authors, <em>J Clin Psychol</em> 2022). Study (qualitative, cross-sectional).</li>
+<li><strong>Self-forgiveness lowers later procrastination.</strong> Among 119 students, those who forgave themselves for procrastinating before a first exam felt less negative affect and procrastinated less before the second, mainly the heavy procrastinators (Wohl, Pychyl &amp; Bennett, <em>Personality and Individual Differences</em> 2010). Study (correlational, prospective).</li>
+<li>Broken streaks lower later engagement, more so with self-blame (Silverman &amp; Barasch 2023; finding 8 of <a href="../research.html">research.md</a>).</li>
+<li><strong>Rule</strong>: the voice is never evaluative: no "overdue", "late", "missed", "failed". A past plan date lapses and the task is simply ready again. Only a real deadline carries a date, said as time left. Text about what happened is descriptive ("Moved to Friday. Moving plans is normal."), the system takes the blame where it is due (the plan held more than the window), and nothing counts postponements.</li>
+<li><strong>In Sioul</strong>: built. Nothing is ever overdue; a day to start that passed says nothing; the date asked is said as time left and, once passed, as "Date asked: 1 October", never in red, never counted; no streaks, no postponement counters, no score (<a href="../tasks.html">tasks.md</a>, rules 2 and 9).</li>
+<li>Sources: https://www.psypost.org/the-adhd-symptom-no-one-talks-about-rejection-sensitive-dysphoria · https://durham-repository.worktribe.com/output/1199919/experiences-of-criticism-in-adults-with-adhd-a-qualitative-study · https://eprints.whiterose.ac.uk/id/eprint/183986 · https://bps.org.uk/research-digest/cure-procrastination-forgive-yourself</li>
+</ul>
+<h3 id="the-wall-of-awful">The Wall of Awful<a class="headerlink" href="#the-wall-of-awful" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Model</strong>: "the emotional impact of repeated failures around a particular task creates a barrier"; "the more one avoids a task, the more bricks are added to the wall": failure, disappointment, shame, fear of being exposed. A task dodged ten times is harder than the same task new. The barrier is emotional, not informational. Unhelpful responses: freeze, flight, fight (self-bullying as fuel), avoidance. Helpful ones: "climb" (pair the task with something pleasant), "build a door" (change the emotional state first), and name the bricks (Brendan Mahan, <em>Overcoming the Wall of Awful</em>, Balance/Hachette, September 2026, written for ADHD, autism, trauma and anxiety). Clinical, no trials.</li>
+<li><strong>Rule</strong>: the age of a task never shows as weight (no "postponed 9 times", no red, no growing badge). An optional one-tap "what makes this hard?" leads to one matching help. A pleasant pairing can be set once and offered when the task starts.</li>
+<li><strong>In Sioul</strong>: "What makes it hard?" is built, without the AI: five answers (I do not know how to start, it is too big, I dread it, it is boring, no energy today), each with one help: its notes and messages opened, a step added, two minutes to start, a lighter day (<a href="../tasks.html">tasks.md</a>, rule 5). Pairings ("sides"): next.</li>
+<li>Sources: https://www.hachettebookgroup.com/titles/brendan-mahan-med-ms/overcoming-the-wall-of-awful/9781538778951/ · https://mishpacha.com/?p=172625</li>
+</ul>
+<h3 id="starting-for-two-minutes">Starting for two minutes<a class="headerlink" href="#starting-for-two-minutes" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Once started, a task is rarely as bad as feared.</strong> Students paged at random for one to two weeks rated avoided tasks as stressful and unpleasant beforehand; once started, "the ratings of task stressfulness, difficulty and unpleasantness decreased significantly". Starting also improved self-attributions the next day, even without finishing (Pychyl's experience sampling; study, small, students, not ADHD-specific).</li>
+<li><strong>An interrupted task pulls to be resumed.</strong> A 2025 meta-analysis found "no memory advantage for unfinished tasks" (Zeigarnik) but "a general tendency to resume tasks" (Ovsiankina) (Ghibellini &amp; Meier, <em>Humanities and Social Sciences Communications</em> 2025; meta; figures in <a href="done-for-the-day.html">done-for-the-day.md</a>). A started task is easier to re-enter than a fresh one is to begin.</li>
+<li>The formal "5-minute rule" has almost no trials (one student project, n = 10, no reported results). Its support is indirect: the sampling above, the pull to resume, and procrastination as mood repair (Sirois &amp; Pychyl 2013).</li>
+<li><strong>Rule</strong>: a two-minute start on every task, ending with a real exit ("stop here, it counts") or "keep going". Stopping after two minutes must count as a success, or the trick loses its honesty.</li>
+<li><strong>In Sioul</strong>: built. "Start" offers two minutes first; at the end, "Keep going" or "Stop here, it counts" (<a href="../tasks.html">tasks.md</a>, rules 5 and 6).</li>
+<li>Sources: https://www.psychologytoday.com/gb/blog/dont-delay/200803/just-get-started/amp · https://journals.macewan.ca/studentresearch/article/view/1184 · https://ideas.repec.org/a/pal/palcom/v12y2025i1d10.1057_s41599-025-05000-w.html</li>
+</ul>
+<h3 id="open-loops-and-plan-making">Open loops and plan-making<a class="headerlink" href="#open-loops-and-plan-making" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>An open goal costs attention until it has a plan.</strong> Unfulfilled goals caused intrusive thoughts and worse performance on unrelated tasks; writing a specific plan for the goal, without doing it, removed the interference (Masicampo &amp; Baumeister, <em>JPSP</em> 2011, five experiments). Study (lab, students; the same lab's ego-depletion work later failed to replicate; this result has not been tested at scale).</li>
+<li><strong>Rule</strong>: capturing a task is not enough to quiet it; capturing its next step with a when is. A task with a planned step can be shown as parked and leave the view.</li>
+<li><strong>In Sioul</strong>: closing the day names the first step for when work comes back, written as a cue and an action ("After breakfast, open the form") (<a href="done-for-the-day.html">done-for-the-day.md</a>). The question "first step, and when?" at capture: next.</li>
+<li>Sources: https://en.wikipedia.org/wiki/Zeigarnik_effect · https://www.psychologytoday.com/us/blog/tech-support/201310/why-your-to-do-list-drives-you-crazy · https://scrapbox.io/nishio/consider_it_done</li>
+</ul>
+<h3 id="interruptions-and-getting-back-in">Interruptions and getting back in<a class="headerlink" href="#interruptions-and-getting-back-in" title="Permanent link">&para;</a></h3>
+<ul>
+<li>After an alert, office workers spent about 10 minutes on the side task and another 10–15 minutes before returning to focused work on the suspended one (Iqbal &amp; Horvitz, CHI 2007; study, field logs).</li>
+<li>A short warning before an interruption lets people encode where they are and what comes next, which shortens the time to resume; keeping the main task visible during that moment helps (Trafton, Altmann, Brock &amp; Mintz, <em>IJHCS</em> 2003; study).</li>
+<li><strong>A "ready-to-resume" plan frees attention for the next task.</strong> In four studies (the first a field survey of 202 professionals), leaving an unfinished, time-pressured task left attention residue that lowered performance on the interrupting task; a one-minute plan (where I stopped, where to resume, what is left) significantly reduced it (Leroy &amp; Glomb, <em>Organization Science</em> 2018; study, field and lab).</li>
+<li>Interstitial journaling (2–4 lines between tasks) is a practice without a trial. Blogs credit it with a "23%" gain citing Di Stefano et al., but that study measured end-of-day reflection in call-centre training, not transitions: the number is not reused.</li>
+<li>Autistic adults say the same: "I just can't get back to the place I was before" (Buckle et al. 2021, below).</li>
+<li><strong>Rule</strong>: a breadcrumb on pause. Stopping asks for nothing but offers one line, "next time, start by…"; the task reopens on that line with what it is tied to; a planned switch gets a heads-up of a few minutes instead of a hard cut.</li>
+<li><strong>In Sioul</strong>: built: one line on stopping, shown when the task comes back; everything tied to a task in its panel; a heads-up two minutes before a session ends (<a href="../tasks.html">tasks.md</a>, rule 6). Pre-filling the line from the last action (the last mail opened, the field reached): not built.</li>
+<li>Sources: https://www.erichorvitz.com/CHI_2007_Iqbal_Horvitz.pdf · https://interruptions.net/literature/Trafton-IJHCS03.pdf · https://www.washington.edu/news/2018/01/16/task-interrupted-a-plan-for-returning-helps-you-move-on/ · https://nesslabs.com/interstitial-journaling</li>
+</ul>
+<h3 id="implementation-intentions-when-x-i-do-y">Implementation intentions ("when X, I do Y")<a class="headerlink" href="#implementation-intentions-when-x-i-do-y" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Meta-analyses</strong>: d = 0.65 on goal attainment across 94 tests (Gollwitzer &amp; Sheeran, <em>Advances in Experimental Social Psychology</em> 2006). In people with mental-health problems, d+ = 0.99 (k = 28, N = 1,636), but smaller for starting to act (d+ = 0.42), with an asymmetric funnel plot (publication bias likely); the only adult ADHD study, a dissertation with 12 people per group, found d ≈ 0.13 for initiation (Toli, Webb &amp; Hardy, <em>Br J Clin Psychol</em> 2016). Meta: strong in general, weak for adult ADHD initiation.</li>
+<li><strong>Children with ADHD</strong>: if-then plans raised Go/No-Go inhibition to non-ADHD levels (Gawrilow &amp; Gollwitzer 2008) and improved delay of gratification and set-shifting (Gawrilow, Gollwitzer &amp; Oettingen 2011a, b); mental contrasting with implementation intentions (WOOP) helped children at risk of ADHD most (Gawrilow et al. 2013).</li>
+<li>The mechanism: the plan hands control to a cue in the situation, so starting depends neither on remembering nor on deciding.</li>
+<li><strong>Rule</strong>: each next step carries a cue, not only a date ("Tuesday window, after coffee → open the form"), chosen from a short list (a window, an event ending, "after lunch") and shown as written when it comes. An optional obstacle line: "If I get stuck on the income field → mark it and go on".</li>
+<li><strong>In Sioul</strong>: next: cues from events rather than clocks (<a href="../tasks.html">tasks.md</a>). The step named when the day closes already takes a cue and an action.</li>
+<li>Sources: https://www.socmot.uni-konstanz.de/publications/implementation-intentions-and-goal-achievement-meta-analysis-effects-and-processes · https://eprints.whiterose.ac.uk/id/eprint/94825/ · https://www.socmot.uni-konstanz.de/publications/implementation-intentions-facilitate-response-inhibition-adhd-children · https://www.socmot.uni-konstanz.de/sites/default/files/Gawrilow_Gollwitzer_Oettingen_Executive_Function_JSCP_2011.pdf · https://www.socmot.uni-konstanz.de/sites/default/files/Gawrilow_et_al_2012_Mental_contrasting_with_implementation.pdf</li>
+</ul>
+<h3 id="autistic-inertia-monotropism-and-transitions">Autistic inertia, monotropism and transitions<a class="headerlink" href="#autistic-inertia-monotropism-and-transitions" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Autistic inertia</strong>: 32 autistic adults (aged 23–64), in focus groups, described difficulty starting, stopping and changing activities, "not within their conscious control" (Buckle, Leadbitter, Poliakoff &amp; Gowen, <em>Front Psychol</em> 2021).<ul>
+<li>What helped: another person ("someone else starting it off", working "side by side", "a stuck buddy that I text"); commitments to others and fixed appointments; routines "so that I don't have to think about it quite so hard"; minimal steps ("All you need to do is sit up… stand up"); cues placed in the way; not breaking continuity.</li>
+<li>What hurt: stress, pain, heat, fatigue; pressure; perfectionism about "making ideal choices"; too many options ("spending the whole day not quite deciding whether to have the shower first"); interruptions.</li>
+</ul>
+</li>
+<li><strong>A Reddit corpus</strong> of 501 posts and 9,955 comments: inertia at rest (cannot start), in motion (cannot stop: hyperfocus past food and sleep), and costly transitions; a cycle of low energy → inactivity → shame → overexertion → crash; called "the single most disabling part of being Autistic" (Ward, …, Lawson, Pellicano, <em>Communications Psychology</em> 2026).</li>
+<li><strong>Monotropism</strong>: attention gathers into a few deep "attention tunnels"; switching out costs much, and interruptions disrupt out of proportion (Murray, Lesser &amp; Lawson, <em>Autism</em> 2005). A 47-item Monotropism Questionnaire written by autistic adults was validated on about 1,100 people (Garau et al. 2023). Practitioner advice: "fewer events in a day means fewer transitions to survive".</li>
+<li>Grade: qualitative and theory, consistent across sources, community-led.</li>
+<li><strong>Rule</strong>: a transition is a step of its own, with the next first action visible and a warning before a planned switch; stopping is helped as much as starting (a "time to wrap up" cue and a "where I stopped" line, so leaving is not losing); few transitions a day (a project's steps in one window); a "stuck buddy" button; never a tied list to choose from.</li>
+<li><strong>In Sioul</strong>: built: the heads-up before a session ends, "Stop here, it counts" with its line, Now showing the step after this one, ties picked, and routines played one step at a time (Tasks ▸ Routines, <a href="../tasks.html">tasks.md</a>). Next: grouping a project's steps into one window, and the "stuck" button that sends a helper a fixed message (with company).</li>
+<li>Sources: https://pmc.ncbi.nlm.nih.gov/articles/PMC8314008/ · https://pmc.ncbi.nlm.nih.gov/articles/PMC12873400/ · https://www.autism.org.uk/learn/knowledge-hub/professional-practice/what-is-monotropism · https://openresearch.lsbu.ac.uk/item/92684</li>
+</ul>
+<h3 id="autistic-burnout-and-energy-accounting">Autistic burnout and energy accounting<a class="headerlink" href="#autistic-burnout-and-energy-accounting" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Autistic burnout</strong>: "chronic exhaustion, loss of skills, and reduced tolerance to stimulus", typically lasting 3 months or more, from chronic stress and a mismatch between expectations and abilities without support; the skills lost include executive functioning and memory. What helps recovery: acceptance and social support, time off and reduced expectations, doing things in an autistic way (Raymaker et al., <em>Autism in Adulthood</em> 2020; interviews and survey, community-partnered). Qualitative, well cited.</li>
+<li><strong>Energy accounting</strong>: every activity is a withdrawal or a deposit on a 0–100 scale. Withdrawals include socialising, changes in routine, sensory load, coping with anxiety; deposits include solitude, special interests, nature, music, sleep (Maja Toudal &amp; Tony Attwood, clinical tool, JKP book 2025). Clinical, no trials.</li>
+<li><strong>Rule</strong>: a low-capacity day anyone can switch on without a reason: the day shrinks to one small step, the rest is hidden, nothing is rescheduled loudly. Recovery (a walk, music) can be planned and protected.</li>
+<li><strong>In Sioul</strong>: built. "How is today?": clear, haze or fog; fog shows only small steps, and one step is a full day (<a href="../tasks.html">tasks.md</a>, rule 7). What a task takes: light, the usual, heavy, or "it gives back"; a day takes two heavy tasks when clear, one in haze, none in fog; what gives back takes no room and is offered after a heavy step; no gauge, no score, no red.</li>
+<li>Sources: https://pmc.ncbi.nlm.nih.gov/articles/PMC7313636 · https://blog.jkp.com/2025/03/energy-accounting-extract/ · https://www.attwoodandgarnettevents.com/cdn/shop/files/Energy_Accounting_Handout.pdf</li>
+</ul>
+<h3 id="demand-avoidance-and-the-voice-of-the-app">Demand avoidance and the voice of the app<a class="headerlink" href="#demand-avoidance-and-the-voice-of-the-app" title="Permanent link">&para;</a></h3>
+<ul>
+<li>In two adult samples (N = 267 and 549), autistic traits and anxiety were unique and equally important predictors of demand avoidance (White et al., <em>J Autism Dev Disord</em> 2022). In children, intolerance of uncertainty explained demand avoidance beyond autism (Stuart et al. 2020). Study (cross-sectional surveys).</li>
+<li>A demand ("You must reply today") raises anxiety and can lead to avoidance; so does uncertainty. Practitioners' advice for demand avoidance: declarative, non-imperative language, and real choices.</li>
+<li><strong>Rule</strong>: the app describes, it does not command ("The form is ready to fill; it takes about 20 minutes", not "Complete the form now"). Every proposal has a "not now", honoured without argument. Uncertainty is reduced before the demand appears: what it is, how long it takes, what happens if it waits. No exclamation marks, no urgency words, no countdown on a date more than a week away.</li>
+<li><strong>In Sioul</strong>: built as copy rules: plain, literal words, "time left: four weeks", never a red "overdue" (<a href="../design.html">design.md</a>, "Language"); "Not now" sets the step's whole stream aside until tomorrow without argument (<a href="../tasks.html">tasks.md</a>, rule 3).</li>
+<li>Sources: https://pmc.ncbi.nlm.nih.gov/articles/PMC9015283 · https://www.pdasociety.org.uk/resources/the-role-of-intolerance-of-uncertainty-and-anxiety-in-extreme-demand-avoidance/</li>
+</ul>
+<h3 id="time-blindness-and-the-point-of-performance">Time blindness and the point of performance<a class="headerlink" href="#time-blindness-and-the-point-of-performance" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Externalise information, time and motivation where the work happens</strong> (Russell Barkley's fact sheet on ADHD, executive functioning and self-regulation; clinical theory, widely cited):<ul>
+<li>"covert or private information is weak as a source of stimulus control": make it "overt and public";</li>
+<li>executive-function deficits "are to time what nearsightedness is to spatial vision", a "temporal myopia" ruled by "the temporal now"; help comes by "making time itself more externally represented, by reducing or eliminating gaps in time" between event, action and outcome: "Rather than tell them that a project must be done over the next month, assist them with doing a step a day toward that eventual goal… in small daily work periods with immediate feedback";</li>
+<li>artificial, immediate rewards act as "motivational prostheses";</li>
+<li>"once per week counseling without efforts to insert accommodations at key points of performance… is unlikely to succeed".</li>
+</ul>
+</li>
+<li>The fact sheet also leans on the "willpower resource pool" (ego depletion), which has had replication problems since Hagger et al. 2016: its advice on breaks and glucose is treated as weak.</li>
+<li><strong>Rule</strong>: turn a distant date into a near step; say the future in words, not dates ("3 windows left before the date asked" rather than "30/10"); close the loop fast: a finished step says at once what it changed.</li>
+<li><strong>In Sioul</strong>: built. A step's reason says its date as time left ("its date is 30 October: three weeks left"), and finishing says what it freed ("Done. This frees: Send the registered letter.") (<a href="../tasks.html">tasks.md</a>, rules 1 and 8).</li>
+<li>Sources: http://www.russellbarkley.org/factsheets/ADHD_EF_and_SR.pdf · https://www.simplypsychology.org/adhd-time-blindness.html</li>
+</ul>
+<h3 id="visual-timers">Visual timers<a class="headerlink" href="#visual-timers" title="Permanent link">&para;</a></h3>
+<ul>
+<li>The evidence is mostly in children, mostly single-case designs:<ul>
+<li>one child with developmental disabilities went from 150 to 600 s of waiting with a Time Timer (Grey, Healy, Leader &amp; Hayes, <em>Res Dev Disabil</em> 2009; changing-criterion design);</li>
+<li>visual supports cut transition time for autistic pupils (Dettmer, Simpson, Myles &amp; Ganz 2000, n = 2);</li>
+<li><strong>RCT</strong>, 38 children with ADHD aged 9–15: psychoeducation, time-assistive devices (visual timers, electronic day schedules, synced calendars) and training improved time-processing ability (d = 0.38) and parent-rated daily time management (d = 1.0); the children's own ratings did not differ (Wennberg, Janeslätt et al., <em>Eur Child Adolesc Psychiatry</em> 2018);</li>
+<li>higher-order time perception is the most consistently atypical timing ability in autism (Casassus et al., <em>Autism Research</em> 2019, systematic review of 45 papers);</li>
+<li>a 2026 scoping review of assistive technology for adults with ADHD (46 papers) finds the field dominated by a therapeutic framing taken from children (Tan et al., arXiv 2026). Adult evidence is thin; Barkley's principle is the stronger argument.</li>
+</ul>
+</li>
+<li><strong>Caveat</strong>: a countdown can itself raise anxiety. For some, "a ticking timer triggers time anxiety rather than time awareness", and a single beep is dismissed during hyperfocus (Super Productivity's blog).</li>
+<li>Discrete units can be easier to read than a bar: Abilia's MEMOplanner shows one dot per 15 minutes, going out one by one (below).</li>
+<li><strong>Rule</strong>: a disc or bar that drains in a soft, neutral colour (no red), with a choice per task: a countdown, time spent (no end), or no numbers. No ticking; a soft heads-up a few minutes before the end rather than an alarm at zero.</li>
+<li><strong>In Sioul</strong>: built. The focus window stays on top while you work elsewhere; its disc drains in a neutral colour, without ticking or sound; a session is two minutes, a length, or "Without an end"; two minutes before the end it says it is time to find a stopping point (<a href="../tasks.html">tasks.md</a>, rule 6). Quarter-hour dots: not built.</li>
+<li>Sources: https://www.timetimer.com/pages/research-in-special-needs · https://timetimer.com/pages/time-timer-in-special-needs · https://super-productivity.com/blog/adhd-time-blindness-strategies/ · https://research.uaeu.ac.ae/en/publications/using-a-time-timer-to-increase-appropriate-waiting-behavior-in-a- · https://pmc.ncbi.nlm.nih.gov/articles/PMC5852175/ · https://pmc.ncbi.nlm.nih.gov/articles/PMC6852160/ · https://arxiv.org/abs/2601.21791v1</li>
+</ul>
+<h3 id="time-estimates-and-unpacking">Time estimates and unpacking<a class="headerlink" href="#time-estimates-and-unpacking" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Unpacking a task into its steps gives longer, more accurate estimates</strong>, more so for complex tasks (Kruger &amp; Evans, <em>JESP</em> 2004, five experiments: getting ready for a date, holiday shopping, formatting a document, cooking). Later studies are mixed: unpacking helps less with few steps, with steps that look easy, or with a task far in the future. Study.</li>
+<li>So the split that makes a task startable also corrects its estimate. Goblin Tools' Estimator adds the person's difficulty to the estimate ("How hard is it for you to focus on the activity?"); Llama Life's report of planned against actual time shows the gap without judging.</li>
+<li><strong>Rule</strong>: estimates from the sum of the steps and from the person's own past durations, shown as a range ("usually 20–40 min for you"), never as a score; a correction learned quietly and used by the plan, never shown as a verdict.</li>
+<li><strong>In Sioul</strong>: next. Steps are added by hand; time spent is recorded, not yet used for estimates (<a href="../tasks.html">tasks.md</a>).</li>
+<li>Sources: https://ourapps.deptcpanel.princeton.edu/uploads/190805145602-A-7320.pdf · https://uwspace.uwaterloo.ca/handle/10012/6863 · https://goblin.tools/Estimator</li>
+</ul>
+<h3 id="breaks">Breaks<a class="headerlink" href="#breaks" title="Permanent link">&para;</a></h3>
+<ul>
+<li>87 students, fixed breaks (24/6 "Pomodoro" or 12/3) against breaks they chose: chosen breaks led to longer sessions with more fatigue and lower concentration and motivation, for the same completion; fixed breaks had mood and efficiency benefits (Biwer, Wiradhany, oude Egbrink &amp; de Bruin, <em>Br J Educ Psychol</em> 2023). RCT (small, students).</li>
+<li>94 students, a 2-hour session, Pomodoro against Flowtime (work as long as you like; a break of 5, 8 or 10 min after up to 25, 25–50 or over 50 min) against self-regulated breaks: no difference in completion (70 / 69 / 67 %) or flow; Pomodoro and Flowtime showed faster rises in fatigue or falls in motivation during the session, with no difference at the end (Smits, Wenzel &amp; de Bruin, <em>Behavioral Sciences</em> 2025). RCT (small).</li>
+<li>Neither study is about ADHD or autism. Together: no break scheme is clearly best, and people left alone tend to skip breaks and tire, which matters for hyperfocus.</li>
+<li><strong>Rule</strong>: no compulsory Pomodoro. A choice per task: fixed blocks, Flowtime (time spent, a proportional break offered), or none; one gentle cue after a long stretch ("75 minutes on this"), adjustable or off.</li>
+<li><strong>In Sioul</strong>: partly built. A session's length is chosen (two minutes, a length, or without an end), and a pause to move comes every 45 minutes of a session, set on the Health page (<a href="../health.html">health.md</a>, "Moving"). Flowtime's proportional break: not built.</li>
+<li>Sources: https://pubmed.ncbi.nlm.nih.gov/36859717/ · https://pmc.ncbi.nlm.nih.gov/articles/PMC12292963/</li>
+</ul>
+<h3 id="fresh-starts-head-starts-and-visible-progress">Fresh starts, head starts and visible progress<a class="headerlink" href="#fresh-starts-head-starts-and-visible-progress" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Fresh start effect</strong>: goal-directed behaviour (searches for "diet", gym visits, commitments on a goal site) rises after temporal landmarks: a new week, month, semester, a birthday (Dai, Milkman &amp; Riis, <em>Management Science</em> 2014). Study (large archival field data).</li>
+<li><strong>Endowed progress</strong>: a 10-stamp car-wash card with 2 stamps already given was completed more often (34 %) than an 8-stamp card with none (19 %), for the same effort (Nunes &amp; Drèze, <em>J Consumer Research</em> 2006). <strong>Goal gradient</strong>: people speed up as a goal nears (Kivetz, Urminsky &amp; Zheng, <em>J Marketing Research</em> 2006). Field experiments.</li>
+<li>Already in <a href="../research.html">research.md</a>: the progress principle (Amabile &amp; Kramer 2011).</li>
+<li><strong>Rule</strong>: a weekly clean slate (old plan dates wiped, never shown as missed); the work the app or the AI already did counts as progress, so a task never starts at zero; the rest of a chain is said as short ("2 steps left").</li>
+<li><strong>In Sioul</strong>: "Done this week" is built (<a href="../tasks.html">tasks.md</a>, rule 9), and the plan always starts from today, so past plan dates never show. A weekly fresh start and head starts: next.</li>
+<li>Sources: https://faculty.wharton.upenn.edu/wp-content/uploads/2014/06/Dai_Fresh_Start_2014_Mgmt_Sci.pdf · https://www.psychologicalscience.org/news/minds-business/why-monday-is-the-best-day-for-setting-new-goals.html</li>
+</ul>
+<h3 id="rewards-without-gamification">Rewards without gamification<a class="headerlink" href="#rewards-without-gamification" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Across 128 experiments, tangible, expected rewards undermined intrinsic motivation (whether contingent on engagement, completion or performance), while positive informational feedback enhanced it (Deci, Koestner &amp; Ryan, <em>Psychological Bulletin</em> 1999). Meta.</li>
+<li>Barkley argues the opposite need for ADHD: artificial, immediate rewards as "motivational prostheses". The two meet at acknowledgement that is immediate, informational and not contingent: say right away what the action changed, without points.</li>
+<li>Positive reinforcement had no effect on habit automaticity (Stawarz, Cox &amp; Blandford 2015, below).</li>
+<li><strong>Rule</strong>: on completion, one plain line of consequence and a soft tick; the task goes to a visible "done" list. No points, levels, confetti, streaks or counts of misses.</li>
+<li><strong>In Sioul</strong>: built: "Done. This frees: …", once, in the status line, and "Done this week" (<a href="../tasks.html">tasks.md</a>, rules 8 and 9). Points, streaks and confetti: refused.</li>
+<li>Sources: https://home.ubalt.edu/ntygmitc/642/Articles%20syllabus/Deci%20Koestner%20Ryan%20meta%20IM%20psy%20bull%2099.pdf · http://www.russellbarkley.org/factsheets/ADHD_EF_and_SR.pdf</li>
+</ul>
+<h3 id="interest-based-motivation-and-the-dopamine-menu">Interest-based motivation and the dopamine menu<a class="headerlink" href="#interest-based-motivation-and-the-dopamine-menu" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Interest-based nervous system</strong> (William Dodson, psychiatrist; clinical concept, not tested as such): ADHD motivation runs on interest, novelty, challenge, urgency and passion, not on importance alone. It explains the "deadline addiction" of the CSCW 2026 interviews (below).</li>
+<li><strong>Dopamine menu</strong> (Eric Tivers with Jessica McCabe, <em>How to ADHD</em>, 2020): a list made in advance, so planning is separated from choosing: "appetizers" (quick lifts that do not suck you in), "entrées", "sides" (what makes a dull task better: music, a podcast, a nice drink), "desserts" (pleasant traps, used sparingly). Clinical.</li>
+<li><strong>Conflict</strong>: novelty helps in ADHD, while autistic people need sameness and predictability, and many people are both. Novelty belongs in content and pairings the person chose, never in layout changes.</li>
+<li><strong>Rule</strong>: a personal list of "sides", offered when a dreaded step starts; urgency without stress, as an earlier date the person set, with company booked; an opt-in race against the estimate, for boring steps only.</li>
+<li><strong>In Sioul</strong>: "sides": next (<a href="../tasks.html">tasks.md</a>). Changing the layout for novelty: refused; the layout never moves (<a href="../design.html">design.md</a>).</li>
+<li>Sources: https://neurodivergentinsights.com/interest-based-nervous-system/ · https://www.additudemag.com/dopamenu-dopamine-menu-adhd-brain/</li>
+</ul>
+<h3 id="body-doubling-and-company">Body doubling and company<a class="headerlink" href="#body-doubling-and-company" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>The evidence is thin</strong> ("Research on body doubling is lacking… most being limited to master's theses", Wikipedia). In a survey of 220 people (193 neurodivergent), most had found body doubling by themselves and learned the name later; they used it to start, stay with and finish tasks, for company, accountability, staying on task and less anxiety (Eagle &amp; Ringland, <em>ACM TACCESS</em> 2024; the paper's title: "It was something I naturally found worked and heard about later").</li>
+<li>A recall survey of 117 users of FLOWN's silent group sessions, commissioned by the vendor, reports 69 % found focusing "much easier" (vendor, weak). In virtual reality, 12 adults with ADHD finished faster and reported better attention with a human or an AI companion than alone; the paper notes that earlier work "found no conclusive effectiveness", and neurodivergent discomfort with social presence (Ara et al., arXiv 2025). Lo-fi "study with me" streams work as body doubles: presence without interaction, "being perceived" (Baltaxe-Admony &amp; Eagle, BPS news).</li>
+<li>Focusmate's own rationale (a booked slot, a stated goal, social presence, accountability) quotes effect sizes from studies outside ADHD: vendor. Camera-on norms exclude people with social anxiety.</li>
+<li><strong>Rule</strong>: three levels of presence, the person's choice: a quiet companion with no interaction; an AI that speaks only at the start ("what's the first step?") and at the end ("how did it go?"); a person. A session starts with the goal typed and ends with one line of check-out.</li>
+<li><strong>In Sioul</strong>: next ("company", <a href="../tasks.html">tasks.md</a>; the AI companion in <a href="../ai.html">ai.md</a>).</li>
+<li>Sources: https://www.focusmate.com/how-it-works/ · https://www.focusmate.com/science/ · https://en.wikipedia.org/wiki/Body_doubling · https://neurodiversity.org/?p=11449 · https://arxiv.org/abs/2509.12153 · https://bps.org.uk/news/side-side-success-lo-fi-body-doubling-technique · https://www.applevis.com/forum/other-apple-chat/body-doubling-alternative-apps-or-some-ideas</li>
+</ul>
+<h3 id="studies-of-neurodivergent-peoples-task-tools">Studies of neurodivergent people's task tools<a class="headerlink" href="#studies-of-neurodivergent-peoples-task-tools" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>"Not Just Me and My To-Do List"</strong> (Chen, Meng &amp; Nie, CSCW 2026): 22 interviews, then 13 AI concepts shown to 20 more adults with ADHD. Study (qualitative, design probes).<ul>
+<li>Challenges: initiation paralysis ("I obviously want to brush my teeth… but I stay in bed"); plans built on rare hyperfocus days; "deadline addiction"; aversion to low-meaning tasks; self-blame after small slips; planning anxiety ("Every time I write a plan, I get anxious because I know I won't follow it"); tool fiddling ("I sometimes spend more time organizing the to-do app than doing the task").</li>
+<li>Liked: "ideal / baseline" dual goals, which stopped people "hating themselves for not completing everything"; a "brain weather" view ("light fog", "clear skies"), with "mild haze" felt as kinder than red overdue tasks; pause days framed as care; an AI social presence that "understands and supports and doesn't judge"; an undo for plans.</li>
+<li>Rejected or mixed: emotional check-ins before planning (friction); nudges based on patterns ("it's watching me"); ambient transition cues too subtle to notice; planning shared with a trusted person (intrusive for some, helpful for others); debriefs after a collapse.</li>
+</ul>
+</li>
+<li><strong>Carik et al. 2025</strong> (55,114 Reddit items from 61 neurodivergent communities): language models used to break tasks down ("breaking them down into smaller steps was a game changer"), summarise long documents, organise scattered thoughts. Worries: skill atrophy, reinforced masking, replacing people, false information (75–80 % of ADHD and dyslexic users worried about accuracy), stigma. Their default prose is "dense in paragraphs, indirect, and inferential". Study (large qualitative corpus).</li>
+<li><strong>Reminders against cues</strong>: in a 4-week study, reminders supported repetition but hindered habit development, while event-based cues increased automaticity; positive reinforcement had no effect; of 115 habit apps reviewed, almost none supported event-based cues (Stawarz, Cox &amp; Blandford, CHI 2015). Study.</li>
+<li><strong>Abandonment</strong>: tools are dropped when they need heavy manual input, upkeep or switching between apps; ADHD tools often assume stable planning, routines, low setup and good reactions to reminders and tracking (a recurring point in the 2025–26 papers met in this search; not traced to one study).</li>
+<li><strong>Rules</strong>:<ul>
+<li>two levels per day: "enough" (one step) and "if it goes well"; meeting the first is a complete day;</li>
+<li>a weather word for capacity, chosen in one click, never inferred from behaviour;</li>
+<li>cues tied to events, not clocks, wherever possible;</li>
+<li>transition cues noticeable but soft: a visible change, an optional sound, not a faint ambient shift;</li>
+<li>near-zero upkeep: tasks arrive from mail, nothing is mandatory, no reorganising rituals;</li>
+<li>AI output structured by default: short steps, plain words, no paragraphs.</li>
+</ul>
+</li>
+<li><strong>In Sioul</strong>: built: the day's weather, chosen, never inferred, with one step a full day in fog (<a href="../tasks.html">tasks.md</a>, rule 7); the heads-up is a visible change in the focus window, without sound; tasks are made from mail in one click. Next: cues from events, splitting by the AI (<a href="../ai.html">ai.md</a>).</li>
+<li>Sources: https://arxiv.org/html/2603.17258 · https://arxiv.org/html/2410.06336v1 · https://discovery.ucl.ac.uk/id/eprint/1468224/ · https://arxiv.org/abs/2601.21791v1 · https://researchportal.northumbria.ac.uk/en/publications/adhd-and-knowledge-work-exploring-strategies-challenges-and-oppor/</li>
+</ul>
+<h2 id="apps-what-each-does-well-and-what-sioul-took">Apps: what each does well, and what Sioul took<a class="headerlink" href="#apps-what-each-does-well-and-what-sioul-took" title="Permanent link">&para;</a></h2>
+<h3 id="tiimo-visual-planner">Tiimo (visual planner)<a class="headerlink" href="#tiimo-visual-planner" title="Permanent link">&para;</a></h3>
+<ul>
+<li>A ring around the task drains as time passes; the focus timer shows the countdown and the task's checklist on one screen. A scheduled task's timer starts by itself; a flexible one starts with one tap. Pause, +1 minute (repeatable), and dragging the timer to the end checks the task off. Vendor and user reports.</li>
+<li>"Anytime" tasks, without a clock time, "if setting a fixed time feels like too much"; the to-do tab as "your external hard drive"; a morning overview, and a once-a-day "Review Today".</li>
+<li>Reviewers praise the "heads up notifications that a specific routine or activity is about to end": a transition warning, not a deadline alarm. An autistic reviewer: "often at least ⅓ of those to-dos will get missed if it isn't in a checklist".</li>
+<li>Complaints (App Store reviews): the visual timer is "pointless if screen goes dark", and silent; changing a routine's order means retyping every later time; streaks and trophies.</li>
+<li><strong>Sioul</strong>: a timer that stays in view on the desktop, and a heads-up before the end: built. A task's steps as its checklist: built. Starting by itself only where the person said so: routines move on by themselves only if the routine says so. Streaks and trophies: refused.</li>
+<li>Sources: https://www.tiimoapp.com/product · https://www.tiimoapp.com/faq/focus-timer · https://tiimoapp.com/resource-hub/how-to-start-planning · https://accessible.substack.com/p/tiimo-the-seed-stage-startup-modernizing · https://justuseapp.com/en/app/1480220328/tiimo-visual-daily-planner/reviews · https://healthify.nz/apps/t/tiimo-app</li>
+</ul>
+<h3 id="goblin-tools">Goblin Tools<a class="headerlink" href="#goblin-tools" title="Permanent link">&para;</a></h3>
+<ul>
+<li>"Small, simple, single-task tools, mostly designed to help neurodivergent people with tasks they find overwhelming or difficult"; no output "should be taken as a statement of truth". User reports, no studies.</li>
+<li><strong>Magic ToDo</strong> breaks a task into ordered steps, and any step again, at a granularity set by a slider of one to five peppers. <strong>Estimator</strong> asks "How hard is it for you to focus on the activity?". <strong>Taskmaster</strong> walks the list one item at a time, with a timer from each estimate and a "what next" suggestion: the closest existing design to one next step. <strong>Compiler</strong> turns a brain dump into tasks; <strong>Judge</strong> reads the tone of a message; <strong>Formalizer</strong> rewrites in a chosen tone; <strong>Consultant</strong> lists pros and cons, then makes one suggestion.</li>
+<li>Gaps: a web toy without a data model; each list is an island.</li>
+<li><strong>Sioul</strong>: one next step at a time: built. "Split" at a chosen granularity, by the AI, its lines kept as ordinary steps: next. Help with tone when writing to an office: not built.</li>
+<li>Sources: https://goblin.tools/About · https://goblin.tools/Taskmaster · https://goblin.tools/Estimator · https://goblin.tools/Judge · https://goblin.tools/Consultant · https://www.gigazine.net/gsc_news/en/20250326-magic-todo/ · https://ai-made.beehiiv.com/p/goblin-tools-the-free-ai-that-helps-you-get-unstuck · https://muddlemend.substack.com/p/digital-decision-making-for-adhd</li>
+</ul>
+<h3 id="llama-life-a-countdown-per-task">Llama Life (a countdown per task)<a class="headerlink" href="#llama-life-a-countdown-per-task" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Every task in the list has a countdown, and the list shows its total and the projected finishing time. Tasks run in order, not at clock times; a reviewer: "don't want to start vacuuming at 10:00? Then I feel like a failure!". At zero, "a gentle chime that draws me back to the outer world again" (an AuDHD reviewer). A "Not-Now" list; a report of planned against actual time, without a score. Vendor and user reports.</li>
+<li><strong>Sioul</strong>: an order, never clock slots: built (the plan gives steps days, not hours; Tasks ▸ The day lays them in the day's gaps without writing them). A time budget before a date asked: built. Planned against actual: next.</li>
+<li>Sources: https://apps.apple.com/us/app/adhd-organizer-llama-life/id6454469750 · https://www.focusbear.io/blog-post/review-of-llama-life-by-an-audhder</li>
+</ul>
+<h3 id="structured-energy-monitor-replan">Structured (Energy Monitor, Replan)<a class="headerlink" href="#structured-energy-monitor-replan" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Energy Monitor</strong>, built with the Dutch institute Breinstraat (researchers and clinicians): each task gets one of six levels, from relaxing (recharges) through neutral to three levels of consuming; points are about level × half-hours; the daily limit is 20 by default; their advice: 36–42 for an average person, 18–22 for people with limited energy; a gauge goes from green to orange to red. Users plan by "energy constraints, rather than kicking myself for being lazy". Clinician co-design, no published trial.</li>
+<li><strong>Replan</strong> walks through unfinished past tasks one at a time, with four actions: reschedule, back to the inbox, done, delete. Complaints: the prompt "doesn't pop up when it has to"; one by one is tedious for a full week.</li>
+<li><strong>Sioul</strong>: what a task takes, without points, gauge or red: built. A calm "still relevant?" pass, one card at a time with "the same for the rest": next.</li>
+<li>Sources: https://help.structured.app/en/articles/998530 · https://structured.app/blog/replan · https://help.structured.app/en/articles/4526850 · https://feedback.structured.app/p/replan-needs-to-be-reconfigured · https://apps.apple.com/app/structured-daily-planner/id1499198946</li>
+</ul>
+<h3 id="routinery-routines-played-step-by-step">Routinery (routines played step by step)<a class="headerlink" href="#routinery-routines-played-step-by-step" title="Permanent link">&para;</a></h3>
+<ul>
+<li>A routine is a sequence of timed steps played one at a time; a voice says what comes next, so people "focus on simply doing". Caveats: it "starts at step one — it doesn't get you out of bed"; streak counts; moving on by itself helps some and pressures others. Vendor.</li>
+<li><strong>Sioul</strong>: built: Tasks ▸ Routines, one step a line with its minutes, played in a small window with "Then: …"; it moves on by itself only if the routine says so; skipping counts nothing; the admin window has its routine (<a href="../tasks.html">tasks.md</a>).</li>
+<li>Sources: https://routinery.app/ · https://nesslabs.com/?p=16263 · https://www.getinflow.io/post/best-alternatives-routinery-adhd</li>
+</ul>
+<h3 id="amazing-marvin-opt-in-strategies">Amazing Marvin (opt-in "strategies")<a class="headerlink" href="#amazing-marvin-opt-in-strategies" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Every feature is an optional "strategy". A review: "People who stick with Amazing Marvin tend to love it in a slightly obsessive way. People who bounce off it tend to bounce hard, usually in the first week." Lesson: a few defaults; more only when asked.</li>
+<li>The funnel, "from hundreds of tasks down to just one"; a truncated list ("See only 2–3 items at a time"); start dates that hide a task until it matters; the <strong>Task Jar</strong>, which draws one task at random when all are equal (user reports); the <strong>Procrastination Wizard</strong>, which tells anxiety from low motivation and proposes a matching strategy; the "smallest step"; estimates as reassurance ("Knowing a task only takes 15 minutes makes it less scary"); a warning when the day holds more than fits; a "Weighing on me" mark for dread.</li>
+<li>A <strong>procrastination count</strong> (one "!" per day a task is put off), sold as "a mirror: not to shame you": risky for people sensitive to rejection.</li>
+<li><strong>Sioul</strong>: a pick among equals and one help matched to what makes a step hard: built. Postponement counts: refused. Three presets instead of many settings: next.</li>
+<li>Sources: https://amazingmarvin.com/for/adhd/ · https://amazingmarvin.com/for/procrastinators/ · https://amazingmarvin.com/features/all · https://help.amazingmarvin.com/en/articles/1950196-the-task-jar · https://help.amazingmarvin.com/en/articles/3433156-the-reschedule-dialog · https://www.saner.ai/blogs/amazing-marvin-review · https://zapier.com/blog/adhd-to-do-list/</li>
+</ul>
+<h3 id="sunsama-guided-daily-planning">Sunsama (guided daily planning)<a class="headerlink" href="#sunsama-guided-daily-planning" title="Permanent link">&para;</a></h3>
+<ul>
+<li>A five-step morning ritual; a workload threshold that warns when planned time passes it ("aim significantly lower than your total available work hours… around 5.5 hours" for a 9–5 day); a shutdown ritual; unfinished tasks roll over and, after a number of rollovers the user sets, move to an archive by themselves. A rollover count shows on each card.</li>
+<li><strong>Sioul</strong>: the plan never fills a day above its room, and "Done for today" closes the day (<a href="done-for-the-day.html">done-for-the-day.md</a>): built. Archiving tasks left untouched for long: next ("still relevant?"). The rollover count: refused.</li>
+<li>Sources: https://help.sunsama.com/docs/daily-planning · https://help.sunsama.com/docs/task-rollover-and-recurring-tasks-the-basics · https://help.sunsama.com/docs/archive · https://www.asianefficiency.com/schedule-management/sunsama-review/</li>
+</ul>
+<h3 id="lunatask-forgiving-workflows">Lunatask ("forgiving" workflows)<a class="headerlink" href="#lunatask-forgiving-workflows" title="Permanent link">&para;</a></h3>
+<ul>
+<li>"Now" instead of "Today": "no feeling of failure when you don't finish everything in 'Today' for a given day". Tasks sorted by priority, then age; a limit of 3 started tasks, shown as a message, not a block; a "Waiting" column for what is blocked on others; a task with a future date hidden until then.</li>
+<li><strong>Sioul</strong>: built: the Board's "Waiting", each card saying what it waits for; past three started, one line, "Finish or park one?" (<a href="../tasks.html">tasks.md</a>, "Places"); a task that can start only from a day is not proposed before it.</li>
+<li>Sources: https://lunatask.app/docs/features/tasks/workflows · https://lunatask.app/docs/features/tasks/work-in-progress-limit · https://lunatask.app/docs/features/tasks/scheduling/date-based-scheduling · https://www.lunatask.app/adhd</li>
+</ul>
+<h3 id="inflow-a-cbt-programme-for-adult-adhd">Inflow (a CBT programme for adult ADHD)<a class="headerlink" href="#inflow-a-cbt-programme-for-adult-adhd" title="Permanent link">&para;</a></h3>
+<ul>
+<li>An open feasibility study without a control group: 240 recruited, 93 completed 7 weeks; self-reported symptoms d = −0.71 (inattentive d = −1.0), impairment d = −0.46; 46 % dropout; mostly white, educated and female participants; median use 27 opens and <strong>1 module finished</strong> in 7 weeks (Knouse, Hu, Sachs &amp; Isaacs, <em>PLOS Digital Health</em> 2022). Study, weak.</li>
+<li>Lesson: people do not finish courses. Teach in context, one sentence where it is needed, never as a curriculum.</li>
+<li><strong>Sioul</strong>: courses and tips feeds: refused. One-line explanations where they are needed: not built.</li>
+<li>Sources: https://pmc.ncbi.nlm.nih.gov/articles/PMC9931323/ · https://nesslabs.com/inflow-featured-tool · https://www.getinflow.io/post/best-alternatives-routinery-adhd</li>
+</ul>
+<h3 id="forest-a-tree-grows-while-you-focus">Forest (a tree grows while you focus)<a class="headerlink" href="#forest-a-tree-grows-while-you-focus" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Leave the app and the tree withers; dead trees stay in your forest "as an honest record"; in "Plant Together", one person giving up kills everyone's tree. An r/ADHD user: "somehow the guilt of killing a digital tree keeps me off my phone". It runs on guilt, and keeps a record of failures.</li>
+<li><strong>Sioul</strong>: refused: nothing dies, nothing is counted against anyone. A calm image that grows while you work and keeps what it grew: not built.</li>
+<li>Sources: https://www.forestapp.cc/ · https://reddit.sentinel-team.org/posts/1t6mffw/snapshots/2026-05-08T06%3A07%3A13.74515Z · https://adhdme.substack.com/p/app-solutely-freedom-vs-flora-which · https://www.bustle.com/wellness/forest-focus-screen-time-app-review</li>
+</ul>
+<h3 id="akiflow-and-motion">Akiflow and Motion<a class="headerlink" href="#akiflow-and-motion" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Akiflow: one inbox for tasks from many tools, and a system-wide command bar, so capture costs one shortcut; reviewers single it out for ADHD.</li>
+<li>Motion re-runs a scheduler whenever anything changes and moves tasks into free slots. Complaints: long setup, "sometimes the auto-scheduling can feel rigid", "every day felt overscheduled somehow". Morgen's ADHD guide: "If losing control triggers anxiety, avoid fully automated systems."</li>
+<li><strong>Sioul</strong>: capture in one line from any place of the window: built; a system-wide shortcut: later. The plan proposes and never writes into the tasks; a date that cannot fit is said once, calmly, with what would help: built. Scheduling that moves things silently: refused.</li>
+<li>Sources: https://www.morgen.so/blog-posts/akiflow-review · https://dhruvirzala.com/akiflow-review/ · https://www.choosingtherapy.com/motion-app-review/ · https://www.capterra.com/p/214264/Motion/reviews/?rating=2 · https://www.morgen.so/blog-posts/adhd-productivity-apps</li>
+</ul>
+<h3 id="sanerai">Saner.ai<a class="headerlink" href="#sanerai" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Notes, mail and tasks in one place; related notes shown without being asked. Vendor and review-site ratings only.</li>
+<li><strong>Sioul</strong>: what a task is tied to (its mail, contacts, notes, drafts, budget lines) shown in its panel, both ways: built.</li>
+<li>Sources: https://www.saner.ai/ · https://tooliverse.ai/tools/saner-ai</li>
+</ul>
+<h3 id="todoist">Todoist<a class="headerlink" href="#todoist" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Natural-language capture in one line; a reviewer: "if capture takes more than five seconds, the thought is gone". "Date" (when you plan to work on it) and "Deadline" (when it must be done) are separate fields since January 2025. What goes wrong: "Seeing a long list of overdue tasks can be paralysing"; the Karma score "gamifies consistency, which can trigger shame when the score drops".</li>
+<li><strong>Sioul</strong>: one line parsed into chips before Enter, in French and English; the day to start kept apart from the date asked: built.</li>
+<li>Sources: https://get.todoist.help/hc/en-us/articles/17144873893276-Introduction-to-deadlines-in-Todoist · https://alternativeto.net/news/2025/1/todoist-introduces-long-awaited-feature-deadlines · https://developers.fabric.so/comparison/best-adhd-task-management-app · https://www.additudemag.com/todoist-online-to-do-lists-manager/</li>
+</ul>
+<h3 id="things-3-and-super-productivity">Things 3 and Super Productivity<a class="headerlink" href="#things-3-and-super-productivity" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Things 3: every to-do has a "When" (when I intend to look at it) and an optional "Deadline"; "'When' dates cannot ever be overdue since it's a scheduling mechanism". The cleanest existing "no overdue pile".</li>
+<li>Super Productivity (open source, offline, account-free): a choice of "Pomodoro, a countdown, Flowtime, ordinary time tracking, or no timer"; idle and break prompts "when they help you return"; completed work kept visible "without turning it into a streak". Its blog recommends checkpoint cues (at 25, 50, 75 min, say) over a single beep at zero.</li>
+<li><strong>Sioul</strong>: built: in the task, <code>DTSTART</code> is the day to start and <code>DUE</code> the date asked; only <code>DUE</code> is ever said as a date (<a href="../tasks.html">tasks.md</a>, "In the standards"). Idle prompts: not built.</li>
+<li>Sources: https://culturedcode.com/things/support/articles/2803579/ · https://talk.macpowerusers.com/t/q-for-things-3-users-the-when-start-date/19654 · https://super-productivity.com/use-cases/adhd-focus/ · https://super-productivity.com/blog/adhd-time-blindness-strategies/ · https://github.com/johannesjo/super-productivity</li>
+</ul>
+<h3 id="finch-and-habitica">Finch and Habitica<a class="headerlink" href="#finch-and-habitica" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Finch: "You can disappear for two weeks and come back without any visual record of absence or a reset to mourn." Its limit: "Task initiation, time blindness, procrastination, shame cycles — none of these are addressed".</li>
+<li>Habitica: missed dailies cost health points, and in a party your misses damage everyone; users spiral into more damage than they can heal. Punishment and social blame for executive dysfunction.</li>
+<li>Habit formation took a median of 66 days, with large variance, and one missed day did not derail automaticity (Lally et al. 2010, 96 volunteers, observational).</li>
+<li><strong>Sioul</strong>: return without penalty: built (the plan always starts from today; the next working day opens on its first step, never on what did not happen). Damage, parties, streaks: refused.</li>
+<li>Sources: https://www.getinflow.io/post/best-alternatives-finch-adhd · https://www.autonomous.ai/en-GB/ourblog/finch-self-care-app-review-full-breakdown · https://metafilter.com/207203/Habit-forming-for-good-with-Finch · https://habitica.fandom.com/wiki/Rest_in_the_Inn · https://en.wikipedia.org/wiki/Habitica · https://habitdoom.com/blog/streak-anxiety-habit-trackers</li>
+</ul>
+<h3 id="nownext-boards-visual-schedules-time-aids-for-adults">Now/Next boards, visual schedules, time aids for adults<a class="headerlink" href="#nownext-boards-visual-schedules-time-aids-for-adults" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Now/Next boards show two panels, the current activity and the next, nothing else: predictability of the next transition is what lowers anxiety. Brili shows the current activity inside the whole routine, with its timer. Choiceworks adds a waiting board: what I am waiting for, what I can do meanwhile.</li>
+<li>Abilia MEMOplanner and Quarter Hour (adults with dementia, brain injury, autism, ADHD, intellectual disability): one dot per 15 minutes, going out one by one; Abilia cites 17 studies, 715 participants, mostly Scandinavian and qualitative; for dementia the aids were "highly useful for people who were confused about day and time". Study, weak but about adults.</li>
+<li><strong>Sioul</strong>: Now shows the step and the one after it; the Waiting column says what each task waits for; Tasks ▸ The day lays out today, a layout to look at, never a schedule: built (<a href="../tasks.html">tasks.md</a>). Quarter-hour dots: not built.</li>
+<li>Sources: https://apps.apple.com/us/app/brili-routines-visual-time-r/id952895165 · https://apps.apple.com/us/app/id355527801 · https://autisable.com/blog/vizyplan-vs-goally-choiceworks-and-tiimo-comparing-visual-schedule-apps-for-autism/ · https://www.structural-learning.com/post/now-next-boards-complete-visual-support · https://www.abilia.com/en/users/research-and-evidence/daily-time-management · https://www.tsa-voice.org.uk/downloads/events_2020/innovation_event_6th_august/2._abilia_uk.pdf</li>
+</ul>
+<h2 id="views-against-overwhelm">Views against overwhelm<a class="headerlink" href="#views-against-overwhelm" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>List</strong>: a few items visible by default (Marvin's 2–3, Todoist filters under five, Super Productivity's "one task that matters now"); long lists behind a key, never the default.</li>
+<li><strong>Board</strong>: In progress, Next, <strong>Waiting</strong>, Later (Lunatask), with a limit on started tasks shown as a message, not a block. A Waiting column makes "who am I waiting on" visible.</li>
+<li><strong>Gantt chart</strong>: on demand only (visual supports are offered, never compulsory); chains and slack, a today line.</li>
+<li><strong>Now / Next</strong> as the home view.</li>
+<li>Across views: the same task looks the same everywhere, and a view never reorders itself while open.</li>
+<li><strong>In Sioul</strong>: Now, List, Board and Timeline are built (<a href="../tasks.html">tasks.md</a>, "Places").</li>
+</ul>
+<h2 id="anti-patterns-users-complain-about">Anti-patterns users complain about<a class="headerlink" href="#anti-patterns-users-complain-about" title="Permanent link">&para;</a></h2>
+<p>The column "In Sioul" says where Sioul stood on 4 October 2026; <a href="../tasks.html">tasks.md</a> says how it is now.</p>
+<table>
+<thead>
+<tr>
+<th>Anti-pattern</th>
+<th>Where</th>
+<th>What users say, or what happens</th>
+<th>Sioul's rule</th>
+<th>In Sioul</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Overdue pile in red</td>
+<td>Todoist, Lunatask's badge, most apps</td>
+<td>"Seeing a long list of overdue tasks can be paralysing"; the app itself avoided</td>
+<td>No overdue state for plans; dates asked as time left</td>
+<td>built</td>
+</tr>
+<tr>
+<td>Postponement counters</td>
+<td>Marvin's "!", Sunsama's circled number</td>
+<td>sold as "a mirror", felt as a tally of failures</td>
+<td>No count of moves or misses anywhere</td>
+<td>built</td>
+</tr>
+<tr>
+<td>Streaks that punish</td>
+<td>Habitica, Forest, Tiimo, Lunatask, Routinery</td>
+<td>guilt spirals; quitting after one break; broken streaks lower later engagement (Silverman &amp; Barasch 2023)</td>
+<td>Totals and "done this week", never chains; return after absence without comment</td>
+<td>built</td>
+</tr>
+<tr>
+<td>Social blame</td>
+<td>Habitica parties, Forest's Plant Together</td>
+<td>one person's bad day hurts everyone</td>
+<td>Company without consequences</td>
+<td>next (company)</td>
+</tr>
+<tr>
+<td>Notifications that nag</td>
+<td>reminder apps; Due's auto-snooze, loved by some, hated by others</td>
+<td>an ADHD adult on calendar alerts: "I largely ignore them now", and what is not done at the alert is rarely done later; reminders hinder habit formation (Stawarz et al. 2015)</td>
+<td>Admin windows, cues from events; insistence only per item, by choice</td>
+<td>one reminder each, never repeated (<a href="../reminders.html">reminders.md</a>)</td>
+</tr>
+<tr>
+<td>Too many settings</td>
+<td>Amazing Marvin's 100+ strategies</td>
+<td>"People who bounce off it tend to bounce hard, usually in the first week"</td>
+<td>A few presets, sane defaults, settings in plain words</td>
+<td>settings beside what they change (<a href="../client.html">client.md</a>); presets next</td>
+</tr>
+<tr>
+<td>A scheduler moving things</td>
+<td>Motion</td>
+<td>"every day felt overscheduled somehow"</td>
+<td>The plan proposes; a change is said in one sentence</td>
+<td>built; no accept step</td>
+</tr>
+<tr>
+<td>Upkeep and setup</td>
+<td>Motion, Tiimo, many ADHD apps</td>
+<td>"more time organizing the to-do app than doing the task"</td>
+<td>Tasks come from mail; nothing mandatory</td>
+<td>built</td>
+</tr>
+<tr>
+<td>Timers that vanish or nag</td>
+<td>Tiimo, single beeps, ticking</td>
+<td>"pointless if screen goes dark"</td>
+<td>A window on top; a soft heads-up; time spent or no end</td>
+<td>built</td>
+</tr>
+<tr>
+<td>Rigid clock-time blocks</td>
+<td>time-blocking apps</td>
+<td>"don't want to start vacuuming at 10:00? Then I feel like a failure!"</td>
+<td>An order within days, not clock slots</td>
+<td>built</td>
+</tr>
+<tr>
+<td>Inference that feels like surveillance</td>
+<td>CSCW 2026 probes</td>
+<td>"it's watching me"</td>
+<td>Capacity set by the person, never inferred</td>
+<td>built</td>
+</tr>
+<tr>
+<td>Courses nobody finishes</td>
+<td>Inflow (median one module in seven weeks)</td>
+<td></td>
+<td>One line where it is needed</td>
+<td>refused (courses); not built (lines)</td>
+</tr>
+</tbody>
+</table>
+<p>Sources: as in the sections above, and https://www.additudemag.com/reviews/post/parenting-adhd-calendar-reminders/ · https://www.dueapp.com/blog/most-annoying-app.html · https://declutterthemind.com/blog/best-apps-for-adhd</p>
+<h2 id="notes-links-and-time-tracking">Notes, links and time tracking<a class="headerlink" href="#notes-links-and-time-tracking" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>The notes-vault trap</strong>: on the Obsidian forum, ADHD users call heavy customisation "excessively fiddly" and fragile, and organising up front a maintenance burden. What works for them: search over structure ("fuzzy search, keywords and aliases"), short single-topic notes, few folders and tags, "It's fine to use it imperfectly initially". What fails: complex dashboards, plugin dependency, taxonomies set up front. User reports.<ul>
+<li><strong>In Sioul</strong>: built: no plugin system, no dashboard builder; notes read as a vault, search first; links made when things meet (a mail turned into a task links both) (<a href="../tasks.html">tasks.md</a>, "Notes").</li>
+</ul>
+</li>
+<li><strong>Links where the work is</strong> (Saner's related notes, Barkley's externalised information): the open task shows its mail, contacts, notes and budget lines. <strong>In Sioul</strong>: built, both ways, on every object.</li>
+<li><strong>Time tracking without work</strong>: self-tracking makes "interpretive and emotional demands" (Rudberg Selin et al., CHI 2026; finding 11 of <a href="../research.html">research.md</a>). Passive durations from ActivityWatch (open source, local only), a gentle question on return after idle time ("you were away 25 min, keep or drop?"), and planned against actual as a range: not built. Time is recorded from the focus window and by hand (<a href="../projects.html">projects.md</a>).</li>
+<li><strong>A daily note as a log of breadcrumbs and check-outs</strong>: not built.</li>
+<li>Sources: https://forum.obsidian.md/t/a-maintainable-second-braind-for-someone-with-adhd/36106 · https://forum.obsidian.md/t/adhd-and-obsidian/89491 · https://www.dsebastien.net/stop-tweaking-your-tools-and-start-actually-using-them · https://docs.activitywatch.net/en/latest/faq.html · https://activitywatch.net/blog/activitywatch-vs-rescuetime/</li>
+</ul>
+<h2 id="ranked-ideas-and-where-they-stand">Ranked ideas, and where they stand<a class="headerlink" href="#ranked-ideas-and-where-they-stand" title="Permanent link">&para;</a></h2>
+<p>Ranked by expected effect on starting a task and on overwhelm, for autistic and ADHD people in burnout first; evidence quality breaks ties. The column "In Sioul" says where Sioul stood on 4 October 2026; <a href="../tasks.html">tasks.md</a> says how it is now.</p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Idea</th>
+<th>Main evidence</th>
+<th>In Sioul</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>One next step, picked, with its reason</td>
+<td>choice-overload meta-analyses; autistic inertia; Goblin Taskmaster</td>
+<td>built</td>
+</tr>
+<tr>
+<td>2</td>
+<td>No overdue state: a day to start is not a date asked</td>
+<td>Wall of Awful; Things, Todoist, Lunatask; self-forgiveness</td>
+<td>built</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Split a task into first steps, at a chosen granularity</td>
+<td>Goblin Magic ToDo; Carik 2025; Kruger &amp; Evans 2004</td>
+<td>next: steps by hand today</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Two-minute start with an honest exit</td>
+<td>Pychyl's sampling; Ghibellini &amp; Meier 2025</td>
+<td>built</td>
+</tr>
+<tr>
+<td>5</td>
+<td>A ready-to-resume line</td>
+<td>Leroy &amp; Glomb 2018; Trafton et al. 2003; autistic accounts</td>
+<td>built, not pre-filled</td>
+</tr>
+<tr>
+<td>6</td>
+<td>"What makes this hard?" → one matching help</td>
+<td>Mahan; Marvin's wizard; Sirois &amp; Pychyl 2013</td>
+<td>built, without the AI</td>
+</tr>
+<tr>
+<td>7</td>
+<td>Company on demand, three levels</td>
+<td>Eagle &amp; Ringland 2024; Buckle 2021; Chen, Meng &amp; Nie 2026</td>
+<td>next</td>
+</tr>
+<tr>
+<td>8</td>
+<td>Capacity per day: a weather word, what a task takes, one step is enough</td>
+<td>Structured; energy accounting; Raymaker 2020; Chen, Meng &amp; Nie 2026</td>
+<td>built</td>
+</tr>
+<tr>
+<td>9</td>
+<td>Steps cued by events, not alarms</td>
+<td>implementation-intention meta-analyses; Stawarz 2015</td>
+<td>next</td>
+</tr>
+<tr>
+<td>10</td>
+<td>Transitions as steps: heads-up, wrap-up, batching</td>
+<td>Buckle 2021; Ward 2026; Trafton 2003</td>
+<td>heads-up and wrap-up built; batching next</td>
+</tr>
+<tr>
+<td>11</td>
+<td>Time made visible on the desktop</td>
+<td>Wennberg 2018; Barkley; Abilia</td>
+<td>built (a draining disc); quarter-hour dots not built</td>
+</tr>
+<tr>
+<td>12</td>
+<td>Distant dates become near steps; every finish says its effect</td>
+<td>Barkley</td>
+<td>built</td>
+</tr>
+<tr>
+<td>13</td>
+<td>A calm "still relevant?" pass instead of a pile</td>
+<td>Structured's Replan; Sunsama's archive</td>
+<td>next</td>
+</tr>
+<tr>
+<td>14</td>
+<td>A voice that describes, never commands</td>
+<td>White 2022; Stuart 2020; W3C COGA</td>
+<td>built</td>
+</tr>
+<tr>
+<td>15</td>
+<td>Capture from anywhere, and "first step, and when?"</td>
+<td>Todoist, Akiflow; Masicampo &amp; Baumeister 2011</td>
+<td>capture built in the window; the question next</td>
+</tr>
+<tr>
+<td>16</td>
+<td>Progress without points: a done list, head starts</td>
+<td>Deci et al. 1999; endowed progress; Silverman &amp; Barasch 2023</td>
+<td>done list built; head starts next</td>
+</tr>
+<tr>
+<td>17</td>
+<td>Related items where the work is</td>
+<td>Barkley; Saner</td>
+<td>built</td>
+</tr>
+<tr>
+<td>18</td>
+<td>The admin window as a played routine</td>
+<td>Routinery; Sunsama; Buckle 2021</td>
+<td>built</td>
+</tr>
+<tr>
+<td>19</td>
+<td>A personal list of "sides"</td>
+<td>Mahan; the dopamine menu (clinical only)</td>
+<td>next</td>
+</tr>
+<tr>
+<td>20</td>
+<td>Estimates as personal ranges</td>
+<td>Kruger &amp; Evans 2004; Goblin Estimator; Llama Life</td>
+<td>next: time recorded, not yet used</td>
+</tr>
+<tr>
+<td>21</td>
+<td>A weekly fresh start</td>
+<td>Dai, Milkman &amp; Riis 2014</td>
+<td>next</td>
+</tr>
+<tr>
+<td>22</td>
+<td>Finish before starting more; a Waiting column</td>
+<td>Lunatask</td>
+<td>built</td>
+</tr>
+<tr>
+<td>23</td>
+<td>Three presets instead of a hundred settings</td>
+<td>Amazing Marvin reviews; W3C COGA</td>
+<td>next</td>
+</tr>
+<tr>
+<td>24</td>
+<td>Timer modes and a long-stretch cue</td>
+<td>Biwer 2023; Smits 2025; Super Productivity</td>
+<td>lengths and a pause to move built; Flowtime not built</td>
+</tr>
+<tr>
+<td>25</td>
+<td>One-line explanations where they are needed</td>
+<td>Inflow's median of one module</td>
+<td>not built</td>
+</tr>
+</tbody>
+</table>
+<h2 id="conflicts-and-how-they-are-settled">Conflicts, and how they are settled<a class="headerlink" href="#conflicts-and-how-they-are-settled" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Novelty in ADHD against sameness in autism</strong>: novelty only in what the person picks (sounds, "sides"), never in the layout.</li>
+<li><strong>Starting by itself against pressure</strong>: a routine moves on by itself only when it says so; a focus session never starts by itself.</li>
+<li><strong>Insistent reminders against calm</strong>: insistence only per item, for a few critical things, never by default. Sioul has none: each reminder is said once (<a href="../reminders.html">reminders.md</a>).</li>
+<li><strong>AI help against skill atrophy and masking</strong> (Carik et al. 2025): the AI proposes, the person edits, drafts keep the person's voice, and it never sends (<a href="../ai.html">ai.md</a>).</li>
+<li><strong>Inference against surveillance</strong>: anything learned is visible, explained and can be switched off; capacity is chosen, never inferred.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="./index.html" class="md-footer__link md-footer__link--prev" aria-label="Previous: The research notes">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                The research notes
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="./done-for-the-day.html" class="md-footer__link md-footer__link--next" aria-label="Next: Done for today">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                Done for today
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; 2026 Aurélien Pierre · Sioul is free software, under the GPL-3.0-or-later licence.
+    </div>
+  
+  
+    <nav class="sioul-footer-links" aria-label="More about Sioul">
+      <a href="../../privacy.html">Privacy policy</a>
+      <a href="../../terms.html">Terms of use</a>
+      <a href="../index.html">For developers</a>
+      <a href="https://github.com/aurelienpierre/sioul" rel="noopener">Source code on GitHub</a>
+      <a href="https://github.com/aurelienpierre/sioul/issues" rel="noopener">Questions and reports, on GitHub</a>
+    </nav>
+  
+  
+    <div class="sioul-footer-made">
+      Made with
+      <a href="https://zensical.org/" target="_blank" rel="noopener">Zensical</a>
+    </div>
+  
+</div>
+      
+        
+<div class="md-social">
+  
+    
+    
+    
+    
+    <a href="https://github.com/aurelienpierre/sioul" target="_blank" rel="noopener" title="Sioul&#x27;s sources and issues, on GitHub" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M216.5 362.5c-66-8-112.5-55.5-112.5-117 0-25 9-52 24-70-6.5-16.5-5.5-51.5 2-66 20-2.5 47 8 63 22.5 19-6 39-9 63.5-9s44.5 3 62.5 8.5c15.5-14 43-24.5 63-22 7 13.5 8 48.5 1.5 65.5 16 19 24.5 44.5 24.5 70.5 0 61.5-46.5 108-113.5 116.5 17 11 28.5 35 28.5 62.5v52c0 15 12.5 23.5 27.5 17.5C441 459.5 512 369 512 257 512 115.5 397 0 255.5 0S0 115.5 0 257c0 111 70.5 203 165.5 237.5 13.5 5 26.5-4 26.5-17.5v-40c-7 3-16 5-24 5-33 0-52.5-18-66.5-51.5-5.5-13.5-11.5-21.5-23-23-6-.5-8-3-8-6 0-6 10-10.5 20-10.5 14.5 0 27 9 40 27.5 10 14.5 20.5 21 33 21s20.5-4.5 32-16c8.5-8.5 15-16 21-21"/></svg>
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog" role="status" aria-atomic="true">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      
+      
+        
+        
+      <script id="__config" type="application/json">{"annotate":null,"base":"../..","features":["content.code.copy","content.tooltips","navigation.footer","navigation.instant","navigation.sections","navigation.tabs","search.highlight"],"redirect":null,"search":"../../assets/javascripts/workers/search.7d14d953.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.67a597eb.min.js"></script>
+      
+    
+  </body>
+</html>

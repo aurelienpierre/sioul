@@ -1,0 +1,6060 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Sioul adapts the demands of work, institutions and money to the person: mail, tasks and everyday admin planned around attention, energy, health and rest, on your own devices.">
+      
+      
+        <meta name="author" content="Aurélien Pierre">
+      
+      
+        <link rel="canonical" href="https://sioul.aurelienpierre.com/0.2.3/dev/research/wellbeing-gain.html">
+      
+      
+        <link rel="prev" href="./capacity-budget.html">
+      
+      
+        <link rel="next" href="./time-estimation.html">
+      
+      
+        
+          <link rel="alternate" href="/0.2.3/" hreflang="en">
+        
+          <link rel="alternate" href="/0.2.3/fr/" hreflang="fr">
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.svg">
+      <meta name="generator" content="zensical-0.0.67">
+    
+    
+      
+        <title>Well-being gain as a budget - Sioul</title>
+      
+    
+    
+      
+        
+      
+      <link rel="stylesheet" href="../../assets/stylesheets/modern/main.4ae390e2.min.css">
+      
+        
+          
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/modern/palette.96d1a7e4.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("../..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
+    
+      
+
+    
+    
+  
+  <meta name="robots" content="noindex">
+  
+  <link rel="icon" type="image/png" sizes="32x32" href="../../assets/images/favicon-32.png">
+  <link rel="apple-touch-icon" href="../../assets/images/apple-touch-icon.png">
+
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer" aria-label="Navigation"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#sioul-well-being-gain-as-a-budget-to-fill" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+        <aside class="md-banner">
+          <div class="md-banner__inner md-grid md-typeset">
+            
+            <div class="sioul-version">This is the guide of Sioul 0.2.3, published on 7 December 2026, as it was that day.
+      <a href="/">The guide of the version in development</a> ·
+      <a href="https://github.com/aurelienpierre/sioul/releases/tag/v0.2.3" rel="noopener">Download 0.2.3</a>
+  <label class="sioul-version__choice" hidden>Guide for
+    <select data-sioul-versions data-lang="en"></select>
+  </label>
+  </div>
+  <script>
+  (function () {
+    var select = document.querySelector("[data-sioul-versions]");
+    if (!select || !window.fetch) return;
+    var french = select.getAttribute("data-lang") === "fr";
+    fetch("/versions.json").then(function (answer) {
+      return answer.ok ? answer.json() : Promise.reject();
+    }).then(function (versions) {
+      // The version this page belongs to: the folder its address starts with, else main (the root).
+      function split() {
+        var rest = location.pathname.replace(/^\//, ""), here = "";
+        versions.forEach(function (v) { if (v.path && rest.indexOf(v.path) === 0) here = v.path; });
+        return { here: here, page: rest.slice(here.length) };
+      }
+      var now = split();
+      versions.forEach(function (v) {
+        var option = document.createElement("option"), title = v.version;
+        if (!v.path) {
+          title = french ? "en développement (main)" : "in development (main)";
+        } else if (v.date) {
+          var day = new Date(v.date + "T12:00:00");
+          title += " (" + day.toLocaleDateString(french ? "fr-FR" : "en-GB", { day: "numeric", month: "long", year: "numeric" }) + ")";
+        }
+        option.value = v.path;
+        option.textContent = title;
+        option.selected = v.path === now.here;
+        select.appendChild(option);
+      });
+      select.parentNode.hidden = false;
+      select.addEventListener("change", function () {
+        var page = split().page;
+        var home = "/" + select.value + (page.indexOf("fr/") === 0 ? "fr/" : "");
+        var target = "/" + select.value + page;
+        fetch(target, { method: "HEAD" }).then(function (answer) {
+          location.href = answer.ok ? target : home;
+        }, function () { location.href = home; });
+      });
+    }).catch(function () {});
+  })();
+  </script>
+
+          </div>
+          
+        </aside>
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="Sioul" class="md-header__button md-logo" aria-label="Sioul" data-md-component="logo">
+      
+  <img src="../../assets/images/logo.svg" alt="Sioul">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer" aria-label="Navigation">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-menu" viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Sioul
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Well-being gain as a budget
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to light colours"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to light colours" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun-moon" viewBox="0 0 24 24"><path d="M12 2v2M14.837 16.385a6 6 0 1 1-7.223-7.222c.624-.147.97.66.715 1.248a4 4 0 0 0 5.26 5.259c.589-.255 1.396.09 1.248.715M16 12a4 4 0 0 0-4-4M19 5l-1.256 1.256M20 12h2"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to dark colours"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to dark colours" for="__palette_2" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Colours as the system has them"  type="radio" name="__palette" id="__palette_2">
+    
+      <label class="md-header__button md-icon" title="Colours as the system has them" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-moon" viewBox="0 0 24 24"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+      <div class="md-header__option">
+  <div class="md-select">
+    
+    <button class="md-header__button md-icon" aria-label="Select language">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-languages" viewBox="0 0 24 24"><path d="m5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6"/></svg>
+    </button>
+    <div class="md-select__inner">
+      <ul class="md-select__list">
+        
+          <li class="md-select__item">
+            <a href="/0.2.3/" hreflang="en" class="md-select__link">
+              English
+            </a>
+          </li>
+        
+          <li class="md-select__item">
+            <a href="/0.2.3/fr/" hreflang="fr" class="md-select__link">
+              Français
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</div>
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search" aria-label="Search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog" aria-label="Search">
+  <button type="button" class="md-search__button">
+    Search
+  </button>
+</div>
+      
+    
+    <div class="md-header__source">
+      
+        <a href="https://github.com/aurelienpierre/sioul" title="Go to repository" class="md-source" rel="noopener">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    aurelienpierre/sioul
+  </div>
+</a>
+      
+    </div>
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="Sioul" class="md-nav__button md-logo" aria-label="Sioul" data-md-component="logo">
+      
+  <img src="../../assets/images/logo.svg" alt="Sioul">
+
+    </a>
+    Sioul
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/aurelienpierre/sioul" title="Go to repository" class="md-source" rel="noopener">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    aurelienpierre/sioul
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1" >
+        
+          
+          <label class="md-nav__link" for="__nav_1" id="__nav_1_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  User guide
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_1_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  User guide
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Home
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_2" id="__nav_1_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  About Sioul
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  About Sioul
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/why.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Why Sioul works this way
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/how-it-is-built.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  How Sioul is built
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/research.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Built on research, and on refusals
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/glossary.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sioul's words
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_3" id="__nav_1_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Getting started
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Getting started
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/getting-started.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Getting started
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/install.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Install
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/first-steps.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The window and signing in
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/going-further.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Going further
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/second-device.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A second device
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_4" id="__nav_1_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sioul for…
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_4_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_4">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Sioul for…
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/for-parents.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Parents
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/clients.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Consultants and freelancers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/for-developers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Developers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/for-coworking.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Co-working
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/for-beauticians.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Beauticians
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/for-makers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Craftsmen and artists
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/for-health-professionals.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Health professionals
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_5" id="__nav_1_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The window
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_5_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_5">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  The window
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/porch.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The Porch
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/mail.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Mail
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/tasks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tasks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/agenda.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Agenda
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/contacts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Contacts and the map
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/notes.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Notes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/projects.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Projects
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/supplies.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Supplies
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/time.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Time and invoices
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/budgets.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Budgets and bank accounts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/papers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Papers and letters
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/health.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Health
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/sites.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sites
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/bookmarks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Bookmarks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/rules.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Rules: what Sioul does when something happens
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/accounts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Accounts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/settings.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Settings
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_6" id="__nav_1_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Across Sioul
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_6_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_6">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Across Sioul
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/hours.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Hours: work, your admin, leisure, meals, sleep
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/notifications.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What reaches you, and when
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/pauses.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Pauses: Free time and Pause
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/calls.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Calls: who may ring, and when
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/texts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Texts: read and sent from your computer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/ties.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Ties: the chain from any thing
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/sharing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sharing between your devices
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/ai-agent.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Using an AI agent
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_7" id="__nav_1_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reference
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_7">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Reference
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/status.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What is built, and how far it was tried
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/testing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  How Sioul is tested
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/compatibility.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Works with
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/without-sioul.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Your admin stays usable without Sioul
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/every-app.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Every app that reads what you keep
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/privacy-security.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Privacy and security
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/security-plan.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A security plan you can live with
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/health-data.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Health data and a certified host
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/technical.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  For technical readers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://sioul.aurelienpierre.com/dev/index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  For developers: the design notes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../privacy.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Privacy policy
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../terms.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Terms of use
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../support.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Support Sioul
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  For developers
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  For developers
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Overview
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_2" id="__nav_2_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Start here
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Start here
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../start-here.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A map of the code
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../rust.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Rust
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../qt-quick.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Qt Quick and QML
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cxx-qt.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The bridge: CXX-Qt
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../fluent.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Strings: Fluent
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../android-basics.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Android, the basics
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../end-to-end.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A feature, end to end
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_3" id="__nav_2_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Design
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Design
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../design.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Design
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../research.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What the research says
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../roadmap.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Roadmap
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_4" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_2_4" id="__nav_2_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Research
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_4_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_2_4">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Research
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The research notes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./tasks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Starting and keeping up with tasks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./done-for-the-day.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Done for today
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./life-admin.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Life admin, beyond tasks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./wearables.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  One's own watch
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./platform.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Google, security keys, GitHub
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./bundling.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Bitwarden, antivirus, sounds, weather
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./capacity-budget.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A day's capacity
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Well-being gain as a budget
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="wellbeing-gain.html" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Well-being gain as a budget
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#answers-so-far" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Answers so far
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#1-can-gain-be-a-budget-to-fill" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        1. Can gain be a budget to fill?
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-what-composes-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        2. What composes it?
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-mixing-gains-with-costs-for-a-balanced-day" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        3. Mixing gains with costs for a balanced day
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-prior-art-in-apps-and-their-evidence" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        4. Prior art in apps and their evidence
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-design-criteria-for-sioul" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        5. Design criteria for Sioul
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="5. Design criteria for Sioul">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#open-questions-and-conflicts-between-sources" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Open questions and conflicts between sources
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sources-checked-verification-log" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Sources checked (verification log)
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./time-estimation.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  How long things take
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./meal-prompts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Meals, naps and sleep prompts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./emergency-pause.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The pause for overwhelming moments
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./global-pause.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Free time, the good moment
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./call-screening.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Screening phone calls
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./android-chats.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Chats on Android
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./sms.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Texts and notifications on the computer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./android-providers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Android's providers and DAVx⁵
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./spam-filter.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The spam filter's evidence
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./openpgp-card.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  OpenPGP on a security key
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./colour.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Colours on the screen
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./calls.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Devices of calls in sites
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./secure-mailboxes.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Secure mailboxes and their record
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./agendas.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Parents, children and two homes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./availability-sharing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sharing one's availability
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./budgets.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Budgets from one income to the next
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./money-ledger.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Money movements, fees and payouts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./persons.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The persons one does admin for
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./mail-topics.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sorting mail by topic
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./link-graph.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The chain of ties
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./android-holding.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Holding other apps' notifications
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./devices.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A device for each part of life
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./invoicing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Invoices: the law and the standard
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./calendar-contacts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  An event's contact and categories
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_5" id="__nav_2_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Building
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_5_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_5">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Building
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../building.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Building and running
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../android.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Android
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../architecture.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Architecture
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../i18n.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Languages
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../words.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The words Sioul looks for
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_6" id="__nav_2_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reference
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_6_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_6">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Reference
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  API reference
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../qml.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  QML files
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_7" id="__nav_2_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Mail
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_7">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Mail
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../porch.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The Porch
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../spam-filter.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Your own spam filter
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../topics.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Mail topics
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../client.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Mail, contacts, calendars
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../servers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What Sioul asks of a server
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../persons.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Persons
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../clients.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Clients and their files
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../notes-folder.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The notes folder
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../virtual-secretary.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Virtual Secretary
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_8" id="__nav_2_8_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tasks and time
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_8_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_8">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Tasks and time
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tasks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tasks, notes, links, focus
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../capacity.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What a day holds
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../pauses.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The two pauses
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../attention.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What reaches you, and when
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../notifications.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Notifications
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../do-not-disturb.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Do not disturb
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reviews.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The end of the day
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../areas.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Areas and hours
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reminders.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reminders
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../rules.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Rules
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../projects.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Projects, time, invoices
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sounds.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sounds
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_9" id="__nav_2_9_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Money and papers
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_9_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_9">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Money and papers
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../accounting.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Accounting
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../papers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Papers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../supplies.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Supplies
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_10" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_10" id="__nav_2_10_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Elsewhere
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_10_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_10">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Elsewhere
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../formats.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Formats and the way out
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../compatibility.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Compatibility
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../extensions.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Extensions
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../google.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Google
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../microsoft.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Microsoft
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../github.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  GitHub
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sites.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sites
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../bookmarks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Bookmarks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../colour.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Colours on the screen
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../health.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Health
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../database.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Several devices
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../store.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The sealed store
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../texts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Texts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ai.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  AI
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../mcp.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  AI agents (MCP)
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  
+                    
+                    
+                    
+                      
+                    
+                    
+                      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+                      <div class="md-sidebar-button__wrapper">
+                        <label class="md-sidebar-button" for="__toc"></label>
+                      </div>
+                    
+                  
+                  <div class="md-sidebar__inner">
+                    
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#answers-so-far" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Answers so far
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#1-can-gain-be-a-budget-to-fill" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        1. Can gain be a budget to fill?
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-what-composes-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        2. What composes it?
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-mixing-gains-with-costs-for-a-balanced-day" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        3. Mixing gains with costs for a balanced day
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-prior-art-in-apps-and-their-evidence" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        4. Prior art in apps and their evidence
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-design-criteria-for-sioul" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        5. Design criteria for Sioul
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="5. Design criteria for Sioul">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#open-questions-and-conflicts-between-sources" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Open questions and conflicts between sources
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sources-checked-verification-log" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Sources checked (verification log)
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+  
+  
+
+
+<h1 id="sioul-well-being-gain-as-a-budget-to-fill">Sioul: well-being gain as a budget to fill<a class="headerlink" href="#sioul-well-being-gain-as-a-budget-to-fill" title="Permanent link">&para;</a></h1>
+<p>Research report, started 2026-10-05 12:06. Builds on capacity-budget.md (cited as "capacity report §N") and time-estimation.md.</p>
+<p>Questions (verbatim from the user):</p>
+<ol>
+<li>Well-being score of tasks: can it be seen as a budget to fill?</li>
+<li>What composes it?</li>
+<li>How can we mix that with costs to plan for a balanced day?</li>
+</ol>
+<h2 id="answers-so-far">Answers so far<a class="headerlink" href="#answers-so-far" title="Permanent link">&para;</a></h2>
+<p>(Updated 12:28, final. Entry numbers point to sections below; "§" = capacity report; "G" = design criteria in §5 of this file.)</p>
+<p><strong>1. Can well-being gain be a budget to fill? Yes — as a floor, kept separate from the costs; not as a currency that pays for costs, and not as a score to maximise.</strong></p>
+<ul>
+<li>For a floor: scheduling chosen, valued or pleasant activity works as a repeated dose — behavioural activation trials, where activity scheduling alone matched full cognitive therapy (§6.2–6.3, 1.12), positive-activity meta-analyses (1.1), and a 649-patient RCT of a self-guided BA app (4.2). Detachment works better at higher dose (§6.6). On heavy days recovery is most needed and least likely to happen unaided (recovery paradox, 1.4), so the planner has to reserve it.</li>
+<li>Against a currency: good and bad events act on separate axes — good events raise positive mood but do not lower negative mood, while bad ones do both (3.1); positive and negative events add up independently on stress and health (3.10); losses weigh more than equal gains (1.5, 3.1); resources buffer only some demands (1.6). Gains soften the reaction to stress and speed recovery (3.2, §6.8) but no source shows they create same-day capacity (§6.12). Structured's "recharging" offset needed two arbitrary caps (4.1).</li>
+<li>Limits: free time helps up to about 2 h/day and declines beyond about 5 h when it feels unproductive (1.7); the same pleasure fades with repetition (1.3); measuring enjoyment lowers it (§7.6) and seeing leisure as waste lowers enjoyment (1.9), so the floor must not become a quota; meaning, connection and nature pay off over weeks, not days (2.1, 2.3, 2.9); in energy-limiting illness and burnout gain items also cost, sometimes hours later (§2.6, 1.11).</li>
+</ul>
+<p><strong>2. What composes it?</strong> Two families: restorative/hedonic (relaxation, switching off, pleasure) and eudaimonic (mastery, meaning), plus autonomy and connection; movement and nature are common sources. The best-supported vocabulary is DRAMMA — detachment, relaxation, autonomy, mastery, meaning, affiliation; within a person, relaxation, detachment, autonomy and mastery move well-being most from one period to the next, meaning and affiliation less (2.3). Pleasure and purpose diverge per activity (work and childcare: low pleasure, high purpose; 2.2), but at the level of a day or a person, multi-domain scales collapse onto one factor (PERMA vs SWB, latent r = .98; 2.5). How an activity is done (chosen, with whom, absorbed or ruminating) matters as much as what it is (2.2, 2.4). Satisfaction with leisure, not its quantity, carries the effect (2.3). So: one 0–10 gain rating per item, rated after, plus an optional kind tag (G1–G2); sleep, meals and medication stay needs, outside the floor (G4).</p>
+<p><strong>3. Mixing with costs for a balanced day.</strong> Constraints, not a net score: each cost scale under its budget, gain over its floor (G12). Place a low-effort gain of ≥15 min right after each heavy block; spread gains through the day because their effects are local (a 15-min lunch walk: d = 0.22–0.58, same afternoon; 3.7); keep the last hour or two low-arousal (evening detachment predicts next-morning freshness; 3.9); end the day light (G15). Protect gains more on heavy days (G16). Pairing something pleasant with a costly task raises follow-through and that task's own gain, but gains are never earned by finishing tasks (3.5, 1.9; G17). The planner proposes slots, the person fills them; an empty block counts as gain (G18). Learn the floor from days whose outcome was good — the evening "mix felt right" tap and the next-morning "rested" tap — and never learn it downward from a bad stretch (G7–G10). Suggest gains from the person's own well-rated items: advice built from a person's own ratings raised daily pleasure, modestly, in anhedonic young adults (4.6; G19). An optional U-index check (share of hours dominated by cost) can complement the totals (3.3, G14).</p>
+<p><strong>Main uncertainties:</strong> duration weighting and the per-item cap, the floor estimator (25th percentile is a guess), daily vs weekly floors, how rarely to ask for ratings, and whether a non-gamified app keeps people engaged (open questions 1–6). No operations-research model of a personal day with well-being terms was found (3.11).</p>
+<h2 id="1-can-gain-be-a-budget-to-fill">1. Can gain be a budget to fill?<a class="headerlink" href="#1-can-gain-be-a-budget-to-fill" title="Permanent link">&para;</a></h2>
+<p>Already covered, not repeated here: effort-recovery model (capacity report §4.6 Meijman &amp; Mulder), behavioural activation trials and meta-analyses (capacity report §6.1–6.3), Beck's mastery and pleasure 0–10 ratings (§6.4), Sherdell 2012 anticipatory pleasure (§6.5), recovery experiences and detachment (§6.6, §4.8–4.9), Sonnentag 2001 and ten Brummelhuis &amp; Bakker 2012 (§6.7), Fredrickson's undoing effect (§6.8), autonomy at breaks (§6.9), restorative environments (§6.10), allostatic load (§6.11), Etkin 2016 (§7.6), NICE "all activity costs energy" (§2.6). Strength scale as in the capacity report.</p>
+<p><strong>1.1 Positive activity interventions (PAIs): dose and duration matter.</strong> Sin NL, Lyubomirsky S. 2009. Enhancing well-being and alleviating depressive symptoms with positive psychology interventions: a practice-friendly meta-analysis. <em>J Clin Psychol</em> 65(5):467–487. doi:10.1002/jclp.20593 — verified (Crossref). Bolier L, Haverman M, Westerhof GJ, et al. 2013. Positive psychology interventions: a meta-analysis of randomized controlled studies. <em>BMC Public Health</em> 13:119. doi:10.1186/1471-2458-13-119 — verified (Crossref).</p>
+<ul>
+<li>Sin &amp; Lyubomirsky: 51 interventions, N = 4266: well-being up (mean r = .29), depressive symptoms down (r = .31); longer interventions worked better. Bolier: 39 RCTs, N = 6139: small effects (SMD 0.34 subjective well-being, 0.20 psychological well-being, 0.23 depression), still small but significant at 3–6 months; high heterogeneity.</li>
+<li>Meta-analyses. Strong for "deliberate pleasant/meaningful activity raises well-being"; effects small; Bolier, restricted to randomised trials, found smaller effects than Sin &amp; Lyubomirsky.</li>
+<li>Relevance: a recurring daily/weekly practice of chosen positive activities works; it is a dose that must be repeated, not a one-off.</li>
+</ul>
+<p><strong>1.2 Lyubomirsky S, Layous K. 2013.</strong> How do simple positive activities increase well-being? <em>Curr Dir Psychol Sci</em> 22(1):57–62. doi:10.1177/0963721412469809 — verified (Crossref). <strong>Lyubomirsky S, Sheldon KM, Schkade D. 2005.</strong> Pursuing happiness: the architecture of sustainable change. <em>Rev Gen Psychol</em> 9(2):111–131. doi:10.1037/1089-2680.9.2.111 — verified (Crossref).</p>
+<ul>
+<li>Positive-activity model: the effect depends on the activity's dosage and variety, on the person's motivation and effort, and on person–activity fit; it works through positive emotions, positive thoughts, positive behaviours and need satisfaction. The 2005 paper argues that intentional activities, not circumstances, are the lever that escapes hedonic adaptation, and reports two small pilot interventions in which timing/frequency changed the effect (students doing five acts of kindness a week for six weeks became happier only when they did all five on one day rather than spreading them — confirmed via the Greater Good Science Center summary, https://ggia.berkeley.edu/practice/random_acts_of_kindness; a parallel gratitude finding, once a week beating three times a week, is commonly reported but was not confirmed today).</li>
+<li>Review/theory with small experiments. Moderate for the model, weak for the specific dose findings.</li>
+<li>Relevance: "more" is not automatically better; fit and variety matter more than volume. A floor should be a small chosen dose, varied.</li>
+</ul>
+<p><strong>1.3 Sheldon KM, Lyubomirsky S. 2012.</strong> The challenge of staying happier: testing the Hedonic Adaptation Prevention model. <em>Pers Soc Psychol Bull</em> 38(5):670–680. doi:10.1177/0146167212436400 — verified (Crossref).</p>
+<ul>
+<li>481 students, 3 waves over 3 months: gains from a positive change erode through fading positive emotions and rising aspirations; continued appreciation and variety slow the erosion.</li>
+<li>Longitudinal study. Moderate.</li>
+<li>Relevance: the same pleasant activity repeated daily yields less over time; a planner proposing "your usual gain items" should rotate them and let the person vary them; the learned gain value of an item may drift down with repetition, which is adaptation, not a fault of the person.</li>
+</ul>
+<p><strong>1.4 Sonnentag S. 2018.</strong> The recovery paradox: portraying the complex interplay between job stressors, lack of recovery, and poor well-being. <em>Res Organ Behav</em> 38:169–185. doi:10.1016/j.riob.2018.11.002 — verified (Crossref).</p>
+<ul>
+<li>Review: detachment, exercise and sleep protect well-being, but they are impaired exactly when stressors are high (high-stress days are followed by worse detachment, less exercise, worse sleep).</li>
+<li>Narrative review of diary research. Moderate.</li>
+<li>Relevance: on heavy days the gain floor is both most needed and least likely to happen spontaneously; the planner should protect gain slots more, not less, on heavy days, and keep them low-effort (a high-effort gain will be dropped).</li>
+</ul>
+<p><strong>1.5 Conservation of resources (COR) theory.</strong> Hobfoll SE. 1989. Conservation of resources: a new attempt at conceptualizing stress. <em>Am Psychol</em> 44(3):513–524. doi:10.1037/0003-066X.44.3.513 — verified (Crossref). Hobfoll SE, Halbesleben J, Neveu J-P, Westman M. 2018. Conservation of resources in the organizational context: the reality of resources and their consequences. <em>Annu Rev Organ Psychol Organ Behav</em> 5:103–128. doi:10.1146/annurev-orgpsych-032117-104640 — verified (Crossref).</p>
+<ul>
+<li>Principles as stated in the 2018 review: resource loss weighs disproportionately more than equal gain (primacy of loss); people must invest resources to gain or protect resources; gains become more important when losses are high (gain paradox); losses and gains form spirals, loss spirals faster.</li>
+<li>Theory with a large supporting literature, mostly correlational. Moderate as theory.</li>
+<li>Relevance: a point of gain does not cancel a point of cost (loss weighs more), so a net "gain − cost" score would understate bad days. Supports a separate floor. "Gain spirals" give a reason to protect gains during recovery periods, but no planning rule.</li>
+</ul>
+<p><strong>1.6 Job demands–resources (JD-R) model: buffering is an interaction, not a subtraction.</strong> Bakker AB, Demerouti E. 2007. The Job Demands-Resources model: state of the art. <em>J Manag Psychol</em> 22(3):309–328. doi:10.1108/02683940710733115 — verified (Crossref). Bakker AB, Demerouti E, Euwema MC. 2005. Job resources buffer the impact of job demands on burnout. <em>J Occup Health Psychol</em> 10(2):170–180. doi:10.1037/1076-8998.10.2.170 — verified (Crossref).</p>
+<ul>
+<li>Demands drive exhaustion (health-impairment path); resources (autonomy, support, feedback) drive engagement (motivational path) and soften the effect of demands. In 1012 employees, the buffering interaction held for exhaustion and cynicism in only 18 of 32 demand × resource combinations, and not for professional efficacy.</li>
+<li>Cross-sectional survey; model review. Moderate for two separate paths; weak-to-moderate for buffering (partial, specific pairs).</li>
+<li>Relevance: gains and costs act on different paths (two outcomes, not one balance); resources reduce the harm of some demands but do not remove them. Matches capacity report §6.12: keep two quantities.</li>
+</ul>
+<p><strong>1.7 Discretionary time: an inverted U.</strong> Sharif MA, Mogilner C, Hershfield HE. 2021. Having too little or too much time is linked to lower subjective well-being. <em>J Pers Soc Psychol</em> 121(4):933–947. doi:10.1037/pspp0000391 — verified (Crossref).</p>
+<ul>
+<li>Two large data sets (35,375 Americans) and two experiments: well-being rises with discretionary time, then flattens and, at high amounts, falls, because of a lacking sense of productivity; the drop disappears when the free time is spent on productive activities (the authors' school summary, titled "blame solitude or lack of productive activity", indicates social use of the time helps too). Thresholds from the paper as summarised by the authors' school (https://anderson-review.ucla.edu/too-much-free-time-blame-solitude-or-lack-of-productive-activity): below about 2 h/day of free time people feel stressed; well-being does not rise beyond about 2 h and starts to fall beyond about 5 h.</li>
+<li>Large cross-sectional surveys + experiments. Moderate-to-strong for the shape; thresholds are population averages.</li>
+<li>Relevance: there is a "too much" for idle free time, but not for meaningful or social gain. The gain floor is a floor, not a target to maximise; the ceiling problem applies to unstructured time, which a planner rarely creates.</li>
+</ul>
+<p><strong>1.8 Time affluence.</strong> Whillans AV, Dunn EW, Smeets P, Bekkers R, Norton MI. 2017. Buying time promotes happiness. <em>PNAS</em> 114(32):8523–8527. doi:10.1073/pnas.1706541114 — verified (Crossref). Kasser T, Sheldon KM. 2009. Time affluence as a path toward personal happiness and ethical business practice: empirical evidence from four studies. <em>J Bus Ethics</em> 84(Suppl 2):243–255. doi:10.1007/s10551-008-9696-1 — verified (Crossref; no abstract read).</p>
+<ul>
+<li>N = 6271 across four countries: people who spend money on time-saving services report higher life satisfaction; a field experiment found working adults happier after a time-saving purchase than after a material one. Kasser &amp; Sheldon: feeling one has enough time relates to well-being across four studies.</li>
+<li>Cross-sectional + one small field experiment. Moderate.</li>
+<li>Relevance: the sense of unhurried time is itself a gain; slack in the plan (capacity criterion 27) contributes to well-being, not only to safety. Removing chores (delegation, batching) counts as gain.</li>
+</ul>
+<p><strong>1.9 Tonietto GN, Malkoc SA, Reczek RW, Norton MI. 2021.</strong> Viewing leisure as wasteful undermines enjoyment. <em>J Exp Soc Psychol</em> 97:104198. doi:10.1016/j.jesp.2021.104198 — verified (Crossref; no abstract indexed; findings from university press summaries, e.g. https://www.uni-mannheim.de/forschung-erleben/artikel/spass-an-der-freude/ ; preregistration https://aspredicted.org/jk6pm.pdf).</p>
+<ul>
+<li>Over 300 people: those who believed leisure is wasteful enjoyed their Halloween activities less. In an experiment, reading an article calling free time wasteful lowered enjoyment of funny videos watched afterwards. The authors suggest that for people holding this belief, seeing how a leisure activity serves their longer-term goals restores enjoyment.</li>
+<li>Several studies, one experimental manipulation, preregistered. Moderate.</li>
+<li>Relevance: an app that frames gain as productive "recharging so you can work more" may help people who see leisure as waste, but framing leisure as a duty or a score to reach (a quota) risks the same loss of enjoyment as Etkin's measurement effect (§7.6). Wording matters: "time that is yours", not "recharge target".</li>
+</ul>
+<p><strong>1.10 Anticipated vs experienced pleasure in depression.</strong> Wu H, Mata J, Furman DJ, Whitmer AJ, Gotlib IH, Thompson RJ. 2017. Anticipatory and consummatory pleasure and displeasure in major depressive disorder: an experience sampling study. <em>J Abnorm Psychol</em> 126(2):149–159. doi:10.1037/abn0000244 — verified (Crossref).</p>
+<ul>
+<li>41 adults with MDD, 39 controls, one week, 8 prompts/day: depressed people had blunted anticipated AND experienced pleasure and raised anticipated and experienced displeasure. In both groups people predicted pleasure accurately but overestimated displeasure.</li>
+<li>Experience sampling, small. Moderate.</li>
+<li>Relevance and conflict with capacity report §6.5 (Sherdell 2012, lab): in daily life the forecast of pleasure was not too low relative to the experience; what was wrong was the forecast of displeasure (too high). So the bias to correct is on the cost/anxiety side (capacity criterion 7 already does this), and the gain side is "low both before and after" in depression. A low gain level is a symptom to plan around, not a forecasting error to correct upward.</li>
+</ul>
+<p><strong>1.11 Pleasant now, tired later.</strong> Leikas S, Ilmarinen V-J. 2017. Happy now, tired later? Extraverted and conscientious behavior are related to immediate mood gains, but to later fatigue. <em>J Pers</em> 85(5):603–615. doi:10.1111/jopy.12264 — verified (Crossref).</p>
+<ul>
+<li>48 people, 12 days, 5 prompts/day (2328 observations): sociable and conscientious behaviour came with better mood and less fatigue at the time, but more fatigue three hours later; the social effect ran through the number of people met.</li>
+<li>Experience sampling, small. Weak-to-moderate (one study).</li>
+<li>Relevance: the same item gives a gain now and a cost later. A social gain must carry its own cost rating, and the cost should be attributed with a delay (hours), as capacity criterion 20 does for delayed crashes.</li>
+</ul>
+<p><strong>1.12 Scheduling activities alone is the active part.</strong> Jacobson NS, Dobson KS, Truax PA, Addis ME, Koerner K, Gollan JK, Gortner E, Prince SE. 1996. A component analysis of cognitive-behavioral treatment for depression. <em>J Consult Clin Psychol</em> 64(2):295–304. doi:10.1037/0022-006X.64.2.295 — verified (Crossref).</p>
+<ul>
+<li>150 outpatients with major depression randomised to the behavioural activation component alone, BA plus work on automatic thoughts, or full cognitive therapy: the full treatment did no better than either component, at the end of treatment or 6 months later.</li>
+<li>RCT. Moderate-to-strong (the trial that launched modern BA; replicated in spirit by §6.2).</li>
+<li>Relevance: planning and doing chosen activities is enough to carry the effect; no cognitive layer is needed in the app for the gain floor to be worth having.</li>
+</ul>
+<h2 id="2-what-composes-it">2. What composes it?<a class="headerlink" href="#2-what-composes-it" title="Permanent link">&para;</a></h2>
+<p>Already covered: mastery and pleasure as Beck's two ratings (capacity report §6.4), recovery experiences detachment / relaxation / mastery / control (§4.8, §6.6), nature and attention restoration (§6.10), autonomy (§6.9).</p>
+<p><strong>2.1 Hedonic and eudaimonic gains differ in time course.</strong> Ryan RM, Deci EL. 2001. On happiness and human potentials: a review of research on hedonic and eudaimonic well-being. <em>Annu Rev Psychol</em> 52:141–166. doi:10.1146/annurev.psych.52.1.141 — verified (Crossref). Huta V, Ryan RM. 2010. Pursuing pleasure or virtue: the differential and overlapping well-being benefits of hedonic and eudaimonic motives. <em>J Happiness Stud</em> 11(6):735–762. doi:10.1007/s10902-009-9171-4 — verified (Crossref; full text read).</p>
+<ul>
+<li>Two traditions: pleasure and absence of pain (hedonic) vs meaning, growth, functioning (eudaimonic). Huta &amp; Ryan (four studies: two correlational, one experience-sampling, one intervention): in the intervention, pursuing pleasure gave more well-being benefits at short-term follow-up, pursuing meaning/excellence gave more at a 3-month follow-up (full text read: https://selfdeterminationtheory.org/SDT/documents/2010_HutaRyan_JOHS.pdf). Eudaimonia, not hedonia, raised meaning right after the intervention and elevating experiences and vitality at 3 months, and lowered negative affect, but did not raise life satisfaction; people high in both hedonia and eudaimonia had the greatest well-being.</li>
+<li>Review (strong as a map of the field); multi-study paper (moderate).</li>
+<li>Relevance: a single "gain" number mixes two things that pay off on different time scales. Rest/pleasure pays the same evening; meaning/mastery pays over weeks. A daily floor fits the hedonic/restorative part better; the meaning part fits a weekly view.</li>
+</ul>
+<p><strong>2.2 What everyday activities feel like: DRM and experience sampling.</strong> Kahneman D, Krueger AB, Schkade DA, Schwarz N, Stone AA. 2004. A survey method for characterizing daily life experience: the day reconstruction method. <em>Science</em> 306(5702):1776–1780. doi:10.1126/science.1103572 — verified (Crossref; full text read). White MP, Dolan P. 2009. Accounting for the richness of daily activities. <em>Psychol Sci</em> 20(8):1000–1008. doi:10.1111/j.1467-9280.2009.02392.x — verified (Crossref). Bryson A, MacKerron G. 2017. Are you happy while you work? <em>Econ J</em> 127(599):106–125. doi:10.1111/ecoj.12269 — verified (Crossref). Killingsworth MA, Gilbert DT. 2010. A wandering mind is an unhappy mind. <em>Science</em> 330(6006):932. doi:10.1126/science.1192439 — verified (Crossref).</p>
+<ul>
+<li>DRM, 909 employed women reconstructing the previous day (full text read, Table 1): mean positive affect ranked intimate relations 5.10, socialising 4.59, relaxing 4.42, praying/meditating 4.35, eating 4.34, exercising 4.31, watching TV 4.19 … taking care of children 3.86, computer/e-mail 3.81, housework 3.73, working 3.62, commuting 3.45. Feeling competent ran the other way for work (working 4.45, computer 4.57, clients 4.65 vs watching TV 3.95). Tiredness was highest during napping (4.30), watching TV (3.54) and relaxing (3.44): restful activities are chosen when tired. Friends were the best interaction partners (4.36), the boss the worst (3.52). Poor sleep and time pressure at work lowered enjoyment a lot (press release, https://www.sciencedaily.com/releases/2004/12/041203082806.htm). White &amp; Dolan added a "reward/purpose" rating to the DRM: work and time with children are low in pleasure but rated rewarding, so they contribute to well-being when meaning is counted. Mappiness (UK smartphone sampling): paid work ranked below every other of 40 activities except being sick in bed. Killingsworth &amp; Gilbert (iPhone sampling of 2250 adults; details confirmed via the Harvard Gazette report, https://news.harvard.edu/gazette/story/2010/11/wandering-mind-not-a-happy-mind/): minds wandered 46.9% of the time, and at least 30% of the time during every activity but one; people were less happy while mind-wandering, and mind-wandering predicted happiness better than the activity did.</li>
+<li>Large DRM/ESM studies. Strong for broad rankings at population level; weak for any single person.</li>
+<li>Relevance: (a) category defaults for gain can come from these rankings (social, rest, meals, movement, outdoors high; commuting, admin, chores low); the competence column is Beck's mastery/pleasure split seen in population data; and because restful items happen when people are tired, a naive correlation of gain items with fatigue would make rest look harmful — learn from next-day outcomes, not same-moment ones; (b) pleasure and purpose diverge by activity (White &amp; Dolan), so either keep two ratings or accept that one number hides this; (c) engagement in the activity matters as much as the activity itself — a gain block spent ruminating gives little (ties to detachment, capacity report §4.9).</li>
+</ul>
+<p><strong>2.3 Leisure: what it gives, and through which mechanisms.</strong> Kuykendall L, Tay L, Ng V. 2015. Leisure engagement and subjective well-being: a meta-analysis. <em>Psychol Bull</em> 141(2):364–403. doi:10.1037/a0038508 — verified (Crossref). Newman DB, Tay L, Diener E. 2014. Leisure and subjective well-being: a model of psychological mechanisms as mediating factors. <em>J Happiness Stud</em> 15(3):555–578. doi:10.1007/s10902-013-9435-x — verified (Crossref; model built from a quantitative summary of 363 articles). Kujanpää M, Syrek C, Lehr D, Kinnunen U, Reins JA, de Bloom J. 2021. Need satisfaction and optimal functioning at leisure and work: a longitudinal validation study of the DRAMMA model. <em>J Happiness Stud</em> 22(2):681–707. doi:10.1007/s10902-020-00247-3 — verified (Crossref).</p>
+<ul>
+<li>Kuykendall: 37 effect sizes, N = 11,834: leisure engagement and well-being correlate r = .26, through satisfaction with leisure (not its quantity); longitudinal effects run both ways (β = .15 and .16); experimental leisure interventions raise well-being (d = 1.02, few studies). Newman et al.: the DRAMMA model — leisure raises well-being through Detachment-recovery, Autonomy, Mastery, Meaning and Affiliation. Kujanpää et al. split it into six needs (detachment, relaxation, autonomy, mastery, meaning, affiliation) and followed 279 employees over five measurements around holidays: the six-factor structure held, and within a person, relaxation, detachment, autonomy and mastery tracked well-being most consistently; meaning and affiliation much less.</li>
+<li>Meta-analysis (strong for the association; the d = 1.02 rests on few small trials); conceptual review (moderate); longitudinal validation (moderate).</li>
+<li>Relevance: DRAMMA is a ready vocabulary for what a gain is made of, and the within-person data say which parts move from one period to the next: rest (relaxation, detachment), choice (autonomy) and mastery. Those suit a daily floor; meaning and connection act on a longer scale (consistent with 2.1). It overlaps with Sonnentag &amp; Fritz (detachment, relaxation, mastery, control) and with SDT (autonomy, competence, relatedness). Satisfaction with the leisure, not hours of it, carries the effect: the person's own after-rating is the right measure.</li>
+</ul>
+<p><strong>2.4 Basic psychological needs at the day level.</strong> Reis HT, Sheldon KM, Gable SL, Roscoe J, Ryan RM. 2000. Daily well-being: the role of autonomy, competence, and relatedness. <em>Pers Soc Psychol Bull</em> 26(4):419–435. doi:10.1177/0146167200266002 — verified (Crossref). Ryan RM, Bernstein JH, Brown KW. 2010. Weekends, work, and well-being: psychological need satisfactions and day of the week effects on mood, vitality, and physical symptoms. <em>J Soc Clin Psychol</em> 29(1):95–122. doi:10.1521/jscp.2010.29.1.95 — verified (Crossref).</p>
+<ul>
+<li>Two weeks of daily reports (students): days with more autonomy, competence and relatedness were better days, controlling for the person's average; meaningful talk and feeling understood and appreciated were the best social predictors. 74 workers: the weekend and non-work lift in mood and vitality was explained partly or fully by more autonomy and relatedness.</li>
+<li>Daily diary studies. Moderate.</li>
+<li>Relevance: the gain of an item depends on how it is done (chosen? with whom? meaningful talk?), not only on its category. Autonomy is itself a gain: the person choosing what fills a gain slot is part of the gain (also capacity report §6.9).</li>
+</ul>
+<p><strong>2.5 PERMA vs a single well-being factor.</strong> Butler J, Kern ML. 2016. The PERMA-Profiler: a brief multidimensional measure of flourishing. <em>Int J Wellbeing</em> 6(3):1–48. doi:10.5502/ijw.v6i3.526 — verified (Crossref). Goodman FR, Disabato DJ, Kashdan TB, Kauffman SB. 2018. Measuring well-being: a comparison of subjective well-being and PERMA. <em>J Posit Psychol</em> 13(4):321–332. doi:10.1080/17439760.2017.1388434 — verified (Crossref).</p>
+<ul>
+<li>PERMA-Profiler: 15 items, 3 per domain (positive emotion, engagement, relationships, meaning, accomplishment), developed on N = 7188 and tested on N = 31,966. Goodman et al., 517 adults: PERMA and classic subjective well-being correlated r = .98 at the latent level; the domains converge on one well-being factor.</li>
+<li>Psychometric studies. Moderate-to-strong.</li>
+<li>Relevance: at the level of a person's overall state, many sub-scales mostly measure one thing; extra sub-scales buy little for the day's total. At the level of single activities, though, pleasure and purpose do diverge (2.2 White &amp; Dolan). Supports: one gain number for the daily floor, plus optional kind tags, not five ratings per task.</li>
+</ul>
+<p><strong>2.6 Flow and absorbing work.</strong> Csikszentmihalyi M, LeFevre J. 1989. Optimal experience in work and leisure. <em>J Pers Soc Psychol</em> 56(5):815–822. doi:10.1037/0022-3514.56.5.815 — verified (PubMed 2724069).</p>
+<ul>
+<li>78 workers, one week of experience sampling: quality of experience depended more on being in flow (high challenge, high skill) than on work vs leisure, except for relaxation and motivation; most flow episodes happened at work, not in leisure. The abstract goes on (record truncated in the copy read) to the finding usually cited as the "paradox of work": people still wished to be doing something else when working.</li>
+<li>ESM study. Weak-to-moderate.</li>
+<li>Relevance: a demanding task can carry a real gain (mastery, absorption) while still costing; Sioul must allow cost and gain on the same item. Passive leisure is restful but rarely absorbing — both are gains of different kinds.</li>
+</ul>
+<p><strong>2.7 Social contact: gain now, often cost later, and under-predicted.</strong> Sun J, Harris K, Vazire S. 2020. Is well-being associated with the quantity and quality of social interactions? <em>J Pers Soc Psychol</em> 119(6):1478–1496. doi:10.1037/pspp0000272 — verified (Crossref). Epley N, Schroeder J. 2014. Mistakenly seeking solitude. <em>J Exp Psychol Gen</em> 143(5):1980–1999. doi:10.1037/a0037323 — verified (Crossref). Leikas &amp; Ilmarinen 2017 (1.11).</p>
+<ul>
+<li>N = 256, 3206 observations, audio recorder + 4 prompts/day for a week: more social interaction went with higher momentary well-being, observed or self-reported; deeper conversation and liked partners added to it. Commuters predicted solitude would be nicer; talking to a stranger was actually more pleasant. But sociable behaviour predicted more fatigue three hours later (1.11), and in autistic burnout social contact and masking are primary costs (capacity report §2.17).</li>
+<li>ESM with observer data (moderate-to-strong); field experiments (moderate); one ESM study (weak-to-moderate).</li>
+<li>Relevance: social items deserve a gain and a delayed cost, rated by the person. The app must never impose or push social activities (capacity report §6.9: imposed social activity at lunch raised fatigue).</li>
+</ul>
+<p><strong>2.8 Movement.</strong> Liao Y, Shonkoff ET, Dunton GF. 2015. The acute relationships between affect, physical feeling states, and physical activity in daily life: a review of current evidence. <em>Front Psychol</em> 6:1975. doi:10.3389/fpsyg.2015.01975 — verified (Crossref).</p>
+<ul>
+<li>14 naturalistic studies, non-clinical: physical activity is consistently followed by higher positive affect for a few hours, with some evidence of more energy; positive affect also predicts later activity.</li>
+<li>Systematic review of observational ESM studies. Moderate.</li>
+<li>Relevance: a gain for most people within hours; but a crash trigger in ME/CFS and long COVID (capacity report §2.6, §2.8, §6.13). Default gain for movement only if the person has not marked an energy-limiting condition.</li>
+</ul>
+<p><strong>2.9 Nature: an example of a dose with a plateau, counted weekly.</strong> White MP, Alcock I, Grellier J, et al. 2019. Spending at least 120 minutes a week in nature is associated with good health and wellbeing. <em>Sci Rep</em> 9:7730. doi:10.1038/s41598-019-44097-3 — verified (Crossref). MacKerron G, Mourato S. 2013. Happiness is greater in natural environments. <em>Glob Environ Change</em> 23(5):992–1000. doi:10.1016/j.gloenvcha.2013.03.010 — verified (Crossref; no abstract indexed).</p>
+<ul>
+<li>N = 19,806 (England, nationally weighted): good health and high well-being became more likely from ≥120 min/week of recreational nature contact, peaked at 200–300 min/week with no further gain; one long visit or several short ones made no difference. Mappiness: people were happier outdoors in natural settings than in urban ones.</li>
+<li>Large cross-sectional survey (moderate; no causal proof); large ESM (moderate).</li>
+<li>Relevance: the clearest published example of a gain "floor" with a plateau, and it is weekly, not daily, and indifferent to how it is split. Suggests a weekly floor for some gain kinds, with daily placement left flexible.</li>
+</ul>
+<p><strong>2.10 Sleep.</strong> Konjarski M, Murray G, Lee VV, Jackson ML. 2018. Reciprocal relationships between daily sleep and mood: a systematic review of naturalistic prospective studies. <em>Sleep Med Rev</em> 42:47–58. doi:10.1016/j.smrv.2018.05.005 — verified (PubMed 30404728).</p>
+<ul>
+<li>Review of naturalistic diary/ESM studies (PubMed abstract read): subjective sleep (quality, duration, latency) and daytime affect influence each other over the short term, in both directions.</li>
+<li>Systematic review. Moderate.</li>
+<li>Relevance: sleep is the largest restorative item but Sioul already plans it as a need; it should not be counted inside the gain floor (otherwise sleep alone fills it). Same for meals and naps: needs, not gains, unless the person rates them.</li>
+</ul>
+<p><strong>2.11 Occupational balance (occupational therapy).</strong> Wagman P, Håkansson C, Björklund A. 2012. Occupational balance as used in occupational therapy: a concept analysis. <em>Scand J Occup Ther</em> 19(4):322–327. doi:10.3109/11038128.2011.596219 — verified (Crossref). Wagman P, Håkansson C. 2014. Introducing the Occupational Balance Questionnaire (OBQ). <em>Scand J Occup Ther</em> 21(3):227–231. doi:10.3109/11038128.2014.900571 — verified (Crossref). Håkansson C, Wagman P, Hagell P. 2020. Construct validity of a revised version of the Occupational Balance Questionnaire. <em>Scand J Occup Ther</em> 27(6):441–449. doi:10.1080/11038128.2019.1660801 — verified (Crossref). Matuska KM, Christiansen CH. 2008. A proposed model of lifestyle balance. <em>J Occup Sci</em> 15(1):9–19. doi:10.1080/14427591.2008.9686602 — verified (Crossref). Wagman P, Håkansson C, Jonsson H. 2015. Occupational balance: a scoping review of current research and identified knowledge gaps. <em>J Occup Sci</em> 22(2):160–169. doi:10.1080/14427591.2014.986512 — verified (Crossref). Eklund M, Orban K, Argentzell E, et al. 2017. The linkage between patterns of daily occupations and occupational balance. <em>Scand J Occup Ther</em> 24(1):41–56. doi:10.1080/11038128.2016.1224271 — verified (Crossref).</p>
+<ul>
+<li>Occupational balance is defined (Wagman et al. 2012, definition as commonly quoted; paper not re-read today) as the person's own perception of having the right amount of occupations and the right variation between them (work, home, leisure, rest, self-care, social); it is subjective, not a fixed ratio of hours. Matuska &amp; Christiansen (abstract read): balance is the perceived match between desired and actual patterns of occupation across five need-based dimensions (as listed in the paper, not re-read today: health and basic needs, relationships, challenge/competence, meaning/identity, organising time and energy). The OBQ11 (11 items, Rasch reliability 0.92) measures it as a general state. Eklund et al. separate the observable pattern of days (hours per kind) from the felt balance; the scoping review (22 studies, 2009–2014) found the link with health plausible but the evidence base young.</li>
+<li>Concept analyses, questionnaire validation, scoping review. Moderate for measurement; weak for causal links to health.</li>
+<li>Relevance: the profession that studies "a balanced day" measures it by asking the person whether the mix felt right, not by summing ratings. Sioul's end-of-day question could be exactly that ("how was the mix today: too much duty / about right / too empty"). Variety across kinds is the field's ideal, but 2.15 shows it is not good for everyone, so Sioul should offer it, not enforce it.</li>
+</ul>
+<p><strong>2.12 Nourishing vs depleting (MBCT).</strong> Segal ZV, Williams JMG, Teasdale JD. 2013. <em>Mindfulness-Based Cognitive Therapy for Depression</em>, 2nd ed. New York: Guilford — book, not peer-reviewed as such (the programme itself has RCT support; not reviewed here).</p>
+<ul>
+<li>Exercise in session 7 (from the book, not re-read today): list the activities of a typical day, mark each as nourishing or depleting, then plan to add nourishing ones and change how depleting ones are approached.</li>
+<li>Clinical practice. Opinion.</li>
+<li>Relevance: prior art for marking every activity on both sides (gives / takes), and for the person, not a list, deciding which side an activity falls on.</li>
+</ul>
+<p><strong>2.13 One item or several: reliability of single ratings.</strong> Wanous JP, Reichers AE, Hudy MJ. 1997. Overall job satisfaction: how good are single-item measures? <em>J Appl Psychol</em> 82(2):247–252. doi:10.1037/0021-9010.82.2.247 — verified (Crossref). Cheung F, Lucas RE. 2014. Assessing the validity of single-item life satisfaction measures: results from three large samples. <em>Qual Life Res</em> 23(10):2809–2818. doi:10.1007/s11136-014-0726-4 — verified (PubMed 24890827). Dejonckheere E, Demeyer F, Geusens B, et al. 2022. Assessing the reliability of single-item momentary affective measurements in experience sampling. <em>Psychol Assess</em> 34(12):1138–1154. doi:10.1037/pas0001178 — verified (Crossref).</p>
+<ul>
+<li>Single items correlate about .63 with full scales (17 studies, N = 7682); their minimum reliability is estimated at .45–.69. Single-item life satisfaction correlated .62–.64 with the 5-item scale (.78–.80 corrected) in three samples (N = 13,064, 2277, 1312) and gave virtually identical answers to substantive questions. In experience sampling, the error of a single momentary emotion rating is about a tenth of the scale and makes up about 27% of the observed variability (two empirical studies, PubMed 36074609).</li>
+<li>Meta-analysis (moderate); large-sample validation (strong for its purpose); methods paper with empirical data (moderate).</li>
+<li>Relevance: one 0–10 gain item per activity is acceptable if Sioul averages over many items and days (noise cancels), and treats a 1–2 point difference on one item as noise (capacity criterion 8). It is not reliable enough to judge a single activity from one rating: on 0–10, ±1 is pure noise (Dejonckheere: error ≈ 1/10 of the scale).</li>
+</ul>
+<p><strong>2.14 Savoring: the gain of a good moment depends on attending to it.</strong> Jose PE, Lim BT, Bryant FB. 2012. Does savoring increase happiness? A daily diary study. <em>J Posit Psychol</em> 7(3):176–187. doi:10.1080/17439760.2012.671345 — verified (Crossref).</p>
+<ul>
+<li>101 people, 30 days of experience sampling: momentary savoring both carried and amplified the effect of daily positive events on happy mood.</li>
+<li>ESM study. Moderate.</li>
+<li>Relevance: same as mind-wandering (2.2): the gain of a block depends on being present in it. A gain block squeezed between anxious tasks, or spent checking messages, gives less. Supports buffer time around gain blocks and no notifications during them.</li>
+</ul>
+<p><strong>2.15 Variety of activities: not good for everyone.</strong> Lee S, Koffer RE, Sprague BN, Charles ST, Ram N, Almeida DM. 2018 (online 2016). Activity diversity and its associations with psychological well-being across adulthood. <em>J Gerontol B Psychol Sci Soc Sci</em>. doi:10.1093/geronb/gbw118 — verified (Crossref; volume/pages not checked).</p>
+<ul>
+<li>N = 793, two 8-day diary bursts ten years apart, seven activity kinds (paid work, children, chores, leisure, physical activity, volunteering, informal help): more diverse days went with higher psychological well-being in adults 60–74, not in 35–59, and the opposite in 24–34.</li>
+<li>Large diary panel. Moderate.</li>
+<li>Relevance: "balance as variety across kinds" (occupational balance, 2.11) is not a universal good; a younger person with few demanding roles may do better with focus. Variety should be the person's choice, not a planner objective.</li>
+</ul>
+<h2 id="3-mixing-gains-with-costs-for-a-balanced-day">3. Mixing gains with costs for a balanced day<a class="headerlink" href="#3-mixing-gains-with-costs-for-a-balanced-day" title="Permanent link">&para;</a></h2>
+<p>Already covered: breaks &gt;10 min after demanding tasks (capacity report §4.11 Albulescu 2022), earlier breaks restore more (§4.11 Hunter &amp; Wu 2016), evening detachment (§4.9, §6.7), the undoing effect (§6.8), gains as a floor vs offset (§6.12), allostatic load (§6.11).</p>
+<p><strong>3.1 Good and bad events act on different axes.</strong> David JP, Green PJ, Martin R, Suls J. 1997. Differential roles of neuroticism, extraversion, and event desirability for mood in daily life. <em>J Pers Soc Psychol</em> 73(1):149–159. doi:10.1037/0022-3514.73.1.149 — verified (Crossref). Cacioppo JT, Berntson GG. 1994. Relationship between attitudes and evaluative space: a critical review, with emphasis on the separability of positive and negative substrates. <em>Psychol Bull</em> 115(3):401–423. doi:10.1037/0033-2909.115.3.401 — verified (Crossref). Baumeister RF, Bratslavsky E, Finkenauer C, Vohs KD. 2001. Bad is stronger than good. <em>Rev Gen Psychol</em> 5(4):323–370. doi:10.1037/1089-2680.5.4.323 — verified (Crossref).</p>
+<ul>
+<li>96 men, 8 nightly diaries: undesirable events raised negative mood and also lowered positive mood; desirable events raised positive mood but did not lower negative mood. Positive and negative evaluation are separable processes, not two ends of one scale. Across many domains bad events weigh more than good ones.</li>
+<li>Diary study (moderate), reviews (strong as reviews of many studies, but broad).</li>
+<li>Relevance: a gain does not subtract from a cost. Netting "cost − gain" into one score is not supported; keep costs (ceilings) and gains (floor) as separate quantities and check both.</li>
+</ul>
+<p><strong>3.2 Ong AD, Bergeman CS, Bisconti TL, Wallace KA. 2006.</strong> Psychological resilience, positive emotions, and successful adaptation to stress in later life. <em>J Pers Soc Psychol</em> 91(4):730–749. doi:10.1037/0022-3514.91.4.730 — verified (Crossref).</p>
+<ul>
+<li>Three daily-diary studies (older adults, recently widowed women): on days with positive emotions, stress raised negative emotions less, and recovery from stress was faster, especially in resilient people.</li>
+<li>Multilevel diary studies. Moderate.</li>
+<li>Relevance: gains buffer the reaction to costs on the same day (an interaction) and speed recovery the next days; consistent with §6.8. Not a licence to schedule more cost.</li>
+</ul>
+<p><strong>3.3 The U-index: time spent in an unpleasant state.</strong> Kahneman D, Krueger AB. 2006. Developments in the measurement of subjective well-being. <em>J Econ Perspect</em> 20(1):3–24. doi:10.1257/089533006776526030 — verified (Crossref).</p>
+<ul>
+<li>Proposes the U-index: the share of time in which the strongest feeling is negative; it needs no cardinal (summable) scale of feelings. Feelings reported close to the experience are more accurate.</li>
+<li>Methods paper by the DRM authors. Moderate (widely used).</li>
+<li>Relevance: a "balanced day" can be judged by how much of it is spent in blocks whose cost dominates their gain, rather than by summing points. A planner check could be: share of the day's hours where max(cost ratings) &gt; gain rating, kept under a learned level. This avoids adding up 0–10 numbers that are not on a ratio scale.</li>
+</ul>
+<p><strong>3.4 Order within a day: people prefer improving sequences and spread good things.</strong> Loewenstein G, Prelec D. 1993. Preferences for sequences of outcomes. <em>Psychol Rev</em> 100(1):91–108. doi:10.1037/0033-295X.100.1.91 — verified (Crossref).</p>
+<ul>
+<li>When choices are framed as sequences, people prefer outcomes that improve over time and want good outcomes spread evenly, violating additive models.</li>
+<li>Experiments on stated preference. Moderate.</li>
+<li>Relevance: do not lump all gains at the end of the day (or all in the morning); spread them, and let the day end on something light or pleasant (also peak-end, capacity report §1.8).</li>
+</ul>
+<p><strong>3.5 Pairing a gain with a cost (temptation bundling, immediate rewards).</strong> Milkman KL, Minson JA, Volpp KGM. 2014. Holding the Hunger Games hostage at the gym: an evaluation of temptation bundling. <em>Manage Sci</em> 60(2):283–299. doi:10.1287/mnsc.2013.1784 — verified (Crossref). Kirgios EL, Mandel GH, Park Y, Milkman KL, Gromet DM, Kay JS, Duckworth AL. 2020. Teaching temptation bundling to boost exercise: a field experiment. <em>Organ Behav Hum Decis Process</em> 161:20–35. doi:10.1016/j.obhdp.2020.09.003 — verified (Crossref). Woolley K, Fishbach A. 2016. For the fun of it: harnessing immediate rewards to increase persistence in long-term goals. <em>J Consum Res</em> 42(6):952–966. doi:10.1093/jcr/ucv098 — verified (Crossref). Premack D. 1959. Toward empirical behavior laws: I. Positive reinforcement. <em>Psychol Rev</em> 66(4):219–233. doi:10.1037/h0040891 — verified (Crossref; classic, not re-read).</p>
+<ul>
+<li>Milkman (university gym members, field experiment): audiobooks available only at the gym raised gym visits 51% at first (29% with mere encouragement), fading over time; 61% then paid for the restriction. Kirgios: N = 6792 gym members, audiobook + encouragement raised weekly workout likelihood 10–14%, lasting up to 17 weeks after; the encouragement added little beyond the free audiobook. Woolley &amp; Fishbach: choosing the more enjoyable version of a goal activity, or adding music, increased persistence more than focusing on delayed benefits. Premack: a more-preferred activity can reinforce a less-preferred one that precedes it.</li>
+<li>Field RCTs (moderate-to-strong for small effects on exercise), lab/field experiments (moderate), classic theory.</li>
+<li>Relevance: two legitimate ways to mix: (a) put a gain inside a cost (music, company, pleasant place: raises the item's own gain rating), (b) put a chosen gain right after a cost. Both raise follow-through. Neither shows a well-being benefit, only adherence; and making leisure a "reward to earn" risks Tonietto's effect (1.9) and the "leisure must be earned" frame. Sioul may offer pairing; it should not lock gains behind tasks.</li>
+</ul>
+<p><strong>3.6 Who decides when the gain happens: scheduled vs prompted.</strong> Howe E, Suh J, Bin Morshed M, McDuff D, Rowan K, et al. 2022. Design of digital workplace stress-reduction intervention systems: effects of intervention type and timing. <em>Proc CHI 2022</em>. doi:10.1145/3491102.3502027 — verified (Crossref).</p>
+<ul>
+<li>86 workers, 4 weeks: system-prompted ("just-in-time", at detected stress) interventions were done more often than self-scheduled ones, but stress reduction did not differ. People rated low-effort interventions highest, yet high-effort ones reduced stress most. Participants liked the accountability of prompts but wanted partial control over timing.</li>
+<li>Field experiment, conference paper. Weak-to-moderate.</li>
+<li>Relevance: let the planner propose the slot, let the person move or decline it. Offer both low-effort gains (likely to happen) and higher-effort ones (more effect), without pushing.</li>
+</ul>
+<p><strong>3.7 Lunch-break gains have small, short effects.</strong> de Bloom J, Sianoja M, Korpela K, Tuomisto M, Lilja A, Geurts S, Kinnunen U. 2017. Effects of park walks and relaxation exercises during lunch breaks on recovery from job stress: two randomized controlled trials. <em>J Environ Psychol</em> 51:14–30. doi:10.1016/j.jenvp.2017.03.006 — verified (Crossref).</p>
+<ul>
+<li>153 knowledge workers, 15 min/day for 10 working days: in autumn, restoration rose and fatigue fell after lunch and in the afternoon (d = 0.22–0.58), most consistently with park walks; in spring, hardly any effect.</li>
+<li>Two small RCTs. Moderate for "small, short-lived, context-dependent".</li>
+<li>Relevance: one 15-minute mid-day gain block has a real but modest same-day effect; gains are local in time, so placement matters more than the daily total. Supports placing gains between demanding blocks rather than banking them for the evening.</li>
+</ul>
+<p><strong>3.8 Protected time on the calendar.</strong> Saha K, Iqbal ST. 2023. Focus time for wellbeing and work engagement of information workers. <em>CHI EA 2023</em>. doi:10.1145/3544549.3585688 — verified (Crossref).</p>
+<ul>
+<li>15 treatment vs 10 control, 6 weeks: automatically blocking focus time in Outlook went with higher well-being (more relaxation and satisfaction, less tiredness and stress).</li>
+<li>Small experiment, extended abstract, authors from the vendor. Weak.</li>
+<li>Relevance: reserving time on the calendar can itself be a gain (time affluence, 1.8; autonomy, 2.4).</li>
+</ul>
+<p><strong>3.9 Which gain shows up in which next-morning outcome.</strong> Sonnentag S, Binnewies C, Mojza EJ. 2008. "Did you have a nice evening?" A day-level study on recovery experiences, sleep, and affect. <em>J Appl Psychol</em> 93(3):674–684. doi:10.1037/0021-9010.93.3.674 — verified (Crossref).</p>
+<ul>
+<li>166 employees, one work week of daily surveys: low detachment in the evening predicted next-morning negative activation and fatigue; evening mastery predicted next-morning positive activation; relaxation predicted serenity; sleep quality related to all of them.</li>
+<li>Diary study. Moderate.</li>
+<li>Relevance: the outcome to learn the gain floor from is next-morning state ("rested / not", "looking forward / not"), and it responds to evening detachment most. Evening gains should be low-arousal (detach, relax), with mastery-type gains earlier.</li>
+</ul>
+<p><strong>3.10 An evening look at what went well is itself a gain.</strong> Bono JE, Glomb TM, Shen W, Kim E, Koch AJ. 2013. Building positive resources: effects of positive events and positive reflection on work stress and health. <em>Acad Manage J</em> 56(6):1601–1627. doi:10.5465/amj.2011.0272 — verified (Crossref).</p>
+<ul>
+<li>Three-week field study with an intervention: positive events and negative events each contributed independently to stress, blood pressure and symptoms; a brief end-of-workday reflection on what went well lowered stress and improved health that evening.</li>
+<li>Field experiment, healthy employees. Moderate.</li>
+<li>Relevance: (a) more evidence that good and bad add up on separate axes (3.1); (b) the evening check-in can be framed as noticing what was good (a gain) rather than grading the day (a cost). This partly answers Etkin's warning (§7.6): the question itself can be restorative if it is about noticing, not scoring.</li>
+</ul>
+<p><strong>3.11 Operations research / recommender work.</strong> Searched OpenAlex 2026-10-05 ("multi-objective daily schedule well-being", "wellbeing-aware scheduling calendar recommender", "activity recommendation daily schedule wellbeing", "personal scheduling stress recovery breaks optimization"). No peer-reviewed model was found that plans an individual's day with well-being terms and validates it on outcomes; hits were industrial scheduling, crew fatigue rules, or design essays (e.g., "Perfect days. A benevolent calendar to take back your time", Zenodo 2019, doi:10.5281/zenodo.2628970 — grey literature, not read). Commercial auto-schedulers (Reclaim, Motion, Viva Insights focus time) protect habit or focus blocks by priority rules; no published outcome data found. Conclusion: the constraint formulation in §5 is engineering inference from the psychology above, not an established method.</p>
+<h2 id="4-prior-art-in-apps-and-their-evidence">4. Prior art in apps and their evidence<a class="headerlink" href="#4-prior-art-in-apps-and-their-evidence" title="Permanent link">&para;</a></h2>
+<p>Already covered: Structured's Energy Monitor (capacity report §5.1), Tiimo and other planners (§5.2–5.10, no outcome studies found), Visible (§2.19), Bearable (§2.20).</p>
+<p><strong>4.1 Structured "Energy Monitor" — the currency model in practice.</strong> Vendor documentation (capacity report §5.1). Tasks are marked draining (three intensities), recharging or neutral; recharging points add back to the day's energy, but only mid-day and never above the daily limit. One scale, a hand-set limit, no learning, no evidence of outcome. This is the "gain offsets cost" model, with two caps (only mid-day, never above the daily limit; in the vendor's words "you cannot entirely recharge your energy or more than your daily available energy limit"). Sioul's floor model needs no such caps because gains never enter the cost budget.</p>
+<p><strong>4.2 Moodivate (behavioural activation app).</strong> Dahne J, Wahlquist AE, Carpenter MJ, et al. 2025. A digital depression treatment program for adults treated in primary care: a randomized clinical trial. <em>JAMA Intern Med</em> 185(6):692–701. doi:10.1001/jamainternmed.2025.0494 — verified (PubMed 40227715). Dahne J, Lejuez CW, Diaz VA, et al. 2019. Pilot randomized trial of a self-help behavioral activation mobile app for utilization in primary care. <em>Behav Ther</em> 50(4):817–827. doi:10.1016/j.beth.2018.12.003 — verified (PubMed 31208690; app description from the PMC full text).</p>
+<ul>
+<li>App: the person names values, plans value-driven activities, marks them done, and monitors mood daily; badges reward use and completed activities. 2025 RCT, N = 649 with at least moderate depression, 22 primary-care clinics, 12 weeks: BDI-II fell by 10.3 (Moodivate) and 9.9 (with EHR link) vs 5.9 (usual care); odds of clinically significant improvement 2.5–3.0× and of remission 2.3–2.6× usual care. Weekly retention 68–100% in month 1; 33% still using at 12 weeks. Two developers co-own the company selling it (declared). Pilot (N = 52): both a BA app and a CBT app beat usual care; ~47 sessions of ~3.5 min over 8 weeks; 70% still using at 1 month, 50% at 8 weeks.</li>
+<li>Large pragmatic RCT. Strong for "a self-guided app that schedules valued activities reduces depression"; it cannot separate the activity scheduling from the other parts (mood tracking, badges, values work).</li>
+<li>Relevance: the best direct evidence that a planner which schedules chosen, valued activities helps. It schedules by values, not by a gain score, and it does not set a daily gain quota. Its badges conflict with Sioul's no-gamification rule; nothing in the trial shows the badges were needed.</li>
+</ul>
+<p><strong>4.3 Ly KH, Trüschel A, Jarl L, et al. 2014.</strong> Behavioural activation versus mindfulness-based guided self-help treatment administered through a smartphone application: a randomised controlled trial. <em>BMJ Open</em> 4(1):e003440. doi:10.1136/bmjopen-2013-003440 — verified (PubMed 24413342).</p>
+<ul>
+<li>N = 81 with major depression, 8 weeks: no overall difference between the BA app and the mindfulness app; BA did better in more severe depression, mindfulness in milder depression (6-month follow-up).</li>
+<li>Small RCT, no inactive control. Weak-to-moderate.</li>
+<li>Relevance: activity scheduling did better than mindfulness when depression was more severe — when anticipated pleasure is lowest too (1.10). In milder states, the way activities are experienced (attention, detachment) may matter more than adding them.</li>
+</ul>
+<p><strong>4.4 Huguet A, Rao S, McGrath PJ, et al. 2016.</strong> A systematic review of cognitive behavioral therapy and behavioral activation apps for depression. <em>PLoS ONE</em> 11(5):e0154248. doi:10.1371/journal.pone.0154248 — verified (Crossref).</p>
+<ul>
+<li>117 depression self-help apps; 12 (10%) were consistent with CBT/BA principles; none had efficacy studies; usability variable; privacy and safety policies rare.</li>
+<li>Systematic review of the market. Moderate (dated).</li>
+<li>Relevance: most "mood + activity" apps implement the core of BA loosely; the app market is not evidence.</li>
+</ul>
+<p><strong>4.5 Daylio (mood and activity journal).</strong> Chaudhry BM. 2016. Daylio: mood-quantification for a less stressful you. <em>mHealth</em> 2:34. doi:10.21037/mhealth.2016.08.04 — verified (Crossref; an app review, not a study).</p>
+<ul>
+<li>The person logs a mood (five faces) and ticks the activities of the day; the app shows which activities co-occur with good or bad moods. No outcome trial found.</li>
+<li>App review / vendor. Opinion.</li>
+<li>Relevance: an alternative to rating each activity's gain: infer which kinds of activity go with good days from one daily mood entry plus the list of what was done. Fewer ratings (Etkin, capacity report §7.6), but confounded (good days allow pleasant activities, not only the reverse) and slow to learn.</li>
+</ul>
+<p><strong>4.6 Learning each person's own sources of pleasure from their data.</strong> van Roekel E, Vrijen C, Heininga VE, Masselink M, Bos EH, Oldehinkel AJ. 2017. An exploratory randomized controlled trial of personalized lifestyle advice and tandem skydives as a means to reduce anhedonia. <em>Behav Ther</em> 48(1):76–96. doi:10.1016/j.beth.2016.09.009 — verified (Crossref; abstract read from the authors' preprint, doi:10.31234/osf.io/b94sy).</p>
+<ul>
+<li>69 young adults with persistent anhedonia rated pleasure and lifestyle (activity, social contact, sleep…) 3 times a day for 2 months; after month 1, two groups got advice based on their own observed links between lifestyle and pleasure (one also a tandem skydive). Monthly questionnaires showed no group difference, but momentary positive affect and pleasure were higher in the following month in both advice groups than in controls; the skydive added nothing.</li>
+<li>Small exploratory RCT. Weak-to-moderate.</li>
+<li>Relevance: the closest test of what Sioul would do — learn from a person's own ratings which activities give them pleasure, then plan more of those. It moved daily pleasure a little, not global measures, within a month. Supports G19 (suggest from the person's own well-rated items), and modest expectations.</li>
+</ul>
+<p><strong>4.7 Finch (self-care with a virtual pet).</strong> No peer-reviewed outcome study found (searched 2026-10-05: web, OpenAlex); only press and app reviews (e.g., https://yourstory.com/2022/06/app-review-self-care-pet-finch-gamifies-mental-wellbeing). Grey literature.</p>
+<ul>
+<li>Self-care goals (from brushing teeth to yoga) feed a virtual pet that grows; mood check-ins; reflections. Reported high retention (market-analyst claims, unverified).</li>
+<li>Relevance: the "gain floor" turned into a game of daily goals. Retention is not well-being; the gamified quota is exactly what Sioul rules out (capacity criteria 44–47; Etkin; Silverman &amp; Barasch).</li>
+</ul>
+<h2 id="5-design-criteria-for-sioul">5. Design criteria for Sioul<a class="headerlink" href="#5-design-criteria-for-sioul" title="Permanent link">&para;</a></h2>
+<p>These extend capacity report criteria 38–44 (gains) and keep all its other criteria. "Inference" marks a rule built from several sources; numbers marked "default" are starting values to tune, not findings.</p>
+<p><strong>What to rate</strong>
+G1. One gain rating per item, 0–10, "what it gave back", recorded after the item. Anchors: 0 = it gave nothing back (it only took); 5 = some rest, pleasure or sense of having done well; 10 = left me clearly restored, glad or proud. One item is enough for a daily total: multi-domain well-being collapses onto one factor at the day/person level, single items track full scales at r ≈ .6, and their noise (≈1 point on 10) averages out over many items — 2.5 Goodman 2018, 2.13 Wanous 1997, Cheung &amp; Lucas 2014, Dejonckheere 2022, §6.4 Beck.
+G2. Add one optional "kind" tag per item instead of more ratings: rest (relax / switch off), pleasure, mastery (doing something well), meaning (values, care for others), connection, movement/outdoors. Defaults come from the item's category; the person can change them. Used for placement (G15) and for optional weekly kinds (G11), not for the floor — 2.3 Newman 2014 / Kujanpää 2021 (DRAMMA), §4.8 Sonnentag &amp; Fritz, 2.1 Huta &amp; Ryan, 2.2 White &amp; Dolan. Offer Beck's two ratings (mastery, pleasure) as an advanced option for people who want them (§6.4).
+G3. Every item can carry costs and a gain at once. Never derive a gain from the category alone for movement or social items, and let social items carry a cost charged a few hours later — 1.11 Leikas 2017, 2.6 Csikszentmihalyi 1989, 2.7, §6.13, §2.17.
+G4. Needs that Sioul already plans (sleep, meals, naps, medication) do not count toward the gain floor, so that sleeping long cannot "fill" it; a meal counts only if the person rates it (a shared dinner, a meal out) — inference from 2.10 and the need/gain split.</p>
+<p><strong>When to rate</strong>
+G5. Ask for a gain rating after the item, rarely: on the first few uses of an item or kind, then about one time in five (default), and whenever the person opens the item; never during it. Between ratings, use the learned value — §7.6 Etkin 2016 (measuring enjoyment lowers it), 2.13 (single ratings are noisy anyway), §7.6 Ancker 2015.
+G6. Plan with the learned after-rating of the item or kind (median of its last 5 after-ratings, default), not with the person's forecast; the forecast is used only until after-ratings exist. Do not "correct" low gain forecasts upward: in daily life people predicted pleasure about as they then felt it, depressed people included (both low), while displeasure was over-predicted — 1.10 Wu 2017; this revises the gain half of capacity criterion 7 (the anxiety half stands).
+G7. One optional end-of-day tap: "Today's mix: too much duty / about right / too empty", with an optional "something good today?" note. Together with the capacity report's next-morning "rested / not" (criterion 14), this is the outcome the gain floor learns from — 2.11 occupational balance (perceived mix, OBQ), 1.7 Sharif 2021 (too little and too much free time), 3.9 Sonnentag 2008 (evening gains show up next morning), 3.10 Bono 2013 (noticing what went well lowers evening stress).</p>
+<p><strong>Learning the floor</strong>
+G8. Daily gain = Σ over items of (gain/10) × hours, each item's hours capped at 2 h (default), so the unit is "good hours". The cap reflects plateaus (free time beyond ~2 h/day adds nothing; nature beyond 200–300 min/week adds nothing) and keeps one long film night from filling a week — 1.7, 2.9, 2.2 (DRM weights by duration), inference.
+G9. Learn from days with a known outcome only (G7 or morning "rested"), and keep rest days in: unlike cost budgets, gains are informative on rest days. Floor = 25th percentile (default) of daily gain on good days, weighted with the capacity report's 14-day exponential kernel over at most 28 days (criteria 16–17); bounded between 0.5 and 4 good hours (defaults); change the shown floor only when the new value differs by &gt;30% (criterion 48). Use next-day or end-of-day outcomes, never same-moment co-occurrence: restful items are chosen when tired, so gain and fatigue go together in the moment (2.2 DRM tiredness column) — inference from §6.12, 1.4, 1.7, 3.9.
+G10. Do not learn the floor downward from a run of bad days (depression, flare, crisis): a low-gain stretch is when gains are needed most. If fewer than 5 good days exist in 28, keep the default — 1.4 Sonnentag 2018 (recovery paradox), §6.2–6.3 (BA works when mood is low), 4.3 Ly 2014.
+G11. Default before data: two gain blocks a day of at least 15–30 min each (one mid-day, one evening), about 1 good hour; plus optional weekly kinds the person turns on: time outdoors ≥120 min/week in any split, something for meaning or connection once or twice a week — 3.7 de Bloom 2017 (15-min lunch blocks), §4.11 Albulescu 2022 (&gt;10-min breaks), 2.9 White 2019, 2.1, 2.3 Kujanpää 2021 (meaning and affiliation act on longer scales).</p>
+<p><strong>Planning: mixing gains with costs</strong>
+G12. Plan with constraints, never a net score: each cost scale ≤ its budget (capacity criteria 27–28) and daily gain ≥ floor. A gain never raises a cost budget and a cost never "uses up" a gain — 3.1 David 1997 / Cacioppo 1994 / Baumeister 2001, 1.5 COR, 1.6 JD-R, 3.10 Bono 2013, §6.12.
+G13. When both cannot be met, move optional costs first, then shrink gain blocks to their low-effort minimum, and the planner never removes the last gain block of the day (the person may); if the day is still impossible (unavoidable events), say so plainly and lighten tomorrow (capacity criterion 34) — 1.4 recovery paradox, 3.2 Ong 2006 (positive emotions buffer stress reactivity).
+G14. Optional check, U-index style: the share of planned waking hours in blocks where the highest cost rating ≥5 and exceeds the gain rating stays under a learned limit (same estimator) — 3.3 Kahneman &amp; Krueger 2006; inference.
+G15. Placement: (a) a low-effort gain block of ≥15 min right after each heavy block (capacity criteria 29 and 42); (b) spread gain blocks through the day rather than saving them for the evening, because their effect is local in time; (c) in the last 1–2 h before sleep, only low-arousal gains (switching off, relaxing) and no item rated ≥5 on anxiety (default); (d) end the day on something light — §6.8 Fredrickson 2000, §4.11, 3.7 de Bloom 2017, 3.4 Loewenstein &amp; Prelec 1993, 3.9 Sonnentag 2008, §1.8 peak-end.
+G16. On heavy days protect gain blocks more, not less, and make them low-effort (a walk, lying down, music), because high-stress days are the ones where recovery fails by itself — 1.4 Sonnentag 2018, 3.6 Howe 2022 (low-effort options get done).
+G17. Pairing is offered, not imposed: suggest adding something pleasant to a costly item (music, company, a nicer place), which raises that item's own gain; never lock a gain behind finishing tasks ("earn your break") — 3.5 Woolley &amp; Fishbach 2016, Milkman 2014, Kirgios 2020, 1.9 Tonietto 2021.
+G18. The planner proposes the gain slot; the person fills it, moves it, or leaves it empty. An unplanned, empty block counts as gain by default (free time is a gain in itself), up to the item cap — 3.6 Howe 2022 (partial control wanted), 1.8 time affluence, 2.4 autonomy, §6.9 Trougakos 2014.
+G18b. Keep gain blocks free of notifications and leave a few minutes of slack around them, because the gain of a block depends on being present in it — 2.2 Killingsworth &amp; Gilbert 2010, 2.14 Jose 2012.
+G19. Suggest gain activities only from the person's own past items with good after-ratings, rotate them, and when an item's after-ratings drift down over repeated use, suggest a variation — 4.6 van Roekel 2017 (personal advice from own ratings raised daily pleasure), 1.3 hedonic adaptation (HAP), 1.2 person–activity fit and variety.</p>
+<p><strong>Never</strong>
+G20. No gain score, progress bar, ring, streak, badge, pet or "goal not reached" message; at most a line in words ("there is room for something good this afternoon") — §7.6 Etkin 2016 and Silverman &amp; Barasch 2022, 1.9 Tonietto 2021, 4.7 Finch and 4.2 Moodivate's badges as counter-examples.
+G21. Never schedule or suggest social activities by default, never present any activity as "good for you", never sort activities into good and bad for the person — §6.9 Trougakos 2014, 2.7, 2.12 (the person decides what nourishes), 2.15 Lee 2018 (variety helps some ages, not others).
+G22. Neutral wording for gains ("time for you", "something you like"), never "recharge so you can work" or "self-care task"; the person may opt in to a framing that ties a gain to their goals, which helps people who see leisure as waste — 1.9 Tonietto 2021.</p>
+<p><strong>Special cases</strong>
+G23. Depression and anhedonia: predicted and felt gains are both low; activity scheduling still works — it matched medication in more severe depression (§6.2) and beat a mindfulness app in more severe cases (4.3). Keep gain blocks small and linked to the person's values, count mastery as well as pleasure, do not drop an item because its learned gain is low, keep the floor at its default (G10), and never display gain totals — 1.10 Wu 2017, §6.2–6.3, 4.2 Moodivate, 4.3 Ly 2014, §6.5 Sherdell 2012.
+G24. Energy-limiting illness (ME/CFS, long COVID) and burnout: every gain item also costs; its cost ratings count against the budgets like any other item, the default gain kinds are rest and switching off (low cost), movement and social items get no default gain, and social items carry a delayed cost — §2.6 NICE 2021, §2.8 Chu 2018, 1.11 Leikas 2017, §6.13.
+G25. Autistic burnout: social contact and masking default to cost, not gain, unless the person rates otherwise — §2.17 Raymaker 2020.</p>
+<h3 id="open-questions-and-conflicts-between-sources">Open questions and conflicts between sources<a class="headerlink" href="#open-questions-and-conflicts-between-sources" title="Permanent link">&para;</a></h3>
+<ol>
+<li><strong>Duration.</strong> DRM weights feelings by duration (2.2); BA practice counts activities, not hours; plateaus (1.7, 2.9) argue for diminishing returns. The 2-h cap per item (G8) and "good hours" unit are guesses.</li>
+<li><strong>Floor estimator.</strong> The 25th percentile of good days (G9) is a guess between "the least that went with a good day" and target-chasing; with 14–28 days of noisy data, a dose–response fit per person is out of reach (capacity open question 16).</li>
+<li><strong>Daily or weekly.</strong> Rest and detachment act within the day and next morning (3.7, 3.9); meaning, connection and nature act over weeks (2.1, 2.3 Kujanpää, 2.9); kindness worked better concentrated on one day a week (1.2). A second, weekly floor per kind may be needed; it adds complexity.</li>
+<li><strong>Forecast bias.</strong> Sherdell 2012 (lab, §6.5) found low anticipatory pleasure drives avoidance in depression; Wu 2017 (daily life, 1.10) found pleasure forecasts matched experience (both low). G6 sidesteps this by planning from after-ratings; whether showing people their past after-ratings ("last time this gave you 6") helps them start, as exposure does for anxiety, is untested.</li>
+<li><strong>Rating burden vs benefit.</strong> Etkin: measuring enjoyment lowers it; Bono: an evening look at what went well lowers stress; BA's effective trials use ratings. How rarely to ask (G5's one in five) is unresolved.</li>
+<li><strong>Gamification works for adherence.</strong> Moodivate (badges) beat usual care in a large RCT; Finch reportedly retains users. Sioul's refusal rests on other evidence (Etkin, Silverman &amp; Barasch, Tonietto) and on its users; whether a calm, unscored app keeps people using it is untested.</li>
+<li><strong>Offset model.</strong> Structured lets recharging tasks offset energy, capped at the daily limit and only mid-day (4.1); no outcome data either way. The floor model rests on separable-axes evidence (3.1, 1.5, 1.6), not on a head-to-head test.</li>
+<li><strong>Too much gain.</strong> Sharif's decline concerns idle time, not rated gain; adaptation (1.3) lowers returns; no source shows harm from a high-gain day. Sioul needs no gain ceiling, only the per-item cap (G8).</li>
+<li><strong>Gains and tomorrow's capacity.</strong> Capacity criterion 26 treats gains as a predictor of tomorrow; buffering is partial and specific (1.6: 18 of 32 combinations). Learning cost budgets only from days that also met the floor is plausible and untested.</li>
+<li><strong>Variety.</strong> Occupational balance values variety (2.11); activity diversity helped older adults, not younger ones (2.15). Left to the person.</li>
+<li><strong>Framing leisure.</strong> Tonietto: tying leisure to goals helps those who see leisure as waste; autonomy and anti-instrumental arguments point the other way. G22 makes it opt-in.</li>
+<li><strong>Operations research.</strong> No validated personal-day scheduler with well-being terms was found (3.11); the constraint design (G12–G18) is engineering inference.</li>
+</ol>
+<h2 id="sources-checked-verification-log">Sources checked (verification log)<a class="headerlink" href="#sources-checked-verification-log" title="Permanent link">&para;</a></h2>
+<ul>
+<li>Method (2026-10-05, 12:06–12:40): every DOI was resolved on Crossref (title, authors, year, venue); abstracts were read from OpenAlex or PubMed; two full texts were read (see below). "Verified" in the entries means the Crossref (or PubMed) record matched. Details not in the abstract were confirmed, where stated, through the named web page (authors' institution, press release, Greater Good summary); otherwise they are marked "not re-read today" and should be checked before quoting.</li>
+<li>Not peer-reviewed, marked as such: Segal, Williams &amp; Teasdale 2013 (book); Structured, Daylio, Finch, Bearable, Visible (vendor/press); "Perfect days" (Zenodo design essay, not read); Saha &amp; Iqbal 2023 and Howe et al. 2022 are peer-reviewed conference papers (CHI), the first an extended abstract.</li>
+<li>Full texts read: Huta &amp; Ryan 2010, Kahneman et al. 2004 (both in pdf-wellbeing/, 0.4 MB together); Moodivate pilot (PMC, online).</li>
+<li>Claims carried with a "not re-read today" flag: Lyubomirsky 2005 gratitude-frequency finding; Wagman 2012 definition wording; Matuska &amp; Christiansen's five dimensions; MBCT session-7 exercise; the "paradox of work" sentence (Csikszentmihalyi &amp; LeFevre 1989).</li>
+<li>Searches that found nothing usable: OpenAlex queries for well-being-aware personal scheduling (3.11); peer-reviewed outcome studies of Finch (web, OpenAlex).</li>
+<li>No reference in this file was invented; none is left unverified at the DOI level.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="./capacity-budget.html" class="md-footer__link md-footer__link--prev" aria-label="Previous: A day&#x27;s capacity">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                A day's capacity
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="./time-estimation.html" class="md-footer__link md-footer__link--next" aria-label="Next: How long things take">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                How long things take
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; 2026 Aurélien Pierre · Sioul is free software, under the GPL-3.0-or-later licence.
+    </div>
+  
+  
+    <nav class="sioul-footer-links" aria-label="More about Sioul">
+      <a href="../../privacy.html">Privacy policy</a>
+      <a href="../../terms.html">Terms of use</a>
+      <a href="../index.html">For developers</a>
+      <a href="https://github.com/aurelienpierre/sioul" rel="noopener">Source code on GitHub</a>
+      <a href="https://github.com/aurelienpierre/sioul/issues" rel="noopener">Questions and reports, on GitHub</a>
+    </nav>
+  
+  
+    <div class="sioul-footer-made">
+      Made with
+      <a href="https://zensical.org/" target="_blank" rel="noopener">Zensical</a>
+    </div>
+  
+</div>
+      
+        
+<div class="md-social">
+  
+    
+    
+    
+    
+    <a href="https://github.com/aurelienpierre/sioul" target="_blank" rel="noopener" title="Sioul&#x27;s sources and issues, on GitHub" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M216.5 362.5c-66-8-112.5-55.5-112.5-117 0-25 9-52 24-70-6.5-16.5-5.5-51.5 2-66 20-2.5 47 8 63 22.5 19-6 39-9 63.5-9s44.5 3 62.5 8.5c15.5-14 43-24.5 63-22 7 13.5 8 48.5 1.5 65.5 16 19 24.5 44.5 24.5 70.5 0 61.5-46.5 108-113.5 116.5 17 11 28.5 35 28.5 62.5v52c0 15 12.5 23.5 27.5 17.5C441 459.5 512 369 512 257 512 115.5 397 0 255.5 0S0 115.5 0 257c0 111 70.5 203 165.5 237.5 13.5 5 26.5-4 26.5-17.5v-40c-7 3-16 5-24 5-33 0-52.5-18-66.5-51.5-5.5-13.5-11.5-21.5-23-23-6-.5-8-3-8-6 0-6 10-10.5 20-10.5 14.5 0 27 9 40 27.5 10 14.5 20.5 21 33 21s20.5-4.5 32-16c8.5-8.5 15-16 21-21"/></svg>
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog" role="status" aria-atomic="true">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      
+      
+        
+        
+      <script id="__config" type="application/json">{"annotate":null,"base":"../..","features":["content.code.copy","content.tooltips","navigation.footer","navigation.instant","navigation.sections","navigation.tabs","search.highlight"],"redirect":null,"search":"../../assets/javascripts/workers/search.7d14d953.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.67a597eb.min.js"></script>
+      
+    
+  </body>
+</html>

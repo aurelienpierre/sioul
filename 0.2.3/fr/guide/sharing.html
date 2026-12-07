@@ -1,0 +1,3362 @@
+
+<!doctype html>
+<html lang="fr" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Utiliser Sioul sur plusieurs appareils, téléphones, tablettes et ordinateurs. Comment cela marche (chaque appareil garde ses propres données ; un dossier que votre application de synchronisation transporte fait passer entre eux des changements scellés), ce que cela protège et ce que cela ne peut pas cacher, ce qui voyage partie par partie, et comment remettre une version précédente.">
+      
+      
+        <meta name="author" content="Aurélien Pierre">
+      
+      
+        <link rel="canonical" href="https://sioul.aurelienpierre.com/0.2.3/fr/guide/sharing.html">
+      
+      
+        <link rel="prev" href="./ties.html">
+      
+      
+        <link rel="next" href="./ai-agent.html">
+      
+      
+        
+          <link rel="alternate" href="/0.2.3/" hreflang="en">
+        
+          <link rel="alternate" href="/0.2.3/fr/" hreflang="fr">
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.svg">
+      <meta name="generator" content="zensical-0.0.67">
+    
+    
+      
+        <title>Partager entre vos appareils - Sioul</title>
+      
+    
+    
+      
+        
+      
+      <link rel="stylesheet" href="../assets/stylesheets/modern/main.4ae390e2.min.css">
+      
+        
+          
+        
+        <link rel="stylesheet" href="../assets/stylesheets/modern/palette.96d1a7e4.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
+    
+      
+
+    
+    
+  
+  <meta name="robots" content="noindex">
+  
+  <link rel="icon" type="image/png" sizes="32x32" href="../assets/images/favicon-32.png">
+  <link rel="apple-touch-icon" href="../assets/images/apple-touch-icon.png">
+
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer" aria-label="Navigation"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#sharing-between-your-devices" class="md-skip">
+          Aller au contenu
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+        <aside class="md-banner">
+          <div class="md-banner__inner md-grid md-typeset">
+            
+            <div class="sioul-version">Ce guide est celui de Sioul 0.2.3, publiée le 7 décembre 2026, tel qu’il était ce jour-là.
+      <a href="/fr/">Le guide de la version en développement</a> ·
+      <a href="https://github.com/aurelienpierre/sioul/releases/tag/v0.2.3" rel="noopener">Télécharger la 0.2.3</a>
+  <label class="sioul-version__choice" hidden>Version du guide
+    <select data-sioul-versions data-lang="fr"></select>
+  </label>
+  </div>
+  <script>
+  (function () {
+    var select = document.querySelector("[data-sioul-versions]");
+    if (!select || !window.fetch) return;
+    var french = select.getAttribute("data-lang") === "fr";
+    fetch("/versions.json").then(function (answer) {
+      return answer.ok ? answer.json() : Promise.reject();
+    }).then(function (versions) {
+      // The version this page belongs to: the folder its address starts with, else main (the root).
+      function split() {
+        var rest = location.pathname.replace(/^\//, ""), here = "";
+        versions.forEach(function (v) { if (v.path && rest.indexOf(v.path) === 0) here = v.path; });
+        return { here: here, page: rest.slice(here.length) };
+      }
+      var now = split();
+      versions.forEach(function (v) {
+        var option = document.createElement("option"), title = v.version;
+        if (!v.path) {
+          title = french ? "en développement (main)" : "in development (main)";
+        } else if (v.date) {
+          var day = new Date(v.date + "T12:00:00");
+          title += " (" + day.toLocaleDateString(french ? "fr-FR" : "en-GB", { day: "numeric", month: "long", year: "numeric" }) + ")";
+        }
+        option.value = v.path;
+        option.textContent = title;
+        option.selected = v.path === now.here;
+        select.appendChild(option);
+      });
+      select.parentNode.hidden = false;
+      select.addEventListener("change", function () {
+        var page = split().page;
+        var home = "/" + select.value + (page.indexOf("fr/") === 0 ? "fr/" : "");
+        var target = "/" + select.value + page;
+        fetch(target, { method: "HEAD" }).then(function (answer) {
+          location.href = answer.ok ? target : home;
+        }, function () { location.href = home; });
+      });
+    }).catch(function () {});
+  })();
+  </script>
+
+          </div>
+          
+        </aside>
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="En-tête">
+    <a href="./.." title="Sioul" class="md-header__button md-logo" aria-label="Sioul" data-md-component="logo">
+      
+  <img src="../assets/images/logo.svg" alt="Sioul">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer" aria-label="Navigation">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-menu" viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Sioul
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Partager entre vos appareils
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Passer aux couleurs claires"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Passer aux couleurs claires" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun-moon" viewBox="0 0 24 24"><path d="M12 2v2M14.837 16.385a6 6 0 1 1-7.223-7.222c.624-.147.97.66.715 1.248a4 4 0 0 0 5.26 5.259c.589-.255 1.396.09 1.248.715M16 12a4 4 0 0 0-4-4M19 5l-1.256 1.256M20 12h2"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Passer aux couleurs sombres"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Passer aux couleurs sombres" for="__palette_2" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Couleurs comme le système les a"  type="radio" name="__palette" id="__palette_2">
+    
+      <label class="md-header__button md-icon" title="Couleurs comme le système les a" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-moon" viewBox="0 0 24 24"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+      <div class="md-header__option">
+  <div class="md-select">
+    
+    <button class="md-header__button md-icon" aria-label="Sélectionner la langue">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-languages" viewBox="0 0 24 24"><path d="m5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6"/></svg>
+    </button>
+    <div class="md-select__inner">
+      <ul class="md-select__list">
+        
+          <li class="md-select__item">
+            <a href="/0.2.3/" hreflang="en" class="md-select__link">
+              English
+            </a>
+          </li>
+        
+          <li class="md-select__item">
+            <a href="/0.2.3/fr/" hreflang="fr" class="md-select__link">
+              Français
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</div>
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search" aria-label="Recherche">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog" aria-label="Recherche">
+  <button type="button" class="md-search__button">
+    Recherche
+  </button>
+</div>
+      
+    
+    <div class="md-header__source">
+      
+        <a href="https://github.com/aurelienpierre/sioul" title="Aller au dépôt" class="md-source" rel="noopener">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    aurelienpierre/sioul
+  </div>
+</a>
+      
+    </div>
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="./.." title="Sioul" class="md-nav__button md-logo" aria-label="Sioul" data-md-component="logo">
+      
+  <img src="../assets/images/logo.svg" alt="Sioul">
+
+    </a>
+    Sioul
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/aurelienpierre/sioul" title="Aller au dépôt" class="md-source" rel="noopener">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    aurelienpierre/sioul
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_1" id="__nav_1_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Guide
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_1_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_1">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Guide
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Accueil
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_2" id="__nav_1_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  À propos de Sioul
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  À propos de Sioul
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./why.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Pourquoi Sioul fonctionne ainsi
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./how-it-is-built.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Comment Sioul est construit
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Fondé sur la recherche, et sur des refus
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./glossary.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les mots de Sioul
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_3" id="__nav_1_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Pour commencer
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Pour commencer
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./getting-started.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Pour commencer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./install.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Installer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./first-steps.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  La fenêtre et les connexions
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./going-further.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Aller plus loin
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./second-device.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Un deuxième appareil
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_4" id="__nav_1_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sioul pour…
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_4_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_4">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Sioul pour…
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-parents.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les parents
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./clients.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les consultants et indépendants
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-developers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les développeurs
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-coworking.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Le coworking
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-beauticians.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les esthéticiennes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-makers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les artisans et artistes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-health-professionals.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les soignants
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_5" id="__nav_1_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  La fenêtre
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_5_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_5">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  La fenêtre
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./porch.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Le Porche
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./mail.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les courriels
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./tasks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les tâches
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./agenda.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  L’agenda
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./contacts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les contacts et la carte
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./notes.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les notes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./projects.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les projets
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./supplies.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les stocks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./time.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Le temps et les factures
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./budgets.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les budgets et les comptes bancaires
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./papers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les papiers et les lettres
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./health.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  La santé
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./sites.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les sites
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./bookmarks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les signets
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./rules.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les règles : ce que fait Sioul quand quelque chose arrive
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./accounts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les comptes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./settings.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les paramètres
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_6" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_1_6" id="__nav_1_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Dans tout Sioul
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_6_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_1_6">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Dans tout Sioul
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./hours.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les heures : travail, démarches, loisirs, repas, sommeil
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./notifications.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Ce qui vous joint, et quand
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./pauses.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les pauses : temps libre et pause
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./calls.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les appels : qui peut sonner, et quand
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./texts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les SMS : lus et envoyés depuis votre ordinateur
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./ties.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les liens : la chaîne de chaque chose
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Partager entre vos appareils
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="sharing.html" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Partager entre vos appareils
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+
+<nav class="md-nav md-nav--secondary" aria-label="Table des matières">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table des matières
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#in-short" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        En bref
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-it-works" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Comment cela marche
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Comment cela marche">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#when-the-sync-app-is-late" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Quand l’application de synchronisation est en retard
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#sent-at-once" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Envoyé tout de suite
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#when-something-goes-wrong-in-the-folder" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Quand quelque chose tourne mal dans le dossier
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-it-protects-and-what-it-cannot-hide" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Ce que cela protège, et ce que cela ne peut pas cacher
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-travels-and-how" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Ce qui voyage, et comment
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#setting-it-up" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        La mise en place
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="La mise en place">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#a-new-device-through-your-nextclouds-sign-in" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Un nouvel appareil, par la connexion de votre Nextcloud
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-new-phone-in-place-of-an-old-one" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Un nouveau téléphone à la place d’un ancien
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#removing-a-devices-files" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Retirer les fichiers d’un appareil
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#your-devices" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Vos appareils
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#devices-on-different-versions" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Des appareils sur des versions différentes de Sioul
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-travels-from-this-device" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Ce qui voyage depuis cet appareil
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#plain-files-on-your-server" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Notes, papiers et courriers en fichiers ordinaires sur votre serveur
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#notes-and-papers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Les notes et les papiers
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#where-sioul-keeps-its-lists" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Où Sioul garde ses listes
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#putting-back-an-older-version" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Remettre une version précédente
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#on-a-phone" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Sur Android
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#some-things-one-device-at-a-time" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Certaines choses, un appareil à la fois
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#not-there-yet" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Pas encore là
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#for-technical-readers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Côté technique
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./ai-agent.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Avec un agent d’IA
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_7" id="__nav_1_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Référence
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_7">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Référence
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./status.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Ce qui est construit, et jusqu’où c’est essayé
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./testing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Comment Sioul est testé
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./compatibility.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Fonctionne avec
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./without-sioul.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Votre administratif reste utilisable sans Sioul
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./every-app.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Toutes les applications qui lisent ce que vous gardez
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./privacy-security.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Vie privée et sécurité
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./security-plan.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Un plan de sécurité qu’on peut tenir
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./health-data.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Données de santé et hébergeur certifié
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./technical.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Côté technique
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://sioul.aurelienpierre.com/dev/index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Pour qui développe : les notes de conception (en anglais)
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../privacy.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Politique de confidentialité
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../terms.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Conditions d’utilisation
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../support.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Soutenir Sioul
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  
+                    
+                    
+                    
+                      
+                    
+                    
+                      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+                      <div class="md-sidebar-button__wrapper">
+                        <label class="md-sidebar-button" for="__toc"></label>
+                      </div>
+                    
+                  
+                  <div class="md-sidebar__inner">
+                    
+
+
+<nav class="md-nav md-nav--secondary" aria-label="Table des matières">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table des matières
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#in-short" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        En bref
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-it-works" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Comment cela marche
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Comment cela marche">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#when-the-sync-app-is-late" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Quand l’application de synchronisation est en retard
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#sent-at-once" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Envoyé tout de suite
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#when-something-goes-wrong-in-the-folder" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Quand quelque chose tourne mal dans le dossier
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-it-protects-and-what-it-cannot-hide" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Ce que cela protège, et ce que cela ne peut pas cacher
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-travels-and-how" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Ce qui voyage, et comment
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#setting-it-up" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        La mise en place
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="La mise en place">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#a-new-device-through-your-nextclouds-sign-in" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Un nouvel appareil, par la connexion de votre Nextcloud
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-new-phone-in-place-of-an-old-one" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Un nouveau téléphone à la place d’un ancien
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#removing-a-devices-files" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Retirer les fichiers d’un appareil
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#your-devices" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Vos appareils
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#devices-on-different-versions" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Des appareils sur des versions différentes de Sioul
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-travels-from-this-device" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Ce qui voyage depuis cet appareil
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#plain-files-on-your-server" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Notes, papiers et courriers en fichiers ordinaires sur votre serveur
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#notes-and-papers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Les notes et les papiers
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#where-sioul-keeps-its-lists" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Où Sioul garde ses listes
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#putting-back-an-older-version" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Remettre une version précédente
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#on-a-phone" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Sur Android
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#some-things-one-device-at-a-time" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Certaines choses, un appareil à la fois
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#not-there-yet" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Pas encore là
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#for-technical-readers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Côté technique
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+  
+  
+
+
+<h1 id="sharing-between-your-devices">Partager entre vos appareils<a class="headerlink" href="#sharing-between-your-devices" title="Permanent link">&para;</a></h1>
+<h2 id="in-short">En bref<a class="headerlink" href="#in-short" title="Permanent link">&para;</a></h2>
+<p>Chacun de vos appareils garde toutes ses données dans ses propres fichiers, et fonctionne sans les autres. Ce qui doit voyager entre eux passe par un dossier que transporte une application de synchronisation que vous utilisez déjà (Nextcloud, Dropbox, Syncthing, Google Drive, OneDrive, ou une autre), scellé d’abord sur votre appareil : le dossier et son serveur ne peuvent rien lire, et rien changer sans que cela se voie. Aucun serveur à nous, et rien ne parvient au développeur. Rien de ce qui arrive à ce dossier ne peut retirer des données à vos appareils, et ce qu’un appareil ne peut pas savoir, il le dit.</p>
+<h2 id="how-it-works">Comment cela marche<a class="headerlink" href="#how-it-works" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Vos données sont sur vos appareils ; le dossier ne fait que passer des messages entre eux.</strong> Chaque appareil garde sa propre copie, complète. Le dossier partagé contient des changements scellés, envoyés d’un appareil aux autres. Un appareil qui perd le dossier, ou le trouve abîmé, garde tout ce qu’il avait.</li>
+<li><strong>Un fichier par appareil, écrit par lui seul.</strong> Chaque appareil écrit ses changements à la fin de son propre fichier dans le dossier, une ligne scellée par changement, et ne touche jamais aux fichiers des autres. Une application de synchronisation fait des « copies en conflit » quand deux appareils changent le même fichier. Ici, deux appareils n’écrivent jamais le même fichier : elle n’a donc jamais à choisir entre eux à votre place. Un appareil qui s’arrête au milieu d’un échange (le téléphone qui ferme l’application, un plantage) ne renvoie jamais ce qu’il venait de recevoir comme si c’était son propre changement : ce qu’un échange écrit est d’abord noté sur le disque.</li>
+<li><strong>Des changements, pas des copies.</strong> Chaque minute, Sioul compare vos fichiers à ce qu’ils contenaient la dernière fois qu’il les a regardés, et n’envoie que ce qui a changé, une entrée à la fois : un réglage, une ligne de temps, une prise, un expéditeur, une note. Chaque appareil lit les nouvelles lignes des autres et les applique. Dans le dossier des notes, Sioul ne regarde de nouveau que les dossiers qui ont changé ; une note qu’un autre programme réécrit sur place, sans l’enregistrer à côté puis la renommer, est vue dans les dix minutes.</li>
+<li><strong>Le changement le plus récent l’emporte, entrée par entrée.</strong> Un réglage changé sur deux appareils garde le changement le plus récent. Le temps noté sur chaque appareil reste sur les deux. Une note changée sur deux appareils garde les deux versions, l’une sous un nom qui le dit. Une fois que tous vos appareils ont cette version ou une plus récente (<a href="#devices-on-different-versions">plus bas</a>), une ligne de budget, une séance de temps ou un site épinglé changés sur deux appareils restent un seul, et deux lignes pareilles faites sur un appareil restent deux : chacune a son propre identifiant, donné quand elle est faite, ou écrit en elle une fois, quand vos appareils prennent la forme nouvelle. Une liste que vous changez sur une page (mots, jours de congé, heures de travail, qui peut vous joindre, filtres de courriel, repas et siestes) change de ce que vous y avez fait, sur la liste telle qu’elle est à ce moment-là : un mot ou un jour de congé ajouté sur un autre appareil pendant que la page était ouverte reste.</li>
+<li><strong>Ce que l’application de synchronisation doit faire : très peu.</strong> Elle doit transporter les nouveaux fichiers, et les fichiers qui grandissent, tôt ou tard et dans n’importe quel ordre. Elle n’a besoin de rien effacer, renommer ni verrouiller. C’est pourquoi n’importe quelle application de synchronisation convient. Une application lente, comme celle d’un appareil Android qui regarde toutes les demi-heures, fait arriver les changements en retard, jamais faux.</li>
+<li><strong>Ce qu’un appareil ne peut pas savoir, il le dit.</strong> Chaque appareil dit dans le dossier où il en est : quand il a démarré, quand il s’est fermé proprement, s’il est utilisé, et quand il a partagé pour la dernière fois. Chacun sait jusqu’où il a lu les autres. Un appareil fermé proprement a envoyé tout ce qu’il avait noté ; un appareil utilisé est connu tant que ses nouvelles continuent d’arriver. Si quelque chose a pu se passer sur un appareil dont les nouvelles ne sont pas arrivées (une prise notée sur le téléphone pendant qu’il était utilisé, que son application de synchronisation n’a pas encore apportée), Sioul dit qu’il ne sait pas plutôt que de deviner, et nomme cet appareil. La prise est rappelée avec « vérifiez d’abord », jamais comme « pas prise » (<a href="health.html#on-several-computers">Santé</a>).</li>
+</ul>
+<h3 id="when-the-sync-app-is-late">Quand l’application de synchronisation est en retard<a class="headerlink" href="#when-the-sync-app-is-late" title="Permanent link">&para;</a></h3>
+<p>Les applications de synchronisation transportent les fichiers à leur rythme, et Sioul ne peut presser la plupart d’entre elles. Le client Nextcloud d’un ordinateur envoie un changement en quelques secondes ; une application sur Android peut attendre son prochain examen, une demi-heure ou plus, et laisser certains fichiers en arrière plus longtemps encore : le 6 octobre 2026, l’eDrive de Murena a laissé des heures sur le serveur les changements d’un ordinateur, tout en examinant le dossier toutes les quelques minutes. Tant qu’un changement n’est pas arrivé, l’autre appareil l’ignore : un « Ne pas déranger » activé, une prise notée, l’ordinateur encore ouvert ou non. Un appareil qui ne peut pas savoir le dit (pour les prises : « vérifiez avant de la prendre ») ; il ne devine jamais.</p>
+<p>WebDAV est le seul protocole pour lequel Sioul prend les choses en main. Quand le dossier partagé est sur un serveur Nextcloud où Sioul a déjà un compte (celui de Murena compris), il lit aussi lui-même les fichiers des autres appareils sur le serveur, en secours, et garde la copie la plus récente : un téléphone ou une tablette suit alors en une minute environ, quoi que fasse son application de synchronisation. Avec Nextcloud, une application de synchronisation devient même facultative : Sioul peut tenir le dossier à jour lui-même, en envoyant aussi bien qu’en allant chercher, pour qu’un téléphone ou une tablette n’ait besoin d’aucune autre application (<a href="#setting-it-up">la mise en place</a>). Avec toute autre application (Syncthing, Dropbox, Google Drive…), les changements arrivent quand elle les apporte. C’est pourquoi Nextcloud est le premier choix : <a href="compatibility.html#where-to-get-a-nextcloud">où en trouver un</a>.</p>
+<p><strong>À quelle fréquence un ordinateur interroge le serveur.</strong> Quand le dossier est sur votre Nextcloud, un ordinateur y lit les nouvelles de vos autres appareils chaque minute tant que vous y êtes, tant que quelque chose change ici ou sur vos autres appareils, tant que c’est lui qui rappelle vos prises ou dit vos notifications et qu’un autre ordinateur est ouvert, et, quand c’est lui qui rappelle vos prises, de dix minutes avant une prise jusqu’à ce que vous la notiez. Laissé seul, il demande de moins en moins souvent : toutes les deux minutes, puis cinq, puis dix. Ce que vous notez sur votre téléphone arrive donc en dix minutes au plus sur un ordinateur où personne n’est, et en une minute sur celui où vous êtes, comme avant ; revenir à un ordinateur, ou <strong>Échanger maintenant</strong>, le ramène tout de suite à une minute. Le client de Nextcloud sur un ordinateur apporte les changements en quelques secondes, quoi que fasse Sioul. Un numéro de facture attend cette minute si l’ordinateur n’a pas demandé récemment, pour qu’aucun numéro ne soit donné deux fois. Chaque ordinateur ne dit aussi qu’il tourne encore que toutes les dix minutes, ou tout de suite quand vous passez sur lui. Jusqu’au 5 décembre 2026, chaque ordinateur demandait chaque minute et le disait chaque minute : quatre appareils sur un même compte interrogeaient un serveur près de 3 000 fois par heure dans notre mesure, quelque 640 depuis, assez pour atteindre les limites d’un hébergeur (<a href="accounts.html#why-it-works-this-way">ce que Sioul demande à un serveur</a>).</p>
+<h3 id="sent-at-once">Envoyé tout de suite<a class="headerlink" href="#sent-at-once" title="Permanent link">&para;</a></h3>
+<p>Quelques secondes après que vous enregistrez quoi que ce soit qui voyage (une prise notée, un réglage, un médicament, un projet, un budget), Sioul échange, sans attendre la minute. Et quand le dossier est sur votre Nextcloud, Sioul envoie ensuite lui-même là-bas les fichiers de cet appareil, à côté de votre application de synchronisation : vos autres appareils les ont en quelques secondes, même quand celle de cet appareil tarde, et un serveur qui les a perdus peut les recevoir de nouveau (<strong>Tout renvoyer</strong>, <a href="#setting-it-up">plus bas</a>).</p>
+<ul>
+<li><strong>Seulement les fichiers de cet appareil</strong>, jamais ceux d’un autre ; chacun part par-dessus ce que le serveur garde tel que Sioul l’a vu la dernière fois, il ne défait donc jamais une copie plus récente ; les enregistrements de cet appareil ne partent jamais plus courts qu’ils n’étaient.</li>
+<li><strong>Votre application de synchronisation continue comme avant.</strong> Quand elle envoie de nouveau le même fichier, rien ne change : Sioul l’y trouve tel qu’il est ici et n’envoie rien deux fois. Sioul donne à chaque fichier sa date et sa somme de contrôle, pour que le client de Nextcloud reconnaisse le même fichier sans le télécharger.</li>
+<li><strong>Des petits fichiers, sur une connexion lente aussi.</strong> Chaque changement envoie un petit fichier (quelques dizaines de kilo-octets au plus) : un partage de connexion du téléphone ou ses données mobiles le portent, et un ordinateur qui écrit chaque minute envoie environ un demi-mégaoctet par heure. Un gros fichier, de temps en temps, reçoit le temps que demande sa taille ; celui qui ne passe pas est dit dans le panneau (quel fichier, combien de temps il a essayé), et réessayé plus tard, jamais plus tôt : une minute, puis deux, cinq, un quart d’heure, une demi-heure, jusqu’à une heure. Sur une connexion facturée au volume, ou mesurée lente, les gros fichiers partent au plus toutes les dix minutes.</li>
+<li><strong>Un texto à envoyer part en premier.</strong> Un texto écrit sur un ordinateur voyage dans un petit fichier à lui, envoyé en premier et seul, pour qu’il atteigne votre téléphone dans son quart d’heure même pendant qu’un gros fichier est encore en route.</li>
+<li><strong>À côté du client de Nextcloud sur un ordinateur, Sioul se met en retrait.</strong> Le client envoie un changement en quelques secondes : Sioul lui laisse donc les fichiers propres à cet ordinateur. Quand un fichier a continué de changer pendant un quart d’heure (douze minutes pour ce qui dit quel appareil rappelle vos prises) sans que Sioul voie le client le porter, Sioul demande au serveur : si le client ne l’a pas porté (arrêté, déconnecté, son espace plein), Sioul envoie lui-même les fichiers de cet appareil, tout de suite, jusqu’au retour du client. Envoyer les deux à la fois faisait que le client gardait de temps en temps votre fichier plus récent à côté, en « copie en conflit ». Si une application de synchronisation garde encore une telle copie d’un fichier propre à cet appareil, Sioul la retire dès que tout ce qu’elle contient est dit ailleurs : vous n’avez rien à supprimer. Rien n’est perdu entre-temps, et les autres appareils ne tiennent jamais une prise pour connue à tort : au plus, ils disent une minute qu’ils ne savent pas.</li>
+</ul>
+<h3 id="when-something-goes-wrong-in-the-folder">Quand quelque chose tourne mal dans le dossier<a class="headerlink" href="#when-something-goes-wrong-in-the-folder" title="Permanent link">&para;</a></h3>
+<p>Rien de ce qui arrive dans le dossier ne peut vous retirer vos données. Sioul traite chaque surprise comme quelque chose qu’il ne sait pas :</p>
+<ul>
+<li><strong>Un fichier coupé, manquant, abîmé ou dans le désordre</strong> (une application de synchronisation qui a remis une copie plus ancienne, un défaut du disque) : ce qu’il contient compte comme inconnu, et c’est dit. Ce n’est jamais lu comme « retiré ».</li>
+<li><strong>Un fichier de réglages trouvé vide ou à moitié écrit</strong> sur cet appareil (un plantage, un disque plein) n’est jamais lu comme « tout effacé ». Il attend dix minutes, et rien n’en est retiré ailleurs entre-temps.</li>
+<li><strong>Une des propres listes de Sioul disparue ou vide</strong> sur un appareil qui l’a déjà lue (les projets, les fiches des clients, les budgets, les lignes de la banque, les mouvements, les contrats, la liste des papiers ou celle des courriers) : jamais lue comme « tout retiré ». Elle est réécrite à partir de ce que vos appareils ont, rien n’en est retiré ailleurs, et le panneau le dit.</li>
+<li><strong>Un dossier soudain vide, disparu ou illisible</strong> (une carte mémoire non montée, un accès retiré) : rien n’en est retiré sur vos autres appareils tant que vous ne le dites pas.</li>
+<li><strong>Beaucoup de fichiers effacés d’un coup</strong> d’un dossier toujours là : vos autres appareils les gardent deux semaines, puis ils en partent d’eux-mêmes, à moins que vous ne les remettiez (<a href="#notes-and-papers">Notes et papiers</a>).</li>
+<li><strong>Une copie plus ancienne remise à la main</strong> (une sauvegarde restaurée avec ses anciennes dates) ne défait pas les changements de vos autres appareils.</li>
+<li><strong>Un appareil restauré d’une sauvegarde</strong>, ou qui a perdu sa mémoire, reprend là où en est le dossier et rattrape le reste : ce qu’il avait noté après la sauvegarde revient.</li>
+<li><strong>Avant qu’un changement d’un autre appareil remplace ou retire un fichier ici</strong>, le fichier tel qu’il était est gardé sur cet appareil, pour le remettre au besoin (<a href="#putting-back-an-older-version">plus bas</a>).</li>
+<li><strong>Le dossier de partage parti, ou son sceau</strong> (un disque non monté, une application de synchronisation qui a déplacé ou refait son dossier) : rien n’est écrit jusqu’à son retour, et le panneau le dit. Sioul ne refait jamais le dossier, vide, à côté du vrai.</li>
+<li><strong>Le dossier scellé avec une autre phrase de passe</strong> que celle de cet appareil (deux appareils qui ont chacun mis en place le dossier avant que le sceau de l’autre arrive) : cet appareil n’y écrit rien, et le dit ; reprenez le partage sur lui avec la phrase de passe de vos autres appareils, et ils se retrouvent.</li>
+<li><strong>Deux appareils sous un même nom</strong> (un disque ou les données d’un téléphone copiés sur un autre) : chacun trouve les lignes de l’autre dans son propre fichier, et le panneau le dit ; arrêtez le partage sur l’un des deux et reprenez-le là, ce qui lui donne un nom à lui.</li>
+<li><strong>Une liste tenue par un autre programme dans un autre codage</strong> (un texte que Sioul ne sait pas lire) : laissée telle quelle, c’est dit, et rien n’en est retiré ailleurs.</li>
+<li><strong>Un brouillon envoyé sur un appareil pendant qu’un autre le modifiait</strong>, aucun des deux ne le sachant encore : il reste envoyé partout, quel que soit le dernier ; la modification faite entre-temps est gardée parmi les versions précédentes de cet appareil.</li>
+<li><strong>Le serveur du dossier plein</strong> : Sioul écrit ses enregistrements dans des fichiers d’environ un mégaoctet, pour qu’un serveur qui n’a plus guère de place prenne encore ce qui tient. Un récapitulatif de tout ce que tient un appareil, que Sioul écrit de temps en temps, n’est pas commencé tant que le serveur n’a pas la place : le panneau dit ce qui reste et ce qu’il faut, et vos changements passent en attendant.</li>
+</ul>
+<h2 id="what-it-protects-and-what-it-cannot-hide">Ce que cela protège, et ce que cela ne peut pas cacher<a class="headerlink" href="#what-it-protects-and-what-it-cannot-hide" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Scellé sur votre appareil.</strong> Chaque changement est chiffré avant d’être écrit dans le dossier, avec XChaCha20-Poly1305, un chiffrement qui détecte aussi toute modification de ce qu’il a scellé. Les notes et les papiers sont compressés, puis scellés en morceaux de 1 Mio.</li>
+<li><strong>Une phrase de passe.</strong> La clé est tirée d’une phrase de passe que vous choisissez, par Argon2id, qui est volontairement lent et coûteux à essayer (64 Mio de mémoire et trois passes pour chaque essai). Vous la tapez une fois sur chaque appareil, qui garde la clé tirée d’elle dans son trousseau (sur Android, derrière son KeyStore) ; la phrase elle-même n’est gardée nulle part ni envoyée nulle part. Une phrase fausse est signalée tout de suite. Il lui faut au moins 12 caractères : quelques mots que vous n’oublierez pas.</li>
+<li><strong>Ce que le dossier et son serveur peuvent voir</strong> : quel appareil a écrit (un identifiant tiré au hasard, ni votre nom ni celui de l’appareil), quand, et combien. Pour les notes et les papiers, la taille de chaque fichier scellé : un document très répandu, comme un formulaire public, pourrait se reconnaître à sa taille. Ils peuvent aussi voir quand un changement reprend un contenu déjà scellé là (un fichier remis tel qu’il était).</li>
+<li><strong>Ce qu’ils ne voient jamais</strong> : ce que sont les changements. Ni le nom des choses (adresses, noms de fichiers, réglages), ni leur contenu.</li>
+<li><strong>Une falsification se voit.</strong> Chaque ligne est liée à l’appareil qui l’a écrite, à sa place dans le fichier de cet appareil, et à son heure. Une ligne modifiée, déplacée dans le fichier d’un autre appareil, ou remise dans un autre ordre ne s’ouvre pas. Chaque morceau d’un fichier scellé est lié à son fichier et à sa place : on ne peut ni échanger, ni couper, ni ajouter de morceaux. Ce qui ne s’ouvre pas est mis de côté comme abîmé, et c’est dit. Cela n’efface jamais rien.</li>
+<li><strong>Quelqu’un qui obtient le dossier mais pas la phrase de passe</strong> (un compte cloud piraté, un hébergeur curieux) ne peut rien lire et rien falsifier. Il peut effacer ou abîmer des fichiers : Sioul le remarque, le dit, et vos appareils ne perdent rien (<a href="#when-something-goes-wrong-in-the-folder">plus haut</a>).</li>
+<li><strong>Quelqu’un qui a la phrase de passe</strong>, ou un de vos appareils déverrouillé, peut lire et envoyer des changements comme n’importe lequel de vos appareils. Même alors, un changement venu du dossier n’est écrit qu’à sa place : jamais à travers un lien, jamais hors du dossier de ce qu’il change (votre dossier de notes pour une note), jamais dans l’état propre à Sioul, jamais en clair dans le dossier de partage.</li>
+<li><strong>Les mots de passe ne voyagent jamais.</strong> Les comptes arrivent sur un autre appareil sans leurs mots de passe : chaque appareil les demande une fois, et les garde dans son propre trousseau, ou les prend dans Bitwarden.</li>
+<li><strong>Pas encore caché</strong> : les tailles et les heures ci-dessus. La petite note que chaque appareil laisse dans le dossier (quand il a échangé pour la dernière fois, et jusqu’où il a lu les autres) est scellée depuis le 27 novembre 2026, et aussi écrite en clair tant qu’un de vos appareils a un Sioul plus ancien, qui la lit ainsi, jusqu’à sa mise à jour.</li>
+</ul>
+<div class="admonition warning">
+<p class="admonition-title">Une phrase de passe perdue ne se retrouve pas</p>
+<p>Personne ne peut la retrouver pour vous : elle n’est jamais envoyée nulle part. Si elle est perdue, arrêtez le partage sur chaque appareil et recommencez avec un nouveau dossier. Rien n’est perdu sur vos appareils.</p>
+</div>
+<h2 id="what-travels-and-how">Ce qui voyage, et comment<a class="headerlink" href="#what-travels-and-how" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Quoi</th>
+<th>Comment cela rejoint vos autres appareils</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Courriels, contacts, événements et tâches, avec ce que Sioul écrit dans vos tâches (étapes, attentes, liens, types)</td>
+<td>par leurs propres serveurs, comme avec n’importe quel programme</td>
+</tr>
+<tr>
+<td>Votre dossier de notes : les notes, leurs images et mémos vocaux</td>
+<td>par la synchronisation du dossier lui-même ; ou, quand aucune synchronisation ne le transporte (souvent sur Android), par le partage, scellé, une fois <strong>Notes</strong> allumé</td>
+</tr>
+<tr>
+<td>Les fichiers de vos papiers et les numérisations de vos courriers, chacun dans son dossier</td>
+<td>par la synchronisation de ce dossier ; ou, quand aucune synchronisation ne le transporte, par le partage, scellé, une fois <strong>Papiers</strong> allumé</td>
+</tr>
+<tr>
+<td>Les propres listes de Sioul : les projets, les fiches des clients, les budgets, les lignes de la banque, les mouvements, les contrats, les listes de vos papiers et de vos courriers</td>
+<td>par le partage, scellé (<strong>Projets et argent</strong>) ; tant que vous ne les avez pas sorties de votre dossier de notes, elles y sont : sa propre synchronisation les transporte, ou le partage, la liste des papiers avec <strong>Papiers</strong> et la liste des courriers et leurs textes avec <strong>Notes</strong> (<a href="#where-sioul-keeps-its-lists">Où Sioul garde ses listes</a>)</td>
+</tr>
+<tr>
+<td>Ce que Sioul garde sur cet appareil seul : vos réglages et vos comptes (sans les mots de passe), qui peut vous joindre, les liens entre les choses, le temps passé, les brouillons, les factures, les médicaments et les prises, les listes gardées sur cet appareil seulement, l’endroit où le Porche a été fermé</td>
+<td>par le partage, scellé</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Jamais partagé</strong> : ce que chaque appareil choisit de partager, l’endroit où sont les choses sur chaque appareil (chacun garde ses propres dossiers), la façon dont le texte se lit sur cet écran, la disposition des pages, les notifications du navigateur de cet appareil, les caches, et vos propres clés OpenPGP (copiez-les à la main). Les mots de passe restent dans le trousseau de chaque appareil.</p>
+<h2 id="setting-it-up">La mise en place<a class="headerlink" href="#setting-it-up" title="Permanent link">&para;</a></h2>
+<p>Pas encore de cloud ? Sioul est testé avec Nextcloud : <a href="compatibility.html#where-to-get-a-nextcloud">où trouver un Nextcloud</a>.</p>
+<p>Sur le premier appareil :</p>
+<ol>
+<li>Ouvrez <strong>Paramètres ▸ Partage</strong>, et trouvez <strong>Entre vos appareils</strong>.</li>
+<li><strong>Dossier</strong> : choisissez un dossier à l’intérieur de celui que votre synchronisation transporte, par exemple un nouveau dossier <code>Sioul</code> dans votre dossier Nextcloud.</li>
+<li><strong>Phrase de passe</strong>, puis <strong>Encore une fois</strong> : quelques mots que vous n’oublierez pas, au moins 12 caractères.</li>
+<li><strong>Partager</strong>.</li>
+</ol>
+<p>Sur l’autre appareil, choisissez le même dossier (là où votre synchronisation le place sur cet appareil). Sioul voit qu’un autre appareil partage par ce dossier, et demande la phrase de passe choisie là-bas. Puis <strong>Partager</strong>.</p>
+<p>Avec un compte Nextcloud dans Sioul (celui de Murena compris), un appareil n’a besoin d’aucune application de synchronisation : choisissez <strong>Sioul le tient à jour avec votre Nextcloud</strong>, le compte, et la place du dossier parmi vos fichiers là-bas, que vous tapez (<code>Documents/Sioul</code>, par exemple : Sioul n’en choisit jamais le nom ; absent là-bas, il est créé sous le nom que vous avez tapé, et si votre compte ne peut pas créer de dossier, Sioul le dit calmement), puis la phrase de passe : tapée deux fois quand le dossier est nouveau là-bas, une fois quand un autre appareil partage déjà par lui. Sioul garde sa propre copie du dossier sur cet appareil, et envoie et va chercher les fichiers lui-même ; les appareils qui utilisent une application de synchronisation sur le même dossier partagent avec lui comme avant (<a href="#when-the-sync-app-is-late">pourquoi</a>).</p>
+<h3 id="a-new-device-through-your-nextclouds-sign-in">Un nouvel appareil, par la connexion de votre Nextcloud<a class="headerlink" href="#a-new-device-through-your-nextclouds-sign-in" title="Permanent link">&para;</a></h3>
+<p>Un téléphone, une tablette ou un ordinateur où rien n’est encore réglé rejoint vos autres appareils par votre Nextcloud seul, celui de Murena compris : aucune application de synchronisation, aucun compte à ajouter d’abord, aucun mot de passe tapé dans Sioul.</p>
+<ol>
+<li>Ouvrez Sioul sur le nouvel appareil. À son premier démarrage, le Porche propose <strong>Rejoindre vos autres appareils</strong> : <strong>Se connecter à Murena</strong>, <strong>Se connecter à un autre Nextcloud</strong> (son adresse, par exemple <code>cloud.example.org</code>) ou <strong>J’utilise une application de synchronisation</strong>. <strong>Paramètres ▸ Partage</strong> propose la même chose, au-dessus des deux façons.</li>
+<li>La page de connexion de votre Nextcloud s’ouvre dans votre navigateur. Connectez-vous-y comme sur son site, sa seconde étape comprise, et donnez l’accès à « Sioul (Android) » (ou au système sur lequel il tourne). Revenez dans Sioul : il l’attend, vingt minutes au plus ; <strong>Annuler</strong> l’arrête.</li>
+<li>Sioul cherche votre dossier de partage là-bas : <code>Documents/Sioul</code>, <code>Sioul</code>, puis les dossiers de <code>Documents</code>. Il dit où il l’a trouvé ; ailleurs, choisissez <strong>Une autre place</strong> et tapez sa place. Trouvé nulle part, chaque place regardée, vous pouvez commencer à partager là-bas, comme sur un premier appareil. Quand Sioul n’a pas pu tout parcourir (un serveur lent, une erreur), il le dit, avec <strong>Chercher de nouveau</strong>, et ne propose alors jamais de nouveau partage.</li>
+<li>Tapez la phrase de passe choisie sur vos autres appareils, une fois (deux pour un nouveau partage), et choisissez <strong>Rejoindre</strong>.</li>
+<li>Un premier échange a lieu tout de suite. Sioul dit alors avec qui cet appareil partage maintenant, et ce qui est venu : vos réglages, vos comptes, vos heures. Vos contacts et agendas sur ce Nextcloud utilisent la connexion, par votre compte de ce serveur venu avec vos réglages, ou un compte fait d’après la connexion quand il n’y en a pas ; décidé une fois tous les réglages de vos autres appareils arrivés, un peu plus tard sur un premier échange lent, pour qu’aucun second compte ne soit fait à côté du vôtre. <strong>Reste à vous connecter sur cet appareil</strong> liste les comptes dont les mots de passe ne voyagent jamais : le courriel, surtout ; donnez à chacun son mot de passe dans <strong>Comptes</strong>.</li>
+</ol>
+<p>Ensuite, Sioul tient à jour sa propre copie du dossier avec votre Nextcloud lui-même, comme avec <strong>Sioul le tient à jour avec votre Nextcloud</strong>.</p>
+<p>Ce que la connexion laisse : un mot de passe d’application à lui, fait par votre Nextcloud pour Sioul, gardé dans le trousseau de cet appareil, jamais dans un fichier ; votre Nextcloud le liste parmi ses appareils et sessions (<strong>Paramètres ▸ Sécurité</strong> là-bas), où vous pouvez le révoquer. Votre propre mot de passe ne parvient jamais à Sioul. Sioul n’envoie ce mot de passe d’application qu’à ce serveur, en HTTPS, et refuse une connexion dont la réponse nomme un autre serveur. <strong>Annuler</strong> après la connexion le rend au serveur ; <strong>Arrêter le partage</strong> aussi, sauf si vos contacts et agendas l’utilisent.</p>
+<p>Sur un ordinateur qui partage, <strong>Ajouter un appareil</strong> (dans le même panneau) dit ce dont le nouvel appareil a besoin : le serveur où se connecter et la place du dossier là-bas, ou, pour le dossier d’une autre application de synchronisation, ce même dossier sur le nouvel appareil ; puis la phrase de passe, celle que vous avez choisie, que Sioul ne montre jamais.</p>
+<h3 id="a-new-phone-in-place-of-an-old-one">Un nouveau téléphone à la place d’un ancien<a class="headerlink" href="#a-new-phone-in-place-of-an-old-one" title="Permanent link">&para;</a></h3>
+<p>Un téléphone qui partage à côté d’un autre téléphone silencieux depuis un jour ou plus, comme ce téléphone le voit, demande une fois : « Ce téléphone remplace-t-il Moss, silencieux depuis sam. 10 oct. 21:40 ? » <strong>Oui, il le remplace</strong> : son entrée scellée le dit, et chaque appareil compte alors l’ancien téléphone comme oublié : il ne retient plus les rappels de vos prises, et un ordinateur rappelle de nouveau une prise sans réserve dès que le nouveau téléphone a dit avoir lu son ouverture. Si l’ancien téléphone partage un jour encore, il compte à nouveau de lui-même. Rien de ce qu’il a dit n’est perdu : ses derniers enregistrements, ses SMS et leurs images restent ; ses enregistrements plus anciens, que les derniers reprennent, et ses versions remplacées depuis quittent le dossier de partage, retirés par vos autres appareils. <strong>Non, c’est un second téléphone</strong> : rien ne change. Sur un téléphone qui vient de rejoindre, la question vient un jour après qu’il a rejoint ; en attendant, l’ordinateur propose <strong>L’oublier maintenant</strong> (plus bas). Dit d’un téléphone encore utilisé, Oui laisserait vos prises sans la parole de ce téléphone : tous deux pourraient alors vous rappeler la même prise.</p>
+<p>Sur un ordinateur, un téléphone silencieux depuis un jour ou plus peut être oublié tout de suite : <strong>L’oublier maintenant</strong>, dans les <strong>Détails</strong> de sa carte dans <strong>Paramètres ▸ Appareils</strong> (<a href="#your-devices">Vos appareils</a>), dit d’abord ce que cela change. Sans cela, un téléphone qui ne partagera plus jamais (perdu, cassé) retient les rappels des prises une semaine : chacun vient avec « vérifiez d’abord », quelques minutes en retard. Il garde aussi un mois dans le dossier de partage les enregistrements plus anciens de vos appareils : chaque appareil qu’il lit les garde jusqu’à ce qu’il les ait lus, ou qu’il soit resté silencieux un mois (six mois pour un appareil sur Sioul 0.0.6 ou plus ancien). De retour plus tard, il lit à partir des plus anciens enregistrements gardés et y retrouve tout. Oublié sur un appareil, il ne retient plus les enregistrements de cet appareil, et cet appareil retire du dossier les anciens enregistrements du vieux téléphone lui-même ; dit remplacé par un nouveau téléphone, sur tous les appareils à la fois.</p>
+<h3 id="removing-a-devices-files">Retirer les fichiers d’un appareil<a class="headerlink" href="#removing-a-devices-files" title="Permanent link">&para;</a></h3>
+<p>Un appareil qui a quitté le partage, que vous avez oublié, ou qu’un nouveau téléphone remplace, garde ses derniers enregistrements dans le dossier de partage : son dernier mot sur chaque chose, ses SMS avec. Sous <strong>Appareils qui ne comptent plus</strong>, chacun qui y tient encore des fichiers a <strong>Retirer ses fichiers…</strong> ; un appareil qui compte encore a <strong>L’oublier et retirer ses fichiers…</strong> dans les <strong>Détails</strong> de sa carte dans <strong>Paramètres ▸ Appareils</strong>. Avant que vous appuyiez, Sioul dit en clair ce qui part, avec la place libérée (ses enregistrements, les petits fichiers qu’il y tenait, les copies scellées des notes et papiers qu’il a changés en dernier et qu’aucun autre appareil ne nomme), et ce qui reste : ce que chacun de vos appareils a déjà lu de lui reste sur cet appareil, et les images et vidéos des SMS que nomme le journal d’un autre téléphone restent dans le dossier. Un appareil qui arrive plus tard ne reçoit aucun de ses enregistrements, sauf si ceux d’un autre appareil les portent, comme les SMS qu’un nouveau téléphone a restaurés. Ses quelques petits fichiers dont vos autres appareils peuvent encore avoir besoin (ce qu’il a dit de lui en dernier, jusqu’où il a lu) restent aussi, quelques centaines d’octets. Les notes effacées d’un coup et encore gardées gardent leurs copies scellées : <strong>Les remettre</strong> fonctionne toujours. S’il compte encore, il est d’abord oublié, pour vos prises aussi ; s’il a donné signe de vie depuis moins d’un jour, Sioul dit d’abord qu’il sert peut-être en ce moment, et vos prises gardent leur doute pour lui jusqu’à ce qu’il dise quoi que ce soit de plus récent. S’il sert encore malgré tout, il partage de nouveau de lui-même.</p>
+<p>La première fois, une copie de ce qu’avait cet appareil est gardée de côté, au cas où. Puis les réglages de l’autre appareil arrivent, et ce que seul celui-ci avait part vers l’autre : deux appareils réglés chacun de leur côté finissent avec les réglages du premier et les listes des deux.</p>
+<p>Ensuite, les changements s’échangent quelques secondes après que quelque chose qui voyage est enregistré ici, chaque minute, et quand vous choisissez <strong>Tout actualiser</strong> ou <strong>Échanger maintenant</strong>. Le panneau dit par quel dossier vous partagez, avec combien d’autres appareils, et quand ils ont donné des nouvelles pour la dernière fois. Vos appareils eux-mêmes sont listés dans <strong>Paramètres ▸ Appareils</strong>, où mène une ligne du panneau (<a href="#your-devices">Vos appareils</a>). Sous <strong>Appareils qui ne comptent plus</strong>, ceux qui ont quitté le partage, que vous avez oubliés ou qu’un nouveau téléphone remplace, tant que leurs fichiers sont encore dans le dossier, chacun avec <strong>Retirer ses fichiers…</strong> (<a href="#removing-a-devices-files">plus bas</a>). En dessous, celui de cet appareil : « Cet appareil : Sioul 0.0.3 (eff8661abcde). », comme le dit <code>sioul --version</code>. <strong>Arrêter le partage</strong> demande d’abord, en disant ce qui s’arrête et ce qui reste, puis y met fin sur cet appareil ; chaque appareil garde ses propres fichiers, et les autres continuent de partager entre eux.</p>
+<p>Sur un Nextcloud (celui de Murena compris), le panneau dit aussi si Sioul lit le dossier sur le serveur lui-même, à côté de votre application de synchronisation, et quand il l’a fait pour la dernière fois : <strong>Aller aussi les chercher sur le serveur</strong>, allumé dès que le dossier y est trouvé sous le même sceau (<a href="#when-the-sync-app-is-late">pourquoi</a>). Si Sioul ne le trouve pas, donnez sa place là-bas (comme <code>Documents/Sioul</code>) et choisissez <strong>Chercher là</strong>. En dessous, <strong>Envoyer aussi les changements de cet appareil directement à cloud.example.org</strong>, allumé avec lui : Sioul envoie lui-même là-bas les fichiers de cet appareil, juste après chaque changement (<a href="#sent-at-once">pourquoi</a>), et dit quand il l’a fait pour la dernière fois. À côté du client Nextcloud d’un ordinateur, qui les envoie en quelques secondes, il les lui laisse. Si l’un ou l’autre cesse de marcher pendant une heure après avoir marché (un mot de passe que cet appareil ne garde plus, le serveur hors d’atteinte), la ligne d’état le dit une fois, calmement ; le panneau dit pourquoi tant que cela dure.</p>
+<p><strong>Tout renvoyer</strong>, tant que vous partagez : chaque fichier de cet appareil que le serveur n’a pas, ou a autrement, est envoyé de nouveau, quoi qu’il ait été envoyé avant ; puis les nouvelles des autres appareils sont cherchées. Pour une application de synchronisation en retard, ou un serveur qui a perdu des fichiers. Il dit ce qu’il a fait, par exemple « 14 fichiers envoyés à cloud.example.org à 10:42. », ou pourquoi rien n’est parti.</p>
+<p>Votre dossier de notes voyage par sa propre synchronisation, pas par Sioul, sauf si vous l’allumez plus bas. S’il ne semble pas être dans un dossier synchronisé, le panneau le dit : votre autre appareil ne verrait pas vos notes (ni vos projets, tant que les listes de Sioul sont encore dans ce dossier). Déplacés dans un dossier synchronisé (et choisis à nouveau dans le ⚙ de la page Notes), ils voyagent aussi ; ou allumez <strong>Notes</strong>, <strong>Projets et argent</strong> et <strong>Papiers</strong>, et Sioul les transporte, scellés. En dessous, une ligne dit où Sioul garde ses propres listes sur cet appareil, et <strong>Où Sioul garde ses listes</strong> ouvre la fenêtre de leur déplacement (<a href="#where-sioul-keeps-its-lists">plus bas</a>).</p>
+<h2 id="your-devices">Vos appareils<a class="headerlink" href="#your-devices" title="Permanent link">&para;</a></h2>
+<p><strong>Paramètres ▸ Appareils</strong> liste chaque appareil avec lequel vous partagez, celui-ci d’abord, chacun sur une carte courte ; dans une fenêtre large, les cartes s’alignent en un tableau de quatre colonnes. Chaque carte montre quatre choses :</p>
+<ul>
+<li><strong>Son nom</strong> : celui que vous lui donnez, comme « Portable du travail », affiché sur chaque appareil où vont vos réglages. Sans cela, il porte le nom que lui donne son système : celui d’un ordinateur, « Le téléphone » avec son modèle. La carte de cet appareil dit <strong>Cet appareil</strong>.</li>
+<li><strong>Ce qu’il est</strong> : un téléphone, une tablette ou un ordinateur.</li>
+<li><strong>Maintenant</strong> : « Utilisé en ce moment. », « Fermé depuis 14:02. », ou « Silencieux depuis mar. 3 nov. 09:15 : il s’est peut-être arrêté sans se fermer. » Il dit aussi un appareil que vous avez dit éteint, un appareil silencieux depuis une semaine, un appareil sur un Sioul plus ancien, et un appareil dont l’horloge avance. Sauf s’il est utilisé, quand Sioul y a été ouvert pour la dernière fois, en dessous.</li>
+<li><strong>Pour</strong> : trois cases, <strong>Travail</strong>, <strong>Vos démarches</strong> et <strong>Loisirs</strong>, plusieurs à la fois si vous voulez. Sans rien de coché, la carte dit « Tout arrive ici ». Vous pouvez le dire de n’importe quel appareil depuis n’importe lequel : cela voyage avec vos réglages, et arrive donc sur chaque appareil qui partage la partie <strong>Réglages et comptes</strong> ; sur un appareil qui ne la partage pas, ce qui y est dit y reste, et l’onglet le dit. Chaque appareil ne fait alors venir que ce pour quoi il est fait, aux heures prévues pour cela, et sous les appareils une grille dit ce qui arrive sur chacun à chaque moment ; une de ses cases peut être changée (<a href="hours.html#what-each-device-is-for">À quoi sert chaque appareil</a>).</li>
+</ul>
+<p>Sur le téléphone lui-même, tant qu’Android n’a pas donné à Sioul un accès, une ligne de plus dit combien, comme « Il manque deux accès. », avec <strong>Ce qu’Android doit permettre</strong>, qui les ouvre.</p>
+<p><strong>Détails</strong>, sous les quatre, tient le reste. Ils restent ouverts ou fermés comme vous les avez laissés, sur cet appareil seulement :</p>
+<ul>
+<li><strong>Renommer…</strong> : un nom à vous pour l’appareil. Vider le champ fait revenir le nom de son système ; sous un nom que vous avez donné, la carte dit comment son système l’appelle. Sur la carte de cet appareil, <strong>Ce qu’est cet appareil</strong> change ce qu’il est : sa seule place (<a href="settings.html#devices">Paramètres</a>).</li>
+<li><strong>Dernière ouverture</strong>, tant qu’il est utilisé (sinon elle est en vue), et <strong>Dernier partage</strong> : quand Sioul y a été ouvert pour la dernière fois, et quand il a lu les autres appareils et écrit ses propres changements pour la dernière fois.</li>
+<li><strong>Sioul</strong> : la version qu’il fait tourner, comme « 0.0.3 (eff8661abcde) », avec une phrase quand elle est plus ancienne que celle de cet appareil, pour que vous le mettiez à jour quand vous voulez.</li>
+<li><strong>Partage</strong> : les parties qu’il partage (<a href="#what-travels-from-this-device">Ce qui voyage depuis cet appareil</a>). Sur la carte de cet appareil, <strong>Changer ce qui voyage depuis cet appareil…</strong> y mène. Les parties d’un autre appareil ne se changent pas d’ici : une partie s’active ou se coupe sur l’appareil lui-même, là où ses données arrivent. Un appareil sur un Sioul plus ancien ne dit pas ce qu’il partage.</li>
+<li><strong>Le numéro de ce téléphone</strong>, sur la carte d’un téléphone : celui que lui donne Android avec les autorisations que Sioul tient déjà pour vos SMS, sinon aucun tant que vous n’en donnez pas ; <strong>Donner son numéro…</strong> ou <strong>Changer le numéro…</strong>, depuis n’importe quel appareil, tapé comme vous l’écrivez. Il voyage avec vos réglages ; le vider fait revenir celui d’Android. Les listes d’appels le disent quand plus d’un téléphone partage ses appels (<a href="calls.html#several-phones">Plusieurs téléphones</a>).</li>
+<li>Dans une fenêtre étroite, ce qui arrive sur lui à chaque moment, une ligne par moment.</li>
+<li>Sur la carte d’un téléphone, ses propres sections, chacune s’ouvrant quand vous appuyez sur son nom : <strong>Appels</strong>, et sur le téléphone lui-même ce qu’Android doit permettre et ce qui le règle (<a href="settings.html#this-phone">La carte d’un téléphone</a>).</li>
+<li>En dernier, sur la carte d’un autre appareil que celui-ci : <strong>Le compter de nouveau</strong> pour celui que vous avez dit éteint ; <strong>Oublier cet appareil</strong> pour celui qui est silencieux depuis une semaine ; sur un ordinateur, <strong>L’oublier maintenant</strong> pour un téléphone silencieux depuis un jour (<a href="#a-new-phone-in-place-of-an-old-one">un nouveau téléphone</a>) ; et <strong>L’oublier et retirer ses fichiers…</strong> (<a href="#removing-a-devices-files">Retirer les fichiers d’un appareil</a>).</li>
+</ul>
+<p>Une porte vers la section d’un téléphone depuis ailleurs (qui sonne quand, depuis <strong>Ce qui vous joint</strong> ; chaque application selon le moment) ouvre les Détails de cette carte à la section, dépliée.</p>
+<p>Tant que cet appareil ne partage pas, l’onglet le liste seul. Son nom et ce à quoi il sert peuvent tout de même être dits.</p>
+<figure>
+  <a href="../assets/screens/fr/settings-devices.png" title="Ouvrir l’image en grand"><img alt="Paramètres ▸ Appareils : « Vos appareils » et sa phrase ; « Cet appareil ne partage pas avec vos autres appareils : il est donc le seul de la liste. Le partage se met en place dans Paramètres ▸ Partage. », avec un bouton vers Partage ; puis la carte de cet appareil : son nom, Portable du bureau, avec Cet appareil et le nom que lui donne son système ; Un ordinateur ; « Utilisé en ce moment. » ; quand il a été ouvert pour la dernière fois ; « Cet appareil ne partage pas. » ; la version de son Sioul ; Travail, Vos démarches et Loisirs, aucun coché, « Tout arrive ici » ; Renommer… et Ce qu’est cet appareil. En dessous, « Ce qui arrive, et quand » : pour cet appareil, un choix pour le travail, les démarches, les loisirs, les repas et le sommeil, puis « En ce moment, le travail jusqu’à 17:00 : le travail arrive ici. »" loading="lazy" src="../assets/screens/fr/settings-devices.png" /></a>
+<br />
+<figcaption>Chaque appareil : son nom, ce qu’il est, son Sioul, ce à quoi il sert.</figcaption>
+</figure>
+<p>Sur un ordinateur, <code>sioul devices</code> écrit le même tableau dans un terminal, avec ce qui arrive sur chaque appareil à chaque moment, et <code>sioul devices --json</code> le donne en données ; <code>sioul devices for</code> et <code>sioul devices at</code> disent à quoi sert un appareil (<a href="hours.html#what-each-device-is-for">À quoi sert chaque appareil</a>). Tant que la fenêtre de Sioul est fermée, il dit les autres appareils tels que la fenêtre les a vus pour la dernière fois, et quand c’était.</p>
+<h2 id="devices-on-different-versions">Des appareils sur des versions différentes de Sioul<a class="headerlink" href="#devices-on-different-versions" title="Permanent link">&para;</a></h2>
+<p>Vos appareils peuvent avoir un temps des versions différentes de Sioul, comme un téléphone mis à jour après l’ordinateur. Ils continuent de partager : ce qu’ils s’envoient ne change de forme qu’une fois que tous peuvent lire la nouvelle.</p>
+<ul>
+<li><strong>Un appareil sur un Sioul plus ancien retient la forme nouvelle.</strong> Cette version de Sioul partage les lignes de budget, les séances de temps, les sites épinglés, les routines, les types de tâches, les jours de congé et les listes de mots sous une forme nouvelle : une ligne ou une séance changée sur deux appareils reste une seule, et deux sites épinglés, ou deux mots ajoutés, sur deux appareils au même moment restent tous les deux. Tant que chaque appareil du partage n’a pas cette version ou une plus récente, tous continuent de partager sous la forme que lit le plus ancien, et le panneau le dit : « L’un de vos appareils a un Sioul plus ancien… », la ligne de l’appareil dans <strong>Paramètres ▸ Appareils</strong> disant lequel. D’ici là, une séance de temps, vos sites épinglés ou une liste de mots changés sur deux appareils au même moment ne gardent que le dernier changement, comme avant. Une fois cet appareil mis à jour, vos appareils prennent d’eux-mêmes la forme nouvelle, une fois : chacun écrit dans ses propres fichiers un identifiant pour chaque ligne de budget, préréglage, règle de répartition et séance de temps qui n’en a pas (le fichier tel qu’il était est gardé parmi les versions précédentes), et n’envoie que ce que l’ancienne forme avait perdu, comme une deuxième ligne pareille. Un appareil retiré sans <strong>Arrêter le partage</strong> retient la forme nouvelle jusqu’à ce que vous choisissiez <strong>Oublier cet appareil</strong> pour lui (proposé une fois qu’il est silencieux depuis une semaine, ou tout de suite pour un appareil connu seulement par ce qu’il a partagé avant), ou pendant 180 jours.</li>
+<li><strong>Un appareil qui a besoin d’un Sioul plus récent.</strong> Si vos autres appareils partagent une partie sous une forme plus récente que celle que lit le Sioul de cet appareil, celui-ci le dit une fois dans la ligne d’état (« Cet appareil a besoin d’un Sioul plus récent pour partager « Temps »… ») et, tant que cela dure, dans <strong>Paramètres ▸ Partage</strong>. Il lit encore ce qu’il peut. Ce que vous changez ici dans cette partie reste sur cet appareil, et ce qui change sur les autres attend ici. Une fois Sioul mis à jour sur cet appareil, les deux s’appliquent, le changement le plus récent l’emportant : un changement fait ici cède à un changement plus récent fait sur l’autre appareil. Si l’appareil qui partage la forme nouvelle arrête de partager, si vous l’oubliez, ou s’il reste silencieux pendant 180 jours, la partie voyage de nouveau entre vos autres appareils, et ce qui attendait ici de cet appareil est mis de côté. Si cette partie est Santé, cet appareil dit d’ici là qu’il ne partage pas ses prises, après un redémarrage aussi : vos autres appareils disent alors ne pas savoir ce qu’il en est d’une prise à laquelle il a pu répondre, et jamais qu’elle n’a pas été prise.</li>
+<li><strong>Les factures veulent tous les appareils mis à jour ensemble.</strong> Avant d’émettre une facture avec une version plus récente, mettez à jour chaque appareil qui partage les factures : un Sioul plus ancien ne lit pas les factures plus récentes telles qu’elles sont. Un fichier de vos factures qu’un Sioul plus récent a écrit (une facture, ses paiements, le journal des numéros) se lit ici là où il le peut, sans jamais être réécrit, et <code>sioul invoices list</code> le nomme, pour que vous sachiez mettre Sioul à jour sur cet appareil.</li>
+</ul>
+<h2 id="what-travels-from-this-device">Ce qui voyage depuis cet appareil<a class="headerlink" href="#what-travels-from-this-device" title="Permanent link">&para;</a></h2>
+<p>Sous <strong>Ce qui voyage depuis cet appareil</strong>, chaque partie a son interrupteur, dit ce qu’elle transporte, et quand elle a envoyé et reçu un changement pour la dernière fois :</p>
+<table>
+<thead>
+<tr>
+<th>Partie</th>
+<th>Ce qu’elle transporte</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Réglages et comptes</td>
+<td>vos réglages et vos comptes (jamais leurs mots de passe), avec ce qu’est chaque agenda ; les liens entre les choses ; <a href="contacts.html#household">vos proches</a>, une fois que le Sioul de chaque autre appareil les connaît ; l’endroit où le Porche a été fermé, ce que vous avez écarté, lu ou fait de ses avis, les courriels dont vous avez dit qu’ils ne sont pas des paiements, l’interrupteur de « Ne pas déranger » ; votre mot sur les thèmes des courriels ; la partie publique d’une <a href="accounts.html#security-key">clé de sécurité</a>, jamais une clé privée ni son code</td>
+</tr>
+<tr>
+<td>Expéditeurs</td>
+<td>qui peut vous joindre (les listes : connus, bloqués, sûrs, neutres, restreints, avec adresses, numéros et fiches), qui peut vous joindre pendant « Ne pas déranger », ce que le bouclier a lu, les clés publiques des autres</td>
+</tr>
+<tr>
+<td>Appels</td>
+<td>les appels filtrés par vos téléphones, refusés ou sonnés, un mois d’entre eux, et ceux que vous avez écartés : pour que le Porche d’un ordinateur liste ce que votre téléphone a refusé (<a href="calls.html#on-your-computers">Les appels</a>)</td>
+</tr>
+<tr>
+<td>Messages de votre téléphone</td>
+<td>les messages qu’ont apportés les notifications de votre téléphone, pour les applications choisies là-bas (ses SMS d’abord), une semaine d’entre eux, et ceux que vous avez écartés ou marqués comme lus : pour que le Porche d’un ordinateur les montre ; désactivé tant que vous ne l’activez pas, sur le téléphone et sur chaque ordinateur qui doit les montrer (<a href="notifications.html#messages-on-your-computers">Ce qui vous joint</a>)</td>
+</tr>
+<tr>
+<td>SMS</td>
+<td>les SMS de votre téléphone, tout l’historique avec les médias de ses messages multimédias, lus sur le téléphone et gardés comme une archive qui ne fait que grandir ; les SMS écrits sur un ordinateur pour que le téléphone les envoie, et ce qu’il est advenu de chacun ; scellés, et scellés à nouveau sur chaque appareil ; désactivé tant que vous ne l’activez pas, sur le téléphone et sur chaque ordinateur qui doit les lire ou les écrire (<a href="texts.html">Les SMS</a>)</td>
+</tr>
+<tr>
+<td>Filtre à indésirables</td>
+<td>ce que vous avez dit indésirable ou pas sur chaque appareil, et ce que le filtre de chaque appareil a déplacé et signalé, pour que chaque appareil apprenne de la même vérité ; la plus récente des tables que fait son apprentissage seulement tant qu’un de vos appareils n’apprend pas (un Sioul plus ancien, un nouvel appareil, un appareil dont l’apprentissage est désactivé), jamais par-dessus la table d’un appareil qui apprend ; la table des thèmes des courriels que fait le même apprentissage ; jamais les courriels dont il a appris, ni ses mots (<a href="settings.html#your-own-spam-filter">les réglages des Courriels</a>)</td>
+</tr>
+<tr>
+<td>Santé</td>
+<td>les médicaments, les ordonnances et les prises, et ce que chaque appareil a fait pour les rappeler ; vos repas, siestes et nuit habituels, et les jours où vous les avez changés</td>
+</tr>
+<tr>
+<td>Temps</td>
+<td>le temps noté, la séance en cours, les choix du jour, où vous vous êtes arrêté, travailler tard ou fini pour aujourd’hui, comment s’est passé chaque jour, le temps que vous gardez autour des réunions avec d’autres et les propres lignes de Sioul sur elles (comme qui prend l’événement d’un enfant)</td>
+</tr>
+<tr>
+<td>Brouillons et factures</td>
+<td>les courriels en cours d’écriture, les factures faites et leurs fichiers, leurs paiements, le jour de leur envoi et les déclarations que vous avez dites faites (chaque appareil écrit les siens, tous lus ensemble), leurs brouillons et le journal de leurs numéros</td>
+</tr>
+<tr>
+<td>Projets et argent</td>
+<td>les propres listes de Sioul : les projets et leurs routes de courriels, les budgets, les comptes et mouvements bancaires, les contrats, les fiches de vos clients et, une fois sorties de votre dossier de notes, les listes de vos papiers et de vos courriers avec le texte des courriers</td>
+</tr>
+<tr>
+<td>Dossiers des clients</td>
+<td>vos clients et ce que vous gardez sur eux : la fiche de chaque client, sa description, ses notes, ses relevés et ses pièces jointes, et ce qui les lie à vos autres affaires ; scellés sur le disque de chaque appareil et dans le dossier, et seulement entre les appareils dont les propres fichiers sont scellés (un ordinateur : pas encore un téléphone, qui ne garde aucun client) ; ils commencent à voyager une fois que le Sioul de chaque appareil les connaît ; une pièce jointe de plus de 64 Mo reste sur son appareil. Là où vous exercez, la loi peut demander que qui héberge des données de santé soit certifié, même scellées : la ligne sous l’interrupteur le dit, et <a href="health-data.html">Données de santé et hébergeur certifié</a> dit comment garder le dossier chez un tel hébergeur</td>
+</tr>
+<tr>
+<td>Listes gardées ici</td>
+<td>les agendas et contacts gardés sur cet appareil seulement</td>
+</tr>
+<tr>
+<td>Notes</td>
+<td>votre dossier de notes : les notes, leurs images, PDF et mémos, et les lettres numérisées tant que les listes de Sioul y sont encore</td>
+</tr>
+<tr>
+<td>Papiers</td>
+<td>les fichiers de vos papiers, avec la liste des papiers tant que les listes de Sioul sont dans votre dossier de notes ; une fois qu’elles en sont sorties, les fichiers des papiers et les numérisations des courriers</td>
+</tr>
+</tbody>
+</table>
+<p>Chaque appareil choisit pour lui-même : éteindre une partie sur le téléphone ne change rien sur l’ordinateur. Une partie éteinte n’envoie rien et ne retire rien sur vos autres appareils ; rallumée, elle les rejoint comme le ferait un nouvel appareil : ce qu’ils ont arrive d’abord, puis ce que seul celui-ci a part vers eux. Un appareil qui n’a jamais choisi partage ce que Sioul partageait avant que les parties aient leurs interrupteurs : tout sauf les notes et les papiers, et les projets et l’argent si vous les aviez cochés, ou une fois ses listes déplacées ; jamais les messages de votre téléphone ni les SMS, qui attendent votre choix sur chaque appareil. Avant d’allumer <strong>Notes</strong> ou <strong>Papiers</strong>, le panneau dit combien de fichiers voyageraient, et quelle taille ils font en tout.</p>
+<h2 id="plain-files-on-your-server">Notes, papiers et courriers en fichiers ordinaires sur votre serveur<a class="headerlink" href="#plain-files-on-your-server" title="Permanent link">&para;</a></h2>
+<p>Là où aucune application de synchronisation ne transporte votre dossier de notes (un téléphone avec eDrive, un ordinateur sans le client de Nextcloud), Sioul le tient lui-même à jour avec un dossier de votre Nextcloud, fichier par fichier, comme le fait le client de Nextcloud. Vos notes y sont alors des fichiers Markdown ordinaires : Nextcloud Notes, Obsidian et les pages de votre serveur les lisent et les changent, et vos autres appareils prennent leurs changements. Vos papiers et les scans de vos courriers partent de la même façon, chacun dans son propre dossier.</p>
+<ul>
+<li><strong>La mise en place</strong> : <strong>Réglages ▸ Partage</strong>, en haut, <strong>Notes, papiers et courriers sur votre serveur</strong>. <strong>En fichiers ordinaires sur votre serveur</strong> est la façon de faire, sauf si vous choisissez <strong>Scellés, dans le partage entre vos appareils</strong>. Choisissez <strong>Votre serveur</strong> : l’un de vos comptes Nextcloud pour les contacts et les agendas. Les dossiers là-bas sont <code>Notes</code> (celui que lit Nextcloud Notes), <code>Papers</code> et <code>Letters</code>, sauf si vous en nommez d’autres ; vos autres appareils utilisent les mêmes noms. Sioul n’utilise ces noms que si les dossiers y sont déjà : il ne crée un dossier là-bas que sous un nom que vous avez tapé, jamais de lui-même, et le dit quand l’un manque ou que votre compte ne peut pas le créer. Chaque appareil choisit pour lui-même : tant qu’aucun serveur n’est choisi sur un appareil, rien n’en part. Les fichiers ordinaires commencent une fois que les listes de Sioul ont quitté votre dossier de notes (<a href="#where-sioul-keeps-its-lists">Où Sioul garde ses listes</a>) ; d’ici là, le partage les transporte, scellés, et la ligne le dit.</li>
+<li><strong>Ordinaires ou scellés</strong> : en fichiers ordinaires, tout programme que vous autorisez sur votre serveur les lit, et la personne qui gère le serveur aussi ; scellés dans le partage, seuls vos appareils qui ont Sioul peuvent les lire. Un appareil qui transportait déjà vos notes scellées continue ainsi tant que vous n’y choisissez pas autre chose. En fichiers ordinaires sur un appareil, la partie <strong>Notes</strong> du partage (et <strong>Papiers</strong>) n’y sert pas : un seul transporteur par fichier, jamais deux. <strong>Choisissez la même façon sur tous vos appareils</strong> : un appareil en fichiers ordinaires et un autre aux notes scellées n’échangent plus de notes, et Réglages ▸ Partage nomme l’appareil qui les transporte autrement.</li>
+<li><strong>Changé des deux côtés</strong> : avant d’écrire quoi que ce soit, Sioul lit la version du serveur et la compare à la vôtre. La même : rien à faire. Différente : les deux versions sont gardées, comme le fait Nextcloud : celle du serveur garde le nom, celle de cet appareil va à côté sous « Plan (conflict, Phone, 2026-12-02 14.05).md », sur le serveur aussi, et la ligne d’état le dit. Rien n’est écrasé sans que son contenu soit gardé.</li>
+<li><strong>Supprimé et renommé</strong> : une note que vous supprimez ou renommez dans Sioul, ou un dossier que vous y renommez, est supprimé ou renommé sur le serveur aussi, même si vous y tapez quelque chose avant que Sioul ne parle de nouveau au serveur, et même si le serveur est injoignable un moment. Un fichier qui disparaît autrement (une autre application, un dossier débranché, un accès retiré) n’est jamais retiré du serveur : il en revient, et la ligne d’état le dit. Un fichier renommé ou déplacé par une autre application sur cet appareil est renommé là-bas aussi. Un fichier supprimé sur le serveur va ici dans le <code>.trash</code> du dossier de notes.</li>
+<li><strong>Quand beaucoup de fichiers partent d’un coup</strong> : si le dossier ne se lit pas ici, ou si le dossier n’est plus sur le serveur, rien n’est écrit ni retiré d’aucun côté, et la ligne d’état le dit tant que cela ne se lit pas comme avant. Si la plupart des notes disparaissent d’un coup d’un côté, rien n’est retiré non plus : Réglages ▸ Partage dit par exemple « 15 notes ne sont plus sur le serveur », avec <strong>Les retirer ici aussi</strong> et <strong>Les remettre sur le serveur</strong> (ou, quand elles sont parties de cet appareil, <strong>Les retirer du serveur aussi</strong> et <strong>Les ramener sur cet appareil</strong>). Rien ne se passe tant que vous n’avez pas choisi, et votre choix y met fin. Sur un téléphone, des notes gardées dans <code>Documents</code> ne partent que tant qu’Android donne à Sioul l’accès à tous vos fichiers : sans lui, les fichiers que d’autres applications y ont mis sont cachés à Sioul. Des notes gardées dans le stockage propre de Sioul n’ont pas besoin de cet accès.</li>
+<li><strong>Laissés de côté</strong> : les fichiers cachés, tout ce dont le nom commence par <code>sioul-</code> (les listes de Sioul et leurs copies), ce que Sioul et d’autres programmes laissent en écrivant, les dossiers de vos notes qui ne voyagent jamais, et un fichier de plus de 64 Mo. Des noms écrits sous une autre forme Unicode (venus d’un Mac) sont rapprochés de ceux du serveur.</li>
+<li><strong>Quand</strong> : toutes les deux minutes quand Sioul est ouvert, toutes les cinq minutes en arrière-plan sur un téléphone (avec le reste du partage), toutes les quinze sur des données mobiles ou une connexion lente, et tout de suite après un changement du réglage. Sur des données mobiles, un fichier d’un mégaoctet ou plus attend une autre connexion.</li>
+</ul>
+<h2 id="notes-and-papers">Les notes et les papiers<a class="headerlink" href="#notes-and-papers" title="Permanent link">&para;</a></h2>
+<p>Allumés, les notes et les papiers voyagent par le même dossier scellé, un fichier à la fois :</p>
+<ul>
+<li><strong>Seulement ce qui a changé</strong> : chaque fichier est compressé, scellé à part et envoyé une fois ; une note changée n’envoie que cette note, pas le dossier. Les fichiers de plus de 64 Mo restent sur leur appareil, et le panneau dit lesquels. Sur un téléphone ou une tablette dont l’application de synchronisation n’efface jamais ce qui a été effacé ailleurs (l’eDrive de Murena), chaque fichier scellé qu’elle a apporté reste là-bas dans le dossier de partage : comptez la place de vos notes et de vos papiers deux fois. Sur le serveur, Sioul retire lui-même ce dont il n’a plus besoin, eDrive ou non. Un appareil où Sioul tient lui-même le dossier à jour laisse partir les copies scellées que le serveur n’a plus, sauf celles dont il a encore besoin. Sur un tel appareil, son arrière-plan apporte les nouvelles notes et les nouveaux papiers des autres, pour qu’ils soient là quand vous ouvrez Sioul, hors connexion aussi ; sur les données mobiles ou une connexion lente, un gros fichier toutes les dix minutes au plus. Un enregistrement ou un scan d’un mégaoctet ou plus voyage une fois qu’il n’a pas changé pendant dix minutes, ou une heure après qu’il a commencé à changer : enregistré de nouveau à quelques minutes d’intervalle, seul son dernier enregistrement part.</li>
+<li><strong>Laissé de côté</strong> : ce que votre application de synchronisation ou votre éditeur crée à côté de vos fichiers (fichiers cachés, fichiers <code>~</code> et <code>.tmp</code>, copies en conflit, verrous d’Office), les noms qui ne sont pas du texte, et ce que transportent les autres parties.</li>
+<li><strong>Changé sur deux appareils à la fois</strong> : les deux versions sont gardées. La plus récente garde le nom ; l’autre est gardée à côté, sous le nom « bail (conflict 2026-10-05 16.05).md », sur chaque appareil, et le panneau le dit pendant un jour. Gardez celle que vous voulez, ou fusionnez-les à la main. La page des notes fait de même quand vous enregistrez une note qui a changé sur un autre appareil pendant qu’elle était ouverte.</li>
+<li><strong>Une copie plus ancienne remise à la main</strong> (une sauvegarde restaurée avec ses anciennes dates) ne défait pas les changements de vos autres appareils : la version la plus récente revient, la copie ancienne gardée à côté, et le panneau le dit. Pour envoyer une version plus ancienne, utilisez <strong>Remettre</strong>, plus bas.</li>
+<li><strong>Retiré</strong> : une note effacée sur un appareil part des autres dix minutes plus tard (elle est peut-être en train de revenir), gardée là-bas parmi les versions précédentes, au cas où, comme une copie : sa copie scellée quitte alors le dossier de partage dès que chacun de vos appareils a lu qu’elle était effacée. Sur Android, cette copie prend de la place (vos notes et le stockage propre de Sioul sont séparés) : un grand effacement est donc gardé par parties, sur quelques échanges.</li>
+<li><strong>Beaucoup effacés d’un coup</strong> : si beaucoup de fichiers quittent un dossier d’un coup (effacés en nombre, un dossier déplacé dans les notes), vos autres appareils les gardent deux semaines. Le Porche le dit une fois, calmement : combien sont partis, de quels dossiers, quand, et quand ils partent, avec <strong>Les remettre</strong> (chacun revient à sa place, daté comme il l’était ; un fichier écrit là depuis reste tel qu’il est) et <strong>Les retirer maintenant</strong> (ces fichiers seuls). Rien n’est à presser : deux semaines après le départ de chacun, ils partent d’eux-mêmes de vos autres appareils, à moins d’être revenus. <strong>Paramètres ▸ Partage</strong> le dit tant que cela dure, avec les mêmes boutons.</li>
+<li><strong>Un dossier soudain vide, disparu ou illisible</strong> (un disque non monté, un accès retiré), ou remplacé par un lien (Sioul ne suit jamais les liens du dossier de notes) : ce n’est pas un effacement. Rien n’en est retiré sur vos autres appareils, aussi longtemps que cela dure, et rien n’y est écrit ; le panneau le dit, avec <strong>Les retirer partout</strong> pour quand vous l’avez fait exprès. Éteindre puis rallumer Notes remplit à nouveau le dossier depuis vos autres appareils.</li>
+<li><strong>Des dossiers qui ne voyagent jamais</strong> : sous <strong>Notes</strong> dans Paramètres ▸ Partage, nommez les dossiers de vos notes qui doivent rester sur chaque appareil (des numérisations, des enregistrements, des archives). Leurs fichiers ne sont jamais scellés dans le dossier de partage, sur aucun appareil, et Sioul n’y touche jamais : le réglage voyage, et chaque appareil laisse de côté les mêmes dossiers. Ce qui en a voyagé avant reste dans le partage, et le panneau le dit avec <strong>Les retirer partout</strong> : pressé, leurs copies scellées quittent le dossier de partage dès que chaque appareil a lu qu’elles sont parties, et chaque appareil garde sa propre copie des fichiers. Un appareil dont le Sioul est plus ancien cesse de partager vos notes jusqu’à sa mise à jour, pour ne jamais retirer sa copie ; il le dit sur sa propre page Partage. Le panneau dit aussi ce que le dossier de partage occupe sur cet appareil, et ce qui en partira de soi-même.</li>
+<li><strong>Des noms qu’Android prend pour un seul</strong> : deux notes dont les noms ne diffèrent que par la casse ou par la façon d’écrire un accent (« Bail.md » et « bail.md ») sont un seul fichier sur Android : la seconde attend, et le panneau le dit ; renommez-en une.</li>
+<li><strong>La place</strong> : rien n’est écrit sans place pour lui, et un peu plus ; une note qui ne tient pas attend, c’est dit, et vient quand il y a de la place.</li>
+<li><strong>Combien de temps restent les versions remplacées</strong> : une version remplacée quitte le dossier de partage, et son serveur, deux semaines plus tard (90 jours tant que l’un de vos appareils utilise Sioul 0.0.5 ou plus ancien, qui compte dessus). Un appareil absent plus de deux semaines ne rattrape que la dernière version de chaque fichier : les versions faites entre-temps ont quitté le dossier. Ce qu’il avait avant est gardé là-bas parmi ses versions précédentes. Un appareil que vous avez oublié, ou qu’un nouveau téléphone remplace, ne retient plus rien : ses versions remplacées depuis quittent le dossier deux semaines plus tard, retirées par un appareil à vous qui partage Notes, Papiers et Filtre à indésirables (et SMS, avec un téléphone parmi vos appareils) ; ses derniers enregistrements restent jusqu’à ce que vous choisissiez <strong>Retirer ses fichiers</strong> (<a href="#removing-a-devices-files">plus bas</a>). Ce que Sioul retire du serveur va dans la corbeille du serveur ; sur certains serveurs (celui de Murena, d’après ses utilisateurs), cela compte dans votre espace tant que la corbeille n’est pas vidée : dans la page web du serveur, Fichiers ▸ Fichiers supprimés, sélectionnez tout, Supprimer définitivement.</li>
+<li><strong>Pas avec un dossier de notes déjà synchronisé</strong> : si une application de synchronisation transporte déjà votre dossier de notes sur cet appareil (Nextcloud, Dropbox, Syncthing), Sioul refuse de le transporter aussi, et dit pourquoi : deux transporteurs déferaient les changements l’un de l’autre. Sur Android, Sioul ne peut pas lire les réglages de l’application de synchronisation : il vous le demande avant d’activer Notes ou Papiers, et tant que vous ne l’avez pas dit, compte comme transporté un dossier de notes dans le même dossier de premier niveau que celui du partage (Documents…), avec un bouton pour dire qu’aucune application ne le transporte. Votre réponse vaut pour ce dossier de notes : déplacez les notes ailleurs, et Sioul demande de nouveau. Déplacez les notes dans un dossier qu’aucune synchronisation ne transporte pour que Sioul les transporte, ou laissez-les à cette synchronisation. Sioul ne reconnaît pas toutes les applications de synchronisation (Google Drive, Insync, rclone, MEGA…) : laissez Notes éteint là où l’une d’elles transporte vos notes. Une fois les listes de Sioul déplacées, <strong>Papiers</strong> est refusé de la même façon tant qu’une application de synchronisation transporte le dossier de vos papiers ou celui de vos courriers (cette application transporte alors leurs fichiers), et une application qui transporte votre dossier de notes ne parle plus que de vos notes ; les listes de Sioul, que seul le partage de Sioul transporte, ne sont jamais refusées.</li>
+<li><strong>Sur Android</strong>, les notes et les papiers attendent tant que Sioul n’a pas l’accès d’Android à tous vos fichiers (sans lui, Sioul ne verrait que les fichiers qu’il a créés).</li>
+</ul>
+<h2 id="where-sioul-keeps-its-lists">Où Sioul garde ses listes<a class="headerlink" href="#where-sioul-keeps-its-lists" title="Permanent link">&para;</a></h2>
+<p>Votre dossier de notes est à vous. Les propres listes de Sioul vivaient à sa racine, avec un dossier <code>papers</code> et un dossier <code>letters</code> à côté de vos notes ; elles en sortent une fois, sur chaque appareil, quand vous le dites :</p>
+<table>
+<thead>
+<tr>
+<th>Quoi</th>
+<th>Avant le déplacement</th>
+<th>Après</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Les propres listes de Sioul : les projets (<code>sioul-projects.toml</code>), les fiches des clients (<code>sioul-clients.toml</code>), les budgets (<code>sioul-budgets.toml</code>), les lignes de la banque (<code>sioul-bank.toml</code>), les mouvements (<code>sioul-movements.toml</code>), les contrats (<code>sioul-contracts.toml</code>), la liste des papiers (<code>sioul-papers.toml</code>)</td>
+<td>la racine de votre dossier de notes</td>
+<td><code>records/</code> dans le dossier de données de Sioul (<code>~/.local/share/sioul/records/</code> sous Linux), sous les mêmes noms</td>
+</tr>
+<tr>
+<td>La liste des courriers et le texte de chacun</td>
+<td><code>letters/</code> dans votre dossier de notes</td>
+<td><code>records/letters/</code> dans le dossier de données de Sioul</td>
+</tr>
+<tr>
+<td>Les fichiers de vos papiers</td>
+<td><code>papers/</code> dans votre dossier de notes</td>
+<td>le dossier des papiers : <code>Documents/Papers</code>, sauf si vous en choisissez un autre (<strong>Papiers ▸ ⚙</strong>)</td>
+</tr>
+<tr>
+<td>Les numérisations de vos courriers, rangées par année, et le dossier où elles arrivent</td>
+<td><code>letters/</code> dans votre dossier de notes</td>
+<td>le dossier des courriers : <code>Documents/Letters</code>, sauf si vous en choisissez un autre (<strong>Courrier ▸ ⚙</strong>)</td>
+</tr>
+<tr>
+<td>Vos notes</td>
+<td>votre dossier de notes</td>
+<td>votre dossier de notes, qui ne garde plus qu’elles</td>
+</tr>
+</tbody>
+</table>
+<p>Les listes de Sioul restent des fichiers texte simples, que vous pouvez ouvrir et modifier à la main, à leur nouvelle place. Un papier ou un courrier nomme alors son fichier depuis son propre dossier (<code>passport.pdf</code>, <code>2026/…</code>). Un projet nomme toujours ses notes par leur chemin dans votre dossier de notes. Sur un téléphone, les dossiers des papiers et des courriers sont par défaut à côté du dossier de notes quand il est dans le stockage partagé du téléphone, sinon dans le stockage propre à Sioul.</p>
+<figure>
+  <a href="../assets/screens/fr/storage-move.png" title="Ouvrir l’image en grand"><img alt="La fenêtre « Les listes de Sioul ont leur propre place » sur le Porche : ce qui quitte votre dossier de notes pour le propre dossier de Sioul sur cet appareil (8 fichiers) ; le dossier où vont les fichiers de vos papiers et celui où vont les numérisations de vos courriers, chacun avec son chemin et Choisir… ; que vos notes restent où elles sont, avec les anciens fichiers de Sioul jusqu’à ce que vous les retiriez (Paramètres ▸ Partage) ; qu’une copie datée de tout ce qui est déplacé reste trente jours ; un avertissement : le partage de Sioul n’est pas en place sur cet appareil, et les listes qui allaient vers vos autres appareils par la synchronisation du dossier de notes n’y iront plus après le déplacement ; puis Déplacer maintenant et Plus tard." loading="lazy" src="../assets/screens/fr/storage-move.png" /></a>
+<br />
+<figcaption>Ce qui part, et où, dit avant que rien ne parte.</figcaption>
+</figure>
+<ul>
+<li><strong>Ce qui part</strong> : seulement ce que les listes de Sioul nomment. Les listes elles-mêmes ; chaque papier que la liste des papiers nomme dans <code>papers/</code> ; chaque numérisation de courrier que la liste des courriers nomme dans <code>letters/</code>, et le texte de chaque courrier. Tout le reste dans <code>papers/</code> ou <code>letters/</code> (une note à vous rangée là, une numérisation pas encore lue, un fichier posé là à la main) reste où il est, et la fenêtre le liste avant que vous appuyiez. Aucune note n’est jamais déplacée ni effacée. Les numérisations qui attendent encore dans l’ancien <code>letters/inbox</code> sont lues de là après le déplacement aussi, tant que vous n’avez pas choisi vous-même où arrivent les numérisations.</li>
+<li><strong>Quand</strong> : une fois que chaque appareil avec lequel vous partagez connaît les nouvelles places, une fenêtre, « Les listes de Sioul ont leur propre place », s’affiche une fois d’elle-même. Elle dit ce qui part et où, vous laisse choisir le dossier des papiers et celui des courriers, et rien ne bouge avant <strong>Déplacer maintenant</strong> ; <strong>Plus tard</strong>, ou la fermer, laisse tout tel quel. <strong>Paramètres ▸ Partage ▸ Où Sioul garde ses listes</strong> la rouvre à tout moment, sous une ligne qui dit où elles sont sur cet appareil ; un déplacement commencé et pas terminé (un échec, Sioul fermé pendant) affiche aussi une ligne sur le Perron qui la rouvre. Un appareil qui a arrêté de partager, que vous avez oublié ou qu’un nouveau téléphone a remplacé, ou un appareil silencieux depuis 180 jours, n’est pas attendu : n’oubliez un appareil que s’il est parti pour de bon.</li>
+<li><strong>Les dossiers que vous choisissez</strong> doivent être vides, ou ne pas exister encore : tout ce qu’ils contiennent est partagé par Sioul avec vos autres appareils, donc un dossier qui contient déjà des fichiers est refusé, en une phrase. Chacun a besoin du sien, hors de votre dossier de notes et hors des dossiers propres à Sioul ; le même dossier atteint par un autre chemin (un lien, une autre casse) compte comme le même. Sous chacun, la fenêtre dit quand un programme de synchronisation est connu pour emporter ce dossier : ses fichiers y voyageraient alors aussi, lisibles sur le serveur de ce programme, sans le scellé de Sioul.</li>
+<li><strong>Tant qu’un appareil a un Sioul plus ancien</strong>, rien ne bouge nulle part, puisque cet appareil continuerait d’écrire les anciens fichiers. La fenêtre le nomme : mettez-le à jour. Si le partage de Sioul est en place sur cet appareil mais ne peut pas être lu maintenant (le trousseau du système verrouillé), rien ne bouge non plus, et la fenêtre le dit.</li>
+<li><strong>Quand le dossier de notes n’est pas là</strong> (un disque non branché, un coffre non ouvert), ou semble vide, rien ne bouge : la fenêtre dit pourquoi, et la page Notes demande le dossier. Un appareil sans aucun dossier de notes n’a rien à déplacer : ses listes commencent dans le propre dossier de Sioul. De même pour une nouvelle installation, ou tout appareil dont le dossier de notes ne contient encore rien de Sioul (aucune liste, aucun dossier <code>papers</code> ni <code>letters</code>) et dont le propre dossier est encore vide : dès qu’aucun appareil du partage n’a un Sioul plus ancien, ses listes commencent dans le propre dossier de Sioul, sans fenêtre et sans rien à déplacer.</li>
+<li><strong>Comment elles se déplacent</strong> : Sioul copie chaque fichier, compare chaque copie à son original octet par octet, garde une copie datée de tout ce qui est déplacé dans son dossier de données (<code>moved/&lt;jour&gt;/</code>, une copie à part entière, jamais un second nom de l’ancien fichier), nomme dans les listes les fichiers des papiers et des courriers depuis leurs nouveaux dossiers, regarde une dernière fois ce qui est arrivé entre-temps, et seulement ensuite lit aux nouvelles places. Si quelque chose échoue en route, vos listes restent où elles étaient, et la fenêtre dit pourquoi en une phrase, en nommant le fichier. Un déplacement arrêté à mi-chemin (Sioul fermé, l’appareil éteint) n’a rien changé non plus : <strong>Déplacer maintenant</strong> à nouveau le termine, et ne reprend que ce que sa propre tentative a copié, jamais une copie faite par une tentative précédente (si un fichier a quitté votre dossier de notes entre-temps, sa copie reste, et la ligne d’état le dit).</li>
+<li><strong>Les anciens fichiers</strong> restent dans votre dossier de notes jusqu’à ce que vous les retiriez ; Sioul ne les retire jamais de lui-même. Une fois que cet appareil a fait le déplacement, <strong>Paramètres ▸ Partage</strong> affiche une ligne, « Les anciens fichiers de Sioul sont encore dans votre dossier de notes », avec leur nombre, et <strong>Les retirer</strong>. Le bouton reste grisé, en nommant les appareils qui n’ont pas encore fait le déplacement, tant que chaque appareil qui compte ne l’a pas fait. Chaque ancien fichier ne part que si sa copie est à la nouvelle place, atteinte sans lien, avec les mêmes octets à ce moment (une liste contre sa copie datée, puisque vos listes changent à l’usage après le déplacement) ; tout autre reste, et la ligne dit lequel et pourquoi. La copie datée est gardée trente jours après le retrait.</li>
+<li><strong>Un changement fait dans un ancien fichier après le déplacement</strong> (à la main, ou par la synchronisation d’un appareil qui n’a pas encore fait le déplacement) n’est pas lu : Sioul lit désormais son propre dossier. Le Perron nomme le fichier une fois, ne fusionne rien de lui-même, et le retrait le laisse en place : recopiez ce qu’il vous faut.</li>
+<li><strong>Comment elles voyagent ensuite</strong> : par le partage de Sioul seul. <strong>Projets et argent</strong> porte alors toutes les listes, celles des papiers et des courriers avec le texte des courriers aussi ; s’il est éteint sur cet appareil, la fenêtre propose de l’allumer, coché. Les fichiers des papiers et les numérisations des courriers voyagent dans <strong>Papiers</strong>, sauf si une application de synchronisation transporte le dossier des papiers ou celui des courriers : <strong>Papiers</strong> reste alors éteint sur cet appareil, un seul transporteur pour un fichier, jamais deux. <strong>Notes</strong> ne porte plus alors que vos notes ; un dossier nommé <code>papers</code> ou <code>letters</code> à la racine de votre dossier de notes n’est plus jamais partagé comme des notes, puisque ces noms désignent les fichiers de Sioul.</li>
+<li><strong>Sans le partage de Sioul</strong> : si vos listes allaient vers vos autres appareils par la synchronisation de votre dossier de notes, elles n’y vont plus après le déplacement. La fenêtre le dit : mettez d’abord le partage en place sur chaque appareil, puis faites le déplacement sur chacun.</li>
+<li><strong>Faites le déplacement sur chaque appareil le même jour.</strong> Tant que tous ne l’ont pas fait, ne modifiez ces listes que sur un seul appareil, comme le dit la fenêtre, en nommant les appareils qui restent. Un appareil dont les listes ne voyageaient que par la synchronisation de votre dossier de notes ne voit pas les changements faits sur les appareils qui ont fait le déplacement tant qu’il ne l’a pas fait lui aussi ; il les rejoint alors comme le fait une partie rallumée, ce qu’ils ont arrivant d’abord. Tant que deux appareils n’ont pas fait tous les deux le déplacement, la numérisation d’un courrier faite sur l’un n’arrive à l’autre qu’une fois les deux passés ; sa carte arrive tout de suite. Un appareil qui revient avec un Sioul plus ancien et retire une liste entière n’est jamais suivi par un appareil qui a fait le déplacement.</li>
+<li><strong>Une tâche ou un événement fait d’un courrier avant le déplacement</strong> garde son lien vers l’ancienne place de la numérisation ; ouvert, ce lien ouvre la numérisation déplacée.</li>
+<li><strong>Un autre dossier des papiers ou des courriers plus tard</strong>, choisi dans le ⚙ de sa page, passe les mêmes vérifications (vide, à lui, hors de votre dossier de notes et de ceux de Sioul), puis reçoit une copie de chaque fichier, chacune vérifiée ; l’ancien dossier reste tel qu’il était. Une ligne vidée est refusée.</li>
+<li><strong>Ce qu’aucune garde ne rapporte</strong> : un changement écrit dans une liste et pas encore envoyé quand cette liste est perdue sur son appareil.</li>
+</ul>
+<h2 id="putting-back-an-older-version">Remettre une version précédente<a class="headerlink" href="#putting-back-an-older-version" title="Permanent link">&para;</a></h2>
+<p>Avant qu’un changement venu d’un autre appareil soit écrit dans un fichier ici, ou le retire, Sioul garde le fichier tel qu’il était, sur cet appareil seulement : les 20 dernières versions de chaque fichier, et toutes celles des 30 derniers jours ; pour un fichier effacé depuis, celles des 30 derniers jours ; jamais plus d’un gigaoctet en tout, ou d’un vingtième de la mémoire de l’appareil quand c’est moins, les plus anciennes partant d’abord. Vos versions d’événements, de tâches et de contacts mises de côté quand ils ont changé ici et sur leur serveur aussi sont gardées comme celles d’un fichier : les 20 dernières, et toutes celles des 30 derniers jours, que l’élément soit encore sur son serveur ou non, dans 64 Mo à elles. Elles ne sont jamais partagées. Une note ou un papier dont la version est encore dans le dossier de partage est gardé comme un renvoi vers elle, pendant 12 jours, plutôt que copié (le dossier garde une version remplacée deux semaines) ; celle qui n’y est plus est copiée. Une note qu’un autre appareil a effacée est gardée comme une copie, déplacée ici, ce qui ne prend aucune place ; sur Android, où elle ne peut pas être déplacée, elle est copiée, par parties sur quelques échanges.</p>
+<p>Dans <strong>Paramètres ▸ Partage</strong>, <strong>Voir les versions précédentes</strong> les liste : chaque partie, ses fichiers (le dernier changé d’abord ; tapez une partie d’un nom pour en trouver de plus anciens), et sous un fichier ses versions, avec leur date et leur taille. <strong>Remettre</strong> dit d’abord ce que cela changerait, puis remet cette version :</p>
+<ul>
+<li>une note, un papier, un brouillon reviennent entiers ; le fichier tel qu’il était juste avant est gardé dans la liste lui aussi : remettre peut se défaire de la même façon ;</li>
+<li>un événement, une tâche ou un contact modifié ici et sur son serveur entre deux synchronisations : la version du serveur a été gardée, et la vôtre est listée ici, sous <strong>Vos agendas et contacts</strong>, nommée par son titre, sur Android aussi ; remise, elle part vers son serveur par-dessus la version du serveur ;</li>
+<li>un fichier de réglages ou de listes (vos réglages, les prises, le temps noté) revient entrée par entrée : chaque réglage ou marque que la version contenait est remis tel qu’il était, ceux retirés depuis reviennent, et ceux ajoutés depuis restent. Remettre ne retire jamais, sur aucun appareil, ce qui a été ajouté après cette version : une prise notée ce matin reste notée.</li>
+</ul>
+<p>L’échange suivant envoie ce qui a été remis à vos autres appareils, comme un changement que vous venez de faire.</p>
+<h2 id="on-a-phone">Sur Android<a class="headerlink" href="#on-a-phone" title="Permanent link">&para;</a></h2>
+<p>Sioul pour Android partage de la même façon, par le dossier que votre application de synchronisation garde sur le téléphone ou la tablette : l’eDrive de Murena, Syncthing, FolderSync, Autosync, l’application de Nextcloud, ou toute application qui garde un dossier de l’appareil en accord avec votre cloud (Nextcloud, Dropbox, Google Drive, OneDrive…). Sioul lit le dossier ; il demande seulement que les nouveaux fichiers, et les fichiers qui grandissent, arrivent un jour de l’autre côté.</p>
+<ul>
+<li><strong>Aucune application de synchronisation</strong> : un nouveau téléphone rejoint par la connexion de Murena, ou d’un autre Nextcloud, depuis <strong>Rejoindre vos autres appareils</strong> sur son Porche (<a href="#a-new-device-through-your-nextclouds-sign-in">un nouvel appareil</a>) ; avec votre compte Nextcloud déjà dans Sioul, choisissez <strong>Sioul le tient à jour avec votre Nextcloud</strong> quand vous commencez à partager sur le téléphone ou la tablette. Sioul envoie et va chercher alors les fichiers lui-même, et l’appareil n’a besoin ni d’eDrive ni d’une autre application de synchronisation pour le partage (<a href="#setting-it-up">la mise en place</a>).</li>
+<li><strong>Où</strong> : certaines applications de synchronisation ne transportent que quelques dossiers. L’eDrive de Murena transporte le dossier <strong>Documents</strong> de votre cloud (avec Pictures, Music…), pas le reste : partagez par un dossier dans Documents, comme <code>Documents/Sioul</code>. Sioul en propose un là quand votre dossier synchronisé a un dossier Documents, et le dit quand celui choisi est en dehors.</li>
+<li><strong>Sur le téléphone ou la tablette</strong> : Paramètres ▸ Partage, <strong>Autoriser l’accès aux fichiers</strong> (l’interrupteur d’Android), puis <strong>Choisir…</strong> le dossier, votre phrase de passe, <strong>Partager</strong>.</li>
+<li><strong>Les comptes</strong> arrivent sans leurs mots de passe : chacun demande le sien une fois, tapé ou <a href="accounts.html#an-account-from-your-other-device">depuis Bitwarden</a>.</li>
+<li><strong>Vos notes, vos projets et vos papiers</strong> : le téléphone garde son propre dossier de notes, qu’aucune synchronisation ne transporte. Allumez <strong>Notes</strong>, <strong>Projets et argent</strong> et <strong>Papiers</strong> dans le même panneau, sur le téléphone ou la tablette et sur chaque appareil dont le dossier de notes n’est transporté par aucune synchronisation : ils voyagent alors scellés avec le reste, une note à la fois. Sur un ordinateur dont une application de synchronisation transporte déjà le dossier de notes, ils restent éteints tant que les listes de Sioul sont encore dans ce dossier, et Notes reste éteint ensuite aussi : les notes de cet ordinateur n’arrivent sur le téléphone que depuis un dossier qu’aucune synchronisation ne transporte, avec Notes allumé là aussi. Une fois les listes de Sioul déplacées, <strong>Projets et argent</strong> les transporte sur chaque appareil, et <strong>Papiers</strong> transporte les fichiers des papiers et des courriers partout où aucune application de synchronisation ne transporte leurs dossiers (<a href="#where-sioul-keeps-its-lists">Où Sioul garde ses listes</a>).</li>
+<li><strong>Le rythme de l’application de synchronisation</strong> : celle d’un appareil Android n’apporte souvent les changements du cloud que toutes les demi-heures. Quand le dossier est trouvé sur votre Nextcloud, Sioul y lit lui-même les nouvelles de vos autres appareils, chaque minute tant qu’il est ouvert et dès que vous y revenez, et laisse l’application de synchronisation à son rythme. Une note ou un papier changé sur un autre appareil arrive de la même façon : Sioul va l’y chercher dès qu’il en a connaissance, et l’écrit en une minute tant qu’il est ouvert. Sinon, quand l’application offre un moyen de le lui demander (l’eDrive de Murena le fait), Sioul lui demande de regarder tout de suite : après que vous avez noté quelque chose, quand vous revenez dans Sioul, et toutes les cinq minutes tant qu’il est ouvert, pour que ce que vos autres appareils ont noté arrive en une minute. Sans l’un ni l’autre, cela arrive au rythme de l’application, et les prises disent ce que Sioul ne peut pas savoir entre-temps. Ce que le téléphone note part dans l’autre sens tout de suite quand le dossier est trouvé sur votre Nextcloud : Sioul l’y envoie lui-même (<a href="#sent-at-once">envoyé tout de suite</a>).</li>
+<li><strong>Sioul fermé</strong> : Sioul garde vos appareils à jour en arrière-plan, avec une notification discrète. Toutes les quelques minutes (toutes les deux minutes quand Sioul tourne sur l’un de vos autres appareils, toutes les quinze pendant votre sommeil ; la nuit, un ordinateur resté allumé sans personne devant ne compte pas, sauf si une prise est due et pas encore notée), il lit lui-même les nouvelles de vos autres appareils sur votre Nextcloud, quand le dossier y est trouvé, sans rien demander à l’application de synchronisation, pour que le téléphone dorme entre deux regards ; sinon, il lui demande de regarder. Il lit aussi ce qu’elle apporte dès que c’est écrit : « Ne pas déranger » activé sur votre ordinateur suit en quelques minutes (<a href="notifications.html#do-not-disturb-on-every-device">Ne pas déranger sur tous vos appareils</a>). C’est actif, sauf si vous désactivez <strong>Garder ce téléphone à jour en arrière-plan</strong>, dans les <strong>Détails</strong> de la carte de cet appareil dans <strong>Paramètres ▸ Appareils</strong>, sous <strong>« Ne pas déranger » sur ce téléphone</strong> ; désactivé, les changements arrivent quand vous ouvrez Sioul.</li>
+<li><strong>Les prises quand Sioul n’est pas à l’écran</strong> : chaque prise à venir est confiée d’avance au réveil d’Android. À son heure, Sioul lit d’abord les nouvelles de vos autres appareils : sur votre Nextcloud lui-même quand le dossier y est trouvé ; sinon, ou quand cela n’aboutit pas en quelques secondes, auprès de l’application de synchronisation, à qui il laisse vingt secondes pour les apporter. Puis il vous la rappelle, ou non si un autre appareil l’a notée prise, ou avec « vérifiez d’abord » s’il ne peut pas savoir : hors ligne, sans nouvelles lues depuis l’heure de la prise, c’est le cas même pour un appareil connu fermé.</li>
+<li><strong>Les fichiers gardés en ligne seulement</strong> : si votre application de synchronisation garde les fichiers sur le serveur jusqu’à ce que vous les ouvriez (OneDrive, Google Drive, iCloud, les « fichiers virtuels » de Nextcloud), réglez le dossier de partage pour qu’il reste <strong>toujours sur cet appareil</strong>.</li>
+<li><strong>Ce qui n’est jamais nécessaire</strong> : les effacements (l’eDrive n’efface jamais d’un côté ce qui a été effacé de l’autre : les anciens fichiers que Sioul retire restent, et ne sont pas relus) ; et rien de ce qu’elle met de côté, comme les copies en conflit, n’est lu.</li>
+</ul>
+<h2 id="some-things-one-device-at-a-time">Certaines choses, un appareil à la fois<a class="headerlink" href="#some-things-one-device-at-a-time" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Les médicaments</strong> ne sont rappelés que par l’appareil que vous utilisez, pour qu’une prise ne soit pas rappelée deux fois. Une prise notée part tout de suite vers les autres.</li>
+<li><strong>La notification regroupée des sites</strong> vient sur l’appareil où vous êtes.</li>
+<li><strong>Les factures</strong> sont numérotées sur un seul appareil, pour qu’un numéro ne soit jamais donné deux fois. Un autre appareil dit où elles se font, et propose <strong>Faire les factures sur cet appareil</strong>. Un appareil qui les numérote et dont on n’a pas de nouvelles (sa synchronisation arrêtée, ou en retard sur Android) les garde, jusqu’à ce qu’on en ait, qu’il ferme Sioul, ou qu’une journée passe sans nouvelles de lui. Un appareil dont le partage laisse <strong>Brouillons et factures</strong> éteint n’en émet aucune : les numéros des autres ne lui parviendraient pas. Un appareil dont le partage ne peut pas lire sa clé, par exemple quand son trousseau est verrouillé, n’en émet pas non plus : il ne pourrait pas savoir quel appareil les numérote. Sur un ordinateur, la ligne de commande n’émet une facture que tant que la fenêtre de Sioul y tourne et y garde les factures, selon les mêmes règles que la fenêtre. Voir <a href="time.html#on-several-computers">Le temps et les factures</a>.</li>
+</ul>
+<h2 id="not-there-yet">Pas encore là<a class="headerlink" href="#not-there-yet" title="Permanent link">&para;</a></h2>
+<p>Des tailles arrondies par paliers, pour que le dossier en dise encore moins ; un serveur de base de données au lieu d’un dossier, pour qui en préfère un ; les téléphones autres qu’Android. Le format est simple et documenté (<a href="https://sioul.aurelienpierre.com/dev/database.html">les notes de conception</a>, en anglais), pour qu’ils puissent venir.</p>
+<h2 id="for-technical-readers">Côté technique<a class="headerlink" href="#for-technical-readers" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Les enregistrements</strong> sont scellés avec XChaCha20-Poly1305 (RustCrypto), un nonce aléatoire de 192 bits chacun. Les données associées lient chaque enregistrement à son appareil, à son tour, à sa place dans le fichier et à son horloge : un enregistrement déplacé, remis dans un autre ordre ou copié dans le fichier d’un autre appareil ne s’ouvre pas.</li>
+<li><strong>La clé</strong> : Argon2id v1.3, 64 Mio, 3 passes, 1 voie, un sel aléatoire de 16 octets, et une valeur de contrôle scellée sous la clé, le tout dans le <code>seal.toml</code> du dossier. Un sceau qui demande plus de 1 Gio ou 16 passes est refusé, pour qu’un dossier falsifié ne puisse pas faire dépenser à un appareil une mémoire sans limite. Le trousseau de chaque appareil garde la clé de 256 bits ; la phrase de passe, d’au moins 12 caractères, n’est gardée nulle part.</li>
+<li><strong>Les notes et les papiers</strong> : HKDF-SHA-256 en tire une clé de scellement et une clé de nommage. Un fichier est compressé en gzip, puis scellé en morceaux de 1 Mio, chacun lié au nom du fichier, à son rang et au fait qu’il soit le dernier, pour qu’on ne puisse ni échanger, ni couper, ni ajouter de morceaux. Les noms sont un HMAC-SHA-256 de l’empreinte du contenu, pour que deux fichiers égaux dans deux dossiers ne puissent pas être rapprochés. Un fichier doit s’ouvrir en entier et correspondre à son enregistrement avant de remplacer quoi que ce soit, et l’ouverture s’arrête à 64 Mio, quelle que soit la taille compressée annoncée.</li>
+<li><strong>L’ordre</strong> : une horloge logique hybride, le changement le plus récent l’emportant entrée par entrée.</li>
+<li><strong>L’écriture</strong> depuis le dossier ne passe jamais par un lien, ni hors du dossier propre à la partie, ni en clair dans le dossier de partage, ni dans l’état propre à Sioul.</li>
+<li><strong>Les listes de Sioul, déplacées</strong> : leurs enregistrements gardent leurs noms (<code>notes/sioul-cases.toml</code>, <code>notes/sioul-papers.toml</code>, <code>files/notes/letters/…</code>), chaque appareil les plaçant là où il les garde, pour que les appareils d’avant et d’après le déplacement se lisent les uns les autres ; les numérisations des courriers prennent un nom à elles, <code>files/letters/…</code>, écrit seulement une fois que chaque appareil le connaît. <code>sioul move-lists --notes … --records … --papers … --letters … --kept … --state …</code> fait le déplacement sur des dossiers que vous donnez, sans la fenêtre ni le partage : un essai sur une copie de vos fichiers (<code>--plan</code> dit ce qui irait où et ce qui reste ; <code>--clean</code> retire ensuite les anciens fichiers, chacun contre sa copie). Il refuse tout dossier qui est, contient ou se trouve dans le propre dossier de configuration, de données, d’état, de notes, de papiers ou de courriers de cet appareil. Voir <a href="https://sioul.aurelienpierre.com/dev/notes-folder.html#what-lives-where">les notes de conception, « What lives where » (en anglais)</a>.</li>
+<li><strong>Depuis un serveur Nextcloud</strong> : WebDAV en HTTPS seulement, jamais redirigé, avec le mot de passe de ce compte pris dans le trousseau pour chaque requête ; un dossier n’y est lu que si son <code>seal.toml</code> est celui de ce dossier, octet pour octet.</li>
+<li><strong>Vers un serveur Nextcloud</strong> : les fichiers de cet appareil seulement, chacun par un <code>PUT</code> avec <code>If-Match</code> son ETag tel que vu la dernière fois (<code>If-None-Match: *</code> là où il n’y en avait pas), <code>X-OC-Mtime</code> et <code>OC-Checksum: SHA1:…</code> ; refusé (<code>412</code>), la copie du serveur est regardée et tenue pour envoyée quand elle est la même (taille et somme de contrôle, sinon ses octets). Un fichier d’enregistrements ne part jamais plus court.</li>
+<li><strong>La version</strong> : la version et le commit de chaque appareil, dans son entrée scellée, et scellés dans la première ligne de chaque lot de ses enregistrements ; le serveur ne les apprend jamais.</li>
+<li><strong>Non scellé</strong> : les tailles et les heures. Les tailles arrondies par paliers ne sont pas encore faites. La petite note de chaque appareil (quand il a échangé pour la dernière fois, jusqu’où il a lu les autres) est scellée avec la clé des enregistrements, liée à son appareil (XChaCha20-Poly1305), depuis le 27 novembre 2026 ; à côté d’un appareil dont le Sioul est plus ancien, ses champs en clair l’accompagnent, les mêmes, jusqu’à sa mise à jour.</li>
+<li><strong>Le format</strong> : <a href="https://sioul.aurelienpierre.com/dev/database.html">les notes de conception (en anglais)</a>.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+  
+  
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Pied de page" >
+        
+          
+          <a href="./ties.html" class="md-footer__link md-footer__link--prev" aria-label="Précédent: Les liens : la chaîne de chaque chose">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Précédent
+              </span>
+              <div class="md-ellipsis">
+                Les liens : la chaîne de chaque chose
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="./ai-agent.html" class="md-footer__link md-footer__link--next" aria-label="Suivant: Avec un agent d’IA">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Suivant
+              </span>
+              <div class="md-ellipsis">
+                Avec un agent d’IA
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; 2026 Aurélien Pierre · Sioul est un logiciel libre, sous licence GPL-3.0-or-later.
+    </div>
+  
+  
+    <nav class="sioul-footer-links" aria-label="Plus sur Sioul">
+      <a href="../privacy.html">Politique de confidentialité</a>
+      <a href="../terms.html">Conditions d’utilisation</a>
+      <a href="../../dev/index.html" hreflang="en">Pour les développeurs (en anglais)</a>
+      <a href="https://github.com/aurelienpierre/sioul" rel="noopener">Le code source sur GitHub</a>
+      <a href="https://github.com/aurelienpierre/sioul/issues" rel="noopener">Questions et signalements, sur GitHub</a>
+    </nav>
+  
+  
+    <div class="sioul-footer-made">
+      Fait avec
+      <a href="https://zensical.org/" target="_blank" rel="noopener">Zensical</a>
+    </div>
+  
+</div>
+      
+        
+<div class="md-social">
+  
+    
+    
+    
+    
+    <a href="https://github.com/aurelienpierre/sioul" target="_blank" rel="noopener" title="Les sources de Sioul et ses questions, sur GitHub" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M216.5 362.5c-66-8-112.5-55.5-112.5-117 0-25 9-52 24-70-6.5-16.5-5.5-51.5 2-66 20-2.5 47 8 63 22.5 19-6 39-9 63.5-9s44.5 3 62.5 8.5c15.5-14 43-24.5 63-22 7 13.5 8 48.5 1.5 65.5 16 19 24.5 44.5 24.5 70.5 0 61.5-46.5 108-113.5 116.5 17 11 28.5 35 28.5 62.5v52c0 15 12.5 23.5 27.5 17.5C441 459.5 512 369 512 257 512 115.5 397 0 255.5 0S0 115.5 0 257c0 111 70.5 203 165.5 237.5 13.5 5 26.5-4 26.5-17.5v-40c-7 3-16 5-24 5-33 0-52.5-18-66.5-51.5-5.5-13.5-11.5-21.5-23-23-6-.5-8-3-8-6 0-6 10-10.5 20-10.5 14.5 0 27 9 40 27.5 10 14.5 20.5 21 33 21s20.5-4.5 32-16c8.5-8.5 15-16 21-21"/></svg>
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog" role="status" aria-atomic="true">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      
+      
+        
+        
+      <script id="__config" type="application/json">{"annotate":null,"base":"..","features":["content.code.copy","content.tooltips","navigation.footer","navigation.instant","navigation.sections","navigation.tabs","search.highlight"],"redirect":null,"search":"../assets/javascripts/workers/search.7d14d953.min.js","tags":null,"translations":{"clipboard.copied":"Copié dans le presse-papier","clipboard.copy":"Copier dans le presse-papier","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 de plus sur cette page","search.result.more.other":"# de plus sur cette page","search.result.none":"Aucun document trouvé","search.result.one":"1 document trouvé","search.result.other":"# documents trouvés","search.result.placeholder":"Taper pour démarrer la recherche","search.result.term.missing":"Non trouvé","select.version":"Sélectionner la version"},"version":null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.67a597eb.min.js"></script>
+      
+    
+  </body>
+</html>

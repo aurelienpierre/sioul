@@ -1,0 +1,6337 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Sioul adapts the demands of work, institutions and money to the person: mail, tasks and everyday admin planned around attention, energy, health and rest, on your own devices.">
+      
+      
+        <meta name="author" content="Aurélien Pierre">
+      
+      
+        <link rel="canonical" href="https://sioul.aurelienpierre.com/0.2.3/dev/research/mail-topics.html">
+      
+      
+        <link rel="prev" href="./persons.html">
+      
+      
+        <link rel="next" href="./link-graph.html">
+      
+      
+        
+          <link rel="alternate" href="/0.2.3/" hreflang="en">
+        
+          <link rel="alternate" href="/0.2.3/fr/" hreflang="fr">
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.svg">
+      <meta name="generator" content="zensical-0.0.67">
+    
+    
+      
+        <title>Sorting mail by topic - Sioul</title>
+      
+    
+    
+      
+        
+      
+      <link rel="stylesheet" href="../../assets/stylesheets/modern/main.4ae390e2.min.css">
+      
+        
+          
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/modern/palette.96d1a7e4.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("../..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
+    
+      
+
+    
+    
+  
+  <meta name="robots" content="noindex">
+  
+  <link rel="icon" type="image/png" sizes="32x32" href="../../assets/images/favicon-32.png">
+  <link rel="apple-touch-icon" href="../../assets/images/apple-touch-icon.png">
+
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer" aria-label="Navigation"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#sorting-mail-by-topic-the-evidence" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+        <aside class="md-banner">
+          <div class="md-banner__inner md-grid md-typeset">
+            
+            <div class="sioul-version">This is the guide of Sioul 0.2.3, published on 7 December 2026, as it was that day.
+      <a href="/">The guide of the version in development</a> ·
+      <a href="https://github.com/aurelienpierre/sioul/releases/tag/v0.2.3" rel="noopener">Download 0.2.3</a>
+  <label class="sioul-version__choice" hidden>Guide for
+    <select data-sioul-versions data-lang="en"></select>
+  </label>
+  </div>
+  <script>
+  (function () {
+    var select = document.querySelector("[data-sioul-versions]");
+    if (!select || !window.fetch) return;
+    var french = select.getAttribute("data-lang") === "fr";
+    fetch("/versions.json").then(function (answer) {
+      return answer.ok ? answer.json() : Promise.reject();
+    }).then(function (versions) {
+      // The version this page belongs to: the folder its address starts with, else main (the root).
+      function split() {
+        var rest = location.pathname.replace(/^\//, ""), here = "";
+        versions.forEach(function (v) { if (v.path && rest.indexOf(v.path) === 0) here = v.path; });
+        return { here: here, page: rest.slice(here.length) };
+      }
+      var now = split();
+      versions.forEach(function (v) {
+        var option = document.createElement("option"), title = v.version;
+        if (!v.path) {
+          title = french ? "en développement (main)" : "in development (main)";
+        } else if (v.date) {
+          var day = new Date(v.date + "T12:00:00");
+          title += " (" + day.toLocaleDateString(french ? "fr-FR" : "en-GB", { day: "numeric", month: "long", year: "numeric" }) + ")";
+        }
+        option.value = v.path;
+        option.textContent = title;
+        option.selected = v.path === now.here;
+        select.appendChild(option);
+      });
+      select.parentNode.hidden = false;
+      select.addEventListener("change", function () {
+        var page = split().page;
+        var home = "/" + select.value + (page.indexOf("fr/") === 0 ? "fr/" : "");
+        var target = "/" + select.value + page;
+        fetch(target, { method: "HEAD" }).then(function (answer) {
+          location.href = answer.ok ? target : home;
+        }, function () { location.href = home; });
+      });
+    }).catch(function () {});
+  })();
+  </script>
+
+          </div>
+          
+        </aside>
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="Sioul" class="md-header__button md-logo" aria-label="Sioul" data-md-component="logo">
+      
+  <img src="../../assets/images/logo.svg" alt="Sioul">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer" aria-label="Navigation">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-menu" viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Sioul
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Sorting mail by topic
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to light colours"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to light colours" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun-moon" viewBox="0 0 24 24"><path d="M12 2v2M14.837 16.385a6 6 0 1 1-7.223-7.222c.624-.147.97.66.715 1.248a4 4 0 0 0 5.26 5.259c.589-.255 1.396.09 1.248.715M16 12a4 4 0 0 0-4-4M19 5l-1.256 1.256M20 12h2"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to dark colours"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to dark colours" for="__palette_2" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Colours as the system has them"  type="radio" name="__palette" id="__palette_2">
+    
+      <label class="md-header__button md-icon" title="Colours as the system has them" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-moon" viewBox="0 0 24 24"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+      <div class="md-header__option">
+  <div class="md-select">
+    
+    <button class="md-header__button md-icon" aria-label="Select language">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-languages" viewBox="0 0 24 24"><path d="m5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6"/></svg>
+    </button>
+    <div class="md-select__inner">
+      <ul class="md-select__list">
+        
+          <li class="md-select__item">
+            <a href="/0.2.3/" hreflang="en" class="md-select__link">
+              English
+            </a>
+          </li>
+        
+          <li class="md-select__item">
+            <a href="/0.2.3/fr/" hreflang="fr" class="md-select__link">
+              Français
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</div>
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search" aria-label="Search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog" aria-label="Search">
+  <button type="button" class="md-search__button">
+    Search
+  </button>
+</div>
+      
+    
+    <div class="md-header__source">
+      
+        <a href="https://github.com/aurelienpierre/sioul" title="Go to repository" class="md-source" rel="noopener">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    aurelienpierre/sioul
+  </div>
+</a>
+      
+    </div>
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="Sioul" class="md-nav__button md-logo" aria-label="Sioul" data-md-component="logo">
+      
+  <img src="../../assets/images/logo.svg" alt="Sioul">
+
+    </a>
+    Sioul
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/aurelienpierre/sioul" title="Go to repository" class="md-source" rel="noopener">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    aurelienpierre/sioul
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1" >
+        
+          
+          <label class="md-nav__link" for="__nav_1" id="__nav_1_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  User guide
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_1_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  User guide
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Home
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_2" id="__nav_1_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  About Sioul
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  About Sioul
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/why.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Why Sioul works this way
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/how-it-is-built.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  How Sioul is built
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/research.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Built on research, and on refusals
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/glossary.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sioul's words
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_3" id="__nav_1_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Getting started
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Getting started
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/getting-started.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Getting started
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/install.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Install
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/first-steps.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The window and signing in
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/going-further.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Going further
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/second-device.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A second device
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_4" id="__nav_1_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sioul for…
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_4_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_4">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Sioul for…
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/for-parents.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Parents
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/clients.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Consultants and freelancers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/for-developers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Developers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/for-coworking.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Co-working
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/for-beauticians.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Beauticians
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/for-makers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Craftsmen and artists
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/for-health-professionals.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Health professionals
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_5" id="__nav_1_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The window
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_5_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_5">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  The window
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/porch.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The Porch
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/mail.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Mail
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/tasks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tasks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/agenda.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Agenda
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/contacts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Contacts and the map
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/notes.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Notes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/projects.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Projects
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/supplies.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Supplies
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/time.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Time and invoices
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/budgets.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Budgets and bank accounts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/papers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Papers and letters
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/health.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Health
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/sites.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sites
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/bookmarks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Bookmarks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/rules.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Rules: what Sioul does when something happens
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/accounts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Accounts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/settings.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Settings
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_6" id="__nav_1_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Across Sioul
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_6_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_6">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Across Sioul
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/hours.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Hours: work, your admin, leisure, meals, sleep
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/notifications.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What reaches you, and when
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/pauses.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Pauses: Free time and Pause
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/calls.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Calls: who may ring, and when
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/texts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Texts: read and sent from your computer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/ties.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Ties: the chain from any thing
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/sharing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sharing between your devices
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/ai-agent.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Using an AI agent
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_7" id="__nav_1_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reference
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_7">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Reference
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/status.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What is built, and how far it was tried
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/testing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  How Sioul is tested
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/compatibility.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Works with
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/without-sioul.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Your admin stays usable without Sioul
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/every-app.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Every app that reads what you keep
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/privacy-security.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Privacy and security
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/security-plan.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A security plan you can live with
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/health-data.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Health data and a certified host
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/technical.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  For technical readers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://sioul.aurelienpierre.com/dev/index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  For developers: the design notes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../privacy.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Privacy policy
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../terms.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Terms of use
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../support.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Support Sioul
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  For developers
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  For developers
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Overview
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_2" id="__nav_2_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Start here
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Start here
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../start-here.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A map of the code
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../rust.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Rust
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../qt-quick.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Qt Quick and QML
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cxx-qt.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The bridge: CXX-Qt
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../fluent.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Strings: Fluent
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../android-basics.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Android, the basics
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../end-to-end.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A feature, end to end
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_3" id="__nav_2_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Design
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Design
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../design.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Design
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../research.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What the research says
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../roadmap.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Roadmap
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_4" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_2_4" id="__nav_2_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Research
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_4_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_2_4">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Research
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The research notes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./tasks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Starting and keeping up with tasks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./done-for-the-day.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Done for today
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./life-admin.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Life admin, beyond tasks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./wearables.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  One's own watch
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./platform.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Google, security keys, GitHub
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./bundling.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Bitwarden, antivirus, sounds, weather
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./capacity-budget.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A day's capacity
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./wellbeing-gain.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Well-being gain as a budget
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./time-estimation.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  How long things take
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./meal-prompts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Meals, naps and sleep prompts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./emergency-pause.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The pause for overwhelming moments
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./global-pause.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Free time, the good moment
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./call-screening.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Screening phone calls
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./android-chats.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Chats on Android
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./sms.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Texts and notifications on the computer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./android-providers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Android's providers and DAVx⁵
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./spam-filter.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The spam filter's evidence
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./openpgp-card.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  OpenPGP on a security key
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./colour.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Colours on the screen
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./calls.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Devices of calls in sites
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./secure-mailboxes.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Secure mailboxes and their record
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./agendas.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Parents, children and two homes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./availability-sharing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sharing one's availability
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./budgets.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Budgets from one income to the next
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./money-ledger.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Money movements, fees and payouts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./persons.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The persons one does admin for
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sorting mail by topic
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="mail-topics.html" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sorting mail by topic
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#0-what-sioul-already-has-read-from-the-repository" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        0. What Sioul already has, read from the repository
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#1-where-a-topic-can-live-on-the-server" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        1. Where a topic can live on the server
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="1. Where a topic can live on the server">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#11-imap-keywords-standard" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        1.1 IMAP keywords (standard)
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#12-servers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        1.2 Servers
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#13-clients-who-shows-a-keyword" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        1.3 Clients: who shows a keyword
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#14-subfolders" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        1.4 Subfolders
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#15-what-this-means-for-sioul-own-inference-from-1114" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        1.5 What this means for Sioul (own inference from 1.1–1.4)
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-what-research-says-about-sorting-mail" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        2. What research says about sorting mail
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="2. What research says about sorting mail">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#21-filing-by-hand-costly-partial-and-abandoned" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        2.1 Filing by hand: costly, partial, and abandoned
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#22-retrieval-folders-do-not-pay-back-their-cost" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        2.2 Retrieval: folders do not pay back their cost
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#23-sorting-by-machine-few-categories-by-sender-first" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        2.3 Sorting by machine: few categories, by sender first
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#24-how-many-topics" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        2.4 How many topics
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#25-what-helps-retrieval-and-calm" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        2.5 What helps retrieval and calm
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-starting-without-chores" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        3. Starting without chores
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="3. Starting without chores">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#31-what-the-evidence-says-about-starting-from-few-labels" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        3.1 What the evidence says about starting from few labels
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#32-seeds-sioul-already-holds-from-the-repository-inference-for-their-quality" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        3.2 Seeds Sioul already holds (from the repository; inference for their quality)
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#33-recommended-start-own-inference-from-3132" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        3.3 Recommended start (own inference from 3.1–3.2)
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-the-model" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        4. The model
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="4. The model">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#41-what-fits-and-why-evidence-and-inference" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        4.1 What fits, and why (evidence and inference)
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#42-several-topics-and-doubt-the-first-recommendation-sioul-keeps-one-topic-per-message" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        4.2 Several topics, and doubt (the first recommendation; Sioul keeps one topic per message)
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#43-learning-from-corrections-measuring-without-validation" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        4.3 Learning from corrections, measuring without validation
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-how-topics-meet-the-rest-of-sioul-own-inference-from-the-repository" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        5. How topics meet the rest of Sioul (own inference, from the repository)
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-what-the-evidence-does-not-settle" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        6. What the evidence does not settle
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sources" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Sources
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./link-graph.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The chain of ties
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./android-holding.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Holding other apps' notifications
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./devices.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A device for each part of life
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./invoicing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Invoices: the law and the standard
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./calendar-contacts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  An event's contact and categories
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_5" id="__nav_2_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Building
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_5_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_5">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Building
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../building.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Building and running
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../android.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Android
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../architecture.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Architecture
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../i18n.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Languages
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../words.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The words Sioul looks for
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_6" id="__nav_2_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reference
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_6_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_6">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Reference
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  API reference
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../qml.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  QML files
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_7" id="__nav_2_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Mail
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_7">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Mail
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../porch.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The Porch
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../spam-filter.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Your own spam filter
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../topics.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Mail topics
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../client.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Mail, contacts, calendars
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../servers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What Sioul asks of a server
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../persons.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Persons
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../clients.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Clients and their files
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../notes-folder.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The notes folder
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../virtual-secretary.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Virtual Secretary
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_8" id="__nav_2_8_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tasks and time
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_8_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_8">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Tasks and time
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tasks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tasks, notes, links, focus
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../capacity.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What a day holds
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../pauses.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The two pauses
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../attention.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What reaches you, and when
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../notifications.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Notifications
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../do-not-disturb.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Do not disturb
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reviews.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The end of the day
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../areas.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Areas and hours
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reminders.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reminders
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../rules.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Rules
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../projects.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Projects, time, invoices
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sounds.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sounds
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_9" id="__nav_2_9_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Money and papers
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_9_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_9">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Money and papers
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../accounting.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Accounting
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../papers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Papers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../supplies.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Supplies
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_10" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_10" id="__nav_2_10_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Elsewhere
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_10_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_10">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Elsewhere
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../formats.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Formats and the way out
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../compatibility.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Compatibility
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../extensions.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Extensions
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../google.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Google
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../microsoft.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Microsoft
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../github.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  GitHub
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sites.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sites
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../bookmarks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Bookmarks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../colour.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Colours on the screen
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../health.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Health
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../database.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Several devices
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../store.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The sealed store
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../texts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Texts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ai.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  AI
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../mcp.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  AI agents (MCP)
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  
+                    
+                    
+                    
+                      
+                    
+                    
+                      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+                      <div class="md-sidebar-button__wrapper">
+                        <label class="md-sidebar-button" for="__toc"></label>
+                      </div>
+                    
+                  
+                  <div class="md-sidebar__inner">
+                    
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#0-what-sioul-already-has-read-from-the-repository" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        0. What Sioul already has, read from the repository
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#1-where-a-topic-can-live-on-the-server" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        1. Where a topic can live on the server
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="1. Where a topic can live on the server">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#11-imap-keywords-standard" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        1.1 IMAP keywords (standard)
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#12-servers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        1.2 Servers
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#13-clients-who-shows-a-keyword" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        1.3 Clients: who shows a keyword
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#14-subfolders" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        1.4 Subfolders
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#15-what-this-means-for-sioul-own-inference-from-1114" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        1.5 What this means for Sioul (own inference from 1.1–1.4)
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-what-research-says-about-sorting-mail" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        2. What research says about sorting mail
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="2. What research says about sorting mail">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#21-filing-by-hand-costly-partial-and-abandoned" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        2.1 Filing by hand: costly, partial, and abandoned
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#22-retrieval-folders-do-not-pay-back-their-cost" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        2.2 Retrieval: folders do not pay back their cost
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#23-sorting-by-machine-few-categories-by-sender-first" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        2.3 Sorting by machine: few categories, by sender first
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#24-how-many-topics" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        2.4 How many topics
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#25-what-helps-retrieval-and-calm" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        2.5 What helps retrieval and calm
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-starting-without-chores" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        3. Starting without chores
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="3. Starting without chores">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#31-what-the-evidence-says-about-starting-from-few-labels" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        3.1 What the evidence says about starting from few labels
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#32-seeds-sioul-already-holds-from-the-repository-inference-for-their-quality" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        3.2 Seeds Sioul already holds (from the repository; inference for their quality)
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#33-recommended-start-own-inference-from-3132" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        3.3 Recommended start (own inference from 3.1–3.2)
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-the-model" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        4. The model
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="4. The model">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#41-what-fits-and-why-evidence-and-inference" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        4.1 What fits, and why (evidence and inference)
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#42-several-topics-and-doubt-the-first-recommendation-sioul-keeps-one-topic-per-message" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        4.2 Several topics, and doubt (the first recommendation; Sioul keeps one topic per message)
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#43-learning-from-corrections-measuring-without-validation" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        4.3 Learning from corrections, measuring without validation
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-how-topics-meet-the-rest-of-sioul-own-inference-from-the-repository" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        5. How topics meet the rest of Sioul (own inference, from the repository)
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-what-the-evidence-does-not-settle" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        6. What the evidence does not settle
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sources" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Sources
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+  
+  
+
+
+<h1 id="sorting-mail-by-topic-the-evidence">Sorting mail by topic: the evidence<a class="headerlink" href="#sorting-mail-by-topic-the-evidence" title="Permanent link">&para;</a></h1>
+<p><strong>The question</strong> (5 November 2026): how should Sioul tag each message with topics (health, tax, choir, book club, consulting…), learned on the person's own devices, so that mail can be sorted and found by topic, without a chore to start it or keep it right? Where does a topic live (Sioul's own index, IMAP keywords, folders, Gmail labels, JMAP keywords), what does research on filing mail say, how can categories start with the least work, which model fits a laptop and a phone, and how do topics meet projects, areas, persons, money, papers and the agents?</p>
+<p>Researched on 5 November 2026 from the repository (read only, version at 6818115) and public sources: RFCs, server and client documentation, papers. Each piece of evidence carries its kind (trial, survey, log study, qualitative, standard, vendor documentation, source code, own inference) and a grade: <strong>strong</strong> when several independent primary sources agree; <strong>moderate</strong> for one solid primary source or consistent secondary reports; <strong>weak</strong> for a single small study, a forum report or an inference, marked as such.</p>
+<h2 id="0-what-sioul-already-has-read-from-the-repository">0. What Sioul already has, read from the repository<a class="headerlink" href="#0-what-sioul-already-has-read-from-the-repository" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Projects take mail by routes</strong> (<code>docs/notes-folder.md</code>, "Routes"; <code>sioul_core::projects</code>, <code>porch::Gate</code>): a route matches on <code>from_domains</code>, <code>from_addresses</code>, <code>subject_contains</code>, <code>text_contains</code>, <code>attachment_contains</code>; several projects may match (the first is the home, the others "also concerns"); a conversation follows its project through In-Reply-To and References; mail is tied when it arrives (<code>links.toml</code>, <code>mid:</code> ↔ <code>sioul:project/</code>, <code>how = "project"</code>), a tie by hand is <code>how = "link"</code>; every routing keeps its reason. Routes are rules written by the person: a project is a matter with an end (a tax return, a client's job), not a standing topic.</li>
+<li><strong>The Porch's lanes</strong> sort by who and how, not by what: right now (codes), a project, from yourself, filed (lists, no-reply), people, screener, less important accounts, the spam filter's catches, set aside (<code>docs/porch.md</code>). Mail in no project has no "what".</li>
+<li><strong>Areas</strong> (work, admin, leisure) are set on sources (an address, a site, a budget, an agenda), not on messages; Mail's area filter shows the addresses whose area is ticked (<code>docs/areas.md</code>). An address for "admin + leisure" mixes health, tax, choir and book club.</li>
+<li><strong>Categories exist on other objects</strong>: tasks and events carry <code>CATEGORIES</code> ("you", "proxy", "joy", "someday", and topics: <code>docs/tasks.md</code>); contact cards carry vCard <code>CATEGORIES</code>, which the sender lists already read (Safe, Neutral… by category: <code>docs/porch.md</code>, "Your contacts' categories"); notes are read as a vault, with tags. There is no topic on a message.</li>
+<li><strong>The spam filter</strong> (<code>crates/sioul-learn</code>, <code>docs/spam-filter.md</code>, <code>docs/research/spam-filter.md</code>): fastText's supervised classifier (the pure-Rust <code>fasttext</code> crate 0.8.0, pinned), each message one line of words then header facts as words, 100 dimensions, character n-grams 3–6, 200 000 buckets, minCount 5; Platt calibration; a time-ordered split (oldest 80 % learned, newest 20 % tested); folded into a table of 64-bit word hashes with one score each, plus bucket scores (about a megabyte for 20 000 words), which every device reads, the phone included, and which travels sealed; the language model stays on the computer that made it. Labels: the person's own words in a per-device label log (<code>state/spam/labels/&lt;device&gt;.jsonl</code>, sealed, read by every device); the filter's own verdicts count until corrected; weekly self-training on mains power and idle; a new table replaces the old one only when no worse on the newest mail. The crate's <code>LossName::OneVsAll</code> exists (checked in its source, <code>src/args.rs</code>, <code>src/fasttext/train.rs</code>), so the same pipeline can train independent per-label sigmoids.</li>
+<li><strong>Keywords on the server and here</strong>: the local store is Maildir; only <code>$Junk</code> and <code>$NotJunk</code> are kept in file names, as Dovecot's keyword letters with a <code>dovecot-keywords</code> file (<code>sioul_core::maildir::KEYWORDS</code>, <code>sioul_sync::fetch::maildir_flags</code>: "other keywords are not"). The filters (Mail ▸ ⚙) can already <em>add</em> an IMAP keyword on the server ("which other mail programs show as a tag; never <code>$Junk</code>, <code>$NotJunk</code> or <code>$SioulFiltered</code>": <code>docs/client.md</code>, "Filters"), but Sioul does not read keywords back.</li>
+<li><strong>The mail index</strong> (<code>sioul_core::mailcache</code>): one TSV per folder, a cache rebuilt from the messages, never shared; the unified mailbox (<code>sioul_core::mailbox</code>) lists each message once across addresses and folders, with chips (All, Unread, Sent, Spam) and the area filter. Gmail's labels arrive as folders; copies of one Message-ID fold into one row.</li>
+<li><strong>Virtual Secretary</strong>, Sioul's predecessor by the same author, sorted mail into IMAP folders with an RBF SVM over the mean word vector, one label per folder, reporting 87–90 % accuracy on 6 500 French and English messages from one random 5 % hold-out (<code>docs/virtual-secretary.md</code>); Sioul maps its folders to projects (<code>[[virtual_secretary.map]]</code>, <code>rules::FolderMapping</code>). A random hold-out overstates what a time-ordered test would show (section 4).</li>
+<li><strong>The AI shield</strong> classifies the topic of mail to a shielded public address (work, a question, the press, thanks, a donation, other) with a cloud model, by the person's choice for that address only (<code>docs/porch.md</code>). Topics must not depend on it: the brief says local only.</li>
+<li><strong>Agents</strong>: per-project consent; health is kept from agents whatever the switch (<code>docs/mcp.md</code>, "Per-project access").</li>
+</ul>
+<h2 id="1-where-a-topic-can-live-on-the-server">1. Where a topic can live on the server<a class="headerlink" href="#1-where-a-topic-can-live-on-the-server" title="Permanent link">&para;</a></h2>
+<h3 id="11-imap-keywords-standard">1.1 IMAP keywords (standard)<a class="headerlink" href="#11-imap-keywords-standard" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>A keyword is a free name the server may refuse.</strong> IMAP has system flags (<code>\Seen</code>, <code>\Answered</code>, <code>\Flagged</code>, <code>\Deleted</code>, <code>\Draft</code>) and keywords: "A keyword is defined by the server implementation"; "Servers MAY permit the client to define new keywords in the mailbox" (RFC 9051 §2.3.2). A server says it accepts new ones by listing the special flag <code>\*</code> in PERMANENTFLAGS at SELECT: "it is possible to create new keywords by attempting to store those keywords in the mailbox"; a keyword outside that list is ignored or kept for the session only (RFC 9051 §7.1). <strong>Standard, strong.</strong></li>
+<li><strong>Limits are allowed, per mailbox.</strong> "If the server has a limit on the number of different keywords that can be stored in a mailbox and that limit is reached, the server MUST send a new PERMANENTFLAGS response code without the special flag <code>\*</code>"; a STORE past a limit answers <code>NO [LIMIT]</code>, the RFC's own example being "At most 32 flags in one mailbox supported" (RFC 9051 §7.1). <strong>Standard, strong.</strong></li>
+<li><strong>Names</strong>: a keyword is an IMAP atom, ASCII only, without space, parentheses, braces, <code>%</code>, <code>*</code>, <code>"</code>, <code>\</code> or <code>]</code> (RFC 9051 §9, <code>atom-specials</code>), compared without case (§9, note 1). JMAP states the same set explicitly: 1–255 characters of <code>%x21–%x7e</code>, case-insensitive, returned in lowercase (RFC 8621 §4.1.1). So "Book club" or « Santé » cannot be a keyword as written: a topic's keyword must be an ASCII slug, its display name kept elsewhere. <strong>Standard, strong.</strong></li>
+<li><strong>A keyword belongs to one copy in one mailbox</strong>: COPY and MOVE say that "the flags and internal date of the message(s) SHOULD be preserved" (RFC 9051 §6.4.7, §6.4.8), a SHOULD, not a MUST. <strong>Standard, strong.</strong></li>
+<li><strong>No standard keyword names a topic.</strong> The IANA "IMAP and JMAP Keywords" registry (updated 1 June 2026) holds <code>$Forwarded</code>, <code>$MDNSent</code>, <code>$Junk</code>, <code>$NotJunk</code>, <code>$Phishing</code>, <code>$Important</code> (RFC 8457), and, since RFC 9979 (Jenkins &amp; Eggert, May 2026, Informational), <code>$muted</code>, <code>$followed</code>, <code>$notify</code>, <code>$memo</code>, <code>$hasattachment</code>, <code>$canunsubscribe</code>, <code>$MailFlagBit0–2</code> (Apple's seven flag colours) and a few more; nothing for a category or a label with a name and a colour. Each client invents its own (below). <strong>Standard, strong.</strong></li>
+<li><strong>Sieve can set keywords at delivery</strong> (<code>setflag</code>, <code>addflag</code>: RFC 5232, imap4flags), so a server-side rule could tag before any client sees the mail. Only where the person can edit their server's Sieve script. <strong>Standard.</strong></li>
+</ul>
+<h3 id="12-servers">1.2 Servers<a class="headerlink" href="#12-servers" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Dovecot</strong> (the commonest open-source IMAP server, and the server of most shared hosts): in Maildir, keywords live in the file name's flag letters <code>a..z</code>, "only 26 keywords are possible to store in the Maildir"; "if more are used, they're still stored in Dovecot's index files"; the letter-to-name map is the folder's <code>dovecot-keywords</code> file, which "must not be directly modified" (Dovecot 2.3 documentation, "Maildir Mailbox Format"). Keywords beyond the 26th then live only in the index, which an index rebuild or a migration can lose (own inference). Dovecot's sample configuration caps a new keyword's name at 50 characters (<code>mail_max_keyword_length = 50</code>; vendor configuration, <strong>moderate</strong>). <strong>Vendor documentation, strong</strong> for the 26 letters.</li>
+<li><strong>Cyrus</strong>: a hard limit of 128 user flags per mailbox, names kept in <code>cyrus.header</code>, "not recyclable": once 128 names were ever used in a folder, no new one can be made, and a name cannot be removed (info-cyrus list, Bron Gondwana 2012; earlier post quoting the header's 16×8 bytes, 2010). Renaming a topic many times would burn names for good. <strong>Mailing list, moderate</strong>; current versions not checked.</li>
+<li><strong>Microsoft 365 / Outlook.com IMAP</strong>: no Microsoft document was found on custom keywords; a client's bug report shows a PERMANENTFLAGS without <code>\*</code> on what its reporter took for Exchange (KDE bug 408653), and Exchange 2003 refused messages carrying Thunderbird's tags ("APPEND failed: unknown flag", Mozilla bug 382117). Outlook's categories are not stored on IMAP servers: "IMAP accounts do not store category metadata on the server", and the new Outlook dropped local categories for IMAP accounts (Microsoft Q&amp;A, January 2026, a moderator's answer). <strong>Weak</strong>: to test on a real account.</li>
+<li><strong>Gmail</strong>: labels, not keywords, are its model. "Gmail treats labels as folders for the purposes of IMAP"; <code>FETCH X-GM-LABELS</code> and <code>STORE +X-GM-LABELS</code> read and write a message's labels; <code>X-GM-MSGID</code> names one message across all its folders and <code>X-GM-THRID</code> its conversation (Google, "IMAP Extensions", vendor documentation, <strong>strong</strong>). Gmail's IMAP has been seen to list <code>\*</code> in PERMANENTFLAGS (a 2014 IETF list post with a session log, <strong>weak</strong>); keywords set there are not shown in Gmail's own interface (inference: Gmail's interface has labels only). Gmail's five tabs (Primary, Social, Promotions, Updates, Forums) are fixed: "You can only choose from the current categories"; a message dragged to another tab "helps Gmail learn your preferences"; a filter by sender sends future mail to a tab (Google, Gmail Help 3094499, <strong>vendor documentation</strong>). The tabs are not offered over IMAP (not in the extensions' documentation; <code>X-GM-RAW "category:…"</code> searches them).</li>
+<li><strong>Fastmail (JMAP)</strong>: in JMAP an email has a set of <code>mailboxIds</code> and "the server may allow it to belong to multiple mailboxes simultaneously (often exposed in a user agent as labels rather than folders)" (RFC 8621 §1.3, §4.1.1). In Fastmail's label mode "each label will appear as a folder in any third party IMAP client", a message with several labels being a copy in each such folder, which costs no quota but which "the IMAP client is likely to download … separately"; archiving removes the Inbox label only (Fastmail Help, "Labels &amp; IMAP", <strong>vendor documentation</strong>). IMAP keywords set by a client are kept and searchable but are not shown in Fastmail's web or mobile apps (MailMate list, 2021; Vivaldi forum, <strong>weak</strong>).</li>
+</ul>
+<h3 id="13-clients-who-shows-a-keyword">1.3 Clients: who shows a keyword<a class="headerlink" href="#13-clients-who-shows-a-keyword" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Thunderbird (desktop)</strong>: tags are IMAP keywords; its five default tags are <code>$label1</code>–<code>$label5</code> (Important, Work, Personal, To Do, Later); a custom tag's keyword travels, its name and colour are each installation's own; when the server takes no keywords, tags stay in the folder's local <code>.msf</code> summary and no other device sees them (Mozilla bug discussions, Axigen community, codamail help; <strong>moderate</strong>). A bug of Thunderbird 153 left tag changes unsent to the server until a fix on the 155 branch (Mozilla bug 2057187, 2026).</li>
+<li><strong>Thunderbird for Android / K-9 Mail</strong>: no tags. The request to show keywords has been open since 2017 (thunderbird-android issue #2260, closed as a duplicate of the 2015 groundwork PR #558), and Mozilla Connect's "Tags on Thunderbird Android" idea was still unmet in 2026 (<strong>moderate</strong>).</li>
+<li><strong>Roundcube</strong>: no tags in its core; a third-party plugin (<code>thunderbird_labels</code>) colours rows from Thunderbird's keywords, and its own issue tracker says "proper imap label support is broken in roundcube" (<strong>weak</strong>).</li>
+<li><strong>Apple Mail</strong>: only the flag's colour, as <code>$MailFlagBit0–2</code> (RFC 9979 §3); no tags. Since iOS 18.2 it sorts mail into four fixed categories (Primary, Transactions, Updates, Promotions), reported to run on the device, corrected <strong>per sender</strong> ("Categorize Sender", or "Automatically") (Apple's guide, read through secondary reports; <strong>moderate</strong>).</li>
+<li><strong>Outlook</strong>: categories for Exchange accounts only (above).</li>
+<li><strong>Gmail's and Fastmail's own apps</strong>: labels shown, keywords not.</li>
+<li>So a keyword written by Sioul would be seen in Thunderbird on a computer, if the server keeps it, and nowhere else the person is likely to look. <strong>Own inference from the above, moderate.</strong></li>
+</ul>
+<h3 id="14-subfolders">1.4 Subfolders<a class="headerlink" href="#14-subfolders" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>One place per message</strong>: on every IMAP server but Gmail and Fastmail's label mode, a message sits in one folder. A message about the choir's tax receipt is either in "Choir" or in "Tax". Gmail and Fastmail show labels as several folders holding copies, which a plain IMAP client downloads several times (above).</li>
+<li><strong>Moving hides</strong>: a client that syncs or notifies only the inbox (most phone apps by default; Apple's Mail app "only has my most recent ones" for one diary participant: Cecchinato et al. 2016) never shows what a rule or a classifier moved out. A wrong move is a lost message until someone looks in the right folder; a wrong tag costs nothing while the message stays where it was (own inference).</li>
+<li><strong>Conversations break</strong>: replies arrive in the inbox and one's own answers go to Sent, so a conversation filed in "Choir" is spread over three folders unless every new message is moved too; IMAP's SEARCH works in one mailbox at a time (RFC 9051 §6.4.4), and Gmail's <code>X-GM-THRID</code> is the only server-side conversation id across folders (RFC 8474's <code>THREADID</code> where servers offer OBJECTID). Sent mail is never filed by a server rule.</li>
+<li><strong>Moves change ids</strong>: a move gives the message a new UID in its new folder (RFC 4315; Sioul follows it by COPYUID: <code>docs/client.md</code>, "A move keeps the message here").</li>
+<li><strong>Two sorters fight</strong>: a Sieve rule, Virtual Secretary or another client's filter moving mail while Sioul moves it too. Sioul already refuses to move mail while Virtual Secretary does (<code>docs/virtual-secretary.md</code>).</li>
+<li><strong>What folders do well</strong>: they survive any client and any reinstall, work on every server, and are the person's own visible structure. Existing folders are the best record of what topics a person already keeps (section 3).</li>
+</ul>
+<h3 id="15-what-this-means-for-sioul-own-inference-from-1114">1.5 What this means for Sioul (own inference from 1.1–1.4)<a class="headerlink" href="#15-what-this-means-for-sioul-own-inference-from-1114" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Sioul's own record is the only place that holds several topics per message, in any language, on every server, and on the phone.</strong> Keywords are refused or capped on some servers (Exchange, Cyrus's 128 for good, Dovecot's 26 in Maildir names), are ASCII slugs, and are shown by one desktop client; folders hold one topic and hide what they hold.</li>
+<li><strong>Sioul's local Maildir cannot carry topics</strong> in its file names either: it keeps two letters today (<code>$Junk</code>, <code>$NotJunk</code>), and Dovecot's scheme stops at 26 letters per folder. Topics belong in a store of Sioul's own, keyed by the message's address (<code>mid:</code>), as the spam filter's label logs are.</li>
+<li><strong>Writing to the server is optional output</strong>, never the truth: a keyword mirror for Thunderbird users (only where PERMANENTFLAGS has <code>\*</code>, a fixed ASCII slug per topic, never renamed on the server), and a Gmail label mirror where the person wants Gmail's own app to show them. Folder moves stay what they are now: the person's filters and Virtual Secretary's.</li>
+</ul>
+<h2 id="2-what-research-says-about-sorting-mail">2. What research says about sorting mail<a class="headerlink" href="#2-what-research-says-about-sorting-mail" title="Permanent link">&para;</a></h2>
+<h3 id="21-filing-by-hand-costly-partial-and-abandoned">2.1 Filing by hand: costly, partial, and abandoned<a class="headerlink" href="#21-filing-by-hand-costly-partial-and-abandoned" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Whittaker &amp; Sidner (1996)</strong>, interviews and mailbox counts with 20 office workers using Lotus Notes (CHI '96, doi:10.1145/238386.238530): three ways of coping, "no filers", "frequent filers" and "spring cleaners"; filing is hard because a message must be classified when it arrives, before its value is known; "failed folders" hold fewer than three messages. Read here through Grevet et al. (2014), who reproduce its numbers: 47 folders on average, 35 % of them failed, the inbox 53 % of the mailbox. <strong>Qualitative with counts, small sample; moderate.</strong></li>
+<li><strong>Fisher, Brush, Gleave &amp; Smith (2006)</strong>, 600 Outlook mailboxes in a technology company (CSCW '06, doi:10.1145/1180875.1180922): inboxes about the same size as in 1996, archives ten times larger; 133 folders on average (median 77), 16 % failed (Grevet et al.'s table). <strong>Mailbox census, work mail only; moderate.</strong></li>
+<li><strong>Grevet, Choi, Kumar &amp; Gilbert (2014)</strong>, "Overload is overloaded: email in the age of Gmail" (CHI '14, doi:10.1145/2556288.2557013), interviews and self-reported counts from 19 Gmail users, personal and work accounts apart: 22 labels on average in personal accounts (median 11), 27 in work accounts (median 9), <strong>44 % and 50 % of labels "failed"</strong> (fewer than three conversations); the inbox 52 % of the mailbox, 15 030 messages in personal inboxes, 4 846 unread; work mail is overloaded by status (to do, to read), personal mail also "by type" (advertisements, newsletters, notifications); "some users had trouble setting up labels", and the authors suggest clients that propose "a customized label structure such as automatically labeling emails that the user frequently…". <strong>Qualitative, small sample; moderate.</strong></li>
+<li><strong>Cecchinato, Sellen, Shokouhi &amp; Smyth (2016)</strong>, "Finding email in a multi-account, multi-device world" (CHI '16, doi:10.1145/2858036.2858473), a diary study of 16 people with logs: work accounts held 32 folders or labels on average (SD 87.5), personal ones 8.8 (SD 10.1); <strong>18 and 4 of them unused for six months</strong>; work mail was found through folders, personal mail "primarily" through search; finding happened on a laptop (54 %) or a desktop (31 %), on the phone 15 % of the time; personal archives are searched for "important details (e.g. booking references) and documents (e.g. passport)". <strong>Qualitative with logs, 16 people; moderate.</strong></li>
+<li><strong>Yahoo Mail</strong> (Grbovic, Halawi, Karnin &amp; Maarek 2014, CIKM, doi:10.1145/2661829.2662018, read in full from arXiv:1606.09296): "70 % of users do not create even a single folder" (citing Koren et al. 2011), and "only 10 % of users are 'active classifiers'", moving more than 10 messages into folders in six months; in their dataset, non-spam <strong>machine-generated mail was 90 %</strong> of messages. <strong>Log study, hundreds of millions of accounts; strong</strong> for web mail.</li>
+<li><strong>Microsoft's web mail</strong> (Narang, Dumais, Craswell, Liebling &amp; Ai 2017, CHIIR, doi:10.1145/3020165.3020175, abstract only): people with larger mailboxes and more folders search more, the mailbox's size more than its folders; people who organise less search more; heavy use of one strategy goes with less use of the others. <strong>Log study; strong for the correlations, abstract read only.</strong></li>
+<li><strong>Topics drift</strong>: in the Enron and SRI corpora, "folders are constantly being created and abandoned, becoming more active and less active, and even their major common topics are changing over time"; people "folder some messages by sender, some by event, some by date"; a new folder has a few examples and is mostly missed (Bekkerman, McCallum &amp; Huang 2004, UMass CIIR IR-418, read in full). The failed and unused folders above say the same from the person's side. <strong>Corpus study and censuses; strong.</strong></li>
+</ul>
+<h3 id="22-retrieval-folders-do-not-pay-back-their-cost">2.2 Retrieval: folders do not pay back their cost<a class="headerlink" href="#22-retrieval-folders-do-not-pay-back-their-cost" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Whittaker, Matthews, Cerruti, Badenes &amp; Tang (2011)</strong>, "Am I wasting my time organizing email? A study of email refinding" (CHI '11, doi:10.1145/1978942.1979457, read in full): a field study of 345 long-term users of a client with folders, tags, search and threads, over 85 000 refinding actions. Opportunistic access (scrolling, sorting, searching) made <strong>87 %</strong> of accesses, scrolling alone 62 %; folder access 12 %, <strong>tag access 1 %</strong>; a folder access took <strong>58.8 s</strong> on average, a search 17.2 s, a sort 14.0 s, a scroll 25.8 s; 88 % of finding sequences succeeded; "high filers" (median split on the share of mail in folders) were no more successful than low filers and took longer; threads helped. "Preparatory behaviors are inefficient and do not improve retrieval success." <strong>Large field log study in one company's client; strong.</strong></li>
+<li>A keystroke-level model found sorting into folders slower than searching past about 20 folders (Bälter 2000, CHI, doi:10.1145/332040.332413, cited by Grbovic et al. as "with more than 20 folders, folder-based discovery becomes less effective than search"). <strong>A model, not a measurement; weak.</strong></li>
+<li>Counterpoint: for files on one's own disk, people kept preferring navigation by folders to search even after a better desktop search came (Bergman et al. 2008, ACM TOIS, doi:10.1145/1402256.1402259). That concerns files the person named and placed themselves, not a stream of other people's mail; the mail studies above point the other way. <strong>Log study; moderate, and of limited transfer.</strong></li>
+<li>So: a topic should be a <strong>way to look</strong> (a view, a filter, a word to search by), not a place a message must be put to be found. Search, threads and recency carry most finding; a topic narrows them. <strong>Own inference, from strong evidence.</strong></li>
+</ul>
+<h3 id="23-sorting-by-machine-few-categories-by-sender-first">2.3 Sorting by machine: few categories, by sender first<a class="headerlink" href="#23-sorting-by-machine-few-categories-by-sender-first" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Per-person foldering is hard to learn.</strong> On seven Enron and seven SRI users, four classifiers (MaxEnt, naive Bayes, SVM, Winnow) reached below 70 % accuracy in nine of fourteen cases under a time-ordered split; random splits overstate it ("65.8 ± 2.3 % accuracy using 4-fold cross validation, while on time-based splits we can only achieve 38.5 ± 2.5 %" for one user); more training mail did not help steadily, since "email is usually related to other recently received email" (Bekkerman et al. 2004). Virtual Secretary's 87–90 % came from one random 5 % hold-out (section 0), the measure this paper warns against. <strong>Corpus study; strong.</strong></li>
+<li><strong>Suggesting, not moving</strong>: MailCat (Segal &amp; Kephart 1999, Autonomous Agents, doi:10.1145/301136.301209; and SwiftFile 2000) offered three folder buttons per message rather than filing it, so that a wrong guess cost nothing; Bekkerman et al. note it as the one earlier work evaluated in time order. <strong>Prototype studies; moderate</strong> (not re-read today).</li>
+<li><strong>A handful of shared categories, learned from everyone's mail, works where per-person folders did not.</strong> Koren, Liberty, Maarek &amp; Sandler (2011, KDD, doi:10.1145/2020408.2020560) mined popular folder names into thousands of tags at 80 % precision and recall for 72 % coverage (as reported by Grbovic et al.); Grbovic et al. (2014) found that <strong>six latent categories</strong> (human; and shopping, financial, travel, career, social for machine mail) cover about 70 % of traffic and of searches, at precision and recall near 90 %. Their cascade classifies <strong>by sender</strong> first: a light rule pass for the biggest senders (32 % of traffic), a table of senders with known categories, and a content classifier only for the <strong>8 % of traffic</strong> from senders unknown or mixed. Their categories were named by people and filled from users' own folder names voting for senders. <strong>Log study and production system; strong</strong> for web mail at scale, which is mostly machine-made.</li>
+<li><strong>Products did the same</strong>: Gmail's five fixed tabs, corrected by dragging a message and by a filter per sender (Google Help); Outlook's two (Focused, Other); Apple Mail's four on the device since iOS 18.2, corrected per sender. None lets people make their own categories: "You can't create custom categories" (Google). <strong>Vendor documentation.</strong></li>
+<li><strong>What none of them does</strong> is what the brief asks: the person's own topics (health, tax, choir, book club, consulting), which mix human and machine mail and change over the years. The nearest evidence is Bekkerman's (hard, drifting) and Grbovic's (sender carries most of it). <strong>Gap in the evidence</strong>: no study was found of a classifier of a person's own few topics, multi-label, corrected without validation, on personal mail.</li>
+</ul>
+<h3 id="24-how-many-topics">2.4 How many topics<a class="headerlink" href="#24-how-many-topics" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Personal accounts: a median of 11 labels in Gmail with 44 % failed (Grevet et al. 2014), 8.8 folders with 4 unused for six months (Cecchinato et al. 2016); six latent categories cover most of Yahoo's traffic (Grbovic et al. 2014). So the live topics of a personal mailbox number <strong>about five to twelve</strong>, a few more for someone who also works from it. <strong>Moderate</strong> (small samples, consistent).</li>
+<li>A topic with fewer than three messages is the commonest failure of hand filing (35–50 % of folders and labels); a topic proposed by Sioul should be one that already has mail (section 3). <strong>Own inference.</strong></li>
+</ul>
+<h3 id="25-what-helps-retrieval-and-calm">2.5 What helps retrieval and calm<a class="headerlink" href="#25-what-helps-retrieval-and-calm" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Topics as views and filters, not places</strong>: the evidence on refinding (2.2) and the multi-device study (finding mostly on computers, phones holding only recent mail) favour tags that leave the message where it is, shown as a filter over the one mailbox and as a search condition.</li>
+<li><strong>Filing is the cost people avoid</strong> (70 % never make a folder, 2.1); a classifier that files for them removes it, as long as being wrong costs nothing (a wrong tag, not a hidden message) and the person never has to check its work (finding 11 of <code>docs/research.md</code>: tracking is work too).</li>
+<li><strong>Few, at the same level</strong>: Grbovic et al.'s requirements: few categories "so as not to overwhelm the user", "easily interpretable and at the same level of abstraction", covering much of the mail. Sioul's areas (work, admin, leisure) already sit above topics; projects sit below them (a project is a matter with an end; a topic is a standing part of life).</li>
+<li><strong>Calm</strong> (Sioul's findings 2, 5 and 14): no count per topic, no unread number, no new section appearing on the Porch by itself; the topic shown as a quiet word on the row; a filter chip that is off until chosen. <strong>Own inference.</strong></li>
+</ul>
+<h2 id="3-starting-without-chores">3. Starting without chores<a class="headerlink" href="#3-starting-without-chores" title="Permanent link">&para;</a></h2>
+<h3 id="31-what-the-evidence-says-about-starting-from-few-labels">3.1 What the evidence says about starting from few labels<a class="headerlink" href="#31-what-the-evidence-says-about-starting-from-few-labels" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Rules written once, as noisy labellers, beat hand labelling.</strong> Snorkel (Ratner et al. 2017, PVLDB 11(3), doi:10.14778/3157794.3157797, arXiv:1711.10160) lets people write "labeling functions that express arbitrary heuristics, which can have unknown accuracies and correlations", combines them without ground truth, and trains an ordinary model on the result: in a user study, experts "build models 2.8× faster and increase predictive performance an average 45.5 % versus seven hours of hand labeling"; across six deployments the trained model gained 132 % over the heuristics alone and came "within an average 3.60 %" of large hand-labelled sets. The model generalises beyond its rules because it learns the words that co-occur with them. <strong>Peer-reviewed system with a user study; strong</strong> that weak supervision works; not measured on mail.</li>
+<li><strong>Folders as votes, at scale.</strong> Grbovic et al. (2014) labelled about 600 folder names by hand and let users' folders vote for each sender's category (a sender needed at least 50 votes from two folders or more), which gave the training set of their sender classifier. A person's own folders can play that part for that person's topics. <strong>Production system; strong</strong> for the method, inference for one person.</li>
+<li><strong>A label's name alone can start a topic</strong> when a pre-trained language model is at hand: LOTClass reached "around 90 % accuracy on four benchmark datasets" from "at most 3 words (1 in most cases) per class", then self-training (Meng et al. 2020, EMNLP, arXiv:2010.07245). It needs a BERT-sized model: a computer, not a phone. <strong>Benchmarks on news and reviews; moderate</strong>, untested on mail.</li>
+<li><strong>A few examples per topic suffice for sentence-embedding models</strong>: SetFit fine-tunes a sentence transformer on pairs from a handful of examples, comparable with billion-parameter prompting methods, multilingual by switching the encoder (Tunstall et al. 2022, arXiv:2209.11055); on the Spam-T5 benchmark, TF-IDF with an SVM scored a macro F1 of 0.33 with 32 labels against SetFit's 0.86, and 0.95 against 0.97 with all labels (<code>docs/research/spam-filter.md</code>, Q1). Prototypical networks classify by the distance to each class's mean embedding (Snell, Swersky &amp; Zemel 2017, arXiv:1703.05175). <strong>Benchmarks; moderate</strong>: few-shot favours embeddings, many labels favour linear models on words.</li>
+<li><strong>A new category with few examples is mostly missed</strong> by a word-level classifier (Bekkerman et al. 2004: "Newly created folders adversely affect the classification accuracy"). <strong>Strong.</strong></li>
+<li><strong>Self-training drifts toward its own mistakes</strong> ("confirmation bias": a naive pseudo-labeller "overfits to incorrect pseudo-labels"; keeping a minimum of true labels in each batch is one remedy: Arazo et al. 2020, IJCNN, arXiv:1908.02983). The spam filter's research found the same for spam (poisoning through its own verdicts: Nelson et al. 2008), and Sioul accepted it with guards (<code>docs/research/spam-filter.md</code>, section 3). <strong>Strong.</strong></li>
+<li><strong>Noisy labels are the normal case</strong>: benchmark test sets hold at least 3.3 % label errors on average, and "lower capacity models may be practically more useful" when labels are noisy (Northcutt, Athalye &amp; Mueller 2021, NeurIPS Datasets, arXiv:2103.14749); human labels in mail err 3–7 % (Cormack &amp; Kołcz 2009, in the spam note). Linear models with regularisation tolerate moderate noise (Frénay &amp; Verleysen 2014, IEEE TNNLS, doi:10.1109/TNNLS.2013.2292894, a survey; not re-read today). <strong>Strong.</strong></li>
+<li><strong>Machine clusters are not always meaningful to people</strong>: topic models with better held-out likelihood can infer topics people find less coherent (Chang, Boyd-Graber, Gerrish, Wang &amp; Blei 2009, "Reading tea leaves", NeurIPS; known work, not re-read today). A cluster Sioul proposes should be shown by what people recognise (its senders and a few subjects), never by its top words. <strong>Moderate.</strong></li>
+<li><strong>Active learning</strong> (asking for labels where the model doubts) gave the largest gains for spam (TREC 2007; <code>docs/research/spam-filter.md</code>, Q3), but Sioul refused it as a chore: "nothing asks for a label". The same refusal applies here. <strong>Strong evidence, refused by rule.</strong></li>
+</ul>
+<h3 id="32-seeds-sioul-already-holds-from-the-repository-inference-for-their-quality">3.2 Seeds Sioul already holds (from the repository; inference for their quality)<a class="headerlink" href="#32-seeds-sioul-already-holds-from-the-repository-inference-for-their-quality" title="Permanent link">&para;</a></h3>
+<p>Each seed below is a labelling rule in Snorkel's sense: it labels many past messages at once, is right most of the time, and is overruled by the person's own word.</p>
+<ol>
+<li><strong>The person's folders</strong>: each folder of the corpus (<code>corpus::Record.folder</code>) is a candidate topic, its mail the examples; Virtual Secretary's folders are already mapped to projects (<code>[[virtual_secretary.map]]</code>). Folders with fewer than about 20 messages, system folders (<code>folders::Role</code>), and folders unused for a year are left out (the "failed folders" of 2.1). The best seed: it is the person's own sorting, done before.</li>
+<li><strong>Projects and their routes</strong>: each project's mail (routes, ties, conversations: <code>projectview::mail_of</code>) labels that project's topic; a project names its topic once (<code>taxes-2025</code> → Tax), and projects of the same kind share it (<code>taxes-2024</code>, <code>taxes-2025</code>). Mail a route takes is checked by <code>porch::Gate</code> already, so forged mail seeds nothing.</li>
+<li><strong>Contacts' categories</strong> (vCard <code>CATEGORIES</code>, Nextcloud's groups): a category "Chorale" on twelve cards makes their mail a seed for Choir. Already read by the sender lists (<code>contacts::category_key</code>).</li>
+<li><strong>Senders known by kind elsewhere in Sioul</strong>: a site's type and category (<code>docs/sites.md</code>), a contract's counterparty and kind (insurance, energy, a lease: <code>sioul-contracts.toml</code>), a budget's payees (<code>sioul-budgets.toml</code> lines with their <code>links</code> to mail), papers kept from a mail with their kind (a tax notice: <code>papers.md</code>), a letter's sender and kind. These name machine senders (offices, banks, insurers), the 90 % of mail that Grbovic et al. found machine-made.</li>
+<li><strong>Task and event categories</strong>: a task made from a message (<code>X-SIOUL-LINK;LINKREL=via</code>) with a category that is a topic labels that message.</li>
+<li><strong>The person's own words</strong>, given once, as they come: "+ Topic" on a message, and "Always for this sender" (Apple Mail's "Categorize Sender", Gmail's filter by sender).</li>
+</ol>
+<h3 id="33-recommended-start-own-inference-from-3132">3.3 Recommended start (own inference from 3.1–3.2)<a class="headerlink" href="#33-recommended-start-own-inference-from-3132" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Day one, nothing to do</strong>: Sioul reads the seeds above, groups them into at most twelve proposed topics (a folder, a project kind and a contact category that share senders become one topic, named after the folder or the category as the person wrote it), and tags past and new mail from the seeds alone. One card, once, in an admin window: "Sioul sorted your mail into 7 topics from your folders, projects and contacts: Tax, Health, Choir… You can rename, join or remove them in Mail ▸ ⚙ ▸ Topics." No button needs pressing.</li>
+<li><strong>A topic needs mail to exist</strong>: proposed only with at least 20 messages from at least 3 senders, or 50 from one (a single office). Below that it waits, listed under "Too few messages yet" in the settings.</li>
+<li><strong>The person's own topic</strong> starts from a name and one message ("+ Topic" ▸ "Book club"): its seeds are then the message's sender, its conversation, and, at the next training, the mail that resembles it; until the model has 20 examples it tags by sender and conversation only, and says so in the settings ("Sorted by its senders until it has more mail").</li>
+<li><strong>Groups Sioul noticed</strong> (clusters of senders whose mail goes together and that no topic covers) are listed in the topics' settings by their senders and two subjects, with "Name it"; never on the Porch, never asked.</li>
+</ul>
+<h2 id="4-the-model">4. The model<a class="headerlink" href="#4-the-model" title="Permanent link">&para;</a></h2>
+<h3 id="41-what-fits-and-why-evidence-and-inference">4.1 What fits, and why (evidence and inference)<a class="headerlink" href="#41-what-fits-and-why-evidence-and-inference" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Sioul's choice</strong> (<a href="../topics.html">topics.md</a>): one topic per message at most, so one model, fastText's softmax over every topic, trained once. What else a message relates to is kept apart from topics: the person it concerns, the area, the project, the money it moves. The one-vs-all route below, which several topics per message would need, was the first recommendation.</li>
+<li><strong>fastText's classifier, one-vs-all, on the spam filter's pipeline.</strong> fastText's tutorial: "A convenient way to handle multiple labels is to use independent binary classifiers for each label. This can be done with <code>-loss one-vs-all</code> or <code>-loss ova</code>", with predictions kept above a probability (0.5 in its example), since softmax's probabilities "must sum to 1" and make multi-label thresholds "tricky and unintuitive" (fastText documentation, "Text classification" tutorial; Joulin et al. 2017, EACL, arXiv:1607.01759, for the model). The pinned Rust crate implements it (<code>fasttext</code> 0.8.0: <code>LossName::OneVsAll</code>, "OVA ignores target_index; all labels in <code>labels</code> are positives", <code>src/fasttext/train.rs</code>; checked in its source today). <strong>Vendor documentation and source code; strong.</strong></li>
+<li><strong>It folds the same way</strong> (own derivation from <code>docs/spam-filter.md</code>, "The fold, the classifier's"): with one-vs-all, topic k's probability is the sigmoid of <code>f_k = w_k · h</code>, with <code>h</code> the mean of the input rows the line reads; so each row folds into K scalars <code>w_k · row</code>, and the table keeps K numbers per known word and per bucket instead of one. With K = 12 topics, 20 000 words and 200 000 buckets as the spam table has them, that is about 10 MB in f32; with 50 000 buckets and scores in f16, about 2 MB (word hashes included). <strong>Own inference</strong>; the bucket count and precision must be measured against fastText's own predictions within the spam table's 1e-4 tolerance (looser in f16: to set in phase 0).</li>
+<li><strong>The sender carries most of a topic</strong>: Grbovic et al. (2014) classified 92 % of traffic by sender alone and sent only the rest to content. So each line carries, beside the words, the <strong>authenticated</strong> sender as tokens (<code>from:&lt;address hash&gt;</code>, <code>from-dom:&lt;aligned DKIM or SPF domain&gt;</code>, <code>list:&lt;List-Id&gt;</code>), only when Sioul's own checks pass (<code>corpus::Checked</code>), so that forged mail cannot borrow a sender's topic; and a rule layer above the model applies the person's per-sender choices. <strong>Strong for the principle, inference for the tokens.</strong></li>
+<li><strong>Rules plus a model, in this order</strong> (as Sioul's spam filter orders its words, <code>docs/porch.md</code>, "The order of words"): the person's word on the message &gt; the person's word on the sender ("Always" / "Never" for a topic) &gt; a project's route or tie, and the conversation of a message already tagged &gt; the other seeds &gt; the model. Each tag keeps its reason ("Choir · from your contacts' category Chorale", "Tax · in the project Income tax 2025", "Health · Sioul's guess"), as routes keep theirs.</li>
+<li><strong>Local embeddings, measured, not adopted first.</strong> A sentence encoder is the better few-shot learner (3.1), but: the spam filter's research found a frozen centroid weaker than fastText's supervised classifier once labels were many, on one real mailbox; a transformer needs an inference runtime and a model of a hundred megabytes or more on the phone, on older phones too (the build is measured on a GS6: <code>docs/android.md</code>), for every message of the background step (inference). A static distilled model (Model2Vec's potion-multilingual-128M: 101 languages, 256 dimensions, means of token embeddings, a classification score of 52.4 on MTEB against LaBSE's 90.9 % overall; Minish Lab model card, <strong>vendor documentation</strong>) keeps the fold: a linear head over a mean of token embeddings folds into one score per token, like fastText's. Recommended as the one alternative to measure in phase 0, for topics with fewer than 50 examples. <strong>Own inference.</strong></li>
+<li><strong>What runs where</strong>: training on a computer on mains power and idle, weekly with the spam filter's run (<code>sioul_learn::auto</code>), on the same corpus (its ham only, every folder but Trash, Drafts and Sent); the phone never trains, reads the folded table, and judges new mail in its background step, as for spam (<code>docs/spam-filter.md</code>, "The phone"). Nothing leaves the person's devices; the language model stays on the computer that trained it; the table travels sealed (word hashes and numbers, no word). <strong>Built pattern; strong.</strong></li>
+</ul>
+<h3 id="42-several-topics-and-doubt-the-first-recommendation-sioul-keeps-one-topic-per-message">4.2 Several topics, and doubt (the first recommendation; Sioul keeps one topic per message)<a class="headerlink" href="#42-several-topics-and-doubt-the-first-recommendation-sioul-keeps-one-topic-per-message" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Multi-label</strong>: each topic its own sigmoid, calibrated by Platt on mail the model did not learn from (the spam filter's per-group newest fifth), so that 0.8 means about 0.8 for every topic. <strong>Built pattern.</strong></li>
+<li><strong>Three outcomes per topic, as for spam</strong>: <em>sure</em> from a high threshold (recommended start: the lowest score whose precision against the seeds on the newest fifth is at least 0.9, never below 0.7); <em>maybe</em> from 0.5 to it; <em>no</em> below. Sure tags show on the row and in the topic's filter; maybe tags show only at the end of a topic's filter, folded, under "Perhaps", and nowhere else; at most three topics shown on a row, the surest first. <strong>Own inference</strong> from the spam filter's bands and SpamBayes' "unsure" (spam note, Q4).</li>
+<li><strong>No topic is a valid answer</strong>: mail from shops, newsletters and notifications often fits none of the person's topics. Grbovic et al.'s categories covered 70 % of traffic, not all. A message with no sure topic shows nothing. <strong>Strong.</strong></li>
+</ul>
+<h3 id="43-learning-from-corrections-measuring-without-validation">4.3 Learning from corrections, measuring without validation<a class="headerlink" href="#43-learning-from-corrections-measuring-without-validation" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Labels, best first</strong> (the spam filter's order, <code>docs/spam-filter.md</code>, "The labels"): the person's acts on a message (add, remove), newest winning, logged per device in a topic label log that travels sealed; the person's sender rules; seeds; then sure tags of the previous table, which count until corrected (the spam filter's choice for its own verdicts); maybe tags never count. A removed tag is a negative for that topic only.</li>
+<li><strong>Guards against drift into its own mistakes</strong> (3.1, Arazo et al.; Nelson et al. for spam): every training keeps all seeds and the person's words at full weight; the model's own sure tags weigh less than a seed (recommended 0.5) and never more than half of a topic's examples; a sender's or a conversation's weight in one topic is capped (recommended 20 % of its examples), so that one newsletter cannot become "Book club". <strong>Own inference.</strong></li>
+<li><strong>A new table replaces the old only when no worse</strong>, on the newest mail neither learned from: its agreement with the seeds and with the person's corrections, per topic, at least the old table's; and its <strong>churn</strong> (the share of already shown tags it would change) under 2 %, since the layout must not move under the person's eyes (finding 2). Changed tags on old mail appear at the next opening, never while a list shows. <strong>Own inference.</strong></li>
+<li><strong>Measured without asking anyone</strong>, numbers printed by <code>sioul topics eval</code> and kept in the table's metadata, never shown as a score in the window:<ul>
+<li>per topic, on a time-ordered split (oldest 80 % learned, newest 20 % tested: Bekkerman et al.'s lesson: a random split gave one user 65.8 % where the time-ordered one gave 38.5 %), precision and recall against seeds and corrections, with the warning that seeds are noisy (3–7 % as human labels are);</li>
+<li>the <strong>correction rate</strong>: corrections per hundred sure tags shown, per topic and month, from the label logs (shown tags are logged by count only);</li>
+<li>churn between tables; coverage (the share of mail with a sure topic).
+    The correction rate is biased toward what the person looks at; it is a measure of the annoyance, which is what matters here. <strong>Own inference.</strong></li>
+</ul>
+</li>
+</ul>
+<h2 id="5-how-topics-meet-the-rest-of-sioul-own-inference-from-the-repository">5. How topics meet the rest of Sioul (own inference, from the repository)<a class="headerlink" href="#5-how-topics-meet-the-rest-of-sioul-own-inference-from-the-repository" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Three questions, three dimensions</strong>: an <em>area</em> says when a thing may come (work, admin, leisure: set on sources); a <em>topic</em> says what a message is about (a standing part of life: health, tax, choir); a <em>project</em> is a matter with an end (Income tax 2025), and a <em>person</em> is whom it concerns (a child). Topics sit between areas and projects and must not replace either.</li>
+<li><strong>Projects</strong>: a project names a topic (<code>topic = "tax"</code> in <code>sioul-projects.toml</code>); its mail is a seed for it; a new project of a known topic is offered that topic's senders as routes ("Mail from impots.gouv.fr comes to Tax: take it here too?", in the project's form, once). A project's lane on the Porch is unchanged: topics add no lane.</li>
+<li><strong>Areas</strong>: a topic has an area (Health → admin, Choir → leisure, Consulting → work), proposed from where its mail arrives and the seeds' areas (a project for a client is work). Mail's area filter could then show a consulting message that came to a personal address in work time. That changes the one matrix of what reaches the person (<code>docs/attention.md</code>), so the first phases use the topic's area in Mail's filter only, never for notifications; the matrix's use of it is a later decision.</li>
+<li><strong>Persons</strong>: a child's school mail is a topic (School) for a person (the child); persons stay their own tie (<code>links.toml</code>, <code>sioul:person/…</code>, by the sender's address on the person's cards). A topic may name a person (<code>person = "&lt;id&gt;"</code>: "School · Léa"), so that the topic's mail shows on the person's page. A person closed to agents keeps their topic's mail from agents too.</li>
+<li><strong>Money</strong>: the ledger's mail history (<code>payments.rs</code>, movements' mail sources) is a seed: mail joined to movements of a budget that names a topic (<code>[[budget]] topic</code>) labels that topic, and a topic's filter on Mail shows the money mail of its budget. Money is read as now; topics change nothing in Budgets.</li>
+<li><strong>Papers, contracts, letters, sites</strong>: "Keep in papers" from a mail gives the paper's kind; a kind maps to a topic (tax notice → Tax; health card, prescription → Health), seeding the message and its sender. A contract's counterparty (insurance, energy, lease) and a site's category do the same. Letters (paper) can carry the topic of their sender, so that one topic's filter on the Letters page and in Mail tells the whole story; later phase.</li>
+<li><strong>Tasks and events</strong>: <code>CATEGORIES</code> already holds topics; a task made from a tagged message takes its topics as categories (one line, each name once), and a task's category that is a topic tags the message it was made from. One vocabulary across mail, tasks and events; contacts' categories stay the sender lists' own, read as seeds only.</li>
+<li><strong>The agents' tools</strong>: <code>mailbox</code>, <code>search_mail</code> and <code>find</code> take <code>topic</code> and give each message's sure topics; a topic has "Open to AI agents" as a project has (<code>ai = true</code>). A topic whose name or seeds say health (health, santé, médical, a health paper's kind) starts closed, and its <em>maybe</em> tags count for keeping mail out, so that doubt keeps mail from agents rather than lets it through; health stays kept by the rules of <code>docs/mcp.md</code> whatever the topic says.</li>
+<li><strong>The AI shield's topics</strong> (work, a question, the press…) stay the shield's own, for a public address only.</li>
+</ul>
+<h2 id="6-what-the-evidence-does-not-settle">6. What the evidence does not settle<a class="headerlink" href="#6-what-the-evidence-does-not-settle" title="Permanent link">&para;</a></h2>
+<ul>
+<li>No study was found of a classifier of a person's own handful of topics on personal mail, multi-label, corrected only by the person's spontaneous acts. Everything about accuracy here is inferred from foldering on work corpora (Bekkerman et al.), from web-scale fixed categories (Grbovic et al.) and from Sioul's spam filter on one mailbox.</li>
+<li>How many corrections people make without being asked, and whether a wrong tag annoys more than no tag, is unmeasured; the correction rate (4.3) is the proposed measure.</li>
+<li>How servers treat a keyword written on a Gmail message that has several labels (one copy or all), whether Microsoft 365 accepts any keyword, and whether Thunderbird shows a keyword it has no tag for: to test on real accounts.</li>
+<li>French mail: no topic-classification evaluation on French personal mail was found; character n-grams and Sioul's tokenizer serve both languages for spam, untested for topics.</li>
+<li>Whether sender tokens make the model learn senders only (as <code>Sender:</code> became SpamBayes' strongest token: spam note, Q3), so that a known topic's new sender is missed: measured in phase 0 by a slice of new senders.</li>
+</ul>
+<h2 id="sources">Sources<a class="headerlink" href="#sources" title="Permanent link">&para;</a></h2>
+<p>Standards and registries</p>
+<ul>
+<li>Melnikov, A. &amp; Leiba, B. (2021). RFC 9051, IMAP4rev2. https://www.rfc-editor.org/rfc/rfc9051 (§2.3.2, §6.4.4, §6.4.7–8, §7.1, §9).</li>
+<li>Jenkins, N. &amp; Newman, C. (2019). RFC 8621, JMAP for Mail. https://www.rfc-editor.org/rfc/rfc8621 (§1.3, §4.1.1).</li>
+<li>Jenkins, N. &amp; Eggert, D. (2026). RFC 9979, Registration of Further IMAP/JMAP Keywords and Mailbox Name Attributes. https://www.rfc-editor.org/rfc/rfc9979</li>
+<li>IANA, IMAP and JMAP Keywords registry (updated 2026-06-01). https://www.iana.org/assignments/imap-jmap-keywords/</li>
+<li>Melnikov, A. &amp; Cridland, D. (2010). RFC 5788, IMAP4 Keyword Registry. https://www.rfc-editor.org/rfc/rfc5788</li>
+<li>Melnikov, A. (2008). RFC 5232, Sieve imap4flags. https://www.rfc-editor.org/rfc/rfc5232</li>
+<li>Gondwana, B. (2018). RFC 8474, IMAP Extension for Object Identifiers. https://www.rfc-editor.org/rfc/rfc8474</li>
+</ul>
+<p>Vendor documentation, source code, forums</p>
+<ul>
+<li>Dovecot 2.3 documentation, "Maildir Mailbox Format". https://doc.dovecot.org/2.3/admin_manual/mailbox_formats/maildir/</li>
+<li>info-cyrus mailing list: "User tags lost" (2012-05), https://lists.andrew.cmu.edu/pipermail/info-cyrus/2012-May/036163.html; "understanding fields in cyrus.header file" (2010-02), https://lists.andrew.cmu.edu/pipermail/info-cyrus/2010-February/032473.html</li>
+<li>Google, "IMAP Extensions" (Gmail). https://developers.google.com/workspace/gmail/imap/imap-extensions</li>
+<li>Google, Gmail Help, "Add or remove inbox categories &amp; tabs". https://support.google.com/mail/answer/3094499</li>
+<li>IETF lemonade list (2014), Gmail SELECT log with PERMANENTFLAGS. https://mailarchive.ietf.org/arch/msg/lemonade/_hbhVxTQqj_JUu6iudKwG5_2QjM/</li>
+<li>Fastmail Help, "Labels &amp; IMAP". https://www.fastmail.help/hc/en-us/articles/1500000278282 ; "What are labels?" https://fastmail.help/hc/en-us/articles/360058753554</li>
+<li>MailMate list (2021), "Switching to Fastmail". https://lists.freron.com/mailmate/2021-July/014411.html</li>
+<li>Microsoft Q&amp;A (2026), categories and IMAP accounts in the new Outlook. https://learn.microsoft.com/en-us/answers/a/12481990</li>
+<li>Mozilla bugs 382117 (Exchange refusing tags), 533337, 2057187 (tags unsent, Thunderbird 153). https://bugzilla.mozilla.org/show_bug.cgi?id=382117 ; https://bugzilla.mozilla.org/show_bug.cgi?id=2057187</li>
+<li>KDE bug 408653 (PERMANENTFLAGS without <code>\*</code>). https://bugs.kde.org/show_bug.cgi?id=408653</li>
+<li>Axigen community, "X4 Labels and Thunderbird". https://www.axigen.com/community/t/x4-labels-and-thunderbird/2855</li>
+<li>thunderbird-android issue #2260 and K-9 PR #558. https://github.com/thunderbird/thunderbird-android/issues/2260 ; https://github.com/k9mail/k-9/pull/558</li>
+<li>Mozilla Connect, "Tags on Thunderbird Android". https://connect.mozilla.org/t5/ideas/tags-on-thunderbird-android/idc-p/129280</li>
+<li>roundcube-thunderbird_labels issue #63. https://github.com/mike-kfed/roundcube-thunderbird_labels/issues/63</li>
+<li>Apple Mail categories (iOS 18.2), read through TechRadar and AppleInsider: https://www.techradar.com/phones/ios/how-to-turn-off-mail-categories-on-iphone-or-customize-them-to-your-needs ; https://forums.appleinsider.com/discussion/239150</li>
+<li>fastText, "Text classification" tutorial (multi-label). https://fasttext.cc/docs/en/supervised-tutorial.html ; the <code>fasttext</code> crate 0.8.0 source (<code>src/args.rs</code>, <code>src/fasttext/train.rs</code>).</li>
+<li>Minish Lab, potion-multilingual-128M model card. https://huggingface.co/minishlab/potion-multilingual-128M</li>
+</ul>
+<p>Papers</p>
+<ul>
+<li>Arazo, E., Ortego, D., Albert, P., O'Connor, N. E. &amp; McGuinness, K. (2020). Pseudo-labeling and confirmation bias in deep semi-supervised learning. IJCNN. arXiv:1908.02983</li>
+<li>Bälter, O. (2000). Keystroke level analysis of email message organization. CHI 2000. doi:10.1145/332040.332413</li>
+<li>Bekkerman, R., McCallum, A. &amp; Huang, G. (2004). Automatic categorization of email into folders: benchmark experiments on Enron and SRI corpora. UMass CIIR Technical Report IR-418. https://maroo.cs.umass.edu/pub/web/getpdf.php?id=562</li>
+<li>Bergman, O., Beyth-Marom, R., Nachmias, R., Gradovitch, N. &amp; Whittaker, S. (2008). Improved search engines and navigation preference in personal information management. ACM TOIS 26(4). doi:10.1145/1402256.1402259</li>
+<li>Cecchinato, M. E., Sellen, A., Shokouhi, M. &amp; Smyth, G. (2016). Finding email in a multi-account, multi-device world. CHI 2016. doi:10.1145/2858036.2858473</li>
+<li>Chang, J., Boyd-Graber, J., Gerrish, S., Wang, C. &amp; Blei, D. M. (2009). Reading tea leaves: how humans interpret topic models. NeurIPS 2009.</li>
+<li>Fisher, D., Brush, A. J., Gleave, E. &amp; Smith, M. A. (2006). Revisiting Whittaker &amp; Sidner's "email overload" ten years later. CSCW 2006. doi:10.1145/1180875.1180922</li>
+<li>Frénay, B. &amp; Verleysen, M. (2014). Classification in the presence of label noise: a survey. IEEE TNNLS 25(5). doi:10.1109/TNNLS.2013.2292894</li>
+<li>Grbovic, M., Halawi, G., Karnin, Z. &amp; Maarek, Y. (2014). How many folders do you really need? Classifying email into a handful of categories. CIKM 2014. doi:10.1145/2661829.2662018 ; arXiv:1606.09296</li>
+<li>Grevet, C., Choi, D., Kumar, D. &amp; Gilbert, E. (2014). Overload is overloaded: email in the age of Gmail. CHI 2014. doi:10.1145/2556288.2557013</li>
+<li>Joulin, A., Grave, E., Bojanowski, P. &amp; Mikolov, T. (2017). Bag of tricks for efficient text classification. EACL 2017. arXiv:1607.01759</li>
+<li>Koren, Y., Liberty, E., Maarek, Y. &amp; Sandler, R. (2011). Automatically tagging email by leveraging other users' folders. KDD 2011. doi:10.1145/2020408.2020560</li>
+<li>Meng, Y., Zhang, Y., Huang, J., Xiong, C., Ji, H., Zhang, C. &amp; Han, J. (2020). Text classification using label names only: a language model self-training approach. EMNLP 2020. arXiv:2010.07245</li>
+<li>Narang, K., Dumais, S. T., Craswell, N., Liebling, D. &amp; Ai, Q. (2017). Large-scale analysis of email search and organizational strategies. CHIIR 2017. doi:10.1145/3020165.3020175</li>
+<li>Northcutt, C. G., Athalye, A. &amp; Mueller, J. (2021). Pervasive label errors in test sets destabilize machine learning benchmarks. NeurIPS Datasets and Benchmarks. arXiv:2103.14749</li>
+<li>Ratner, A., Bach, S. H., Ehrenberg, H., Fries, J., Wu, S. &amp; Ré, C. (2017). Snorkel: rapid training data creation with weak supervision. PVLDB 11(3). doi:10.14778/3157794.3157797 ; arXiv:1711.10160</li>
+<li>Segal, R. B. &amp; Kephart, J. O. (1999). MailCat: an intelligent assistant for organizing e-mail. Autonomous Agents 1999. doi:10.1145/301136.301209</li>
+<li>Snell, J., Swersky, K. &amp; Zemel, R. (2017). Prototypical networks for few-shot learning. NeurIPS 2017. arXiv:1703.05175</li>
+<li>Tunstall, L., Reimers, N., Jo, U. E. S., Bates, L., Korat, D., Wasserblat, M. &amp; Pereg, O. (2022). Efficient few-shot learning without prompts (SetFit). arXiv:2209.11055</li>
+<li>Whittaker, S., Matthews, T., Cerruti, J., Badenes, H. &amp; Tang, J. (2011). Am I wasting my time organizing email? A study of email refinding. CHI 2011. doi:10.1145/1978942.1979457</li>
+<li>Whittaker, S. &amp; Sidner, C. (1996). Email overload: exploring personal information management of email. CHI '96. doi:10.1145/238386.238530 (numbers read through Grevet et al. 2014)</li>
+</ul>
+<p>Read today in full: Whittaker et al. 2011, Grbovic et al. 2014, Bekkerman et al. 2004, Cecchinato et al. 2016, Grevet et al. 2014, RFC 9051, RFC 8621, RFC 9979 (parts). Abstracts only: Narang et al. 2017, Ratner et al. 2017, Meng et al. 2020, Tunstall et al. 2022, Arazo et al. 2020, Northcutt et al. 2021, Snell et al. 2017. Not re-read today, cited from earlier knowledge or secondary reports and marked so: Whittaker &amp; Sidner 1996, Fisher et al. 2006 (through Grevet et al.'s table), Segal &amp; Kephart 1999, Bergman et al. 2008, Frénay &amp; Verleysen 2014, Chang et al. 2009, Bälter 2000 (through Grbovic et al.), Koren et al. 2011 (through Grbovic et al.).</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="./persons.html" class="md-footer__link md-footer__link--prev" aria-label="Previous: The persons one does admin for">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                The persons one does admin for
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="./link-graph.html" class="md-footer__link md-footer__link--next" aria-label="Next: The chain of ties">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                The chain of ties
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; 2026 Aurélien Pierre · Sioul is free software, under the GPL-3.0-or-later licence.
+    </div>
+  
+  
+    <nav class="sioul-footer-links" aria-label="More about Sioul">
+      <a href="../../privacy.html">Privacy policy</a>
+      <a href="../../terms.html">Terms of use</a>
+      <a href="../index.html">For developers</a>
+      <a href="https://github.com/aurelienpierre/sioul" rel="noopener">Source code on GitHub</a>
+      <a href="https://github.com/aurelienpierre/sioul/issues" rel="noopener">Questions and reports, on GitHub</a>
+    </nav>
+  
+  
+    <div class="sioul-footer-made">
+      Made with
+      <a href="https://zensical.org/" target="_blank" rel="noopener">Zensical</a>
+    </div>
+  
+</div>
+      
+        
+<div class="md-social">
+  
+    
+    
+    
+    
+    <a href="https://github.com/aurelienpierre/sioul" target="_blank" rel="noopener" title="Sioul&#x27;s sources and issues, on GitHub" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M216.5 362.5c-66-8-112.5-55.5-112.5-117 0-25 9-52 24-70-6.5-16.5-5.5-51.5 2-66 20-2.5 47 8 63 22.5 19-6 39-9 63.5-9s44.5 3 62.5 8.5c15.5-14 43-24.5 63-22 7 13.5 8 48.5 1.5 65.5 16 19 24.5 44.5 24.5 70.5 0 61.5-46.5 108-113.5 116.5 17 11 28.5 35 28.5 62.5v52c0 15 12.5 23.5 27.5 17.5C441 459.5 512 369 512 257 512 115.5 397 0 255.5 0S0 115.5 0 257c0 111 70.5 203 165.5 237.5 13.5 5 26.5-4 26.5-17.5v-40c-7 3-16 5-24 5-33 0-52.5-18-66.5-51.5-5.5-13.5-11.5-21.5-23-23-6-.5-8-3-8-6 0-6 10-10.5 20-10.5 14.5 0 27 9 40 27.5 10 14.5 20.5 21 33 21s20.5-4.5 32-16c8.5-8.5 15-16 21-21"/></svg>
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog" role="status" aria-atomic="true">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      
+      
+        
+        
+      <script id="__config" type="application/json">{"annotate":null,"base":"../..","features":["content.code.copy","content.tooltips","navigation.footer","navigation.instant","navigation.sections","navigation.tabs","search.highlight"],"redirect":null,"search":"../../assets/javascripts/workers/search.7d14d953.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.67a597eb.min.js"></script>
+      
+    
+  </body>
+</html>

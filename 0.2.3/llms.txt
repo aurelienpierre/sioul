@@ -1,0 +1,25 @@
+# Sioul
+
+> Sioul is a personal organizer for mail, tasks and everyday administration. This index points AI assistants to the canonical user documentation; it does not grant access to a user's Sioul data.
+
+Use the guide in the language you prefer:
+
+- [French documentation index](https://sioul.aurelienpierre.com/fr/llms.txt)
+- [Complete Markdown site mirror](https://sioul.aurelienpierre.com/ai/llms.txt): plain Markdown copies of all English website pages, including the developer notes, without rendered HTML or site navigation.
+- [Full website text](https://sioul.aurelienpierre.com/llms-full.txt): every Markdown page, concatenated with a language and page heading.
+
+## Getting started and AI agents
+
+- [Using an AI agent](https://sioul.aurelienpierre.com/guide/ai-agent.html): What an agent can read and prepare, consent boundaries, and how to connect Claude Code, Claude Desktop, or another MCP client.
+- [Install Sioul](https://sioul.aurelienpierre.com/guide/install.html): Download and install Sioul; find the command-line program required by local MCP clients.
+- [Settings](https://sioul.aurelienpierre.com/guide/settings.html): Configure Sioul, including the AI-agent access switches.
+- [Settings in plain Markdown](https://sioul.aurelienpierre.com/ai/guide/settings.md): the complete settings reference without rendered HTML.
+
+## Privacy and security
+
+- [Privacy and security](https://sioul.aurelienpierre.com/guide/privacy-security.html): How Sioul handles data, consent, local storage and connected services.
+- [Works with](https://sioul.aurelienpierre.com/guide/compatibility.html): Supported platforms and integrations, and what has or has not been tried.
+
+## For technical readers
+
+- [MCP server reference](https://sioul.aurelienpierre.com/dev/mcp.html): Protocol, tools, consent rules and transports. This is a developer reference; start with the user guide above for setup.
