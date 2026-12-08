@@ -1271,7 +1271,8 @@ fn moment_at(config: &Config, at: i64) -> Option<sioul_core::calls_line::When> {
 /// each letter read once (by its file's name) while the words stay the same;
 /// never the sound itself, kept in memory.
 fn voicemails(config: &Config, region: Option<&'static sioul_core::phones::Region>) -> Vec<Voicemail> {
-    type Folder = (Option<SystemTime>, Vec<Voicemail>);
+    // A folder's time when listed, its voicemails, and every letter listed (their memos kept).
+    type Folder = (Option<SystemTime>, Vec<Voicemail>, Vec<String>);
     static FOLDERS: Mutex<BTreeMap<PathBuf, Folder>> = Mutex::new(BTreeMap::new());
     static LETTERS: Mutex<BTreeMap<String, Option<Voicemail>>> = Mutex::new(BTreeMap::new());
     static READ_WITH: Mutex<Option<sioul_core::words::VoicemailWords>> = Mutex::new(None);
@@ -1294,14 +1295,14 @@ fn voicemails(config: &Config, region: Option<&'static sioul_core::phones::Regio
     for source in config.mail_sources() {
         for folder in [source.folder.join("new"), source.folder.join("cur")] {
             let stamp = changed(&folder);
-            if let Some((known, kept)) = folders.get(&folder)
+            if let Some((known, kept, _)) = folders.get(&folder)
                 && *known == stamp
                 && stamp.is_some()
             {
                 found.extend(kept.iter().cloned());
                 continue;
             }
-            let mut here = Vec::new();
+            let (mut here, mut listed) = (Vec::new(), Vec::new());
             if let Ok(entries) = crate::files::read_dir(&folder) {
                 for entry in entries.flatten() {
                     let name = entry.file_name().to_string_lossy().to_string();
@@ -1310,6 +1311,7 @@ fn voicemails(config: &Config, region: Option<&'static sioul_core::phones::Regio
                     }
                     let file = entry.path();
                     let unique = format!("{}/{}", source.account.as_deref().unwrap_or(""), sioul_core::maildir::unique_part(&name));
+                    listed.push(unique.clone());
                     let read = letters.entry(unique).or_insert_with(|| read_voicemail(&words, &file, &source.trusted_ids, region, &zone));
                     if let Some(v) = read {
                         here.push(Voicemail { path: file.clone(), ..v.clone() });
@@ -1317,15 +1319,22 @@ fn voicemails(config: &Config, region: Option<&'static sioul_core::phones::Regio
                 }
             }
             found.extend(here.iter().cloned());
-            folders.insert(folder, (stamp, here));
+            folders.insert(folder, (stamp, here, listed));
         }
     }
-    // Letters older than the list forgotten.
-    let kept: std::collections::BTreeSet<PathBuf> = found.iter().map(|v| v.path.clone()).collect();
     if letters.len() > 4096 {
-        letters.retain(|_, v| v.as_ref().is_some_and(|v| kept.contains(&v.path)));
+        forget_unlisted(&mut letters, folders.values().flat_map(|(_, _, listed)| listed));
     }
     found
+}
+
+/// The memos of letters no folder lists any more forgotten; those still
+/// listed kept, voicemail or not, so that a folder that changes reads its
+/// new letters alone. Dropping every "not a voicemail" past 4096 read every
+/// letter's head again at each change of a large inbox.
+fn forget_unlisted<'a>(letters: &mut BTreeMap<String, Option<Voicemail>>, listed: impl Iterator<Item = &'a String>) {
+    let listed: std::collections::BTreeSet<&String> = listed.collect();
+    letters.retain(|unique, _| listed.contains(unique));
 }
 
 fn read_voicemail(words: &sioul_core::words::VoicemailWords, file: &Path, trusted: &[String], region: Option<&'static sioul_core::phones::Region>, zone: &jiff::tz::TimeZone) -> Option<Voicemail> {
@@ -1660,6 +1669,18 @@ pub(crate) fn setup_change(verb: &str, json: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Past 4096 memos, those of letters still listed stay, voicemail or not
+    /// ("not one": None), and only those no folder lists go: a large inbox
+    /// that changes reads its new letters alone, never every head again.
+    #[test]
+    fn letters_still_listed_keep_their_memo() {
+        let mut letters: BTreeMap<String, Option<Voicemail>> = (0..5000).map(|n| (format!("acc/{n}"), None)).collect();
+        let listed: Vec<String> = (100..5000).map(|n| format!("acc/{n}")).collect();
+        forget_unlisted(&mut letters, listed.iter());
+        assert_eq!(letters.len(), 4900, "the letters listed kept, not a voicemail as they are");
+        assert!(!letters.contains_key("acc/0") && letters.contains_key("acc/100"));
+    }
 
     /// The owner's word of 4 December 2026 (calls, one place): once a phone has its
     /// own calls line, the call screening's card shows numbers not in your
