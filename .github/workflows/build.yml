@@ -43,6 +43,12 @@ on:
         description: 'Every test, whatever changed'
         type: boolean
         default: true
+      # release.yml's "Whole tests": the tag's commit, which a run started by
+      # hand with a tag does not start from (github.ref is then the branch).
+      ref:
+        description: 'The commit to test (a tag); empty: the one the run started from'
+        type: string
+        default: ''
   workflow_dispatch:
     inputs:
       bundle:
@@ -101,6 +107,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          ref: ${{ inputs.ref }}
           # The history back to the last green run, for the diff.
           fetch-depth: 0
 
@@ -169,6 +176,8 @@ jobs:
         run: git config --global core.autocrlf false
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ inputs.ref }}
 
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
@@ -369,6 +378,7 @@ jobs:
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          ref: ${{ inputs.ref }}
           # The diff from the last green run (job "scope").
           fetch-depth: 0
 
@@ -488,6 +498,7 @@ jobs:
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          ref: ${{ inputs.ref }}
           fetch-depth: 0
 
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
