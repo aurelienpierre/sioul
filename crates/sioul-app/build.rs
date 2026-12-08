@@ -367,6 +367,7 @@ fn main() {
     if !android {
         cpp.push("cpp/pictures.cpp");
     }
+    let cpp = headers_beside_moc(&cpp);
     let builder = CxxQtBuilder::new_qml_module(QmlModule::new("com.aurelienpierre.sioul").depend("QtQuick").qml_files(pages))
         .files(["src/backend.rs", "src/desktop.rs", "src/storegate.rs"])
         .cpp_files(cpp)
@@ -390,6 +391,38 @@ fn main() {
         .build();
     // After the window's C++, so that the linker finds ZXing's symbols for cpp/codereader.cpp.
     zxing();
+}
+
+/// The window's C++ files, each header (moc reads it) copied into the build
+/// folder beside moc's output first. moc includes the header it read by a
+/// path relative to its own output (`../../../../../../../crates/sioul-app/cpp/textspacing.h`
+/// from the build folder in the tree), which leads nowhere when the build
+/// folder is elsewhere, or reached through a link (`CARGO_TARGET_DIR`, a
+/// `target` link to another disk: TODO 5ah, 8 December 2026): the compiler
+/// climbs the link's real folders. Copied under `OUT_DIR`, the header and
+/// moc's output share a folder, and the relative path stays inside it. The
+/// `.cpp` files still include the header of `cpp/` beside them: the same
+/// text. A header copied only when it changed, so that a build in place
+/// is not made again for nothing.
+fn headers_beside_moc(files: &[&str]) -> Vec<std::path::PathBuf> {
+    let out = std::path::PathBuf::from(std::env::var_os("OUT_DIR").expect("cargo sets OUT_DIR")).join("cpp-headers");
+    std::fs::create_dir_all(&out).expect("the headers' folder in OUT_DIR");
+    files
+        .iter()
+        .map(|file| {
+            let path = std::path::Path::new(file);
+            if path.extension().is_none_or(|e| e != "h") {
+                return path.to_path_buf();
+            }
+            println!("cargo::rerun-if-changed={file}");
+            let text = std::fs::read(path).unwrap_or_else(|e| panic!("{file}: {e}"));
+            let copy = out.join(path.file_name().expect("a header's name"));
+            if std::fs::read(&copy).ok().as_deref() != Some(text.as_slice()) {
+                std::fs::write(&copy, &text).unwrap_or_else(|e| panic!("{}: {e}", copy.display()));
+            }
+            copy
+        })
+        .collect()
 }
 
 /// ZXing-C++, the barcode and QR code reader (docs/supplies.md, "Codes"),
