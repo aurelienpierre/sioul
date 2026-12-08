@@ -162,7 +162,8 @@ static ITEMS: Mutex<bool> = Mutex::new(false);
 pub(crate) fn items_tick(qt: &QtThread, shared: &Arc<Shared>) {
     let config = load_config();
     let device = device();
-    let rules = sioul_core::wiring::store::Rules::load(&sioul_core::wiring::store::path()).unwrap_or_default();
+    let mut rules = sioul_core::wiring::store::Rules::load(&sioul_core::wiring::store::path()).unwrap_or_default();
+    rules.open_to_agents_here(&config);
     let presets = engine::presets_on(&config);
     if sioul_core::wiring::items::watched(rules.running().chain(&presets)).is_empty() {
         return;

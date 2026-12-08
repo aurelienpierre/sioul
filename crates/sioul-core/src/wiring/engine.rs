@@ -544,7 +544,9 @@ impl Engine<'static> {
 
 impl<'a> Engine<'a> {
     /// The engine from what the caller read already.
-    pub fn of(config: &Config, device: &str, now: &Zoned, rules: Rules, store: Option<ProjectStore>, senders: Senders, problems: Vec<String>) -> Engine<'a> {
+    pub fn of(config: &Config, device: &str, now: &Zoned, mut rules: Rules, store: Option<ProjectStore>, senders: Senders, problems: Vec<String>) -> Engine<'a> {
+        // An agent's rule runs within the projects open to agents now (`Rule::agent_scope`).
+        rules.open_to_agents = store::open_projects(store.as_ref(), config);
         let models = store::models(&rules, store.as_ref());
         let sources = config.mail_sources();
         let own = crate::porch::own_addresses(&sources);

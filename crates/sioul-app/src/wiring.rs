@@ -432,6 +432,14 @@ pub(crate) fn view(shared: &Shared) -> String {
         if twins.contains_key(&rule.id) {
             row.mark = "twin";
             row.mark_text = tr().text("rules-twin", None);
+        } else if rule.by_agent() {
+            // An AI agent wrote it: it acts within the projects open to agents, and says when it cannot now.
+            let open = sioul_core::wiring::store::open_projects(projects.as_ref(), &config);
+            row.mark = "agent";
+            row.mark_text = match rule.agent_scope(&|p: &str| open.contains(p)) {
+                Ok(()) => tr().text("rules-by-agent", None),
+                Err(id) => format!("{} {}", tr().text("rules-by-agent", None), tr().text(id, None)),
+            };
         }
         if let Some(preset) = shipped(&rule.preset) {
             row.preset = rule.preset.clone();
@@ -769,8 +777,9 @@ fn private_preview(request: sioul_core::wiring::preview_request::Request) -> Pri
         left_alone: Vec::new(),
         error,
     };
-    let Ok((items, would)) = kept_preview(&request.rule) else {
-        return fallback("Sioul could not complete this private rule preview.".into());
+    let (items, would) = match kept_preview(&request.rule) {
+        Ok(found) => found,
+        Err(why) => return fallback(format!("Sioul could not complete this private rule preview: {why}")),
     };
     let mut changed_addresses = BTreeSet::new();
     let mut changed = Vec::new();
@@ -786,7 +795,19 @@ fn private_preview(request: sioul_core::wiring::preview_request::Request) -> Pri
         .map(|item| PrivatePreviewRow { kind: item.kind.into(), title: item.title.clone(), does: String::new() })
         .collect();
     let text = say("rules-private-preview-summary", &[("changed", changed_addresses.len().to_string()), ("left", left_alone.len().to_string())]);
-    PrivatePreviewed { private: true, request_id, text, changed, left_alone, error: String::new() }
+    PrivatePreviewed { private: true, request_id, text, changed: capped(changed), left_alone: capped(left_alone), error: String::new() }
+}
+
+/// The private report's rows a list shows (review of 8 December 2026, S4, and the outside audit): the first ones, then one line for the rest.
+const PRIVATE_PREVIEW_ROWS: usize = 50;
+
+fn capped(mut rows: Vec<PrivatePreviewRow>) -> Vec<PrivatePreviewRow> {
+    if rows.len() > PRIVATE_PREVIEW_ROWS {
+        let more = rows.len() - PRIVATE_PREVIEW_ROWS;
+        rows.truncate(PRIVATE_PREVIEW_ROWS);
+        rows.push(PrivatePreviewRow { kind: String::new(), title: say("rules-private-preview-more", &[("count", more.to_string())]), does: String::new() });
+    }
+    rows
 }
 
 /// Take queued MCP requests and compute their full reports locally; only the

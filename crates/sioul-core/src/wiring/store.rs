@@ -49,11 +49,21 @@
 //!
 //! Every other rule and model, and every other line of the file, stays as
 //! it was when one changes: only the changed entry's table is written anew.
+//!
+//! - **A rule an AI agent wrote** (`by = "agent"`, review of 8 December
+//!   2026, B4): saved off, the person turns it on in the Rules page; at every
+//!   run it reaches only what the person opened to agents then
+//!   (`Rule::agent_scope`, `Rules::running`): its "when" holds to projects
+//!   open to agents by a condition "project is …", any project it names is
+//!   open, and it never changes what reaches the person (mail marked, moved
+//!   or hidden, a call declined, do-not-disturb, a pause). Closed later, it
+//!   stops. A Sioul before this one knows no key `by`, and so keeps such a
+//!   rule as written and never runs it.
 
 use crate::supplies::Use;
 use crate::wiring::declare::{self, Value};
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use toml_edit::{ArrayOfTables, DocumentMut, Item, Table};
 
@@ -62,6 +72,23 @@ pub const FILE: &str = "rules.toml";
 
 /// The format this Sioul reads and writes.
 pub const FORMAT: u32 = 1;
+
+/// `Rule::by` of a rule an AI agent wrote.
+pub const BY_AGENT: &str = "agent";
+
+/// Whether an action changes what reaches the person, which an agent's rule
+/// never does (B4): mail marked read, moved, archived, hidden from a topic or
+/// junked; a call declined; do-not-disturb; a pause.
+pub fn changes_what_reaches(action: &str, writes: declare::Writes) -> bool {
+    use declare::Writes as W;
+    matches!(writes, W::MailMark | W::MailFolder | W::Topic | W::Call | W::Mode | W::Send | W::Trash | W::Pay | W::Setting | W::Health) || action == "pause"
+}
+
+/// The projects open to agents in `store`, by id (`consent::Consent`).
+pub fn open_projects(store: Option<&crate::projects::ProjectStore>, config: &crate::config::Config) -> BTreeSet<String> {
+    let projects = store.map(|s| s.projects.clone()).unwrap_or_default();
+    crate::consent::Consent::new(&projects, config.mcp.outside_projects).open_projects().into_iter().collect()
+}
 
 /// The rules' list on this device: `$XDG_DATA_HOME/sioul/rules.toml`.
 pub fn path() -> PathBuf {
@@ -203,6 +230,11 @@ pub struct Rule {
     /// and goes on running the older setting itself.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub origin: String,
+    /// Who wrote it last: "" the person (the window, the command line, a
+    /// preset), `BY_AGENT` an AI agent through `sioul mcp`, whose rule runs
+    /// only within what the person opened to agents (`agent_scope`).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub by: String,
     /// What this Sioul does not know in it, said for a reader ("when.event =
     /// is-forwarded"): kept as written, never run, never edited here.
     #[serde(default, skip_deserializing)]
@@ -222,7 +254,7 @@ fn is_zero(n: &u8) -> bool {
 
 impl PartialEq for Rule {
     fn eq(&self, other: &Rule) -> bool {
-        (&self.id, self.on, self.since, &self.when, &self.then, &self.preset, self.needs, &self.origin, &self.unknown) == (&other.id, other.on, other.since, &other.when, &other.then, &other.preset, other.needs, &other.origin, &other.unknown)
+        (&self.id, self.on, self.since, &self.when, &self.then, &self.preset, self.needs, &self.origin, &self.by, &self.unknown) == (&other.id, other.on, other.since, &other.when, &other.then, &other.preset, other.needs, &other.origin, &other.by, &other.unknown)
     }
 }
 
@@ -320,12 +352,17 @@ pub struct Rules {
     pub version: u32,
     pub rules: Vec<Rule>,
     pub models: Vec<Model>,
+    /// The projects open to agents now, by id, as whoever runs the rules
+    /// read them (`open_to_agents_here`, `Engine::of`): an agent's rule runs
+    /// only within them (`running`). Empty, as read from the file: no
+    /// agent's rule runs.
+    pub open_to_agents: BTreeSet<String>,
     doc: DocumentMut,
 }
 
 impl Default for Rules {
     fn default() -> Rules {
-        Rules { path: path(), version: FORMAT, rules: Vec::new(), models: Vec::new(), doc: DocumentMut::new() }
+        Rules { path: path(), version: FORMAT, rules: Vec::new(), models: Vec::new(), open_to_agents: BTreeSet::new(), doc: DocumentMut::new() }
     }
 }
 
@@ -361,7 +398,7 @@ impl Rules {
         };
         let rules = list("rule")?.iter().enumerate().map(|(at, table)| read_rule(table, at)).collect();
         let models = list("model")?.iter().enumerate().map(|(at, table)| read_model(table, at)).collect();
-        Ok(Rules { path: path.to_path_buf(), version, rules, models, doc })
+        Ok(Rules { path: path.to_path_buf(), version, rules, models, open_to_agents: BTreeSet::new(), doc })
     }
 
     /// Read, changed by `f` and written back, under the file's lock, which
@@ -494,7 +531,15 @@ impl Rules {
     pub fn running(&self) -> impl Iterator<Item = &Rule> {
         let read_only = self.read_only();
         let twins = self.twins();
-        self.rules.iter().filter(move |r| !read_only && r.runs() && !twins.contains_key(&r.id))
+        let open = |project: &str| self.open_to_agents.contains(project);
+        self.rules.iter().filter(move |r| !read_only && r.runs() && !twins.contains_key(&r.id) && (!r.by_agent() || r.agent_scope(&open).is_ok()))
+    }
+
+    /// The projects open to agents now, as this device's projects say
+    /// (`consent::Consent`), for an agent's rule to run within (`running`).
+    pub fn open_to_agents_here(&mut self, config: &crate::config::Config) {
+        let store = config.places().and_then(|places| crate::projects::ProjectStore::open(&places).ok());
+        self.open_to_agents = open_projects(store.as_ref(), config);
     }
 
     /// The rules that do exactly what another rule that runs does (the same
@@ -628,6 +673,9 @@ fn rule_table(rule: &Rule) -> Table {
     if !rule.origin.is_empty() {
         table["origin"] = value(&rule.origin);
     }
+    if !rule.by.is_empty() {
+        table["by"] = value(&rule.by);
+    }
     let mut when = Table::new();
     when.set_dotted(true);
     when["type"] = value(&rule.when.kind);
@@ -727,7 +775,7 @@ fn shape(value: Value, text: &str) -> Option<&'static str> {
 
 /// What a rule as JSON or TOML says, without its place: to know whether it changed.
 fn print(rule: &Rule) -> String {
-    serde_json::to_string(&(&rule.id, &rule.when, &rule.then, &rule.preset, rule.needs, &rule.origin)).unwrap_or_default()
+    serde_json::to_string(&(&rule.id, &rule.when, &rule.then, &rule.preset, rule.needs, &rule.origin, &rule.by)).unwrap_or_default()
 }
 
 impl Rule {
@@ -740,6 +788,52 @@ impl Rule {
     /// this Sioul's phase, nothing missing.
     pub fn runs(&self) -> bool {
         self.on && self.problem().is_none()
+    }
+
+    /// Whether an AI agent wrote it last (`by`).
+    pub fn by_agent(&self) -> bool {
+        self.by == BY_AGENT
+    }
+
+    /// Whether an agent's rule keeps within what the person opened to agents
+    /// (`open`: whether a project is open now), as a message id
+    /// ("rules-agent-…") when not: its "when" is held to projects by a
+    /// condition "project is …" that every other condition joins ("all"),
+    /// each of those projects open; a project its "then" names is open, or
+    /// is the subject's own; and its action never changes what reaches the
+    /// person (`changes_what_reaches`). Asked when an agent writes it, and
+    /// at every run (`Rules::running`): a project closed since stops it.
+    pub fn agent_scope(&self, open: &dyn Fn(&str) -> bool) -> Result<(), &'static str> {
+        let action = declare::of(&self.then.kind).and_then(|t| t.action(&self.then.action));
+        if action.is_none_or(|a| changes_what_reaches(a.id, a.writes)) || self.when.kind == "call" {
+            return Err("rules-agent-reach");
+        }
+        let held: Vec<&Condition> = self.when.conditions.iter().filter(|c| c.field == "project" && c.test == "is").collect();
+        if held.is_empty() || (!self.when.join.is_all() && self.when.conditions.len() > 1) {
+            return Err("rules-agent-unheld");
+        }
+        if held.iter().any(|c| c.value.is_empty() || c.value.iter().any(|p| p.trim().is_empty() || !open(p.trim()))) {
+            return Err("rules-agent-closed");
+        }
+        // A project's own model ("<project>/<model>"): that project open.
+        if let Some(model) = self.then.with.get("model").and_then(Param::text)
+            && let Some((project, _)) = model.split_once('/')
+            && !open(project)
+        {
+            return Err("rules-agent-closed");
+        }
+        for (key, param) in &self.then.with {
+            let names_project = key == "project" || declare::of(&self.then.kind).and_then(|t| t.action(&self.then.action)).and_then(|a| a.param(key)).is_some_and(|p| p.value == Value::Project);
+            if !names_project {
+                continue;
+            }
+            match (param.text(), param.from()) {
+                (Some(project), _) if open(&project) => {}
+                (None, Some("project")) => {}
+                _ => return Err("rules-agent-closed"),
+            }
+        }
+        Ok(())
     }
 
     /// What keeps it from running, as a message id ("rules-problem-…"); none when it can.
@@ -891,7 +985,7 @@ fn unknown_in(rule: &Rule) -> Vec<String> {
 }
 
 /// The keys a rule's parts take.
-const RULE_KEYS: &[&str] = &["id", "on", "since", "preset", "needs", "origin", "when", "then"];
+const RULE_KEYS: &[&str] = &["id", "on", "since", "preset", "needs", "origin", "by", "when", "then"];
 const WHEN_KEYS: &[&str] = &["type", "event", "match", "if"];
 const CONDITION_KEYS: &[&str] = &["field", "test", "value", "until"];
 const THEN_KEYS: &[&str] = &["type", "action", "with"];

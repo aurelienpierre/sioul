@@ -218,3 +218,32 @@ pub fn redact(loaded: &mut Loaded, consent: &Consent) {
         project.routes.clear();
     }
 }
+
+/// The projects a rule names, in its conditions ("project is …", "is not …")
+/// or as a fixed value of its "then" (`tie-to-project`'s project).
+pub fn rule_projects(rule: &sioul_core::wiring::store::Rule) -> Vec<String> {
+    use sioul_core::wiring::declare::{self, Value};
+    let mut out: Vec<String> = rule.when.conditions.iter().filter(|c| c.field == "project").flat_map(|c| c.value.iter().map(|v| v.trim().to_string())).collect();
+    let action = declare::of(&rule.then.kind).and_then(|t| t.action(&rule.then.action));
+    for (key, param) in &rule.then.with {
+        if key == "project" || action.and_then(|a| a.param(key)).is_some_and(|p| p.value == Value::Project) {
+            out.extend(param.text());
+        }
+        // A project's own model, named "<project>/<model>".
+        if key == "model" && let Some((project, _)) = param.text().as_deref().and_then(|m| m.split_once('/')) {
+            out.push(project.to_string());
+        }
+    }
+    out.retain(|p| !p.is_empty());
+    out
+}
+
+/// Whether an agent may see a stored rule, preview it, turn it or change
+/// it (review of 8 December 2026, B5, B6): every project it names, in a
+/// condition or in what it does, open to agents; one naming none, while
+/// things outside projects are open; never one this Sioul does not know.
+/// A rule kept from agents is answered as a rule that does not exist.
+pub fn rule_open(rule: &sioul_core::wiring::store::Rule, consent: &Consent) -> bool {
+    let projects = rule_projects(rule);
+    rule.unknown.is_empty() && consent.allows_projects(projects.iter().map(String::as_str))
+}

@@ -145,7 +145,7 @@ fn make(root: &Path) -> PathBuf {
     // field existed, closed: every project is closed until opened.
     std::fs::write(
         store.join("sioul-cases.toml"),
-        "[[case]]\nid = \"housing\"\ntitle = \"Housing aid\"\nstatus = \"open\"\nai = true\n[[case.route]]\nfrom_domains = [\"housing.example\"]\n\n[[case]]\nid = \"taxes\"\ntitle = \"Zeugma taxes\"\nkind = \"project\"\nclient = \"Zeugma Ltd\"\nfiles = [\"taxes/\"]\nbudget = \"zeugma\"\n[[case.route]]\nfrom_domains = [\"finances.example\"]\n",
+        "[[case]]\nid = \"housing\"\ntitle = \"Housing aid\"\nstatus = \"open\"\nai = true\n[[case.route]]\nfrom_domains = [\"housing.example\"]\n\n[[case]]\nid = \"taxes\"\ntitle = \"Zeugma taxes\"\nkind = \"project\"\nclient = \"Zeugma Ltd\"\nfiles = [\"taxes/\"]\nbudget = \"zeugma\"\n[[case.route]]\nfrom_domains = [\"finances.example\"]\n[[case.model]]\nid = \"file-return\"\nname = \"File the Zeugma return\"\n",
     )
     .unwrap();
     std::fs::write(store.join("notes/letters.md"), "# Letters to the CAF\n\nRent receipts go in the blue folder.\n\n- [ ] scan the September receipt\n- [ ] pay FR76 3000 6000 0112 3456 7890 189\n").unwrap();
@@ -818,56 +818,128 @@ fn the_tools_listed() {
     assert_eq!(names.iter().filter(|n| n.contains("delete")).copied().collect::<Vec<_>>(), ["delete_event", "delete_task", "delete_movement"]);
 }
 
+/// Rules through MCP (review of 8 December 2026, B4 to B7): what an agent
+/// writes is saved off, marked as an agent's, held by a condition to
+/// projects open to agents, and never changes what reaches the person; an
+/// agent never turns a rule on, never changes the person's own; a rule kept
+/// from agents (a closed project named in its conditions or its "then") is
+/// never listed and answers as one that does not exist; each change is said
+/// in the window with Undo. One test: the rules' file is the home's.
 #[test]
-fn rules_can_be_added_and_edited_through_mcp() {
+fn rules_written_by_agents_stay_within_what_is_open_to_them() {
+    use sioul_core::wiring::store::{self, Rules};
     let home = home();
     let mut server = server();
     let catalogue = ask(&mut server, "resources/read", json!({"uri": "sioul:rules/catalogue.json"}));
     assert_eq!(catalogue["error"].is_null(), true, "{catalogue}");
     let catalogue_text = catalogue["result"]["contents"][0]["text"].as_str().unwrap();
     assert!(catalogue_text.contains("\"tie-to-project\"") && catalogue_text.contains("\"keep-attachments\""), "{catalogue_text}");
+    let _ = std::fs::remove_file(store::path());
 
-    let added = call(&mut server, "edit_rule", json!({
-        "action": "add",
-        "rule": {
-            "on": true,
-            "when": {"type": "message", "event": "arrives", "match": "all", "if": [{"field":"sender-domain","test":"is","value":["example.org"]}]},
-            "then": {"type": "message", "action": "tie-to-project", "with": {"project": "housing"}}
-        }
-    }));
+    // Any mail tied into an open project would carry closed projects' and work mail to the agent: refused.
+    let unheld = call(&mut server, "edit_rule", json!({"action": "add", "rule": {
+        "when": {"type": "message", "event": "arrives", "if": [{"field":"sender-domain","test":"is","value":["example.org"]}]},
+        "then": {"type": "message", "action": "tie-to-project", "with": {"project": "housing"}}
+    }}));
+    assert_eq!(unheld["isError"], true, "{unheld}");
+    assert!(text(&unheld).contains("project is"), "{unheld}");
+    let held = json!({"type": "task", "event": "is-made", "if": [{"field": "project", "test": "is", "value": ["housing"]}]});
+    let tell = json!({"type": "none", "action": "tell", "with": {"level": "quiet"}});
+    let on = call(&mut server, "edit_rule", json!({"action": "add", "rule": {"on": true, "when": held, "then": tell}}));
+    assert_eq!(on["isError"], true, "an agent never turns a rule on: {on}");
+    let any = call(&mut server, "edit_rule", json!({"action": "add", "rule": {"when": {"type": "task", "event": "is-made", "match": "any", "if": [{"field": "project", "test": "is", "value": ["housing"]}, {"field": "title", "test": "has-words", "value": ["rent"]}]}, "then": tell}}));
+    assert_eq!(any["isError"], true, "a condition joined by “any” holds nothing: {any}");
+    let closed = call(&mut server, "edit_rule", json!({"action": "add", "rule": {"when": {"type": "task", "event": "is-made", "if": [{"field": "project", "test": "is", "value": ["taxes"]}]}, "then": tell}}));
+    assert_eq!(closed["isError"], true, "{closed}");
+    assert!(text(&closed).contains("closed to agents"), "{closed}");
+    let hides = call(&mut server, "edit_rule", json!({"action": "add", "rule": {"when": {"type": "message", "event": "arrives", "if": [{"field": "project", "test": "is", "value": ["housing"]}]}, "then": {"type": "message", "action": "mark-read"}}}));
+    assert_eq!(hides["isError"], true, "never what reaches the person: {hides}");
+    let declines = call(&mut server, "edit_rule", json!({"action": "add", "rule": {"when": {"type": "call", "event": "rings", "if": [{"field": "project", "test": "is", "value": ["housing"]}]}, "then": {"type": "call", "action": "decline"}}}));
+    assert_eq!(declines["isError"], true, "never a call declined: {declines}");
+
+    let (_, journal) = sioul_core::agentwrites::since(u64::MAX);
+    let added = call(&mut server, "edit_rule", json!({"action": "add", "rule": {"when": held, "then": tell}}));
     assert_eq!(added["isError"], false, "{added}");
+    assert_eq!(added["structuredContent"]["on"], false);
     let id = added["structuredContent"]["id"].as_str().unwrap().to_string();
+    let saved = Rules::load(&store::path()).unwrap();
+    let rule = saved.get(&id).unwrap();
+    assert!(rule.by_agent() && !rule.on && rule.unknown.is_empty(), "{rule:?}");
+    let (said, _) = sioul_core::agentwrites::since(journal);
+    let said = said.into_iter().find(|s| s.line.starts_with("An AI agent added a rule")).expect("said in the window");
+    assert_eq!(said.files[0].path, store::path(), "Undo puts the rules back");
 
     let listed = call(&mut server, "list_rules", json!({"id": id.clone()}));
     assert_eq!(listed["isError"], false, "{listed}");
-    assert_eq!(listed["structuredContent"]["rules"][0]["id"], id);
-
-    let edited = call(&mut server, "edit_rule", json!({
-        "action": "edit",
-        "id": id,
-        "rule": {
-            "on": false,
-            "when": {"type": "message", "event": "arrives", "match": "all", "if": [{"field":"sender-domain","test":"is","value":["example.org"]}]},
-            "then": {"type": "message", "action": "tie-to-project", "with": {"project": "housing"}}
-        }
-    }));
+    assert_eq!(listed["structuredContent"]["rules"][0]["by"], "agent");
+    let turn_on = call(&mut server, "edit_rule", json!({"action": "set_on", "id": id.clone(), "on": true}));
+    assert_eq!(turn_on["isError"], true, "{turn_on}");
+    let edited = call(&mut server, "edit_rule", json!({"action": "edit", "id": id.clone(), "rule": {"when": {"type": "task", "event": "is-made", "if": [{"field": "project", "test": "is", "value": ["housing"]}, {"field": "title", "test": "has-words", "value": ["rent"]}]}, "then": tell}}));
     assert_eq!(edited["isError"], false, "{edited}");
-    assert_eq!(edited["structuredContent"]["on"], false);
-
-    let off = call(&mut server, "edit_rule", json!({"action": "set_on", "id": edited["structuredContent"]["id"].as_str().unwrap(), "on": true}));
+    let off = call(&mut server, "edit_rule", json!({"action": "set_on", "id": id.clone(), "on": false}));
     assert_eq!(off["isError"], false, "{off}");
-    assert_eq!(off["structuredContent"]["on"], true);
 
-    let closed = call(&mut server, "edit_rule", json!({
-        "action": "add",
-        "rule": {
-            "on": true,
-            "when": {"type": "message", "event": "arrives", "if": [{"field":"sender-domain","test":"is","value":["example.org"]}]},
-            "then": {"type": "message", "action": "tie-to-project", "with": {"project": "taxes"}}
+    // The person's own rules: one of a closed project's, by a condition alone; one open to agents.
+    let mine = |rule: Value| -> String {
+        let rule = super::write::one_rule_shape(&rule).unwrap();
+        Rules::change(&store::path(), |rules| rules.put(rule, 0)).unwrap().unwrap()
+    };
+    let secret = mine(json!({"on": true, "when": {"type": "task", "event": "is-made", "if": [{"field": "project", "test": "is", "value": ["taxes"]}]}, "then": tell}));
+    let own = mine(json!({"on": true, "when": held, "then": tell}));
+    let listed = call(&mut server, "list_rules", json!({}));
+    assert!(!listed.to_string().contains(&secret) && !listed.to_string().contains("taxes") && !listed.to_string().contains("Zeugma"), "{listed}");
+    assert!(listed.to_string().contains(&own), "{listed}");
+    let missing = call(&mut server, "edit_rule", json!({"action": "set_on", "id": "no-such-rule", "on": false}));
+    for (tool, arguments) in [
+        ("list_rules", json!({"id": secret.clone()})),
+        ("edit_rule", json!({"action": "set_on", "id": secret.clone(), "on": false})),
+        ("edit_rule", json!({"action": "edit", "id": secret.clone(), "rule": {"when": held, "then": tell}})),
+        ("preview_rule", json!({"id": secret.clone()})),
+    ] {
+        let kept = call(&mut server, tool, arguments);
+        assert_eq!(kept["isError"], true, "{tool}: {kept}");
+        if tool != "preview_rule" {
+            assert_eq!(text(&kept).replace(&secret, "ID"), text(&missing).replace("no-such-rule", "ID"), "{tool}: a kept rule answers as a missing one");
         }
-    }));
-    assert_eq!(closed["isError"], true, "{closed}");
-    assert!(text(&closed).contains("kept from agents"), "{closed}");
+    }
+    for arguments in [json!({"action": "set_on", "id": own.clone(), "on": false}), json!({"action": "edit", "id": own.clone(), "rule": {"when": held, "then": tell}})] {
+        let refused = call(&mut server, "edit_rule", arguments);
+        assert_eq!(refused["isError"], true, "the person's own rule: {refused}");
+        assert!(text(&refused).contains("the person's own"), "{refused}");
+    }
+    assert!(Rules::load(&store::path()).unwrap().get(&own).unwrap().on, "left as it was");
+
+    // The outside audit of 8 December 2026: a closed project's model is never
+    // listed, nor a rule that names it; with things outside projects closed,
+    // neither is a rule that names no project, nor one that takes its
+    // project from what it acts on.
+    let models = listed["structuredContent"]["models"].as_array().unwrap();
+    assert!(!models.iter().any(|m| m["id"] == "taxes/file-return"), "{models:?}");
+    let by_model = mine(json!({"on": true, "when": {"type": "task", "event": "is-made", "if": [{"field": "title", "test": "has-words", "value": ["return"]}]}, "then": {"type": "task", "action": "make", "with": {"model": "taxes/file-return", "title": {"from": "title"}}}}));
+    let global = mine(json!({"on": true, "when": {"type": "task", "event": "is-made", "if": [{"field": "title", "test": "has-words", "value": ["rent"]}]}, "then": tell}));
+    let inherited = mine(json!({"on": true, "when": {"type": "message", "event": "arrives", "if": [{"field": "sender-domain", "test": "is", "value": ["example.org"]}]}, "then": {"type": "message", "action": "tie-to-project", "with": {"project": {"from": "project"}}}}));
+    let listed = call(&mut server, "list_rules", json!({}));
+    assert!(!listed.to_string().contains(&by_model) && listed.to_string().contains(&global) && listed.to_string().contains(&inherited), "outside projects open: {listed}");
+    let closed_outside = home.root.join("config/sioul/outside-closed.toml");
+    write_config_with(&closed_outside, &std::fs::read_to_string(&home.config).unwrap(), "mcp.outside_projects", "false");
+    let mut apart = Server::new(&closed_outside, "en");
+    let listed = call(&mut apart, "list_rules", json!({}));
+    for hidden in [&by_model, &global, &inherited, &secret] {
+        assert!(!listed.to_string().contains(hidden.as_str()), "{hidden}: {listed}");
+        let asked = call(&mut apart, "list_rules", json!({"id": hidden}));
+        assert_eq!(text(&asked).replace(hidden.as_str(), "ID"), text(&missing).replace("no-such-rule", "ID"), "{asked}");
+    }
+    assert!(listed.to_string().contains(&own), "held to an open project: {listed}");
+    let _ = std::fs::remove_file(closed_outside);
+
+    // A draft's preview acts from now, as the same rule saved does.
+    let draft = call(&mut server, "preview_rule", json!({"rule": {"when": held, "then": tell}}));
+    let fresh = call(&mut server, "edit_rule", json!({"action": "add", "rule": {"when": held, "then": tell}}));
+    let saved = call(&mut server, "preview_rule", json!({"id": fresh["structuredContent"]["id"]}));
+    assert_eq!(draft["isError"], false, "{draft}");
+    assert_eq!(saved["isError"], false, "{saved}");
+    assert_eq!(draft["structuredContent"]["changed"], saved["structuredContent"]["changed"], "{draft} {saved}");
+    assert_eq!(draft["structuredContent"]["left_alone"], saved["structuredContent"]["left_alone"]);
     let _ = std::fs::remove_file(home.root.join("data/sioul/rules.toml"));
 }
 
@@ -953,6 +1025,38 @@ fn an_agent_changes_only_the_settings_meant_for_agents() {
         assert!(text(&refused).contains(&format!("“{key}” takes")), "{key} = {body}: {}", text(&refused));
     }
     assert_eq!(listed["structuredContent"]["takes"]["reading.size"], "a whole number from 8 to 40");
+}
+
+/// The rules' input schemas can be satisfied (mcp-ux, 2a): every object that
+/// forbids other properties declares each one it requires, down to a
+/// condition; a rule's "when" and "then" are declared.
+#[test]
+fn every_tool_schema_declares_what_it_requires() {
+    fn walk(name: &str, at: &str, schema: &Value) {
+        if schema["additionalProperties"] == false {
+            for needed in schema["required"].as_array().into_iter().flatten() {
+                assert!(schema["properties"][needed.as_str().unwrap()].is_object(), "{name}{at}: {needed} is required but not declared");
+            }
+        }
+        if let Some(properties) = schema["properties"].as_object() {
+            for (key, inner) in properties {
+                walk(name, &format!("{at}.{key}"), inner);
+            }
+        }
+        walk_items(name, at, schema);
+    }
+    fn walk_items(name: &str, at: &str, schema: &Value) {
+        if schema["items"].is_object() {
+            walk(name, &format!("{at}[]"), &schema["items"]);
+        }
+    }
+    for tool in super::tools::TOOLS {
+        walk(tool.name, "", &(tool.schema)());
+    }
+    let edit = super::tools::TOOLS.iter().find(|t| t.name == "edit_rule").unwrap();
+    let rule = &(edit.schema)()["properties"]["rule"];
+    assert!(rule["properties"]["when"]["properties"]["if"]["items"]["properties"]["field"].is_object(), "{rule}");
+    assert!(rule["properties"]["then"]["properties"]["with"].is_object(), "{rule}");
 }
 
 /// `edit_config read` gives the values of the settings an agent may change,

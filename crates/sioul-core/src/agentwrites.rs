@@ -76,6 +76,10 @@ impl Said {
                 return false;
             }
         }
+        // The rules' list put back (an agent's rule undone): every view of rules told, as its own writer does.
+        if self.files.iter().any(|f| f.path == crate::wiring::store::path()) {
+            crate::changes::said(crate::changes::Kind::Rules);
+        }
         true
     }
 }

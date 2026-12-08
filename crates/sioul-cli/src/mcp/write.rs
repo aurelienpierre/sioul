@@ -71,81 +71,98 @@ pub(super) fn one_rule_shape(value: &serde_json::Value) -> Result<sioul_core::wi
     serde_json::from_value(value.clone()).map_err(|e| format!("The rule is not valid: {e}"))
 }
 
-/// Add or edit one rule in the rules store. Unknown and newer declarations
-/// are refused by the store; project-specific actions keep to agent consent.
+/// Add, edit or turn off one rule an agent wrote (review of 8 December
+/// 2026, B4, B5, B7). What an agent writes is saved off and marked as an
+/// agent's (`Rule::by`): the person turns it on in the Rules page, after its
+/// preview, and at every run it reaches only what is open to agents then
+/// (`Rule::agent_scope`). An agent never turns a rule on, and never edits
+/// nor turns off a rule the person wrote; a rule kept from agents
+/// (`access::rule_open`) is answered as one that does not exist. Each change
+/// is said in the window with Undo.
 pub(super) fn edit_rule(s: &Session, args: &Args) -> Result<Answer, String> {
-    use sioul_core::wiring::store::Rules;
+    use sioul_core::wiring::store::{self, Rules};
 
     let action = args.needed("action")?;
+    if !matches!(action.as_str(), "add" | "edit" | "set_on") {
+        return Err("action is add, edit or set_on.".into());
+    }
     let now = jiff::Timestamp::now().as_second();
+    let path = store::path();
+    let projects = s.config.places().and_then(|places| sioul_core::projects::ProjectStore::open(&places).ok());
+    let consent = Consent::new(&projects.as_ref().map(|p| p.projects.clone()).unwrap_or_default(), s.config.mcp.outside_projects);
+    let existing = Rules::load(&path).map_err(|e| format!("The rules cannot be read: {e}"))?;
+    // A stored rule an agent may reach; one kept from it, or unknown here, answers as none.
+    let stored = |id: &str| existing.get(id).filter(|rule| access::rule_open(rule, &consent)).cloned().ok_or_else(|| format!("Sioul has no rule “{}”.", one_line(id)));
+    let names = sioul_core::wiring::words::Names::load(&s.config, projects.as_ref(), &existing);
+
     if action == "set_on" {
         let id = args.needed("id")?;
         let on = args.raw("on").ok_or_else(|| "set_on needs “on”: true or false.".to_string())
             .and_then(|value| value.as_bool().ok_or_else(|| "“on” is true or false.".to_string()))?;
-        let changed = Rules::change(&sioul_core::wiring::store::path(), |rules| rules.set_on(&id, on, now))?;
-        if !changed {
-            let rules = Rules::load(&sioul_core::wiring::store::path()).map_err(|e| format!("The rules cannot be read: {e}"))?;
-            if rules.get(&id).is_none() { return Err(format!("Sioul has no rule “{}”.", one_line(&id))); }
-            if !on { return Ok(Answer { text: format!("Rule {id} is already off."), data: json!({"id": id, "on": false, "changed": false}) }); }
-            return Err(format!("Rule {id} cannot run here; its state was kept off."));
+        let rule = stored(&id)?;
+        if on {
+            return Err("An agent does not turn a rule on: the person turns it on in Sioul's Rules page, after its preview.".into());
         }
-        return Ok(Answer { text: format!("Rule {id} is now {}.", if on { "on" } else { "off" }), data: json!({"id": id, "on": on, "changed": true}) });
+        if !rule.by_agent() {
+            return Err(format!("Rule {id} is the person's own: an agent does not turn it off. Tell the person, who can in Sioul's Rules page."));
+        }
+        if !rule.on {
+            return Ok(Answer { text: format!("Rule {id} is already off."), data: json!({"id": id, "on": false, "changed": false}) });
+        }
+        let before = crate::files::read_to_string(&path).ok();
+        Rules::change(&path, |rules| rules.set_on(&id, false, now)).map_err(rule_refusal)?;
+        let line = s.say("agent-rule-off", &[("rule", sioul_core::wiring::words::sentence(&rule, &names, &s.tr))]);
+        super::items::say_in_window(line.clone(), vec![sioul_core::agentwrites::FileChange::of(&path, before)]);
+        return Ok(Answer { text: format!("{line} Sioul's window says so, with Undo."), data: json!({"id": id, "on": false, "changed": true}) });
     }
-    if !matches!(action.as_str(), "add" | "edit") {
-        return Err("action is add, edit or set_on.".into());
-    }
-    let value = args.raw("rule").ok_or_else(|| "add or edit needs “rule”, a JSON rule object.".to_string())?;
-    let mut rule = one_rule_shape(value)?;
 
+    let value = args.raw("rule").ok_or_else(|| "add or edit needs “rule”, a JSON rule object.".to_string())?;
+    if value.get("on").and_then(serde_json::Value::as_bool) == Some(true) {
+        return Err("An agent saves a rule off: the person turns it on in Sioul's Rules page, after its preview. Send the rule without “on”.".into());
+    }
+    let mut rule = one_rule_shape(value)?;
+    rule.on = false;
+    rule.by = store::BY_AGENT.to_string();
     if action == "edit" {
         let id = args.needed("id")?;
-        let existing = Rules::load(&sioul_core::wiring::store::path()).map_err(|e| format!("The rules cannot be read: {e}"))?;
-        let old = existing.get(&id).cloned().ok_or_else(|| format!("Sioul has no rule “{}”.", one_line(&id)))?;
-        if !old.unknown.is_empty() { return Err(format!("Rule {id} is unknown to this Sioul and cannot be edited here.")); }
-        rule.id = id.clone();
+        let old = stored(&id)?;
+        if !old.by_agent() {
+            return Err(format!("Rule {id} is the person's own: an agent does not change it. Add a rule of your own, or tell the person."));
+        }
+        rule.id = id;
         rule.preset = old.preset;
         rule.origin = old.origin;
         rule.needs = old.needs;
     } else {
         rule.id.clear();
     }
-
-    let projects = s.config.records_root().and_then(|root| sioul_core::projects::ProjectStore::load(&root).ok());
-    let consent = Consent::new(
-        &projects.as_ref().map(|p| p.projects.clone()).unwrap_or_default(),
-        s.config.mcp.outside_projects,
-    );
-    let explicit_projects: Vec<String> = rule.then.with.iter().filter(|(key, _)| key.as_str() == "project").filter_map(|(_, param)| param.text()).collect();
-    if !explicit_projects.is_empty() {
-        if explicit_projects.iter().any(|id| consent.knows(id) && !consent.is_open(id)) {
-            return Err(format!("That rule names a project kept from agents: “{}”.", explicit_projects.iter().find(|id| consent.knows(id) && !consent.is_open(id)).unwrap()));
-        }
-        if !explicit_projects.is_empty() && !consent.allows_projects(explicit_projects.iter().map(String::as_str)) {
-            return Err("That rule names no project this agent may write into.".into());
-        }
+    // What it may reach: projects open to agents alone, held by a condition, nothing that changes what reaches the person.
+    if let Some(closed) = access::rule_projects(&rule).iter().find(|p| consent.knows(p) && !consent.is_open(p)) {
+        return Err(access::closed_project(closed));
     }
+    rule.agent_scope(&|p: &str| consent.is_open(p)).map_err(|why| s.tr.text(why, None))?;
 
-    let put = Rules::change(&sioul_core::wiring::store::path(), |rules| rules.put(rule, now))
-        .map_err(|e| match e.as_str() {
-            "rules-newer-format" => "The rules file is from a newer Sioul and is read-only here.".to_string(),
-            "rules-problem-reserved" => "That rule id is reserved for Sioul's own readers or presets.".to_string(),
-            "rules-problem-unknown" => "That rule names a type, event, field, test, action or parameter this Sioul does not know.".to_string(),
-            "rules-problem-newer" => "That rule belongs to a newer Sioul phase and cannot be changed here.".to_string(),
-            other => format!("The rule was not changed: {other}"),
-        })?;
-    let id = put.map_err(|e| match e.as_str() {
+    let before = crate::files::read_to_string(&path).ok();
+    let id = Rules::change(&path, |rules| rules.put(rule, now)).map_err(rule_refusal)?.map_err(rule_refusal)?;
+    let rules = Rules::load(&path).map_err(|e| format!("The rule was written but cannot be read: {e}"))?;
+    let saved = rules.get(&id).ok_or_else(|| "The rule was written but Sioul could not read it back.".to_string())?;
+    let line = s.say(if action == "add" { "agent-rule-added" } else { "agent-rule-changed" }, &[("rule", sioul_core::wiring::words::sentence(saved, &names, &s.tr))]);
+    super::items::say_in_window(line.clone(), vec![sioul_core::agentwrites::FileChange::of(&path, before)]);
+    Ok(Answer {
+        text: format!("{} rule {id}; it is off until the person turns it on in Sioul's Rules page. {line}{}", if action == "add" { "Added" } else { "Updated" }, saved.problem().map(|p| format!(" It cannot run yet: {}.", s.tr.text(p, None))).unwrap_or_default()),
+        data: json!({"id": id, "on": false, "runs": false, "by": store::BY_AGENT, "changed": true}),
+    })
+}
+
+/// A refusal of the rules' store, in a sentence.
+fn rule_refusal(e: String) -> String {
+    match e.as_str() {
+        "rules-newer-format" => "The rules file is from a newer Sioul and is read-only here.".to_string(),
         "rules-problem-reserved" => "That rule id is reserved for Sioul's own readers or presets.".to_string(),
         "rules-problem-unknown" => "That rule names a type, event, field, test, action or parameter this Sioul does not know.".to_string(),
         "rules-problem-newer" => "That rule belongs to a newer Sioul phase and cannot be changed here.".to_string(),
         other => format!("The rule was not changed: {other}"),
-    })?;
-    let rules = Rules::load(&sioul_core::wiring::store::path()).map_err(|e| format!("The rule was written but cannot be read: {e}"))?;
-    let saved = rules.get(&id).ok_or_else(|| "The rule was written but Sioul could not read it back.".to_string())?;
-    let state = if saved.runs() { "on" } else { "off" };
-    Ok(Answer {
-        text: format!("{} rule {id}; it is {}.{}", if action == "add" { "Added" } else { "Updated" }, state, saved.problem().map(|p| format!(" It is not running: {p}.")).unwrap_or_default()),
-        data: json!({"id": id, "on": saved.on, "runs": saved.runs(), "changed": true}),
-    })
+    }
 }
 
 /// The settings an agent may read and change through `edit_config`, each

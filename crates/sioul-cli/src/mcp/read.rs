@@ -1435,16 +1435,19 @@ pub fn list_rules(s: &Session, args: &Args) -> Result<Answer, String> {
         if wanted.as_ref().is_some_and(|id| id != &rule.id) {
             continue;
         }
-        let explicit_projects: Vec<String> = rule.then.with.iter().filter(|(key, _)| key.as_str() == "project").filter_map(|(_, param)| param.text()).collect();
-        if !explicit_projects.is_empty() && !consent.allows_projects(explicit_projects.iter().map(String::as_str)) {
+        // Kept from agents: any project it names closed, in its conditions or its "then"; none named while things outside projects are closed (B6).
+        if !access::rule_open(rule, &consent) {
             left_out += 1;
             continue;
         }
         let sentence = words::sentence(rule, &names, &s.tr);
+        let scope = if rule.by_agent() { rule.agent_scope(&|p: &str| consent.is_open(p)).err() } else { None };
         shown.push(json!({
             "id": rule.id,
             "on": rule.on,
-            "runs": rule.runs(),
+            "runs": rule.runs() && scope.is_none(),
+            "by": rule.by,
+            "not_running_because": scope.map(|id| s.tr.text(id, None)),
             "since": rule.since,
             "sentence": sentence,
             "when": rule.when,
@@ -1456,9 +1459,7 @@ pub fn list_rules(s: &Session, args: &Args) -> Result<Answer, String> {
         }));
     }
     if wanted.is_some() && shown.is_empty() {
-        if left_out > 0 {
-            return Err("That rule is kept from agents by a project or access setting.".into());
-        }
+        // A rule kept from agents answers as one that does not exist (B5): no oracle.
         return Err(format!("Sioul has no rule “{}”.", crate::one_line(wanted.as_deref().unwrap_or(""))));
     }
 
@@ -1478,7 +1479,8 @@ pub fn list_rules(s: &Session, args: &Args) -> Result<Answer, String> {
         lines.push(line);
     }
 
-    let models = store::models(&rules, projects.as_ref()).into_iter().map(|reference| json!({
+    // A project's own models only while that project is open to agents (outside audit of 8 December 2026).
+    let models = store::models(&rules, projects.as_ref()).into_iter().filter(|reference| reference.project.as_deref().is_none_or(|p| consent.is_open(p))).map(|reference| json!({
         "id": reference.id,
         "name": reference.model.name,
         "list": reference.model.list,
@@ -1517,9 +1519,12 @@ pub fn preview_rule(s: &Session, args: &Args) -> Result<Answer, String> {
     );
     let rule = if let Some(id) = id {
         let rules = store::Rules::load(&store::path()).map_err(|e| format!("Sioul cannot read the rules: {e}"))?;
-        rules.rules.into_iter().find(|rule| rule.id == id).ok_or_else(|| "No accessible saved rule has that id.".to_string())?
+        rules.rules.into_iter().find(|rule| rule.id == id && access::rule_open(rule, &consent)).ok_or_else(|| "No accessible saved rule has that id.".to_string())?
     } else if let Some(draft) = draft {
-        super::write::one_rule_shape(draft)?
+        // A draft acts from now, as it would once saved (`Rules::put` sets `since`): never on what came before.
+        let mut rule = super::write::one_rule_shape(draft)?;
+        rule.since = Timestamp::now().as_second();
+        rule
     } else {
         return Err("Give exactly one of “id” (a saved rule) or “rule” (a draft).".into());
     };
@@ -1529,8 +1534,7 @@ pub fn preview_rule(s: &Session, args: &Args) -> Result<Answer, String> {
     if rule.problem().is_some() || !rule.unknown.is_empty() {
         return Err("That rule is not available for preview in this Sioul.".into());
     }
-    let explicit_projects: Vec<String> = rule.then.with.iter().filter(|(key, _)| key.as_str() == "project").filter_map(|(_, param)| param.text()).collect();
-    if !explicit_projects.is_empty() && !consent.allows_projects(explicit_projects.iter().map(String::as_str)) {
+    if !access::rule_open(&rule, &consent) {
         return Err("No accessible saved rule has that id, or the draft names a project kept from agents.".into());
     }
 

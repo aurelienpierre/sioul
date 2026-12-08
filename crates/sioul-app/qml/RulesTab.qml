@@ -220,13 +220,13 @@ ColumnLayout {
 
     // The marks' order when sorted by them: as its preset has it, changed since, a twin, kept elsewhere, none.
     function markOrder(mark) {
-        const at = ["star", "changed", "twin", "kept"].indexOf(mark)
-        return at < 0 ? 4 : at
+        const at = ["star", "changed", "twin", "agent", "kept"].indexOf(mark)
+        return at < 0 ? 5 : at
     }
 
     // A mark as the table draws it.
     function glyph(mark) {
-        return ({ twin: "=", kept: "↗", star: "★", changed: "☆" })[mark] || ""
+        return ({ twin: "=", agent: "◇", kept: "↗", star: "★", changed: "☆" })[mark] || ""
     }
 
     // A column's head pressed: sorted by it, or the other way round.
@@ -1174,7 +1174,7 @@ ColumnLayout {
                             visible: text !== ""
                             Layout.fillWidth: true
                             Layout.leftMargin: tab.narrow ? 0 : tab.widthOf("on") + tab.cellGap
-                            text: line.row.problem || (line.row.mark === "twin" ? line.row.markText : "")
+                            text: line.row.problem || ((line.row.mark === "twin" || line.row.mark === "agent") ? line.row.markText : "")
                             textFormat: Text.PlainText
                             wrapMode: Text.Wrap
                             font.pixelSize: 13

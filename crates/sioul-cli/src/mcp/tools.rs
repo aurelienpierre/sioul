@@ -285,6 +285,56 @@ pub fn object(properties: Value, required: &[&str]) -> Value {
     json!({ "type": "object", "properties": properties, "required": required, "additionalProperties": false })
 }
 
+/// One rule, as `write::one_rule_shape` reads it: every part declared, so
+/// that a client that checks arguments can satisfy it (an object with
+/// `additionalProperties: false` and no `properties` forbids everything).
+pub fn rule_schema(description: &str) -> Value {
+    json!({
+        "type": "object",
+        "description": description,
+        "additionalProperties": false,
+        "required": ["when", "then"],
+        "properties": {
+            "on": { "type": "boolean", "description": "Leave it out, or false: an agent never saves a rule on." },
+            "when": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["type", "event"],
+                "properties": {
+                    "type": { "type": "string", "description": "What it watches: a type of sioul:rules/catalogue.json (message, task, event, note, contact…)." },
+                    "event": { "type": "string", "description": "What happens to it, as the catalogue names it (arrives, is-made…)." },
+                    "match": { "type": "string", "enum": ["all", "any"], "description": "Every condition (all, the default), or one of them." },
+                    "if": {
+                        "type": "array",
+                        "description": "Its conditions; an agent's rule needs one “project is …” on a project open to agents.",
+                        "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": ["field", "test"],
+                            "properties": {
+                                "field": { "type": "string" },
+                                "test": { "type": "string" },
+                                "value": { "anyOf": [{ "type": "string" }, { "type": "array", "items": { "type": "string" } }] },
+                                "until": { "type": "string", "description": "The end of a range (between)." }
+                            }
+                        }
+                    }
+                }
+            },
+            "then": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["type", "action"],
+                "properties": {
+                    "type": { "type": "string", "description": "What it acts on or makes, as the catalogue names it." },
+                    "action": { "type": "string", "description": "What it does, as the catalogue names it." },
+                    "with": { "type": "object", "description": "Its parameters: each a fixed value, or {\"from\": \"<field>\"} of what triggered it.", "additionalProperties": true }
+                }
+            }
+        }
+    })
+}
+
 const DAY: &str = "A day, as 2026-10-05.";
 const MOMENT: &str = "A day (2026-10-05) or a day and a time (2026-10-05T09:00), in the person's time zone.";
 const CLOCK: &str = "The clock the event keeps: UTC, or a time zone's name (America/New_York); the person's own time zone by default. Its times are still given in the person's time zone, or as instants: 15:00 UTC is 2026-11-04T15:00Z, never 2026-11-04T15:00 with the clock UTC. The answer says the times on both clocks: check them.";
@@ -851,7 +901,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "edit_rule",
         title: "Add or edit a rule",
-        description: "Adds or changes one automation rule in the rules store. Read sioul:rules/catalogue.json and list_rules first. `action` is add, edit or set_on. Add needs `rule`; edit needs `id` and `rule`; set_on needs `id` and `on`. A rule is one when/then JSON object: when.type and when.event, optional when.match (all or any), and when.if conditions; then.type, then.action, and then.with parameters. Parameter values are fixed JSON values or {\"from\":\"subject\"}. The person must ask for the change. Project-specific rules keep to projects the agent may write; unknown or newer declarations are refused. Use `preview_rule` before turning a phase-3 rule on; it returns only agent-accessible results, while Sioul's Rules page shows the separate full report to the person. The change is written under Sioul's rules lock and can be undone through the Rules page.",
+        description: "Adds or changes one automation rule of the agent's own, or turns one off; it changes the rules store. Read sioul:rules/catalogue.json and list_rules first. `action` is add, edit or set_on. Add needs `rule`; edit needs `id` and `rule`; set_on needs `id` and `on` (false only). A rule is one when/then JSON object: when.type and when.event, optional when.match (all or any), and when.if conditions; then.type, then.action, and then.with parameters. Parameter values are fixed JSON values or {\"from\":\"subject\"}. A rule an agent writes is saved off, marked as an agent's; the person turns it on in Sioul's Rules page after its preview. It must hold to projects open to agents with a condition \"project is …\" joined to every other one (match all), name only open projects, and never change what reaches the person (mail marked, moved or hidden, calls, do-not-disturb, pauses); at every run Sioul checks it again, and a project closed since stops it. An agent never turns a rule on, and never edits or turns off a rule the person wrote. The person must ask for the change. Each change is said in Sioul's window with Undo.",
         writes: true,
         idempotent: false,
         open_world: false,
@@ -860,13 +910,8 @@ pub const TOOLS: &[Tool] = &[
                 json!({
                     "action": { "type": "string", "enum": ["add", "edit", "set_on"], "description": "Add a rule, replace one as a whole, or turn it on or off." },
                     "id": { "type": "string", "description": "Required for edit and set_on." },
-                    "on": { "type": "boolean", "description": "For set_on: true or false." },
-                    "rule": {
-                        "type": "object",
-                        "additionalProperties": false,
-                        "description": "The full rule object: on; when; then.",
-                        "required": ["when", "then"]
-                    }
+                    "on": { "type": "boolean", "description": "For set_on: false, to turn off a rule an agent wrote; an agent never turns a rule on." },
+                    "rule": rule_schema("The whole rule: when and then. Leave “on” out: an agent's rule is saved off.")
                 }),
                 &["action"],
             )
@@ -884,12 +929,7 @@ pub const TOOLS: &[Tool] = &[
             object(
                 json!({
                     "id": { "type": "string", "description": "A saved rule's id; give this or rule, not both." },
-                    "rule": {
-                        "type": "object",
-                        "additionalProperties": false,
-                        "description": "A draft rule with when and then; give this or id, not both.",
-                        "required": ["when", "then"]
-                    }
+                    "rule": rule_schema("A draft rule with when and then; give this or id, not both.")
                 }),
                 &[],
             )

@@ -299,3 +299,41 @@ fn a_twin_is_never_run() {
     let twins: Vec<(String, String)> = list.twins().into_iter().collect();
     assert_eq!(twins, [("b".to_string(), "a".to_string()), ("e".to_string(), "a".to_string())]);
 }
+
+/// A rule an AI agent wrote (`by = "agent"`) runs only within the projects
+/// open to agents when the rules run (review of 8 December 2026, B4): held
+/// by a condition to an open project, it runs; that project closed since, or
+/// no project given at all (a list read from the file alone), it does not;
+/// the person's own rule beside it runs either way. Written and read again,
+/// it keeps its mark, which this Sioul knows.
+#[test]
+fn an_agents_rule_runs_only_within_projects_open_to_agents() {
+    let dir = scratch("agent");
+    let path = dir.join(FILE);
+    let held = When { kind: "task".into(), event: "is-made".into(), join: Join::All, conditions: vec![Condition { field: "project".into(), test: "is".into(), value: vec!["housing".into()], until: String::new() }] };
+    let tell = Then { kind: "none".into(), action: "tell".into(), with: BTreeMap::from([("level".to_string(), Param::Text("quiet".into()))]) };
+    let agents = Rule { on: true, by: BY_AGENT.into(), when: held.clone(), then: tell.clone(), ..Rule::default() };
+    let mine = Rule { on: true, when: When { conditions: vec![Condition { field: "title".into(), test: "has-words".into(), value: vec!["rent".into()], until: String::new() }], ..held.clone() }, then: tell.clone(), ..Rule::default() };
+    let agent_id = Rules::change(&path, |rules| rules.put(agents, 1)).unwrap().unwrap();
+    let mine_id = Rules::change(&path, |rules| rules.put(mine, 1)).unwrap().unwrap();
+    let mut rules = Rules::load(&path).unwrap();
+    assert!(std::fs::read_to_string(&path).unwrap().contains("by = \"agent\""));
+    let agents = rules.get(&agent_id).unwrap();
+    assert!(agents.by_agent() && agents.unknown.is_empty() && agents.runs(), "{agents:?}");
+    let ids = |rules: &Rules| rules.running().map(|r| r.id.clone()).collect::<Vec<_>>();
+    assert_eq!(ids(&rules), vec![mine_id.clone()], "read from the file alone: no project open, the agent's rule does not run");
+    rules.open_to_agents.insert("housing".into());
+    assert_eq!(ids(&rules), vec![agent_id.clone(), mine_id.clone()]);
+    rules.open_to_agents.clear();
+    rules.open_to_agents.insert("taxes".into());
+    assert_eq!(ids(&rules), vec![mine_id], "its project closed since: it stops");
+    // Held by "any", or by no project, or doing what changes what reaches the person: never in scope.
+    let open = |p: &str| p == "housing";
+    let any = Rule { when: When { join: Join::Any, conditions: vec![held.conditions[0].clone(), Condition { field: "title".into(), test: "has-words".into(), value: vec!["rent".into()], until: String::new() }], ..held.clone() }, ..rules.get(&agent_id).unwrap().clone() };
+    assert_eq!(any.agent_scope(&open), Err("rules-agent-unheld"));
+    let hides = Rule { when: When { kind: "message".into(), event: "arrives".into(), ..held.clone() }, then: Then { kind: "message".into(), action: "mark-read".into(), with: BTreeMap::new() }, ..any.clone() };
+    assert_eq!(hides.agent_scope(&open), Err("rules-agent-reach"));
+    let elsewhere = Rule { when: held.clone(), then: Then { kind: "message".into(), action: "tie-to-project".into(), with: BTreeMap::from([("project".to_string(), Param::Text("taxes".into()))]) }, ..any };
+    assert_eq!(elsewhere.agent_scope(&open), Err("rules-agent-closed"));
+    let _ = std::fs::remove_dir_all(&dir);
+}
