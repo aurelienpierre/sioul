@@ -1,0 +1,2864 @@
+
+<!doctype html>
+<html lang="fr" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Les appels sur un téléphone Android avec Sioul – qui peut sonner, et quand. Un appel de quelqu’un qui ne peut pas vous joindre maintenant est refusé simplement et va sur votre messagerie ; ce qui sonne toujours ; le filtrage des appels, à part, pour les numéros que personne ne connaît ; J’attends un appel ; qui a appelé, listé calmement sur le Porche ensuite.">
+      
+      
+        <meta name="author" content="Aurélien Pierre">
+      
+      
+        <link rel="canonical" href="https://sioul.aurelienpierre.com/0.2.4/fr/guide/calls.html">
+      
+      
+        <link rel="prev" href="./pauses.html">
+      
+      
+        <link rel="next" href="./texts.html">
+      
+      
+        
+          <link rel="alternate" href="/0.2.4/" hreflang="en">
+        
+          <link rel="alternate" href="/0.2.4/fr/" hreflang="fr">
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.svg">
+      <meta name="generator" content="zensical-0.0.67">
+    
+    
+      
+        <title>Les appels : qui peut sonner, et quand - Sioul</title>
+      
+    
+    
+      
+        
+      
+      <link rel="stylesheet" href="../assets/stylesheets/modern/main.4ae390e2.min.css">
+      
+        
+          
+        
+        <link rel="stylesheet" href="../assets/stylesheets/modern/palette.96d1a7e4.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
+    
+      
+
+    
+    
+  
+  <meta name="robots" content="noindex">
+  
+  <link rel="icon" type="image/png" sizes="32x32" href="../assets/images/favicon-32.png">
+  <link rel="apple-touch-icon" href="../assets/images/apple-touch-icon.png">
+
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer" aria-label="Navigation"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#calls-who-may-ring-and-when" class="md-skip">
+          Aller au contenu
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+        <aside class="md-banner">
+          <div class="md-banner__inner md-grid md-typeset">
+            
+            <div class="sioul-version">Ce guide est celui de Sioul 0.2.4, publiée le 8 décembre 2026, tel qu’il était ce jour-là.
+      <a href="/fr/">Le guide de la version en développement</a> ·
+      <a href="https://github.com/aurelienpierre/sioul/releases/tag/v0.2.4" rel="noopener">Télécharger la 0.2.4</a>
+  <label class="sioul-version__choice" hidden>Version du guide
+    <select data-sioul-versions data-lang="fr"></select>
+  </label>
+  </div>
+  <script>
+  (function () {
+    var select = document.querySelector("[data-sioul-versions]");
+    if (!select || !window.fetch) return;
+    var french = select.getAttribute("data-lang") === "fr";
+    fetch("/versions.json").then(function (answer) {
+      return answer.ok ? answer.json() : Promise.reject();
+    }).then(function (versions) {
+      // The version this page belongs to: the folder its address starts with, else main (the root).
+      function split() {
+        var rest = location.pathname.replace(/^\//, ""), here = "";
+        versions.forEach(function (v) { if (v.path && rest.indexOf(v.path) === 0) here = v.path; });
+        return { here: here, page: rest.slice(here.length) };
+      }
+      var now = split();
+      versions.forEach(function (v) {
+        var option = document.createElement("option"), title = v.version;
+        if (!v.path) {
+          title = french ? "en développement (main)" : "in development (main)";
+        } else if (v.date) {
+          var day = new Date(v.date + "T12:00:00");
+          title += " (" + day.toLocaleDateString(french ? "fr-FR" : "en-GB", { day: "numeric", month: "long", year: "numeric" }) + ")";
+        }
+        option.value = v.path;
+        option.textContent = title;
+        option.selected = v.path === now.here;
+        select.appendChild(option);
+      });
+      select.parentNode.hidden = false;
+      select.addEventListener("change", function () {
+        var page = split().page;
+        var home = "/" + select.value + (page.indexOf("fr/") === 0 ? "fr/" : "");
+        var target = "/" + select.value + page;
+        fetch(target, { method: "HEAD" }).then(function (answer) {
+          location.href = answer.ok ? target : home;
+        }, function () { location.href = home; });
+      });
+    }).catch(function () {});
+  })();
+  </script>
+
+          </div>
+          
+        </aside>
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="En-tête">
+    <a href="./.." title="Sioul" class="md-header__button md-logo" aria-label="Sioul" data-md-component="logo">
+      
+  <img src="../assets/images/logo.svg" alt="Sioul">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer" aria-label="Navigation">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-menu" viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Sioul
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Les appels : qui peut sonner, et quand
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Passer aux couleurs claires"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Passer aux couleurs claires" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun-moon" viewBox="0 0 24 24"><path d="M12 2v2M14.837 16.385a6 6 0 1 1-7.223-7.222c.624-.147.97.66.715 1.248a4 4 0 0 0 5.26 5.259c.589-.255 1.396.09 1.248.715M16 12a4 4 0 0 0-4-4M19 5l-1.256 1.256M20 12h2"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Passer aux couleurs sombres"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Passer aux couleurs sombres" for="__palette_2" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Couleurs comme le système les a"  type="radio" name="__palette" id="__palette_2">
+    
+      <label class="md-header__button md-icon" title="Couleurs comme le système les a" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-moon" viewBox="0 0 24 24"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+      <div class="md-header__option">
+  <div class="md-select">
+    
+    <button class="md-header__button md-icon" aria-label="Sélectionner la langue">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-languages" viewBox="0 0 24 24"><path d="m5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6"/></svg>
+    </button>
+    <div class="md-select__inner">
+      <ul class="md-select__list">
+        
+          <li class="md-select__item">
+            <a href="/0.2.4/" hreflang="en" class="md-select__link">
+              English
+            </a>
+          </li>
+        
+          <li class="md-select__item">
+            <a href="/0.2.4/fr/" hreflang="fr" class="md-select__link">
+              Français
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</div>
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search" aria-label="Recherche">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog" aria-label="Recherche">
+  <button type="button" class="md-search__button">
+    Recherche
+  </button>
+</div>
+      
+    
+    <div class="md-header__source">
+      
+        <a href="https://github.com/aurelienpierre/sioul" title="Aller au dépôt" class="md-source" rel="noopener">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    aurelienpierre/sioul
+  </div>
+</a>
+      
+    </div>
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="./.." title="Sioul" class="md-nav__button md-logo" aria-label="Sioul" data-md-component="logo">
+      
+  <img src="../assets/images/logo.svg" alt="Sioul">
+
+    </a>
+    Sioul
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/aurelienpierre/sioul" title="Aller au dépôt" class="md-source" rel="noopener">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    aurelienpierre/sioul
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_1" id="__nav_1_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Guide
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_1_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_1">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Guide
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Accueil
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_2" id="__nav_1_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  À propos de Sioul
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  À propos de Sioul
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./why.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Pourquoi Sioul fonctionne ainsi
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./how-it-is-built.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Comment Sioul est construit
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Fondé sur la recherche, et sur des refus
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./glossary.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les mots de Sioul
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_3" id="__nav_1_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Pour commencer
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Pour commencer
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./getting-started.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Pour commencer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./install.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Installer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./first-steps.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  La fenêtre et les connexions
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./going-further.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Aller plus loin
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./second-device.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Un deuxième appareil
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_4" id="__nav_1_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sioul pour…
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_4_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_4">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Sioul pour…
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-parents.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les parents
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./clients.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les consultants et indépendants
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-developers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les développeurs
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-coworking.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Le coworking
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-beauticians.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les esthéticiennes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-makers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les artisans et artistes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-health-professionals.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les soignants
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_5" id="__nav_1_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  La fenêtre
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_5_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_5">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  La fenêtre
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./porch.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Le Porche
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./mail.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les courriels
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./tasks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les tâches
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./agenda.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  L’agenda
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./contacts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les contacts et la carte
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./notes.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les notes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./projects.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les projets
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./supplies.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les stocks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./time.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Le temps et les factures
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./budgets.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les budgets et les comptes bancaires
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./papers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les papiers et les lettres
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./health.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  La santé
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./sites.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les sites
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./bookmarks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les signets
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./rules.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les règles : ce que fait Sioul quand quelque chose arrive
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./accounts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les comptes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./settings.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les paramètres
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_6" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_1_6" id="__nav_1_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Dans tout Sioul
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_6_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_1_6">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Dans tout Sioul
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./hours.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les heures : travail, démarches, loisirs, repas, sommeil
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./notifications.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Ce qui vous joint, et quand
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./pauses.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les pauses : temps libre et pause
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les appels : qui peut sonner, et quand
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="calls.html" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les appels : qui peut sonner, et quand
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+
+<nav class="md-nav md-nav--secondary" aria-label="Table des matières">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table des matières
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#setting-it-up" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Le mettre en place
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-always-rings" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Ce qui sonne toujours
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#calls-per-phone" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        À chaque téléphone ses appels
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-call-screening" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Le filtrage des appels
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#expecting-a-call" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        J’attends un appel
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#afterwards-on-the-porch" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Ensuite, sur le Porche
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Ensuite, sur le Porche">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#calls-missed" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Les appels manqués, et les vôtres qui n’ont pas abouti
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#call-card" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        La fiche d’un appel
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#on-your-computers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Sur vos ordinateurs
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#several-phones" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Plusieurs téléphones
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-sioul-never-does" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Ce que Sioul ne fait jamais
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#why-it-works-this-way" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Pourquoi cela fonctionne ainsi
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#compared-with-other-apps" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Comparé à d’autres applications
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./texts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les SMS : lus et envoyés depuis votre ordinateur
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./ties.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les liens : la chaîne de chaque chose
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./sharing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Partager entre vos appareils
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./ai-agent.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Avec un agent d’IA
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_7" id="__nav_1_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Référence
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_7">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Référence
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./status.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Ce qui est construit, et jusqu’où c’est essayé
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./testing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Comment Sioul est testé
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./compatibility.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Fonctionne avec
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./without-sioul.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Votre administratif reste utilisable sans Sioul
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./every-app.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Toutes les applications qui lisent ce que vous gardez
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./privacy-security.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Vie privée et sécurité
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./security-plan.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Un plan de sécurité qu’on peut tenir
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./health-data.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Données de santé et hébergeur certifié
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./technical.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Côté technique
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://sioul.aurelienpierre.com/dev/index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Pour qui développe : les notes de conception (en anglais)
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../privacy.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Politique de confidentialité
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../terms.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Conditions d’utilisation
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../support.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Soutenir Sioul
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  
+                    
+                    
+                    
+                      
+                    
+                    
+                      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+                      <div class="md-sidebar-button__wrapper">
+                        <label class="md-sidebar-button" for="__toc"></label>
+                      </div>
+                    
+                  
+                  <div class="md-sidebar__inner">
+                    
+
+
+<nav class="md-nav md-nav--secondary" aria-label="Table des matières">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table des matières
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#setting-it-up" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Le mettre en place
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-always-rings" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Ce qui sonne toujours
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#calls-per-phone" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        À chaque téléphone ses appels
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-call-screening" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Le filtrage des appels
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#expecting-a-call" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        J’attends un appel
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#afterwards-on-the-porch" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Ensuite, sur le Porche
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Ensuite, sur le Porche">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#calls-missed" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Les appels manqués, et les vôtres qui n’ont pas abouti
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#call-card" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        La fiche d’un appel
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#on-your-computers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Sur vos ordinateurs
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#several-phones" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Plusieurs téléphones
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-sioul-never-does" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Ce que Sioul ne fait jamais
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#why-it-works-this-way" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Pourquoi cela fonctionne ainsi
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#compared-with-other-apps" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Comparé à d’autres applications
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+  
+  
+
+
+<h1 id="calls-who-may-ring-and-when">Les appels : qui peut sonner, et quand<a class="headerlink" href="#calls-who-may-ring-and-when" title="Permanent link">&para;</a></h1>
+<p>Sur un téléphone Android, Sioul peut filtrer vos appels. Un appel de quelqu’un qui ne peut pas vous joindre maintenant est refusé simplement, comme vous le feriez à la main, et votre opérateur l’envoie sur votre messagerie : rien ne sonne, rien ne s’affiche pendant ce temps. Ensuite, le Porche dit qui a appelé, à un moment où ces personnes peuvent vous joindre.</p>
+<h2 id="setting-it-up">Le mettre en place<a class="headerlink" href="#setting-it-up" title="Permanent link">&para;</a></h2>
+<ol>
+<li><strong>Paramètres ▸ Appareils</strong>, la carte de ce téléphone, dans ses <strong>Détails</strong> (où chaque section s’ouvre quand vous appuyez sur son nom) : sa section <strong>Le filtrage des appels sur ce téléphone</strong> dit ce que Sioul fait des appels, ce qu’il ne fait jamais, et ce qui sonne toujours.</li>
+<li><strong>Laisser Sioul filtrer les appels</strong> : dans <strong>Ce qu’Android doit permettre</strong> sur la même carte, la ligne <strong>Appli numéro de l’appelant et spam</strong> et son bouton <strong>Autoriser dans Android…</strong> ; Android demande « Définir Sioul comme appli numéro de l’appelant et spam par défaut ? ». Répondez oui. Cela ne donne à Sioul aucune autre autorisation. Pour arrêter plus tard, choisissez « Aucune » comme appli numéro de l’appelant et spam dans les paramètres d’Android, parmi ses applications par défaut.</li>
+<li><strong>Autoriser la lecture des contacts</strong>, la ligne <strong>Contacts</strong>, tant qu’elle dit <strong>Pas donné</strong> : sans elle, Android fait sonner les appels de vos contacts sans demander à Sioul, et Sioul ne filtre que les autres.</li>
+<li><strong>Qui peut vous appeler, et quand</strong> : la section <strong>Appels</strong> de la carte, que vous pouvez régler depuis n’importe lequel de vos appareils (<a href="#calls-per-phone">À chaque téléphone ses appels</a>). Tant que vous ne le changez pas, le tableau montre ce que fait le téléphone aujourd’hui, pareil sur chaque téléphone.</li>
+<li><strong>Les personnes qui doivent toujours passer</strong> (une aidante, le cabinet de votre médecin) : mettez-les dans votre liste Passent toujours, dans Ce qui vous joint ▸ Qui est dans quel cercle, ou depuis leur fiche, <strong>Comment … vous joint</strong> (<a href="notifications.html#a-persons-sheet">La fiche d’une personne</a>). Leurs appels sonnent à tout moment, sommeil et pauses compris, sauf si vous les avez bloquées. Sous cette liste, l’interrupteur <strong>Les contacts favoris passent toujours, dans les deux sens</strong> (désactivé tant que vous ne l’activez pas) garde au même point la liste et les contacts que vous mettez en favori sur votre téléphone (<a href="notifications.html#always-through">Passent toujours</a>).</li>
+<li><strong>Où vont les appels refusés</strong> : dans la section <strong>Le filtrage des appels sur ce téléphone</strong>, <strong>Vérifier *#67#</strong> et <strong>Vérifier *#61#</strong> ouvrent l’application Téléphone avec le code tapé ; c’est vous qui appuyez sur appeler. La plupart des opérateurs envoient les appels refusés sur la messagerie.</li>
+</ol>
+<p>L’annonce de votre messagerie peut demander d’envoyer plutôt un SMS.</p>
+<p>Android 9 ne laisse aucune application filtrer les appels, et Sioul ne peut pas non plus le mettre en silence : il faut Android 10. Le mode « Ne pas déranger » d’Android, réglé dans ses paramètres, peut y garder les appels silencieux (<a href="notifications.html#do-not-disturb-on-every-device">Ne pas déranger sur tous vos appareils</a>).</p>
+<h2 id="what-always-rings">Ce qui sonne toujours<a class="headerlink" href="#what-always-rings" title="Permanent link">&para;</a></h2>
+<ul>
+<li>Les numéros d’urgence, et les secours qui rappellent (en France depuis le 0 800 112 112, ou depuis le numéro d’urgence lui-même).</li>
+<li>Tous les appels pendant un jour après que vous avez appelé un numéro d’urgence, si Android montre à Sioul votre appel sortant (ce qui ne peut pas s’essayer sans en appeler un).</li>
+<li>Un deuxième appel du même numéro en moins de 15 minutes, sauf si vous l’avez bloqué, ou si le filtrage des appels l’écarte quoi qu’il arrive (un automate d’appel, un numéro qui ne peut pas être celui d’un appelant, un numéro que votre réseau n’a pas pu vérifier), ou si le tableau propre au téléphone a son interrupteur <strong>Un second appel dans les 15 minutes sonne</strong> désactivé (<a href="#calls-per-phone">À chaque téléphone ses appels</a>).</li>
+<li>Les personnes qui passent toujours, sauf si vous les avez bloquées.</li>
+<li><a href="notifications.html#by-person">Vos proches</a> (les personnes ajoutées dans Contacts ▸ Proches), à tout moment tant que vous ne changez pas leur ligne dans Ce qui vous joint ▸ Ce qui vient quand, là où Sioul filtre les appels ; sauf si vous les avez bloqués ou restreints, ou si votre réseau dit n’avoir pas pu vérifier leur numéro.</li>
+<li>Tout appel que Sioul ne peut pas trancher à temps.</li>
+</ul>
+<p>« Ne pas déranger » vient ensuite : tant que l’un des modes de Sioul est activé (une pause, le temps libre, son interrupteur), les appels que Sioul laisse sonner le traversent, ceux de vos contacts tant que ce téléphone filtre les appels, et un deuxième appel en moins de 15 minutes. Les numéros que personne ne connaît ne le traversent que là où vos contacts le traversent et où le filtrage des appels les laisse sonner, ou quand vous attendez un appel. Votre propre « Ne pas déranger », réglé dans Android, laisse passer qui vous y avez choisi (<a href="notifications.html#what-each-system-does">Ce que fait chaque système</a>).</p>
+<h2 id="calls-per-phone">À chaque téléphone ses appels<a class="headerlink" href="#calls-per-phone" title="Permanent link">&para;</a></h2>
+<p>Un téléphone de travail et un téléphone à vous n’ont pas à filtrer pareil. Dans <strong>Paramètres ▸ Appareils</strong>, la carte de chaque téléphone a, dans ses <strong>Détails</strong>, une section <strong>Appels</strong>, que vous pouvez régler depuis n’importe lequel de vos appareils :</p>
+<ul>
+<li><strong>Partir de</strong> : <strong>Professionnel</strong> (tous les autres sonnent pendant vos heures de travail ; les appels commerciaux jamais ; hors du travail, tout va sur la messagerie sauf Passent toujours et vos proches, qui sonnent comme le dit Ce qui vous joint, et un second appel dans les 15 minutes n’y sonne pas non plus), <strong>Personnel</strong> (vos contacts sonnent dans la journée ; tous les autres vont sur la messagerie, sauf s’ils rappellent dans les 15 minutes), <strong>Les deux</strong> (les lignes du travail pendant les heures de travail, les personnelles en dehors), ou <strong>Comme Android</strong> (Sioul ne filtre rien sur ce téléphone ; vos numéros bloqués vont toujours sur la messagerie). Dès que vous changez une case ou un interrupteur à la main, le profil dit <strong>Le vôtre</strong>.</li>
+<li><strong>Un petit tableau</strong> : qui sonne pendant vos heures de travail, le reste de la journée, la nuit, et quand vous êtes indisponible (un événement marqué indisponible, ou une tâche marquée indisponible tant que son minuteur tourne : <a href="notifications.html#busy">Indisponible</a>). Ses lignes : Passent toujours, qui sonne à tout moment ; Vos proches, dès que quelqu’un est dans Contacts ▸ Proches, montrés comme Ce qui vous joint les règle, de même sur tous les téléphones (réglés dans Ce qui vous joint ▸ Ce qui vient quand, pas ici : la table propre à un téléphone ne garde pas de ligne à eux tant qu’un de vos appareils peut encore avoir un Sioul plus ancien, qui la perdrait) ; Sûrs ; Vos contacts ; Restreints ; Tous les autres (les numéros que personne ne connaît) ; Numéros masqués. Chaque case est <strong>Sonne</strong> ou <strong>Messagerie</strong> ; quand vous êtes indisponible aussi <strong>Comme d’habitude</strong>, la première valeur de chaque ligne : comme le dit le moment, ou comme le dit « Ne pas déranger » quand l’indisponibilité l’active. Une case réglée sur Sonne ou Messagerie décide quand vous êtes indisponible, « Ne pas déranger » ou non. <strong>Donner sa ligne à un groupe…</strong> ajoute un groupe de vos contacts (École, Clients…), qui sonne sauf la nuit tant que vous ne le changez pas ; le <strong>×</strong> à côté de son nom retire sa ligne. Sur un téléphone, le tableau est une liste de lignes : appuyez sur l’une d’elles pour voir ses quatre moments.</li>
+<li><strong>Interrupteurs</strong> : les appels commerciaux et automatisés ne sonnent jamais ; un second appel dans les 15 minutes sonne ; les numéros appelés ces 14 derniers jours sonnent comme vos contacts ; sous <strong>Plus</strong>, les numéros qui ne peuvent pas être ceux d’un appelant et ceux que votre réseau n’a pas pu vérifier ne sonnent jamais. Chaque interrupteur est un seul réglage.</li>
+</ul>
+<p>Tant que vous ne le changez pas, le tableau montre ce que fait le téléphone aujourd’hui, comme tous les téléphones : là où un moment de la journée diffère d’un autre (vos contacts sonnant pendant vos loisirs mais pas pendant le temps libre, par exemple), la case dit <strong>Varie</strong>, et une ligne sous le tableau dit quand il sonne. Un premier changement d’une case ou d’un interrupteur part de là, pour ce téléphone seulement : une case qui disait Varie sonne désormais, ce que Sioul dit, avec <strong>Annuler</strong>. Choisir un profil écrit à la place tout le tableau de ce profil, les lignes des groupes gardées. <strong>Filtrer comme tous les téléphones</strong> retire au téléphone son propre tableau. Les appels se règlent là seulement : les préréglages de Ce qui vous joint n’y touchent pas. Quand vous êtes joignable, tous ceux que vous connaissez sonnent. En pause, sous « Ne pas déranger », et la nuit ou en temps libre quand leurs cases activent « Ne pas déranger », le tableau s’efface devant ce que fait tout téléphone, comme le disent les cercles de Ce qui vous joint : la carte dit qui sonne alors. La ligne d’un groupe décide pour les contacts de ce groupe, à la place de Vos contacts : quelqu’un qui est dans deux de ces groupes sonne dès que l’une des deux lignes sonne, et quelqu’un que vous avez mis dans Sûrs ou Restreints suit la ligne de ce cercle. Un téléphone dont le Sioul est plus ancien que le premier qui lit ce tableau le dit sur sa carte, et filtre comme tous les téléphones jusqu’à sa mise à jour ; celui dont le Sioul ne connaît pas encore Vos proches ne montre pas leur ligne et dit qu’il la suit dès sa mise à jour. Sur un téléphone où Sioul ne filtre pas les appels, le mode « Ne pas déranger » d’Android retient les appels de vos proches comme ceux de tout contact : sa carte le dit, avec les deux façons d’en sortir (y activer le filtrage des appels, ou mettre cette personne dans Passent toujours). Quoi que dise le tableau, les numéros d’urgence sonnent, ainsi que chaque appel pendant un jour après que vous en avez appelé un.</p>
+<p><strong>Deux SIM</strong> : Android ne dit pas à une application de filtrage sur quelle SIM arrive un appel ; Sioul ne peut donc pas filtrer par SIM. Pour qu’une SIM reste silencieuse, désactivez-la dans Android (sur le téléphone, <strong>Page des SIM d’Android</strong>, dans la carte, l’ouvre).</p>
+<h2 id="the-call-screening">Le filtrage des appels<a class="headerlink" href="#the-call-screening" title="Permanent link">&para;</a></h2>
+<p><strong>Paramètres ▸ Appels</strong>, à un pas de la première page des Paramètres, l’ouvre : la fiche de ce téléphone dans Appareils (sur un ordinateur, celle du premier téléphone), ses Appels et son filtrage des appels dépliés.</p>
+<p>Les appels des numéros que personne ne connaît (dans aucun de vos carnets d’adresses, ceux de Sioul comme celui du téléphone) et des numéros masqués relèvent du filtrage des appels, à part de « Ne pas déranger » : ni « Ne pas déranger » ni aucun de vos états ne l’arrête. Sur le téléphone, Paramètres ▸ Appareils ▸ la carte de ce téléphone ▸ Le filtrage des appels sur ce téléphone ▸ <strong>Filtrage des appels</strong>. Chaque téléphone suit ces réglages tant qu’il n’a pas son propre tableau ; ensuite, ce téléphone suit les lignes Tous les autres et Numéros masqués de son tableau, et ses interrupteurs (<a href="#calls-per-phone">À chaque téléphone ses appels</a>) :</p>
+<ul>
+<li><strong>Filtrer les appels des numéros que personne ne connaît</strong> : activé, à toute heure d’habitude. Arrêté, ces numéros sonnent quand vos contacts le peuvent : tant que vous êtes <a href="hours.html#work-now">joignable</a>, à toute heure.</li>
+<li><strong>Quand</strong> : à toute heure, ou seulement en dehors de vos heures de travail et de démarches.</li>
+<li><strong>Les numéros absents de vos contacts</strong> et <strong>Les numéros masqués</strong> : sur votre messagerie, ils sonnent pendant vos heures de travail et de démarches (le standard d’un hôpital appelle souvent d’un numéro masqué), ou ils sonnent. Tant que vous ne changez aucun réglage du filtrage, ils suivent ce que disaient vos lignes Appels des numéros absents de vos contacts et des numéros masqués ; le premier réglage que vous changez fixe les deux, et aucun préréglage de Ce qui vous joint ne les change. Dès que le téléphone a son propre tableau, ces deux réglages sont ses lignes Tous les autres et Numéros masqués, réglées ici moment par moment (heures de travail, le reste de la journée, la nuit, indisponible) : une ligne dit le tableau de quel téléphone elles règlent, et un changement fait ici est le même que dans son tableau sous <strong>Appels</strong>, pour un seul réglage chacune. Les autres réglages du filtrage laissent alors aussi la place aux interrupteurs de ce tableau (appels commerciaux, deuxième appel, numéros appelés, numéros qui ne peuvent pas être ceux d’un appelant, vérifications échouées) : sur ce téléphone, son tableau décide seul.</li>
+<li><strong>Les appels automatisés</strong> (depuis 2023, une machine ne peut présenter qu’un numéro des racines que l’Arcep réserve aux machines), <strong>les numéros qui ne peuvent pas être ceux d’un appelant</strong> (le plan de numérotation français interdit les numéros commençant par 08 9 comme numéro présenté) et <strong>les numéros que votre réseau n’a pas pu vérifier</strong> : sur votre messagerie à toute heure, un deuxième appel aussi, même quand vous attendez un appel ; ou chacun comme les autres numéros que personne ne connaît.</li>
+<li><strong>Les numéros que vous avez appelés ces 14 derniers jours</strong> sonnent comme vos contacts, pour que quelqu’un que vous avez appelé puisse vous rappeler. Le téléphone garde les numéros que vous appelez 14 jours, et seulement tant que ce réglage est activé.</li>
+</ul>
+<p>Ce que le filtrage laisse sonner ne sonne jamais quand vos contacts attendent : sous « Ne pas déranger », la nuit, pendant une pause ou le temps libre, les numéros que personne ne connaît vont aussi sur votre messagerie, sauf si vous attendez un appel. Les personnes que vous connaissez sonnent comme le disent leurs lignes.</p>
+<h2 id="expecting-a-call">J’attends un appel<a class="headerlink" href="#expecting-a-call" title="Permanent link">&para;</a></h2>
+<p><span id="let-every-call-through"></span>Quand vous attendez l’appel d’un numéro que vous ne connaissez peut-être pas : un hôpital, une livraison, quelqu’un qui vous rappelle. Les numéros que personne ne connaît, les numéros masqués et les numéros que vous avez appelés ces derniers jours sonnent alors, même quand vos contacts attendent ; vos numéros bloqués, les appels automatisés, les numéros qui ne peuvent pas être ceux d’un appelant et les numéros que votre réseau n’a pas pu vérifier restent à l’écart. Les personnes que vous connaissez sonnent toujours comme le disent leurs lignes : jusqu’au 19 octobre 2026, c’était <strong>Laisser passer tous les appels</strong>, qui faisait sonner tous les appels, ceux des personnes que vous connaissez la nuit compris ; ce n’est plus le cas. Sur la notification discrète de Sioul sur le téléphone, celle qui dit ce qu’est le moment (son canal : « Appareils à jour ») : <strong>J’attends un appel, 1 h</strong>, ou <strong>J’attends un appel</strong> jusqu’à ce que vous l’arrêtiez ; <strong>Filtrer à nouveau</strong> y met fin. Dans la fenêtre, sur chacun de vos appareils : la carte Ce qui vous joint maintenant, derrière le bouton de la ligne d’état (<a href="notifications.html#the-button-and-its-card">Ce qui vous joint</a>), avec <strong>J’attends un appel, 1 h</strong>, ou <strong>Filtrer à nouveau</strong> tant qu’il dure ; sur un téléphone, <strong>Réglages du filtrage des appels…</strong> y ouvre les Appels de ce téléphone dans Paramètres ▸ Appareils.</p>
+<h2 id="afterwards-on-the-porch">Ensuite, sur le Porche<a class="headerlink" href="#afterwards-on-the-porch" title="Permanent link">&para;</a></h2>
+<p>« Pendant votre sommeil, un numéro absent de vos contacts a appelé à 09:30. » Chaque appel attend que la ligne Appels de son auteur le laisse vous joindre, ou vos moments de travail et de démarches pour une ligne qui ne sonne jamais ; jamais compté, sans pastille, jamais notifié. À côté : <strong>Répondre par SMS</strong>, puisqu’écrire est plus facile qu’appeler, et <strong>Écarter</strong> ; son <strong>⋮</strong> (ou un appui long, un clic droit, la touche Menu) contient <strong>Rappeler</strong>, <strong>Écouter</strong>, <strong>Ajouter aux contacts</strong>, <strong>Bloquer</strong>, <strong>Comment cette personne vous joint…</strong> et <strong>Pourquoi ?</strong>. Quand le même numéro a rappelé et que cet appel a sonné, la ligne le dit : vous vous êtes peut-être déjà parlé. Sioul ne voit pas votre messagerie, et le <strong>?</strong> de la section le dit une fois : quelqu’un qui a appelé a peut-être laissé un message. Le journal d’appels du téléphone liste aussi chaque appel refusé, avec le nom de Sioul.</p>
+<p>Si votre opérateur peut vous envoyer chaque message par courriel avec son fichier son (Free le peut : Espace Abonné, Messagerie vocale ▸ Notification, avec fichier audio), nommez le domaine d’où viennent ses courriels dans Paramètres ▸ Mots ▸ <strong>Messagerie vocale par courriel</strong> (<a href="settings.html#words">Paramètres</a>) : la ligne dit alors « Un message a été laissé (0:42). » avec <strong>Écouter</strong>. Le courriel reste parmi vos courriels.</p>
+<h3 id="calls-missed">Les appels manqués, et les vôtres qui n’ont pas abouti<a class="headerlink" href="#calls-missed" title="Permanent link">&para;</a></h3>
+<p>Dès que vous laissez Sioul lire l’historique des appels du téléphone (Paramètres ▸ Appareils ▸ la carte de ce téléphone ▸ Ce qu’Android doit permettre ▸ <strong>Journal d’appels</strong>), le Porche liste aussi, sur chacun de vos appareils, les appels que vous avez manqués et ceux des vôtres qui n’ont pas abouti : « Noa Linden · Appel manqué à 09:30, aussi à 09:41 », « Votre appel de 14:10 est resté sans réponse », « Votre appel de 14:10 a duré 0:40 : sa messagerie, peut-être ». Chacun attend que la personne puisse vous joindre, jamais compté, et s’en va de lui-même une fois que vous vous êtes parlé, dans un sens ou dans l’autre. <strong>Répondre par SMS</strong> (ou <strong>Lui écrire</strong>) vient d’abord, puis <strong>Rappeler</strong> dans son <strong>⋮</strong>, et <strong>Écarter</strong>. Sioul lit l’historique à partir du jour où vous le permettez, jamais les mois d’avant.</p>
+<p>Un appel manqué d’une personne de vos carnets d’adresses fait aussi une tâche, « Rappeler Noa Linden », et un appel de votre part qui ne l’a pas jointe, « Réessayer d’appeler Noa Linden » : dans votre liste habituelle, pour ce jour-là, liée à sa fiche et à l’appel, sans rappel. Une tâche par personne : un autre de ces appels y ajoute son heure, « Appel manqué à 09:30, aussi à 09:41. ». La tâche se fait d’elle-même une fois que vous vous êtes parlé : un appel de sa part auquel vous avez répondu, ou un des vôtres assez long ; rouverte, c’est à vous de la clore. Ce sont deux règles fournies avec Sioul, actives tant que vous ne les désactivez pas, chacune une ligne de la page Règles (<a href="rules.html#calls">Les règles</a>) : vous y activez ou désactivez chacune par son interrupteur ; sa fiche choisit quels appels font une tâche (ses appels que vous avez manqués, les vôtres qui ne l’ont pas jointe, ou les deux), et <strong>Dupliquer</strong> la copie pour en faire une règle à vous (pour vos proches sûrs seulement, par exemple) : une fois enregistrée, la vôtre tourne à sa place, et le préréglage se désactive, ce que Sioul dit avec Annuler. Dans le ⚙ du Porche ▸ Appels, <strong>Un appel tombé sur sa messagerie</strong> : un appel de votre part plus court que 90 secondes (ou 60, ou 120) est sans doute tombé sur sa messagerie, pas sur la personne ; un appel de votre part aussi long ou plus, ou tout appel de sa part auquel vous avez répondu, est un appel où vous vous êtes parlé.</p>
+<h3 id="call-card">La fiche d’un appel<a class="headerlink" href="#call-card" title="Permanent link">&para;</a></h3>
+<p>Chaque appel est une chose à part entière dans Sioul, comme un courriel ou une tâche. Cliquez sur une ligne d’appels du Porche (ou choisissez <strong>La fiche de l’appel</strong> dans son <strong>⋮</strong>), ou sur un appel dans la fiche d’une personne : sa fiche dit avec qui, son numéro, quand, combien de temps, dans quel sens, s’il a été pris (ou envoyé sur la messagerie par le filtrage de votre téléphone), sur quel téléphone, et ce qui y est lié : la fiche de la personne, et la tâche qu’il a créée. Une tâche créée pour un appel compte aussi cet appel parmi ses liens. Un appel d’un numéro que personne ne connaît, ou masqué, qui a sonné parce que le tableau de son téléphone le laisse sonner à ce moment le dit (« Les appels de ce téléphone laissent sonner les numéros absents de vos contacts pendant le travail. »), ou dit que c’était un deuxième appel en moins de 15 minutes, avec <strong>Changer</strong>, qui ouvre le tableau de ce téléphone à cette case précise, ou à l’interrupteur des deuxièmes appels. Un téléphone garde ses appels un mois ; après, la fiche dit que l’appel n’est plus gardé. Les agents IA que vous autorisez lisent vos appels de la même façon, chacun par son adresse, et n’en écrivent jamais.</p>
+<h3 id="on-your-computers">Sur vos ordinateurs<a class="headerlink" href="#on-your-computers" title="Permanent link">&para;</a></h3>
+<p>Les appels refusés par votre téléphone attendent aussi sur le Porche de vos ordinateurs, aux mêmes moments, dès que vos appareils partagent (<a href="sharing.html">Partager entre vos appareils</a>, la partie <strong>Appels</strong>) : « Pendant votre sommeil, un numéro absent de vos contacts a appelé votre téléphone à 09:30. » <strong>Écarter</strong> sur un appareil retire la ligne de tous, avec dix secondes pour annuler : un appel n’a rien à lire, alors Écarter est la façon de l’oublier. Sur un ordinateur, <strong>Répondre par SMS</strong> et <strong>Rappeler</strong> passent par l’application de votre système pour les liens de téléphone (KDE Connect les confie à votre téléphone), sinon <strong>Copier le numéro</strong> ; <strong>Ajouter aux contacts</strong> ouvre une nouvelle fiche dans Contacts, le numéro rempli. Pour garder les appels hors du Porche de vos ordinateurs : le ⚙ du Porche ▸ Appels ▸ <strong>Appels refusés par vos téléphones</strong>. Pour garder la liste hors d’un ordinateur, éteignez-y la partie <strong>Appels</strong>.</p>
+<p>Les appels d’une personne depuis un mois, sonnés ou refusés, sont sur sa fiche : Contacts ▸ sa fiche ▸ <strong>Comment … vous joint</strong>, ou <strong>Comment cette personne vous joint…</strong> sur la ligne d’un appel. Chaque appareil garde un appel un mois, puis le retire.</p>
+<h3 id="several-phones">Plusieurs téléphones<a class="headerlink" href="#several-phones" title="Permanent link">&para;</a></h3>
+<p>Quand plus d’un téléphone partage ses appels avec vos appareils (un téléphone de travail et un téléphone à vous, chacun avec un appel depuis un mois), chaque ligne de chaque liste d’appels dit sur quel téléphone l’appel est arrivé : sur le Porche, sur la carte d’accueil du téléphone et sur la fiche d’une personne, les lignes du téléphone que vous tenez comprises. Par son numéro quand il est connu : « Pendant votre sommeil, Noa vous a appelé sur le 01 99 00 12 34 à 09:30. », « Appel manqué à 09:30, sur le 01 99 00 12 34 » ; sinon par son nom, « votre téléphone (Moss) », ou « ce téléphone » sur le téléphone lui-même. Avec un seul téléphone, les lignes n’en disent pas plus qu’avant.</p>
+<p>Le numéro de chaque téléphone est sur sa carte dans <strong>Paramètres ▸ Appareils</strong>, sous <strong>Le numéro de ce téléphone</strong>. Sioul le remplit sur le téléphone lui-même quand Android le donne avec les autorisations que Sioul tient déjà pour vos SMS (les lire, et les noms de vos cartes SIM) : il ne demande rien de plus. Beaucoup de cartes SIM ne portent pas de numéro ; rien n’est alors rempli, et les lignes nomment le téléphone. Ce que Sioul a rempli compte tant que vous ne le changez pas : <strong>Changer le numéro…</strong> (<strong>Donner son numéro…</strong> tant qu’aucun n’est connu), depuis n’importe lequel de vos appareils, tapé comme vous l’écrivez ; il voyage avec vos réglages, scellé. Vidé, celui que donne Android revient, s’il en donne un. Un téléphone à deux cartes SIM qui ne donnent pas un seul numéro n’en reçoit aucun : Android ne dit pas à Sioul sur quelle carte SIM un appel est arrivé, alors ses lignes le nomment par son nom.</p>
+<h2 id="what-sioul-never-does">Ce que Sioul ne fait jamais<a class="headerlink" href="#what-sioul-never-does" title="Permanent link">&para;</a></h2>
+<p>Il ne décroche jamais, n’enregistre jamais un appel, n’écoute jamais, et n’envoie aucun numéro nulle part : aucun serveur, aucune recherche. La liste des appels filtrés par votre téléphone ne voyage que vers vos propres appareils, scellée, tant que la partie <strong>Appels</strong> du partage est activée ; de même le numéro d’un téléphone, avec ce que chaque appareil dit de lui-même et avec vos réglages (<a href="#several-phones">Plusieurs téléphones</a>). Les SMS sont retenus comme les messages des autres applications, selon qui écrit, quand Sioul a l’accès aux notifications d’Android (<a href="notifications.html#other-apps-on-a-phone">Les notifications des autres applications, sur Android</a>) ; les numéros bloqués d’Android arrêtent les appels et les SMS d’un numéro dans toutes les applications.</p>
+<h2 id="why-it-works-this-way">Pourquoi cela fonctionne ainsi<a class="headerlink" href="#why-it-works-this-way" title="Permanent link">&para;</a></h2>
+<ul>
+<li>78 % des adultes autistes évitent le téléphone quand ils le peuvent, et 61 % évitent aussi la messagerie vocale (Doherty et al. 2022) ; les personnes anxieuses devant les démarches le trouvent le canal le plus dur (Holkar, Evans &amp; Langston 2018). Alors un appel peut attendre son moment, et le Porche dit ensuite qui a appelé, avec <strong>Répondre par SMS</strong>.</li>
+<li>Ne pas savoir ce qui vient pèse : l’intolérance à l’incertitude et l’anxiété vont ensemble dans l’autisme (Jenkinson, Milne &amp; Thompson 2020). Alors les règles sont les vôtres, et chaque appel qui n’a pas sonné est dit.</li>
+<li>Un même téléphone sert souvent au travail et à la vie à soi : des règles propres à chaque téléphone empêchent un numéro de travail de sonner au dîner sans faire taire votre famille. Chaque colonne est un moment que vous avez déjà réglé (vos heures, la nuit, indisponible) : rien de nouveau à garder en tête.</li>
+<li>Aucune étude ne teste le filtrage des appels lui-même : ceci repose sur ce que les personnes disent préférer, et sur un mécanisme plausible.</li>
+</ul>
+<p>Plus de détails dans <a href="https://sioul.aurelienpierre.com/dev/research.html">ce que dit la recherche (en anglais)</a>, constat 34, et dans <a href="https://sioul.aurelienpierre.com/dev/research/call-screening.html">le filtrage des appels (en anglais)</a>.</p>
+<h2 id="compared-with-other-apps">Comparé à d’autres applications<a class="headerlink" href="#compared-with-other-apps" title="Permanent link">&para;</a></h2>
+<p>Certaines vont plus loin que Sioul ne le peut. Le filtrage d’appels de Google, sur les téléphones Pixel, répond à l’appelant d’une voix ; en France seulement quand vous touchez « Screen call », et il garde le son du filtrage tant que vous ne changez pas ce réglage. Live Voicemail, d’Apple, écrit sur l’iPhone ce que dit l’appelant, et iOS 26 peut demander à un inconnu pourquoi il appelle avant que le téléphone sonne. Android réserve le fait de répondre d’une voix à l’application de téléphone du système : Sioul envoie donc un appel vers la messagerie et n’y répond jamais.</p>
+<p>Truecaller et CallApp nomment les appelants d’après des annuaires nourris par les carnets d’adresses de leurs utilisateurs, ce que Sioul ne fait jamais : il n’envoie aucun numéro nulle part. Exodus Privacy trouve 30 traqueurs dans la version de Truecaller sur le magasin d’applications, 24 dans celle de CallApp et 3 dans celle de Hiya ; ses rapports trouvent le code d’un traqueur, sans prouver qu’il tourne.</p>
+<p>En octobre 2026, d’après la documentation de chaque application et les rapports d’Exodus Privacy (<a href="https://sioul.aurelienpierre.com/dev/research/call-screening.html">la recherche, en anglais</a>, §4.4 et §5.2).</p>
+
+
+
+
+
+
+
+
+
+  
+  
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Pied de page" >
+        
+          
+          <a href="./pauses.html" class="md-footer__link md-footer__link--prev" aria-label="Précédent: Les pauses : temps libre et pause">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Précédent
+              </span>
+              <div class="md-ellipsis">
+                Les pauses : temps libre et pause
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="./texts.html" class="md-footer__link md-footer__link--next" aria-label="Suivant: Les SMS : lus et envoyés depuis votre ordinateur">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Suivant
+              </span>
+              <div class="md-ellipsis">
+                Les SMS : lus et envoyés depuis votre ordinateur
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; 2026 Aurélien Pierre · Sioul est un logiciel libre, sous licence GPL-3.0-or-later.
+    </div>
+  
+  
+    <nav class="sioul-footer-links" aria-label="Plus sur Sioul">
+      <a href="../privacy.html">Politique de confidentialité</a>
+      <a href="../terms.html">Conditions d’utilisation</a>
+      <a href="../../dev/index.html" hreflang="en">Pour les développeurs (en anglais)</a>
+      <a href="https://github.com/aurelienpierre/sioul" rel="noopener">Le code source sur GitHub</a>
+      <a href="https://github.com/aurelienpierre/sioul/issues" rel="noopener">Questions et signalements, sur GitHub</a>
+    </nav>
+  
+  
+    <div class="sioul-footer-made">
+      Fait avec
+      <a href="https://zensical.org/" target="_blank" rel="noopener">Zensical</a>
+    </div>
+  
+</div>
+      
+        
+<div class="md-social">
+  
+    
+    
+    
+    
+    <a href="https://github.com/aurelienpierre/sioul" target="_blank" rel="noopener" title="Les sources de Sioul et ses questions, sur GitHub" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M216.5 362.5c-66-8-112.5-55.5-112.5-117 0-25 9-52 24-70-6.5-16.5-5.5-51.5 2-66 20-2.5 47 8 63 22.5 19-6 39-9 63.5-9s44.5 3 62.5 8.5c15.5-14 43-24.5 63-22 7 13.5 8 48.5 1.5 65.5 16 19 24.5 44.5 24.5 70.5 0 61.5-46.5 108-113.5 116.5 17 11 28.5 35 28.5 62.5v52c0 15 12.5 23.5 27.5 17.5C441 459.5 512 369 512 257 512 115.5 397 0 255.5 0S0 115.5 0 257c0 111 70.5 203 165.5 237.5 13.5 5 26.5-4 26.5-17.5v-40c-7 3-16 5-24 5-33 0-52.5-18-66.5-51.5-5.5-13.5-11.5-21.5-23-23-6-.5-8-3-8-6 0-6 10-10.5 20-10.5 14.5 0 27 9 40 27.5 10 14.5 20.5 21 33 21s20.5-4.5 32-16c8.5-8.5 15-16 21-21"/></svg>
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog" role="status" aria-atomic="true">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      
+      
+        
+        
+      <script id="__config" type="application/json">{"annotate":null,"base":"..","features":["content.code.copy","content.tooltips","navigation.footer","navigation.instant","navigation.sections","navigation.tabs","search.highlight"],"redirect":null,"search":"../assets/javascripts/workers/search.7d14d953.min.js","tags":null,"translations":{"clipboard.copied":"Copié dans le presse-papier","clipboard.copy":"Copier dans le presse-papier","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 de plus sur cette page","search.result.more.other":"# de plus sur cette page","search.result.none":"Aucun document trouvé","search.result.one":"1 document trouvé","search.result.other":"# documents trouvés","search.result.placeholder":"Taper pour démarrer la recherche","search.result.term.missing":"Non trouvé","select.version":"Sélectionner la version"},"version":null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.67a597eb.min.js"></script>
+      
+    
+  </body>
+</html>

@@ -1,0 +1,3153 @@
+
+<!doctype html>
+<html lang="fr" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Données de santé et hébergeur certifié. Pour un professionnel de santé, un rendez-vous ou une fiche qui nomme un patient est une donnée de santé, et en France celui qui la garde sur ses serveurs pour vous doit être certifié HDS, même quand Sioul la scelle d’abord. Sioul n’héberge rien et ne peut pas être certifié lui-même, puisqu’une certification appartient à un hébergeur. Vos notes, vos papiers et vos courriers sont tenus pour les vôtres et restent des fichiers ordinaires que Nextcloud Notes, Obsidian et tout gestionnaire de fichiers ouvrent ; le dossier d’un client, scellé, est le seul endroit pour un patient. Comment choisir un hébergeur Nextcloud dont le certificat le couvre, comment régler Sioul pour que tout ce qu’il envoie hors de vos appareils y aille, et ce qui reste à votre charge.">
+      
+      
+        <meta name="author" content="Aurélien Pierre">
+      
+      
+        <link rel="canonical" href="https://sioul.aurelienpierre.com/0.2.4/fr/guide/health-data.html">
+      
+      
+        <link rel="prev" href="./security-plan.html">
+      
+      
+        <link rel="next" href="./technical.html">
+      
+      
+        
+          <link rel="alternate" href="/0.2.4/" hreflang="en">
+        
+          <link rel="alternate" href="/0.2.4/fr/" hreflang="fr">
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.svg">
+      <meta name="generator" content="zensical-0.0.67">
+    
+    
+      
+        <title>Données de santé et hébergeur certifié - Sioul</title>
+      
+    
+    
+      
+        
+      
+      <link rel="stylesheet" href="../assets/stylesheets/modern/main.4ae390e2.min.css">
+      
+        
+          
+        
+        <link rel="stylesheet" href="../assets/stylesheets/modern/palette.96d1a7e4.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
+    
+      
+
+    
+    
+  
+  <meta name="robots" content="noindex">
+  
+  <link rel="icon" type="image/png" sizes="32x32" href="../assets/images/favicon-32.png">
+  <link rel="apple-touch-icon" href="../assets/images/apple-touch-icon.png">
+
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer" aria-label="Navigation"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#health-data" class="md-skip">
+          Aller au contenu
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+        <aside class="md-banner">
+          <div class="md-banner__inner md-grid md-typeset">
+            
+            <div class="sioul-version">Ce guide est celui de Sioul 0.2.4, publiée le 8 décembre 2026, tel qu’il était ce jour-là.
+      <a href="/fr/">Le guide de la version en développement</a> ·
+      <a href="https://github.com/aurelienpierre/sioul/releases/tag/v0.2.4" rel="noopener">Télécharger la 0.2.4</a>
+  <label class="sioul-version__choice" hidden>Version du guide
+    <select data-sioul-versions data-lang="fr"></select>
+  </label>
+  </div>
+  <script>
+  (function () {
+    var select = document.querySelector("[data-sioul-versions]");
+    if (!select || !window.fetch) return;
+    var french = select.getAttribute("data-lang") === "fr";
+    fetch("/versions.json").then(function (answer) {
+      return answer.ok ? answer.json() : Promise.reject();
+    }).then(function (versions) {
+      // The version this page belongs to: the folder its address starts with, else main (the root).
+      function split() {
+        var rest = location.pathname.replace(/^\//, ""), here = "";
+        versions.forEach(function (v) { if (v.path && rest.indexOf(v.path) === 0) here = v.path; });
+        return { here: here, page: rest.slice(here.length) };
+      }
+      var now = split();
+      versions.forEach(function (v) {
+        var option = document.createElement("option"), title = v.version;
+        if (!v.path) {
+          title = french ? "en développement (main)" : "in development (main)";
+        } else if (v.date) {
+          var day = new Date(v.date + "T12:00:00");
+          title += " (" + day.toLocaleDateString(french ? "fr-FR" : "en-GB", { day: "numeric", month: "long", year: "numeric" }) + ")";
+        }
+        option.value = v.path;
+        option.textContent = title;
+        option.selected = v.path === now.here;
+        select.appendChild(option);
+      });
+      select.parentNode.hidden = false;
+      select.addEventListener("change", function () {
+        var page = split().page;
+        var home = "/" + select.value + (page.indexOf("fr/") === 0 ? "fr/" : "");
+        var target = "/" + select.value + page;
+        fetch(target, { method: "HEAD" }).then(function (answer) {
+          location.href = answer.ok ? target : home;
+        }, function () { location.href = home; });
+      });
+    }).catch(function () {});
+  })();
+  </script>
+
+          </div>
+          
+        </aside>
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="En-tête">
+    <a href="./.." title="Sioul" class="md-header__button md-logo" aria-label="Sioul" data-md-component="logo">
+      
+  <img src="../assets/images/logo.svg" alt="Sioul">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer" aria-label="Navigation">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-menu" viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Sioul
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Données de santé et hébergeur certifié
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Passer aux couleurs claires"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Passer aux couleurs claires" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun-moon" viewBox="0 0 24 24"><path d="M12 2v2M14.837 16.385a6 6 0 1 1-7.223-7.222c.624-.147.97.66.715 1.248a4 4 0 0 0 5.26 5.259c.589-.255 1.396.09 1.248.715M16 12a4 4 0 0 0-4-4M19 5l-1.256 1.256M20 12h2"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Passer aux couleurs sombres"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Passer aux couleurs sombres" for="__palette_2" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Couleurs comme le système les a"  type="radio" name="__palette" id="__palette_2">
+    
+      <label class="md-header__button md-icon" title="Couleurs comme le système les a" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-moon" viewBox="0 0 24 24"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+      <div class="md-header__option">
+  <div class="md-select">
+    
+    <button class="md-header__button md-icon" aria-label="Sélectionner la langue">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-languages" viewBox="0 0 24 24"><path d="m5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6"/></svg>
+    </button>
+    <div class="md-select__inner">
+      <ul class="md-select__list">
+        
+          <li class="md-select__item">
+            <a href="/0.2.4/" hreflang="en" class="md-select__link">
+              English
+            </a>
+          </li>
+        
+          <li class="md-select__item">
+            <a href="/0.2.4/fr/" hreflang="fr" class="md-select__link">
+              Français
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</div>
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search" aria-label="Recherche">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog" aria-label="Recherche">
+  <button type="button" class="md-search__button">
+    Recherche
+  </button>
+</div>
+      
+    
+    <div class="md-header__source">
+      
+        <a href="https://github.com/aurelienpierre/sioul" title="Aller au dépôt" class="md-source" rel="noopener">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    aurelienpierre/sioul
+  </div>
+</a>
+      
+    </div>
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="./.." title="Sioul" class="md-nav__button md-logo" aria-label="Sioul" data-md-component="logo">
+      
+  <img src="../assets/images/logo.svg" alt="Sioul">
+
+    </a>
+    Sioul
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/aurelienpierre/sioul" title="Aller au dépôt" class="md-source" rel="noopener">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    aurelienpierre/sioul
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_1" id="__nav_1_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Guide
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_1_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_1">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Guide
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Accueil
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_2" id="__nav_1_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  À propos de Sioul
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  À propos de Sioul
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./why.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Pourquoi Sioul fonctionne ainsi
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./how-it-is-built.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Comment Sioul est construit
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Fondé sur la recherche, et sur des refus
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./glossary.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les mots de Sioul
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_3" id="__nav_1_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Pour commencer
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Pour commencer
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./getting-started.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Pour commencer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./install.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Installer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./first-steps.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  La fenêtre et les connexions
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./going-further.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Aller plus loin
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./second-device.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Un deuxième appareil
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_4" id="__nav_1_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sioul pour…
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_4_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_4">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Sioul pour…
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-parents.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les parents
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./clients.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les consultants et indépendants
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-developers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les développeurs
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-coworking.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Le coworking
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-beauticians.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les esthéticiennes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-makers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les artisans et artistes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-health-professionals.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les soignants
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_5" id="__nav_1_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  La fenêtre
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_5_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_5">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  La fenêtre
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./porch.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Le Porche
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./mail.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les courriels
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./tasks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les tâches
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./agenda.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  L’agenda
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./contacts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les contacts et la carte
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./notes.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les notes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./projects.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les projets
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./supplies.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les stocks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./time.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Le temps et les factures
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./budgets.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les budgets et les comptes bancaires
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./papers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les papiers et les lettres
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./health.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  La santé
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./sites.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les sites
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./bookmarks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les signets
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./rules.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les règles : ce que fait Sioul quand quelque chose arrive
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./accounts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les comptes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./settings.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les paramètres
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_6" id="__nav_1_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Dans tout Sioul
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_6_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_6">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Dans tout Sioul
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./hours.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les heures : travail, démarches, loisirs, repas, sommeil
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./notifications.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Ce qui vous joint, et quand
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./pauses.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les pauses : temps libre et pause
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./calls.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les appels : qui peut sonner, et quand
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./texts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les SMS : lus et envoyés depuis votre ordinateur
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./ties.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les liens : la chaîne de chaque chose
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./sharing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Partager entre vos appareils
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./ai-agent.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Avec un agent d’IA
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_7" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_1_7" id="__nav_1_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Référence
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_7_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_1_7">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Référence
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./status.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Ce qui est construit, et jusqu’où c’est essayé
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./testing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Comment Sioul est testé
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./compatibility.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Fonctionne avec
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./without-sioul.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Votre administratif reste utilisable sans Sioul
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./every-app.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Toutes les applications qui lisent ce que vous gardez
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./privacy-security.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Vie privée et sécurité
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./security-plan.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Un plan de sécurité qu’on peut tenir
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Données de santé et hébergeur certifié
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="health-data.html" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Données de santé et hébergeur certifié
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+
+<nav class="md-nav md-nav--secondary" aria-label="Table des matières">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table des matières
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#in-short" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        En bref
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-counts" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Ce qui est une donnée de santé
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#yours-and-your-patients" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        À vous, et à vos patients
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-rule-in-france" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        La règle, en France
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#where-to-begin" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Choisir où c’est hébergé : par où commencer
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#choosing-a-nextcloud-host" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Choisir un hébergeur Nextcloud
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Choisir un hébergeur Nextcloud">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#before-you-sign" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Avant de signer
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#setting-sioul-up-with-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Y régler Sioul
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-it-does-not-change" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Ce qu’un hébergeur certifié ne change pas
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Ce qu’un hébergeur certifié ne change pas">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#what-sealing-still-does" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Ce que le scellement fait encore
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-far-encryption-goes" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Jusqu’où va le chiffrement de Sioul
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#without-a-host" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Sans hébergeur
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-sioul-will-not-do-for-you" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Ce que Sioul ne fera pas pour vous
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#why-it-works-this-way" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Pourquoi cela fonctionne ainsi
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./technical.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Côté technique
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://sioul.aurelienpierre.com/dev/index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Pour qui développe : les notes de conception (en anglais)
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../privacy.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Politique de confidentialité
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../terms.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Conditions d’utilisation
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../support.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Soutenir Sioul
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  
+                    
+                    
+                    
+                      
+                    
+                    
+                      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+                      <div class="md-sidebar-button__wrapper">
+                        <label class="md-sidebar-button" for="__toc"></label>
+                      </div>
+                    
+                  
+                  <div class="md-sidebar__inner">
+                    
+
+
+<nav class="md-nav md-nav--secondary" aria-label="Table des matières">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table des matières
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#in-short" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        En bref
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-counts" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Ce qui est une donnée de santé
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#yours-and-your-patients" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        À vous, et à vos patients
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-rule-in-france" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        La règle, en France
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#where-to-begin" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Choisir où c’est hébergé : par où commencer
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#choosing-a-nextcloud-host" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Choisir un hébergeur Nextcloud
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Choisir un hébergeur Nextcloud">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#before-you-sign" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Avant de signer
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#setting-sioul-up-with-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Y régler Sioul
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-it-does-not-change" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Ce qu’un hébergeur certifié ne change pas
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Ce qu’un hébergeur certifié ne change pas">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#what-sealing-still-does" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Ce que le scellement fait encore
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-far-encryption-goes" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Jusqu’où va le chiffrement de Sioul
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#without-a-host" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Sans hébergeur
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-sioul-will-not-do-for-you" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Ce que Sioul ne fera pas pour vous
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#why-it-works-this-way" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Pourquoi cela fonctionne ainsi
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+  
+  
+
+
+<h1 id="health-data">Données de santé et hébergeur certifié<a class="headerlink" href="#health-data" title="Permanent link">&para;</a></h1>
+<h2 id="in-short">En bref<a class="headerlink" href="#in-short" title="Permanent link">&para;</a></h2>
+<p>Pour un professionnel de santé, un rendez-vous, une fiche de contact ou un message qui nomme un patient est une donnée de santé. En France, celui qui la garde sur ses serveurs pour vous doit être certifié pour héberger des données de santé (la certification HDS, « hébergeur de données de santé »), et la sceller d’abord n’y change rien (<a href="#the-rule-in-france">La règle, en France</a>).</p>
+<p>Sioul est un programme sur vos appareils : il n’héberge rien, et rien ne va à son développeur. Une certification appartient à un hébergeur, jamais à un programme : Sioul n’est pas certifié et ne peut pas l’être. Ce que Sioul peut faire, c’est envoyer tout ce qu’il garde hors de vos appareils à un seul endroit, que vous choisissez. Deux endroits sont ouverts aux données de vos patients :</p>
+<ul>
+<li><strong>Un hébergeur certifié.</strong> Un Nextcloud chez un hébergeur dont le certificat le couvre garde vos agendas et vos contacts, le dossier entre vos appareils et vos notes : tout ce que Sioul envoie hors de vos appareils, au même endroit (<a href="#choosing-a-nextcloud-host">Choisir un hébergeur Nextcloud</a>, <a href="#setting-sioul-up-with-it">Y régler Sioul</a>). Par où commencer parmi les grands fournisseurs : <a href="#where-to-begin">Choisir où c’est hébergé</a>.</li>
+<li><strong>Personne d’autre.</strong> Vos propres appareils, et un serveur que vous possédez et faites tourner vous-même (<a href="#without-a-host">Sans hébergeur</a>).</li>
+</ul>
+<p>Sioul trace une seule ligne dans ce que vous gardez (<a href="#yours-and-your-patients">À vous, et à vos patients</a>) : <strong>vos notes, vos papiers et vos courriers sont à vous</strong>, sur vous seul, et restent des fichiers ordinaires que Nextcloud Notes, un coffre Obsidian et tout gestionnaire de fichiers ouvrent ; <strong>le dossier d’un client est le seul endroit pour un client ou un patient</strong>, scellé sur vos appareils et entre eux.</p>
+<p>La France est l’exemple de cette page. Là où vous exercez, vérifiez la loi.</p>
+<h2 id="what-counts">Ce qui est une donnée de santé<a class="headerlink" href="#what-counts" title="Permanent link">&para;</a></h2>
+<p>Un rendez-vous, un contact ou un message qui nomme un patient est une donnée de santé, où qu’il soit gardé ; le simple fait d’être le patient de quelqu’un l’est aussi. Le RGPD compte « la prestation de services de soins de santé » (art. 4, 15), et la CNIL et l’Ordre des médecins rappellent que « la simple connaissance d’une consultation d’un spécialiste peut donner une indication sur l’état de santé » (guide CNOM-CNIL, juin 2018, fiche 2). La Cour de justice juge que des données qui révèlent la santé par déduction sont des données de santé (<em>Lindenapotheke</em>, C-21/23, 4 octobre 2024).</p>
+<p>Dans Sioul, pour un cabinet, ce sont donc : l’agenda qui tient vos rendez-vous, le carnet d’adresses qui tient les fiches de vos patients, les SMS et les appels que votre téléphone reçoit d’eux, et les dossiers de vos clients. Vos notes, vos papiers et vos courriers ne sont pas faits pour en être (<a href="#yours-and-your-patients">plus bas</a>).</p>
+<p>Les personnes que vous soignez ne sont pas votre foyer : pour leurs données, vous êtes ce que la loi appelle le responsable de traitement, avec ses obligations (un registre de ce que vous gardez, l’information des personnes, leurs droits, la sécurité). Là où vous exercez, vérifiez la loi.</p>
+<h2 id="yours-and-your-patients">À vous, et à vos patients<a class="headerlink" href="#yours-and-your-patients" title="Permanent link">&para;</a></h2>
+<p>Sioul garde ce que vous écrivez en deux sortes, chacune traitée à sa façon :</p>
+<ul>
+<li><strong>Vos notes, vos papiers et vos courriers sont à vous.</strong> Sioul tient pour acquis que ce qu’ils contiennent parle de vous : votre propre administratif, votre vie, la marche de votre cabinet, jamais d’un patient. Ils restent donc des fichiers ordinaires, lisibles sans Sioul. Vos notes sont des fichiers Markdown dans un dossier que Nextcloud Notes et un coffre Obsidian lisent et écrivent comme Sioul ; vos papiers et les numérisations de vos courriers sont des fichiers PDF et des images dans des dossiers à vous, que tout gestionnaire de fichiers ouvre, sur chaque appareil et dans la page web de votre Nextcloud (<a href="sharing.html#plain-files-on-your-server">En fichiers ordinaires sur votre serveur</a>, <a href="without-sioul.html#what-opens-your-data">Votre administratif reste utilisable sans Sioul</a>). Les notes et les papiers de votre Nextcloud, gardés là en fichiers ordinaires comme Sioul le fait désormais sauf si vous choisissez autrement, sont tenus pour les vôtres de la même façon.</li>
+<li><strong>Le dossier d’un client est le seul endroit pour un client ou un patient.</strong> Ce que vous gardez sur une personne pour qui vous travaillez (sa description, vos notes de chaque séance, ses fiches, ses pièces jointes) va dans le dossier de ce client, et nulle part ailleurs. <!-- relies: clients-view --> De ce que vous écrivez, seuls les dossiers des clients sont scellés partout où ils sont : sur le disque de chaque appareil et dans le dossier entre vos appareils, lus seulement par Sioul sur vos appareils (<a href="sharing.html#what-travels-from-this-device">Ce qui voyage depuis cet appareil</a>).</li>
+</ul>
+<p>Écrivez les mots d’un patient dans le dossier de ce client, jamais dans une note, un papier ou un courrier : les notes que lisent Nextcloud Notes ou Obsidian et les papiers qu’ouvre un gestionnaire de fichiers sont ouverts à tout programme que vous y autorisez, et à qui fait tourner le serveur.</p>
+<h2 id="the-rule-in-france">La règle, en France<a class="headerlink" href="#the-rule-in-france" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Qui héberge doit être certifié.</strong> « Toute personne qui héberge des données de santé à caractère personnel recueillies à l’occasion d’activités de prévention, de diagnostic, de soins ou de suivi social et médico-social, pour le compte de personnes physiques ou morales à l’origine de la production ou du recueil de ces données ou pour le compte du patient lui-même réalise cet hébergement dans les conditions prévues au présent article » (code de la santé publique, art. L. 1111-8, I) ; cet hébergeur « est titulaire d’un certificat de conformité » (II).</li>
+<li><strong>Le vérifier vous revient.</strong> Les responsables de traitement qui confient cet hébergement à un tiers « s’assurent que celui-ci est titulaire du certificat de conformité » (art. R. 1111-8-8, II).</li>
+<li><strong>Héberger, c’est l’une de six activités</strong>, tout ou partie faites pour votre compte (art. R. 1111-9, dans sa rédaction issue du décret n° 2026-209 du 24 mars 2026, en vigueur depuis le 27 mars 2026) : les sites physiques, le matériel, l’infrastructure virtuelle, la plateforme qui fait tourner les applications, « l’administration et l’exploitation du système d’information contenant les données de santé », et « la sauvegarde des données de santé, notamment leur conservation dans le cadre d’un archivage électronique ». Un hébergeur est certifié pour les activités qu’il exerce : pour un Nextcloud qu’on fait tourner pour vous, cherchez sur un certificat l’administration et l’exploitation, et la sauvegarde, pas seulement le centre de données.</li>
+<li><strong>Qui certifie.</strong> Un organisme de certification accrédité pour cela délivre le certificat, selon un référentiel élaboré par l’Agence du numérique en santé et approuvé par le ministre (art. R. 1111-10).</li>
+<li><strong>Un contrat.</strong> « La prestation d’hébergement de données de santé à caractère personnel fait l’objet d’un contrat » (art. L. 1111-8, I). Depuis le 26 septembre 2026, il comporte au moins quinze clauses (art. R. 1111-11, I), parmi lesquelles le périmètre du certificat de l’hébergeur et ses dates, les lieux d’hébergement, la façon dont l’accès aux données est encadré, l’interdiction de les utiliser à d’autres fins, et leur restitution à la fin.</li>
+<li><strong>Par un prestataire.</strong> Quand vous passez par un prestataire qui recourt lui-même à un hébergeur certifié, votre contrat avec ce prestataire reprend ces clauses telles qu’elles figurent dans son contrat avec l’hébergeur (art. R. 1111-11, II).</li>
+<li><strong>En Europe.</strong> Depuis le 26 septembre 2026, les données de santé sont stockées « exclusivement sur le territoire d’un Etat membre de l’Union européenne ou partie à l’accord sur l’Espace économique européen » ; un transfert ou un accès à distance hors de ce territoire n’est permis que sous une décision d’adéquation ou des garanties appropriées du RGPD, que le contrat décrit alors (art. R. 1111-9-1). Quand l’hébergeur ou l’un de ses sous-traitants est soumis à une loi hors d’Europe qui pourrait imposer un transfert ou un accès, le contrat liste ces lois, et sinon indique qu’il n’y en a aucune (art. R. 1111-11, I, 15°) ; l’hébergeur publie et tient à jour la cartographie de ses transferts hors d’Europe, de ses accès à distance et de leurs risques (art. R. 1111-11, III).</li>
+<li><strong>Sceller n’y change rien.</strong> « Le chiffrement n’a pas d’impact sur l’obligation de certification. La nature de la donnée de santé à caractère personnel n’est pas modifiée » (Agence du numérique en santé, FAQ mise à jour le 21 avril 2026). Le scellement de Sioul protège vos patients d’une fuite ; il ne rend pas légal un hébergeur non certifié (<a href="#what-sealing-still-does">Ce que le scellement fait encore</a>).</li>
+</ul>
+<p>Là où vous exercez, vérifiez la loi.</p>
+<h2 id="where-to-begin">Choisir où c’est hébergé : par où commencer<a class="headerlink" href="#where-to-begin" title="Permanent link">&para;</a></h2>
+<div class="admonition warning">
+<p class="admonition-title">Vérifié le 4 décembre 2026 : par où commencer, pas un conseil</p>
+<p>Ce qui suit a été lu le 4 décembre 2026, dans la <a href="https://esante.gouv.fr/produits-services/cybersecurite/hds/liste-des-hebergeurs-certifies">liste des hébergeurs certifiés</a> de l’Agence du numérique en santé et sur les propres pages de chaque fournisseur. Les certificats, ce qu’ils couvrent, les formules et les contrats changent. C’est par où commencer votre propre recherche, pas un conseil ni une recommandation : Sioul ne garantit rien d’aucun fournisseur. Vérifiez la liste officielle et la page de chaque fournisseur au moment où vous lisez ceci, et le contrat que vous signez.</p>
+</div>
+<p><strong>Pourquoi c’est important.</strong> En France, celui qui garde les données de vos patients sur ses serveurs doit être certifié pour cela, et l’Agence tient que « le chiffrement n’a pas d’impact sur l’obligation de certification » (FAQ mise à jour le 21 avril 2026) : des données scellées par Sioul chez un fournisseur demandent encore un fournisseur certifié (<a href="#the-rule-in-france">La règle, en France</a>). Le scellement compte quand même : une fuite ne révèle alors rien de lisible, et le RGPD dispense d’informer chaque patient d’une violation de données rendues incompréhensibles (art. 34, 3, a ; <a href="#what-sealing-still-does">Ce que le scellement fait encore</a>).</p>
+<p><strong>Rien d’hébergé chez un fournisseur.</strong> Les agendas, listes de tâches et carnets d’adresses gardés sur vos seuls appareils (marqués d’un disque, <a href="agenda.html#several-agendas">Plusieurs agendas</a>) et les dossiers de vos clients voyagent entre vos appareils scellés. Quand ce partage passe par une synchronisation de pair à pair comme Syncthing, ou par un serveur que vous possédez et faites tourner vous-même, aucun fournisseur ne les garde, et aucune certification n’est demandée (<a href="#without-a-host">Sans hébergeur</a>).</p>
+<p><strong>Chez un fournisseur.</strong> « Sur la liste » est la liste de l’Agence telle que relevée le 4 décembre 2026, par son entrée exacte ; les autres colonnes donnent les propres mots de chaque fournisseur.</p>
+<table>
+<thead>
+<tr>
+<th>Fournisseur</th>
+<th>Sur la liste</th>
+<th>Ce que couvre le certificat, selon sa propre page</th>
+<th>Formule et contrat</th>
+<th>Accès depuis hors de l’EEE, selon sa propre déclaration</th>
+<th>Son application de synchronisation sur ordinateur</th>
+<th>Pages à vérifier</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Google (Workspace, Drive)</td>
+<td>Oui : « GOOGLE LLC WORKSPACE », activités 1 à 5</td>
+<td>Google Workspace « when used by enterprise customers », Drive et Agenda parmi ses produits ; pas d’activité de sauvegarde (6)</td>
+<td>Workspace Business Standard ou au-dessus pour des données gardées en Europe (Business Starter n’a pas de régions de données) ; l’avenant HDS avec Google Cloud France SARL, par les ventes de Google. Pas un compte Google personnel</td>
+<td>Oui, sous le Data Privacy Framework UE–États-Unis. Risque d’accès imposé par une loi étrangère : « No »</td>
+<td>Windows, macOS ; aucune sur Linux</td>
+<td><a href="https://cloud.google.com/security/compliance/hds">Page HDS</a>, <a href="https://services.google.com/fh/files/misc/hds2_representation_of_guarantees.pdf">représentation des garanties</a></td>
+</tr>
+<tr>
+<td>Microsoft (Microsoft 365, OneDrive)</td>
+<td>Oui : « MICROSOFT CORPORATION », activités 1, 2, 3, 4, 6 (sa propre page nomme les six : vérifiez le certificat)</td>
+<td>Les « Core Online Services » de Microsoft 365 fournis depuis la France et l’Union européenne ; Azure</td>
+<td>Un Microsoft 365 professionnel, avec les clauses HDS par l’interlocuteur licences de Microsoft. Un OneDrive personnel n’est pas parmi ces services (déduit, pas écrit)</td>
+<td>Sa déclaration, sur le Service Trust Portal de Microsoft, n’a pas pu être lue sans se connecter (voir sous le tableau)</td>
+<td>Windows, macOS ; aucune sur Linux</td>
+<td><a href="https://learn.microsoft.com/fr-fr/compliance/regulatory/offering-hds-france">Page HDS</a>, <a href="https://servicetrust.microsoft.com/ViewPage/RegionalFrance">Regional Resources for France</a></td>
+</tr>
+<tr>
+<td>Amazon (AWS)</td>
+<td>Oui : « AMAZON WEB SERVICES INC », activités 1 à 6</td>
+<td>Les services sous son certificat ISO 27001, avec les données au repos dans ses six régions de l’EEE. WorkDocs, son espace de fichiers, a fermé le 25 avril 2025</td>
+<td>Un compte AWS, avec son avenant sur le traitement des données et son avenant HDS (AWS EMEA SARL)</td>
+<td>Oui, sous le Data Privacy Framework ou des clauses contractuelles types. Risque d’une loi étrangère : « No »</td>
+<td>Aucune : un stockage (S3), par un autre programme comme rclone</td>
+<td><a href="https://aws.amazon.com/compliance/hds/">Page HDS</a>, <a href="https://d1.awsstatic.com/onedam/marketing-channels/website/aws/en_US/whitepapers/compliance/AWS-HDS_v2_Certification.pdf">représentation des garanties</a></td>
+</tr>
+<tr>
+<td>Box</td>
+<td>Oui : « BOX, INC. », activités 1, 2, 3, 4, 6</td>
+<td>La plateforme de Box, sur AWS et Google Cloud ; un stockage en Europe par Box Zones</td>
+<td>Un compte professionnel : un contrat mis à jour avec Box, et une zone en Europe choisie par son administrateur</td>
+<td>Oui. Risque d’une loi étrangère : « Yes; Box is headquartered in the United States »</td>
+<td>Windows, macOS (Box Drive) ; aucune sur Linux</td>
+<td><a href="https://www.box.com/trust">Trust Center</a> : certificat et représentation des garanties</td>
+</tr>
+<tr>
+<td>OVHcloud</td>
+<td>Oui : « OVH GROUPE », activités 1 à 6</td>
+<td>Produit par produit (serveurs dédiés, Public Cloud, Object Storage et d’autres), chacun avec son tableau</td>
+<td>Des serveurs ou du stockage sur un compte professionnel, son option données de santé activée (<a href="#choosing-a-nextcloud-host">plus bas</a>)</td>
+<td>« Non, aucun accès aux données depuis un pays tiers à l’Espace Économique Européen ». Loi étrangère : « Non »</td>
+<td>Aucune à lui : Nextcloud sur ses serveurs</td>
+<td><a href="https://docs.ovhcloud.com/fr/guides/account-and-service-management/account-information/hds-garanties">Représentation des garanties</a></td>
+</tr>
+<tr>
+<td>Scaleway</td>
+<td>Oui : « SCALEWAY », activités 1 à 5</td>
+<td>Instances et Block Storage, activités 1 à 4 (son certificat dans l’annuaire de BSI, lu le 3 décembre 2026)</td>
+<td>Un contrat pour les données de santé, des serveurs dans sa région de Paris (<a href="#choosing-a-nextcloud-host">plus bas</a>)</td>
+<td>Sa page HDS n’a pas pu être lue le 4 décembre 2026</td>
+<td>Aucune à lui : Nextcloud sur ses serveurs</td>
+<td><a href="https://www.scaleway.com/en/security-and-compliance/hds/">Page HDS</a>, <a href="https://www.bsigroup.com/en-GB/products-and-services/assessment-and-certification/validation-and-verification/client-directory-certificate/HDS%20809731">certificat</a></td>
+</tr>
+<tr>
+<td>Apple (iCloud)</td>
+<td>Non</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>Windows (iCloud pour Windows), macOS ; aucune sur Linux</td>
+<td>La liste</td>
+</tr>
+<tr>
+<td>Dropbox</td>
+<td>Non</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>Linux, Windows, macOS</td>
+<td>La liste</td>
+</tr>
+<tr>
+<td>Infomaniak (kDrive)</td>
+<td>Non</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>Linux, Windows, macOS</td>
+<td>La liste</td>
+</tr>
+<tr>
+<td>Proton (Drive)</td>
+<td>Non</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>Windows, macOS ; sur Linux, une ligne de commande seulement</td>
+<td>La liste</td>
+</tr>
+<tr>
+<td>pCloud</td>
+<td>Non</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>Linux, Windows, macOS</td>
+<td>La liste</td>
+</tr>
+<tr>
+<td>Murena</td>
+<td>Non</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>Les applications de Nextcloud et eDrive ; Sioul l’atteint en WebDAV</td>
+<td>La liste</td>
+</tr>
+<tr>
+<td>Hetzner (Storage Share)</td>
+<td>Non</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>Pas vérifié</td>
+<td>La liste</td>
+</tr>
+<tr>
+<td>IONOS</td>
+<td>Non</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>Pas vérifié</td>
+<td>La liste</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Pas sur la liste</strong>, le 4 décembre 2026, sous aucun nom ni aucune marque cherchés : Apple, Dropbox, Infomaniak, Proton, pCloud, Murena, Hetzner et IONOS ; une recherche sur le web n’a trouvé aucun certificat HDS à eux ce jour-là. En France, selon la FAQ de l’Agence, les données de vos patients n’y vont pas, scellées ou non.</p>
+<p><strong>Les offres Nextcloud.</strong> La liste nomme des sociétés, pas des produits : un Nextcloud certifié se trouve par la société qui le fait tourner. AZNetwork, Bretagne Telecom, Aqua Ray et Leviia, derrière les offres Nextcloud <a href="#choosing-a-nextcloud-host">plus bas</a>, y étaient le 4 décembre 2026.</p>
+<p><strong>Chaque réponse est celle du fournisseur.</strong> Une représentation des garanties est une déclaration, pas une vérification. Elles peuvent différer : Box répond que ses sous-traitants AWS et Google Cloud sont exposés à une loi étrangère, quand AWS et Google répondent chacun « No » pour eux-mêmes.</p>
+<p><strong>Microsoft et une loi étrangère.</strong> Devant la commission d’enquête du Sénat sur la commande publique, le 10 juin 2025, sous serment, le directeur des affaires publiques et juridiques de Microsoft France s’est vu demander si des données confiées à Microsoft ne seraient jamais transmises au gouvernement américain sur injonction sans l’accord des autorités françaises. La réponse : « Non, je ne peux pas le garantir, mais, encore une fois, cela ne s’est encore jamais produit ».</p>
+<p><strong>Comment Sioul se sert de n’importe lequel.</strong> Sioul n’a de connecteur pour aucun espace de fichiers, à dessein. Sur chaque appareil, une application de synchronisation (celle du fournisseur, ou un autre programme qui tient un dossier à jour) tient un dossier ordinaire, et Sioul scelle ce qu’il y écrit (<a href="sharing.html#how-it-works">Comment cela fonctionne</a>). WebDAV, un protocole ouvert, est la seule exception : avec un Nextcloud, Sioul atteint le serveur lui-même. Rien dans Sioul ne change d’un espace de fichiers à l’autre. Un certificat ne couvre un espace de fichiers que sous la formule et le contrat qu’il nomme : la même application connectée à un compte personnel n’est pas couverte. Sur un téléphone, gardez le dossier sur l’appareil, pas seulement en ligne (<a href="sharing.html#on-a-phone">Sur Android</a>).</p>
+<details class="info">
+<summary>Sources, lues le 4 décembre 2026</summary>
+<ul>
+<li>Agence du numérique en santé, liste des hébergeurs certifiés, <a href="https://esante.gouv.fr/produits-services/cybersecurite/hds/liste-des-hebergeurs-certifies">https://esante.gouv.fr/produits-services/cybersecurite/hds/liste-des-hebergeurs-certifies</a> : 413 hébergeurs, tous HDS 2.0, lue en entier le 4 décembre 2026. Chaque fournisseur y a été cherché sous chacun des noms et marques ci-dessus.</li>
+<li>Google : sa page HDS, <a href="https://cloud.google.com/security/compliance/hds">https://cloud.google.com/security/compliance/hds</a> ; sa représentation des garanties (juin 2025), <a href="https://services.google.com/fh/files/misc/hds2_representation_of_guarantees.pdf">https://services.google.com/fh/files/misc/hds2_representation_of_guarantees.pdf</a> ; les régions de données de Workspace (mise à jour le 3 décembre 2026), <a href="https://knowledge.workspace.google.com/admin/compliance/choose-a-geographic-location-for-your-data">https://knowledge.workspace.google.com/admin/compliance/choose-a-geographic-location-for-your-data</a>.</li>
+<li>Microsoft : sa page HDS (6 août 2026), <a href="https://learn.microsoft.com/en-us/compliance/regulatory/offering-hds-france">https://learn.microsoft.com/en-us/compliance/regulatory/offering-hds-france</a> ; son Service Trust Portal, illisible sans se connecter. Le compte rendu du Sénat du 10 juin 2025, <a href="https://senat.fr/compte-rendu-commissions/20250609/ce_commande_publique.html">https://senat.fr/compte-rendu-commissions/20250609/ce_commande_publique.html</a>.</li>
+<li>Amazon : sa page HDS, <a href="https://aws.amazon.com/compliance/hds/">https://aws.amazon.com/compliance/hds/</a> ; sa représentation des garanties (août 2026), <a href="https://d1.awsstatic.com/onedam/marketing-channels/website/aws/en_US/whitepapers/compliance/AWS-HDS_v2_Certification.pdf">https://d1.awsstatic.com/onedam/marketing-channels/website/aws/en_US/whitepapers/compliance/AWS-HDS_v2_Certification.pdf</a> ; ses services arrêtés, <a href="https://docs.aws.amazon.com/general/latest/gr/full_shutdown_services.html">https://docs.aws.amazon.com/general/latest/gr/full_shutdown_services.html</a>.</li>
+<li>Box : son Trust Center, <a href="https://www.box.com/trust">https://www.box.com/trust</a>, et la représentation des garanties qu’il donne (13 mars 2026) ; « Box Achieves Health Data Hosting (HDS) Certification in France » (5 juillet 2023), <a href="https://blog.box.com/box-achieves-health-data-hosting-hds-certification-france">https://blog.box.com/box-achieves-health-data-hosting-hds-certification-france</a> ; Box Zones, <a href="https://www.box.com/en-gb/zones">https://www.box.com/en-gb/zones</a>.</li>
+<li>OVHcloud : sa représentation des garanties (24 février 2025), <a href="https://docs.ovhcloud.com/fr/guides/account-and-service-management/account-information/hds-garanties">https://docs.ovhcloud.com/fr/guides/account-and-service-management/account-information/hds-garanties</a>.</li>
+<li>Scaleway : sa page HDS, illisible le 4 décembre 2026 ; son certificat tel que lu le 3 décembre 2026 (sources en fin de page).</li>
+<li>Les applications de synchronisation, d’après les pages d’aide de chaque fournisseur, par les résumés d’une recherche sur le web : <a href="https://support.google.com/drive/answer/2375082">https://support.google.com/drive/answer/2375082</a>, <a href="https://help.dropbox.com/installs/dropbox-desktop-app-for-linux">https://help.dropbox.com/installs/dropbox-desktop-app-for-linux</a>, <a href="https://support.apple.com/103232">https://support.apple.com/103232</a>, <a href="https://www.infomaniak.com/en/support/faq/617/install-kdrive-on-linux">https://www.infomaniak.com/en/support/faq/617/install-kdrive-on-linux</a>, <a href="https://proton.me/drive/download">https://proton.me/drive/download</a>, <a href="https://www.pcloud.com/download-free-online-cloud-file-storage.html">https://www.pcloud.com/download-free-online-cloud-file-storage.html</a> ; les réponses de Box et de Microsoft sur leurs forums, pour Linux.</li>
+</ul>
+</details>
+<h2 id="choosing-a-nextcloud-host">Choisir un hébergeur Nextcloud<a class="headerlink" href="#choosing-a-nextcloud-host" title="Permanent link">&para;</a></h2>
+<div class="admonition warning">
+<p class="admonition-title">Une piste, pas une garantie</p>
+<p>Les hébergeurs nommés sur cette page ne sont que des pistes, telles que leurs propres pages et certificats se lisaient le 3 décembre 2026. Sioul ne garantit rien d’aucun d’eux, ni de leurs certificats, ni de leurs contrats, et en nommer un n’est pas conseiller de le choisir. Les certifications, les offres et les règles changent : quand vous mettez les choses en place, vérifiez-les à la source, dans la liste des hébergeurs certifiés de l’Agence, dans le certificat de l’hébergeur et dans le contrat que vous signez.</p>
+</div>
+<p>Deux sortes d’offres conviennent, toutes deux chez un hébergeur certifié pour ce qu’il fait pour vous :</p>
+<ul>
+<li><strong>Un Nextcloud que l’hébergeur fait tourner pour vous.</strong> Il installe Nextcloud, le met à jour et le sauvegarde ; vous ne faites que vous connecter. Son certificat doit couvrir l’exploitation du système et ses sauvegardes, pas seulement le centre de données, et nommer le service que vous prenez. Le choix le plus simple pour un praticien seul.</li>
+<li><strong>Un serveur certifié sur lequel vous faites tourner Nextcloud vous-même.</strong> L’hébergeur répond du bâtiment, des machines et de ce qui les fait tourner ; installer Nextcloud, le mettre à jour, le surveiller et le sauvegarder est votre travail. Quelqu’un que vous payez pour le faire à votre place héberge aussi, et a besoin de la certification pour cela.</li>
+</ul>
+<p>Certaines sociétés vendent un Nextcloud qu’elles font tourner sur les serveurs certifiés d’une autre. La loi le prévoit : votre contrat avec elles reprend les clauses de leur contrat avec l’hébergeur certifié (<a href="#the-rule-in-france">La règle, en France</a>). Demandez laquelle des deux est certifiée pour exploiter votre Nextcloud et pour ses sauvegardes, et faites-le écrire.</p>
+<p>Ce qui ne convient pas : un Nextcloud chez un hébergeur non certifié, où que soient ses serveurs ; le nuage d’une application de synchronisation qui porte le dossier de Sioul ou vos notes, sauf si son fournisseur est certifié pour cet espace sous la formule et le contrat que vous avez, ce qu’un compte personnel n’est pas (<a href="#where-to-begin">Par où commencer</a>).</p>
+<h3 id="before-you-sign">Avant de signer<a class="headerlink" href="#before-you-sign" title="Permanent link">&para;</a></h3>
+<ol>
+<li><strong>La liste.</strong> La société avec qui vous signez est sur la liste des hébergeurs certifiés de l’Agence du numérique en santé, sous son propre nom, pour les activités qu’elle fait pour vous : pour un Nextcloud qu’elle fait tourner, l’administration et l’exploitation, et la sauvegarde, entre autres. Une société sur qui elle s’appuie pour le reste (le centre de données, les serveurs) est aussi sur la liste.</li>
+<li><strong>Le certificat.</strong> Demandez-le, ou trouvez-le sur le site de l’hébergeur : il nomme la version du référentiel, les activités, les sites et ses dates de validité. Vérifiez qu’il est valide aujourd’hui, et que le service que vous prenez y entre.</li>
+<li><strong>Le contrat.</strong> Un contrat d’hébergement de données de santé qui nomme ce service, signé avant que les données d’un patient y aillent, avec les clauses que la loi demande.</li>
+<li><strong>Où, et qui.</strong> Le contrat nomme où vos données sont gardées, sauvegardes comprises, en Europe, et les lois hors d’Europe, s’il y en a, qui pourraient obliger l’hébergeur ou ses sous-traitants à les livrer ; la cartographie des transferts de l’hébergeur le dit aussi en public.</li>
+<li><strong>Ce dont Sioul a besoin.</strong> Agendas et contacts (CalDAV et CardDAV) en plus des fichiers (WebDAV), et un mot de passe qu’un programme sur vos appareils peut utiliser, de préférence un mot de passe d’application. Certaines offres vendent agendas et contacts en option, certaines limitent le nombre d’appareils connectés à la fois, et certaines commencent à de nombreux utilisateurs.</li>
+</ol>
+<p>Sioul ne vérifie rien de cela pour vous (<a href="#what-sioul-will-not-do-for-you">Ce que Sioul ne fera pas pour vous</a>).</p>
+<details class="note">
+<summary>Ce que des hébergeurs disaient d’eux-mêmes, lu le 3 décembre 2026</summary>
+<p>Une piste seulement, comme le reste de cette section : ce que les pages, les conditions et le certificat de chaque hébergeur disaient le 3 décembre 2026. La liste de l’Agence n’a pas été lue pour ce tableau, ni aucun contrat ; le 4 décembre 2026, la liste nommait AZNetwork, Bretagne Telecom, Aqua Ray et Leviia, et aucune entrée sous les noms Medical Cloud ou Axess. Sioul ne garantit rien de ces hébergeurs ; vérifiez vous-même la liste, le certificat et le contrat avant de signer. En omettre un ne dit rien de lui.</p>
+<table>
+<thead>
+<tr>
+<th>Hébergeur</th>
+<th>Ce que disent ses pages</th>
+<th>Avant de signer</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Medical Cloud</td>
+<td>Un Nextcloud qu’il fait tourner pour les professionnels de santé, seuls ou en cabinet : des formules jusqu’à 10, 100 et 300 Go pour 1 à 50 personnes, un serveur dédié au-delà de 50 ; le calendrier et les contacts sont des options dans chaque formule. Ses conditions générales de vente (version du 10 octobre 2026) nomment ses hébergeurs certifiés, AZNetwork et Bretagne Telecom (Blue), avec des serveurs en France, et gardent pour lui la maintenance et la sécurité de son service. Les certificats sur les sites de ces deux hébergeurs : AZNetwork, HDS version 2, les six activités, valable jusqu’au 6 avril 2028 ; Bretagne Telecom, HDS version 2, valable jusqu’au 24 février 2028.</td>
+<td>Que les options calendrier et contacts sont dans votre formule ; que votre contrat reprend les clauses de ses hébergeurs, et quelle société est certifiée pour exploiter votre Nextcloud ; ses conditions permettent trois appareils ou sessions à la fois par compte, sauf supplément : comptez les appareils où Sioul tournera.</td>
+</tr>
+<tr>
+<td>Axess</td>
+<td>Un Nextcloud qu’il héberge et exploite sur son propre cloud, qu’il dit certifié pour les données de santé, ou qu’il installe chez vous. Le certificat sur son site : HDS version 2.0, les six activités, valable du 29 décembre 2025 au 28 décembre 2028, pour l’hébergement d’infrastructures et l’infogérance.</td>
+<td>Que le service que vous prenez entre dans son certificat ; quelle est la plus petite offre.</td>
+</tr>
+<tr>
+<td>Aqua Ray</td>
+<td>Un Nextcloud qu’il installe et exploite sur son cloud privé, dans son centre de données près de Paris. Ses pages le disent certifié pour héberger des données de santé sur son Cloud Privé Sécurisé et son Cloud Privé Managé. Son certificat n’a pas été trouvé sur son site.</td>
+<td>Le certificat, et l’offre qu’il couvre ; que votre Nextcloud tourne sur cette offre, par écrit.</td>
+</tr>
+<tr>
+<td>Leviia (Leviia Next)</td>
+<td>Un Nextcloud qu’il fait tourner pour des organisations, avec agendas et contacts, à partir de 100 utilisateurs. Ses pages disent ses services certifiés ISO 27001 et HDS, dans des centres de données en France. Son certificat n’a pas été lu.</td>
+<td>Le certificat. À partir de 100 utilisateurs, il convient à un cabinet de groupe ou un centre de santé, pas à un praticien seul.</td>
+</tr>
+<tr>
+<td>OVHcloud</td>
+<td>Des serveurs sur lesquels vous faites tourner Nextcloud. Sa documentation (mise à jour le 27 janvier 2026) liste ses serveurs dédiés et ses instances Public Cloud comme certifiés, avec un support Business ou Enterprise et son option pour les données de santé activée, dans son espace client ou en la demandant. Pour ceux-ci, son tableau des garanties liste les sites, le matériel, l’infrastructure virtuelle, la plateforme et les sauvegardes, pas l’exploitation de votre Nextcloud. Cette documentation nomme encore la version 2018 du référentiel.</td>
+<td>Son certificat en vigueur ; que l’option est active pour chaque serveur.</td>
+</tr>
+<tr>
+<td>Scaleway</td>
+<td>Des serveurs sur lesquels vous faites tourner Nextcloud, dans sa région de Paris, sous un contrat pour les données de santé signé avec lui. Son certificat, dans l’annuaire public de son organisme de certification (HDS 2024, valable jusqu’au 27 juin 2027), couvre ses Instances et son Block Storage pour les activités 1 à 4. Sa documentation vous demande de marquer chaque serveur pour les données de santé et vous laisse les sauvegardes, en France.</td>
+<td>Le contrat ; comment vos sauvegardes sont gardées, puisque son certificat ne nomme aucune activité de sauvegarde.</td>
+</tr>
+</tbody>
+</table>
+</details>
+<h2 id="setting-sioul-up-with-it">Y régler Sioul<a class="headerlink" href="#setting-sioul-up-with-it" title="Permanent link">&para;</a></h2>
+<p>Le but : chaque endroit où Sioul envoie quelque chose hors de vos appareils est ce seul Nextcloud certifié. Nextcloud est le seul serveur que Sioul atteint pour tout cela, et c’est pourquoi c’est l’hébergeur à chercher.</p>
+<ol>
+<li><strong>Vos agendas et vos contacts.</strong> <strong>Comptes ▸ Ajouter un compte ▸ Ajouter des contacts et agendas</strong> : l’adresse de votre Nextcloud, votre identifiant, son mot de passe ou un mot de passe d’application créé là-bas (<a href="accounts.html#add-an-account">Comptes</a>). Puis Agenda ⚙ ▸ <strong>Les nouveaux événements vont dans</strong> son agenda, et Contacts ⚙ ▸ <strong>Les nouveaux contacts vont dans</strong> son carnet d’adresses (<a href="agenda.html#the-agenda-settings">Les réglages de l’agenda</a>, <a href="contacts.html#the-contacts-settings">Les réglages des contacts</a>). Un agenda qui tient des rendez-vous va sur ce compte, et nulle part ailleurs.</li>
+<li><strong>Ce qui nomme déjà un patient ailleurs</strong> y déménage : un événement avec <strong>Agenda</strong> dans son éditeur (<a href="agenda.html#the-agenda-settings">Les réglages de l’agenda</a>), des contacts avec <strong>Fusionner avec…</strong> ou <strong>Supprimer…</strong> dans Contacts ⚙ ▸ <strong>Carnets d’adresses</strong> (<a href="contacts.html#address-books">Les carnets d’adresses</a>). Vérifiez sur le nouveau serveur, puis supprimez l’ancien agenda : Sioul en garde d’abord une copie (<a href="agenda.html#agendas-on-their-servers">Vos agendas sur leurs serveurs</a>). La corbeille de l’ancien serveur peut le garder un temps : videz-la là-bas.</li>
+<li><strong>Le dossier entre vos appareils.</strong> <strong>Paramètres ▸ Partage ▸ Entre vos appareils</strong> : <strong>Sioul le tient à jour avec votre Nextcloud</strong>, ce compte, un dossier là-bas (<code>Documents/Sioul</code>), et votre phrase secrète (<a href="sharing.html#setting-it-up">La mise en place</a>). Un nouvel appareil rejoint les autres par <strong>Rejoindre vos autres appareils ▸ Se connecter à un autre Nextcloud</strong> (<a href="sharing.html#a-new-device-through-your-nextclouds-sign-in">Un nouvel appareil</a>). Chaque partie arrive alors chez cet hébergeur seul, scellée : les dossiers de vos clients, les SMS et les appels que votre téléphone partage, vos brouillons et vos factures. <strong>Aucune application de synchronisation d'un nuage non certifié</strong> (un Dropbox, un Google Drive ou un OneDrive personnels, un Nextcloud chez un hébergeur non certifié) ne doit transporter le dossier de Sioul, ni votre dossier de notes. Le stockage d'un fournisseur certifié le peut, sous l'offre et le contrat que couvre son certificat (<a href="#where-to-begin">Par où commencer</a>).</li>
+<li><strong>Notes, papiers et courriers, les vôtres.</strong> <strong>Paramètres ▸ Partage ▸ Notes, papiers et courriers sur votre serveur</strong> : <strong>En fichiers ordinaires sur votre serveur</strong>, et <strong>Votre serveur</strong>, le même Nextcloud, pour qu’une erreur arrive quand même chez un hébergeur certifié (<a href="sharing.html#plain-files-on-your-server">En fichiers ordinaires sur votre serveur</a>). Ils y restent des fichiers ordinaires, pour Nextcloud Notes, un coffre Obsidian et votre gestionnaire de fichiers. Ils ne tiennent rien de vos patients : le dossier de chaque patient est là pour cela (<a href="#yours-and-your-patients">À vous, et à vos patients</a>).</li>
+<li><strong>Le courriel.</strong> Votre fournisseur de courriel garde chaque message sur ses serveurs : une boîte qui tient des messages nommant des patients, c’est aussi un hébergement. Choisissez un hébergeur de courriel certifié pour cela, ou gardez vos patients hors du courriel ordinaire. Pour écrire à un patient par un courriel ordinaire, chiffrez-le et envoyez le secret à part, par un autre canal (CNIL, référentiel des cabinets, §10 ; <a href="privacy-security.html#encrypted-mail">Les courriels chiffrés</a>). La messagerie sécurisée de santé (MSSanté en France) passe par un logiciel fait pour elle, pas par Sioul.</li>
+<li><strong>Les sauvegardes.</strong> Une sauvegarde chez un prestataire est un hébergement ; une sauvegarde sur un disque que vous gardez ne l’est pas. Les sauvegardes de votre hébergeur certifié ne comptent que si son certificat les couvre.</li>
+<li><strong>Les agents d’IA.</strong> Ce qu’un agent lit va à l’entreprise qui fait tourner son modèle, qui ne prend aucune part aux soins : dans <strong>Paramètres ▸ Agents d’IA</strong>, fermez <strong>Ce qui n’est dans aucun projet</strong> (votre agenda, vos contacts, vos papiers, et les messages et appels de votre téléphone, entre autres), et laissez fermés les projets qui touchent des patients (<a href="ai-agent.html#choosing-what-an-agent-sees">Choisir ce qu’un agent voit</a>). Qu’un agent soit une divulgation, c’est la lecture que fait Sioul du secret (CSP, art. L. 1110-4), pas une décision de justice.</li>
+<li><strong>Votre téléphone.</strong> Sioul sur Android atteint lui-même le même Nextcloud. Une autre application qui lit les mêmes agendas et contacts sur votre téléphone (DAVx⁵, l’agenda du téléphone) en garde une copie sur votre propre appareil : aucun hébergeur, mais ses notifications et ses widgets peuvent montrer le nom d’un patient sur un écran verrouillé. La CNIL demande de limiter ce qu’un téléphone ou une tablette garde de données de santé, et de le protéger comme vos autres appareils.</li>
+</ol>
+<p>Chaque étape est à vous de la vérifier. Sioul ne sait pas si un hébergeur est certifié.</p>
+<h2 id="what-it-does-not-change">Ce qu’un hébergeur certifié ne change pas<a class="headerlink" href="#what-it-does-not-change" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Vous restez responsable de traitement.</strong> L’hébergeur garde les données pour vous ; vos obligations restent les vôtres : le registre de ce que vous gardez, l’information de vos patients, leurs droits, la sécurité de vos propres appareils. La CNIL attend d’un cabinet un secret pour déverrouiller téléphones et tablettes, une session qui se verrouille d’elle-même, un second facteur pour qui lit des données de santé, un stockage chiffré, des sauvegardes régulières (référentiel des cabinets, §10). Sioul n’ajoute aucun verrou à lui : verrouillez votre session quand vous vous éloignez.</li>
+<li><strong>L’hébergeur lit ce qui n’est pas scellé.</strong> Vos agendas et vos contacts sont du CalDAV et du CardDAV ordinaires sur son serveur, et des notes en fichiers ordinaires sont des fichiers ordinaires : l’hébergeur et ses administrateurs peuvent les lire, comme ceux de n’importe quel serveur. La certification et le contrat encadrent ce qu’il peut en faire ; ils ne les cachent pas. C’est une raison de plus de garder vos patients hors de vos notes.</li>
+<li><strong>Qui reçoit un partage voit ce que vous partagez.</strong> Un agenda partagé avec un secrétariat ou un confrère lui montre ses titres ; un lien en lecture seule les montre à qui l’a.</li>
+</ul>
+<h3 id="what-sealing-still-does">Ce que le scellement fait encore<a class="headerlink" href="#what-sealing-still-does" title="Permanent link">&para;</a></h3>
+<p>Scellés, une fuite des fichiers de vos appareils ou du dossier de partage ne révèle pas vos patients : le RGPD dispense d’informer chaque personne d’une violation quand les données sont incompréhensibles pour qui les lit (art. 34, 3, a). L’hébergeur du dossier voit combien de fichiers, leurs tailles et quand ils changent, jamais un nom ni un mot (<a href="sharing.html#what-it-protects-and-what-it-cannot-hide">Ce que cela protège</a>).</p>
+<h2 id="how-far-encryption-goes">Jusqu’où va le chiffrement de Sioul<a class="headerlink" href="#how-far-encryption-goes" title="Permanent link">&para;</a></h2>
+<p>La loi demande un hébergeur certifié ; elle ne demande pas que cet hébergeur soit incapable de lire ce qu’il garde. Une certification vérifie la façon dont un hébergeur travaille et encadre ce qu’il peut faire de vos données ; elle n’empêche pas une fuite de ses serveurs, et tout ce qu’il garde en clair est exposé quand elle survient. Le scellement de bout en bout, lui, protège de cela : une fuite ne livre alors que des fichiers que personne ne peut lire. Sioul scelle donc tout ce qu’il peut avant que cela quitte vos appareils :</p>
+<ul>
+<li><strong>Entre vos appareils : scellé de bout en bout.</strong> Tout ce que Sioul partage entre vos appareils, par votre Nextcloud ou par tout autre stockage qui porte son dossier, est scellé sur l’appareil qui l’écrit et ouvert seulement sur l’appareil qui le lit. L’hébergeur garde des fichiers qu’il ne peut pas lire (<a href="sharing.html#what-it-protects-and-what-it-cannot-hide">Ce que cela protège</a>).</li>
+<li><strong>Sur un ordinateur : scellé sur le disque.</strong> Les fichiers propres à Sioul, ses réglages compris, sont scellés sur le disque de chaque ordinateur, sous une clé que garde le trousseau de votre session (<a href="security-plan.html#the-sealed-store-on-a-computer">Le coffre scellé d’un ordinateur</a>). Sur les téléphones et les tablettes, ils restent dans le stockage privé d’Android, qu’Android chiffre, jusqu’à ce que vous les y scelliez aussi ; les alarmes de vos médicaments restent toujours hors de ce scellement, pour sonner sans attendre la fenêtre de Sioul ni sa clé (après un redémarrage, une fois le téléphone déverrouillé, comme avant) (<a href="privacy-security.html#on-a-phone">Sur un téléphone</a>).</li>
+<li><strong>Les dossiers des clients : scellés partout où ils vont.</strong> Le dossier d’un client ou d’un patient est scellé sur le disque de chaque ordinateur et dans le dossier entre vos appareils : ni un ordinateur volé ni l’hébergeur du dossier de partage ne le révèlent. Les téléphones ne gardent pas encore les dossiers des clients : ils les garderont, scellés, quand Sioul scellera ses fichiers sur les téléphones.</li>
+<li><strong>En chemin : chiffré.</strong> Un hébergeur donne l’adresse de votre Nextcloud en <code>https://</code>, et Sioul y joint agendas, contacts et fichiers par cette adresse : ce qui circule entre vos appareils et l’hébergeur est chiffré en chemin, quoi que ce soit.</li>
+<li><strong>Agendas et contacts : en clair chez l’hébergeur.</strong> Il n’existe aucune façon interopérable de chiffrer le contenu d’un événement CalDAV ou d’une fiche CardDAV : tous les programmes d’agenda et de contacts les lisent en texte simple, ils restent donc lisibles sur le serveur qui les garde, et c’est là que la certification compte le plus. Sceller les mots de chaque événement et de chaque fiche dans Sioul n’est pas exclu pour plus tard, mais ils deviendraient illisibles pour tout autre programme, l’agenda de votre téléphone et ceux de vos collègues compris.</li>
+</ul>
+<p>Ainsi, avec un Nextcloud certifié, ce qui reste en clair quelque part, ce sont vos agendas et vos contacts chez cet hébergeur, dont la loi lui demande de répondre ; tout le reste de ce que Sioul envoie hors de vos appareils est scellé avant de partir.</p>
+<p><strong>Le courriel.</strong> Un courriel ordinaire reste lisible chez votre fournisseur s’il n’est pas chiffré. Les messageries sécurisées de santé existent parce que le courriel ordinaire n’est pas privé (<a href="privacy-security.html#why-sioul-encrypts-mail">Pourquoi Sioul chiffre les courriels</a>). Si soignants et patients pouvaient tous s’envoyer des courriels chiffrés, une bonne part de ce que font ces services n’aurait plus besoin d’un lieu à part ; le courriel chiffré et les clés de sécurité de Sioul vont dans ce sens (<a href="security-plan.html">Un plan de sécurité qu’on peut tenir</a>). Aujourd’hui, là où votre profession doit passer par une messagerie sécurisée de santé (MSSanté en France), continuez de l’utiliser : Sioul ne la remplace pas.</p>
+<h2 id="without-a-host">Sans hébergeur<a class="headerlink" href="#without-a-host" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Un serveur que vous possédez et faites tourner vous-même</strong>, chez vous ou à votre cabinet, garde les données de vos patients sans personne d’autre. Un serveur loué, un Nextcloud géré, une machine dans le centre de données de quelqu’un ou une sauvegarde chez un prestataire les met chez un hébergeur : là où vous exercez, la loi peut demander que cet hébergeur soit certifié pour les données de santé, même scellées (en France, CSP art. L. 1111-8). Tenez votre serveur à jour, joignable seulement par votre propre connexion, et sauvegardé sur un disque que vous gardez.</li>
+<li><strong>Vos seuls appareils</strong> : les données de vos patients qui y restent ne sont confiées à personne, et aucune certification n’est demandée. Le partage de Sioul entre vos appareils passe alors par Syncthing, ou par un serveur à vous, jamais par un prestataire.</li>
+</ul>
+<p>Là où vous exercez, vérifiez la loi.</p>
+<h2 id="what-sioul-will-not-do-for-you">Ce que Sioul ne fera pas pour vous<a class="headerlink" href="#what-sioul-will-not-do-for-you" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Être certifié.</strong> Un programme ne peut pas l’être : le certificat est celui de votre hébergeur.</li>
+<li><strong>Vérifier votre hébergeur.</strong> Sioul ne lit pas la liste des hébergeurs certifiés, ni votre contrat.</li>
+<li><strong>Remplacer le logiciel d’un cabinet.</strong> Sioul ne tient aucune identité de patient (INS), aucune messagerie sécurisée de santé, aucun lien avec l’Assurance maladie ; une profession qui en a besoin garde pour cela son logiciel professionnel.</li>
+<li><strong>Se connecter à Doctolib.</strong> Vous l’ouvrez comme un site dans Sioul ; ses données restent chez Doctolib, certifié pour les héberger (<a href="sites.html">Sites</a>).</li>
+</ul>
+<h2 id="why-it-works-this-way">Pourquoi cela fonctionne ainsi<a class="headerlink" href="#why-it-works-this-way" title="Permanent link">&para;</a></h2>
+<p>Sioul scelle ce qu’il garde sur vos appareils et ce qui voyage entre eux, pour qu’un ordinateur perdu, un téléphone volé ou un prestataire curieux ne révèle rien. La loi demande autre chose : que celui qui garde des données de santé pour un professionnel en réponde, certifié et sous contrat. L’un ne remplace pas l’autre ; Sioul fait donc les deux là où il le peut, et dit simplement là où il ne le peut pas : il scelle, et il vous laisse mettre chaque serveur qu’il utilise chez un hébergeur qui en répond.</p>
+<p>Vos notes, vos papiers et vos courriers restent ordinaires parce que l’interopérabilité est le socle de Sioul : ils s’ouvrent dans Nextcloud Notes, Obsidian et tout gestionnaire de fichiers, avec Sioul ou sans lui. Cela ne tient que s’ils ne contiennent rien de personne d’autre : un client ou un patient a donc un seul endroit, son dossier, scellé, que seul Sioul lit.</p>
+<p>Nextcloud est le serveur pour cela parce que c’est celui que Sioul atteint pour tout (agendas, contacts, dossier de partage, notes en fichiers ordinaires), sans application de synchronisation entre les deux, et parce que c’est un logiciel libre que beaucoup d’hébergeurs font tourner, certains certifiés.</p>
+<details class="info">
+<summary>Sources, lues les 24 novembre et 3 décembre 2026</summary>
+<p>Le code de la santé publique a été lu sur Légifrance le 3 décembre 2026, chaque article dans sa version en vigueur ce jour-là ; les guides et l’arrêt de la Cour ont été lus le 24 novembre 2026. Le site de l’Agence du numérique en santé n’a pas pu être lu le 3 décembre 2026 : sa liste des hébergeurs certifiés n’a pas été lue pour cette page.</p>
+<ul>
+<li>Code de la santé publique sur Légifrance, 3 décembre 2026 : art. L. 1111-8 (en vigueur depuis le 1er juillet 2025), <a href="https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000049577902">https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000049577902</a> ; art. R. 1111-8-8 (depuis le 1er avril 2018), <a href="https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000036656709">https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000036656709</a> ; art. R. 1111-9 (depuis le 27 mars 2026), <a href="https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000053720790">https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000053720790</a> ; art. R. 1111-9-1 (depuis le 26 septembre 2026), <a href="https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000053720788">https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000053720788</a> ; art. R. 1111-10 et la section qui les contient, <a href="https://www.legifrance.gouv.fr/codes/section_lc/LEGITEXT000006072665/LEGISCTA000006196138/">https://www.legifrance.gouv.fr/codes/section_lc/LEGITEXT000006072665/LEGISCTA000006196138/</a> ; art. R. 1111-11 (depuis le 26 septembre 2026), <a href="https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000053720795">https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000053720795</a>. Les art. R. 1111-9, R. 1111-9-1 et R. 1111-11 ont été réécrits ou créés par le décret n° 2026-209 du 24 mars 2026 ; l’art. R. 1111-10 date de 2018. Art. L. 1110-4, <a href="https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000043895798">https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000043895798</a>, lu le 24 novembre 2026.</li>
+<li>L’arrêté du 26 avril 2024 qui approuve le référentiel de certification actuel, publié le 16 mai 2024, <a href="https://www.legifrance.gouv.fr/eli/arrete/2024/4/26/TSSD2325104A/jo/texte">https://www.legifrance.gouv.fr/eli/arrete/2024/4/26/TSSD2325104A/jo/texte</a>, 3 décembre 2026.</li>
+<li>Agence du numérique en santé : sa FAQ sur les données chiffrées, mise à jour le 21 avril 2026, lue le 24 novembre 2026 par sa copie du 13 mai 2026 sur web.archive.org, <a href="https://web.archive.org/web/20260513131419/https://esante.gouv.fr/faq/si-jheberge-des-donnees-de-sante-chiffrees-suis-je-soumis-lobligation-de-certification-hds">https://web.archive.org/web/20260513131419/https://esante.gouv.fr/faq/si-jheberge-des-donnees-de-sante-chiffrees-suis-je-soumis-lobligation-de-certification-hds</a> ; la même règle sur son guide G_NIUS, 3 décembre 2026, <a href="https://gnius.esante.gouv.fr/en/regulations/regulation-profiles/healthcare-data-hosting-hds">https://gnius.esante.gouv.fr/en/regulations/regulation-profiles/healthcare-data-hosting-hds</a> ; sa liste des hébergeurs certifiés, non lue, <a href="https://esante.gouv.fr/offres-services/hds/liste-des-hebergeurs-certifies">https://esante.gouv.fr/offres-services/hds/liste-des-hebergeurs-certifies</a>.</li>
+<li>Le RGPD, art. 4 et 34, sur le site de la CNIL : <a href="https://www.cnil.fr/fr/reglement-europeen-protection-donnees/chapitre1">https://www.cnil.fr/fr/reglement-europeen-protection-donnees/chapitre1</a>, <a href="https://www.cnil.fr/fr/reglement-europeen-protection-donnees/chapitre4">https://www.cnil.fr/fr/reglement-europeen-protection-donnees/chapitre4</a>.</li>
+<li>CNOM et CNIL, guide pratique sur la protection des données personnelles, juin 2018, <a href="https://www.cnil.fr/sites/cnil/files/atoms/files/guide-cnom-cnil.pdf">https://www.cnil.fr/sites/cnil/files/atoms/files/guide-cnom-cnil.pdf</a> ; le référentiel de la CNIL pour les cabinets médicaux et paramédicaux, <a href="https://www.cnil.fr/sites/cnil/files/atoms/files/referentiel_-_cabinet.pdf">https://www.cnil.fr/sites/cnil/files/atoms/files/referentiel_-_cabinet.pdf</a>.</li>
+<li>Cour de justice de l’Union européenne, <em>Lindenapotheke</em>, C-21/23, communiqué du 4 octobre 2024, <a href="https://curia.europa.eu/site/upload/docs/application/pdf/2024-10/cp240159en.pdf">https://curia.europa.eu/site/upload/docs/application/pdf/2024-10/cp240159en.pdf</a>.</li>
+<li>Les hébergeurs, lus le 3 décembre 2026. Medical Cloud : sa page Nextcloud, <a href="https://www.medicalcloud.fr/nextcloud.html">https://www.medicalcloud.fr/nextcloud.html</a> ; ses tarifs, <a href="https://www.medicalcloud.fr/tarifs.html">https://www.medicalcloud.fr/tarifs.html</a> ; son tableau des fonctions, <a href="https://medicalcloud.fr/table_fonctions.html">https://medicalcloud.fr/table_fonctions.html</a> ; ses conditions générales de vente, <a href="https://www.medicalcloud.fr/cgv.html">https://www.medicalcloud.fr/cgv.html</a> ; ses mentions légales, <a href="https://www.medicalcloud.fr/mentions-legales.html">https://www.medicalcloud.fr/mentions-legales.html</a>. AZNetwork : <a href="https://www.aznetwork.eu/hebergeur-de-donnees-de-sante-certifie/">https://www.aznetwork.eu/hebergeur-de-donnees-de-sante-certifie/</a>, ses garanties, <a href="https://www.aznetwork.eu/hebergeur-de-donnees-de-sante-certifie/garanties-hds/">https://www.aznetwork.eu/hebergeur-de-donnees-de-sante-certifie/garanties-hds/</a>, son certificat, <a href="https://www.aznetwork.eu/wp-content/uploads/2026/03/AZNETWORK-Certificat-HDS-Aznetwork-2026-2028.pdf">https://www.aznetwork.eu/wp-content/uploads/2026/03/AZNETWORK-Certificat-HDS-Aznetwork-2026-2028.pdf</a>. Bretagne Telecom : son certificat, <a href="https://www.bt-blue.com/wp-content/uploads/2026/03/Certificate-BRETAGNE-TELECOM-HDS.pdf">https://www.bt-blue.com/wp-content/uploads/2026/03/Certificate-BRETAGNE-TELECOM-HDS.pdf</a>. Axess : <a href="https://www.axess.fr/integration-open-source/integrateur-nextcloud">https://www.axess.fr/integration-open-source/integrateur-nextcloud</a>, <a href="https://www.axess.fr/certifications">https://www.axess.fr/certifications</a>, son certificat, <a href="https://www.axess.fr/sites/default/files/medias/files/2026/02/certificat_LNE_38759-3_sign.pdf">https://www.axess.fr/sites/default/files/medias/files/2026/02/certificat_LNE_38759-3_sign.pdf</a>. Aqua Ray : <a href="https://www.aquaray.com/en/blog/posts/managed-nextcloud-health-and-sensitive-data">https://www.aquaray.com/en/blog/posts/managed-nextcloud-health-and-sensitive-data</a>, <a href="https://www.aquaray.com/en/blog/posts/aqua-ray-private-secure-cloud">https://www.aquaray.com/en/blog/posts/aqua-ray-private-secure-cloud</a>. Leviia : <a href="https://www.leviia.com/en/leviia-next/">https://www.leviia.com/en/leviia-next/</a>, <a href="https://www.leviia.com/en/pricing-leviia-next/">https://www.leviia.com/en/pricing-leviia-next/</a>. OVHcloud : <a href="https://www.ovhcloud.com/fr/compliance/hds/">https://www.ovhcloud.com/fr/compliance/hds/</a>, et sa documentation dans son dépôt source, <a href="https://raw.githubusercontent.com/ovh/docs/develop/pages/account_and_service_management/account_information/hds_certification/guide.fr-fr.md">https://raw.githubusercontent.com/ovh/docs/develop/pages/account_and_service_management/account_information/hds_certification/guide.fr-fr.md</a>, <a href="https://raw.githubusercontent.com/ovh/docs/develop/pages/account_and_service_management/account_information/hds_garanties/guide.fr-fr.md">https://raw.githubusercontent.com/ovh/docs/develop/pages/account_and_service_management/account_information/hds_garanties/guide.fr-fr.md</a>. Scaleway : son certificat dans l’annuaire de BSI, <a href="https://www.bsigroup.com/en-GB/products-and-services/assessment-and-certification/validation-and-verification/client-directory-certificate/HDS%20809731">https://www.bsigroup.com/en-GB/products-and-services/assessment-and-certification/validation-and-verification/client-directory-certificate/HDS%20809731</a>, et sa documentation dans son dépôt source, <a href="https://github.com/scaleway/docs-content/blob/main/pages/instances/reference-content/instances-shared-responsibility-model.mdx">https://github.com/scaleway/docs-content/blob/main/pages/instances/reference-content/instances-shared-responsibility-model.mdx</a>, <a href="https://github.com/scaleway/docs-content/blob/main/pages/instances/how-to/tag-instances-hds.mdx">https://github.com/scaleway/docs-content/blob/main/pages/instances/how-to/tag-instances-hds.mdx</a>.</li>
+</ul>
+</details>
+
+
+
+
+
+
+
+
+
+  
+  
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Pied de page" >
+        
+          
+          <a href="./security-plan.html" class="md-footer__link md-footer__link--prev" aria-label="Précédent: Un plan de sécurité qu’on peut tenir">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Précédent
+              </span>
+              <div class="md-ellipsis">
+                Un plan de sécurité qu’on peut tenir
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="./technical.html" class="md-footer__link md-footer__link--next" aria-label="Suivant: Côté technique">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Suivant
+              </span>
+              <div class="md-ellipsis">
+                Côté technique
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; 2026 Aurélien Pierre · Sioul est un logiciel libre, sous licence GPL-3.0-or-later.
+    </div>
+  
+  
+    <nav class="sioul-footer-links" aria-label="Plus sur Sioul">
+      <a href="../privacy.html">Politique de confidentialité</a>
+      <a href="../terms.html">Conditions d’utilisation</a>
+      <a href="../../dev/index.html" hreflang="en">Pour les développeurs (en anglais)</a>
+      <a href="https://github.com/aurelienpierre/sioul" rel="noopener">Le code source sur GitHub</a>
+      <a href="https://github.com/aurelienpierre/sioul/issues" rel="noopener">Questions et signalements, sur GitHub</a>
+    </nav>
+  
+  
+    <div class="sioul-footer-made">
+      Fait avec
+      <a href="https://zensical.org/" target="_blank" rel="noopener">Zensical</a>
+    </div>
+  
+</div>
+      
+        
+<div class="md-social">
+  
+    
+    
+    
+    
+    <a href="https://github.com/aurelienpierre/sioul" target="_blank" rel="noopener" title="Les sources de Sioul et ses questions, sur GitHub" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M216.5 362.5c-66-8-112.5-55.5-112.5-117 0-25 9-52 24-70-6.5-16.5-5.5-51.5 2-66 20-2.5 47 8 63 22.5 19-6 39-9 63.5-9s44.5 3 62.5 8.5c15.5-14 43-24.5 63-22 7 13.5 8 48.5 1.5 65.5 16 19 24.5 44.5 24.5 70.5 0 61.5-46.5 108-113.5 116.5 17 11 28.5 35 28.5 62.5v52c0 15 12.5 23.5 27.5 17.5C441 459.5 512 369 512 257 512 115.5 397 0 255.5 0S0 115.5 0 257c0 111 70.5 203 165.5 237.5 13.5 5 26.5-4 26.5-17.5v-40c-7 3-16 5-24 5-33 0-52.5-18-66.5-51.5-5.5-13.5-11.5-21.5-23-23-6-.5-8-3-8-6 0-6 10-10.5 20-10.5 14.5 0 27 9 40 27.5 10 14.5 20.5 21 33 21s20.5-4.5 32-16c8.5-8.5 15-16 21-21"/></svg>
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog" role="status" aria-atomic="true">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      
+      
+        
+        
+      <script id="__config" type="application/json">{"annotate":null,"base":"..","features":["content.code.copy","content.tooltips","navigation.footer","navigation.instant","navigation.sections","navigation.tabs","search.highlight"],"redirect":null,"search":"../assets/javascripts/workers/search.7d14d953.min.js","tags":null,"translations":{"clipboard.copied":"Copié dans le presse-papier","clipboard.copy":"Copier dans le presse-papier","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 de plus sur cette page","search.result.more.other":"# de plus sur cette page","search.result.none":"Aucun document trouvé","search.result.one":"1 document trouvé","search.result.other":"# documents trouvés","search.result.placeholder":"Taper pour démarrer la recherche","search.result.term.missing":"Non trouvé","select.version":"Sélectionner la version"},"version":null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.67a597eb.min.js"></script>
+      
+    
+  </body>
+</html>

@@ -1,0 +1,6187 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Sioul adapts the demands of work, institutions and money to the person: mail, tasks and everyday admin planned around attention, energy, health and rest, on your own devices.">
+      
+      
+        <meta name="author" content="Aurélien Pierre">
+      
+      
+        <link rel="canonical" href="https://sioul.aurelienpierre.com/0.2.4/dev/design.html">
+      
+      
+        <link rel="prev" href="./end-to-end.html">
+      
+      
+        <link rel="next" href="./research.html">
+      
+      
+        
+          <link rel="alternate" href="/0.2.4/" hreflang="en">
+        
+          <link rel="alternate" href="/0.2.4/fr/" hreflang="fr">
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.svg">
+      <meta name="generator" content="zensical-0.0.67">
+    
+    
+      
+        <title>Design - Sioul</title>
+      
+    
+    
+      
+        
+      
+      <link rel="stylesheet" href="../assets/stylesheets/modern/main.4ae390e2.min.css">
+      
+        
+          
+        
+        <link rel="stylesheet" href="../assets/stylesheets/modern/palette.96d1a7e4.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
+    
+      
+
+    
+    
+  
+  <meta name="robots" content="noindex">
+  
+  <link rel="icon" type="image/png" sizes="32x32" href="../assets/images/favicon-32.png">
+  <link rel="apple-touch-icon" href="../assets/images/apple-touch-icon.png">
+
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer" aria-label="Navigation"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#design" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+        <aside class="md-banner">
+          <div class="md-banner__inner md-grid md-typeset">
+            
+            <div class="sioul-version">This is the guide of Sioul 0.2.4, published on 8 December 2026, as it was that day.
+      <a href="/">The guide of the version in development</a> ·
+      <a href="https://github.com/aurelienpierre/sioul/releases/tag/v0.2.4" rel="noopener">Download 0.2.4</a>
+  <label class="sioul-version__choice" hidden>Guide for
+    <select data-sioul-versions data-lang="en"></select>
+  </label>
+  </div>
+  <script>
+  (function () {
+    var select = document.querySelector("[data-sioul-versions]");
+    if (!select || !window.fetch) return;
+    var french = select.getAttribute("data-lang") === "fr";
+    fetch("/versions.json").then(function (answer) {
+      return answer.ok ? answer.json() : Promise.reject();
+    }).then(function (versions) {
+      // The version this page belongs to: the folder its address starts with, else main (the root).
+      function split() {
+        var rest = location.pathname.replace(/^\//, ""), here = "";
+        versions.forEach(function (v) { if (v.path && rest.indexOf(v.path) === 0) here = v.path; });
+        return { here: here, page: rest.slice(here.length) };
+      }
+      var now = split();
+      versions.forEach(function (v) {
+        var option = document.createElement("option"), title = v.version;
+        if (!v.path) {
+          title = french ? "en développement (main)" : "in development (main)";
+        } else if (v.date) {
+          var day = new Date(v.date + "T12:00:00");
+          title += " (" + day.toLocaleDateString(french ? "fr-FR" : "en-GB", { day: "numeric", month: "long", year: "numeric" }) + ")";
+        }
+        option.value = v.path;
+        option.textContent = title;
+        option.selected = v.path === now.here;
+        select.appendChild(option);
+      });
+      select.parentNode.hidden = false;
+      select.addEventListener("change", function () {
+        var page = split().page;
+        var home = "/" + select.value + (page.indexOf("fr/") === 0 ? "fr/" : "");
+        var target = "/" + select.value + page;
+        fetch(target, { method: "HEAD" }).then(function (answer) {
+          location.href = answer.ok ? target : home;
+        }, function () { location.href = home; });
+      });
+    }).catch(function () {});
+  })();
+  </script>
+
+          </div>
+          
+        </aside>
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="./.." title="Sioul" class="md-header__button md-logo" aria-label="Sioul" data-md-component="logo">
+      
+  <img src="../assets/images/logo.svg" alt="Sioul">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer" aria-label="Navigation">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-menu" viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Sioul
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Design
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to light colours"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to light colours" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun-moon" viewBox="0 0 24 24"><path d="M12 2v2M14.837 16.385a6 6 0 1 1-7.223-7.222c.624-.147.97.66.715 1.248a4 4 0 0 0 5.26 5.259c.589-.255 1.396.09 1.248.715M16 12a4 4 0 0 0-4-4M19 5l-1.256 1.256M20 12h2"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to dark colours"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to dark colours" for="__palette_2" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Colours as the system has them"  type="radio" name="__palette" id="__palette_2">
+    
+      <label class="md-header__button md-icon" title="Colours as the system has them" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-moon" viewBox="0 0 24 24"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+      <div class="md-header__option">
+  <div class="md-select">
+    
+    <button class="md-header__button md-icon" aria-label="Select language">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-languages" viewBox="0 0 24 24"><path d="m5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6"/></svg>
+    </button>
+    <div class="md-select__inner">
+      <ul class="md-select__list">
+        
+          <li class="md-select__item">
+            <a href="/0.2.4/" hreflang="en" class="md-select__link">
+              English
+            </a>
+          </li>
+        
+          <li class="md-select__item">
+            <a href="/0.2.4/fr/" hreflang="fr" class="md-select__link">
+              Français
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</div>
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search" aria-label="Search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog" aria-label="Search">
+  <button type="button" class="md-search__button">
+    Search
+  </button>
+</div>
+      
+    
+    <div class="md-header__source">
+      
+        <a href="https://github.com/aurelienpierre/sioul" title="Go to repository" class="md-source" rel="noopener">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    aurelienpierre/sioul
+  </div>
+</a>
+      
+    </div>
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="./.." title="Sioul" class="md-nav__button md-logo" aria-label="Sioul" data-md-component="logo">
+      
+  <img src="../assets/images/logo.svg" alt="Sioul">
+
+    </a>
+    Sioul
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/aurelienpierre/sioul" title="Go to repository" class="md-source" rel="noopener">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    aurelienpierre/sioul
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1" >
+        
+          
+          <label class="md-nav__link" for="__nav_1" id="__nav_1_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  User guide
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_1_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  User guide
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Home
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_2" id="__nav_1_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  About Sioul
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  About Sioul
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/why.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Why Sioul works this way
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/how-it-is-built.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  How Sioul is built
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/research.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Built on research, and on refusals
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/glossary.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sioul's words
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_3" id="__nav_1_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Getting started
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Getting started
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/getting-started.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Getting started
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/install.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Install
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/first-steps.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The window and signing in
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/going-further.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Going further
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/second-device.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A second device
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_4" id="__nav_1_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sioul for…
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_4_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_4">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Sioul for…
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/for-parents.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Parents
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/clients.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Consultants and freelancers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/for-developers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Developers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/for-coworking.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Co-working
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/for-beauticians.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Beauticians
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/for-makers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Craftsmen and artists
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/for-health-professionals.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Health professionals
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_5" id="__nav_1_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The window
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_5_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_5">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  The window
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/porch.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The Porch
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/mail.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Mail
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/tasks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tasks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/agenda.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Agenda
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/contacts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Contacts and the map
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/notes.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Notes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/projects.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Projects
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/supplies.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Supplies
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/time.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Time and invoices
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/budgets.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Budgets and bank accounts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/papers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Papers and letters
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/health.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Health
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/sites.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sites
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/bookmarks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Bookmarks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/rules.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Rules: what Sioul does when something happens
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/accounts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Accounts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/settings.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Settings
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_6" id="__nav_1_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Across Sioul
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_6_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_6">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Across Sioul
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/hours.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Hours: work, your admin, leisure, meals, sleep
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/notifications.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What reaches you, and when
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/pauses.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Pauses: Free time and Pause
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/calls.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Calls: who may ring, and when
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/texts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Texts: read and sent from your computer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/ties.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Ties: the chain from any thing
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/sharing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sharing between your devices
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/ai-agent.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Using an AI agent
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_7" id="__nav_1_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reference
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_7">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Reference
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/status.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What is built, and how far it was tried
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/testing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  How Sioul is tested
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/compatibility.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Works with
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/without-sioul.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Your admin stays usable without Sioul
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/every-app.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Every app that reads what you keep
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/privacy-security.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Privacy and security
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/security-plan.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A security plan you can live with
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/health-data.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Health data and a certified host
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/technical.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  For technical readers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://sioul.aurelienpierre.com/dev/index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  For developers: the design notes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../privacy.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Privacy policy
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../terms.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Terms of use
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../support.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Support Sioul
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  For developers
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  For developers
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Overview
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_2" id="__nav_2_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Start here
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Start here
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./start-here.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A map of the code
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./rust.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Rust
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./qt-quick.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Qt Quick and QML
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./cxx-qt.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The bridge: CXX-Qt
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./fluent.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Strings: Fluent
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./android-basics.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Android, the basics
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./end-to-end.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A feature, end to end
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_3" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_2_3" id="__nav_2_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Design
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_3_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_2_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Design
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Design
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="design.html" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Design
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#six-places" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Six places
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#admin-windows" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Admin windows
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#safe-opening" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Safe opening
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#trust" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Trust
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#portals" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Portals
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#tasks-the-next-step-the-gantt-chart" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Tasks, the next step, the Gantt chart
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#calendar" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Calendar
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#money" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Money
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#contacts-and-the-map" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Contacts and the map
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#notes-and-drafts" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Notes and drafts
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-network-graph-of-the-links-the-chain-of-ties" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The network graph of the links (the chain of ties)
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#rules-automation-across-the-standards" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Rules: automation across the standards
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-status-line" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The status line
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#keyboard-and-senses" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Keyboard and senses
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#prior-art-what-sioul-takes-and-avoids" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Prior art: what Sioul takes and avoids
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-name" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The name
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What the research says
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./roadmap.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Roadmap
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_4" id="__nav_2_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Research
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_4_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_4">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Research
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The research notes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/tasks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Starting and keeping up with tasks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/done-for-the-day.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Done for today
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/life-admin.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Life admin, beyond tasks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/wearables.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  One's own watch
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/platform.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Google, security keys, GitHub
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/bundling.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Bitwarden, antivirus, sounds, weather
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/capacity-budget.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A day's capacity
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/wellbeing-gain.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Well-being gain as a budget
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/time-estimation.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  How long things take
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/meal-prompts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Meals, naps and sleep prompts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/emergency-pause.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The pause for overwhelming moments
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/global-pause.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Free time, the good moment
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/call-screening.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Screening phone calls
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/android-chats.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Chats on Android
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/sms.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Texts and notifications on the computer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/android-providers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Android's providers and DAVx⁵
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/spam-filter.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The spam filter's evidence
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/openpgp-card.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  OpenPGP on a security key
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/colour.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Colours on the screen
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/calls.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Devices of calls in sites
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/secure-mailboxes.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Secure mailboxes and their record
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/agendas.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Parents, children and two homes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/availability-sharing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sharing one's availability
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/budgets.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Budgets from one income to the next
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/money-ledger.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Money movements, fees and payouts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/persons.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The persons one does admin for
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/mail-topics.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sorting mail by topic
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/link-graph.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The chain of ties
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/android-holding.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Holding other apps' notifications
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/devices.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A device for each part of life
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/invoicing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Invoices: the law and the standard
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/calendar-contacts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  An event's contact and categories
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_5" id="__nav_2_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Building
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_5_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_5">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Building
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./building.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Building and running
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./android.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Android
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./architecture.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Architecture
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./i18n.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Languages
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./words.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The words Sioul looks for
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_6" id="__nav_2_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reference
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_6_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_6">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Reference
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./api.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  API reference
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./qml.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  QML files
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_7" id="__nav_2_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Mail
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_7">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Mail
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./porch.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The Porch
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./spam-filter.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Your own spam filter
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./topics.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Mail topics
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./client.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Mail, contacts, calendars
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./servers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What Sioul asks of a server
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./persons.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Persons
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./clients.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Clients and their files
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./notes-folder.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The notes folder
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./virtual-secretary.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Virtual Secretary
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_8" id="__nav_2_8_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tasks and time
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_8_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_8">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Tasks and time
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./tasks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tasks, notes, links, focus
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./capacity.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What a day holds
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./pauses.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The two pauses
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./attention.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What reaches you, and when
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./notifications.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Notifications
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./do-not-disturb.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Do not disturb
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./reviews.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The end of the day
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./areas.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Areas and hours
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./reminders.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reminders
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./rules.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Rules
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./projects.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Projects, time, invoices
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./sounds.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sounds
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_9" id="__nav_2_9_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Money and papers
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_9_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_9">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Money and papers
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./accounting.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Accounting
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./papers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Papers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./supplies.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Supplies
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_10" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_10" id="__nav_2_10_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Elsewhere
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_10_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_10">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Elsewhere
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./formats.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Formats and the way out
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./compatibility.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Compatibility
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./extensions.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Extensions
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./google.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Google
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./microsoft.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Microsoft
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./github.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  GitHub
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./sites.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sites
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./bookmarks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Bookmarks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./colour.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Colours on the screen
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./health.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Health
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./database.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Several devices
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./store.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The sealed store
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./texts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Texts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./ai.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  AI
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./mcp.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  AI agents (MCP)
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  
+                    
+                    
+                    
+                      
+                    
+                    
+                      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+                      <div class="md-sidebar-button__wrapper">
+                        <label class="md-sidebar-button" for="__toc"></label>
+                      </div>
+                    
+                  
+                  <div class="md-sidebar__inner">
+                    
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#six-places" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Six places
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#admin-windows" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Admin windows
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#safe-opening" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Safe opening
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#trust" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Trust
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#portals" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Portals
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#tasks-the-next-step-the-gantt-chart" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Tasks, the next step, the Gantt chart
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#calendar" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Calendar
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#money" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Money
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#contacts-and-the-map" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Contacts and the map
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#notes-and-drafts" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Notes and drafts
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-network-graph-of-the-links-the-chain-of-ties" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The network graph of the links (the chain of ties)
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#rules-automation-across-the-standards" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Rules: automation across the standards
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-status-line" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The status line
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#keyboard-and-senses" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Keyboard and senses
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#prior-art-what-sioul-takes-and-avoids" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Prior art: what Sioul takes and avoids
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-name" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The name
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+  
+  
+
+
+<h1 id="design">Design<a class="headerlink" href="#design" title="Permanent link">&para;</a></h1>
+<p>Sioul adapts the demands of the world to the person, rather than the person to a model of productivity. Usual software goes from obligations to a schedule, and leaves the person whatever time remains; Sioul goes the other way: from the person's needs and what today can hold (meals, rest, sleep, hours, the margins around events, a day said clear, hazy or foggy), to the time kept for them, then to the obligations that fit. It shows what belongs in the person's attention now rather than what has arrived, and it keeps the ties between things (the project is the unit, not the program) so that the person is no longer the glue between them.</p>
+<p>It is designed first for people for whom admin hurts, and for anyone whose capacity is limited or changes. Its rule: <strong>nothing enters without your consent; letters wait outside; deadlines live in the plan, and show in its agenda as quiet marks on their own day while it is to come, never in your face: one reminder each, no red, no count, nothing carried over; a written channel is always open.</strong> Every choice below comes from that rule, and from the research in <a href="research.html">research.md</a>. The detailed notes behind it, each study with its evidence and the rule it gives, are in <a href="research/index.html">research/README.md</a>.</p>
+<p>Four tests for anything added:</p>
+<ul>
+<li><strong>It takes admin work off the person</strong>, rather than moving it elsewhere. An assistant that lists seventeen things to deal with has moved the work; one that settles sixteen and asks one question has removed it.</li>
+<li><strong>Its complexity stays on Sioul's side.</strong> More state, more syncing, more ways to fail are Sioul's to absorb; none of it reaches the screen as a setting to understand or a state to watch.</li>
+<li><strong>It is something software may do to a person.</strong> The refusals of <a href="research/life-admin.html">research/life-admin.md</a> (streaks, overdue counts, nags, mood or capacity guessed from behaviour, actions taken alone) hold for every new feature.</li>
+<li><strong>Your admin stays usable without Sioul.</strong> Interoperability is the ground: Sioul connects standard protocols and files (IMAP and SMTP, CalDAV, CardDAV, WebDAV, Markdown, PDF, images, audio), keeps the data in open standards and its own additions readable (its <code>X-SIOUL-</code> lines and <code>sioul:</code> addresses inside them, which other programs keep but do not understand; its own records as plain TOML and JSON), and gathers only the management and the links between things, in one application on each system; its extensions turn closed services into standard calendars and address books that people without Sioul read and write. What Sioul keeps is in open, documented formats (iCalendar, vCard, mail as files, Markdown, TOML), and can always be taken out as plain files by a way that does not need Sioul's window: if Sioul stopped tomorrow, nothing of your admin life would be locked in it. Each kind of data, its format, its way out, and where this does not hold yet: <a href="formats.html">formats.md</a>.</li>
+</ul>
+<h2 id="six-places">Six places<a class="headerlink" href="#six-places" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>The Porch</strong>: everything new, from every account and portal, waits here until an admin window. It is checked (genuine or forged), sorted into projects and summarised. New senders wait in the screener until you let them in.</li>
+<li><strong>Projects</strong>: one page per project (a tax return, a health-cover request, a bill, work for a client), with its mail, portal letters, tasks, events, contacts, notes and documents, a timeline, and what comes next. The detailed record lives in your own Markdown files (<a href="notes-folder.html">notes-folder.md</a>).</li>
+<li><strong>Next</strong>: the one next step, this week's admin windows, and the Gantt chart on demand.</li>
+<li><strong>Outbox</strong>: drafts, and what each one waits for. Sending is a deliberate key, never automatic.</li>
+<li><strong>Portals</strong>, the Sites page now: the web-only mailboxes of banks, tax offices, health insurers, and Proton without Bridge, each logged in once and kept so, in one persistent browser profile for every site (<a href="sites.html">sites.md</a>).</li>
+<li><strong>Calendar and people</strong>: calendars, contacts, the map.</li>
+</ul>
+<h2 id="admin-windows">Admin windows<a class="headerlink" href="#admin-windows" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Defaults</strong>: the Porch shows each address's mail in the hours that address is for: your working hours, your hours for your own admin, and leisure every other time; with no hours set at all, everything comes (<a href="areas.html">areas.md</a>). Outside them the Porch says when it opens next. Mail keeps syncing in the background.</li>
+<li><strong>The exception: short-lived secrets.</strong> One-time codes, passwords, password resets, sign-in links and addresses to confirm come from a request you just made, and expire within minutes or hours.<ul>
+<li>Sioul shows them at once, from automatic addresses (no-reply) too: one quiet notification, no sound, the code with a key to copy it, and how long it stays valid. The message does not open the rest of the Porch. After expiry the code is hidden.</li>
+<li>Fake "your code" messages are a phishing trick: a forged one is set aside, and one from a sender that is not verified comes with a warning to use it only if you just asked that site for it.</li>
+</ul>
+</li>
+<li><strong>What you send yourself</strong>, from one of your addresses to another (a file from your phone), comes in any hour, never screened, when it is verified: a forged own address is a classic trick.</li>
+<li><strong>Optional exception</strong>: a short list of people who may reach you anytime. Empty by default.</li>
+<li><strong>Opening</strong>: a few sentences, then one card at a time. Small numbers are written as words; there are no badges.</li>
+<li><strong>Closing</strong>: "Work done for today". It shows what got done, and says "nothing else needs you before Friday" when that is true.</li>
+</ul>
+<h2 id="safe-opening">Safe opening<a class="headerlink" href="#safe-opening" title="Permanent link">&para;</a></h2>
+<p>Before the message itself, each card shows:</p>
+<ul>
+<li><strong>who sent it</strong>: verified, not verified, or forged, with the reason;</li>
+<li><strong>the project</strong> it belongs to;</li>
+<li><strong>a plain-language line</strong> about what it is;</li>
+<li><strong>what it asks</strong>, by when (with any legal deadline extracted), and what happens if nothing is done;</li>
+<li><strong>a suggested next step</strong>.</li>
+</ul>
+<p>From the card, one key does each of:</p>
+<ul>
+<li><strong>the full text</strong>;</li>
+<li><strong>"open with the companion"</strong>: an AI explains the message (<a href="ai.html">ai.md</a>);</li>
+<li><strong>"hand to my helper"</strong>: forward it with the summary to someone who helps you with admin;</li>
+<li><strong>"set aside"</strong>: back to the Porch, unread.</li>
+</ul>
+<h2 id="trust">Trust<a class="headerlink" href="#trust" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Authentication</strong>:<ul>
+<li>DKIM verified at arrival, and the result stored (keys rotate);</li>
+<li>SPF and DMARC evaluated on the address your own provider received the message from (the trust boundary in the <code>Received</code> chain);</li>
+<li>ARC for forwarded mail;</li>
+<li>the provider's <code>Authentication-Results</code>, trusted only under its own server id (RFC 8601).</li>
+<li>Sioul checks them itself, with Stalwart's <code>mail-auth</code>, as each message arrives (<code>crates/sioul-sync/src/verify.rs</code>); the provider's results count only under its own id.</li>
+</ul>
+</li>
+<li><strong>Lookalike senders</strong>:<ul>
+<li>a registry of genuine domains, learned from authenticated mail you confirmed, plus a shared starter list for public services and banks;</li>
+<li>Unicode confusables (UTS #39) and near-spellings.</li>
+</ul>
+</li>
+<li><strong>Reputation</strong>: Spamhaus for the sending address, through its free Data Query Service key (its public mirrors refuse queries made through public DNS resolvers), and domain blocklists for the links.</li>
+<li><strong>The provider's spam verdicts</strong>: SpamAssassin's <code>X-Spam-*</code>, rspamd's <code>X-Spamd-Result</code>.</li>
+<li><strong>Your own spam filter</strong>, trained on your computer from your own mail (your Junk folders, your "junk / not junk" and "Not spam"): a linear model on its words and on facts read from its headers (fastText's classifier), folded into a small table every device reads; never for people you know, codes or projects. The window says only that your own filter judged a message, not why, by design; <code>sioul spam why</code> prints what weighed, in a terminal (<a href="spam-filter.html">spam-filter.md</a>).</li>
+<li><strong>Newsletters</strong>: one-click unsubscribe (RFC 8058).</li>
+</ul>
+<h2 id="portals">Portals<a class="headerlink" href="#portals" title="Permanent link">&para;</a></h2>
+<p>Portals are carried as a stopgap, not as the design. Organisations built them because mail is not private end to end (RFC 3207; RFC 8461) and the GDPR asks for security appropriate to the risk, encryption among its first measures (art. 32). The result moved the work onto the person (Défenseur des droits 2022 and 2026) and gathered everyone's data in stores that were breached again and again from 2021 to 2026, often through compromised or usurped logins, or through providers (<a href="research/secure-mailboxes.html">research/secure-mailboxes.md</a>). Sioul's answer sits on the person's side: OpenPGP with Autocrypt and the Web Key Directory, keys on an OpenPGP card (on computers, and on a phone by NFC or USB-C since 23 October 2026), a password manager read by Sioul's own client, FIDO2 keys in sites. The person gets one window; no organisation needs one store of everyone's messages. Sites holds the portals meanwhile, each logged in once, its news held for the person's hours. A portal unpinned because its office now writes encrypted mail is the measure of success.</p>
+<ul>
+<li><strong>An embedded Chromium</strong> (QtWebEngine), one persistent profile for every site, with the sessions kept (<a href="sites.html">sites.md</a>).</li>
+<li><strong>The notification emails</strong> ("you have a new message in your space") become "a letter waits at <portal>" in the right project.</li>
+<li><strong>"File this page"</strong> saves a portal letter as a dated PDF into its project.</li>
+<li><strong>No passwords stored by Sioul</strong>: a password manager or the system keyring. No scraping.</li>
+</ul>
+<h2 id="tasks-the-next-step-the-gantt-chart">Tasks, the next step, the Gantt chart<a class="headerlink" href="#tasks-the-next-step-the-gantt-chart" title="Permanent link">&para;</a></h2>
+<p>As built, with the research it follows: <a href="tasks.html">tasks.md</a>.</p>
+<ul>
+<li><strong>Tasks are CalDAV tasks (VTODO)</strong> on your server, so they are portable and visible on other devices.</li>
+<li><strong>The links use RFC 9253</strong> (iCalendar relationships), written under Sioul's own names since 27 October 2026 (<code>X-SIOUL-…</code>, the same parameters), which a phone's account manager on ical4j 3.2.13 can send back; both forms read (<a href="compatibility.html">compatibility.md</a>, "A phone's ical4j"):<ul>
+<li><code>FINISHTOSTART</code> for "this waits for that", with <code>GAP</code> for "two weeks after";</li>
+<li><code>DEPENDS-ON</code> for looser dependencies;</li>
+<li><code>REFID</code> groups a project's tasks and events;</li>
+<li><code>LINK</code> points to emails (<code>mid:</code> URIs, RFC 2392), contacts and notes.</li>
+</ul>
+</li>
+<li><strong>The solver</strong>:<ul>
+<li>it orders tasks topologically (Kahn's algorithm), and shows any loop calmly instead of hiding it;</li>
+<li>among the tasks free to start, it picks the one started, then the one whose latest start comes first (the date asked minus the chain behind it), then your priority, then the one that frees the most others, then the smaller (<a href="tasks.html">tasks.md</a>, "The plan");</li>
+<li>it places tasks into the hours of their kind (working hours for work, your hours for your own admin), each day filled to what it holds for you (<a href="capacity.html">capacity.md</a>). Near a date asked, it says how much work and how much room are left before it, and when the work does not fit, it asks: "More time asked, or a lighter plan?"</li>
+</ul>
+</li>
+<li><strong>Waiting on others</strong>: a task can wait for an incoming letter. When the letter arrives in its project, the task unblocks.</li>
+<li><strong>The Gantt chart</strong> is computed from durations and links: soft bars, a today line, deadlines as marks, slack as faint extensions, all driven by keyboard.</li>
+<li><strong>A task before an event</strong> is tied by the task alone: one time of a repeating event by default, named by its RECURRENCE-ID on the task's own link, its date that time's start and following it. The event is never written, so a meeting's guests hear nothing. Once that time passes, the task stays open, says "Was before…", counts for nothing, and moves only by its one button: it was about that meeting, and Sioul does not decide that it now concerns the next (<a href="tasks.html#one-time-of-a-repeating-event">tasks.md</a>, finding 72).</li>
+<li><strong>A date asked may have an hour</strong>, which means "done by" and is never a slot: the plan places the task before it, and a date without an hour never gets one invented (<a href="tasks.html#a-date-asked-and-its-hour">tasks.md</a>, finding 73).</li>
+</ul>
+<h2 id="calendar">Calendar<a class="headerlink" href="#calendar" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>CalDAV</strong>, and invitations by mail (iTIP/iMIP): accept or decline from the card.</li>
+<li><strong><code>.ics</code> attachments</strong> open as a preview with any conflicts.</li>
+<li><strong>Dates found in letters</strong> become proposed deadlines.</li>
+<li><strong>An event can become an email.</strong></li>
+<li><strong>Reminders</strong> before events, dates asked and payments: each said once, by one quiet notification, with the window closed too (<a href="reminders.html">reminders.md</a>).</li>
+<li><strong>Each agenda says whose it is, what it is for and what you may do with it</strong>, as Sioul proposes and you correct; one filter, and sets you name, choose what every view shows (finding 46).</li>
+<li><strong>A work agenda follows the work hours</strong>: outside them its events are hidden unless you show them and its reminders wait, while its busy time still counts against a child's event you take (findings 21 and 47).</li>
+<li><strong>A conflict is you needed in two places</strong>, shown side by side with a thin bracket and one sentence, said once only when someone else's change made it; the pairs of agendas in the settings hold the exceptions (finding 47).</li>
+<li><strong>A child's event or task has one holder, and taking it moves everything</strong>: its reminders, margins, ride and follow-up go to the holder, and the details stay once, in the child's event (finding 48).</li>
+<li><strong>A kind of thing can keep its holder</strong>, proposed for each new event of that kind, and the next appointment to book comes back to that parent as a task (finding 49).</li>
+<li><strong>Nothing enters another parent's agenda until they accept</strong>, and Sioul records who took what and when, never what was read (finding 50).</li>
+<li><strong>Who does what names each item's holder, never a total per parent</strong> (finding 51).</li>
+<li><strong>Someone else's availability shows to you alone</strong>, as bands without titles, never written, shared again or given to an agent (finding 52); yours is shared several ways for several audiences, each share its server's own way first (a busy-only share, a public free/busy, a booking page on your own server), a calendar of busy blocks only where none fits, kept by every device from the freshest view (finding 53); the wider the audience the coarser the view, health never named, a date at most for the reader (finding 66).</li>
+<li><strong>Your agendas are made, renamed, recoloured, removed and shared from one place</strong>, Agenda ⚙ ▸ Your agendas, on the server that holds them (Nextcloud's DAV sharing, Google's Calendar API and ACL): nothing is shared unless you ask, each agenda's line says who sees it and names the other parent among them (finding 52), you are told what those you share with see of confidential and private events (finding 53), a removal keeps a dated copy first and says what its server keeps, and someone else's agenda is never removed, only no longer shown (<a href="client.html#agendas-on-their-servers">client.md</a>).</li>
+<li><strong>The holder's copy points back to the child's event</strong> by standard lines and a UID derived from it; where Sioul cannot write the holder's agenda, an invitation you send from the Outbox takes its place (finding 54).</li>
+</ul>
+<h2 id="money">Money<a class="headerlink" href="#money" title="Permanent link">&para;</a></h2>
+<p>Money is planned over time, from one income to the next, and each sum in or out is one movement that keeps everything telling of it (<a href="accounting.html">accounting.md</a>).</p>
+<ul>
+<li><strong>The page opens with each account until the next income</strong>: whether it holds every payment, what is left for everyday spending, and the lowest point; a budget's period may start on its income's day (finding 38).</li>
+<li><strong>Each budget is said in words</strong>, what is paid and what is still to come, with no percentage, colour or bar (finding 43).</li>
+<li><strong>What is coming</strong> lists every movement expected over six weeks, income as plainly as bills, unusual spending as a line of its own, and an uncertain income with its condition (finding 42).</li>
+<li><strong>A movement is planned, announced, not final yet, done or not seen</strong>, never late or overdue (findings 5 and 15); its mails, letters, contracts and bank lines are matched by their references first, then by a score, and linked without a question (finding 45).</li>
+<li><strong>Budgets are the person's own kinds</strong>: moving a movement says what it changes and asks once about the payee's next ones (finding 41).</li>
+<li><strong>The hour's area decides which budgets show</strong>, never which budget a movement may go to; a shortfall is said at the next admin window whatever the area shows (finding 39).</li>
+<li><strong>A payment made by hand has one reminder</strong>, a few days ahead, saying whether the account will hold it (finding 40).</li>
+<li><strong>Work money may set aside a share of each payment for taxes</strong> as it arrives, and reserves are counted in weeks of the person's own spending (finding 44).</li>
+<li><strong>A movement keeps what was paid, its fees and what arrived</strong>, and the day it was paid at its processor: the budgets count what arrived, the declaration what was paid, by that day (finding 62). Each fee comes from the most exact record at hand, the processor's export first; a published rate is only ever "about" (finding 63).</li>
+<li><strong>Fees are said inside their payment's row</strong>, never as rows, columns or totals of their own (finding 65); a payout is one row between your accounts, saying the payments it carried (finding 63).</li>
+<li><strong>The page has five tabs</strong>: Overview, the only one filtered by the hour and the one it opens on; Budgets, everything grouped by area; Movements, the full ledger; From mail, every money mail ever kept, each saying what became of it; Invoices, every invoice and draft (below). On a phone the five names stay in one row, which scrolls sideways when it is wider than the screen, rather than names cut. The ledger and the history open on the recent past, the search on top and the filters folded away as words; a typed search reaches every area; nothing is counted or badged (finding 64).</li>
+<li><strong>Every movement is made, changed and removed</strong> the same way in the window, by an agent and from the command line, each by what it is made from (never the bank's own amount or day), each said in one line with Undo.</li>
+<li><strong>Corrections teach without a question</strong>: "Not a payment" stops counting mail of that shape from that sender, said once on its row and undone in one step (finding 45); a payer's card is tied to the payment when its mail names exactly one card.</li>
+<li><strong>The declaration</strong> shows the books of its period, once a work budget declares or an invoice was issued: what to declare per activity and by when, a zero period too, the contributions as an estimate, the VAT summary, the DES and the thresholds; the receipts book from the invoices' payments and the declaring budgets' receipts, by the day paid, saved as CSV and PDF; each declaration and DES a quiet item of the Porch from the day it opens, whose <strong>Open the declaration</strong> leads there, until the person says it <strong>Declared</strong>, on any device; money paid back on a credit note counted in the period its money came in until that declaration is made, else said as a correction to make, as URSSAF's sheet says it, read only as a search snippet and to be confirmed (findings 62, 79, 81 and 82; <a href="projects.html#the-books">projects.md</a>).</li>
+<li><strong>An invoice is numbered when it is issued and never changed after</strong>: a draft has none, a credit note citing it corrects it, a number is never given twice nor a gap filled (finding 76); what it says follows the client, the legal form and the VAT scheme, three settings apart, each country's rules being data (findings 77 and 78); a payment the bank shows is written on it with Undo, and an unpaid one is "not paid yet" (finding 79). <strong>Issued, it is a file kept as it was</strong>: a PDF/A-3 that carries the same invoice as Factur-X data and, in euros with an IBAN, the code a banking app scans to pay, kept beside its record with its SHA-256 and given back byte for byte when printed again, never made anew (finding 80).</li>
+<li><strong>Invoices are made in the window</strong> (Money ▸ Invoices, <a href="projects.html#invoices-in-the-window">projects.md</a>): every invoice and draft, each saying where it stands in words (not paid yet, partly paid, paid, credited, to pay back), never "overdue". The editor saves as the person types; its issue day is the day Issue is pressed, never chosen, since the numbers follow the days; a client's kind and country are written in its profile, where the next invoice finds them; what the country's rules require is said before Issue, which waits for it, and the rest is advice. An issued invoice is never edited: Paid…, Credit note…, Final invoice… and Write the mail act on it, and a record or a file changed outside Sioul since it was issued is said, calmly, never repaired by itself (findings 76 and 80). Client profiles are shown and changed in Contacts and Projects; Settings ▸ Invoices asks the country first, then what it requires, the rest folded.</li>
+</ul>
+<h2 id="contacts-and-the-map">Contacts and the map<a class="headerlink" href="#contacts-and-the-map" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Persons</strong>: a person is who papers, agendas and letters are for: you, a child, a parent you help, a partner, a child's other parent (findings 55, 56). It is Sioul's own record, sealed on your devices and linked to contact cards, never written into them (findings 57, 60). Each is closed to AI agents until opened (finding 57). Sioul never watches anyone, and what it keeps about a person can be handed to them (findings 58, 59; <a href="persons.html">persons.md</a>).</li>
+<li><strong>CardDAV, vCard 4.</strong></li>
+<li><strong>Deduplication</strong>: normalise (case, accents, phone numbers in international format, addresses), pair candidates (a shared email or phone is certain; close names are a maybe), merge field by field, with undo and history.</li>
+<li><strong>The map</strong>: OpenStreetMap, geocoded with Nominatim at one request a second, with a cache; an address Nominatim cannot read is asked once of the Base Adresse Nationale (France), then Photon (8 November 2026, <code>sioul_sync::geocode::locate</code>). Tiles offline or from OpenFreeMap: the OpenStreetMap tile servers refuse heavy use.</li>
+</ul>
+<h2 id="notes-and-drafts">Notes and drafts<a class="headerlink" href="#notes-and-drafts" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Each project has Markdown files</strong> with front matter (<code>refid</code>, links), readable in any editor, Obsidian included; the folder can be a git repository of your own (a note's history through git is next: <a href="tasks.html">tasks.md</a>).</li>
+<li><strong>Drafts are Markdown files</strong> whose front matter holds <code>to</code>, <code>cc</code>, <code>subject</code>, <code>account</code>, <code>attach</code>, <code>waits-for</code> and the project it belongs to.</li>
+</ul>
+<h2 id="the-network-graph-of-the-links-the-chain-of-ties">The network graph of the links (the chain of ties)<a class="headerlink" href="#the-network-graph-of-the-links-the-chain-of-ties" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>From any thing, its network graph</strong> ("Ties", Ctrl+G; <a href="tasks.html#the-chain-of-ties">tasks.md</a>): what it is tied to, what those are tied to, up to four steps, both ways, whoever wrote the tie. People find their things again by small steps from what they know, and a small drawing helps to follow a chain while a list serves to look something up (finding 67): one walk gives both, the drawing first on a computer, the outline first on a phone and as the text alternative everywhere; there is no graph of everything.</li>
+<li><strong>The strongest chains first, hubs as places to stop</strong> (finding 68): each thing is shown by its strongest chain from the entry point, said in words; a project, a contact, a person, a budget and a site are shown with what they hold and opened by "+" only; inside one of them, one of each kind first and two messages from one sender at most; "+" moves nothing already shown, "−" gives the picture back; nothing is laid out by physics, so the same ties give the same picture.</li>
+<li><strong>Kinds told apart without colour alone</strong> (finding 69): a shape per family, an icon per kind, a colour per family at 4:1 or more, the kind in words; the keys of a tree in both views.</li>
+<li><strong>One index in memory, no store of its own</strong>: every tie stays where it is written, and the index is rebuilt when what it reads changes, never written anywhere; mail computed into a chain passes only through what the Porch admits, and an agent sees only what it may, at every step (<a href="mcp.html">mcp.md</a>).</li>
+</ul>
+<h2 id="rules-automation-across-the-standards">Rules: automation across the standards<a class="headerlink" href="#rules-automation-across-the-standards" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>A central feature, with a place of its own</strong> (the owner's word of 5 December 2026): what binds is the links Sioul keeps between objects in its data model (<code>links</code>, <code>ties</code>): those are the binding interface between the open standards each object lives in. The rules are automation on top of them: on an event, they dispatch actions across the boundaries between standards. A missed call becomes a task that closes once they have spoken; a message joins its project, or makes its task, as it arrives. They run on the person's own devices (the phone's background step included, <a href="rules.html#where-rules-run">rules.md</a>), with no server, and travel between devices sealed with the settings. So they are a place of the menu, the last one, rather than a tab of Settings; the guide presents them as automation across every kind of thing, not as mail filters, and names as coming what is not built yet (rules over contacts, notes, papers, letters, money, supplies and texts, declared with a later phase in <code>wiring::declare</code> or not yet declared).</li>
+<li><strong>One list of rules for everything Sioul carries</strong> (<a href="rules.html">rules.md</a>): each type of object declares what can happen to it, what can be read on it and what can be done to it, and a rule is one sentence, "when this happens to that, do this", on the Rules page, the last place of the menu. The editor is built from the declarations, never by hand for a pair of types.</li>
+<li><strong>What Sioul does by itself is said the same way</strong>: each automatic act (a project's routes, the tasks they make, mail's filters, a topic's senders, the money read from mail, the reminders, the call-backs, supplies…) is a preset, a rule of the same shape shown beside yours, with the setting that turns it on or off where one exists. Its own module runs it as before; it moves into the engine phase by phase.</li>
+<li><strong>Rules converge, they do not fire</strong>: for each thing a rule matches, its result must exist, once, on every device; what a rule does is said once with Undo, and "not for this one" is remembered for good. A rule never sends, deletes, moves money, changes a meeting with others, a read-only list, health, a setting or another rule; never acts on mail the Porch sets aside, on a sender nothing proves by a sender's condition, on what was there before it, nor on what it made itself.</li>
+</ul>
+<h2 id="the-status-line">The status line<a class="headerlink" href="#the-status-line" title="Permanent link">&para;</a></h2>
+<p>One sentence about what happened last, with "Undo" for ten seconds; in quiet time, when work comes back, and the way back behind a click (<a href="porch.html">porch.md</a>); the work day or the day offered to close at its time (<a href="reviews.html">reviews.md</a>); do-not-disturb (<a href="do-not-disturb.html">do-not-disturb.md</a>); the sound button (<a href="sounds.html">sounds.md</a>); the weather at a place you chose, in one colour: now and the next two hours in the line, the next four on a click, then the parts of the days to come (this evening, tonight, tomorrow morning…), from Open-Meteo, credited there, the place's coordinates (two decimals) the only thing sent, every half hour at most; at its end, Free time and Pause, always in the same place (<a href="pauses.html">pauses.md</a>). Health has its own place (<a href="health.html">health.md</a>).</p>
+<p>On a computer, the status line is the window's title bar, across the whole width at the top: a system's title bar only took a line of height to say "Sioul", and the status line, at the bottom beside the places, was not the window's width. At its left end, over the places, the button that shows their names or keeps their icons only (F9); the window's buttons, minimize, maximize or restore, and close, on the side and in the order the system puts them: KDE Plasma's kwinrc (<code>[org.kde.kdecoration2]</code> <code>ButtonsOnLeft</code>, <code>ButtonsOnRight</code>), GNOME's <code>button-layout</code> (Cinnamon's and MATE's own first, Budgie, Unity and Pantheon reading GNOME's), Xfce's xfwm4 <code>button_layout</code>; on the left on macOS, on the right on Windows and elsewhere (<code>src/desktop.rs</code>). Dragged on its free space, the sentence included, it moves the window, the system doing the moving (snapping, tiling); a double click maximizes or restores; the window's edges resize it; a one-pixel line in the theme's colour marks them while the window is neither maximized nor full screen. Full screen (F11) keeps it: it is the status line. While a pause covers the window, only the window's buttons stay (<code>qml/TitleBar.qml</code>, <code>qml/WindowEdges.qml</code>). On a phone, the status line stays at the bottom.</p>
+<p>Narrow (a phone, a window as narrow), every button of the line is its icon alone, as wide as the icon and an even margin on each side, its name said to screen readers and at a long press (do-not-disturb's and Free time's long press open their menu); the sentence takes the rest of the line, and when it is cut short, a tap shows it whole, as the pointer resting on it does on a computer (<code>qml/StatusLine.qml</code>, <code>qml/LineButton.qml</code>).</p>
+<h2 id="keyboard-and-senses">Keyboard and senses<a class="headerlink" href="#keyboard-and-senses" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Everything by keyboard</strong>: one key per action, Escape always goes back, key hints on screen, focus always visible, screen readers through Qt's accessibility layer. A command palette and an editable keymap: not built.</li>
+<li><strong>The places as icons, their names when wanted</strong>: on the left of the window, a narrow column of icons, one per place, in a fixed order; the place shown is marked by a soft tint of the accent and a short bar, never a badge or a count. Icons alone can be ambiguous, and some people read words more easily (<a href="research.html">research.md</a>, rule 10): each icon's name and key show when the pointer rests on it, when the keyboard reaches it and at a long press on a touch screen, screen readers read them, and Settings ▸ Display ▸ "Show the places' names beside their icons" widens the column to icons with their names. The button at the title bar's left end, over the column (at the column's foot on a tablet, level with the status line there), or F9, switches between the icons alone and the icons with their names, the same setting; the column never hides, so a place stays one click away. Apart at the bottom, two buttons close the work day and the whole day at any hour (<a href="reviews.html">reviews.md</a>); under them the accounts, the settings and refresh, their icons alone, on one row when the names show. On a phone, the places come over the page from the left with their names (<code>qml/Places.qml</code>, <code>qml/RailButton.qml</code>).</li>
+<li><strong>The window, on a computer</strong>: it opens maximized, with its own title bar, the status line (above); F11 shows it full screen and back. An icon in the system tray shows or hides it; closing the window hides it there while Sioul goes on (mail, reminders, medicines, the sharing), quitting being the icon's menu or Ctrl+Q. Hidden there, with no draft nor focus window open, it makes nothing for nobody (since 10 November 2026, <a href="building.html#measuring-the-load">building.md</a>): the Porch, the budgets and the accounts are made once when it shows again (<code>backend::HIDDEN</code>, as a phone's put away), and the site in view is hidden as the other sites are, but during a call. Without a tray, closing quits. Other windows closing (a draft, the focus window) never quit Sioul, even while its window is in the tray. Plasma's tray menu is made of widgets: on a computer, Sioul is a widgets application (<code>cpp/application.cpp</code>, Qt Widgets linked there only); a phone has no tray and its build carries no Qt Widgets (<code>qml-desktop/Tray.qml</code>, Qt.labs.platform, kept out of the phone's build).</li>
+<li><strong>A time by keys alone or by pointer alone, never a mix</strong> (finding 71): one field in every form that asks for a time (<code>qml/ClockField.qml</code>), and the date's calendar behaving the same way (<code>qml/DateField.qml</code>).<ul>
+<li>By keys: <code>1430</code>, <code>14:30</code>, <code>14h30</code>, <code>930</code> (09:30), <code>14</code> then Tab (14:00); Up and Down by five minutes, Page Up and Page Down by an hour; Alt+Down opens the panel; Tab goes past the buttons and never enters the grids, since the field does all they do.</li>
+<li>By pointer: the button opens 24 hours in six columns and four rows and 12 minute steps below, with −1 and +1. Each click applies at once, an hour with no minutes yet gives :00, a click outside keeps the value, Esc gives back the earlier one, and no OK exists. A day picked moves on to the hour beside it, and a field with no hour yet takes the focus without opening anything, so that a day alone stays a whole answer.</li>
+<li>On a touch screen both are bottom sheets with cells of 44 points or more, and the soft keyboard stays away until the field itself is tapped. A 12-hour locale keeps the 24 cells, labelled 12 AM to 11 PM, so that the pointer has no AM/PM state to get wrong.</li>
+<li>For a screen reader the field is a spin button with a readable value ("14 hours 30"), and the cells are radio buttons in two named groups.</li>
+<li>Moving an event's start keeps its length; editing its end changes the length.</li>
+<li>Left out: a dial (a second stage, no evidence for it, and no room for single minutes on a phone), wheels and a dragged block (dragging fails WCAG 2.5.7 on its own), a list of slots (it hides most choices, and a 15-minute step leaves 14:20 to the keyboard), and seconds. The grid is an inference: no study compares time controls head to head.</li>
+</ul>
+</li>
+<li><strong>Passwords seen when needed</strong>: every password, passphrase and key field has an eye at its end (reached with Tab, named for screen readers) that shows or hides what is typed; Settings ▸ "Show passwords as you type" shows them from the start, on this device (<code>qml/PasswordField.qml</code>).</li>
+<li><strong>Senses</strong>:<ul>
+<li>a muted palette with even lightness steps (OKLab), no pure white or black;</li>
+<li>no red for lateness; forged mail is marked by a shape and a word, not an alarm colour;</li>
+<li>no sounds, badges or counts; the system's setting to reduce motion is not read yet;</li>
+<li>the layout never reflows when mail arrives;</li>
+<li>light and dark themes; for long text (notes, mail, a task's notes), the font, its size and the line spacing are yours to choose, a font made for dyslexia among them when it is installed; Sioul bundles none.</li>
+</ul>
+</li>
+<li><strong>Language</strong>: plain and literal, no idioms. "Waiting", "time left: four weeks", never a red "overdue". Every sentence is translated (<a href="i18n.html">i18n.md</a>).</li>
+<li><strong>Low-energy days</strong>: a filter that shows only the small tasks, or "nothing is needed today" when that is true.</li>
+</ul>
+<h2 id="prior-art-what-sioul-takes-and-avoids">Prior art: what Sioul takes and avoids<a class="headerlink" href="#prior-art-what-sioul-takes-and-avoids" title="Permanent link">&para;</a></h2>
+<p>Mail clients, task tools and one research prototype each solved part of what Sioul needs, and each also showed what to avoid. Each entry says what Sioul takes, what it avoids or does differently, and where that stands in Sioul now. The products' claims were checked at their own pages on 8 October 2026, and those about money and shared agendas on 4 November 2026; the sources close the section. Comparisons of features, for readers, belong to the user guide.</p>
+<ul>
+<li><strong>Thunderbird</strong> sets an account up from the address alone: the provider's own configuration, else Mozilla's database of providers (the ISPDB), else a guess. Sioul takes the same order, over HTTPS only, tells the ISPDB the domain, then the names of the hosts that receive its mail, and nothing else, offers a guess only when the server shows a certificate for its own name, and says a guess is a guess (<a href="porch.html">porch.md</a>, "Done"; <a href="compatibility.html">compatibility.md</a>). It also takes invitations answered from the message that brings them (iMIP). It avoids what Thunderbird does by default: an alert for each new message with its sender, subject and first words, a sound on Windows and Linux, unread counts in the folder list and, on Windows, a count on the taskbar. Sioul gathers new mail into one quiet notification at the times the person allows, its number said in words, and marks a folder with something new by a small dot, never a number (<a href="porch.html">porch.md</a>, "Notifications"; <a href="client.html">client.md</a>).</li>
+<li><strong>HEY</strong> (37signals) screens new senders: the first message from a stranger waits until the person decides whether to hear from them again. Sioul's screener does the same (<a href="porch.html">porch.md</a>) on the addresses the person already has; HEY is a closed, paid service, used through its own apps, which fetches no other account by IMAP and which no other client can read. HEY also shelves receipts (the Paper Trail) and messages to answer (Reply Later) in piles of their own. Sioul folds automatic mail into one lane, reads payments out of it as proposed budget lines (<a href="accounting.html">accounting.md</a>), keeps documents in the papers wallet (<a href="papers.html">papers.md</a>), and turns a message to answer into a task that the plan places in the person's hours (<a href="tasks.html">tasks.md</a>): a pile still has to be looked through, while a step has its time.</li>
+<li><strong>Superhuman Mail</strong>, which Grammarly bought in 2025 before taking the name Superhuman for the whole company, is driven from the keyboard: every action has a key, and Cmd+K opens a command palette that also teaches the key. Sioul takes the keyboard: each place has its key, shown with its name when the pointer or the keyboard reaches its icon, writing and replying have theirs, and Escape closes what is open. The command palette and the editable keymap listed in "Keyboard and senses" are not built. Sioul avoids what Superhuman's keyboard serves: speed as the value ("twice as fast"), and Inbox Zero as the goal, rewarded with images when reached. Sioul's "Done for now" closes the Porch on what it showed, and closing the day says "nothing else needs you before Friday" when that is true. Superhuman Mail's AI may send on its user's behalf, and its users can see when their recipients read a message; in Sioul no agent sends (<a href="ai.html">ai.md</a>), and a message shown loads nothing remote, so that no sender learns from it when it was read (<a href="porch.html">porch.md</a>, "Reading a message").</li>
+<li><strong>aerc, mutt, notmuch and Himalaya</strong> work with mail kept in plain files and give scripts a way in. notmuch indexes and tags mail for search, from a library and a command line, and neither fetches nor sends; Himalaya is a command line of stateless commands, with JSON for scripts; aerc and mutt are clients run in a terminal and driven by keys. Sioul takes the files and the command line: mail in Maildir, which notmuch and mutt can read, and <code>sioul</code>, a command line for scripts and agents (<a href="architecture.html">architecture.md</a>). It avoids the terminal as the only way in, and keys learnt by heart. A message is tied to its project (<a href="notes-folder.html#routes">notes-folder.md</a>), and since 5 November 2026 it may carry one topic, a quiet word you give or Sioul learns from your mail, never a folder (<a href="topics.html">topics.md</a>).</li>
+<li><strong>Kontact (with Akonadi) and Evolution</strong> put mail, calendars, contacts and tasks side by side. Sioul takes the integration, in one window. It avoids the layer they put between programs and data: Akonadi is a desktop-wide server whose database (MySQL by default) holds copies of the data and starts with any program that uses it; Evolution's data server is a single database for contacts, calendars, tasks and notes. Sioul keeps plain files that other programs read as they are (Maildir, vdir, tasks with their links inside, Markdown), and writes each link into the thing that makes it (<a href="architecture.html">architecture.md</a>, "Storage"; <a href="tasks.html">tasks.md</a>, "In the standards").</li>
+<li><strong>Tiimo</strong>, Apple's iPhone App of the Year 2025, is a visual planner built, its makers say, by and for neurodivergent people, each feature shaped with users, clinicians, educators and researchers; no outcome study of it was found (<a href="research/capacity-budget.html">research/capacity-budget.md</a>). Sioul takes the day seen as a whole (Tasks ▸ The day), and a timer that drains in a neutral colour and warns before the end (<a href="tasks.html">tasks.md</a>); the AI that breaks a task into steps is not built. It avoids Tiimo's streaks, trophies and mood tracking, which Sioul refuses on the research's evidence (<a href="research/life-admin.html">research/life-admin.md</a>), and a planner that knows nothing of the mail and letters that bring the work: in Sioul a task can be made from the message or the scanned letter that asks for it, tied to it (<a href="tasks.html">tasks.md</a>; <a href="porch.html">porch.md</a>, "Paper letters").</li>
+<li><strong>Goblin Tools</strong> breaks a task into steps with one button, the number of steps set by how hard the task feels (its "spiciness"), and says plainly that its answers are "only guesswork". Sioul takes both. The split at a chosen granularity, its lines kept as ordinary steps of the task, is not built: steps are added by hand. An AI's work stays a proposal: a draft written by a connected agent waits in Drafts until the person sends it (<a href="mcp.html">mcp.md</a>). It avoids lists that stand apart: Goblin's lists now sync between devices and leave by export, but none is tied to the mail or the project it came from. In Sioul a step is a task in the person's own task list, under its bigger task.</li>
+<li><strong>Taskwarrior</strong> lets a task depend on others, and ranks a task that blocks others higher and one that is blocked lower. Sioul takes the dependencies, written into the task as RFC 9253 says (<a href="tasks.html">tasks.md</a>, "In the standards"), and counts what a step frees when it chooses the next one. It avoids the single score: Taskwarrior's urgency is a weighted sum in which an overdue date also weighs. Sioul chooses in a fixed order (the step started, then the latest start, then the person's priority, then what it frees, then the smaller), says the reason in words, and has no overdue state (<a href="tasks.html">tasks.md</a>, "The plan").</li>
+<li><strong>TaskJuggler</strong> schedules a project against the capacity of its resources: working hours, leave, shifts, levelling. Sioul takes capacity-aware scheduling for one person: each task goes into the first days with room, in the person's own hours of its kind and around events, and each day is filled to 85 % of what it holds, learned from the days the person described (<a href="tasks.html">tasks.md</a>, "The plan"; <a href="capacity.html">capacity.md</a>). It avoids the project office: TaskJuggler's plans are written in a description language, for "serious project managers"; Sioul's tasks come from a message, a line or a form, and its plan proposes days without writing them into the tasks.</li>
+<li><strong>Vikunja</strong> is open-source task management with relations between tasks (subtask, blocking, precedes) and a Gantt chart. Sioul takes both: waits between tasks, and the Calendar view, a Gantt chart shown on demand (<a href="tasks.html">tasks.md</a>, "Places"). It avoids relations that only its own server knows: Vikunja's CalDAV, still in alpha, carries only parent and child, so its blocking relations stay in its own database; and Vikunja reads no mail. Sioul writes every wait into the task, on the person's own CalDAV server, where other clients keep it. Vikunja also highlights overdue tasks in every view; Sioul marks the date asked with a small diamond and never says overdue.</li>
+<li><strong>Nextcloud Tasks</strong> stores a subtask as a <code>RELATED-TO</code> line in the subtask, pointing to its parent, and changes only that line, "so we don't overwrite RELTYPE=CHILD/SIBLING entries". Sioul writes steps the same way, with <code>RELTYPE=PARENT</code>, reads a bigger task's <code>CHILD</code> lines too, and keeps every line it does not edit, so the two can share a task list (<a href="compatibility.html">compatibility.md</a>). Whether Sioul's costs and ratings survive editing there is still to test (<a href="capacity.html">capacity.md</a>).</li>
+<li><strong>Obsidian</strong> keeps notes as plain Markdown files in a vault, a folder that other editors can open. Sioul reads the same folder as Obsidian does: wikilinks found the same way, embeds, tags, front matter, links back, deletion into the vault's <code>.trash</code> (<a href="notes-folder.html">notes-folder.md</a>; <a href="tasks.html">tasks.md</a>, "Places"). It avoids what does not travel: Obsidian's program is closed, its terms forbid modifying it or trying to discover its source code, and it grows by thousands of plugins. Sioul is compatible with the files, not with the program, and has no plugin system.</li>
+<li><strong>Obsidian's local graph</strong> shows the notes tied to the open one, a slider setting how many steps; depth is its only measure of relevance, and its layout is computed anew by forces. Sioul takes the neighbourhood of one thing. It avoids the global graph of every note, a picture to admire rather than a tool to act from, and the layout that moves: its chain is a layered tree, its things weighed by the kind of tie, its hubs stopped and counted (findings 67 and 68).</li>
+<li><strong>TheBrain</strong> puts the active thought in the middle of its "plex", parents above, children below, siblings and other ties on the sides, and rearranges around a thought clicked. Sioul takes the place given by the role of each tie, never by physics, and the thing clicked becoming the centre ("Its ties"). It avoids the centre that moves at each click: Sioul's chain keeps its entry point and opens what is asked under it.</li>
+<li><strong>Haystack</strong>, a research prototype from MIT (Karger et al. 2005), held everything as one graph and showed each object as a list of the objects it is tied to, each one click away. Sioul takes the graph underneath and the list on the screen (the Related panel, the outline), and adds the drawing for following a chain.</li>
+<li><strong>NEPOMUK</strong>, the semantic desktop of KDE 4, kept a desktop-wide store of copies of the person's data and their ties; KDE replaced it in 2014, its store slow and kept in step by a process of its own. Sioul avoids the second store: its tie index is built in memory from the files that already hold the ties (<a href="research/link-graph.html">research/link-graph.md</a>, §3.1).</li>
+<li>
+<p><strong>Taskmaster</strong>, a research prototype from PARC (Bellotti, Ducheneaut, Howard &amp; Smith 2003), recast mail as task management: its "thrasks" gathered a thread's messages, sent ones included, with their attachments, links and drafts, into one collection that could be renamed, split and merged. Its users rated its warning bars highest of its features (4.4 on a scale of 5): each showed the time left before a deadline in green and the rest in red, the red growing as the date came. Sioul takes the collection as the project (<a href="notes-folder.html">notes-folder.md</a>), and the time left, said in words ("three weeks left") and never in red. Taskmaster also showed what a second tool costs: built as an add-on beside Outlook, it made some users file everything twice ("I felt I had to do the work twice"), which limited its use. Sioul is a complete client on the person's own accounts, and what it files reaches the server, where other clients see it (<a href="client.html">client.md</a>; <a href="compatibility.html">compatibility.md</a>). In 2006, an article co-written by one of its authors still called it "only a proof-of-concept prototype".</p>
+</li>
+<li>
+<p><strong>YNAB</strong> gives each euro a job in a category until nothing is left to assign, and counts the "Age of Money", the days between money arriving and being spent; <strong>Monarch Money</strong>, <strong>Simplifi</strong> and <strong>Copilot Money</strong> each give one number left to spend once the bills are counted. Sioul takes the money that waits in its budget and the one number, said as what is left for everyday spending until the next income (<a href="accounting.html">accounting.md</a>). It avoids their colours: YNAB's red overspending ("Immediate action is needed!"), Monarch's bars turning yellow at half a budget and red at all of it; Sioul says each budget in words (finding 43).</p>
+</li>
+<li><strong>PocketSmith</strong> puts planned budgets on a calendar, forecasts each account's balance for every day ahead, and keeps receipts in an inbox until their bank line arrives. Sioul takes the balance ahead, as one line to the next income with its lowest point said in words, and the waiting receipt: a mail or a letter waits on its movement as announced. It avoids the plan typed by hand: Sioul's expected movements come from contracts, recurring payments, mail and letters (finding 42).</li>
+<li>
+<p><strong>GnuCash and Actual Budget</strong> publish how they match a bank line to what was entered: GnuCash scores the amount, the date, the cheque number and the words, in three zones (shown, added as new, cleared); Actual takes the bank's id, then the same amount within seven days, the same payee first. Sioul takes the references before the score, the zones and the one-to-one assignment (finding 45). It avoids counting what is late, as HomeBank's warning does, up to ten and then "+10": a movement whose day passed without its line is said once, as not seen (finding 15).</p>
+</li>
+<li>
+<p><strong>OurFamilyWizard</strong> marks who takes a child to an event and back, by the colour of the event's start and end, and keeps a past event as a record that nobody may change. Sioul takes the one who takes it, two when one parent takes the child there and the other brings them back, and keeps each act with its date (finding 50). It avoids the second calendar: OurFamilyWizard's stands beside each parent's own, joined by an <code>.ics</code> export, and its reminder is "for yourself"; in Sioul the event taken goes into the holder's own agenda, its reminders with it (findings 48 and 54).</p>
+</li>
+<li><strong>AppClose</strong> puts a shared event in the other parent's calendar only once they accept it, and reaches a parent without the app by a link. Sioul takes the acceptance (finding 50), and reaches a parent on another calendar by a standard invitation that the person sends (finding 54).</li>
+<li><strong>TalkingParents</strong> records when each event was viewed, as well as created and edited. Sioul avoids it: it records acts, never views (findings 50 and 52).</li>
+<li><strong>2houses</strong> keeps a child's custody days and the requests to change them. Sioul reads custody days written as all-day "With <name>" events in the child's agenda, to propose who takes an event that day (finding 49).</li>
+<li><strong>TimeTree</strong> lets children without accounts be an event's participants. Sioul gives each child an agenda instead, whose events and tasks each go to one parent (finding 48).</li>
+<li><strong>Nextcloud Appointments, Google's appointment schedules and cal.com</strong> offer free slots from the live calendars; cal.com reads a read-only feed of busy times too, and <strong>Fastmail</strong> gives each calendar a busy-only link. Sioul takes them as ways of sharing, chosen before any copy it would keep, and gathers every share of your time in one place, which none of them shows (findings 53 and 66).</li>
+<li><strong>Fantastical</strong> shows sets of calendars switched by the hour, by place or by the system's focus mode, and mirrors one calendar's events into another as "Blocked Time", knowing its copies by a property of its own. Sioul takes the sets, switched by hand or by its own times and never by place (finding 46), and the derived copy: the holder's copy of a child's event, and the busy blocks shared with one person (findings 53 and 54).</li>
+<li>
+<p><strong>Google, Outlook, Proton and Nextcloud</strong> share a calendar as busy times only ("See only free/busy", "Can view when I'm busy", "Limited view"; Nextcloud event by event). Sioul takes busy-only sharing for what it shares, its server's own way first and one share per audience (findings 53 and 66), and keeps what others share on the reader's side: bands without titles, never shared again nor given to an agent (finding 52).</p>
+</li>
+<li>
+<p><strong>Trustworthy</strong> keeps each family member's identity papers, with reminders before they end. Sioul takes it: papers for each of your people, their where-each-stands and one reminder (<a href="persons.html">persons.md</a>).</p>
+</li>
+<li><strong>OurFamilyWizard's Info Bank</strong> keeps a child's profile without the child needing an account, and neither parent deletes the other's entries. Sioul takes both: a person needs no account, and a child's other parent is a person whose own entries stay theirs.</li>
+<li><strong>Apple Family Sharing and Google Family Link</strong> make each member an account in a family group, whose organizer sees others' activity and, with Google, their location. Sioul avoids it: persons exist in your own Sioul only, and nobody is watched (finding 58).</li>
+<li><strong>Cozi</strong> gives a family one shared login in which everyone edits everything. Sioul avoids it: a person is kept by you, sealed on your devices (finding 57).</li>
+<li><strong>Everplans</strong> shares a plan item by item with deputies, now or after death. It was the model for the hand-over of what Sioul keeps about a person, built since 5 November 2026 in a simpler form: one PDF and a folder of that person's papers' files, saved by your act and never sent (<strong>What Sioul keeps about…</strong>, <a href="persons.html">persons.md</a>; finding 59). Sharing item by item with deputies is not built.</li>
+<li><strong>Digiposte</strong> keeps a family's papers in one store, shared by expiring links. Sioul keeps them on your devices and shares nothing by itself.</li>
+<li><strong>Life360</strong> shares live location, its history and driving reports within a circle. Sioul refuses all of it (finding 58).</li>
+</ul>
+<p>None of them combines what Sioul combines: mail checked, genuine or forged, and held until the hours the person chose; the mail, the websites' secure mailboxes, the tasks, notes and people of one matter gathered into its project; steps that wait for each other, kept in the person's own CalDAV server and planned within the hours and the capacity the person gives; plain files on the person's own devices; money movements kept with every mail, letter, contract and bank line that tells of them; a child's events and tasks each taken by one parent, the details kept once in the child's agenda; and AI agents that may draft but never send (<a href="mcp.html">mcp.md</a>).</p>
+<p>Sources, read on 8 October 2026:</p>
+<ul>
+<li>Mozilla, "Thunderbird:Autoconfiguration": https://wiki.mozilla.org/Thunderbird:Autoconfiguration ; Thunderbird's default preferences, <code>mailnews/mailnews.js</code>: https://github.com/mozilla/releases-comm-central/blob/master/mailnews/mailnews.js ; its invitation bar, <code>calendar/base/content/imip-bar.js</code>: https://github.com/mozilla/releases-comm-central/blob/master/calendar/base/content/imip-bar.js</li>
+<li>HEY, "Features": https://www.hey.com/features/ ; "Frequently asked questions about HEY": https://www.hey.com/faqs/</li>
+<li>Superhuman, "Superhuman Mail": https://superhuman.com/mail ; "How to build a remarkable command palette" (2021): https://blog.superhuman.com/how-to-build-a-remarkable-command-palette/ ; Rahul Vohra, "7 principles of game design" (2021): https://blog.superhuman.com/game-design-not-gamification/ ; Grammarly, "Grammarly to Acquire Superhuman to Accelerate Its AI Productivity Platform" (2025): https://www.grammarly.com/blog/company/grammarly-to-acquire-superhuman/</li>
+<li>aerc: https://aerc-mail.org/ ; Mutt: http://www.mutt.org/ ; notmuch, "Notmuch -- Just an email system": https://notmuchmail.org/ ; Himalaya, README: https://github.com/pimalaya/himalaya</li>
+<li>Kontact: https://kontact.kde.org/ ; KDE UserBase, "Akonadi": https://userbase.kde.org/Akonadi ; Evolution Data Server, README: https://github.com/GNOME/evolution-data-server</li>
+<li>Apple, "Apple unveils the winners of the 2025 App Store Awards" (4 December 2025): https://www.apple.com/newsroom/2025/12/apple-unveils-the-winners-of-the-2025-app-store-awards/ ; Tiimo: https://www.tiimoapp.com/ ; "About": https://www.tiimoapp.com/about</li>
+<li>Goblin Tools, "About": https://goblin.tools/About ; "Magic ToDo": https://goblin.tools/ToDo</li>
+<li>Taskwarrior, "Urgency": https://taskwarrior.org/docs/urgency/ ; task(1): https://taskwarrior.org/docs/man/task.1/</li>
+<li>TaskJuggler, "About TaskJuggler": https://taskjuggler.org/</li>
+<li>Vikunja, "Features": https://vikunja.io/features/ ; "Task Relations": https://vikunja.io/help/task-relations ; "Views": https://vikunja.io/help/views ; "CalDAV": https://vikunja.io/help/caldav</li>
+<li>Nextcloud Tasks, <code>src/models/task.js</code>: https://github.com/nextcloud/tasks/blob/main/src/models/task.js</li>
+<li>Obsidian, "How Obsidian stores data": https://obsidian.md/help/data-storage ; "Terms of Service": https://obsidian.md/terms</li>
+<li>Obsidian, "Graph view": https://obsidian.md/help/plugins/graph ; TheBrain, help for Android: https://help.thebrain.com/androidphone/index.html ; Karger, D., Bakshi, K., Huynh, D., Quan, D. &amp; Sinha, V. (2005). Haystack: a customizable general-purpose information management tool for end users of semistructured data. CIDR 2005: https://www.cidrdb.org/cidr2005/papers/P02.pdf ; KDE's Nepomuk mailing list, December 2013: https://mail.kde.org/pipermail/nepomuk/2013-December/004858.html (read on 5 November 2026)</li>
+<li>Bellotti, V., Ducheneaut, N., Howard, M. &amp; Smith, I. (2003). Taking email to task: the design and evaluation of a task management centered email tool. <em>Proceedings of the SIGCHI Conference on Human Factors in Computing Systems</em> (CHI '03, Ft. Lauderdale, Florida), ACM, 345–352. https://doi.org/10.1145/642611.642672 ; the authors' copy, archived in 2004: https://web.archive.org/web/20040718101912/http://www2.parc.com/csl/members/nicolas/documents/CHI2003.pdf</li>
+<li>Gupta, A., Sharda, R., Ducheneaut, N., Zhao, J. L. &amp; Weber, R. (2006). E-mail management: a techno-managerial research perspective. <em>Communications of the Association for Information Systems</em> 17, 941–961. https://doi.org/10.17705/1cais.01743</li>
+</ul>
+<p>Sources on money, read on 4 November 2026:</p>
+<ul>
+<li>YNAB, "Approving and matching transactions", "YNAB glossary": https://support.ynab.com/en_us/approving-and-matching-transactions-a-guide-ByYNZaQ1i ; https://support.ynab.com/en_us/ynab-glossary-a-guide-BJd80SORq</li>
+<li>Monarch, "Flex budgeting": https://www.monarch.com/flex-budgeting-simplify-your-spending-with-just-one-number ; Simplifi, "Using the Spending Plan" (through a search summary): https://help.simplifimoney.com/en/articles/4212702-using-the-simplifi-spending-plan ; Copilot Money, "Transactions FAQ": https://help.copilot.money/en/articles/10761907-transactions-faq</li>
+<li>PocketSmith, "Budgets and planning": https://www.pocketsmith.com/features/budgets-and-planning ; "Attachment inbox" (through a search summary): https://learn.pocketsmith.com/article/931-attachment-inbox</li>
+<li>GnuCash, <code>gnucash/import-export/import-backend.cpp</code>: https://github.com/Gnucash/gnucash ; Actual Budget, <code>packages/loot-core/src/server/accounts/sync.ts</code> and "Schedules": https://github.com/actualbudget/actual ; https://actualbudget.org/docs/schedules ; HomeBank, "Scheduled transactions": https://gethomebank.org/help/use-auto_addition.html</li>
+</ul>
+<p>Sources on shared agendas, read on 4 November 2026:</p>
+<ul>
+<li>OurFamilyWizard, "How do I add an event to the calendar?": https://support.ourfamilywizard.com/hc/en-us/articles/42667018503437-How-do-I-add-an-event-to-the-calendar ; "Sharing calendars: what can my co-parent see": https://www.ourfamilywizard.com/blog/sharing-calendars-what-can-my-co-parent-see</li>
+<li>AppClose, "How do I create an event" (through a search summary): https://support.appclose.com/hc/en-us/articles/30836914343451-How-do-I-create-an-event ; "Why use AppClose": https://blog.appclose.com/why-use-appclose.html</li>
+<li>TalkingParents, "Shared calendar": https://talkingparents.com/features/shared-calendar</li>
+<li>2houses, "First steps on 2houses": https://www.2houses.com/en/blog/first-steps-on-2houses</li>
+<li>TimeTree, "Virtual member released": https://timetreeapp.com/intl/en/newsroom/2024-07-16/veirtual-member-released</li>
+<li>Flexibits, "Calendar sets": https://flexibits.com/fantastical-ios/help/calendar-sets ; "Calendar mirroring": https://flexibits.com/fantastical/help/calendar-mirroring</li>
+<li>Google, "Share your calendar": https://support.google.com/calendar/answer/37082 ; Microsoft, "Share your calendar in Outlook on the web": https://support.microsoft.com/en-us/outlook/share-your-calendar-in-outlook-on-the-web ; Proton, "Share a calendar via link": https://proton.me/support/share-calendar-via-link ; Nextcloud server, <code>apps/dav/lib/CalDAV/CalendarObject.php</code>: https://github.com/nextcloud/server/blob/master/apps/dav/lib/CalDAV/CalendarObject.php</li>
+</ul>
+<p>Sources on persons, read on 4 November 2026 (<a href="research/persons.html">research/persons.md</a>, §6):</p>
+<ul>
+<li>Trustworthy, "Collaborators" (help centre): https://help.trustworthy.com/en/articles/10391553 ; Everplans, "What level of information can I share with my deputies?": https://help.everplans.com/hc/en-us/articles/18124427235860-What-level-of-information-can-I-share-with-my-deputies</li>
+<li>OurFamilyWizard, "Info Bank": https://www.ourfamilywizard.com/product-features/info-bank ; Cozi, "How to add family to Cozi": https://www.cozi.com/blog/how-to-add-family-to-cozi/</li>
+<li>Apple, "Manage Family Sharing" (Personal Safety User Guide): https://support.apple.com/guide/personal-safety/ips75b3b794f ; Google, "Manage your child's Google Account with Family Link": https://support.google.com/families/answer/7103262</li>
+<li>La Poste, "Digiposte, famille": https://www.laposte.fr/digiposte/famille ; Life360, App Store listing: https://apps.apple.com/app/life360-find-family-friends/id384830320</li>
+</ul>
+<h2 id="the-name">The name<a class="headerlink" href="#the-name" title="Permanent link">&para;</a></h2>
+<p><em>Sioul</em> [siwl] is a Breton adjective: calm, peaceful, silent, quiet; figuratively, discreet (<a href="https://fr.wiktionary.org/wiki/sioul">Wiktionnaire, "sioul"</a>). Wiktionnaire's example for the figurative sense, from Jules Gros's <em>Le trésor du breton parlé</em> (1970), is "Hennez a zo eun den sioul": that one is a discreet man, who does not repeat what he is told. Wiktionnaire relates the word to the Middle Breton <em>sioulic</em>, "under one's breath, in secret".</p>
+<p>Its family says the same:</p>
+<ul>
+<li><em>sioulder</em>, calm, silence, quiet (<a href="https://fr.wiktionary.org/wiki/sioulder">Wiktionnaire, "sioulder"</a>);</li>
+<li><em>sioulded</em>, calm, quiet (<a href="https://fr.wiktionary.org/wiki/sioulded">Wiktionnaire, "sioulded"</a>);</li>
+<li><em>sioulaat</em>, to calm, or to calm down. Wiktionnaire lists it among the words derived from <em>sioul</em> but has no entry for it; the Breton Wiktionary has one (<a href="https://br.wiktionary.org/wiki/sioulaat">Wikeriadur, "sioulaat"</a>).</li>
+</ul>
+<p>Three names were weighed on 2 October 2026:</p>
+<ul>
+<li><strong>Sioul</strong>: one syllable, and it says what the application is for.</li>
+<li><strong>Goustadik</strong>: Breton for "very slowly", from <em>goustad</em> (slowly, gently, in a low voice) and the suffix <em>-ik</em> (<a href="https://fr.wiktionary.org/wiki/goustadik">Wiktionnaire, "goustadik"</a>; <a href="https://fr.wiktionary.org/wiki/goustad">"goustad"</a>). Wiktionnaire's example, from Fañch al Lae's <em>Bilzig</em> (1925): "Goustad, goustadik, ar vag a dostae ouz ar merkou", slowly, very slowly, the boat was nearing the seamarks. It is long to type, and hard to spell for anyone who does not speak Breton. The study proposed it as a motto, or as the name of the slowest mode; neither exists.</li>
+<li><strong>Midgrey</strong>: the 18 % grey of photographers, the neutral reference that light meters and cameras are calibrated against (<a href="https://en.wikipedia.org/wiki/Middle_gray">Wikipedia, "Middle gray"</a>).</li>
+</ul>
+<p>What was free, checked on 2 October 2026 (crates.io, Flathub, GitHub's repository names, domain names):</p>
+<ul>
+<li><strong>Sioul</strong>: crates.io had no crate of that name, and Flathub no application; 18 GitHub repositories had the word in their name, none of them with a star; sioul.org, sioul.app, sioul.dev, sioul.eu and sioul.net were unregistered, and sioul.fr was registered by someone else.</li>
+<li><strong>Goustadik</strong>: free on crates.io and GitHub, and goustadik.org was unregistered.</li>
+<li><strong>Midgrey</strong>: free in the same checks.</li>
+</ul>
+<p>Sioul was chosen the same day.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="./end-to-end.html" class="md-footer__link md-footer__link--prev" aria-label="Previous: A feature, end to end">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                A feature, end to end
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="./research.html" class="md-footer__link md-footer__link--next" aria-label="Next: What the research says">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                What the research says
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; 2026 Aurélien Pierre · Sioul is free software, under the GPL-3.0-or-later licence.
+    </div>
+  
+  
+    <nav class="sioul-footer-links" aria-label="More about Sioul">
+      <a href="../privacy.html">Privacy policy</a>
+      <a href="../terms.html">Terms of use</a>
+      <a href="./index.html">For developers</a>
+      <a href="https://github.com/aurelienpierre/sioul" rel="noopener">Source code on GitHub</a>
+      <a href="https://github.com/aurelienpierre/sioul/issues" rel="noopener">Questions and reports, on GitHub</a>
+    </nav>
+  
+  
+    <div class="sioul-footer-made">
+      Made with
+      <a href="https://zensical.org/" target="_blank" rel="noopener">Zensical</a>
+    </div>
+  
+</div>
+      
+        
+<div class="md-social">
+  
+    
+    
+    
+    
+    <a href="https://github.com/aurelienpierre/sioul" target="_blank" rel="noopener" title="Sioul&#x27;s sources and issues, on GitHub" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M216.5 362.5c-66-8-112.5-55.5-112.5-117 0-25 9-52 24-70-6.5-16.5-5.5-51.5 2-66 20-2.5 47 8 63 22.5 19-6 39-9 63.5-9s44.5 3 62.5 8.5c15.5-14 43-24.5 63-22 7 13.5 8 48.5 1.5 65.5 16 19 24.5 44.5 24.5 70.5 0 61.5-46.5 108-113.5 116.5 17 11 28.5 35 28.5 62.5v52c0 15 12.5 23.5 27.5 17.5C441 459.5 512 369 512 257 512 115.5 397 0 255.5 0S0 115.5 0 257c0 111 70.5 203 165.5 237.5 13.5 5 26.5-4 26.5-17.5v-40c-7 3-16 5-24 5-33 0-52.5-18-66.5-51.5-5.5-13.5-11.5-21.5-23-23-6-.5-8-3-8-6 0-6 10-10.5 20-10.5 14.5 0 27 9 40 27.5 10 14.5 20.5 21 33 21s20.5-4.5 32-16c8.5-8.5 15-16 21-21"/></svg>
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog" role="status" aria-atomic="true">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      
+      
+        
+        
+      <script id="__config" type="application/json">{"annotate":null,"base":"..","features":["content.code.copy","content.tooltips","navigation.footer","navigation.instant","navigation.sections","navigation.tabs","search.highlight"],"redirect":null,"search":"../assets/javascripts/workers/search.7d14d953.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.67a597eb.min.js"></script>
+      
+    
+  </body>
+</html>
