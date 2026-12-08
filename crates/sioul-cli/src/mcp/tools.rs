@@ -919,6 +919,28 @@ pub const TOOLS: &[Tool] = &[
         run: write::edit_config,
     },
     Tool {
+        name: "hours",
+        title: "Working and admin hours",
+        description: "Lists the week's working and admin hours, or adds, changes or removes one range of one day (Settings ▸ Hours; a day may hold several ranges); a change changes config.toml as that page does, and is said in Sioul's window with Undo. Only when the person asked for it; say the change first. Leisure is every other time.",
+        writes: true,
+        idempotent: true,
+        open_world: false,
+        schema: || {
+            object(
+                json!({
+                    "action": { "type": "string", "enum": ["list", "add", "change", "remove"], "description": "List the hours, or add, change or remove one day's." },
+                    "kind": { "type": "string", "enum": ["work", "admin"], "description": "Working hours, or the person's own admin hours." },
+                    "day": { "type": "string", "description": "monday to sunday." },
+                    "start": { "type": "string", "description": "For add and change: 09:00." },
+                    "end": { "type": "string", "description": "For add and change: 17:00; before start, it ends the next day." },
+                    "was": { "type": "string", "description": "For change and remove: the start of the range meant, when the day has several; remove without it takes the whole day off." }
+                }),
+                &["action"],
+            )
+        },
+        run: super::settings::hours,
+    },
+    Tool {
         name: "edit_rule",
         title: "Add or edit a rule",
         description: "Adds or changes one automation rule of the agent's own, or turns one off; it changes the rules store. Read sioul:rules/catalogue.json and list_rules first. `action` is add, edit or set_on. Add needs `rule`; edit needs `id` and `rule`; set_on needs `id` and `on` (false only). A rule is one when/then JSON object: when.type and when.event, optional when.match (all or any), and when.if conditions; then.type, then.action, and then.with parameters. Parameter values are fixed JSON values or {\"from\":\"subject\"}. A rule an agent writes is saved off, marked as an agent's; the person turns it on in Sioul's Rules page after its preview. It must hold to projects open to agents with a condition \"project is …\" joined to every other one (match all), name only open projects, and never change what reaches the person (mail marked, moved or hidden, calls, do-not-disturb, pauses); at every run Sioul checks it again, and a project closed since stops it. An agent never turns a rule on, and never edits or turns off a rule the person wrote. The person must ask for the change. Each change is said in Sioul's window with Undo.",
