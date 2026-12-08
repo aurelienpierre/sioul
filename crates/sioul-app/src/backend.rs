@@ -5783,6 +5783,23 @@ struct FoundView {
     microsoft_admin: String,
 }
 
+/// A message laid out for reading (`message_json`), with its sender's
+/// contact found here (`sender_contact`: its file, "" when none), off the
+/// window's thread: finding it reads every address book, which the window's
+/// thread did for each message opened (8 December 2026).
+fn with_sender_contact(reading: String) -> String {
+    let Ok(mut value) = serde_json::from_str::<serde_json::Value>(&reading) else { return reading };
+    let address = value.get("from_address").and_then(|a| a.as_str()).unwrap_or_default().to_string();
+    let contact = if address.is_empty() { String::new() } else { pim::contact_for(&address) };
+    match value.as_object_mut() {
+        Some(fields) => {
+            fields.insert("sender_contact".into(), serde_json::Value::String(contact));
+            value.to_string()
+        }
+        None => reading,
+    }
+}
+
 /// A message laid out for reading, as JSON (`view::MessageView`); empty if it
 /// cannot be read. Read on a thread of its own (`read_message`).
 fn message_json(key: &str) -> String {
@@ -6008,7 +6025,7 @@ impl qobject::Sioul {
         let (qt, key) = (self.qt_thread(), key.to_string());
         std::thread::spawn(move || {
             // A message that makes the reading fail is one that cannot be read: the pane says so, never waits.
-            let reading = std::panic::catch_unwind(|| message_json(&key)).unwrap_or_default();
+            let reading = std::panic::catch_unwind(|| with_sender_contact(message_json(&key))).unwrap_or_default();
             let invitation = std::panic::catch_unwind(|| pim::invitation(&key)).unwrap_or_default();
             let _ = qt.queue(move |mut sioul| sioul.as_mut().message_read(QString::from(&key), QString::from(&reading), QString::from(&invitation)));
         });
@@ -10882,6 +10899,25 @@ mod tests {
         for synchronous in ["sioul.projectsPage(", "sioul.projectPage(", "sioul.clientProfile(", "sioul.settings("] {
             assert!(!page.contains(synchronous), "ProjectsPage.qml asks {synchronous} on the window's thread");
         }
+    }
+
+    /// A message opened reads no address book on the window's thread: its
+    /// sender's contact is found with the message, off it (8 December 2026).
+    #[test]
+    fn a_sender_s_contact_is_found_off_the_window_s_thread() {
+        let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        let backend = std::fs::read_to_string(dir.join("src/backend.rs")).unwrap();
+        let start = backend.find("fn read_message(self: Pin<&mut Self>").unwrap();
+        let spawned = backend[start..].find("std::thread::spawn").unwrap();
+        let contact = backend[start..].find("with_sender_contact(").unwrap();
+        assert!(spawned < contact, "the sender's contact found off the window's thread");
+        let reader = std::fs::read_to_string(dir.join("qml/Reader.qml")).unwrap();
+        let read = reader.find("function onMessageRead(").unwrap();
+        let end = read + reader[read..].find("\n        }\n").unwrap();
+        assert!(!reader[read..end].contains("contactFor("), "no address book read as a message opens");
+        assert_eq!(with_sender_contact("not a message".into()), "not a message");
+        let none: serde_json::Value = serde_json::from_str(&with_sender_contact(r#"{"subject":"Hi"}"#.into())).unwrap();
+        assert_eq!(none["sender_contact"], "", "no sender, no contact");
     }
 
     /// A mail report with nothing new leaves the views as they are while the
