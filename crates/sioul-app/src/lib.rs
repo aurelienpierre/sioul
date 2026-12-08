@@ -319,6 +319,16 @@ pub(crate) fn timing(what: &str) {
     }
 }
 
+/// A thread that lives long (a watcher, a worker waiting for its next job),
+/// named so that the system's list of a process's threads (`top -H`,
+/// `/proc/<pid>/task/*/comm`, which keeps 15 bytes of a name) says whose it
+/// is: an unnamed thread shows as the program's name, and at rest 18 of 76
+/// did (docs/research/idle-cpu-2026-12-08.md). As `std::thread::spawn`, it
+/// panics when the system refuses a thread.
+pub(crate) fn spawn_named<T: Send + 'static>(name: &str, work: impl FnOnce() -> T + Send + 'static) -> std::thread::JoinHandle<T> {
+    std::thread::Builder::new().name(name.to_string()).spawn(work).expect("failed to spawn thread")
+}
+
 /// Whether the start is timed: always on Android, else with SIOUL_TIMING.
 pub(crate) fn timed() -> bool {
     cfg!(target_os = "android") || std::env::var_os("SIOUL_TIMING").is_some()

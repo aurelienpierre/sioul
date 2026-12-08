@@ -556,7 +556,7 @@ fn listen_at(path: &std::path::Path, heard: impl Fn(Vec<String>, Vec<std::path::
         }
         Err(e) => return Err(e),
     };
-    std::thread::spawn(move || {
+    crate::spawn_named("window-socket", move || {
         for stream in listener.incoming().filter_map(Result::ok) {
             let _ = stream.set_read_timeout(Some(std::time::Duration::from_secs(2)));
             let mut line = String::new();

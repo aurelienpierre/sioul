@@ -5090,7 +5090,7 @@ pub(crate) fn start_watcher(qt: &QtThread, shared: &Arc<Shared>, account: Accoun
         watchers.insert(account.id.clone(), Arc::clone(&control));
     }
     let (qt, shared) = (qt.clone(), Arc::clone(shared));
-    std::thread::spawn(move || {
+    crate::spawn_named("mail-watch", move || {
         match secret::password(&account) {
             Ok(password) => sioul_sync::watch(&account, &password, &control, |result| reported(&qt, &shared, &account, result)),
             Err(e) => reported(&qt, &shared, &account, Err(e)),
@@ -5446,7 +5446,7 @@ pub(crate) fn forget_opened_attachments() {
 /// never on the window's thread, where each file overwritten and flushed
 /// would hold its first frame.
 fn keep_forgetting_opened_attachments() {
-    std::thread::spawn(|| {
+    crate::spawn_named("attach-forget", || {
         loop {
             forget_opened_attachments();
             std::thread::sleep(std::time::Duration::from_secs(3600));

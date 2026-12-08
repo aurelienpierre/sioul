@@ -193,7 +193,7 @@ pub(crate) fn suggest(qt: &QtThread, loaded: &sioul_core::links::Loaded, typed: 
     let service = service();
     let language = tr().text("qt-locale", None).chars().take(2).collect::<String>();
     let loaded_used = used;
-    std::thread::spawn(move || {
+    crate::spawn_named("event-places", move || {
         let mut first = Some(loaded_used);
         loop {
             let next = WANTED.lock().unwrap_or_else(std::sync::PoisonError::into_inner).take();

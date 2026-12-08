@@ -22,7 +22,7 @@ pub(crate) fn watch(qt: &QtThread, shared: &Arc<Shared>) {
         return;
     }
     let (qt, shared) = (qt.clone(), Arc::clone(shared));
-    std::thread::spawn(move || {
+    crate::spawn_named("agents-watch", move || {
         let now = jiff::Timestamp::now().as_millisecond();
         let _ = agentwrites::trim(now);
         let seen_file = agentwrites::seen_path();

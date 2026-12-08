@@ -440,7 +440,7 @@ fn watch_pin() {
     if WATCHING.swap(true, Ordering::Relaxed) {
         return;
     }
-    std::thread::spawn(|| {
+    crate::spawn_named("pin-watch", || {
         loop {
             std::thread::sleep(LOOK_EVERY);
             // While Sioul's own GnuPG works with a key, no look: the next turn.

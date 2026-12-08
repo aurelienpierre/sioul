@@ -240,7 +240,7 @@ pub(crate) fn watch(qt: &QtThread, shared: &Arc<Shared>) {
         return;
     }
     let (qt, shared) = (qt.clone(), Arc::clone(shared));
-    std::thread::spawn(move || {
+    crate::spawn_named("changes-watch", move || {
         let dir = sioul_core::changes::stamps_dir();
         let mut before = sioul_core::changes::stamped_in(&dir);
         let mut told = crate::share::Told::new();

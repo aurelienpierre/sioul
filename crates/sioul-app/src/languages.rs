@@ -24,7 +24,7 @@ pub(crate) fn start(qt: &QtThread) {
         return;
     }
     let qt = qt.clone();
-    std::thread::spawn(move || {
+    crate::spawn_named("languages", move || {
         // After the first fetches of the window's start.
         std::thread::sleep(std::time::Duration::from_secs(120));
         loop {
