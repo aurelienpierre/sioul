@@ -174,8 +174,9 @@ def sample(pid):
     return dict(window=rollup(pid), kinds=mappings(pid), children=children, threads=len(os.listdir(f"/proc/{pid}/task")))
 
 
-def keep_sites(config, port, count):
-    """The demo's sites taken out; `count` local pages put in, kept open as chats (none for `port` None)."""
+def keep_sites(config, port, count, background=True):
+    """The demo's sites taken out; `count` local pages put in, as chats, kept open to hear from them
+    unless `background` is False (then frozen a minute after they are hidden); none for `port` None."""
     kept, skipping = [], False
     for line in config.read_text().splitlines():
         if line.strip().startswith("["):
@@ -184,7 +185,7 @@ def keep_sites(config, port, count):
             kept.append(line)
     for n in range(count if port else 0):
         kept += ["", "[[site]]", f'id = "test-{n}"', f'name = "Test {n}"', f'url = "http://127.0.0.1:{port}/site?n={n}"',
-                 'site = "chat"', 'area = "work+admin+leisure"', "background = true", "announced_by = []", ""]
+                 'site = "chat"', 'area = "work+admin+leisure"', f"background = {'true' if background else 'false'}", "announced_by = []", ""]
     config.write_text("\n".join(kept) + "\n")
 
 

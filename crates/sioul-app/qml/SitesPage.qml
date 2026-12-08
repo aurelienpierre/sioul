@@ -64,6 +64,9 @@ Item {
     // How long a page may take to close: Chromium itself gives one that does
     // not answer half a second for its beforeunload, as much for its unload.
     readonly property int closeWait: 2000
+    // How long a site's page stays awake once hidden, unless kept open to hear
+    // from it: a quick look elsewhere and back finds it as it was, awake.
+    property int freezeAfter: 60 * 1000
     // The sites taken out of Sioul whose pages are closing, by id: their views go once closed.
     property var leaving: ({})
     // The pop-ups open (`openPopup`): their pages are closed with the sites'.
@@ -859,6 +862,41 @@ Item {
                                 view.lifecycleState = WebEngineView.LifecycleState.Active
                         }
 
+                        // Its page frozen a minute after it was hidden (another site or page
+                        // in view, the window in the tray), unless it is kept open to hear from
+                        // it or a call goes on there: its scripts and timers stop, as Chromium
+                        // stops a background tab's, and its connection goes quiet, so it tells
+                        // of no news until it shows again; shown, it goes on where it was, at
+                        // once, without loading again. A site kept open to hear from it stays
+                        // active while hidden, its timers slowed by Chromium (once a second,
+                        // then once a minute after five minutes hidden): its notifications
+                        // come, for a little work now and then (docs/sites.md, "The browser").
+                        // Only when Qt WebEngine says the page may be frozen (`recommendedState`:
+                        // not while it plays sound, shares the screen or loads).
+                        readonly property bool mayFreeze: holder.modelData.background !== true && !holder.visible && !page.calling(holder.siteId) && loader.item !== null
+                        // Its minute hidden is over: frozen now, or as soon as Qt WebEngine allows.
+                        property bool freezeDue: false
+                        onMayFreezeChanged: {
+                            if (!holder.mayFreeze)
+                                holder.freezeDue = false
+                        }
+                        function freeze() {
+                            const view = loader.item as WebEngineView
+                            if (view && holder.freezeDue && holder.mayFreeze && view.lifecycleState === WebEngineView.LifecycleState.Active
+                                    && view.recommendedState !== WebEngineView.LifecycleState.Active)
+                                view.lifecycleState = WebEngineView.LifecycleState.Frozen
+                        }
+                        Timer {
+                            id: freezeLater
+
+                            interval: page.freezeAfter
+                            running: holder.mayFreeze
+                            onTriggered: {
+                                holder.freezeDue = true
+                                holder.freeze()
+                            }
+                        }
+
                         // Its page closed as a browser closes a tab: its beforeunload,
                         // then its pagehide and unload (where Discord puts its login
                         // back in its storage); then `done`, at most `page.closeWait`
@@ -873,6 +911,9 @@ Item {
                             if (closeDeadline.running)
                                 return
                             closeDeadline.start()
+                            // A frozen page runs no script: woken, it says its unload as a page does.
+                            if (view.lifecycleState === WebEngineView.LifecycleState.Frozen)
+                                view.lifecycleState = WebEngineView.LifecycleState.Active
                             view.triggerWebAction(WebEngineView.RequestClose)
                         }
                         function pageClosed() {
@@ -914,6 +955,8 @@ Item {
                                 // switch and the choice still decide (`shareScreen`).
                                 settings.screenCaptureEnabled: true
                                 Component.onCompleted: userScripts.collection = holder.fixes
+                                // Sound stopped, a load ended: frozen then, if its minute hidden is over.
+                                onRecommendedStateChanged: holder.freeze()
                                 // What the calls script says (`heard`).
                                 onJavaScriptConsoleMessage: (level, message, lineNumber, sourceID) => page.heard(holder.modelData, message, null)
                                 // Its page closed (`closePage`); a page's own window.close() changes nothing.
