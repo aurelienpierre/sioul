@@ -45,7 +45,20 @@ Section {
     // Read again: the vault's state and its settings.
     function reload() {
         card.vault = card.sioul.bitwardenState()
-        card.rows = card.vault === "missing" ? [] : JSON.parse(card.sioul.settings("bitwarden") || "[]")
+        if (card.vault === "missing")
+            card.rows = []
+        else
+            rowsAsked.again()
+    }
+    // Its settings, made off the window's thread (Asked.qml, issue #4).
+    readonly property Asked rowsAsked: Asked {
+        sioul: card.sioul
+        kind: "settings-bitwarden"
+        direct: () => card.sioul.settings("bitwarden") || "[]"
+        onArrived: text => {
+            if (card.vault !== "missing")
+                card.rows = JSON.parse(text)
+        }
     }
 
     // The vault opened from here (a link by key, the account just added).

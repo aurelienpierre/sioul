@@ -49,8 +49,15 @@ ColumnLayout {
     readonly property bool byTime: setup.listsPart || setup.computerPart
 
     // What is shown read again from the backend (`appNotesSetup`).
+    // Off the window's thread (Asked.qml, issue #4).
     function reload() {
-        setup.shown = JSON.parse(setup.sioul.appNotesSetup() || "null") || setup.shown
+        shownAsked.again()
+    }
+    readonly property Asked shownAsked: Asked {
+        sioul: setup.sioul
+        kind: "app-notes-setup"
+        direct: () => setup.sioul.appNotesSetup()
+        onArrived: text => setup.shown = JSON.parse(text || "null") || setup.shown
     }
 
     // A change asked of the backend (`appNotesChange`): `verb` and its arguments; its

@@ -554,6 +554,7 @@ ui-portal-url = Adresse web
 ui-add = Ajouter
 ui-open = Ouvrir
 ui-no-accounts = Pas encore de compte : ajoutez le premier dans « Ajouter un compte ».
+ui-accounts-reading = Lecture de vos comptes…
 ui-watching = En attente de nouveaux courriels.
 ui-no-budgets = Pas encore de budgets : ajoutez-en un ici. Sioul les garde parmi ses propres listes, dans sioul-budgets.toml.
 ui-keys = Ctrl+1 à Ctrl+0 lieux · Ctrl+N nouveau · Ctrl+Z annuler · F5 actualiser
@@ -4141,6 +4142,7 @@ settings-tab-invoices = Factures
 settings-tab-extensions = Extensions
 settings-tab-ai = Agents d’IA
 # Les paramètres sur un téléphone : la liste des sections, chacune avec une ligne qui dit ce qu’elle contient.
+settings-reading = Lecture de vos réglages…
 settings-about-look = Langue, couleurs, nom des lieux, mots de passe pendant la saisie, lecture des longs textes.
 settings-about-hours = Fuseau horaire, heures de travail, heures pour vos démarches, repas et nuit, congés.
 settings-about-attention = Qui vous joint, et quand : la règle habituelle et vos exceptions ; « Ne pas déranger » sur tous vos appareils.

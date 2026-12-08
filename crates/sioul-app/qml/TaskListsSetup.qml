@@ -35,14 +35,23 @@ ColumnLayout {
     // The lists that hold only tasks; a calendar of busy blocks Sioul keeps is never one.
     readonly property var shown: (lists.view.agendas || []).filter(a => a.tasks === true && a.events !== true && a.mirror !== true)
 
+    // Off the window's thread (Asked.qml, issue #4).
     function read() {
-        try {
-            lists.view = JSON.parse(lists.sioul.agendasSetup() || "{}")
-        } catch (e) {
-            lists.view = { agendas: [] }
+        viewAsked.again()
+    }
+    readonly property Asked viewAsked: Asked {
+        sioul: lists.sioul
+        kind: "agendas-setup"
+        direct: () => lists.sioul.agendasSetup() || "{}"
+        onArrived: text => {
+            try {
+                lists.view = JSON.parse(text)
+            } catch (e) {
+                lists.view = { agendas: [] }
+            }
+            if (!lists.view.agendas)
+                lists.view = { agendas: [] }
         }
-        if (!lists.view.agendas)
-            lists.view = { agendas: [] }
     }
 
     // The removal asked first, in one sentence; done on the second press (as in Your agendas).

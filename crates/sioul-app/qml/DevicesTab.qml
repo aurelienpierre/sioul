@@ -131,8 +131,34 @@ ColumnLayout {
     // The devices again: every 20 seconds while shown, after each change. Never Android's
     // accesses nor the phone's stars (review of `phones`, L12): those when the tab shows
     // or the window comes back (`reloadAll`), and in answer to what is asked of them.
+    // Made off the window's thread (Asked.qml, issue #4): the devices are read from the
+    // sharing's sealed folder; the tab shows at once, the cards when they come.
     function reload() {
-        tab.view = JSON.parse(tab.sioul.devices() || "{}")
+        devicesAsked.again()
+    }
+    readonly property Asked devicesAsked: Asked {
+        sioul: tab.sioul
+        kind: "devices"
+        direct: () => tab.sioul.devices() || "{}"
+        onArrived: text => {
+            tab.view = JSON.parse(text)
+            // A door asked before the devices came: opened once their cards are made.
+            if (tab.revealWaiting !== "")
+                Qt.callLater(() => {
+                    const asked = tab.revealWaiting
+                    tab.revealWaiting = ""
+                    tab.reveal(asked)
+                })
+        }
+    }
+    readonly property bool viewKnown: devicesAsked.known
+    // A door asked before the devices came (`reveal`).
+    property string revealWaiting: ""
+    readonly property Asked appsAsked: Asked {
+        sioul: tab.sioul
+        kind: "app-notes-setup"
+        direct: () => tab.sioul.appNotesSetup() || "{}"
+        onArrived: text => tab.lists = ((JSON.parse(text || "{}") || {}).grid || { rows: [] }).rows.length
     }
 
     // Everything the tab shows: what this device says of itself first (the cards are made
@@ -141,8 +167,8 @@ ColumnLayout {
         if (typeof tab.sioul.phoneCard === "function")
             tab.own = JSON.parse(tab.sioul.phoneCard() || "{}")
         tab.reload()
-        if (typeof tab.sioul.appNotesSetup === "function")
-            tab.lists = ((JSON.parse(tab.sioul.appNotesSetup() || "{}") || {}).grid || { rows: [] }).rows.length
+        if (typeof tab.sioul.appNotesSetup === "function" || typeof tab.sioul.ask === "function")
+            appsAsked.again()
     }
 
     // A door's part in view (ParametersPage.qml: "devices.calls", "devices.apps",
@@ -151,6 +177,10 @@ ColumnLayout {
     // view once laid out (`shown`); for "here", this phone's own sections.
     // None without such a card.
     function reveal(asked) {
+        if (!tab.viewKnown) {
+            tab.revealWaiting = asked
+            return null
+        }
         // "calls/<id>/<target>": that phone's Calls, at a cell or a switch (a call's Change); a phone
         // that is not listed here gives way to the usual one.
         const pieces = asked.split("/")
@@ -423,6 +453,15 @@ ColumnLayout {
         wrapMode: Text.Wrap
         color: tab.theme.text
     }
+    // The devices not come yet (`devicesAsked`): said calmly, at the top.
+    Label {
+        objectName: "devicesReading"
+        visible: !tab.viewKnown
+        Layout.fillWidth: true
+        text: tab.sioul.text("settings-reading")
+        wrapMode: Text.Wrap
+        color: tab.theme.muted
+    }
     // Settings and accounts do not travel from here: what is said in this tab stays here.
     Label {
         objectName: "devicesStay"
@@ -436,7 +475,7 @@ ColumnLayout {
     // Sharing off: why this device is alone (it does not share, or its
     // sharing's key is no longer held), and where sharing is set up.
     Label {
-        visible: tab.view.on !== true
+        visible: tab.viewKnown && tab.view.on !== true
         Layout.fillWidth: true
         text: tab.view.why || tab.sioul.text("devices-alone")
         textFormat: Text.PlainText
@@ -445,7 +484,7 @@ ColumnLayout {
     }
     Button {
         objectName: "devicesToSharing"
-        visible: tab.view.on !== true
+        visible: tab.viewKnown && tab.view.on !== true
         flat: true
         text: tab.sioul.text("settings-tab-files")
         icon.name: "go-next"

@@ -530,6 +530,7 @@ ui-portal-url = Web address
 ui-add = Add
 ui-open = Open
 ui-no-accounts = No account yet: add the first one in “Add an account”.
+ui-accounts-reading = Reading your accounts…
 ui-watching = Waiting for new mail.
 ui-no-budgets = No budgets yet: add one here. Sioul keeps them among its own lists, in sioul-budgets.toml.
 ui-keys = Ctrl+1 to Ctrl+0 places · Ctrl+N new · Ctrl+Z undo · F5 refresh
@@ -4110,6 +4111,7 @@ settings-tab-invoices = Invoices
 settings-tab-extensions = Extensions
 settings-tab-ai = AI agents
 # Settings on a phone: the list of sections, each with one line saying what it holds.
+settings-reading = Reading your settings…
 settings-about-look = Language, colours, the places' names, passwords as you type, how long text reads.
 settings-about-hours = Time zone, working hours, hours for your admin, meals and the night, time off.
 settings-about-attention = Who reaches you, and when: the usual rule and your exceptions; do not disturb on every device.

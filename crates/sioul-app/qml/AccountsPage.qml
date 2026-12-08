@@ -66,11 +66,16 @@ Item {
         if (page.visible) {
             page.readVault()
             page.readShared()
+            page.readAccounts()
         } else {
             vaultHeld.release()
         }
     }
-    Component.onCompleted: page.readVault()
+    Component.onCompleted: {
+        page.readVault()
+        page.readShared()
+        page.readAccounts()
+    }
 
     // The password manager's card in view, at the top of Your accounts (a link by key:
     // SettingDoor.qml); with the vault's own key, its vault opened when it is locked.
@@ -85,10 +90,18 @@ Item {
     // fetched, at the top of Your accounts; the AI's key, under the cards. Read again as
     // the page shows and as the accounts change, so that a change made on another device
     // (`fetch_minutes` travels with the settings) shows here.
-    property var sharedRows: JSON.parse(page.sioul.settings("accounts") || "[]")
+    // Made off the window's thread (Asked.qml): it reads the keyring for the AI's key,
+    // and every task list; on Windows such reads held the window grey (issue #4).
+    property var sharedRows: []
 
     function readShared() {
-        page.sharedRows = JSON.parse(page.sioul.settings("accounts") || "[]")
+        sharedAsked.again()
+    }
+    readonly property Asked sharedAsked: Asked {
+        sioul: page.sioul
+        kind: "settings-accounts"
+        direct: () => page.sioul.settings("accounts") || "[]"
+        onArrived: text => page.sharedRows = JSON.parse(text)
     }
 
     function saveShared(key, value, shown) {
@@ -99,7 +112,20 @@ Item {
             page.sioul.status = problem
     }
 
-    readonly property var accounts: page.sioul.accounts ? JSON.parse(page.sioul.accounts) : []
+    // Your accounts: the window's list once the Porch was made; before it, the page's
+    // own, read from the configuration alone (`accounts_view`). Neither yet: "Reading your
+    // accounts…", never "No account yet" (issue #6: said while three accounts synced).
+    readonly property string accountsText: page.sioul.accounts ? page.sioul.accounts : accountsAsked.text
+    readonly property bool accountsKnown: page.accountsText !== ""
+    readonly property var accounts: page.accountsKnown ? JSON.parse(page.accountsText) : []
+    readonly property Asked accountsAsked: Asked {
+        sioul: page.sioul
+        kind: "accounts"
+    }
+    function readAccounts() {
+        if (!page.sioul.accounts)
+            accountsAsked.again()
+    }
     readonly property var found: page.sioul.found ? JSON.parse(page.sioul.found) : null
     // Google's or Microsoft's mail: never its password, its own sign-in (or Google's app password).
     readonly property bool oauthFound: page.found !== null && (page.found.google === true || page.found.microsoft === true)
@@ -384,7 +410,16 @@ Item {
                     }
 
                     Label {
-                        visible: page.accounts.length === 0
+                        objectName: "accountsReading"
+                        visible: !page.accountsKnown
+                        Layout.fillWidth: true
+                        text: page.sioul.text("ui-accounts-reading")
+                        wrapMode: Text.Wrap
+                        color: page.theme.muted
+                    }
+                    Label {
+                        objectName: "noAccounts"
+                        visible: page.accountsKnown && page.accounts.length === 0
                         Layout.fillWidth: true
                         text: page.sioul.text("ui-no-accounts")
                         wrapMode: Text.Wrap
@@ -1835,6 +1870,13 @@ Item {
         property var settings: []
         property bool settingsShown: false
         property bool detailsShown: false
+        // Its settings, made off the window's thread (Asked.qml, issue #4).
+        readonly property Asked settingsAsked: Asked {
+            sioul: page.sioul
+            kind: "settings-account:" + service.modelData.id
+            direct: () => page.sioul.settings("account:" + service.modelData.id) || "[]"
+            onArrived: text => service.settings = JSON.parse(text)
+        }
 
         spacing: 6
 
@@ -1961,7 +2003,7 @@ Item {
             text: (service.settingsShown ? "▾  " : "▸  ") + page.sioul.text("account-settings")
             onClicked: {
                 if (!service.settingsShown)
-                    service.settings = JSON.parse(page.sioul.settings("account:" + service.modelData.id) || "[]")
+                    service.settingsAsked.again()
                 service.settingsShown = !service.settingsShown
             }
         }
@@ -1987,7 +2029,7 @@ Item {
                         onSave: (key, value, shown) => {
                             const problem = page.sioul.changeSetting(key, JSON.stringify(shown), JSON.stringify(value))
                             if (problem === "")
-                                service.settings = JSON.parse(page.sioul.settings("account:" + service.modelData.id) || "[]")
+                                service.settingsAsked.again()
                             else
                                 page.sioul.status = problem
                         }
