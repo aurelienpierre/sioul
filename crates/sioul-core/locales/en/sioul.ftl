@@ -9051,6 +9051,7 @@ agent-task-to-event = An AI agent made the task “{ $title }” an appointment,
 agent-event-to-task = An AI agent made the event “{ $title }” a task, in { $list }.
 agent-setting-changed = An AI agent set “{ $key }” to { $value }.
 agent-agenda-changed = An AI agent set “{ $field }” of the agenda “{ $agenda }” to { $value }.
+agent-device-changed = An AI agent set “{ $field }” of the device “{ $device }” to { $value }.
 agent-hours-set = An AI agent set your { $kind ->
         [admin] admin hours
        *[work] working hours

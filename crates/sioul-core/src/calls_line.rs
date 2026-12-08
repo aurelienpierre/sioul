@@ -843,6 +843,82 @@ pub fn clear(path: &Path, id: &str) -> Result<(), String> {
     put_raw(path, id, None)
 }
 
+/// What a phone whose line says nothing does today, for its card and for the
+/// first change of its line: the matrix's Calls rows and the shared
+/// screening, read over the coming week's moments as the phone reads them
+/// (`Today`, M5).
+pub fn today(config: &crate::config::Config) -> Today {
+    let now = crate::zone::now();
+    let clock = crate::reach::Clock::load(config, &now);
+    let from = now.date().to_zoned(now.time_zone().clone()).unwrap_or_else(|_| now.clone());
+    let until = from.checked_add(jiff::Span::new().days(7)).unwrap_or_else(|_| now.clone());
+    Today::of(&crate::attention::Attention::of(config), &crate::screening::Screening::of(config), &clock, &from, &until)
+}
+
+/// One change of what the phone `id` lets ring, as its card says it, written
+/// whole (the window's Settings ▸ Devices, and an AI agent's `devices`
+/// through the same door): "calls.profile" (a profile's id),
+/// `"calls.cell.<row>.<when>"` ("rings" or "voicemail"),
+/// `"calls.switch.<key>"` ("on" or "off"), "calls.group.add" and
+/// "calls.group.remove" (a group's name), "calls.clear" (the line taken out:
+/// the shared screening again). The whole field is read first: nothing is
+/// written for a change that does not read (L4). A change on a line that
+/// says nothing starts from what the phone does today (`today`), never from
+/// a profile. Answers what is to be said with Undo, in the words of `tr`: a
+/// table of your own replaced, or a first change that rings more than the
+/// phone did (`Today::louder`).
+pub fn say(path: &Path, config: &crate::config::Config, id: &str, field: &str, value: &str, tr: &crate::i18n::Translator) -> Result<Option<String>, String> {
+    let refused = || format!("{field} = {value}?");
+    let rest = field.strip_prefix("calls.").ok_or_else(refused)?;
+    let current = config.devices.get(id).and_then(|s| s.calls.as_ref()).map(Said::grid);
+    // A first change on a line that says nothing starts from what the phone does today, never from a profile.
+    let does = current.is_none().then(|| today(config));
+    let start = does.as_ref().map_or_else(|| Profile::offered(config.devices.get(id).and_then(crate::device_said::Said::area)).grid(), Today::grid);
+    // What is said with Undo: a table of your own replaced, or a first change that rings more than the phone did.
+    let own = current.as_ref().is_some_and(|g| g.profile == Profile::Own);
+    let louder = |but: Option<(&Row, When)>| does.as_ref().map(|t| louder_words(&t.louder(but), tr)).filter(|w| !w.is_empty());
+    let said = match rest {
+        "profile" => {
+            let profile = Profile::read(value).filter(|p| *p != Profile::Own).ok_or_else(refused)?;
+            set_profile(path, id, profile, &start)?;
+            own.then(|| tr.text("phone-calls-undo-profile", None))
+        }
+        "group.add" => {
+            add_group(path, id, value, &start)?;
+            louder(None)
+        }
+        "group.remove" => {
+            remove_group(path, id, value)?;
+            None
+        }
+        "clear" => {
+            clear(path, id)?;
+            own.then(|| tr.text("phone-calls-undo-clear", None))
+        }
+        rest => {
+            if let Some(key) = rest.strip_prefix("switch.") {
+                let on = match value.trim() {
+                    "on" | "true" => true,
+                    "off" | "false" => false,
+                    _ => return Err(refused()),
+                };
+                if !SWITCHES.contains(&key) {
+                    return Err(refused());
+                }
+                set_switch(path, id, key, on, &start)?;
+                return Ok(louder(None));
+            }
+            let cell = rest.strip_prefix("cell.").ok_or_else(refused)?;
+            let (row, when) = cell.rsplit_once('.').ok_or_else(refused)?;
+            let (row, when) = (Row::read(row).ok_or_else(refused)?, When::read(when).ok_or_else(refused)?);
+            let cell = Cell::read(value).ok_or_else(refused)?;
+            set_cell(path, id, &row, when, cell, &start)?;
+            louder(Some((&row, when)))
+        }
+    };
+    Ok(said)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
