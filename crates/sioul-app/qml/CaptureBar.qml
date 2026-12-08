@@ -196,11 +196,12 @@ Rectangle {
     // The host: a load of the view ended (`ok`: it succeeded; a load stopped, or
     // a navigation refused, while a whole website runs, is a page that failed).
     function loaded(ok) {
-        loadLimit.stop()
+        // The stop the limit asked, said after the next page began: that page keeps its limit (review of 0.2.6).
         if (!ok && bar.stoppedByLimit) {
             bar.stoppedByLimit = false
             return
         }
+        loadLimit.stop()
         if (!bar.busy || bar.phase === "limit")
             return
         if (!ok) {
