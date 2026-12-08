@@ -196,9 +196,11 @@ impl Project {
     /// (`form_area`), and nothing else. A client says nothing of what a
     /// project is (decided 3 December 2026: "clientless projects may also be
     /// personal, creative, artistic, etc. Don't assume admin if no client"):
-    /// unsaid, none, with or without a client. Its tasks read it as one of
-    /// their tags (`areas::TaskAreas`); the Projects and Time pages read it
-    /// through `area_shown`.
+    /// unsaid, none, with or without a client, whatever its tasks are for.
+    /// Its tasks read it as one of their tags (`areas::TaskAreas`); the
+    /// Projects and Time pages show a project that says none only when
+    /// every area is ticked (issue #5, 8 December 2026: a new project with no
+    /// purpose ticked was listed under Work).
     pub fn area_of(&self) -> Option<Area> {
         form_area(self.area.as_deref())
     }
@@ -207,26 +209,6 @@ impl Project {
     pub fn said_area(&self) -> Option<Area> {
         self.area_of()
     }
-
-    /// What it shows for on the Projects and Time pages (docs/areas.md, "A
-    /// page's filter by area"): `area_of`; an unsaid project, what its open
-    /// tasks are for together (`TaskAreas::of`), so
-    /// that it shows when Now would offer one of them; none when it has no
-    /// open task: shown whatever the ticks.
-    pub fn area_shown(&self, tasks: &[crate::tasks::Task], areas: &crate::areas::TaskAreas) -> Option<Area> {
-        #[cfg(test)]
-        AREA_SHOWN_ASKED.with(|n| n.set(n.get() + 1));
-        self.area_of().or_else(|| {
-            let of = tasks.iter().filter(|t| t.status.is_open() && t.projects.contains(&self.id)).fold(Area::default(), |all, t| all.with(areas.of(t)));
-            (!of.is_empty()).then_some(of)
-        })
-    }
-}
-
-#[cfg(test)]
-thread_local! {
-    /// How many times this thread asked a project's area for the pages (`Project::area_shown`).
-    pub(crate) static AREA_SHOWN_ASKED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
 /// What a project's record says it is for (its `area`), whatever its
@@ -1280,13 +1262,6 @@ mod tests {
         assert_eq!(of("atelier").area_of(), Some(Area::PERSONAL), "what it says beside a client: its own words alone");
         assert_eq!(of("paintings").area_of(), Some(Area::LEISURE), "creative: leisure's hours");
         assert_eq!(of("later").area_of(), None);
-        // The pages: an unsaid project shows for its open tasks, else whatever the ticks, client or not.
-        let areas = TaskAreas { work_categories: vec!["travail".into()], ..TaskAreas::usual() };
-        let task = |uid: &str, project: &str, categories: &[&str]| crate::tasks::Task { uid: uid.into(), projects: vec![project.to_string()], categories: categories.iter().map(|c| c.to_string()).collect(), ..crate::tasks::Task::default() };
-        let done = |t: crate::tasks::Task| crate::tasks::Task { status: crate::tasks::Status::Completed, ..t };
-        assert_eq!(of("taxes").area_shown(&[], &areas), None, "no open task: shown whatever the ticks");
-        assert_eq!(of("taxes").area_shown(&[done(task("filed", "taxes", &["travail"]))], &areas), None, "a task done is no open task");
-        assert_eq!(of("lumen").area_shown(&[task("call", "lumen", &["Travail"])], &areas), Some(Area::WORK), "its open tasks' areas, its client aside");
         // Its tasks: what it says; unsaid, by what they say, else any hours, never admin by default.
         let areas = TaskAreas::of_config(&crate::config::Config::default(), &store().projects);
         let of_task = |project: &str| areas.of(&crate::tasks::Task { projects: vec![project.to_string()], ..crate::tasks::Task::default() });

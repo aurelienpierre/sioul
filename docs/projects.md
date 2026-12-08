@@ -23,7 +23,7 @@ A project is what its record says, and nothing else (decided 3 December 2026: "c
 | the areas' words (`area = "leisure"`, `"work+leisure"`) | those areas | those areas |
 | `personal` (also the older box "Yours, outside work") | admin and leisure | admin and leisure |
 | `creative` | leisure's hours (your own time), unless work is said too (`work+creative`) | the same |
-| nothing, with or without a client | nothing of the project's: their own categories and list; a task that says nothing either comes at any hours (`TaskAreas::by_tags`: `Area::ALL`), never as admin by default | the areas of its open tasks together (`TaskAreas::of`); whatever the ticks when it has none (`Project::area_shown`) |
+| nothing, with or without a client | nothing of the project's: their own categories and list; a task that says nothing either comes at any hours (`TaskAreas::by_tags`: `Area::ALL`), never as admin by default | none: listed only when every area is ticked, whatever its tasks are for (issue #5) |
 
 A task in no project that says nothing stays your own admin, as before.
 
