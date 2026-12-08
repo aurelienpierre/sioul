@@ -1,0 +1,3018 @@
+
+<!doctype html>
+<html lang="fr" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Les règles dans Sioul – l’automatisation à travers les choses que garde Sioul, chacune dans son propre standard ouvert – sur un événement, une règle fait ce que vous avez dit une fois – un appel manqué devient une tâche qui se clôt une fois que vous vous êtes parlé, un courriel rejoint son projet ou fait une tâche ; sur vos propres appareils, sans serveur, scellé entre eux ; un seul tableau dans la page Règles, dans la barre avec Comptes et Paramètres ; chaque action dite une fois avec Annuler ; ce qu’une règle ne fait jamais.">
+      
+      
+        <meta name="author" content="Aurélien Pierre">
+      
+      
+        <link rel="canonical" href="https://sioul.aurelienpierre.com/0.2.6/fr/guide/rules.html">
+      
+      
+        <link rel="prev" href="./bookmarks.html">
+      
+      
+        <link rel="next" href="./accounts.html">
+      
+      
+        
+          <link rel="alternate" href="/0.2.6/" hreflang="en">
+        
+          <link rel="alternate" href="/0.2.6/fr/" hreflang="fr">
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.svg">
+      <meta name="generator" content="zensical-0.0.67">
+    
+    
+      
+        <title>Les règles : ce que fait Sioul quand quelque chose arrive - Sioul</title>
+      
+    
+    
+      
+        
+      
+      <link rel="stylesheet" href="../assets/stylesheets/modern/main.4ae390e2.min.css">
+      
+        
+          
+        
+        <link rel="stylesheet" href="../assets/stylesheets/modern/palette.96d1a7e4.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
+    
+      
+
+    
+    
+  
+  <meta name="robots" content="noindex">
+  
+  <link rel="icon" type="image/png" sizes="32x32" href="../assets/images/favicon-32.png">
+  <link rel="apple-touch-icon" href="../assets/images/apple-touch-icon.png">
+
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer" aria-label="Navigation"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#rules" class="md-skip">
+          Aller au contenu
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+        <aside class="md-banner">
+          <div class="md-banner__inner md-grid md-typeset">
+            
+            <div class="sioul-version">Ce guide est celui de Sioul 0.2.6, publiée le 8 décembre 2026, tel qu’il était ce jour-là.
+      <a href="/fr/">Le guide de la version en développement</a> ·
+      <a href="https://github.com/aurelienpierre/sioul/releases/tag/v0.2.6" rel="noopener">Télécharger la 0.2.6</a>
+  <label class="sioul-version__choice" hidden>Version du guide
+    <select data-sioul-versions data-lang="fr"></select>
+  </label>
+  </div>
+  <script>
+  (function () {
+    var select = document.querySelector("[data-sioul-versions]");
+    if (!select || !window.fetch) return;
+    var french = select.getAttribute("data-lang") === "fr";
+    fetch("/versions.json").then(function (answer) {
+      return answer.ok ? answer.json() : Promise.reject();
+    }).then(function (versions) {
+      // The version this page belongs to: the folder its address starts with, else main (the root).
+      function split() {
+        var rest = location.pathname.replace(/^\//, ""), here = "";
+        versions.forEach(function (v) { if (v.path && rest.indexOf(v.path) === 0) here = v.path; });
+        return { here: here, page: rest.slice(here.length) };
+      }
+      var now = split();
+      versions.forEach(function (v) {
+        var option = document.createElement("option"), title = v.version;
+        if (!v.path) {
+          title = french ? "en développement (main)" : "in development (main)";
+        } else if (v.date) {
+          var day = new Date(v.date + "T12:00:00");
+          title += " (" + day.toLocaleDateString(french ? "fr-FR" : "en-GB", { day: "numeric", month: "long", year: "numeric" }) + ")";
+        }
+        option.value = v.path;
+        option.textContent = title;
+        option.selected = v.path === now.here;
+        select.appendChild(option);
+      });
+      select.parentNode.hidden = false;
+      select.addEventListener("change", function () {
+        var page = split().page;
+        var home = "/" + select.value + (page.indexOf("fr/") === 0 ? "fr/" : "");
+        var target = "/" + select.value + page;
+        fetch(target, { method: "HEAD" }).then(function (answer) {
+          location.href = answer.ok ? target : home;
+        }, function () { location.href = home; });
+      });
+    }).catch(function () {});
+  })();
+  </script>
+
+          </div>
+          
+        </aside>
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="En-tête">
+    <a href="./.." title="Sioul" class="md-header__button md-logo" aria-label="Sioul" data-md-component="logo">
+      
+  <img src="../assets/images/logo.svg" alt="Sioul">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer" aria-label="Navigation">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-menu" viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Sioul
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Les règles : ce que fait Sioul quand quelque chose arrive
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Passer aux couleurs claires"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Passer aux couleurs claires" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun-moon" viewBox="0 0 24 24"><path d="M12 2v2M14.837 16.385a6 6 0 1 1-7.223-7.222c.624-.147.97.66.715 1.248a4 4 0 0 0 5.26 5.259c.589-.255 1.396.09 1.248.715M16 12a4 4 0 0 0-4-4M19 5l-1.256 1.256M20 12h2"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Passer aux couleurs sombres"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Passer aux couleurs sombres" for="__palette_2" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Couleurs comme le système les a"  type="radio" name="__palette" id="__palette_2">
+    
+      <label class="md-header__button md-icon" title="Couleurs comme le système les a" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-moon" viewBox="0 0 24 24"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+      <div class="md-header__option">
+  <div class="md-select">
+    
+    <button class="md-header__button md-icon" aria-label="Sélectionner la langue">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-languages" viewBox="0 0 24 24"><path d="m5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6"/></svg>
+    </button>
+    <div class="md-select__inner">
+      <ul class="md-select__list">
+        
+          <li class="md-select__item">
+            <a href="/0.2.6/" hreflang="en" class="md-select__link">
+              English
+            </a>
+          </li>
+        
+          <li class="md-select__item">
+            <a href="/0.2.6/fr/" hreflang="fr" class="md-select__link">
+              Français
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</div>
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search" aria-label="Recherche">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog" aria-label="Recherche">
+  <button type="button" class="md-search__button">
+    Recherche
+  </button>
+</div>
+      
+    
+    <div class="md-header__source">
+      
+        <a href="https://github.com/aurelienpierre/sioul" title="Aller au dépôt" class="md-source" rel="noopener">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    aurelienpierre/sioul
+  </div>
+</a>
+      
+    </div>
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="./.." title="Sioul" class="md-nav__button md-logo" aria-label="Sioul" data-md-component="logo">
+      
+  <img src="../assets/images/logo.svg" alt="Sioul">
+
+    </a>
+    Sioul
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/aurelienpierre/sioul" title="Aller au dépôt" class="md-source" rel="noopener">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    aurelienpierre/sioul
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_1" id="__nav_1_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Guide
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_1_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_1">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Guide
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Accueil
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_2" id="__nav_1_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  À propos de Sioul
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  À propos de Sioul
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./why.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Pourquoi Sioul fonctionne ainsi
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./how-it-is-built.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Comment Sioul est construit
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Fondé sur la recherche, et sur des refus
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./glossary.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les mots de Sioul
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_3" id="__nav_1_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Pour commencer
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Pour commencer
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./getting-started.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Pour commencer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./install.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Installer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./first-steps.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  La fenêtre et les connexions
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./going-further.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Aller plus loin
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./second-device.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Un deuxième appareil
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_4" id="__nav_1_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sioul pour…
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_4_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_4">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Sioul pour…
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-parents.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les parents
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./clients.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les consultants et indépendants
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-developers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les développeurs
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-coworking.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Le coworking
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-beauticians.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les esthéticiennes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-makers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les artisans et artistes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-health-professionals.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les soignants
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_5" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_1_5" id="__nav_1_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  La fenêtre
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_5_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_1_5">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  La fenêtre
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./porch.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Le Porche
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./mail.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les courriels
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./tasks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les tâches
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./agenda.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  L’agenda
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./contacts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les contacts et la carte
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./notes.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les notes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./projects.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les projets
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./supplies.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les stocks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./time.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Le temps et les factures
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./budgets.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les budgets et les comptes bancaires
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./papers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les papiers et les lettres
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./health.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  La santé
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./sites.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les sites
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./bookmarks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les signets
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les règles : ce que fait Sioul quand quelque chose arrive
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="rules.html" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les règles : ce que fait Sioul quand quelque chose arrive
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+
+<nav class="md-nav md-nav--secondary" aria-label="Table des matières">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table des matières
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#why-rules-matter" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Pourquoi les règles comptent
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#in-short" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        En bref
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-is-protected" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Protégé par défaut
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#when-rules-do-not-run" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Quand les règles n’agissent pas
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-list" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Le tableau
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Le tableau">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#several-at-once" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Plusieurs à la fois
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#twins" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Règles jumelles
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#making-a-rule" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Faire une règle
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#kinds" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Ce que Sioul reconnaît dans un courriel
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#tasks-and-events" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Ce que vous gardez
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#older-settings" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Les anciens réglages deviennent des règles
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#from-a-message" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        D’un courriel
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#presets" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Préréglages
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#calls" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Les appels
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#accessibility" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Accessibilité
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#why-it-works-this-way" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Pourquoi c’est ainsi
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./accounts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les comptes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./settings.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les paramètres
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_6" id="__nav_1_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Dans tout Sioul
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_6_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_6">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Dans tout Sioul
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./hours.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les heures : travail, démarches, loisirs, repas, sommeil
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./notifications.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Ce qui vous joint, et quand
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./pauses.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les pauses : temps libre et pause
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./calls.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les appels : qui peut sonner, et quand
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./texts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les SMS : lus et envoyés depuis votre ordinateur
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./ties.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les liens : la chaîne de chaque chose
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./sharing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Partager entre vos appareils
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./ai-agent.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Avec un agent d’IA
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_7" id="__nav_1_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Référence
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_7">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Référence
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./status.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Ce qui est construit, et jusqu’où c’est essayé
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./testing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Comment Sioul est testé
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./compatibility.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Fonctionne avec
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./without-sioul.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Votre administratif reste utilisable sans Sioul
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./every-app.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Toutes les applications qui lisent ce que vous gardez
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./privacy-security.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Vie privée et sécurité
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./security-plan.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Un plan de sécurité qu’on peut tenir
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./health-data.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Données de santé et hébergeur certifié
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./technical.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Côté technique
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://sioul.aurelienpierre.com/dev/index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Pour qui développe : les notes de conception (en anglais)
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../privacy.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Politique de confidentialité
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../terms.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Conditions d’utilisation
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../support.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Soutenir Sioul
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  
+                    
+                    
+                    
+                      
+                    
+                    
+                      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+                      <div class="md-sidebar-button__wrapper">
+                        <label class="md-sidebar-button" for="__toc"></label>
+                      </div>
+                    
+                  
+                  <div class="md-sidebar__inner">
+                    
+
+
+<nav class="md-nav md-nav--secondary" aria-label="Table des matières">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table des matières
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#why-rules-matter" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Pourquoi les règles comptent
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#in-short" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        En bref
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-is-protected" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Protégé par défaut
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#when-rules-do-not-run" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Quand les règles n’agissent pas
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-list" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Le tableau
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Le tableau">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#several-at-once" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Plusieurs à la fois
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#twins" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Règles jumelles
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#making-a-rule" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Faire une règle
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#kinds" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Ce que Sioul reconnaît dans un courriel
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#tasks-and-events" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Ce que vous gardez
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#older-settings" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Les anciens réglages deviennent des règles
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#from-a-message" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        D’un courriel
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#presets" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Préréglages
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#calls" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Les appels
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#accessibility" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Accessibilité
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#why-it-works-this-way" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Pourquoi c’est ainsi
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+  
+  
+
+
+<h1 id="rules">Les règles<a class="headerlink" href="#rules" title="Permanent link">&para;</a></h1>
+<div class="admonition note">
+<p class="admonition-title">Dans la version en développement</p>
+<p>Cette page décrit Sioul tel qu’il est développé (le code de <code>main</code>). Les règles ne sont pas dans la 0.1.0, la version que vous pouvez télécharger : chaque endroit y garde ses propres réglages (les routes d’un projet, les filtres de Courriels, les expéditeurs d’un thème). Ce qui est construit, et jusqu’où chaque partie est essayée : <a href="status.html">Ce qui est construit</a>.</p>
+</div>
+<h2 id="why-rules-matter">Pourquoi les règles comptent<a class="headerlink" href="#why-rules-matter" title="Permanent link">&para;</a></h2>
+<p>Sioul garde les choses de votre administratif, courriels, tâches, rendez-vous, appels, contacts, projets, papiers, chacune dans son propre standard ouvert, et les liens entre elles : l’appel qui attend une réponse, la tâche qui y répond, le projet auquel appartient une lettre, la personne qui a écrit. Ces liens sont ce qui relie vos courriels, vos agendas, vos contacts et vos fichiers les uns aux autres (<a href="why.html#not-an-ecosystem">Pas un écosystème</a>) ; depuis n’importe quelle chose, <strong>Les voir tous</strong> sur sa fiche ouvre le graphe de ses liens, « Liens de … » : ce à quoi elle est liée et ce à quoi ces choses sont liées, jusqu’à quatre pas, dans les deux sens, dessinés sur un ordinateur et en plan sur un téléphone (<a href="ties.html">Les liens</a>). Les règles sont l’automatisation par-dessus : vous dites une fois ce que Sioul fait de lui-même quand quelque chose arrive, et dès lors il agit, par-delà les frontières entre ces standards (un appel sur votre téléphone fait une tâche dans votre liste CalDAV, un courriel lu en IMAP va à son projet), sur chacun de vos appareils, en disant chaque chose faite avec <strong>Annuler</strong>.</p>
+<p>Ce que les règles font aujourd’hui :</p>
+<ul>
+<li><strong>Un appel manqué devient une tâche.</strong> Une personne de vos carnets d’adresses appelle et personne ne répond : Sioul fait « Rappeler … », dans votre liste habituelle. Un appel de votre part qui ne l’a pas jointe fait « Réessayer d’appeler … ». Une fois que vous vous êtes parlé, la tâche est faite d’elle-même (<a href="#calls">Les appels</a>).</li>
+<li><strong>Un courriel fait une tâche.</strong> « Quand un courriel de votre opérateur apporte une facture : faire une tâche de mon modèle <em>Payer la facture</em>, à faire trois jours ouvrés plus tard. » La tâche garde son lien avec le courriel : ouvrir l’un montre l’autre.</li>
+<li><strong>Les courriels rejoignent leur projet d’eux-mêmes.</strong> « Quand un courriel arrive des impôts avec « avis » dans son objet : le rattacher au projet Impôts 2025. » La page du projet le tient alors, avec tout le reste de ce dossier.</li>
+<li><strong>Les préréglages de Sioul</strong> en font davantage, chacun actif tant que vous ne l’éteignez pas : un paiement refusé devient une tâche pour payer de nouveau, envoyer un courriel écrit depuis une tâche marque cette tâche faite, une alerte de connexion est rangée avec son code (<a href="#presets">Préréglages</a>).</li>
+</ul>
+<p>Certains liens ne demandent aucune règle : la fiche d’un contact liste chaque courriel que cette personne vous a envoyé, chacun un lien, quand quelque chose prouve que le courriel vient bien d’elle (<a href="ties.html">Les liens</a>).</p>
+<p><strong>Sur vos appareils, sans serveur.</strong> Les règles tournent là où sont vos données, sur votre téléphone et vos ordinateurs : le téléphone les fait tourner quand il relève vos courriels en arrière-plan, et votre ordinateur trouve le travail fait. Une tâche qu’une règle crée en arrière-plan sur le téléphone est écrite dans la copie de sa liste sur le téléphone ; elle atteint le serveur de la liste à la synchronisation suivante de ce compte par la fenêtre de Sioul sur le téléphone, que l’étape en arrière-plan ne lance pas, si bien qu’un autre appareil ou une autre application peut la voir plus tard. Il n’y a aucun serveur de Sioul qui lise vos courriels pour les trier, et aucun compte à créer. Les fichiers propres à Sioul, vos règles et ce qu’elles ont fait parmi eux, sont scellés sur chaque appareil, et voyagent scellés aussi entre vos appareils, par un dossier que porte votre propre application de synchronisation (<a href="sharing.html">Le partage</a>) ; vos notes, vos papiers et vos lettres restent des fichiers ordinaires, à vous, exprès (<a href="without-sioul.html">Votre administratif reste utilisable sans Sioul</a>). Nous ne connaissons aucun autre logiciel qui agit ainsi à travers les choses de votre administratif, sur vos propres appareils, sans serveur.</p>
+<p><strong>Les liens relient ; les règles agissent.</strong> Sioul n’est pas un écosystème mais une interface qui relie des standards ouverts (<a href="why.html#not-an-ecosystem">Pas un écosystème</a>) : ce qui relie, ce sont les liens que Sioul garde entre les choses. Une règle est de l’automatisation : sur un événement, elle fait une action par-delà les frontières entre standards, et chaque chose qu’elle touche reste dans le sien, le courriel sur son serveur IMAP, la tâche dans sa liste CalDAV, lisibles par n’importe quel autre logiciel et par les personnes avec qui vous les partagez.</p>
+<p><strong>Ce qui vient ensuite.</strong> Aujourd’hui, une règle part d’un courriel, d’un appel, d’une tâche, d’un rendez-vous, d’une note ou d’un contact, et <strong>Le relier à…</strong> relie chacune de ces choses à un projet ou à un contact (<a href="#tasks-and-events">Ce que vous gardez</a>). Les règles sur les papiers, les lettres papier, les sites, l’argent, les stocks, les SMS et les moments de votre journée sont en construction ; la fiche d’une nouvelle règle les montre déjà, grisées, avec « (plus tard) ».</p>
+<h2 id="in-short">En bref<a class="headerlink" href="#in-short" title="Permanent link">&para;</a></h2>
+<p>Une règle dit ce que fait Sioul quand quelque chose arrive, en une phrase : « Quand un courriel arrive du domaine impots.example avec « avis » dans son objet : le rattacher au projet Impôts 2025. ». La page <strong>Règles</strong>, dans la barre avec Comptes et Paramètres au pied des places, les tient toutes en un seul tableau, sous une phrase qui dit ce que font les règles : une ligne par règle, ses colonnes <strong>Active</strong>, <strong>Quand</strong> (ce qui arrive), <strong>Si</strong> (ses conditions), <strong>Alors</strong> (ce qu’elle fait) et une marque. Une ligne ouvre sa fiche, où la règle s’active ou s’éteint, se change, se duplique ou se retire, et dit ce qu’elle a fait dernièrement. Plusieurs lignes choisies à la fois s’activent, s’éteignent, se dupliquent ou se retirent ensemble. <strong>Ajouter une règle…</strong>, ou <strong>Nouveau ▾ ▸ Une règle</strong> depuis n’importe quelle page, ouvre la fiche d’une nouvelle règle : elle demande d’abord ce qui arrive, sur n’importe quelle chose, et propose les préréglages qui la remplissent.</p>
+<p>Une règle agit sur ce qui vient après son enregistrement, jamais sur ce qui était là avant. Chaque chose qu’elle fait est dite une fois dans la ligne d’état, avec <strong>Annuler</strong>.</p>
+<figure>
+  <a href="../assets/screens/fr/rules-page.png" title="Ouvrir l’image en grand"><img alt="La page Règles sur un ordinateur : les places à gauche, Règles choisie dans la barre à leur pied, après Comptes ; le nom de la page, une phrase qui dit ce que font les règles, la ligne « neuf anciens réglages peuvent devenir des règles. » avec Voir ce qui change et Convertir, Ajouter une règle…, la recherche et les deux listes, puis le tableau : Active, Quand, Si, Alors et Marque, une ligne par règle, celles gardées à leur propre place marquées ↗ et les préréglages que Sioul fait tourner marqués ★." loading="lazy" src="../assets/screens/fr/rules-page.png" /></a>
+<br />
+<figcaption>La page Règles, ouverte depuis la barre avec Comptes et Paramètres.</figcaption>
+</figure>
+<figure>
+  <a href="../assets/screens/fr/rules-page-phone.png" title="Ouvrir l’image en grand"><img alt="La page Règles à la largeur d’un téléphone : son nom et sa phrase, Ajouter une règle…, la recherche, les deux listes et le tri, puis chaque règle sur deux lignes, son interrupteur, ce qui arrive, ses conditions et ce qu’elle fait." loading="lazy" src="../assets/screens/fr/rules-page-phone.png" width="320" /></a>
+<br />
+<figcaption>La même page sur un téléphone.</figcaption>
+</figure>
+<h2 id="what-is-protected">Protégé par défaut<a class="headerlink" href="#what-is-protected" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Une règle n’envoie jamais</strong> de courriel, de SMS ni de réponse, <strong>ne déplace jamais d’argent</strong> (un paiement qu’elle compte est une trace à vous, pas un paiement), <strong>ne supprime jamais</strong> rien, ne change jamais une réunion qui a d’autres invités, ni une liste ou un agenda que vous pouvez seulement lire, n’agit jamais sur la santé, et ne change jamais un réglage ni une autre règle. L’éditeur ne le propose pas ; une règle écrite à la main qui le demande est refusée, et le dit.</li>
+<li><strong>Une règle sur les courriels ne voit que ce que le Porche laisse entrer</strong> : jamais ce qu’il a mis de côté comme dangereux, le courriel d’un nouvel expéditeur qui attend votre accord, un courriel dont rien ne prouve l’expéditeur, ce que votre filtre à indésirables retient, ni ce qui se trouve dans les indésirables ou la corbeille. Une condition sur l’expéditeur d’un courriel ne vaut que pour un expéditeur que quelque chose prouve (la signature de son serveur, votre propre carnet d’adresses) : n’importe qui peut écrire « De : votre banque » dans un courriel.</li>
+<li><strong>Une fois, sur chaque appareil</strong> : ce qu’une règle crée porte une marque tirée de la règle et du courriel, pour que votre téléphone et votre ordinateur, voyant le même courriel, le créent une seule fois.</li>
+<li><strong>Rien à valider</strong> : une règle agit, ou elle est éteinte. Ce qu’elle a fait se défait d’un appui, et <strong>Pas pour celui-ci</strong> l’écarte de cette chose pour de bon.</li>
+<li><strong>Pas de boucle</strong> : une règle n’agit jamais sur ce qu’elle a fait elle-même, et une chaîne de règles (l’une agissant sur ce qu’une autre a fait) s’arrête à trois étapes.</li>
+</ul>
+<h2 id="when-rules-do-not-run">Quand les règles n’agissent pas<a class="headerlink" href="#when-rules-do-not-run" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>La première relève d’un compte sur un appareil</strong> : la première fois qu’un appareil relève la boîte de réception d’un compte, il en rapporte les derniers jours (14 par défaut), et aucune règle n’agit sur eux ; les routes d’un projet n’en font pas de tâches non plus.</li>
+<li><strong>Ce qui est venu avant la règle</strong> : une règle agit sur les courriels arrivés chez votre fournisseur après qu’elle a été enregistrée, changée ou réactivée.</li>
+<li><strong>Un courriel relevé plus d’une semaine après son arrivée</strong> : un courriel qui atteint un appareil plus de 7 jours après être arrivé chez votre fournisseur (un appareil hors ligne pendant des semaines, un dossier relevé tard) est laissé tranquille. Il en va de même d’une tâche ou d’un événement : ce qui lui est arrivé il y a plus de 7 jours ne déclenche aucune règle.</li>
+<li><strong>Le regard sur les 30 derniers jours n’écrit rien</strong> : la fiche d’une règle montre ce qu’elle aurait fait des courriels des 30 derniers jours, et n’en fait rien. Seul <strong>Aussi pour ces courriels, une fois chacun</strong>, coché avant <strong>Enregistrer</strong>, agit sur eux, une fois chacun, et jamais là où une règle qui fait la même chose a déjà agi.</li>
+</ul>
+<h2 id="the-list">Le tableau<a class="headerlink" href="#the-list" title="Permanent link">&para;</a></h2>
+<p>Chaque règle est une ligne. Appuyez sur le titre d’une colonne pour trier le tableau par elle, et encore pour retourner l’ordre ; par défaut, il est trié par ce qui arrive, puis par les conditions, puis par ce qu’elle fait. Le champ de recherche au-dessus trouve les règles par n’importe lequel de leurs mots, sans tenir compte des accents ni des majuscules, et deux listes les réduisent à un type de « quand » (<strong>Quoi qu’il arrive</strong>, <strong>Quand un courriel arrive</strong>…) et à un type de « alors » (<strong>Quoi qu’elle fasse</strong>, <strong>le rattacher à un projet</strong>…). Sur un téléphone, chaque ligne se replie en deux lignes : son interrupteur, ce qui arrive et sa marque, puis ses conditions → ce qu’elle fait ; la colonne du tri se choisit dans une liste, avec ▲ ou ▼ pour retourner l’ordre.</p>
+<p><strong>Au clavier</strong>, aucune lettre ne fait rien, quelle que soit la disposition de votre clavier : Tab va de la recherche aux deux listes, aux titres des colonnes et au tableau ; dans le tableau, ↑ et ↓ vont d’une ligne à l’autre (↑ depuis la première revient à la recherche), Début et Fin vont à la première et à la dernière, Page précédente et Page suivante de dix en dix ; Entrée ouvre la fiche de la ligne, Espace active ou éteint sa règle, Suppr la retire (avec <strong>Annuler</strong>), et la touche Menu ou Maj+F10 ouvre son menu. <strong>Ajouter une règle…</strong> et chaque bouton répondent à Entrée comme à Espace.</p>
+<p><strong>Le menu d’une ligne</strong>, ouvert d’un clic droit, d’un appui long sur un téléphone, ou des touches ci-dessus : <strong>Ouvrir</strong>, <strong>Activer</strong> ou <strong>Éteindre</strong>, <strong>Dupliquer</strong> (la copie s’ouvre comme une nouvelle règle, à changer avant d’enregistrer) et <strong>Retirer</strong> (avec <strong>Annuler</strong>). La ligne d’un préréglage s’éteint, elle ne se retire jamais. Ainsi une règle se fait, se lit, se change et se retire depuis le tableau seul.</p>
+<h3 id="several-at-once">Plusieurs à la fois<a class="headerlink" href="#several-at-once" title="Permanent link">&para;</a></h3>
+<p>Choisissez plusieurs lignes, puis agissez sur elles ensemble :</p>
+<ul>
+<li><strong>Sur un ordinateur</strong> : Maj avec ↑ ou ↓, ou un clic avec Maj, choisit toutes les lignes depuis la dernière choisie ; Ctrl avec Espace, ou un clic avec Ctrl, en choisit une de plus (ou la laisse) ; Ctrl avec ↑ ou ↓ se déplace sans choisir ; Échap n’en choisit aucune.</li>
+<li><strong>Sur un téléphone</strong> : cochez la case au début d’une ligne ; tant que certaines sont cochées, un appui sur une ligne la coche aussi, au lieu de l’ouvrir.</li>
+</ul>
+<p>Une barre dit alors combien sont choisies, avec <strong>Activer</strong>, <strong>Éteindre</strong>, <strong>Dupliquer</strong>, <strong>Retirer</strong> et <strong>N’en choisir aucune</strong>. En activer ou en éteindre plusieurs est un seul changement, dit une fois, avec un seul <strong>Annuler</strong>. <strong>Dupliquer</strong> copie vos règles aussitôt, chaque copie éteinte tant que vous ne la changez pas, pour qu’elle n’agisse jamais deux fois à côté de son originale. <strong>Retirer</strong> demande une fois, puis un seul <strong>Annuler</strong> les remet toutes comme elles étaient (la route d’un projet dont une règle retirée faisait le travail revient avec elle). La ligne d’un préréglage peut être choisie pour l’éteindre, jamais retirée : une ligne sous la barre le dit. Une règle tenue à sa propre place (↗) n’est jamais choisie.</p>
+<p><strong>L’interrupteur</strong> éteint une règle sans la retirer : éteinte, elle reste dans le tableau et ne fait rien, jusqu’à ce que vous la rallumiez. Sur un ordinateur, le tableau prend toute la largeur de la page, et la colonne Quand seulement la place que ses mots demandent.</p>
+<p><strong>La colonne des marques</strong> :</p>
+<ul>
+<li><strong>★</strong> une règle exactement comme son préréglage la dit ;</li>
+<li><strong>☆</strong> une règle faite d’un préréglage et changée depuis ; sa fiche propose <strong>Remettre comme le préréglage</strong> ;</li>
+<li><strong>=</strong> une règle qui fait exactement ce qu’une autre fait : elle ne fait rien de plus, Sioul fait agir l’autre, et une ligne sous la sienne le dit (voir <a href="#twins">Règles jumelles</a>) ;</li>
+<li><strong>↗</strong> une règle tenue à sa propre place (ci-dessous) : sa ligne ouvre cette place.</li>
+</ul>
+<p><strong>La fiche d’une règle</strong> s’ouvre depuis sa ligne : la règle en une phrase, <strong>Cette règle est active</strong> (son interrupteur, le même que celui de sa ligne, qui agit aussitôt), son <strong>Quand</strong> et son <strong>Alors</strong> à changer, ce qu’elle aurait fait ces 30 derniers jours, et <strong>Ce qu’elle a fait dernièrement</strong> : ses cinq derniers actes, chacun avec quand il a eu lieu et tel qu’il est maintenant : fait, avec <strong>Annuler</strong> quand la règle l’a écrit (remis comme il était, tant que rien ne l’a changé depuis) ; repris ; laissé tel quel, parce qu’il avait changé ; retiré, parce que l’antivirus a refusé son fichier. Ce que la règle n’a pas encore pu faire (un avis que le moment ne permettait pas) attend, réessayé dans la semaine, avec <strong>Pas pour celui-ci</strong>, qui laisse ce courriel tranquille pour de bon. Au pied de la fiche : <strong>Retirer</strong> (aussitôt, avec <strong>Annuler</strong> dans la ligne d’état un moment), <strong>Dupliquer</strong> (la copie s’ouvre comme une nouvelle règle, à changer avant d’enregistrer), <strong>Remettre comme le préréglage</strong> là où la marque est ☆, puis <strong>Annuler</strong> et <strong>Enregistrer</strong>. <strong>Enregistrer</strong> la remplace à sa place, dit une fois dans la ligne d’état avec <strong>Annuler</strong>, qui la remet comme elle était ; elle agit dès lors, et ce qu’elle a fait avant reste dans son historique. Le changement atteint vos autres appareils comme tout changement du tableau ; quand deux appareils changent la même règle en même temps, tous deux finissent avec la même. Une règle qu’une version plus récente de Sioul a écrite est seulement montrée, et demandée avant d’être retirée, puisque rien ici ne peut la remettre.</p>
+<p>Les règles qui existent déjà ailleurs dans Sioul sont des lignes du même tableau, dites de la même façon et marquées ↗, pour que tout ce qui se fait de lui-même soit en un seul endroit :</p>
+<ul>
+<li><strong>les routes d’un projet</strong>, et celles qui font une tâche de chaque courriel, tenues sur la page du projet ;</li>
+<li><strong>les règles de courriels d’un budget</strong>, les courriels qui deviennent une ligne d’un budget ;</li>
+<li><strong>les filtres des courriels</strong>, tenus dans Courriels ⚙ ▸ Filtres, où leur ordre est tenu aussi ;</li>
+<li><strong>les expéditeurs d’un thème</strong>, « Toujours ce thème pour cet expéditeur », tenus dans Courriels ⚙ ▸ Thèmes.</li>
+</ul>
+<p>Leur interrupteur montre si elles sont actives, grisé : il se tourne là où elles sont tenues. Leur ligne ouvre la place qui les tient, où elles se changent et tournent comme avant. Rien d’elles n’est copié dans le tableau.</p>
+<h3 id="twins">Règles jumelles<a class="headerlink" href="#twins" title="Permanent link">&para;</a></h3>
+<p>Deux règles qui font exactement la même chose (le même « quand », le même « alors ») sont jumelles : seule la première agit, et l’autre est marquée <strong>=</strong>, avec une ligne sous la sienne. Sioul ne retire jamais une de vos règles de lui-même ; retirez une jumelle depuis sa fiche, ou toutes d’un coup en ligne de commande : <code>sioul rules twins --dry-run</code> liste chaque jumelle avec la règle qui reste, et <code>sioul rules twins</code> les retire. Les jumelles venaient d’anciens réglages convertis sur deux appareils presque au même moment avec une version d’avant celle-ci ; convertir donne maintenant les mêmes règles sur chaque appareil.</p>
+<h2 id="making-a-rule">Faire une règle<a class="headerlink" href="#making-a-rule" title="Permanent link">&para;</a></h2>
+<p>Une règle commence de l’une de deux façons :</p>
+<ul>
+<li><strong>Depuis la page Règles</strong> : <strong>Ajouter une règle…</strong> dans le tableau, ou <strong>Nouveau ▾ ▸ Une règle</strong> (Ctrl+N) depuis n’importe quelle page, ouvre la fiche d’une nouvelle règle. Elle commence générale, sans rien des courriels tant que vous ne choisissez pas un courriel, et offre deux départs : un préréglage, ou ce qui arrive.</li>
+<li><strong>Depuis un courriel</strong> : <strong>Faire une règle de ceci…</strong>, dans son propre menu, ouvre la fiche avec son « quand » rempli d’après ce courriel (voir <a href="#from-a-message">D’un courriel</a>).</li>
+</ul>
+<p>Sur la fiche d’une nouvelle règle :</p>
+<ul>
+<li><strong>Partir d’un préréglage</strong> (voir <a href="#presets">Préréglages</a>) : sur un ordinateur, un tableau des préréglages, son nom, <strong>Quand</strong> (ce qui arrive), <strong>Alors</strong> (ce qu’il fait) et <strong>★</strong> quand c’est déjà fait (sa propre ligne du tableau est active, ou l’une de vos règles fait exactement cela) ; appuyez sur le titre d’une colonne pour trier par elle. Sur un téléphone, une liste où en choisir un. En choisir un remplit toute la fiche, que vous changez avant d’enregistrer.</li>
+<li><strong>Ou dire ce qui arrive.</strong> Les choses qu’une règle peut surveiller, sous quatre titres : <strong>Ce qu’on vous envoie</strong> (un courriel, un appel…), <strong>Ce que vous gardez</strong> (une tâche, un rendez-vous…), <strong>L’argent</strong>, et <strong>Les moments</strong>. Ce qui vient dans une version suivante est grisé, avec « (plus tard) ». Choisissez-en une, puis ce qui lui arrive (un courriel arrive ; une tâche est créée, est faite…). Sur un téléphone, les choses laissent la place à ce qui peut arriver à celle choisie, avec <strong>Autres choses</strong> pour revenir. Au clavier : ↑ et ↓ les parcourent, → va à ce qui peut arriver, ← revient, Entrée choisit. Une fois un courriel choisi comme la chose surveillée, une ligne repliée au pied de la fiche offre de <strong>partir d’un courriel des 30 derniers jours</strong> à la place : l’un d’eux, trouvé par quelques mots de son objet ou de son expéditeur (les courriels que le Porche a mis de côté n’en sont pas), remplit la fiche comme <strong>Faire une règle de ceci…</strong>.</li>
+</ul>
+<p>Une fois ce qui arrive choisi, la fiche est celle de la règle, avec une condition sur le premier champ de cette chose à remplir, et ses deux parties. Une règle sur ce que d’autres vous envoient (un courriel, un appel) demande au moins une condition ; une règle sur ce que vous gardez peut n’en avoir aucune : « Quand une tâche est faite, me prévenir » est une règle entière.</p>
+<ul>
+<li><strong>Quand</strong> : ce qui est surveillé et ce qui lui arrive (dans cette version, un courriel qui arrive), puis ses conditions. Chaque condition est ce qu’elle lit (le domaine de son expéditeur, son objet, ce que Sioul y reconnaît, son projet…), comment elle compare (est, contient, a les mots…) et une valeur, dont le champ suit ce qu’elle est : des mots séparés par des virgules, un domaine, un projet, un thème, un type de pièce jointe, des jours, une heure. À partir de deux conditions, <strong>Toutes les conditions</strong> ou <strong>Une seule suffit</strong>.</li>
+<li><strong>Alors</strong> : ce qu’elle fait, rangé sous quatre titres : <strong>À cette chose même</strong>, <strong>En faire</strong>, <strong>La relier</strong>, <strong>Me prévenir</strong>. Pour un courriel, dans cette version : rattacher le courriel à un projet, créer une tâche d’après un modèle, lui donner un thème, vous le dire, et garder ses pièces jointes dans Papiers. Chaque détail est soit choisi ici, soit pris du courriel (« son objet », « son projet ») ; laissé vide, une ligne dit ce qui se passe sans lui (« Sauf choix de votre part : ses PDF »). Ce qui vient dans une version suivante est dans les listes, grisé, avec « (plus tard) ». Garder des pièces jointes dans Papiers demande lesquelles (ses PDF d’abord), le type du papier, son nom, où <code>{sender}</code>, <code>{month}</code>, <code>{year}</code>, <code>{subject}</code> ou <code>{file}</code> tiennent la place de ceux du courriel, et pour qui il est ; chaque fichier est gardé une fois et rattaché à son courriel. Là où un antivirus peut être consulté, il lit le fichier d’abord, et un fichier qu’il refuse est retiré ; sur un téléphone, ou un ordinateur sans antivirus, le papier dit « Pas vérifié par un antivirus » jusqu’à ce qu’un appareil qui en a un le lise.</li>
+</ul>
+<figure>
+  <a href="../assets/screens/fr/rules-editor-example.png" title="Ouvrir l’image en grand"><img alt="La fiche d’une nouvelle règle sur un ordinateur, remplie : Quand un courriel arrive, le domaine de son expéditeur est impots.example.org et son objet contient « avis » ; Alors le rattacher au projet Impôt sur le revenu 2026 ; au-dessus, la règle en une phrase ; au-dessous, ce qu’elle aurait fait ces 30 derniers jours." loading="lazy" src="../assets/screens/fr/rules-editor-example.png" /></a>
+<br />
+<figcaption>Une règle faite dans la fiche : les avis des impôts rejoignent leur projet.</figcaption>
+</figure>
+<p>Au-dessus des deux parties, la règle se lit en une phrase à mesure que vous la changez, la même phrase que diront le tableau et la ligne d’état. En dessous, <strong>Ce qu’elle aurait fait ces 30 derniers jours</strong> : combien de courriels, les premiers par leur jour, leur expéditeur et leur objet, et ce qu’elle aurait fait de chacun. <strong>Aussi pour ces courriels, une fois chacun</strong> n’est pas coché : cochez-le, et l’enregistrement le fait pour eux aussi. <strong>Enregistrer</strong> garde la règle ; elle agit dès lors.</p>
+<h2 id="kinds">Ce que Sioul reconnaît dans un courriel<a class="headerlink" href="#kinds" title="Permanent link">&para;</a></h2>
+<p>Une condition peut lire ce qu’est un courriel : un code, une facture, une commande, un paiement fait ou reçu, une lettre d’information, et aussi <strong>un paiement refusé</strong>, <strong>une connexion à votre compte</strong>, <strong>quelque chose qui vous attend sur un site</strong>, <strong>un colis</strong>, <strong>un message non remis</strong>, <strong>un renouvellement</strong>. Chacun est reconnu à des mots de son objet ou de ses premières lignes (un avis de non-remise aussi à sa forme), et ces mots sont à vous dans <strong>Paramètres ▸ Mots ▸ Ce qu’est un courriel</strong> : une lettre d’information qui parle d’impayés n’est jamais prise pour un paiement refusé des vôtres.</p>
+<p>Le « quand » peut aussi être un courriel que vous avez écrit qui est envoyé ; l’« alors », replier l’avis d’un site dans la ligne de son site, ranger une alerte de connexion avec son code, dire un avis de non-remise sur le message que vous avez envoyé, et, après un courriel écrit depuis une tâche, marquer cette tâche faite.</p>
+<h2 id="tasks-and-events">Ce que vous gardez<a class="headerlink" href="#tasks-and-events" title="Permanent link">&para;</a></h2>
+<p>Une règle peut partir de ce que vous gardez vous-même, chaque chose avec ce qui peut lui arriver :</p>
+<ul>
+<li><strong>Une tâche</strong> est créée, est faite, arrive à sa date, est remise à plus tard (sa date demandée reculée), change, est mise de côté, a sa dernière étape faite, ou est supprimée. Ses conditions lisent les mots de son titre, sa liste, son projet, ses étiquettes, son contact, si elle tient un brouillon, ce pour quoi elle est (travail, démarches, loisirs, personnel), son type, sa priorité, son estimation, ce qu’elle demande, si elle a une date demandée ou revient, son lieu, si son temps est facturé, les mots de ses notes, et si elle prévoit des fournitures.</li>
+<li><strong>Un rendez-vous</strong> est créé, est déplacé, commence bientôt (un quart d’heure avant), est terminé, est annulé, change, ou est supprimé. Ses conditions lisent son titre, son agenda, son projet, ses invités, son lieu, sa catégorie, s’il dure toute la journée ou est à confirmer, son contact.</li>
+<li><strong>Une note</strong> est créée, change, a une case cochée, ou est supprimée. Ses conditions lisent son titre, son dossier, ses étiquettes, et si son en-tête la relie à quelque chose.</li>
+<li><strong>Un contact</strong> est ajouté, change, a son anniversaire dans la semaine, ou est supprimé. Ses conditions lisent son nom, son organisation, ses groupes, son carnet d’adresses, s’il a une adresse électronique ou un numéro de téléphone, son adresse.</li>
+</ul>
+<p>Ce qui peut suivre :</p>
+<ul>
+<li><strong>Sur une tâche</strong> : mettre sa date demandée (tant de jours travaillés plus tard), lui donner une étiquette, la déplacer dans une autre liste, ajouter une étape, la mettre de côté, la marquer faite. La tâche est celle qui a déclenché la règle, sinon les tâches reliées à ce qui l’a déclenchée (« Quand un courriel de la mairie arrive : marquer faite la tâche qui y est reliée »).</li>
+<li><strong>Sur un rendez-vous</strong> : en créer un (dans un agenda que vous avez, à l’heure que vous dites, ou pour la journée), le déplacer de quelques minutes, lui donner une catégorie ; là encore celui qui a déclenché la règle, sinon ceux qui y sont reliés.</li>
+<li><strong>Sur une note</strong> : lui donner une étiquette, écrite dans son en-tête ; son texte n’est jamais touché.</li>
+<li><strong>Sur un contact</strong> : l’ajouter à un groupe.</li>
+<li><strong>Le relier à…</strong>, après n’importe quoi : la chose qui a déclenché la règle reliée à un projet ou à un contact, celui que vous nommez, ou celui qu’on trouve à partir d’elle (son projet, la fiche de son expéditeur, son contact). Le lien d’une note s’écrit dans son en-tête, comme un lien que vous écrivez vous-même.</li>
+<li><strong>Me prévenir</strong>, ou <strong>créer une tâche d’après un modèle</strong>, après n’importe quoi.</li>
+</ul>
+<figure>
+  <a href="../assets/screens/fr/rules-then-groups.png" title="Ouvrir l’image en grand"><img alt="Ce qu’une règle peut faire après une case cochée dans une note, sous quatre titres : À cette chose même (lui donner une étiquette, puis ce qu’on peut faire à une tâche ou un rendez-vous qui y est relié), En faire (une tâche d’après un modèle, une étape, un rendez-vous), La relier (le relier à…), Me prévenir ; ce qui vient plus tard grisé." loading="lazy" src="../assets/screens/fr/rules-then-groups.png" /></a>
+<br />
+<figcaption>Après une case cochée dans une note : ce qui peut suivre, sous ses quatre titres.</figcaption>
+</figure>
+<p>Chacune agit une fois sur chaque chose, sur le premier appareil qui la voit. Un déplacement, un changement, une case cochée sont chacun une chose à part, si bien que le suivant agit de nouveau. Une règle n’agit jamais sur ce qu’elle a changé elle-même : sa propre étiquette sur une tâche n’est pas « un changement ». La première fois qu’une règle regarde les notes ou les contacts, elle ne fait que noter ce qui est là. Une tâche qui revient n’est jamais « faite » (elle passe à son tour suivant), et un événement qui revient se lit par sa première fois. Une réunion avec d’autres invités n’est jamais déplacée ni changée, une liste, un agenda ou un carnet d’adresses que vous ne pouvez que lire n’est jamais écrit, et un contact n’est jamais créé, renommé ni supprimé par une règle : la règle dit pourquoi, une fois, et attend. Les démarches de pharmacie et de renouvellement que la page Santé fait pour vous, leurs étapes et leurs rendez-vous ne sont jamais lus par une règle : aucune condition, aucun message, aucun changement.</p>
+<h2 id="older-settings">Les anciens réglages deviennent des règles<a class="headerlink" href="#older-settings" title="Permanent link">&para;</a></h2>
+<p>Quand certains de vos réglages font ce que fait une règle (les routes d’un projet et les tâches qu’elles créent, « Toujours ce thème pour cet expéditeur », une règle qu’une version plus ancienne a enregistrée), le tableau le dit en une ligne : « 3 anciens réglages peuvent devenir des règles », avec <strong>Voir ce qui change</strong> et <strong>Convertir</strong>. <strong>Voir ce qui change</strong> dit, avec les phrases du tableau, ce que chacun devient, et ce qui reste où il est et pourquoi : les filtres restent dans Courriels ⚙ ▸ Filtres, appliqués à chaque relève dans leur ordre, tant qu’une règle ne sait pas déplacer un courriel ; les règles de courriels d’un budget restent avec lui ; « Jamais ce thème » reste dans Courriels ⚙ ▸ Thèmes. <strong>Convertir</strong> fait tout d’un coup, avec un seul <strong>Annuler</strong>. Chaque règle convertie fait exactement ce que faisait son réglage : la tâche d’une route garde l’identité de la route, pour qu’un appareil encore sur une version plus ancienne, qui continue d’utiliser le réglage, et celui-ci ne créent qu’une tâche. <code>sioul rules migrate --dry-run</code> dit la même chose en ligne de commande, et <code>sioul rules migrate</code> convertit. Une fois convertie, la règle est la seule qui agit : la route reste sur la page de son projet, en lecture seule, pour vos appareils sur une version plus ancienne (qui montrent les règles converties comme « faites par un Sioul plus récent »), et retirer la règle retire aussi la route, avec un seul <strong>Annuler</strong>.</p>
+<p>Chaque ligne du tableau ouvre quelque chose : une règle tenue ailleurs s’ouvre là où elle est tenue (une règle de courriels d’un budget, son budget) ; un préréglage que fait tourner le moteur de Sioul ouvre le même éditeur sur ses détails (la liste où va sa tâche, les jours demandés, la façon de vous le dire), que vous changez avec <strong>Annuler</strong>, sur tous vos appareils. Une règle faite par une version plus récente de Sioul le dit, et se change là-bas.</p>
+<h2 id="from-a-message">D’un courriel<a class="headerlink" href="#from-a-message" title="Permanent link">&para;</a></h2>
+<p>Sur n’importe quel courriel, dans le menu ⋮ du lecteur ou le menu de sa ligne sur le Porche : <strong>Faire une règle de ceci…</strong>. L’éditeur s’ouvre avec son « quand » rempli d’après ce courriel : le domaine de son expéditeur, ou son adresse quand le domaine est une messagerie que beaucoup partagent ou que l’expéditeur est dans vos contacts (seulement quand quelque chose prouve l’expéditeur), ce que Sioul y reconnaît (un code, une facture, une commande…), son projet s’il en a un. Choisissez ce qu’elle fait, regardez ce qu’elle aurait fait, et enregistrez. Un courriel que le Porche retient (d’un inconnu, mis de côté, non prouvé, dans les indésirables ou la corbeille) n’a pas cette entrée, puisque les règles ne le voient jamais. <strong>Faire une tâche des courriels comme celui-ci…</strong>, <strong>En faire un filtre…</strong> et <strong>Toujours ce thème pour cet expéditeur</strong> restent où ils sont.</p>
+<h2 id="presets">Préréglages<a class="headerlink" href="#presets" title="Permanent link">&para;</a></h2>
+<p>Les préréglages sont les règles qui viennent avec Sioul. Ils n’ont pas d’onglet à eux : la fiche d’une nouvelle règle les propose d’abord, en un tableau que vous triez par nom, par ce qui arrive, par ce qu’il fait, ou par <strong>★</strong> (déjà fait : sa propre ligne est active, ou l’une de vos règles fait exactement cela), et en une liste sur un téléphone. Chacun est un modèle : il remplit les champs de la nouvelle règle, que vous changez avant d’enregistrer ; le préréglage lui-même ne change jamais, et la règle s’en souvient, marquée ★ dans le tableau tant qu’elle est comme le préréglage la dit, ☆ une fois changée. Ceux que Sioul fait tourner comme des règles sont des lignes du tableau, marquées ★, chacune avec son interrupteur, sa seule place ; leur fiche change leurs détails (la liste où va une tâche, les jours demandés, comment il vous le dit), avec <strong>Annuler</strong>, sur tous vos appareils, et <strong>Remettre comme le préréglage</strong> défait vos changements. Changez ce que l’un surveille ou ce qu’il fait, ou appuyez sur <strong>Dupliquer</strong> et enregistrez la copie, et il devient une règle à vous à sa place, marquée ☆ : le préréglage s’éteint, avec <strong>Annuler</strong>. Sept tournent comme des règles, chacun allumé tant que vous ne l’éteignez pas : les deux des appels (ci-dessous) ; <strong>un paiement refusé devient une tâche</strong> pour payer de nouveau, pour le jour ouvré suivant ; <strong>Envoyer marque la tâche faite</strong> quand le courriel a été écrit depuis cette tâche ; <strong>une alerte de connexion est rangée avec son code</strong>, qui seul s’affiche alors sur le Porche ; <strong>les avis d’un site se replient en une ligne</strong> par site sur le Porche ; <strong>un rapport de remise est dit sur le courriel envoyé</strong>, qui le liste. Ce que Sioul fait encore à sa façon (les codes dits aussitôt, le filtre à indésirables, le plan…) garde ses réglages dans la vue qu’il touche.</p>
+<h2 id="calls">Les appels<a class="headerlink" href="#calls" title="Permanent link">&para;</a></h2>
+<p>Un appel de vos téléphones est une chose à part entière (<a href="calls.html#call-card">Les appels</a>), et une règle peut partir de lui : <strong>Quand un appel est manqué</strong> (un des siens que personne n’a pris, ou un des vôtres qui ne l’a pas jointe) ou <strong>est pris</strong> (vous vous êtes parlé), avec des conditions sur la personne (quelqu’un de vos carnets d’adresses, son cercle, son numéro), son sens, s’il a été pris, sa durée, son jour et son heure, et le téléphone. Ce qui suit un appel manqué : <strong>créer une tâche pour la rappeler</strong> (une par personne, l’heure de chaque nouvel appel y étant ajoutée) ; ce qui suit un appel où vous vous êtes parlé : <strong>marquer sa tâche comme faite</strong>. Ce qu’elles ont fait se lit sous la règle, avec <strong>Annuler</strong> pour une tâche créée ou faite. Deux préréglages le font pour vous, actifs tant que vous ne les désactivez pas : un appel manqué d’une personne que vous connaissez crée « Rappeler … », et un de vos appels qui ne l’a pas jointe « Réessayer d’appeler … » (dans la fiche du préréglage, cochez quels appels ; elle mène aussi au seuil de la messagerie vocale) ; la tâche se fait une fois que vous vous êtes parlé. Dupliquez-en un pour en faire le vôtre, avec vos conditions : enregistré, il tourne à la place du préréglage, qui se désactive (avec Annuler). Une règle sur les appels tourne sur le téléphone qui a eu l’appel, une fois, quand il lit son historique : vos autres appareils n’écrivent jamais la tâche une seconde fois. Refuser un appel est l’affaire du filtrage de votre téléphone, décidé avant qu’il ne sonne : il se règle sur la carte de chaque téléphone, sous Appels (<a href="calls.html">Les appels</a>).</p>
+<p>Une règle peut aussi partir quand <strong>un appel arrive</strong> (tout appel de la personne, une fois fini) ou quand <strong>un message vocal est laissé</strong> (là où l’application de messagerie vocale du téléphone l’écrit dans l’historique des appels), et <strong>vous le dire</strong> ou <strong>créer une tâche d’après un modèle</strong> après chacun, avec une personne de vos carnets d’adresses ou non. Une tâche qu’une règle fait d’un appel est tenue à l’écart des agents d’IA tant que vous ne leur laissez pas voir les SMS et les appels (Paramètres ▸ Agents d’IA), comme les appels eux-mêmes.</p>
+<h2 id="accessibility">Accessibilité<a class="headerlink" href="#accessibility" title="Permanent link">&para;</a></h2>
+<p>Ce qui existe : tout ce que font le tableau et la fiche d’une règle se fait au clavier seul (voir <a href="#the-list">Le tableau</a>), et aucune touche de lettre n’y fait rien, quelle que soit la disposition de votre clavier ; sur un téléphone, le tableau se replie en deux lignes par règle et les étapes de la fiche se laissent la place l’une à l’autre ; le tableau, ses lignes et ses interrupteurs, et les champs de la fiche portent des noms pour les lecteurs d’écran. Les tests automatiques de la fenêtre parcourent le tableau et font une règle au clavier seul, et disposent la page à la largeur d’un téléphone (<a href="testing.html#accessibility">Comment Sioul est testé</a>).</p>
+<p>Ce qui n’est pas encore consigné : aucun essai avec des technologies d’assistance (un lecteur d’écran, un contrôle par contacteur ou par la voix, un agrandissement de l’écran), ni avec des personnes handicapées. Rien de plus n’est affirmé tant qu’il n’y en a pas.</p>
+<h2 id="why-it-works-this-way">Pourquoi c’est ainsi<a class="headerlink" href="#why-it-works-this-way" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Dans la barre avec Comptes et Paramètres.</strong> Les règles ne tiennent aucune chose à elles, seulement ce que Sioul fait entre vos choses : elles ne sont donc pas parmi les places des choses ; elles sont à un pas au pied des places, juste après Comptes, plutôt que dans les paramètres.</li>
+<li><strong>À travers les standards, pas dans un seul.</strong> Un filtre de courriel déplace un courriel dans votre boîte. Une règle agit à travers : un appel fait une tâche, un courriel va à son projet ou apporte sa tâche. C’est pourquoi une règle part de n’importe quel type de chose, et pourquoi ce qu’elle a fait peut toujours être annulé.</li>
+<li><strong>Sur vos appareils.</strong> Un service qui fait tourner vos règles sur ses serveurs doit lire vos courriels et connaître vos contacts. Sioul les fait tourner là où sont déjà vos données, et ce qui voyage entre vos appareils est d’abord scellé.</li>
+<li><strong>Une nouvelle règle demande d’abord ce qui arrive, sur n’importe quoi.</strong> Les règles ne portent pas que sur les courriels : partir d’une fiche pleine des champs d’un courriel donnait à chaque règle l’air d’un filtre de courriel. Demander d’abord ce qui arrive, sur n’importe quelle chose que Sioul garde, puis montrer les champs propres à cette chose, garde la fiche courte et laisse de nouvelles sortes de choses rejoindre la liste en déclarant ce qui peut leur arriver.</li>
+<li><strong>Chaque chose se déclare elle-même.</strong> Chaque sorte de chose dit ce qui peut lui arriver, ce qu’on peut y lire et ce qu’on peut lui faire, avec son Annuler ; la même partie de Sioul fait tourner chaque règle sur chaque sorte. Une sorte ajoutée à Sioul apparaît dans la fiche d’une nouvelle règle en se déclarant, sans rien écrire pour elle dans la fiche.</li>
+<li><strong>Ce que vous gardez n’a pas besoin de condition.</strong> « N’importe quel courriel » en toucherait des centaines par jour ; « n’importe quelle tâche faite », ce sont les vôtres, et peu nombreuses. Une règle sur le courrier ou les appels demande donc au moins une condition, une règle sur ce que vous gardez aucune.</li>
+<li><strong>Une règle ne prend jamais son propre travail pour le vôtre.</strong> Ce qu’elle a changé est retenu tel qu’elle l’a laissé, si bien que son propre changement ne lance jamais une autre règle, alors qu’un changement de votre part, si.</li>
+<li><strong>Plusieurs à la fois, un seul Annuler.</strong> Éteindre ou retirer une douzaine de règles une à une, c’est une douzaine d’occasions de se tromper ; un choix, une question, un Annuler, c’est une seule.</li>
+<li><strong>Un tableau qu’on trie et où l’on cherche.</strong> Les règles deviennent nombreuses ; un tableau d’une ligne chacune, trié par ce qui arrive ou par ce qu’elle fait, et une recherche dans leurs mots, trouvent une règle parmi des dizaines sans les lire toutes. Une ligne ouvre une fiche, où se trouve tout ce qui concerne une règle, pour que le tableau lui-même reste calme.</li>
+<li><strong>Les préréglages remplissent une règle ; ils ne sont pas une seconde liste.</strong> Un second onglet de préréglages montrait deux fois le même type de chose. Un préréglage est maintenant ce qu’il est, un point de départ : il remplit une nouvelle règle, et la marque dit si une règle est encore ce que son préréglage dit.</li>
+<li><strong>Une seule liste au lieu de six endroits.</strong> Avant les règles, « quand tel courriel arrive, faire cela » se disait en six endroits, chacun avec sa propre façon de dire « quels courriels » (les routes d’un projet, les règles de courriel d’un budget, les filtres des courriels, les expéditeurs d’un thème, les routes qui font des tâches, l’argent lu dans les courriels). Une seule liste, une phrase pour chacune, montre toute la vérité de ce qui se fait de lui-même ; les endroits qui les gardaient les gardent encore tant que chacun de vos appareils ne connaît pas les règles.</li>
+<li><strong>Une phrase par règle.</strong> Une règle qu’on peut lire à voix haute est une règle qu’on peut vérifier. Les mêmes mots dans le tableau, l’éditeur et la ligne d’état : rien n’est dit de deux façons.</li>
+<li><strong>Une action par règle.</strong> Une chose arrive, une chose est faite, un seul Annuler. Les règles qui partagent un « quand » sont montrées ensemble, pour que « Quand un courriel de votre opérateur apporte une facture » se lise une fois au-dessus de tout ce qu’elle fait.</li>
+<li><strong>Désormais, avec le passé montré d’abord.</strong> Une règle qui agirait d’un coup sur des années de courriels vous surprendrait ; montrer ce qu’elle aurait fait ces 30 derniers jours, et laisser le choix non coché, garde la surprise de votre côté.</li>
+<li><strong>Faite pour converger, pas pour se déclencher.</strong> Une règle est vérifiée comme un état à atteindre (pour chaque courriel qui y répond, son résultat existe), pour qu’un appareil endormi rattrape son retard, et que deux appareils ne le fassent jamais deux fois.</li>
+<li><strong>Une règle changée reste la même règle.</strong> Son historique, son Annuler et ce qu’elle a fait restent avec elle ; elle agit dès qu’elle change, comme une règle nouvelle. Une règle qu’il faut à une version plus récente le dit dans une ligne à elle, pour qu’un Sioul plus ancien sur un autre appareil la garde telle qu’écrite et ne la fasse jamais tourner, plutôt que de l’éteindre.</li>
+<li><strong>Deux règles suggérées sont allumées.</strong> Un paiement refusé resté six mois sans être vu, et des tâches laissées ouvertes après l’envoi de leur courriel, sont ce qui coûte le plus ; une tâche pour payer de nouveau et une tâche fermée sont chacune à un appui d’Annuler : elles sont allumées, jamais demandées.</li>
+<li><strong>Une alerte de connexion n’est jamais cachée.</strong> Elle peut être le seul signe que quelqu’un d’autre a utilisé un code que vous avez tapé sur une fausse page : elle s’affiche avec le code d’avant, chacun disant l’autre, jamais repliée sous lui.</li>
+<li><strong>Un avis de non-remise est le seul courriel retenu qu’une règle peut lire.</strong> Les avis de votre fournisseur viennent d’adresses que vous n’avez jamais laissées entrer, si bien que le filtre des nouveaux expéditeurs les retient ; quand quelque chose prouve qui l’a envoyé, il est dit sur le message que vous avez envoyé (un lien, rien d’autre), et jamais un avis falsifié.</li>
+<li><strong>Chaque appareil voit un changement d’heure.</strong> Chaque appareil se souvient de l’heure qu’il a vue de chaque événement ; ce qu’un changement fait est nommé d’après lui, pour que deux appareils qui le voient agissent une fois.</li>
+<li><strong>Ce que Sioul décide compte jusqu’à ce que vous le corrigiez.</strong> Pas de file de suggestions à approuver : une règle agit, et son Annuler et <strong>Pas pour celui-ci</strong> sont toujours à un appui.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+  
+  
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Pied de page" >
+        
+          
+          <a href="./bookmarks.html" class="md-footer__link md-footer__link--prev" aria-label="Précédent: Les signets">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Précédent
+              </span>
+              <div class="md-ellipsis">
+                Les signets
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="./accounts.html" class="md-footer__link md-footer__link--next" aria-label="Suivant: Les comptes">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Suivant
+              </span>
+              <div class="md-ellipsis">
+                Les comptes
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; 2026 Aurélien Pierre · Sioul est un logiciel libre, sous licence GPL-3.0-or-later.
+    </div>
+  
+  
+    <nav class="sioul-footer-links" aria-label="Plus sur Sioul">
+      <a href="../privacy.html">Politique de confidentialité</a>
+      <a href="../terms.html">Conditions d’utilisation</a>
+      <a href="../../dev/index.html" hreflang="en">Pour les développeurs (en anglais)</a>
+      <a href="https://github.com/aurelienpierre/sioul" rel="noopener">Le code source sur GitHub</a>
+      <a href="https://github.com/aurelienpierre/sioul/issues" rel="noopener">Questions et signalements, sur GitHub</a>
+    </nav>
+  
+  
+    <div class="sioul-footer-made">
+      Fait avec
+      <a href="https://zensical.org/" target="_blank" rel="noopener">Zensical</a>
+    </div>
+  
+</div>
+      
+        
+<div class="md-social">
+  
+    
+    
+    
+    
+    <a href="https://github.com/aurelienpierre/sioul" target="_blank" rel="noopener" title="Les sources de Sioul et ses questions, sur GitHub" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M216.5 362.5c-66-8-112.5-55.5-112.5-117 0-25 9-52 24-70-6.5-16.5-5.5-51.5 2-66 20-2.5 47 8 63 22.5 19-6 39-9 63.5-9s44.5 3 62.5 8.5c15.5-14 43-24.5 63-22 7 13.5 8 48.5 1.5 65.5 16 19 24.5 44.5 24.5 70.5 0 61.5-46.5 108-113.5 116.5 17 11 28.5 35 28.5 62.5v52c0 15 12.5 23.5 27.5 17.5C441 459.5 512 369 512 257 512 115.5 397 0 255.5 0S0 115.5 0 257c0 111 70.5 203 165.5 237.5 13.5 5 26.5-4 26.5-17.5v-40c-7 3-16 5-24 5-33 0-52.5-18-66.5-51.5-5.5-13.5-11.5-21.5-23-23-6-.5-8-3-8-6 0-6 10-10.5 20-10.5 14.5 0 27 9 40 27.5 10 14.5 20.5 21 33 21s20.5-4.5 32-16c8.5-8.5 15-16 21-21"/></svg>
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog" role="status" aria-atomic="true">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      
+      
+        
+        
+      <script id="__config" type="application/json">{"annotate":null,"base":"..","features":["content.code.copy","content.tooltips","navigation.footer","navigation.instant","navigation.sections","navigation.tabs","search.highlight"],"redirect":null,"search":"../assets/javascripts/workers/search.7d14d953.min.js","tags":null,"translations":{"clipboard.copied":"Copié dans le presse-papier","clipboard.copy":"Copier dans le presse-papier","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 de plus sur cette page","search.result.more.other":"# de plus sur cette page","search.result.none":"Aucun document trouvé","search.result.one":"1 document trouvé","search.result.other":"# documents trouvés","search.result.placeholder":"Taper pour démarrer la recherche","search.result.term.missing":"Non trouvé","select.version":"Sélectionner la version"},"version":null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.67a597eb.min.js"></script>
+      
+    
+  </body>
+</html>

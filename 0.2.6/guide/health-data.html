@@ -1,0 +1,6182 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Health data and a certified host. For a health professional, an appointment or a card that names a patient is health data, and in France whoever keeps it on their servers for you must hold the HDS certification, even when Sioul seals it first. Sioul hosts nothing and cannot be certified itself, since a certification belongs to a host. Your notes, papers and letters are taken as yours and stay plain files that Nextcloud Notes, Obsidian and any file manager open; a client's file, sealed, is the one place for a patient. How to choose a Nextcloud host whose certificate covers it, how to set Sioul up so that everything it sends off your devices goes there, and what stays yours to do.">
+      
+      
+        <meta name="author" content="Aurélien Pierre">
+      
+      
+        <link rel="canonical" href="https://sioul.aurelienpierre.com/0.2.6/guide/health-data.html">
+      
+      
+        <link rel="prev" href="./security-plan.html">
+      
+      
+        <link rel="next" href="./technical.html">
+      
+      
+        
+          <link rel="alternate" href="/0.2.6/" hreflang="en">
+        
+          <link rel="alternate" href="/0.2.6/fr/" hreflang="fr">
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.svg">
+      <meta name="generator" content="zensical-0.0.67">
+    
+    
+      
+        <title>Health data and a certified host - Sioul</title>
+      
+    
+    
+      
+        
+      
+      <link rel="stylesheet" href="../assets/stylesheets/modern/main.4ae390e2.min.css">
+      
+        
+          
+        
+        <link rel="stylesheet" href="../assets/stylesheets/modern/palette.96d1a7e4.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
+    
+      
+
+    
+    
+  
+  <meta name="robots" content="noindex">
+  
+  <link rel="icon" type="image/png" sizes="32x32" href="../assets/images/favicon-32.png">
+  <link rel="apple-touch-icon" href="../assets/images/apple-touch-icon.png">
+
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer" aria-label="Navigation"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#health-data" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+        <aside class="md-banner">
+          <div class="md-banner__inner md-grid md-typeset">
+            
+            <div class="sioul-version">This is the guide of Sioul 0.2.6, published on 8 December 2026, as it was that day.
+      <a href="/">The guide of the version in development</a> ·
+      <a href="https://github.com/aurelienpierre/sioul/releases/tag/v0.2.6" rel="noopener">Download 0.2.6</a>
+  <label class="sioul-version__choice" hidden>Guide for
+    <select data-sioul-versions data-lang="en"></select>
+  </label>
+  </div>
+  <script>
+  (function () {
+    var select = document.querySelector("[data-sioul-versions]");
+    if (!select || !window.fetch) return;
+    var french = select.getAttribute("data-lang") === "fr";
+    fetch("/versions.json").then(function (answer) {
+      return answer.ok ? answer.json() : Promise.reject();
+    }).then(function (versions) {
+      // The version this page belongs to: the folder its address starts with, else main (the root).
+      function split() {
+        var rest = location.pathname.replace(/^\//, ""), here = "";
+        versions.forEach(function (v) { if (v.path && rest.indexOf(v.path) === 0) here = v.path; });
+        return { here: here, page: rest.slice(here.length) };
+      }
+      var now = split();
+      versions.forEach(function (v) {
+        var option = document.createElement("option"), title = v.version;
+        if (!v.path) {
+          title = french ? "en développement (main)" : "in development (main)";
+        } else if (v.date) {
+          var day = new Date(v.date + "T12:00:00");
+          title += " (" + day.toLocaleDateString(french ? "fr-FR" : "en-GB", { day: "numeric", month: "long", year: "numeric" }) + ")";
+        }
+        option.value = v.path;
+        option.textContent = title;
+        option.selected = v.path === now.here;
+        select.appendChild(option);
+      });
+      select.parentNode.hidden = false;
+      select.addEventListener("change", function () {
+        var page = split().page;
+        var home = "/" + select.value + (page.indexOf("fr/") === 0 ? "fr/" : "");
+        var target = "/" + select.value + page;
+        fetch(target, { method: "HEAD" }).then(function (answer) {
+          location.href = answer.ok ? target : home;
+        }, function () { location.href = home; });
+      });
+    }).catch(function () {});
+  })();
+  </script>
+
+          </div>
+          
+        </aside>
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="./.." title="Sioul" class="md-header__button md-logo" aria-label="Sioul" data-md-component="logo">
+      
+  <img src="../assets/images/logo.svg" alt="Sioul">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer" aria-label="Navigation">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-menu" viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Sioul
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Health data and a certified host
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to light colours"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to light colours" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun-moon" viewBox="0 0 24 24"><path d="M12 2v2M14.837 16.385a6 6 0 1 1-7.223-7.222c.624-.147.97.66.715 1.248a4 4 0 0 0 5.26 5.259c.589-.255 1.396.09 1.248.715M16 12a4 4 0 0 0-4-4M19 5l-1.256 1.256M20 12h2"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to dark colours"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to dark colours" for="__palette_2" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Colours as the system has them"  type="radio" name="__palette" id="__palette_2">
+    
+      <label class="md-header__button md-icon" title="Colours as the system has them" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-moon" viewBox="0 0 24 24"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+      <div class="md-header__option">
+  <div class="md-select">
+    
+    <button class="md-header__button md-icon" aria-label="Select language">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-languages" viewBox="0 0 24 24"><path d="m5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6"/></svg>
+    </button>
+    <div class="md-select__inner">
+      <ul class="md-select__list">
+        
+          <li class="md-select__item">
+            <a href="/0.2.6/" hreflang="en" class="md-select__link">
+              English
+            </a>
+          </li>
+        
+          <li class="md-select__item">
+            <a href="/0.2.6/fr/" hreflang="fr" class="md-select__link">
+              Français
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</div>
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search" aria-label="Search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog" aria-label="Search">
+  <button type="button" class="md-search__button">
+    Search
+  </button>
+</div>
+      
+    
+    <div class="md-header__source">
+      
+        <a href="https://github.com/aurelienpierre/sioul" title="Go to repository" class="md-source" rel="noopener">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    aurelienpierre/sioul
+  </div>
+</a>
+      
+    </div>
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="./.." title="Sioul" class="md-nav__button md-logo" aria-label="Sioul" data-md-component="logo">
+      
+  <img src="../assets/images/logo.svg" alt="Sioul">
+
+    </a>
+    Sioul
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/aurelienpierre/sioul" title="Go to repository" class="md-source" rel="noopener">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    aurelienpierre/sioul
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_1" id="__nav_1_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  User guide
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_1_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_1">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  User guide
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Home
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_2" id="__nav_1_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  About Sioul
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  About Sioul
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./why.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Why Sioul works this way
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./how-it-is-built.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  How Sioul is built
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Built on research, and on refusals
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./glossary.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sioul's words
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_3" id="__nav_1_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Getting started
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Getting started
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./getting-started.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Getting started
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./install.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Install
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./first-steps.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The window and signing in
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./going-further.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Going further
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./second-device.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A second device
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_4" id="__nav_1_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sioul for…
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_4_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_4">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Sioul for…
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-parents.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Parents
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./clients.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Consultants and freelancers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-developers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Developers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-coworking.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Co-working
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-beauticians.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Beauticians
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-makers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Craftsmen and artists
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-health-professionals.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Health professionals
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_5" id="__nav_1_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The window
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_5_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_5">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  The window
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./porch.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The Porch
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./mail.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Mail
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./tasks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tasks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./agenda.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Agenda
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./contacts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Contacts and the map
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./notes.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Notes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./projects.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Projects
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./supplies.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Supplies
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./time.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Time and invoices
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./budgets.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Budgets and bank accounts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./papers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Papers and letters
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./health.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Health
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./sites.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sites
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./bookmarks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Bookmarks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./rules.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Rules: what Sioul does when something happens
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./accounts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Accounts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./settings.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Settings
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_6" id="__nav_1_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Across Sioul
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_6_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_6">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Across Sioul
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./hours.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Hours: work, your admin, leisure, meals, sleep
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./notifications.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What reaches you, and when
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./pauses.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Pauses: Free time and Pause
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./calls.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Calls: who may ring, and when
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./texts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Texts: read and sent from your computer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./ties.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Ties: the chain from any thing
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./sharing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sharing between your devices
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./ai-agent.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Using an AI agent
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_7" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_1_7" id="__nav_1_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reference
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_7_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_1_7">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Reference
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./status.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What is built, and how far it was tried
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./testing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  How Sioul is tested
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./compatibility.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Works with
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./without-sioul.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Your admin stays usable without Sioul
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./every-app.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Every app that reads what you keep
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./privacy-security.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Privacy and security
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./security-plan.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A security plan you can live with
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Health data and a certified host
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="health-data.html" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Health data and a certified host
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#in-short" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        In short
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-counts" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What counts as health data
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#yours-and-your-patients" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Yours, and your patients'
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-rule-in-france" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The rule, in France
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#where-to-begin" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Choosing where it is hosted: where to begin
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#choosing-a-nextcloud-host" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Choosing a Nextcloud host
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Choosing a Nextcloud host">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#before-you-sign" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Before you sign
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#setting-sioul-up-with-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Setting Sioul up with it
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-it-does-not-change" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What a certified host does not change
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="What a certified host does not change">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#what-sealing-still-does" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What sealing still does
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-far-encryption-goes" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        How far Sioul's encryption goes
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#without-a-host" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Without a host
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-sioul-will-not-do-for-you" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What Sioul will not do for you
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#why-it-works-this-way" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Why it works this way
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./technical.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  For technical readers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://sioul.aurelienpierre.com/dev/index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  For developers: the design notes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../privacy.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Privacy policy
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../terms.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Terms of use
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../support.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Support Sioul
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  For developers
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  For developers
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Overview
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_2" id="__nav_2_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Start here
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Start here
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/start-here.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A map of the code
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/rust.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Rust
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/qt-quick.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Qt Quick and QML
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/cxx-qt.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The bridge: CXX-Qt
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/fluent.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Strings: Fluent
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/android-basics.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Android, the basics
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/end-to-end.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A feature, end to end
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_3" id="__nav_2_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Design
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Design
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/design.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Design
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What the research says
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/roadmap.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Roadmap
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_4" id="__nav_2_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Research
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_4_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_4">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Research
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The research notes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/tasks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Starting and keeping up with tasks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/done-for-the-day.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Done for today
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/life-admin.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Life admin, beyond tasks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/wearables.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  One's own watch
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/platform.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Google, security keys, GitHub
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/bundling.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Bitwarden, antivirus, sounds, weather
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/capacity-budget.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A day's capacity
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/wellbeing-gain.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Well-being gain as a budget
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/time-estimation.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  How long things take
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/meal-prompts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Meals, naps and sleep prompts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/emergency-pause.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The pause for overwhelming moments
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/global-pause.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Free time, the good moment
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/call-screening.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Screening phone calls
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/android-chats.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Chats on Android
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/sms.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Texts and notifications on the computer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/android-providers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Android's providers and DAVx⁵
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/spam-filter.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The spam filter's evidence
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/openpgp-card.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  OpenPGP on a security key
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/colour.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Colours on the screen
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/calls.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Devices of calls in sites
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/secure-mailboxes.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Secure mailboxes and their record
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/agendas.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Parents, children and two homes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/availability-sharing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sharing one's availability
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/budgets.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Budgets from one income to the next
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/money-ledger.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Money movements, fees and payouts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/persons.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The persons one does admin for
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/mail-topics.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sorting mail by topic
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/link-graph.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The chain of ties
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/android-holding.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Holding other apps' notifications
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/devices.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A device for each part of life
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/invoicing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Invoices: the law and the standard
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/calendar-contacts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  An event's contact and categories
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_5" id="__nav_2_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Building
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_5_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_5">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Building
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/building.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Building and running
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/android.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Android
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/architecture.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Architecture
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/i18n.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Languages
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/words.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The words Sioul looks for
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_6" id="__nav_2_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reference
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_6_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_6">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Reference
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/api.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  API reference
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/qml.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  QML files
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_7" id="__nav_2_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Mail
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_7">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Mail
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/porch.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The Porch
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/spam-filter.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Your own spam filter
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/topics.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Mail topics
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/client.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Mail, contacts, calendars
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/servers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What Sioul asks of a server
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/persons.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Persons
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/clients.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Clients and their files
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/notes-folder.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The notes folder
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/virtual-secretary.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Virtual Secretary
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_8" id="__nav_2_8_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tasks and time
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_8_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_8">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Tasks and time
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/tasks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tasks, notes, links, focus
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/capacity.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What a day holds
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/pauses.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The two pauses
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/attention.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What reaches you, and when
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/notifications.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Notifications
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/do-not-disturb.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Do not disturb
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/reviews.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The end of the day
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/areas.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Areas and hours
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/reminders.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reminders
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/rules.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Rules
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/projects.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Projects, time, invoices
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/sounds.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sounds
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_9" id="__nav_2_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Money and papers
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_9_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_9">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Money and papers
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/accounting.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Accounting
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/papers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Papers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/supplies.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Supplies
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_10" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_10" id="__nav_2_10_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Elsewhere
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_10_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_10">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Elsewhere
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/formats.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Formats and the way out
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/compatibility.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Compatibility
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/extensions.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Extensions
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/google.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Google
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/microsoft.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Microsoft
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/github.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  GitHub
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/sites.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sites
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/bookmarks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Bookmarks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/colour.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Colours on the screen
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/health.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Health
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/database.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Several devices
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/store.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The sealed store
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/texts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Texts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/ai.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  AI
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/mcp.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  AI agents (MCP)
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  
+                    
+                    
+                    
+                      
+                    
+                    
+                      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+                      <div class="md-sidebar-button__wrapper">
+                        <label class="md-sidebar-button" for="__toc"></label>
+                      </div>
+                    
+                  
+                  <div class="md-sidebar__inner">
+                    
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#in-short" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        In short
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-counts" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What counts as health data
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#yours-and-your-patients" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Yours, and your patients'
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-rule-in-france" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The rule, in France
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#where-to-begin" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Choosing where it is hosted: where to begin
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#choosing-a-nextcloud-host" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Choosing a Nextcloud host
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Choosing a Nextcloud host">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#before-you-sign" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Before you sign
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#setting-sioul-up-with-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Setting Sioul up with it
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-it-does-not-change" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What a certified host does not change
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="What a certified host does not change">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#what-sealing-still-does" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What sealing still does
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-far-encryption-goes" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        How far Sioul's encryption goes
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#without-a-host" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Without a host
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-sioul-will-not-do-for-you" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What Sioul will not do for you
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#why-it-works-this-way" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Why it works this way
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+  
+  
+
+
+<h1 id="health-data">Health data and a certified host<a class="headerlink" href="#health-data" title="Permanent link">&para;</a></h1>
+<h2 id="in-short">In short<a class="headerlink" href="#in-short" title="Permanent link">&para;</a></h2>
+<p>For a health professional, an appointment, a contact card or a message that names a patient is health data. In France, whoever keeps it on their servers for you must be certified to host health data (the HDS certification, « hébergeur de données de santé »), and sealing it first changes nothing (<a href="#the-rule-in-france">The rule, in France</a>).</p>
+<p>Sioul is a program on your devices: it hosts nothing, and nothing goes to its developer. A certification belongs to a host, never to a program, so Sioul is not certified and cannot be. What Sioul can do is send everything it keeps off your devices to one place you choose. Two places are open to patients' data:</p>
+<ul>
+<li><strong>A certified host.</strong> A Nextcloud at a host whose certificate covers it holds your agendas and contacts, the folder between your devices and your notes: everything Sioul sends off your devices, in one place (<a href="#choosing-a-nextcloud-host">Choosing a Nextcloud host</a>, <a href="#setting-sioul-up-with-it">Setting Sioul up with it</a>). Where to begin among the big providers: <a href="#where-to-begin">Choosing where it is hosted</a>.</li>
+<li><strong>Nobody else.</strong> Your own devices, and a server you own and run yourself (<a href="#without-a-host">Without a host</a>).</li>
+</ul>
+<p>Sioul draws one line through what you keep (<a href="#yours-and-your-patients">Yours, and your patients'</a>): <strong>your notes, papers and letters are yours</strong>, about you alone, and stay ordinary files that Nextcloud Notes, an Obsidian vault and any file manager open; <strong>a client's file is the one place for a client or a patient</strong>, sealed on your devices and between them.</p>
+<p>France is this page's example. Where you work, check the law.</p>
+<h2 id="what-counts">What counts as health data<a class="headerlink" href="#what-counts" title="Permanent link">&para;</a></h2>
+<p>An appointment, a contact or a message that names a patient is health data, wherever it is kept; so is the mere fact of being someone's patient. The GDPR counts « la prestation de services de soins de santé » (art. 4, 15), and the CNIL and the Ordre des médecins say that « la simple connaissance d'une consultation d'un spécialiste peut donner une indication sur l'état de santé » (CNOM-CNIL guide, June 2018, fiche 2). The Court of Justice holds that data revealing health by deduction are health data (<em>Lindenapotheke</em>, C-21/23, 4 October 2024).</p>
+<p>So in Sioul, for a practice: the agenda that holds your appointments, the address book that holds your patients' cards, the texts and calls your phone receives from them, and your clients' files. Your notes, papers and letters are not meant to be among them (<a href="#yours-and-your-patients">below</a>).</p>
+<p>The people you care for are not your household: for their data you are what the law calls the controller, with its duties (a record of what you keep, telling them, their rights, security). Where you work, check the law.</p>
+<h2 id="yours-and-your-patients">Yours, and your patients'<a class="headerlink" href="#yours-and-your-patients" title="Permanent link">&para;</a></h2>
+<p>Sioul keeps what you write in two kinds, each treated its own way:</p>
+<ul>
+<li><strong>Your notes, papers and letters are yours.</strong> Sioul assumes that whatever they hold is about you: your own admin, your life, the running of your practice, never a patient. So they stay ordinary files, readable without Sioul. Your notes are Markdown files in a folder that Nextcloud Notes and an Obsidian vault read and write as Sioul does; your papers and the scans of your letters are PDF files and images in folders of your own, which any file manager opens, on each device and in your Nextcloud's web page (<a href="sharing.html#plain-files-on-your-server">Plain files on your server</a>, <a href="without-sioul.html#what-opens-your-data">Your admin stays usable without Sioul</a>). The notes and papers on your Nextcloud, kept there as plain files as Sioul now does unless you choose otherwise, are taken as yours in the same way.</li>
+<li><strong>A client's file is the one place for a client or a patient.</strong> What you keep about someone you work for (their description, your notes on each session, their records, their attachments) goes in their client's file, and nowhere else. <!-- relies: clients-view --> Of what you write, client files alone are sealed wherever they are: on each device's disk and in the folder between your devices, read only by Sioul on your devices (<a href="sharing.html#what-travels-from-this-device">What travels from this device</a>).</li>
+</ul>
+<p>Write a patient's words in their client's file, never in a note, a paper or a letter: the notes Nextcloud Notes or Obsidian read and the papers a file manager opens are open to every program you allow on them, and to whoever runs the server.</p>
+<h2 id="the-rule-in-france">The rule, in France<a class="headerlink" href="#the-rule-in-france" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Whoever hosts must be certified.</strong> « Toute personne qui héberge des données de santé à caractère personnel recueillies à l'occasion d'activités de prévention, de diagnostic, de soins ou de suivi social et médico-social, pour le compte de personnes physiques ou morales à l'origine de la production ou du recueil de ces données ou pour le compte du patient lui-même réalise cet hébergement dans les conditions prévues au présent article » (Code de la santé publique, art. L. 1111-8, I); that host « est titulaire d'un certificat de conformité » (II).</li>
+<li><strong>Checking it is yours.</strong> The controllers who confide this hosting to a third party « s'assurent que celui-ci est titulaire du certificat de conformité » (art. R. 1111-8-8, II).</li>
+<li><strong>Hosting is any of six activities</strong>, all or some of them done for you (art. R. 1111-9, as rewritten by décret n° 2026-209 of 24 March 2026, in force since 27 March 2026): the physical sites, the hardware, the virtual infrastructure, the platform that runs the applications, « l'administration et l'exploitation du système d'information contenant les données de santé », and « la sauvegarde des données de santé, notamment leur conservation dans le cadre d'un archivage électronique ». A host is certified for the activities it does: for a Nextcloud run for you, look for the administration and operation, and the backup, on a certificate, not only the data centre.</li>
+<li><strong>Who certifies.</strong> A certification body accredited for it issues the certificate, against a référentiel drawn up by the Agence du numérique en santé and approved by the minister (art. R. 1111-10).</li>
+<li><strong>A contract.</strong> « La prestation d'hébergement de données de santé à caractère personnel fait l'objet d'un contrat » (art. L. 1111-8, I). Since 26 September 2026 it holds at least fifteen clauses (art. R. 1111-11, I), among them the scope of the host's certificate with its dates, the places where the data are hosted, how access to them is controlled, a ban on using them for anything else, and the return of the data at the end.</li>
+<li><strong>Through a provider.</strong> When you go through a provider that itself relies on a certified host, your contract with that provider repeats those clauses as they stand in the provider's contract with the host (art. R. 1111-11, II).</li>
+<li><strong>In Europe.</strong> Since 26 September 2026, health data are stored « exclusivement sur le territoire d'un Etat membre de l'Union européenne ou partie à l'accord sur l'Espace économique européen »; a transfer or a remote access outside it is allowed only under the GDPR's adequacy decisions or appropriate safeguards, which the contract then describes (art. R. 1111-9-1). When the host or one of its subcontractors is subject to a non-European law that could force a transfer or an access, the contract lists those laws, and otherwise says there are none (art. R. 1111-11, I, 15°); the host publishes and keeps up to date a map of its transfers outside Europe, its remote accesses and their risks (art. R. 1111-11, III).</li>
+<li><strong>Sealing changes nothing.</strong> « Le chiffrement n'a pas d'impact sur l'obligation de certification. La nature de la donnée de santé à caractère personnel n'est pas modifiée » (Agence du numérique en santé, FAQ updated 21 April 2026). Sioul's sealing protects your patients from a breach; it does not make an uncertified host lawful (<a href="#what-sealing-still-does">What sealing still does</a>).</li>
+</ul>
+<p>Where you work, check the law.</p>
+<h2 id="where-to-begin">Choosing where it is hosted: where to begin<a class="headerlink" href="#where-to-begin" title="Permanent link">&para;</a></h2>
+<div class="admonition warning">
+<p class="admonition-title">Checked on 4 December 2026: where to begin, not advice</p>
+<p>What follows was read on 4 December 2026, in the Agence du numérique en santé's <a href="https://esante.gouv.fr/produits-services/cybersecurite/hds/liste-des-hebergeurs-certifies">list of certified hosts</a> and on each provider's own pages. Certificates, what they cover, plans and contracts change. This is where to begin your own search, not advice and not an endorsement: Sioul guarantees nothing about any provider. Check the official list and each provider's own page at the time you read this, and the contract you sign.</p>
+</div>
+<p><strong>Why it matters.</strong> In France, whoever keeps your patients' data on their servers must be certified for it, and the Agency holds that « le chiffrement n'a pas d'impact sur l'obligation de certification » (FAQ updated 21 April 2026): data sealed by Sioul at a provider still call for a certified provider (<a href="#the-rule-in-france">The rule, in France</a>). Sealing still counts: a breach then reveals nothing readable, and the GDPR spares telling each patient of a breach of data made unintelligible (art. 34, 3, a; <a href="#what-sealing-still-does">What sealing still does</a>).</p>
+<p><strong>Nothing hosted at a provider.</strong> Agendas, task lists and address books kept on your devices only (marked with a disk, <a href="agenda.html#several-agendas">Several agendas</a>) and your clients' files travel between your devices sealed. When that sharing goes through a peer-to-peer sync such as Syncthing, or through a server you own and run yourself, no provider holds them, and no certification is asked (<a href="#without-a-host">Without a host</a>).</p>
+<p><strong>At a provider.</strong> "On the list" is the Agency's list as captured on 4 December 2026, by its exact entry; the other columns give each provider's own words.</p>
+<table>
+<thead>
+<tr>
+<th>Provider</th>
+<th>On the list</th>
+<th>What the certificate covers, by its own page</th>
+<th>Plan and contract</th>
+<th>Access from outside the EEA, by its own statement</th>
+<th>Its sync app on computers</th>
+<th>Pages to check</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Google (Workspace, Drive)</td>
+<td>Yes: "GOOGLE LLC WORKSPACE", activities 1–5</td>
+<td>Google Workspace "when used by enterprise customers", Drive and Calendar among its products; no backup activity (6)</td>
+<td>Workspace Business Standard or above for data stored in Europe (Business Starter has no data regions); the HDS addendum with Google Cloud France SARL, through Google's sales. Not a personal Google account</td>
+<td>Yes, under the EU–U.S. Data Privacy Framework. Risk of access under a foreign law: "No"</td>
+<td>Windows, macOS; none on Linux</td>
+<td><a href="https://cloud.google.com/security/compliance/hds">HDS page</a>, <a href="https://services.google.com/fh/files/misc/hds2_representation_of_guarantees.pdf">statement of guarantees</a></td>
+</tr>
+<tr>
+<td>Microsoft (Microsoft 365, OneDrive)</td>
+<td>Yes: "MICROSOFT CORPORATION", activities 1, 2, 3, 4, 6 (its own page names all six: check the certificate)</td>
+<td>Microsoft 365's "Core Online Services" provisioned from France and European Union geographies; Azure</td>
+<td>A business Microsoft 365, with the HDS terms through Microsoft's licensing contact. A personal OneDrive is not among those services (inferred, not stated)</td>
+<td>Its statement, on Microsoft's Service Trust Portal, could not be read without signing in (see under the table)</td>
+<td>Windows, macOS; none on Linux</td>
+<td><a href="https://learn.microsoft.com/en-us/compliance/regulatory/offering-hds-france">HDS page</a>, <a href="https://servicetrust.microsoft.com/ViewPage/RegionalFrance">Regional Resources for France</a></td>
+</tr>
+<tr>
+<td>Amazon (AWS)</td>
+<td>Yes: "AMAZON WEB SERVICES INC", activities 1–6</td>
+<td>The services under its ISO 27001 certificate, with data at rest in its six EEA regions. WorkDocs, its drive, closed on 25 April 2025</td>
+<td>An AWS account, with its data processing addendum and HDS addendum (AWS EMEA SARL)</td>
+<td>Yes, under the Data Privacy Framework or standard contractual clauses. Risk under a foreign law: "No"</td>
+<td>None: storage (S3) through another program, such as rclone</td>
+<td><a href="https://aws.amazon.com/compliance/hds/">HDS page</a>, <a href="https://d1.awsstatic.com/onedam/marketing-channels/website/aws/en_US/whitepapers/compliance/AWS-HDS_v2_Certification.pdf">statement of guarantees</a></td>
+</tr>
+<tr>
+<td>Box</td>
+<td>Yes: "BOX, INC.", activities 1, 2, 3, 4, 6</td>
+<td>Box's platform, run on AWS and Google Cloud; storage in Europe through Box Zones</td>
+<td>A business account: an updated agreement with Box, and a zone in Europe set by its administrator</td>
+<td>Yes. Risk under a foreign law: "Yes; Box is headquartered in the United States"</td>
+<td>Windows, macOS (Box Drive); none on Linux</td>
+<td><a href="https://www.box.com/trust">Trust Center</a>: certificate and statement of guarantees</td>
+</tr>
+<tr>
+<td>OVHcloud</td>
+<td>Yes: "OVH GROUPE", activities 1–6</td>
+<td>Product by product (dedicated servers, Public Cloud, Object Storage and others), each with its own table</td>
+<td>Servers or storage on a business account, its health data option switched on (<a href="#choosing-a-nextcloud-host">below</a>)</td>
+<td>« Non, aucun accès aux données depuis un pays tiers à l'Espace Économique Européen ». Foreign law: « Non »</td>
+<td>None of its own: Nextcloud on its servers</td>
+<td><a href="https://docs.ovhcloud.com/fr/guides/account-and-service-management/account-information/hds-garanties">Statement of guarantees</a></td>
+</tr>
+<tr>
+<td>Scaleway</td>
+<td>Yes: "SCALEWAY", activities 1–5</td>
+<td>Instances and Block Storage, activities 1 to 4 (its certificate in BSI's directory, read on 3 December 2026)</td>
+<td>A contract for health data, servers in its Paris region (<a href="#choosing-a-nextcloud-host">below</a>)</td>
+<td>Its HDS page could not be read on 4 December 2026</td>
+<td>None of its own: Nextcloud on its servers</td>
+<td><a href="https://www.scaleway.com/en/security-and-compliance/hds/">HDS page</a>, <a href="https://www.bsigroup.com/en-GB/products-and-services/assessment-and-certification/validation-and-verification/client-directory-certificate/HDS%20809731">certificate</a></td>
+</tr>
+<tr>
+<td>Apple (iCloud)</td>
+<td>No</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>Windows (iCloud for Windows), macOS; none on Linux</td>
+<td>The list</td>
+</tr>
+<tr>
+<td>Dropbox</td>
+<td>No</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>Linux, Windows, macOS</td>
+<td>The list</td>
+</tr>
+<tr>
+<td>Infomaniak (kDrive)</td>
+<td>No</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>Linux, Windows, macOS</td>
+<td>The list</td>
+</tr>
+<tr>
+<td>Proton (Drive)</td>
+<td>No</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>Windows, macOS; on Linux, a command line only</td>
+<td>The list</td>
+</tr>
+<tr>
+<td>pCloud</td>
+<td>No</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>Linux, Windows, macOS</td>
+<td>The list</td>
+</tr>
+<tr>
+<td>Murena</td>
+<td>No</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>Nextcloud's apps and eDrive; Sioul reaches it over WebDAV</td>
+<td>The list</td>
+</tr>
+<tr>
+<td>Hetzner (Storage Share)</td>
+<td>No</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>Not checked</td>
+<td>The list</td>
+</tr>
+<tr>
+<td>IONOS</td>
+<td>No</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>Not checked</td>
+<td>The list</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Not on the list</strong>, on 4 December 2026, under any name or brand searched: Apple, Dropbox, Infomaniak, Proton, pCloud, Murena, Hetzner and IONOS; a web search found no HDS certificate of theirs that day. In France, by the Agency's FAQ, your patients' data do not go there, sealed or not.</p>
+<p><strong>Nextcloud offers.</strong> The list names companies, not products: a certified Nextcloud is found by the company that runs it. AZNetwork, Bretagne Telecom, Aqua Ray and Leviia, behind the Nextcloud offers <a href="#choosing-a-nextcloud-host">below</a>, were on it on 4 December 2026.</p>
+<p><strong>Each answer is the provider's own.</strong> A statement of guarantees is a declaration, not a check. They can differ: Box answers that its subprocessors AWS and Google Cloud are exposed to a foreign law, where AWS and Google each answer "No" for themselves.</p>
+<p><strong>Microsoft and a foreign law.</strong> Before the French Senate's inquiry commission on public procurement, on 10 June 2025, under oath, Microsoft France's director of public and legal affairs was asked whether data entrusted to Microsoft would never be handed to the U.S. government on an injunction without the French authorities' consent. The answer: « Non, je ne peux pas le garantir, mais, encore une fois, cela ne s'est encore jamais produit ».</p>
+<p><strong>How Sioul uses any of them.</strong> Sioul has no connector for any drive, by design. On each device, a sync app (the provider's own, or another program that keeps a folder in step) keeps a plain folder, and Sioul seals what it writes there (<a href="sharing.html#how-it-works">How it works</a>). WebDAV, an open protocol, is the one exception: with a Nextcloud, Sioul reaches the server itself. Nothing in Sioul changes from one drive to another. A certificate covers a drive only under the plan and the contract it names: the same app signed in to a personal account is not covered. On a phone, keep the folder on the device, not online only (<a href="sharing.html#on-a-phone">On Android</a>).</p>
+<details class="info">
+<summary>Sources, read on 4 December 2026</summary>
+<ul>
+<li>Agence du numérique en santé, list of certified hosts, <a href="https://esante.gouv.fr/produits-services/cybersecurite/hds/liste-des-hebergeurs-certifies">https://esante.gouv.fr/produits-services/cybersecurite/hds/liste-des-hebergeurs-certifies</a>: 413 hosts, all HDS 2.0, read whole on 4 December 2026. Each provider was searched by every name and brand above.</li>
+<li>Google: its HDS page, <a href="https://cloud.google.com/security/compliance/hds">https://cloud.google.com/security/compliance/hds</a>; its statement of guarantees (June 2025), <a href="https://services.google.com/fh/files/misc/hds2_representation_of_guarantees.pdf">https://services.google.com/fh/files/misc/hds2_representation_of_guarantees.pdf</a>; Workspace's data regions (updated 3 December 2026), <a href="https://knowledge.workspace.google.com/admin/compliance/choose-a-geographic-location-for-your-data">https://knowledge.workspace.google.com/admin/compliance/choose-a-geographic-location-for-your-data</a>.</li>
+<li>Microsoft: its HDS page (6 August 2026), <a href="https://learn.microsoft.com/en-us/compliance/regulatory/offering-hds-france">https://learn.microsoft.com/en-us/compliance/regulatory/offering-hds-france</a>; its Service Trust Portal, not readable without signing in. The French Senate's record of 10 June 2025, <a href="https://senat.fr/compte-rendu-commissions/20250609/ce_commande_publique.html">https://senat.fr/compte-rendu-commissions/20250609/ce_commande_publique.html</a>.</li>
+<li>Amazon: its HDS page, <a href="https://aws.amazon.com/compliance/hds/">https://aws.amazon.com/compliance/hds/</a>; its statement of guarantees (August 2026), <a href="https://d1.awsstatic.com/onedam/marketing-channels/website/aws/en_US/whitepapers/compliance/AWS-HDS_v2_Certification.pdf">https://d1.awsstatic.com/onedam/marketing-channels/website/aws/en_US/whitepapers/compliance/AWS-HDS_v2_Certification.pdf</a>; its services in full shutdown, <a href="https://docs.aws.amazon.com/general/latest/gr/full_shutdown_services.html">https://docs.aws.amazon.com/general/latest/gr/full_shutdown_services.html</a>.</li>
+<li>Box: its Trust Center, <a href="https://www.box.com/trust">https://www.box.com/trust</a>, and the statement of guarantees it links (13 March 2026); "Box Achieves Health Data Hosting (HDS) Certification in France" (5 July 2023), <a href="https://blog.box.com/box-achieves-health-data-hosting-hds-certification-france">https://blog.box.com/box-achieves-health-data-hosting-hds-certification-france</a>; Box Zones, <a href="https://www.box.com/en-gb/zones">https://www.box.com/en-gb/zones</a>.</li>
+<li>OVHcloud: its statement of guarantees (24 February 2025), <a href="https://docs.ovhcloud.com/fr/guides/account-and-service-management/account-information/hds-garanties">https://docs.ovhcloud.com/fr/guides/account-and-service-management/account-information/hds-garanties</a>.</li>
+<li>Scaleway: its HDS page, not readable on 4 December 2026; its certificate as read on 3 December 2026 (sources at the end of this page).</li>
+<li>The sync apps, from each provider's help pages, through a web search's summaries: <a href="https://support.google.com/drive/answer/2375082">https://support.google.com/drive/answer/2375082</a>, <a href="https://help.dropbox.com/installs/dropbox-desktop-app-for-linux">https://help.dropbox.com/installs/dropbox-desktop-app-for-linux</a>, <a href="https://support.apple.com/103232">https://support.apple.com/103232</a>, <a href="https://www.infomaniak.com/en/support/faq/617/install-kdrive-on-linux">https://www.infomaniak.com/en/support/faq/617/install-kdrive-on-linux</a>, <a href="https://proton.me/drive/download">https://proton.me/drive/download</a>, <a href="https://www.pcloud.com/download-free-online-cloud-file-storage.html">https://www.pcloud.com/download-free-online-cloud-file-storage.html</a>; Box's and Microsoft's answers on their community forums on Linux.</li>
+</ul>
+</details>
+<h2 id="choosing-a-nextcloud-host">Choosing a Nextcloud host<a class="headerlink" href="#choosing-a-nextcloud-host" title="Permanent link">&para;</a></h2>
+<div class="admonition warning">
+<p class="admonition-title">A pointer, not a guarantee</p>
+<p>The hosts named on this page are pointers only, as their own pages and certificates read on 3 December 2026. Sioul guarantees nothing about any of them, their certificates or their contracts, and naming one is no advice to choose it. Certifications, offers and rules change: when you set things up, check them at the source, in the Agency's list of certified hosts, in the host's certificate and in the contract you sign.</p>
+</div>
+<p>Two kinds of offer fit, both at a host certified for what it does for you:</p>
+<ul>
+<li><strong>A Nextcloud the host runs for you.</strong> It installs Nextcloud, updates it and backs it up; you only sign in. Its certificate must cover running the system and its backups, not only the data centre, and name the service you take. The simplest choice for one practitioner.</li>
+<li><strong>A certified server on which you run Nextcloud yourself.</strong> The host answers for the building, the machines and what runs them; installing Nextcloud, updating it, watching it and backing it up is your work. Someone you pay to do it for you hosts too, and needs the certification for it.</li>
+</ul>
+<p>Some companies sell a Nextcloud that they run on another company's certified servers. The law foresees it: your contract with them repeats the clauses of their contract with the certified host (<a href="#the-rule-in-france">The rule, in France</a>). Ask which of the two is certified for running your Nextcloud and for its backups, and get it in writing.</p>
+<p>What does not fit: a Nextcloud at a host that is not certified, wherever its servers are; a sync app's cloud carrying Sioul's folder or your notes, unless its provider is certified for that drive under the plan and contract you have, which a personal account is not (<a href="#where-to-begin">Where to begin</a>).</p>
+<h3 id="before-you-sign">Before you sign<a class="headerlink" href="#before-you-sign" title="Permanent link">&para;</a></h3>
+<ol>
+<li><strong>The list.</strong> The company you sign with is on the Agence du numérique en santé's list of certified hosts, under its own name, for the activities it does for you: for a Nextcloud it runs, the administration and operation, and the backup, among them. A company it relies on for the rest (the data centre, the servers) is on the list too.</li>
+<li><strong>The certificate.</strong> Ask for it, or find it on the host's site: it names the référentiel's version, the activities, the sites and the dates it is valid. Check that it is valid today, and that the service you take is within it.</li>
+<li><strong>The contract.</strong> A contract for hosting health data that names that service, signed before a patient's data go there, with the clauses the law asks for.</li>
+<li><strong>Where, and who.</strong> The contract names where your data are kept, backups included, in Europe, and the non-European laws, if any, that could force the host or its subcontractors to hand them over; the host's map of transfers says the same in public.</li>
+<li><strong>What Sioul needs.</strong> Calendars and contacts (CalDAV and CardDAV) as well as files (WebDAV), and a password that a program on your devices may use, an app password best. Some offers sell calendars and contacts as an option, some cap how many devices connect at once, and some start at many users.</li>
+</ol>
+<p>Sioul checks none of this for you (<a href="#what-sioul-will-not-do-for-you">What Sioul will not do for you</a>).</p>
+<details class="note">
+<summary>What some hosts said of themselves, read on 3 December 2026</summary>
+<p>A pointer only, like the rest of this section: what each host's own pages, terms and certificate said on 3 December 2026. The Agency's list was not read for this table, and no contract was; on 4 December 2026 the list named AZNetwork, Bretagne Telecom, Aqua Ray and Leviia, and no entry under the names Medical Cloud or Axess. Sioul guarantees nothing about these hosts; check the list, the certificate and the contract yourself before you sign. Leaving a host out says nothing of it.</p>
+<table>
+<thead>
+<tr>
+<th>Host</th>
+<th>What its pages say</th>
+<th>Before you sign</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Medical Cloud</td>
+<td>A Nextcloud it runs for health professionals, alone or in a practice: plans of up to 10, 100 and 300 GB for 1 to 50 people, a dedicated server above 50; calendar and contacts are options in every plan. Its terms of sale (version of 10 October 2026) name its certified hosts, AZNetwork and Bretagne Telecom (Blue), with servers in France, and keep the maintenance and the security of its service for itself. The certificates on those two hosts' sites: AZNetwork, HDS version 2, the six activities, valid until 6 April 2028; Bretagne Telecom, HDS version 2, valid until 24 February 2028.</td>
+<td>That the calendar and contacts options are in your plan; that your contract repeats its hosts' clauses, and which company is certified for running your Nextcloud; its terms allow three devices or sessions at once per account unless you buy more, so count the devices where Sioul will run.</td>
+</tr>
+<tr>
+<td>Axess</td>
+<td>A Nextcloud it hosts and runs on its own cloud, which it says is certified for health data, or one it installs at your place. The certificate on its site: HDS version 2.0, the six activities, valid from 29 December 2025 to 28 December 2028, for hosting infrastructures and managed services.</td>
+<td>That the service you take is within its certificate; what the smallest offer is.</td>
+</tr>
+<tr>
+<td>Aqua Ray</td>
+<td>A Nextcloud it sets up and runs on its private cloud, in its data centre near Paris. Its pages say it is certified to host health data on its Secure Private Cloud and its Managed Private Cloud. Its certificate was not found on its site.</td>
+<td>The certificate, and which offer it covers; that your Nextcloud runs on that offer, in writing.</td>
+</tr>
+<tr>
+<td>Leviia (Leviia Next)</td>
+<td>A Nextcloud it runs for organisations, with calendars and contacts, from 100 users. Its pages say its services are certified ISO 27001 and HDS, in data centres in France. Its certificate was not read.</td>
+<td>The certificate. From 100 users, it fits a group practice or a health centre, not one practitioner.</td>
+</tr>
+<tr>
+<td>OVHcloud</td>
+<td>Servers on which you run Nextcloud. Its documentation (updated 27 January 2026) lists its dedicated servers and Public Cloud instances as certified, with a Business or Enterprise support plan and its option for health data switched on, in its Control Panel or by asking it. For these, its table of guarantees lists the sites, the hardware, the virtual infrastructure, the platform and backups, not running your Nextcloud. That documentation still names the 2018 version of the référentiel.</td>
+<td>Its certificate in force; that the option is on for each server.</td>
+</tr>
+<tr>
+<td>Scaleway</td>
+<td>Servers on which you run Nextcloud, in its Paris region, under a contract for health data signed with it. Its certificate, in its certification body's public directory (HDS 2024, valid until 27 June 2027), covers its Instances and Block Storage for activities 1 to 4. Its documentation asks you to tag each server for health data and leaves backups to you, within France.</td>
+<td>The contract; how your backups are kept, since its certificate names no backup activity.</td>
+</tr>
+</tbody>
+</table>
+</details>
+<h2 id="setting-sioul-up-with-it">Setting Sioul up with it<a class="headerlink" href="#setting-sioul-up-with-it" title="Permanent link">&para;</a></h2>
+<p>The aim: every place Sioul sends something off your devices is that one certified Nextcloud. Nextcloud is the one server Sioul reaches for all of it, which is why it is the host to look for.</p>
+<ol>
+<li><strong>Your agendas and contacts.</strong> <strong>Accounts ▸ Add an account ▸ Add contacts and calendars</strong>: your Nextcloud's address, your login, its password or an app password made there (<a href="accounts.html#add-an-account">Accounts</a>). Then Agenda ⚙ ▸ <strong>New events go into</strong> its calendar, and Contacts ⚙ ▸ <strong>New contacts go into</strong> its address book (<a href="agenda.html#the-agenda-settings">The Agenda settings</a>, <a href="contacts.html#the-contacts-settings">The Contacts settings</a>). An agenda that holds appointments belongs on that account, and nowhere else.</li>
+<li><strong>What already names a patient elsewhere</strong> moves there: an event with <strong>Calendar</strong> in its editor (<a href="agenda.html#the-agenda-settings">The Agenda settings</a>), contacts with <strong>Merge into…</strong> or <strong>Remove…</strong> in Contacts ⚙ ▸ <strong>Address books</strong> (<a href="contacts.html#address-books">Address books</a>). Check on the new server, then remove the old agenda: Sioul keeps a copy of it first (<a href="agenda.html#agendas-on-their-servers">Your agendas on their servers</a>). The old server's trash may keep it for a while: empty it there.</li>
+<li><strong>The folder between your devices.</strong> <strong>Settings ▸ Sharing ▸ Between your devices</strong>: <strong>Sioul keeps it in step with your Nextcloud itself</strong>, that account, a folder there (<code>Documents/Sioul</code>), and your passphrase (<a href="sharing.html#setting-it-up">Setting it up</a>). A new device joins with <strong>Join your other devices ▸ Sign in to another Nextcloud</strong> (<a href="sharing.html#a-new-device-through-your-nextclouds-sign-in">A new device</a>). Every part then lands at that host alone, sealed: your clients' files, the texts and calls your phone shares, your drafts and invoices. <strong>No sync app of an uncertified cloud</strong> (a personal Dropbox, Google Drive or OneDrive, a Nextcloud at an uncertified host) may carry Sioul's folder, nor your notes folder. A certified provider's drive may, under the plan and contract its certificate covers (<a href="#where-to-begin">Where to begin</a>).</li>
+<li><strong>Notes, papers and letters, yours.</strong> <strong>Settings ▸ Sharing ▸ Notes, papers and letters on your server</strong>: <strong>As plain files on your server</strong>, and <strong>Your server</strong>, the same Nextcloud, so that a slip still lands at a certified host (<a href="sharing.html#plain-files-on-your-server">Plain files on your server</a>). They stay ordinary files there, for Nextcloud Notes, an Obsidian vault and your file manager. They hold nothing of your patients: each patient's client file is there for that (<a href="#yours-and-your-patients">Yours, and your patients'</a>).</li>
+<li><strong>Mail.</strong> Your mail provider keeps every message on its servers: a mailbox that holds messages naming patients is hosting too. Choose a mail host certified for it, or keep patients out of ordinary mail. To write to a patient by ordinary mail, encrypt it and send the secret apart, by another way (CNIL, référentiel for practices, §10; <a href="privacy-security.html#encrypted-mail">Encrypted mail</a>). Secure health messaging (MSSanté in France) is reached through software made for it, not Sioul.</li>
+<li><strong>Backups.</strong> A backup at a provider is hosting; a backup on a disk you keep is not. Your certified host's own backups count only if its certificate covers them.</li>
+<li><strong>AI agents.</strong> What an agent reads goes to the company that runs its model, which takes no part in the care: in <strong>Settings ▸ AI agents</strong>, keep <strong>Things in no project</strong> closed (your agenda, contacts, papers, and your phone's messages and calls among them), and leave the projects that touch patients closed (<a href="ai-agent.html#choosing-what-an-agent-sees">Choosing what an agent sees</a>). That an agent is a disclosure is Sioul's reading of the secret (CSP art. L. 1110-4), not a ruling.</li>
+<li><strong>Your phone.</strong> Sioul on Android reaches the same Nextcloud itself. Another app that reads the same calendars and contacts on your phone (DAVx⁵, the phone's calendar) keeps a copy on your own device: no host, but its notices and widgets may show a patient's name on a locked screen. The CNIL asks to limit what a phone or a tablet holds of health data, and to protect it as your other devices.</li>
+</ol>
+<p>Each step is yours to check. Sioul does not know whether a host is certified.</p>
+<h2 id="what-it-does-not-change">What a certified host does not change<a class="headerlink" href="#what-it-does-not-change" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>You stay the controller.</strong> The host keeps the data for you; your duties stay yours: the record of what you keep, telling your patients, their rights, the security of your own devices. The CNIL expects of a practice a secret to unlock phones and tablets, a session that locks by itself, a second factor for whoever reads health data, encrypted storage, regular backups (référentiel for practices, §10). Sioul adds no lock of its own: lock your session when you walk away.</li>
+<li><strong>The host reads what is not sealed.</strong> Your calendars and contacts are ordinary CalDAV and CardDAV on its server, and plain notes are plain files: the host and its administrators can read them, as any server's can. The certification and the contract bind what it may do with them; they do not hide them. That is one more reason to keep patients out of your notes.</li>
+<li><strong>Who you share with sees what you share.</strong> An agenda shared with a secretary or a colleague shows them its titles; a read-only link shows them to whoever has it.</li>
+</ul>
+<h3 id="what-sealing-still-does">What sealing still does<a class="headerlink" href="#what-sealing-still-does" title="Permanent link">&para;</a></h3>
+<p>Sealed, a breach of your devices' files or of the sharing folder does not reveal your patients: the GDPR spares telling each person of a breach when the data are unintelligible to whoever reads them (art. 34, 3, a). The folder's host sees how many files, their sizes and when they change, never a name or a word (<a href="sharing.html#what-it-protects-and-what-it-cannot-hide">What it protects</a>).</p>
+<h2 id="how-far-encryption-goes">How far Sioul's encryption goes<a class="headerlink" href="#how-far-encryption-goes" title="Permanent link">&para;</a></h2>
+<p>The law asks for a certified host; it does not ask that the host be unable to read what it keeps. A certification checks how a host works and binds what it may do with your data; it does not prevent a breach of its servers, and whatever it keeps in clear is exposed when one happens. Sealing from end to end does protect against that: a breach then yields files nobody can read. So Sioul seals everything it can before it leaves your devices:</p>
+<ul>
+<li><strong>Between your devices: sealed from end to end.</strong> Everything Sioul shares between your devices, through your Nextcloud or any other drive that carries its folder, is sealed on the device that writes it and opened only on the device that reads it. The host keeps files it cannot read (<a href="sharing.html#what-it-protects-and-what-it-cannot-hide">What it protects</a>).</li>
+<li><strong>On a computer: sealed on the disk.</strong> Sioul's own files, its settings among them, are sealed on the disk of each computer, under a key your session's keyring holds (<a href="security-plan.html#the-sealed-store-on-a-computer">The sealed store on a computer</a>). On phones and tablets they stay in Android's private storage, which Android encrypts, until you seal them there too; your medicines' alarms always stay outside that sealing, so that they ring without waiting for Sioul's window or its key (after a restart, once you have unlocked the phone, as before) (<a href="privacy-security.html#on-a-phone">On a phone</a>).</li>
+<li><strong>Clients' files: sealed everywhere they go.</strong> A client's or a patient's file is sealed on each computer's disk and in the folder between your devices, so neither a stolen laptop nor the host of the sharing folder reveals it. Phones do not keep clients' files yet: they will, sealed, once Sioul seals its files on phones.</li>
+<li><strong>On the way: encrypted.</strong> A host gives your Nextcloud an <code>https://</code> address, and Sioul reaches its calendars, contacts and files at that address, so what travels between your devices and the host is encrypted on the way, whatever it is.</li>
+<li><strong>Calendars and contacts: in clear at the host.</strong> No interoperable way exists to encrypt the content of a CalDAV event or a CardDAV card: every calendar and contacts program reads them as plain text, so they stay readable at whatever server keeps them, and that server is where the certification matters most. Sealing each event's and card's words inside Sioul is not ruled out for later, but it would make them unreadable to every other program, your phone's calendar and your colleagues' among them.</li>
+</ul>
+<p>So, with a certified Nextcloud, what is left in clear anywhere is your agendas and your contacts at that host, which the law asks it to answer for; everything else Sioul sends off your devices is sealed before it leaves.</p>
+<p><strong>Mail.</strong> Ordinary mail stays readable at your mail provider unless it is encrypted. Secure health messaging services exist because ordinary mail is not private (<a href="privacy-security.html#why-sioul-encrypts-mail">Why Sioul encrypts mail</a>). If practitioners and patients could all send each other encrypted mail, much of what those services do would no longer need a separate place; Sioul's encrypted mail and security keys are built toward that (<a href="security-plan.html">A security plan you can live with</a>). Today, where your profession must use secure health messaging (MSSanté in France), keep using it: Sioul does not replace it.</p>
+<h2 id="without-a-host">Without a host<a class="headerlink" href="#without-a-host" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>A server you own and run yourself</strong>, at home or at your practice, keeps your patients' data with no one else. A server you rent, a managed Nextcloud, a machine in someone's data centre or a backup at a provider puts them with a host: where you work, the law may ask that host to be certified for health data, even when the data are sealed (in France, CSP art. L. 1111-8). Keep your server updated, reached only through your own connection, and backed up to a disk you keep.</li>
+<li><strong>Your own devices only</strong>: your patients' data kept on them are confided to no one, and no certification is asked. Sioul's sharing between your devices then goes through Syncthing, or a server of your own, never a provider.</li>
+</ul>
+<p>Where you work, check the law.</p>
+<h2 id="what-sioul-will-not-do-for-you">What Sioul will not do for you<a class="headerlink" href="#what-sioul-will-not-do-for-you" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Be certified.</strong> A program cannot be: the certificate is your host's.</li>
+<li><strong>Check your host.</strong> Sioul does not read the list of certified hosts, nor your contract.</li>
+<li><strong>Replace a practice's software.</strong> Sioul holds no patient identity (INS), no secure health messaging, no link to the health insurance; a profession that needs these keeps its professional software for them.</li>
+<li><strong>Connect to Doctolib.</strong> You open it as a site in Sioul; its data stay at Doctolib, which is certified to host them (<a href="sites.html">Sites</a>).</li>
+</ul>
+<h2 id="why-it-works-this-way">Why it works this way<a class="headerlink" href="#why-it-works-this-way" title="Permanent link">&para;</a></h2>
+<p>Sioul seals what it keeps on your devices and what travels between them, so that a lost laptop, a stolen phone or a curious provider reveals nothing. The law asks something else: that whoever keeps health data for a professional answers for it, certified and under contract. One does not replace the other, so Sioul does both where it can and says plainly where it cannot: it seals, and it lets you put every server it uses at a host that answers for them.</p>
+<p>Your notes, papers and letters stay plain because interoperability is Sioul's ground: they open in Nextcloud Notes, Obsidian and any file manager, with Sioul or without it. That holds only if they hold nothing of anyone else, so a client or a patient has one place, their file, sealed, which only Sioul reads.</p>
+<p>Nextcloud is the server for it because it is the one Sioul reaches for everything (calendars, contacts, the sharing folder, plain notes), with no sync app in between, and because it is free software that many hosts run, some of them certified.</p>
+<details class="info">
+<summary>Sources, read on 24 November and 3 December 2026</summary>
+<p>The Code de la santé publique was read on Légifrance on 3 December 2026, each article in its version in force that day; the guides and the Court's ruling were read on 24 November 2026. The Agence du numérique en santé's own site could not be read on 3 December 2026: its list of certified hosts was not read for this page.</p>
+<ul>
+<li>Code de la santé publique on Légifrance, 3 December 2026: art. L. 1111-8 (in force since 1 July 2025), <a href="https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000049577902">https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000049577902</a>; art. R. 1111-8-8 (since 1 April 2018), <a href="https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000036656709">https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000036656709</a>; art. R. 1111-9 (since 27 March 2026), <a href="https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000053720790">https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000053720790</a>; art. R. 1111-9-1 (since 26 September 2026), <a href="https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000053720788">https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000053720788</a>; art. R. 1111-10 and the section that holds them, <a href="https://www.legifrance.gouv.fr/codes/section_lc/LEGITEXT000006072665/LEGISCTA000006196138/">https://www.legifrance.gouv.fr/codes/section_lc/LEGITEXT000006072665/LEGISCTA000006196138/</a>; art. R. 1111-11 (since 26 September 2026), <a href="https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000053720795">https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000053720795</a>. Art. R. 1111-9, R. 1111-9-1 and R. 1111-11 were rewritten or created by décret n° 2026-209 of 24 March 2026; art. R. 1111-10 dates from 2018. Art. L. 1110-4, <a href="https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000043895798">https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000043895798</a>, read on 24 November 2026.</li>
+<li>The arrêté of 26 April 2024 that approves the current référentiel of certification, published on 16 May 2024, <a href="https://www.legifrance.gouv.fr/eli/arrete/2024/4/26/TSSD2325104A/jo/texte">https://www.legifrance.gouv.fr/eli/arrete/2024/4/26/TSSD2325104A/jo/texte</a>, 3 December 2026.</li>
+<li>Agence du numérique en santé: its FAQ on encrypted data, updated 21 April 2026, read on 24 November 2026 through its copy of 13 May 2026 on web.archive.org, <a href="https://web.archive.org/web/20260513131419/https://esante.gouv.fr/faq/si-jheberge-des-donnees-de-sante-chiffrees-suis-je-soumis-lobligation-de-certification-hds">https://web.archive.org/web/20260513131419/https://esante.gouv.fr/faq/si-jheberge-des-donnees-de-sante-chiffrees-suis-je-soumis-lobligation-de-certification-hds</a>; the same rule on its G_NIUS guide, 3 December 2026, <a href="https://gnius.esante.gouv.fr/en/regulations/regulation-profiles/healthcare-data-hosting-hds">https://gnius.esante.gouv.fr/en/regulations/regulation-profiles/healthcare-data-hosting-hds</a>; its list of certified hosts, not read, <a href="https://esante.gouv.fr/offres-services/hds/liste-des-hebergeurs-certifies">https://esante.gouv.fr/offres-services/hds/liste-des-hebergeurs-certifies</a>.</li>
+<li>The GDPR, art. 4 and 34, on the CNIL's site: <a href="https://www.cnil.fr/fr/reglement-europeen-protection-donnees/chapitre1">https://www.cnil.fr/fr/reglement-europeen-protection-donnees/chapitre1</a>, <a href="https://www.cnil.fr/fr/reglement-europeen-protection-donnees/chapitre4">https://www.cnil.fr/fr/reglement-europeen-protection-donnees/chapitre4</a>.</li>
+<li>CNOM and CNIL, the practical guide on personal data for doctors, June 2018, <a href="https://www.cnil.fr/sites/cnil/files/atoms/files/guide-cnom-cnil.pdf">https://www.cnil.fr/sites/cnil/files/atoms/files/guide-cnom-cnil.pdf</a>; the CNIL's référentiel for medical and paramedical practices, <a href="https://www.cnil.fr/sites/cnil/files/atoms/files/referentiel_-_cabinet.pdf">https://www.cnil.fr/sites/cnil/files/atoms/files/referentiel_-_cabinet.pdf</a>.</li>
+<li>Court of Justice of the European Union, <em>Lindenapotheke</em>, C-21/23, press release of 4 October 2024, <a href="https://curia.europa.eu/site/upload/docs/application/pdf/2024-10/cp240159en.pdf">https://curia.europa.eu/site/upload/docs/application/pdf/2024-10/cp240159en.pdf</a>.</li>
+<li>The hosts, read on 3 December 2026. Medical Cloud: its Nextcloud page, <a href="https://www.medicalcloud.fr/nextcloud.html">https://www.medicalcloud.fr/nextcloud.html</a>; its prices, <a href="https://www.medicalcloud.fr/tarifs.html">https://www.medicalcloud.fr/tarifs.html</a>; its table of features, <a href="https://medicalcloud.fr/table_fonctions.html">https://medicalcloud.fr/table_fonctions.html</a>; its terms of sale, <a href="https://www.medicalcloud.fr/cgv.html">https://www.medicalcloud.fr/cgv.html</a>; its legal notice, <a href="https://www.medicalcloud.fr/mentions-legales.html">https://www.medicalcloud.fr/mentions-legales.html</a>. AZNetwork: <a href="https://www.aznetwork.eu/hebergeur-de-donnees-de-sante-certifie/">https://www.aznetwork.eu/hebergeur-de-donnees-de-sante-certifie/</a>, its guarantees, <a href="https://www.aznetwork.eu/hebergeur-de-donnees-de-sante-certifie/garanties-hds/">https://www.aznetwork.eu/hebergeur-de-donnees-de-sante-certifie/garanties-hds/</a>, its certificate, <a href="https://www.aznetwork.eu/wp-content/uploads/2026/03/AZNETWORK-Certificat-HDS-Aznetwork-2026-2028.pdf">https://www.aznetwork.eu/wp-content/uploads/2026/03/AZNETWORK-Certificat-HDS-Aznetwork-2026-2028.pdf</a>. Bretagne Telecom: its certificate, <a href="https://www.bt-blue.com/wp-content/uploads/2026/03/Certificate-BRETAGNE-TELECOM-HDS.pdf">https://www.bt-blue.com/wp-content/uploads/2026/03/Certificate-BRETAGNE-TELECOM-HDS.pdf</a>. Axess: <a href="https://www.axess.fr/integration-open-source/integrateur-nextcloud">https://www.axess.fr/integration-open-source/integrateur-nextcloud</a>, <a href="https://www.axess.fr/certifications">https://www.axess.fr/certifications</a>, its certificate, <a href="https://www.axess.fr/sites/default/files/medias/files/2026/02/certificat_LNE_38759-3_sign.pdf">https://www.axess.fr/sites/default/files/medias/files/2026/02/certificat_LNE_38759-3_sign.pdf</a>. Aqua Ray: <a href="https://www.aquaray.com/en/blog/posts/managed-nextcloud-health-and-sensitive-data">https://www.aquaray.com/en/blog/posts/managed-nextcloud-health-and-sensitive-data</a>, <a href="https://www.aquaray.com/en/blog/posts/aqua-ray-private-secure-cloud">https://www.aquaray.com/en/blog/posts/aqua-ray-private-secure-cloud</a>. Leviia: <a href="https://www.leviia.com/en/leviia-next/">https://www.leviia.com/en/leviia-next/</a>, <a href="https://www.leviia.com/en/pricing-leviia-next/">https://www.leviia.com/en/pricing-leviia-next/</a>. OVHcloud: <a href="https://www.ovhcloud.com/fr/compliance/hds/">https://www.ovhcloud.com/fr/compliance/hds/</a>, and its documentation in its source repository, <a href="https://raw.githubusercontent.com/ovh/docs/develop/pages/account_and_service_management/account_information/hds_certification/guide.fr-fr.md">https://raw.githubusercontent.com/ovh/docs/develop/pages/account_and_service_management/account_information/hds_certification/guide.fr-fr.md</a>, <a href="https://raw.githubusercontent.com/ovh/docs/develop/pages/account_and_service_management/account_information/hds_garanties/guide.fr-fr.md">https://raw.githubusercontent.com/ovh/docs/develop/pages/account_and_service_management/account_information/hds_garanties/guide.fr-fr.md</a>. Scaleway: its certificate in BSI's directory, <a href="https://www.bsigroup.com/en-GB/products-and-services/assessment-and-certification/validation-and-verification/client-directory-certificate/HDS%20809731">https://www.bsigroup.com/en-GB/products-and-services/assessment-and-certification/validation-and-verification/client-directory-certificate/HDS%20809731</a>, and its documentation in its source repository, <a href="https://github.com/scaleway/docs-content/blob/main/pages/instances/reference-content/instances-shared-responsibility-model.mdx">https://github.com/scaleway/docs-content/blob/main/pages/instances/reference-content/instances-shared-responsibility-model.mdx</a>, <a href="https://github.com/scaleway/docs-content/blob/main/pages/instances/how-to/tag-instances-hds.mdx">https://github.com/scaleway/docs-content/blob/main/pages/instances/how-to/tag-instances-hds.mdx</a>.</li>
+</ul>
+</details>
+
+
+
+
+
+
+
+
+
+  
+  
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="./security-plan.html" class="md-footer__link md-footer__link--prev" aria-label="Previous: A security plan you can live with">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                A security plan you can live with
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="./technical.html" class="md-footer__link md-footer__link--next" aria-label="Next: For technical readers">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                For technical readers
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; 2026 Aurélien Pierre · Sioul is free software, under the GPL-3.0-or-later licence.
+    </div>
+  
+  
+    <nav class="sioul-footer-links" aria-label="More about Sioul">
+      <a href="../privacy.html">Privacy policy</a>
+      <a href="../terms.html">Terms of use</a>
+      <a href="../dev/index.html">For developers</a>
+      <a href="https://github.com/aurelienpierre/sioul" rel="noopener">Source code on GitHub</a>
+      <a href="https://github.com/aurelienpierre/sioul/issues" rel="noopener">Questions and reports, on GitHub</a>
+    </nav>
+  
+  
+    <div class="sioul-footer-made">
+      Made with
+      <a href="https://zensical.org/" target="_blank" rel="noopener">Zensical</a>
+    </div>
+  
+</div>
+      
+        
+<div class="md-social">
+  
+    
+    
+    
+    
+    <a href="https://github.com/aurelienpierre/sioul" target="_blank" rel="noopener" title="Sioul&#x27;s sources and issues, on GitHub" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M216.5 362.5c-66-8-112.5-55.5-112.5-117 0-25 9-52 24-70-6.5-16.5-5.5-51.5 2-66 20-2.5 47 8 63 22.5 19-6 39-9 63.5-9s44.5 3 62.5 8.5c15.5-14 43-24.5 63-22 7 13.5 8 48.5 1.5 65.5 16 19 24.5 44.5 24.5 70.5 0 61.5-46.5 108-113.5 116.5 17 11 28.5 35 28.5 62.5v52c0 15 12.5 23.5 27.5 17.5C441 459.5 512 369 512 257 512 115.5 397 0 255.5 0S0 115.5 0 257c0 111 70.5 203 165.5 237.5 13.5 5 26.5-4 26.5-17.5v-40c-7 3-16 5-24 5-33 0-52.5-18-66.5-51.5-5.5-13.5-11.5-21.5-23-23-6-.5-8-3-8-6 0-6 10-10.5 20-10.5 14.5 0 27 9 40 27.5 10 14.5 20.5 21 33 21s20.5-4.5 32-16c8.5-8.5 15-16 21-21"/></svg>
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog" role="status" aria-atomic="true">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      
+      
+        
+        
+      <script id="__config" type="application/json">{"annotate":null,"base":"..","features":["content.code.copy","content.tooltips","navigation.footer","navigation.instant","navigation.sections","navigation.tabs","search.highlight"],"redirect":null,"search":"../assets/javascripts/workers/search.7d14d953.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.67a597eb.min.js"></script>
+      
+    
+  </body>
+</html>

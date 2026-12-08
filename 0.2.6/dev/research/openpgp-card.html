@@ -1,0 +1,6698 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Sioul adapts the demands of work, institutions and money to the person: mail, tasks and everyday admin planned around attention, energy, health and rest, on your own devices.">
+      
+      
+        <meta name="author" content="Aurélien Pierre">
+      
+      
+        <link rel="canonical" href="https://sioul.aurelienpierre.com/0.2.6/dev/research/openpgp-card.html">
+      
+      
+        <link rel="prev" href="./spam-filter.html">
+      
+      
+        <link rel="next" href="./colour.html">
+      
+      
+        
+          <link rel="alternate" href="/0.2.6/" hreflang="en">
+        
+          <link rel="alternate" href="/0.2.6/fr/" hreflang="fr">
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.svg">
+      <meta name="generator" content="zensical-0.0.67">
+    
+    
+      
+        <title>OpenPGP on a security key - Sioul</title>
+      
+    
+    
+      
+        
+      
+      <link rel="stylesheet" href="../../assets/stylesheets/modern/main.4ae390e2.min.css">
+      
+        
+          
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/modern/palette.96d1a7e4.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("../..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
+    
+      
+
+    
+    
+  
+  <meta name="robots" content="noindex">
+  
+  <link rel="icon" type="image/png" sizes="32x32" href="../../assets/images/favicon-32.png">
+  <link rel="apple-touch-icon" href="../../assets/images/apple-touch-icon.png">
+
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer" aria-label="Navigation"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#an-openpgp-key-on-a-security-key-crates-systems-and-risks" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+        <aside class="md-banner">
+          <div class="md-banner__inner md-grid md-typeset">
+            
+            <div class="sioul-version">This is the guide of Sioul 0.2.6, published on 8 December 2026, as it was that day.
+      <a href="/">The guide of the version in development</a> ·
+      <a href="https://github.com/aurelienpierre/sioul/releases/tag/v0.2.6" rel="noopener">Download 0.2.6</a>
+  <label class="sioul-version__choice" hidden>Guide for
+    <select data-sioul-versions data-lang="en"></select>
+  </label>
+  </div>
+  <script>
+  (function () {
+    var select = document.querySelector("[data-sioul-versions]");
+    if (!select || !window.fetch) return;
+    var french = select.getAttribute("data-lang") === "fr";
+    fetch("/versions.json").then(function (answer) {
+      return answer.ok ? answer.json() : Promise.reject();
+    }).then(function (versions) {
+      // The version this page belongs to: the folder its address starts with, else main (the root).
+      function split() {
+        var rest = location.pathname.replace(/^\//, ""), here = "";
+        versions.forEach(function (v) { if (v.path && rest.indexOf(v.path) === 0) here = v.path; });
+        return { here: here, page: rest.slice(here.length) };
+      }
+      var now = split();
+      versions.forEach(function (v) {
+        var option = document.createElement("option"), title = v.version;
+        if (!v.path) {
+          title = french ? "en développement (main)" : "in development (main)";
+        } else if (v.date) {
+          var day = new Date(v.date + "T12:00:00");
+          title += " (" + day.toLocaleDateString(french ? "fr-FR" : "en-GB", { day: "numeric", month: "long", year: "numeric" }) + ")";
+        }
+        option.value = v.path;
+        option.textContent = title;
+        option.selected = v.path === now.here;
+        select.appendChild(option);
+      });
+      select.parentNode.hidden = false;
+      select.addEventListener("change", function () {
+        var page = split().page;
+        var home = "/" + select.value + (page.indexOf("fr/") === 0 ? "fr/" : "");
+        var target = "/" + select.value + page;
+        fetch(target, { method: "HEAD" }).then(function (answer) {
+          location.href = answer.ok ? target : home;
+        }, function () { location.href = home; });
+      });
+    }).catch(function () {});
+  })();
+  </script>
+
+          </div>
+          
+        </aside>
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="Sioul" class="md-header__button md-logo" aria-label="Sioul" data-md-component="logo">
+      
+  <img src="../../assets/images/logo.svg" alt="Sioul">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer" aria-label="Navigation">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-menu" viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Sioul
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              OpenPGP on a security key
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to light colours"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to light colours" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun-moon" viewBox="0 0 24 24"><path d="M12 2v2M14.837 16.385a6 6 0 1 1-7.223-7.222c.624-.147.97.66.715 1.248a4 4 0 0 0 5.26 5.259c.589-.255 1.396.09 1.248.715M16 12a4 4 0 0 0-4-4M19 5l-1.256 1.256M20 12h2"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to dark colours"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to dark colours" for="__palette_2" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Colours as the system has them"  type="radio" name="__palette" id="__palette_2">
+    
+      <label class="md-header__button md-icon" title="Colours as the system has them" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-moon" viewBox="0 0 24 24"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+      <div class="md-header__option">
+  <div class="md-select">
+    
+    <button class="md-header__button md-icon" aria-label="Select language">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-languages" viewBox="0 0 24 24"><path d="m5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6"/></svg>
+    </button>
+    <div class="md-select__inner">
+      <ul class="md-select__list">
+        
+          <li class="md-select__item">
+            <a href="/0.2.6/" hreflang="en" class="md-select__link">
+              English
+            </a>
+          </li>
+        
+          <li class="md-select__item">
+            <a href="/0.2.6/fr/" hreflang="fr" class="md-select__link">
+              Français
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</div>
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search" aria-label="Search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog" aria-label="Search">
+  <button type="button" class="md-search__button">
+    Search
+  </button>
+</div>
+      
+    
+    <div class="md-header__source">
+      
+        <a href="https://github.com/aurelienpierre/sioul" title="Go to repository" class="md-source" rel="noopener">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    aurelienpierre/sioul
+  </div>
+</a>
+      
+    </div>
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="Sioul" class="md-nav__button md-logo" aria-label="Sioul" data-md-component="logo">
+      
+  <img src="../../assets/images/logo.svg" alt="Sioul">
+
+    </a>
+    Sioul
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/aurelienpierre/sioul" title="Go to repository" class="md-source" rel="noopener">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    aurelienpierre/sioul
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1" >
+        
+          
+          <label class="md-nav__link" for="__nav_1" id="__nav_1_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  User guide
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_1_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  User guide
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Home
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_2" id="__nav_1_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  About Sioul
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  About Sioul
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/why.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Why Sioul works this way
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/how-it-is-built.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  How Sioul is built
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/research.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Built on research, and on refusals
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/glossary.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sioul's words
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_3" id="__nav_1_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Getting started
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Getting started
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/getting-started.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Getting started
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/install.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Install
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/first-steps.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The window and signing in
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/going-further.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Going further
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/second-device.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A second device
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_4" id="__nav_1_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sioul for…
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_4_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_4">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Sioul for…
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/for-parents.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Parents
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/clients.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Consultants and freelancers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/for-developers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Developers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/for-coworking.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Co-working
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/for-beauticians.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Beauticians
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/for-makers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Craftsmen and artists
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/for-health-professionals.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Health professionals
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_5" id="__nav_1_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The window
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_5_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_5">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  The window
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/porch.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The Porch
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/mail.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Mail
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/tasks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tasks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/agenda.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Agenda
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/contacts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Contacts and the map
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/notes.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Notes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/projects.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Projects
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/supplies.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Supplies
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/time.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Time and invoices
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/budgets.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Budgets and bank accounts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/papers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Papers and letters
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/health.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Health
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/sites.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sites
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/bookmarks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Bookmarks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/rules.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Rules: what Sioul does when something happens
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/accounts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Accounts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/settings.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Settings
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_6" id="__nav_1_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Across Sioul
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_6_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_6">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Across Sioul
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/hours.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Hours: work, your admin, leisure, meals, sleep
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/notifications.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What reaches you, and when
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/pauses.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Pauses: Free time and Pause
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/calls.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Calls: who may ring, and when
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/texts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Texts: read and sent from your computer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/ties.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Ties: the chain from any thing
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/sharing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sharing between your devices
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/ai-agent.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Using an AI agent
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_7" id="__nav_1_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reference
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_7">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Reference
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/status.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What is built, and how far it was tried
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/testing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  How Sioul is tested
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/compatibility.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Works with
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/without-sioul.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Your admin stays usable without Sioul
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/every-app.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Every app that reads what you keep
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/privacy-security.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Privacy and security
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/security-plan.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A security plan you can live with
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/health-data.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Health data and a certified host
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/technical.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  For technical readers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://sioul.aurelienpierre.com/dev/index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  For developers: the design notes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../privacy.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Privacy policy
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../terms.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Terms of use
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../support.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Support Sioul
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  For developers
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  For developers
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Overview
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_2" id="__nav_2_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Start here
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Start here
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../start-here.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A map of the code
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../rust.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Rust
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../qt-quick.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Qt Quick and QML
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cxx-qt.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The bridge: CXX-Qt
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../fluent.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Strings: Fluent
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../android-basics.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Android, the basics
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../end-to-end.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A feature, end to end
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_3" id="__nav_2_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Design
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Design
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../design.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Design
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../research.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What the research says
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../roadmap.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Roadmap
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_4" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_2_4" id="__nav_2_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Research
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_4_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_2_4">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Research
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The research notes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./tasks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Starting and keeping up with tasks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./done-for-the-day.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Done for today
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./life-admin.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Life admin, beyond tasks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./wearables.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  One's own watch
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./platform.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Google, security keys, GitHub
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./bundling.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Bitwarden, antivirus, sounds, weather
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./capacity-budget.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A day's capacity
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./wellbeing-gain.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Well-being gain as a budget
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./time-estimation.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  How long things take
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./meal-prompts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Meals, naps and sleep prompts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./emergency-pause.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The pause for overwhelming moments
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./global-pause.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Free time, the good moment
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./call-screening.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Screening phone calls
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./android-chats.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Chats on Android
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./sms.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Texts and notifications on the computer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./android-providers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Android's providers and DAVx⁵
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./spam-filter.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The spam filter's evidence
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  OpenPGP on a security key
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="openpgp-card.html" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  OpenPGP on a security key
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#in-short" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        In short
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#1-on-a-computer-the-openpgp-card-crates" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        1. On a computer: the <code>openpgp-card</code> crates
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="1. On a computer: the openpgp-card crates">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#11-what-exists-cratesio-read-7-october-2026" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        1.1 What exists (crates.io, read 7 October 2026)
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#12-what-openpgp-card-07-reads-and-does-source-read" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        1.2 What <code>openpgp-card</code> 0.7 reads and does (source read)
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#13-the-transport-traits-card-backend-02-the-whole-interface" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        1.3 The transport traits (<code>card-backend</code> 0.2, the whole interface)
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#14-how-the-card-is-reached-on-each-system" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        1.4 How the card is reached on each system
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-sioul-does" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What Sioul does
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-through-gnupg-or-sequoias-key-store" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        2. Through GnuPG, or Sequoia's key store
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="2. Through GnuPG, or Sequoia&#x27;s key store">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#21-sequoia-gpg-agent-asking-gnupgs-agent-to-sign-and-decrypt" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        2.1 <code>sequoia-gpg-agent</code>: asking GnuPG's agent to sign and decrypt
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#22-sequoia-keystore-and-its-openpgp-card-back-end" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        2.2 <code>sequoia-keystore</code> and its <code>openpgp-card</code> back end
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#23-gnupgs-scdaemon-and-other-programs" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        2.3 GnuPG's scdaemon and other programs
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-sioul-does_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What Sioul does
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-the-certificate-which-the-card-does-not-hold" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        3. The certificate, which the card does not hold
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="3. The certificate, which the card does not hold">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#31-what-a-card-holds-and-what-it-does-not" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        3.1 What a card holds, and what it does not
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#32-where-the-certificate-can-be-found-in-this-order" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        3.2 Where the certificate can be found, in this order
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#33-the-check-does-this-certificate-belong-to-this-card" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        3.3 The check: does this certificate belong to this card?
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#34-when-the-cards-keys-are-subkeys-of-a-primary-key-kept-offline" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        3.4 When the card's keys are subkeys of a primary key kept offline
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-sioul-does_2" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What Sioul does
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-android-a-security-key-over-nfc-or-usb-c" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        4. Android: a security key over NFC or USB-C
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="4. Android: a security key over NFC or USB-C">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#41-yubicos-yubikit-android" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        4.1 Yubico's yubikit-android
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#42-openkeychain-and-its-openpgp-api" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        4.2 OpenKeychain and its OpenPGP API
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#43-the-card-protocol-spoken-from-rust" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        4.3 The card protocol spoken from Rust
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#44-which-fits-sioul" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        4.4 Which fits Sioul
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#45-what-qt-for-android-needs" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        4.5 What Qt for Android needs
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-sioul-does_3" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What Sioul does
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-packaging-permissions-tests" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        5. Packaging, permissions, tests
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="5. Packaging, permissions, tests">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#51-linux" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        5.1 Linux
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#52-windows-and-macos" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        5.2 Windows and macOS
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#53-android" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        5.3 Android
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#54-tests-with-a-virtual-card" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        5.4 Tests with a virtual card
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-sioul-does_4" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What Sioul does
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-security" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        6. Security
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="6. Security">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#what-sioul-does_5" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What Sioul does
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-recommendation-per-platform" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        7. Recommendation per platform
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="7. Recommendation per platform">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#what-sioul-does_6" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What Sioul does
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./colour.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Colours on the screen
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./calls.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Devices of calls in sites
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./secure-mailboxes.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Secure mailboxes and their record
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./agendas.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Parents, children and two homes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./availability-sharing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sharing one's availability
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./budgets.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Budgets from one income to the next
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./money-ledger.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Money movements, fees and payouts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./persons.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The persons one does admin for
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./mail-topics.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sorting mail by topic
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./link-graph.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The chain of ties
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./android-holding.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Holding other apps' notifications
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./devices.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A device for each part of life
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./invoicing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Invoices: the law and the standard
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./calendar-contacts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  An event's contact and categories
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_5" id="__nav_2_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Building
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_5_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_5">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Building
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../building.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Building and running
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../android.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Android
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../architecture.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Architecture
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../i18n.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Languages
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../words.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The words Sioul looks for
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_6" id="__nav_2_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reference
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_6_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_6">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Reference
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  API reference
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../qml.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  QML files
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_7" id="__nav_2_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Mail
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_7">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Mail
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../porch.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The Porch
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../spam-filter.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Your own spam filter
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../topics.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Mail topics
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../client.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Mail, contacts, calendars
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../servers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What Sioul asks of a server
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../persons.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Persons
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../clients.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Clients and their files
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../notes-folder.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The notes folder
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../virtual-secretary.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Virtual Secretary
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_8" id="__nav_2_8_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tasks and time
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_8_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_8">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Tasks and time
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tasks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tasks, notes, links, focus
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../capacity.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What a day holds
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../pauses.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The two pauses
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../attention.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What reaches you, and when
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../notifications.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Notifications
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../do-not-disturb.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Do not disturb
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reviews.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The end of the day
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../areas.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Areas and hours
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reminders.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reminders
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../rules.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Rules
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../projects.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Projects, time, invoices
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sounds.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sounds
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_9" id="__nav_2_9_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Money and papers
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_9_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_9">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Money and papers
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../accounting.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Accounting
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../papers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Papers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../supplies.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Supplies
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_10" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_10" id="__nav_2_10_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Elsewhere
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_10_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_10">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Elsewhere
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../formats.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Formats and the way out
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../compatibility.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Compatibility
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../extensions.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Extensions
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../google.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Google
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../microsoft.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Microsoft
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../github.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  GitHub
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sites.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sites
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../bookmarks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Bookmarks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../colour.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Colours on the screen
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../health.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Health
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../database.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Several devices
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../store.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The sealed store
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../texts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Texts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ai.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  AI
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../mcp.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  AI agents (MCP)
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  
+                    
+                    
+                    
+                      
+                    
+                    
+                      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+                      <div class="md-sidebar-button__wrapper">
+                        <label class="md-sidebar-button" for="__toc"></label>
+                      </div>
+                    
+                  
+                  <div class="md-sidebar__inner">
+                    
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#in-short" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        In short
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#1-on-a-computer-the-openpgp-card-crates" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        1. On a computer: the <code>openpgp-card</code> crates
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="1. On a computer: the openpgp-card crates">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#11-what-exists-cratesio-read-7-october-2026" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        1.1 What exists (crates.io, read 7 October 2026)
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#12-what-openpgp-card-07-reads-and-does-source-read" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        1.2 What <code>openpgp-card</code> 0.7 reads and does (source read)
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#13-the-transport-traits-card-backend-02-the-whole-interface" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        1.3 The transport traits (<code>card-backend</code> 0.2, the whole interface)
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#14-how-the-card-is-reached-on-each-system" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        1.4 How the card is reached on each system
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-sioul-does" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What Sioul does
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-through-gnupg-or-sequoias-key-store" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        2. Through GnuPG, or Sequoia's key store
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="2. Through GnuPG, or Sequoia&#x27;s key store">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#21-sequoia-gpg-agent-asking-gnupgs-agent-to-sign-and-decrypt" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        2.1 <code>sequoia-gpg-agent</code>: asking GnuPG's agent to sign and decrypt
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#22-sequoia-keystore-and-its-openpgp-card-back-end" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        2.2 <code>sequoia-keystore</code> and its <code>openpgp-card</code> back end
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#23-gnupgs-scdaemon-and-other-programs" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        2.3 GnuPG's scdaemon and other programs
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-sioul-does_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What Sioul does
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-the-certificate-which-the-card-does-not-hold" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        3. The certificate, which the card does not hold
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="3. The certificate, which the card does not hold">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#31-what-a-card-holds-and-what-it-does-not" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        3.1 What a card holds, and what it does not
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#32-where-the-certificate-can-be-found-in-this-order" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        3.2 Where the certificate can be found, in this order
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#33-the-check-does-this-certificate-belong-to-this-card" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        3.3 The check: does this certificate belong to this card?
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#34-when-the-cards-keys-are-subkeys-of-a-primary-key-kept-offline" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        3.4 When the card's keys are subkeys of a primary key kept offline
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-sioul-does_2" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What Sioul does
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-android-a-security-key-over-nfc-or-usb-c" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        4. Android: a security key over NFC or USB-C
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="4. Android: a security key over NFC or USB-C">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#41-yubicos-yubikit-android" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        4.1 Yubico's yubikit-android
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#42-openkeychain-and-its-openpgp-api" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        4.2 OpenKeychain and its OpenPGP API
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#43-the-card-protocol-spoken-from-rust" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        4.3 The card protocol spoken from Rust
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#44-which-fits-sioul" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        4.4 Which fits Sioul
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#45-what-qt-for-android-needs" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        4.5 What Qt for Android needs
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-sioul-does_3" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What Sioul does
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-packaging-permissions-tests" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        5. Packaging, permissions, tests
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="5. Packaging, permissions, tests">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#51-linux" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        5.1 Linux
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#52-windows-and-macos" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        5.2 Windows and macOS
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#53-android" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        5.3 Android
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#54-tests-with-a-virtual-card" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        5.4 Tests with a virtual card
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-sioul-does_4" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What Sioul does
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-security" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        6. Security
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="6. Security">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#what-sioul-does_5" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What Sioul does
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-recommendation-per-platform" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        7. Recommendation per platform
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="7. Recommendation per platform">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#what-sioul-does_6" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What Sioul does
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+  
+  
+
+
+<h1 id="an-openpgp-key-on-a-security-key-crates-systems-and-risks">An OpenPGP key on a security key: crates, systems and risks<a class="headerlink" href="#an-openpgp-key-on-a-security-key-crates-systems-and-risks" title="Permanent link">&para;</a></h1>
+<p><strong>The question</strong>: how can Sioul sign and decrypt mail with an OpenPGP key held on a smart card or a security key such as a YubiKey, on Linux, Windows, macOS and Android, without GnuPG, and what does each way cost in packaging and security? Sioul is GPL-3.0-or-later, with a Rust core and a Qt 6 QML window; its OpenPGP is Sequoia's (<code>sequoia-openpgp</code> 2.4, LGPL-2.0-or-later, with its pure-Rust cryptography).</p>
+<p>Researched on 7 October 2026, read-only: nothing was built or installed, and no real key was used. From primary sources linked at each fact: the crates' source code at the versions published that day, the OpenPGP card specification, GnuPG's manual and source, Yubico's, Microsoft's and Android's documentation, pcsc-lite's sources and change log, Flatpak's and the distributions' package records; forum threads and bug reports are named as such. "(unverified)" marks what could not be confirmed at a primary source. "Built", "not built" and "next" say where Sioul stood on 8 October 2026 (version 0.0.3), checked against its code. The feature: <a href="../client.html">client.md</a> ("Your keys on a security key").</p>
+<h2 id="in-short">In short<a class="headerlink" href="#in-short" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Possible on every system, without importing anything secret.</strong> The private keys stay in the security key; the program sends it what must be signed or opened, and gets the result back. The program keeps only the public part, the certificate, which a security key does not hold: it is found once (the address written on the key, the Web Key Directory of the address's domain, keys.openpgp.org, or a file from <code>gpg --export</code>) and checked against the key's fingerprints and public keys.</li>
+<li><strong>On computers</strong> (Linux, Windows, macOS), the program can talk to the key itself through the system's smart card service (PC/SC), with the <code>openpgp-card</code> crates (MIT OR Apache-2.0, maintained) and about 150 lines of Sequoia glue of its own: the maintained Sequoia adapter no longer exists, and Sequoia's own key store carries a copy to follow. GnuPG is not needed.</li>
+<li><strong>On Android</strong>, the same Rust code can run over a small Java transport: NFC first (reader mode, <code>IsoDep</code>), USB-C second (CCID). No other app is needed. OpenKeychain is "no longer actively developed", and Yubico's Android OpenPGP module would put the protocol in Java a second time.</li>
+<li><strong>For the person</strong>: a PIN to type (and a touch, when the key asks for one) to sign, or to open an encrypted message; encrypting alone needs no key.</li>
+<li><strong>Packaging</strong>: the Flatpak needs <code>--socket=pcsc</code>, and the AppImage a recent pcsc-lite client. <strong>Tests</strong> can run in CI against a virtual OpenPGP card (opcard-rs through vsmartcard), as Sequoia's do.</li>
+</ul>
+<h2 id="1-on-a-computer-the-openpgp-card-crates">1. On a computer: the <code>openpgp-card</code> crates<a class="headerlink" href="#1-on-a-computer-the-openpgp-card-crates" title="Permanent link">&para;</a></h2>
+<h3 id="11-what-exists-cratesio-read-7-october-2026">1.1 What exists (crates.io, read 7 October 2026)<a class="headerlink" href="#11-what-exists-cratesio-read-7-october-2026" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Crate</th>
+<th>Version, date</th>
+<th>Licence</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>openpgp-card</code></td>
+<td>0.7.0, 23 July 2026 (0.6.0 March 2026, 0.5.0 May 2024)</td>
+<td>MIT OR Apache-2.0</td>
+<td>the card protocol, "PGP implementation agnostic"; its repository moved to codeberg.org/openpgp-card/openpgp-card</td>
+</tr>
+<tr>
+<td><code>card-backend</code></td>
+<td>0.2.0, 5 September 2023</td>
+<td>MIT OR Apache-2.0</td>
+<td>the two traits a transport implements (section 1.3)</td>
+</tr>
+<tr>
+<td><code>card-backend-pcsc</code></td>
+<td>0.5.2, 23 July 2026</td>
+<td>MIT OR Apache-2.0</td>
+<td>the PC/SC transport, on the <code>pcsc</code> crate</td>
+</tr>
+<tr>
+<td><code>pcsc</code> / <code>pcsc-sys</code></td>
+<td>2.9.0 / 1.3.0, 14 December 2024</td>
+<td>MIT</td>
+<td>bindings to the system's PC/SC</td>
+</tr>
+<tr>
+<td><code>openpgp-card-rpgp</code></td>
+<td>0.8.1, 23 July 2026</td>
+<td>MIT OR Apache-2.0</td>
+<td>the high-level signer and decryptor, but for <strong>rPGP</strong>, not Sequoia</td>
+</tr>
+<tr>
+<td><code>openpgp-card-state</code></td>
+<td>0.4.1, 21 March 2026</td>
+<td>MIT OR Apache-2.0</td>
+<td>shared card metadata and stored User PINs for applications (<code>oct</code>, the SSH agent)</td>
+</tr>
+<tr>
+<td><code>openpgp-card-sequoia</code></td>
+<td>0.2.2, <strong>5 June 2024</strong>; depends on <code>sequoia-openpgp ^1.4</code> and <code>openpgp-card ^0.4.2</code></td>
+<td>MIT OR Apache-2.0</td>
+<td><strong>abandoned</strong>: the project's README no longer lists it, and Sequoia's own key store says in its source: "openpgp-card-sequoia is deprecated. We've copied what we need, but we should fork it." It cannot be used with Sequoia 2.4</td>
+</tr>
+<tr>
+<td><code>openpgp-card-tools</code> (<code>oct</code>)</td>
+<td>0.11.13, 23 July 2026</td>
+<td>MIT OR Apache-2.0</td>
+<td>the command-line tool, now built on rPGP</td>
+</tr>
+</tbody>
+</table>
+<p>The <code>openpgp-card</code> crates are Heiko Schaefer's, all released together on 23 July 2026: maintained. <code>pcsc</code> is Ran Benita's. MIT OR Apache-2.0 and MIT are compatible with GPL-3.0-or-later: Sioul may link them and copy code from them, keeping their copyright notices. Sources: openpgp-card's README, "Architecture" (https://codeberg.org/openpgp-card/openpgp-card); crates.io's record of each crate (https://crates.io/crates/openpgp-card, and likewise for the others); pcsc-rust (https://github.com/bluetech/pcsc-rust); the crates' source.</p>
+<p><strong>What follows</strong>: no maintained Sequoia adapter for the card exists any more. What remains is <code>openpgp-card</code> 0.7 (the protocol) with <code>card-backend-pcsc</code> 0.5 (the transport), and Sequoia glue of one's own: a <code>crypto::Signer</code> and a <code>crypto::Decryptor</code>, the two traits Sequoia 2.4 asks for (<code>sequoia-openpgp</code> 2.4.1, <code>src/crypto/asymmetric.rs</code>; Sequoia-PGP, https://gitlab.com/sequoia-pgp/sequoia). The glue is small, and already written twice under MIT OR Apache-2.0: in the abandoned <code>openpgp-card-sequoia</code>, and, updated for Sequoia 2 and <code>openpgp-card</code> 0.7, in <code>sequoia-keystore-openpgp-card</code> 0.2.2 (1 October 2026; <code>src/lib.rs</code>, its <code>decrypt_ciphertext</code> and <code>sign</code>, about 150 lines derived from Heiko Schaefer's code, his notice kept; https://gitlab.com/sequoia-pgp/sequoia-keystore):</p>
+<ul>
+<li><strong>Decrypting</strong>: RSA → <code>Cryptogram::RSA(c)</code> → <code>decipher</code> gives the session key. ECDH → the ephemeral point (for Cv25519, without its 0x40 prefix) → <code>decipher</code> gives the shared secret S → Sequoia's public <code>ecdh::decrypt_unwrap(&amp;public, &amp;S, ciphertext, None)</code> unwraps the session key (a quirk of Gnuk on P-256 is handled).</li>
+<li><strong>Signing</strong>: RSA with SHA-256, SHA-384 or SHA-512 (<code>openpgp-card</code> wraps the hash in a DigestInfo, and the card pads and signs); EdDSA → <code>signature_for_hash(SigningAlgo::ECC, digest)</code> → r ‖ s (32 + 32 bytes); ECDSA → the digest cut to the curve's size → r ‖ s.</li>
+<li>Sequoia's streaming <code>Signer::new(message, signer)</code> takes any <code>S: crypto::Signer + Send + Sync</code>, and <code>PKESK::decrypt(&amp;mut dyn Decryptor, …)</code> takes any decryptor (<code>serialize/stream.rs</code> line 759, <code>packet/pkesk.rs</code> line 103): code that signs and decrypts with a software <code>KeyPair</code> takes a card's signer or decryptor in its place without changing shape.</li>
+<li>Fingerprints on a card are v4 (20 bytes, card specification 3.4): a card holds v4 keys, and Sequoia's key store reads them as <code>Fingerprint::from_bytes(4, …)</code>.</li>
+</ul>
+<p>The card specification: Achim Pietig, <em>Functional Specification of the OpenPGP application on ISO Smart Card Operating Systems</em>, version 3.4.1, 2020 (https://gnupg.org/ftp/specs/OpenPGP-smart-card-application-3.4.1.pdf); its §7.2.10.2 gives the DigestInfo for RSA.</p>
+<h3 id="12-what-openpgp-card-07-reads-and-does-source-read">1.2 What <code>openpgp-card</code> 0.7 reads and does (source read)<a class="headerlink" href="#12-what-openpgp-card-07-reads-and-does-source-read" title="Permanent link">&para;</a></h3>
+<ul>
+<li><code>Card::&lt;Open&gt;::new(backend)</code> selects the OpenPGP application; <code>card.transaction()</code> gives a <code>Card&lt;Transaction&gt;</code>, the only state in which the card is used.</li>
+<li><strong>Read without a PIN</strong>: <code>application_identifier()</code> (manufacturer and serial: "000615…" for Yubico), <code>fingerprints()</code> (the signature, decryption and authentication slots), <code>key_generation_times()</code>, <code>key_information()</code> (which slots hold a key, generated or imported), <code>url()</code> (the "URL of the public key" data object), <code>cardholder_name()</code> and <code>cardholder_related_data()</code>, <code>login_data()</code>, <code>digital_signature_count()</code> (the signature counter), <code>pw_status_bytes()</code> (the three retry counters, and whether the signature PIN is asked once per signature), <code>user_interaction_flag(slot)</code> (the touch policy), <code>kdf_do()</code>, <code>algorithm_attributes()</code>, <code>public_key_material(slot)</code> (the raw public key), <code>firmware_version()</code>, <code>feature_pinpad_verify()</code>.</li>
+<li><strong>PINs</strong>: <code>verify_user_pin(SecretString)</code> (PW1 in mode 82: decrypting), <code>verify_user_signing_pin(SecretString)</code> (PW1 in mode 81: signing; "depending on the configuration of the card, this may enable performing just one signing operation"), <code>verify_admin_pin</code> (PW3, never needed to use the keys), and pinpad variants for readers with a keypad. PINs are <code>secrecy::SecretString</code>, zeroed when dropped.</li>
+<li><strong>KDF-DO</strong> (the card stores a salted, iterated hash of the PIN instead of the PIN) is handled inside <code>verify_*</code> (<code>map_pin(pin, …, kdf_do)</code>): nothing for the application to do.</li>
+<li><strong>Touch</strong>: the card blocks the command until it is touched. A YubiKey "signals a request for a touch event by blinking for up to 15 seconds. If no touch is provided within this period, the operation will fail" (Yubico, "Card edit", https://developers.yubico.com/PGP/Card_edit.html). Its policies: Off (the default), On, Cached ("cached for 15s after use"), Fixed, and Cached-Fixed ("cannot be disabled without deleting the private key") (Yubico, YubiKey Manager's OpenPGP commands, <code>ykman openpgp keys set-touch</code>, https://docs.yubico.com/software/yubikey/tools/ykman/OpenPGP_Commands.html). An application can read the policy beforehand, and say "touch the key" at the right moment.</li>
+<li><strong>The YubiKey 5</strong> implements OpenPGP card specification 3.4 from firmware 5.2.3: RSA 2048 to 4096; NIST, brainpool and secp256k1 curves; Ed25519 for signing and X25519 for decryption; KDF; attestation. Its default PINs are 123456 (user) and 12345678 (admin) (Yubico, <em>YubiKey 5 technical manual</em>, "OpenPGP", https://docs.yubico.com/hardware/yubikey/yk-tech-manual/yk5-apps-openpgp.html).</li>
+</ul>
+<h3 id="13-the-transport-traits-card-backend-02-the-whole-interface">1.3 The transport traits (<code>card-backend</code> 0.2, the whole interface)<a class="headerlink" href="#13-the-transport-traits-card-backend-02-the-whole-interface" title="Permanent link">&para;</a></h3>
+<ul>
+<li><code>CardBackend</code>: <code>limit_card_caps(caps) -&gt; caps</code> and <code>transaction(reselect: Option&lt;&amp;[u8]&gt;) -&gt; Box&lt;dyn CardTransaction + Send + Sync&gt;</code>.</li>
+<li><code>CardTransaction</code>: <code>transmit(apdu, buf_size) -&gt; response</code> (the response with its two status bytes), <code>select(aid)</code> (provided), <code>max_cmd_len()</code> (provided), <code>feature_pinpad_verify/modify</code>, <code>pinpad_verify/modify</code>, <code>was_reset()</code>.</li>
+<li>Everything above it (command chaining, extended lengths, the OpenPGP logic) is in <code>openpgp-card</code>: a new transport (Android's, section 4) is a few dozen lines.</li>
+</ul>
+<h3 id="14-how-the-card-is-reached-on-each-system">1.4 How the card is reached on each system<a class="headerlink" href="#14-how-the-card-is-reached-on-each-system" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong><code>pcsc-sys</code> links the system's PC/SC at build time</strong> (<code>build.rs</code>). Windows: <code>winscard.dll</code>, the Smart Card service, built in; the YubiKey's CCID interface uses Windows' own driver. macOS: the <code>PCSC</code> framework, built in. Linux and the BSDs: <code>libpcsclite</code>, found by pkg-config, which is the client library of <strong>pcscd</strong>, the PC/SC daemon (pcsc-lite) that holds the USB reader and serves applications over the socket <code>/run/pcscd/pcscd.comm</code>. On Linux, then, a program linked so needs <code>libpcsclite.so.1</code> to start at all, and pcscd (with the CCID driver, <code>pcsc-lite-ccid</code> or <code>libccid</code>) to find a card.</li>
+<li><strong>Shared, not exclusive</strong>: <code>card-backend-pcsc</code> connects in <code>ShareMode::Shared</code> unless asked otherwise, and wraps each operation in a PC/SC transaction (<code>SCardBeginTransaction</code>), which other shared users respect; a reset by another program is detected, and the application selected again (<code>card-backend-pcsc</code> 0.5.2, <code>PcscTransaction::new</code>). On Windows, "If a transaction is held on the card for more than five seconds with no operations happening on that card, then the card is reset" (Microsoft, <code>SCardBeginTransaction</code>, Remarks, https://learn.microsoft.com/en-us/windows/win32/api/winscard/nf-winscard-scardbegintransaction): a transaction must not wait for a person, so the PIN is asked before it opens.</li>
+<li><strong>Closing resets the card</strong>: <code>card-backend-pcsc</code> has no way to close but dropping, and the <code>pcsc</code> crate's <code>Drop for Card</code> disconnects with <code>Disposition::ResetCard</code> ("Disposition is hard-coded to ResetCard here", <code>pcsc</code> 2.9.0, <code>src/lib.rs</code> line 1668). A reset clears the card's "PIN verified" state. That is the safe behaviour: the card's security state belongs to the card, not to a connection, so a card left verified (<code>LeaveCard</code>) could be used without its PIN by any program connecting next. The costs: the PIN is given again for each operation (from memory, when the application keeps it), as Sequoia's key store does; and when GnuPG shares the card (<code>pcsc-shared</code>, section 2.3), gpg asks for its PIN again after another program used the key.</li>
+</ul>
+<h3 id="what-sioul-does">What Sioul does<a class="headerlink" href="#what-sioul-does" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>The card itself, through PC/SC, on computers</strong>: <code>openpgp-card</code> 0.7.0, <code>card-backend</code> 0.2.0, <code>card-backend-pcsc</code> 0.5.2 and <code>pcsc</code> 2.9.0, pinned to these exact versions (<code>openpgp-card</code> moved from 0.5 to 0.7 in two years), for every system but Android: <strong>built</strong> (<code>crates/sioul-sync/Cargo.toml</code>; <code>crates/sioul-sync/src/securitykey/smartcard.rs</code>).</li>
+<li><strong>Its own Sequoia glue</strong>: <code>CardSigner</code> and <code>CardDecryptor</code> are Sequoia's <code>Signer</code> and <code>Decryptor</code> for a key on a card, after <code>sequoia-keystore-openpgp-card</code> 0.2.2: RSA's DigestInfo (built by <code>openpgp-card</code>, padded and signed by the card), EdDSA as r ‖ s, ECDSA cut to the curve's size, ECDH's shared secret unwrapped by Sequoia, Curve25519's 0x40 prefix and Gnuk's P-256 answer handled. The card is opened when Sequoia asks for a signature or a session key, not before: <strong>built</strong> (<code>crates/sioul-core/src/securitykey.rs</code>).</li>
+<li><strong>Shared, one operation at a time, reset after</strong>: Sioul connects each reader itself in shared mode, since <code>card-backend-pcsc</code> skips, without saying so, a reader it cannot connect to: a key that GnuPG holds would read as no key at all. A sharing violation counts as a key held by another program. One transaction serves one operation; the connection is then dropped, which resets the card: <strong>built</strong>.</li>
+<li><strong>What a card says without its PIN</strong>: its identifier, holder and URL; the fingerprints, dates, algorithms, touch policies and public parts of its two keys; its three retry counters; whether it asks for the PIN at each signature; its signature counter: <strong>built</strong>. <code>sioul pgp cards</code> prints it, for diagnosis (<code>crates/sioul-cli/src/pgp.rs</code>).</li>
+<li><strong>Signing at Send, opening on a click</strong>: a message the card signs is built and signed in the writing window when Send is pressed (its PIN, maybe a touch), before the ten seconds of "Undo", which throws the signed copy away; a message encrypted to the card opens only on <strong>Open with your security key</strong>: <strong>built</strong> (<code>crates/sioul-sync/src/send.rs</code>, <code>build_draft</code> and <code>send_built</code>; <code>crates/sioul-app/src/mail.rs</code>, <code>Work::SendSigned</code>; <a href="../client.html">client.md</a>).</li>
+<li><strong>Not yet tried with a real key</strong> when this was written (7 October 2026; a YubiKey 5 was tried on Linux the next day, <a href="../client.html">client.md</a>): everything above the transport is tested against <code>SoftCard</code>, a software key behind the same traits; the transport itself has a unit test of its status words, and a test that reads a real key without its PIN is ignored in every run, to be run by hand with a key plugged in (<a href="../client.html">client.md</a>, "As built").</li>
+</ul>
+<h2 id="2-through-gnupg-or-sequoias-key-store">2. Through GnuPG, or Sequoia's key store<a class="headerlink" href="#2-through-gnupg-or-sequoias-key-store" title="Permanent link">&para;</a></h2>
+<h3 id="21-sequoia-gpg-agent-asking-gnupgs-agent-to-sign-and-decrypt">2.1 <code>sequoia-gpg-agent</code>: asking GnuPG's agent to sign and decrypt<a class="headerlink" href="#21-sequoia-gpg-agent-asking-gnupgs-agent-to-sign-and-decrypt" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>What it is</strong>: 0.6.2 (13 November 2025; a 0.7.0-pqc.1 pre-release beside it), LGPL-2.0-or-later, the same licence as Sequoia (Sequoia-PGP, https://gitlab.com/sequoia-pgp/sequoia-gpg-agent). It speaks Assuan to <code>gpg-agent</code> directly, not through <code>gpg</code>. Its <code>KeyPair</code> implements Sequoia's <code>crypto::Signer</code> and <code>crypto::Decryptor</code> (synchronous wrappers that start a one-thread tokio runtime per operation), so it would slot in exactly where a card's signer would. <code>Agent::card_info()</code> sends <code>LEARN --sendinfo</code> and returns what the agent knows of the connected card (fingerprints, serial).</li>
+<li><strong>What it needs</strong>: GnuPG installed and its agent running (Linux packages; Gpg4win on Windows; GPG Suite or Homebrew on macOS); the card's keys known to the agent (the "stubs" that <code>gpg --card-status</code> writes once into <code>private-keys-v1.d</code>); and still a certificate from elsewhere (section 3). In a Flatpak, <code>--socket=gpg-agent</code> (Flatpak 1.14, 22 August 2022) passes the host's agent socket in. Nothing of it exists on Android.</li>
+<li><strong>The PIN</strong>: asked by gpg-agent's own <strong>pinentry</strong> window (pinentry-qt, pinentry-gnome3…), not by the application; or by "loopback" (<code>KeyPair::with_password</code>), where the application asks and hands it over. The crate's documentation says loopback "requires explicit opt-in in the gpg-agent configuration", but GnuPG's own manual says of <code>--allow-loopback-pinentry</code>: "Allow is the default" (GnuPG, <code>doc/gpg-agent.texi</code>, read 7 October 2026, https://github.com/gpg/gnupg/blob/master/doc/gpg-agent.texi). gpg-agent and scdaemon keep the card unlocked for the session, as they do for <code>gpg</code>.</li>
+<li><strong>For someone who already uses gpg with a security key</strong>, nothing changes and nothing conflicts: GnuPG stays the card's only user, and the application is one more of its clients. That is its strength. Its weaknesses: GnuPG becomes a requirement on three systems (and is impossible on Android); the PIN window is not the application's (no calm wording, no sentence of its own on the tries left); and errors come back as Assuan codes.</li>
+</ul>
+<h3 id="22-sequoia-keystore-and-its-openpgp-card-back-end">2.2 <code>sequoia-keystore</code> and its <code>openpgp-card</code> back end<a class="headerlink" href="#22-sequoia-keystore-and-its-openpgp-card-back-end" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>What it is</strong>: <code>sequoia-keystore</code> 0.7.2 (10 February 2026) and <code>sequoia-keystore-openpgp-card</code> 0.2.2 (1 October 2026), LGPL-2.0-or-later (Sequoia-PGP, https://gitlab.com/sequoia-pgp/sequoia-keystore). "Sequoia's key store is a service… The key store is a server. It normally lives in a separate process, but it may be co-located with the application" (its crate documentation). Its back ends: soft keys and gpg-agent by default, <code>openpgp-card</code> and TPM as optional features; requests travel over Cap'n Proto (sequoia-ipc).</li>
+<li><strong>The card back end</strong> (source read) lists cards over PC/SC (<code>card-backend-pcsc</code>, shared mode); keeps a card's key only when its certificate is in the shared certificate directory (<code>openpgp-cert-d</code>, the <code>pgp.cert.d</code> that <code>sq</code> uses), since "OpenPGP cards don't store the OpenPGP key data structures nor do they (always) have all the information required to reconstruct them"; caches the PIN in memory once given (<code>Password</code>) and verifies it again before each operation; returns "Enter PIN and touch the OpenPGP card to unlock the … key" as its prompt when touch is on; and never reads the card's state with <code>check_user_verified</code>, since "on other cards that increase the pin's error count, which is a bit of a disaster".</li>
+<li><strong>For Sioul</strong>, it would bring a second process (or a co-located server), Cap'n Proto, tokio, and the <code>sq</code> home (<code>~/.local/share/sequoia</code>) shared with Sequoia's command-line tools; and nothing on Android. Its value is as <strong>the reference implementation</strong> of the Sequoia glue (section 1.1) and of the PIN rules above, not as a dependency.</li>
+</ul>
+<h3 id="23-gnupgs-scdaemon-and-other-programs">2.3 GnuPG's scdaemon and other programs<a class="headerlink" href="#23-gnupgs-scdaemon-and-other-programs" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>How scdaemon reaches the card</strong>: either through its own CCID driver (libusb: it claims the USB device, and pcscd, with every PC/SC program, then sees no card), or through PC/SC (pcscd), where it connects <strong>exclusively</strong> by default. GnuPG 2.3 and later dropped the fallback from one to the other: "In GnuPG 2.2, there was a fallback mechanism from CCID driver to PC/SC driver… To support of multiple tokens/readers at the same time, fallback mechanism was removed" (GnuPG, <code>doc/scdaemon.texi</code>, option <code>--disable-ccid</code>, https://github.com/gpg/gnupg/blob/master/doc/scdaemon.texi).</li>
+<li><strong>It keeps the card after use</strong>: "GnuPG keeps lock on yubikey… the yubikey is 'grabbed' lazy as part of the initialization… but then it's not actively released" (GnuPG's forum, thread "GnuPG keeps lock on yubikey", 30 September to 3 October 2025, https://forum.gnupg.org/t/gnupg-keeps-lock-on-yubikey/6826); GnuPG's answer there was to use its integrated CCID driver, not pcscd. Other programs then get a "sharing violation" (<code>0x8010000B</code>; GnuPG's bug tracker, T3267, https://dev.gnupg.org/T3267).</li>
+<li><strong>The settings</strong> (<code>~/.gnupg/scdaemon.conf</code>, then <code>gpgconf --kill scdaemon</code>):<ul>
+<li><code>disable-ccid</code>: scdaemon goes through pcscd instead of claiming the USB device. Needed where GnuPG is built with its CCID driver (Debian and Ubuntu: <code>scdaemon</code> depends on <code>libusb-1.0-0</code>, https://packages.debian.org/trixie/scdaemon). <strong>Not needed on Fedora</strong>, which builds GnuPG with <code>--disable-ccid-driver</code> (Fedora's <code>gnupg2.spec</code>, https://src.fedoraproject.org/rpms/gnupg2/blob/rawhide/f/gnupg2.spec); Fedora 44's <code>gnupg2-scdaemon</code> package requires no libusb.</li>
+<li><code>pcsc-shared</code> (GnuPG 2.2.28 and later; it began as a GPGTools patch, which Red Hat also carried in 2021 as <code>gnupg-2.2.27-shared.patch</code>; Fedora 44 carries no such patch, so its default is exclusive): scdaemon connects in shared mode, so that gpg and another program can both use the card. Nitrokey's guide for Fedora: "The scdaemon by default expects exclusive access to pcscd… which causes access to fail if other clients, usually web browsers, accessed the card, even if only for reading", and "Shared access can be enabled with <code>echo "pcsc-shared" &gt;&gt; ~/.gnupg/scdaemon.conf</code> (in GnuPG version 2.2.28 or higher)" (Nitrokey, "Fedora GnuPG configuration", https://docs.nitrokey.com/nitrokey3/linux/fedora-gnupg-configuration). GnuPG's manual warns: "This is a somewhat dangerous option because Scdaemon assumes exclusive access to the card and for example caches certain information from the card. Use this option only if you know what you are doing." The information cached is the card's state (PIN verified, data objects), which another program's actions can make stale (a PIN verified by that program, a reset).</li>
+<li>With neither: <code>gpgconf --kill scdaemon</code> (or <code>gpg-connect-agent "SCD KILLSCD" /bye</code>) frees the card at once; gpg-agent starts scdaemon again the next time gpg needs the card, and the PIN is asked for again then.</li>
+</ul>
+</li>
+<li><strong>In practice</strong>, without <code>pcsc-shared</code>, scdaemon going through pcscd holds the key exclusively from the first gpg operation (a signature, <code>ssh</code> through gpg-agent, a signed git commit) until the key is pulled out or scdaemon stops, and any other program is refused the card. The reverse holds too: while another program holds a connection, scdaemon's exclusive connection fails, so a program that shares the key with GnuPG must close the card after every operation, never keep it open.</li>
+</ul>
+<h3 id="what-sioul-does_1">What Sioul does<a class="headerlink" href="#what-sioul-does_1" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Neither GnuPG nor Sequoia's key store</strong>: Sioul talks to the card itself (section 1): <strong>built</strong>.</li>
+<li><strong>GnuPG's hold, said plainly</strong>: on a sharing violation, Sioul says "Another program holds your security key for itself: GnuPG, most likely." and offers <strong>Let GnuPG release it</strong>, which runs <code>gpgconf --kill scdaemon</code> on that click only, never by itself. <code>gpgconf</code> is looked for on the PATH, then where GnuPG's installers put it on macOS (Homebrew, GPG Suite) and Windows (Gpg4win); in its Flatpak, Sioul cannot reach the host's GnuPG, and says so, with the command to run in a terminal: <strong>built</strong> (<code>crates/sioul-sync/src/securitykey.rs</code>). Sioul never changes GnuPG's settings: the lasting fix, <code>pcsc-shared</code> in <code>scdaemon.conf</code>, is documented in <a href="../client.html">client.md</a> ("Your keys on a security key").</li>
+</ul>
+<h2 id="3-the-certificate-which-the-card-does-not-hold">3. The certificate, which the card does not hold<a class="headerlink" href="#3-the-certificate-which-the-card-does-not-hold" title="Permanent link">&para;</a></h2>
+<h3 id="31-what-a-card-holds-and-what-it-does-not">3.1 What a card holds, and what it does not<a class="headerlink" href="#31-what-a-card-holds-and-what-it-does-not" title="Permanent link">&para;</a></h3>
+<p>A card holds three private keys (in its signature, decryption and authentication slots) and, for each, its <strong>fingerprint</strong> (data object C5), its <strong>creation time</strong> (CD) and, on request, its raw <strong>public key material</strong> (GENERATE ASYMMETRIC KEY PAIR in reading mode); besides, a <strong>URL</strong> "for the public key" (5F50), the cardholder's name, login data and the signature counter. It holds <strong>no certificate</strong>: no user ID, no binding signature, no expiry, no revocation. "OpenPGP cards don't store the OpenPGP key data structures nor do they (always) have all the information required to reconstruct them (in particular, it's missing the ECC algorithm parameters)" (<code>sequoia-keystore-openpgp-card</code> 0.2.2, <code>src/lib.rs</code>). "Fetching the key from the card" therefore means two things: the <strong>private operations</strong>, done by the card while it is there; and the <strong>certificate</strong> (the public key, the part others see), which the application must find once and keep, as GnuPG keeps it in its keyring after <code>gpg --card-edit</code> → <code>fetch</code>.</p>
+<h3 id="32-where-the-certificate-can-be-found-in-this-order">3.2 Where the certificate can be found, in this order<a class="headerlink" href="#32-where-the-certificate-can-be-found-in-this-order" title="Permanent link">&para;</a></h3>
+<ol>
+<li><strong>Already here</strong>: a certificate whose keys carry the card's fingerprints (imported before, or received in an Autocrypt header).</li>
+<li><strong>The card's URL</strong>, when one was set (<code>gpg --card-edit</code> → <code>url</code>; often <code>https://keys.openpgp.org/vks/v1/by-fingerprint/&lt;FPR&gt;</code>, or an address of the holder's own). It is read without the PIN, and fetched over HTTPS only.</li>
+<li><strong>The Web Key Directory</strong> of the account's address: it works for addresses at a domain that publishes one; not for <code>gmail.com</code> (Google publishes none).</li>
+<li><strong>keys.openpgp.org by fingerprint</strong>: <code>GET /vks/v1/by-fingerprint/&lt;FINGERPRINT&gt;</code> (the fingerprint "MUST be uppercase, and MUST NOT be prefixed with 0x"; five requests a second) (keys.openpgp.org, "API", https://keys.openpgp.org/about/api). "Non-identity information will still be distributed for all keys" (its FAQ, https://keys.openpgp.org/about/faq): when the holder has not confirmed their address there, the certificate comes <strong>without user IDs</strong>, which is enough to sign and decrypt but not to name the address; Autocrypt needs the user ID.</li>
+<li><strong>A file</strong>, from <code>gpg --export --armor &lt;fingerprint&gt;</code>: the public part only; nothing secret leaves GnuPG.</li>
+</ol>
+<p>Each lookup tells a server that someone at this address wants this key: by Sioul's own rule for lookups ("only when you ask"), steps 2 to 4 run when the person asks, never by themselves.</p>
+<h3 id="33-the-check-does-this-certificate-belong-to-this-card">3.3 The check: does this certificate belong to this card?<a class="headerlink" href="#33-the-check-does-this-certificate-belong-to-this-card" title="Permanent link">&para;</a></h3>
+<ol>
+<li>Read the card: its identifier (manufacturer and serial), the fingerprints of its signature and decryption slots, <code>key_information()</code> (which slots hold a key), and the public key material of those two slots.</li>
+<li>In the certificate, valid under Sequoia's standard policy, the key whose fingerprint is the signature slot's must be <strong>alive, not revoked, and able to sign</strong>; the one whose fingerprint is the decryption slot's must be <strong>alive, not revoked, and able to encrypt</strong> (for transport). A fingerprint on a card is only data written by whoever loaded it: each key's public material is also compared with what the card gives (for EdDSA and Cv25519, Sequoia's point carries a 0x40 prefix that the card's does not).</li>
+<li>The certificate should name the account's address in a valid user ID. Without one, the key can still sign and decrypt, but others will not find it by this address, and Autocrypt cannot announce it.</li>
+<li>After the first signature, the signature is verified with the certificate before the message leaves (one verification, a few milliseconds): a card that signs with another key never sends a broken signature.</li>
+</ol>
+<h3 id="34-when-the-cards-keys-are-subkeys-of-a-primary-key-kept-offline">3.4 When the card's keys are subkeys of a primary key kept offline<a class="headerlink" href="#34-when-the-cards-keys-are-subkeys-of-a-primary-key-kept-offline" title="Permanent link">&para;</a></h3>
+<p>It makes no difference to signing and decrypting. The certificate carries the primary's public key, the user IDs and the binding signatures the primary made once (with, for a signing subkey, the subkey's own back-signature); the card's signing subkey signs (the signature names the subkey as its issuer, and readers check its binding), and its decryption subkey decrypts. What the card cannot do then is <strong>certify</strong>: extend the expiry, add a user ID, revoke. That is done where the primary key lives (GnuPG on an offline machine), and the application only needs the new certificate afterwards, fetched again or imported. The other common layout, keys generated on the YubiKey with GnuPG (<code>gpg --card-edit</code> → <code>generate</code>), puts the primary key in the signature slot (certifying and signing) and the encryption subkey in the decryption slot: the same check, the same use.</p>
+<p><strong>Expiry</strong>: an expired certificate stops signing, and stops others from encrypting to its holder. A program can say so a month ahead, and fetch the certificate again on request.</p>
+<h3 id="what-sioul-does_2">What Sioul does<a class="headerlink" href="#what-sioul-does_2" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>The certificate looked for only on request</strong>, at setup and with "Look for a newer version": the URL written on the card (HTTPS only: an <code>http:</code> address is not used), then the Web Key Directory of the person's addresses, then keys.openpgp.org by the signing key's fingerprint; or "Import a file…", from <code>gpg --export --armor</code>. Each certificate found is checked, and the first that belongs to the card is kept: <strong>built</strong> (<code>crates/sioul-sync/src/securitykey.rs</code>).</li>
+<li><strong>The check</strong> (<code>securitykey::check</code>): each key on the card is in the certificate, not revoked, allowed to do what its slot does, and its public part is the card's (Curve25519's 0x40 prefix and RSA's leading zeros allowed for); a certificate that is not the card's is never kept, and the reason is said: <strong>built</strong> (<code>crates/sioul-core/src/securitykey.rs</code>). An expired certificate is still the card's: it is said with its date and the <code>gpg --quick-set-expire</code> commands, and a month ahead; an expired encryption subkey still opens what was sent to it, since Sequoia's standard policy allows it (<a href="../client.html">client.md</a>).</li>
+<li><strong>A certificate without user IDs</strong> (keys.openpgp.org's answer while an address is not confirmed there) is kept, signs for the person's own addresses, and is said to name none: <strong>built</strong> (<code>crates/sioul-app/src/securitykey.rs</code>).</li>
+<li><strong>Each signature verified</strong> with the certificate's key before it is used: <strong>built</strong> (<code>CardSigner</code>).</li>
+<li><strong>What Sioul keeps</strong>: the certificate, public parts only, with the person's keys; and, in <code>pgp/cards.toml</code>, the card's identifier, the fingerprints of its two keys, the certificate's fingerprint, the addresses it signs for, where the certificate came from, and when. No secret: <strong>built</strong>. A card that serves an address signs for it alone, and Autocrypt announces its certificate; a key kept on the computer for the same address only opens older mail.</li>
+</ul>
+<h2 id="4-android-a-security-key-over-nfc-or-usb-c">4. Android: a security key over NFC or USB-C<a class="headerlink" href="#4-android-a-security-key-over-nfc-or-usb-c" title="Permanent link">&para;</a></h2>
+<p>Android has no PC/SC: no pcscd, no <code>libpcsclite</code>. A program reaches a card through Android's own APIs: NFC (<code>IsoDep</code>, ISO 14443-4) or USB host (raw bulk transfers, with the CCID framing done by the program). Three ways were weighed.</p>
+<h3 id="41-yubicos-yubikit-android">4.1 Yubico's yubikit-android<a class="headerlink" href="#41-yubicos-yubikit-android" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>What</strong>: Apache-2.0 (compatible with GPL-3.0-or-later), 3.2.1 on 8 September 2026 (3.0.0 December 2025, 3.1.0 March 2026, 3.2.0 July 2026), last push 5 October 2026: maintained (Yubico, https://github.com/Yubico/yubikit-android). Maven <code>com.yubico.yubikit:android</code> and <code>com.yubico.yubikit:openpgp</code> (3.2.1). The <code>android</code> module: minSdk 21, compiled with SDK 37.</li>
+<li><strong>The transport</strong> (<code>android</code> module): <code>YubiKitManager.startUsbDiscovery(new UsbConfiguration(), device -&gt; …)</code>, which asks for Android's USB permission itself ("permission will automatically be requested by the YubiKitManager"); <code>startNfcDiscovery(new NfcConfiguration().setTimeout(…), activity, device -&gt; …)</code>, which "requires an Activity in the foreground"; <code>device.openConnection(SmartCardConnection.class)</code>, then <code>sendAndReceive(apdu)</code>. It logs through slf4j, whose <code>trace</code> level "may contain sensitive information".</li>
+<li><strong>The OpenPGP module</strong>: <code>OpenPgpSession</code>, with <code>getPinStatus()</code> (tries left), <code>verifyUserPin(pin, extended)</code>, <code>sign(payload)</code>, <code>decrypt(payload)</code> (RSA) and <code>decrypt(peerPublicKey)</code> (ECDH), <code>getUif(keyRef)</code> (touch), <code>getSignatureCounter()</code>, <code>getKdf()</code>, and administration (keys, PINs, attestation). It returns the card's raw results: the OpenPGP packets (signatures, session keys) would still be Sequoia's work in Rust, and the protocol would then exist twice, in Java on Android and in Rust on computers.</li>
+<li><strong>Cost</strong>: a Gradle dependency. Qt for Android builds with its own <code>build.gradle</code> template; adding a dependency means copying that template into the application's package folder, and keeping it in step with each Qt version. It knows YubiKeys only.</li>
+</ul>
+<h3 id="42-openkeychain-and-its-openpgp-api">4.2 OpenKeychain and its OpenPGP API<a class="headerlink" href="#42-openkeychain-and-its-openpgp-api" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Status</strong>: OpenKeychain's README, read 7 October 2026: "<strong>WARNING: This software is no longer actively developed.</strong> We will still apply security fixes where reported, and do basic maintenance work, but no new features or will be worked on." Its last commit is of 16 May 2024 (version 6.0.4, February 2024); GPL-3.0 (https://github.com/open-keychain/open-keychain). Thunderbird for Android still relies on it for OpenPGP: "using OpenPGP email encryption (PGP/MIME) with the “OpenKeychain” app" (Thunderbird for Android, its store description, https://github.com/thunderbird/thunderbird-android/blob/main/app-metadata/net.thunderbird.android/en-US/full_description.txt).</li>
+<li><strong>How an app calls it</strong>: through the <code>openpgp-api</code> library (Apache-2.0, version 12, last push August 2024; <code>com.github.open-keychain.open-keychain:openpgp-api</code> from JitPack; https://github.com/open-keychain/openpgp-api). The app binds OpenKeychain's service (AIDL <code>IOpenPgpService</code>, with one method: <code>Intent execute(Intent data, ParcelFileDescriptor input, ParcelFileDescriptor output)</code>), with actions such as <code>ACTION_DETACHED_SIGN</code>, <code>ACTION_SIGN_AND_ENCRYPT</code> and <code>ACTION_DECRYPT_VERIFY</code>. When the person must act (a PIN, an NFC tap, the first "allow this app" screen), the result carries a <code>PendingIntent</code> that the app starts, and OpenKeychain shows its own screens.</li>
+<li><strong>What the person must do</strong>: install OpenKeychain (F-Droid or Play), import their public key there and link the security key to it, then allow the app once in OpenKeychain. The app would then hand OpenKeychain whole messages, which it signs and encrypts itself: Sioul's PGP/MIME code would be bypassed on Android, and the PIN window would be OpenKeychain's.</li>
+<li><strong>Verdict</strong>: an extra app, unmaintained, and a second OpenPGP implementation in the loop: not for Sioul.</li>
+</ul>
+<h3 id="43-the-card-protocol-spoken-from-rust">4.3 The card protocol spoken from Rust<a class="headerlink" href="#43-the-card-protocol-spoken-from-rust" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>The idea</strong>: the same Rust code as on computers (<code>openpgp-card</code> 0.7 and the Sequoia glue), with another <code>CardBackend</code>, whose <code>transmit(apdu)</code> crosses JNI to Java, which hands the bytes to <code>IsoDep.transceive</code> (NFC) or to a CCID bulk transfer (USB) and returns the answer. The two traits (section 1.3) are the whole interface; <code>openpgp-card</code> does the chaining, extended lengths, KDF and the OpenPGP commands.</li>
+<li><strong>It has been done</strong>: <strong>libtumpa</strong> (Kushal Das, GPL-3.0-or-later, 0.4.5 on 23 July 2026, https://github.com/tumpaproject/libtumpa, <code>src/card/mobile.rs</code>) implements <code>card_backend::CardBackend</code> as a <code>MobileCardBackend</code>, over a synchronous <code>CardBridge</code> trait (<code>begin_session</code>, <code>transmit_apdu</code>, <code>end_session</code>): "vendor-neutral — the bridge speaks generic ISO 7816-4 APDUs, so anything that answers SELECT AID D27600012401… (YubiKey, Nitrokey 3/Pro, Gnuk, any OpenPGP v3 card) works". Its Android side (Tumpa, <code>crates/tauri-plugin-tumpa-card/android/</code>, Kotlin, GPL-3.0-or-later, https://github.com/tumpaproject/tumpa): NFC by <strong>reader mode</strong> (<code>NfcAdapter.enableReaderMode</code> with <code>FLAG_READER_NFC_A | FLAG_READER_NFC_B | FLAG_READER_SKIP_NDEF_CHECK</code>, a presence check every 5 s, and <code>IsoDep.timeout = 15000</code>, so that a touch can finish); USB through <code>UsbManager</code>, with its own CCID framing (<code>UsbCcidConnection.kt</code>, 588 lines: IccPowerOn, XfrBlock, IccPowerOff, time extensions); a USB device filter on class 0x0B (any CCID reader); <code>uses-feature</code> NFC and USB host with <code>required="false"</code>.</li>
+<li><strong>Two lessons to take</strong>: keep one physical session for several logical ones, or the person taps three times for one operation (Tumpa's long comment, "Session lifetime — IMPORTANT"); and do the USB input and output on a worker thread, never on Android's main thread. <strong>Two mistakes not to copy</strong>: Tumpa's USB code logs every APDU in hexadecimal (<code>Log.d(TAG, "transmit apdu=…")</code>), VERIFY included, so that the PIN (or, with KDF, its hash, which unlocks the card as well) reaches logcat; and it keeps every successful VERIFY APDU, to replay after a card reset. A transport for Sioul would log no APDU and keep no VERIFY.</li>
+<li><strong>The phone's NFC stack</strong>: on /e/OS, OpenKeychain and a YubiKey 5 NFC failed with "transceive length exceeds supported maximum": that system's NFC stack did not support extended-length APDUs (/e/OS's issue tracker, issue 613, on a Samsung S9+, https://gitlab.e.foundation/e/backlog/-/issues/613). A transport can report <code>IsoDep.isExtendedLengthApduSupported()</code> and <code>getMaxTransceiveLength()</code> to <code>openpgp-card</code> (<code>limit_card_caps</code>, <code>max_cmd_len</code>), which then chains its commands. Curve25519 keys fit short APDUs anyway; RSA 4096 needs chaining. Not tried.</li>
+<li><strong>Touch over NFC</strong>: "The YubiKey button and LED are not enabled in contactless mode" (Yubico's <em>YubiKey manual</em> 3.4, §7.7, as quoted in Yubico's forum, thread "[QUESTION] capture OTP via NFC", February 2016, in an archive: https://forum.yubico.com/viewtopic5a3c.html?p=8305): the key cannot be touched while it lies on the phone. Whether a YubiKey 5 then refuses an operation whose touch policy is on, or takes the tap as presence, was not found in Yubico's documentation (unverified): to be tried with a real key before anything is promised.</li>
+<li><strong>Cost</strong>: about 150 lines of Java for NFC (reader mode, <code>IsoDep</code>) and 350 for USB CCID (or yubikit's transport); the JNI bridge, in Sioul's usual way (Java <code>static native</code> methods, <code>extern "C"</code> Rust functions); and the Rust back end (about 100 lines, as libtumpa's). No new app for the person, no Gradle dependency.</li>
+</ul>
+<h3 id="44-which-fits-sioul">4.4 Which fits Sioul<a class="headerlink" href="#44-which-fits-sioul" title="Permanent link">&para;</a></h3>
+<p>The third way: no app to install, one implementation of the OpenPGP card protocol, in Rust, for every system, Sioul's own words and PIN field, and Sioul's PGP/MIME unchanged. NFC first (one tap per operation), USB-C second. yubikit's transport stays a fallback, if writing the CCID framing costs more than expected.</p>
+<h3 id="45-what-qt-for-android-needs">4.5 What Qt for Android needs<a class="headerlink" href="#45-what-qt-for-android-needs" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>The manifest</strong>: <code>&lt;uses-permission android:name="android.permission.NFC"/&gt;</code> (a normal permission, granted at install), <code>&lt;uses-feature android:name="android.hardware.nfc" android:required="false"/&gt;</code> and <code>&lt;uses-feature android:name="android.hardware.usb.host" android:required="false"/&gt;</code> (else phones without them could not install the app).</li>
+<li><strong>NFC by reader mode, not by foreground dispatch</strong>: reader mode is enabled on the app's activity (Qt's <code>QtActivity</code>) only while a key is asked for, and disabled after; it delivers the tag to a callback, with no intent to route through Qt's <code>onNewIntent</code>; and <code>FLAG_READER_SKIP_NDEF_CHECK</code> keeps Android from reading the YubiKey's NDEF record (its one-time-password link, which otherwise opens the browser at a tap) (Android, <code>NfcAdapter</code>, https://developer.android.com/reference/android/nfc/NfcAdapter; <code>IsoDep</code>, https://developer.android.com/reference/android/nfc/tech/IsoDep). The activity must be in the foreground: the key is only asked for from the window. Qt's own NFC module is built around NDEF messages (Qt, "Qt NFC on Android", https://doc.qt.io/qt-6/nfc-android.html): not needed.</li>
+<li><strong>USB</strong>: the key is found with <code>UsbManager.getDeviceList()</code> (interface class 0x0B); permission is asked with <code>UsbManager.requestPermission(device, pendingIntent)</code> (Android's dialog, once per plug, or "always" when the app also declares a <code>USB_DEVICE_ATTACHED</code> filter, best left out so that the app does not open itself whenever the key is plugged in); the answer is read back with <code>hasPermission(device)</code>, in a broadcast receiver registered as not exported; and transfers run apart from the window: "you should create a new thread on which to carry out all data transmissions, so you don't block the UI thread" (Android, "USB host overview", https://developer.android.com/develop/connectivity/usb/host).</li>
+<li><strong>The build</strong>: <code>card-backend-pcsc</code> (and so <code>pcsc-sys</code>, which looks for <code>libpcsclite</code> with pkg-config on every system but Windows and macOS) only for computer targets, <code>[target.'cfg(not(target_os = "android"))'.dependencies]</code>. <code>jni</code> 0.21 and 0.22 are already in Sioul's lock file.</li>
+</ul>
+<h3 id="what-sioul-does_3">What Sioul does<a class="headerlink" href="#what-sioul-does_3" title="Permanent link">&para;</a></h3>
+<p><strong>Not built</strong> on 8 October 2026: on a phone, Sioul finds no security key (<code>securitykey::readers()</code> gives <code>NoReaders</code> on Android, <code>crates/sioul-sync/src/securitykey.rs</code>); the PC/SC crates are left out of the Android build (<code>crates/sioul-sync/Cargo.toml</code>); and the manifest asks for no NFC or USB permission (<code>android/package/AndroidManifest.xml</code>). <strong>Next</strong>, once a real key has been tried on a computer: NFC, then USB-C, by the third way (<a href="../client.html">client.md</a>, "As built"). <strong>Built since</strong>: a real key tried on Linux on 8 October 2026; on a phone, NFC and USB-C by that third way, Sioul's own transport over Android's <code>IsoDep</code> and USB host API, on 23 October 2026 (<code>sioul_sync::securitykey::phone</code>; <a href="../client.html">client.md</a>, "Your keys on a security key").</p>
+<h2 id="5-packaging-permissions-tests">5. Packaging, permissions, tests<a class="headerlink" href="#5-packaging-permissions-tests" title="Permanent link">&para;</a></h2>
+<h3 id="51-linux">5.1 Linux<a class="headerlink" href="#51-linux" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>pcscd and the CCID driver</strong> must be on the system: Fedora's <code>pcsc-lite</code> and <code>pcsc-lite-ccid</code>; Debian's and Ubuntu's <code>pcscd</code> (it brings <code>libccid</code>); Arch's <code>pcsclite</code> and <code>ccid</code>, then <code>systemctl enable --now pcscd.socket</code>. They are often present (GnuPG on Fedora goes through them: <code>gnupg2.spec</code> builds with <code>--disable-ccid-driver</code>, <code>BuildRequires: pcsc-lite-libs</code> and <code>Recommends: pcsc-lite-ccid</code>), never guaranteed. Without the daemon, the program should say so, with the system's command.</li>
+<li><strong>Building</strong>: <code>pcsc-sys</code> needs <code>libpcsclite</code> and pkg-config at build time (<code>libpcsclite-dev</code> on Debian and Ubuntu); nothing for Windows and macOS; nothing for Android, where the crate is left out (section 4.5).</li>
+<li><strong>pcsc-lite's protocol</strong>: the client library and the daemon exchange a protocol version. pcsc-lite 2.3.0 (3 August 2024) moved it from 4.4 to 4.5 ("Update PROTOCOL_VERSION_MINOR to make sure the client and server are in sync", commit 53f57ed7, https://github.com/LudovicRousseau/PCSC/commit/53f57ed7); 2.4.1 (1 January 2026) added "backward version support on the client side" and "on the server side" (4.4); and 2.5.x (May 2026) moved to 4.6 (<code>src/winscard_msg.h</code>: <code>PROTOCOL_VERSION_MINOR 6</code>, <code>..._BACKWARD 4</code>). Since 1.8.26, on a mismatch, "SCardEstablishContext() returns SCARD_E_SERVICE_STOPPED" (Ludovic Rousseau, pcsc-lite's ChangeLog, https://github.com/LudovicRousseau/PCSC/blob/master/ChangeLog). The systems in October 2026: Fedora 44, 2.4.1; Ubuntu 22.04, 1.9.5; 24.04, 2.0.3; 25.10, 2.3.3; 26.04, 2.4.1; Debian 12, 1.9.9; <strong>Debian 13, 2.3.3</strong>; Debian testing, 2.5.2 (Launchpad, https://launchpad.net/ubuntu/+source/pcsc-lite; Debian's sources, https://sources.debian.org/src/pcsc-lite/).</li>
+<li><strong>Flatpak</strong>: <code>--socket=pcsc</code> in <code>finish-args</code> (Flatpak 1.3.2, 12 April 2019: "New permission --socket=pcsc for access to smart cards", https://github.com/flatpak/flatpak/releases/tag/1.3.2). It binds the host's <code>/run/pcscd/pcscd.comm</code> into the sandbox and sets <code>PCSCLITE_CSOCK_NAME</code> (Flatpak, <code>common/flatpak-run-sockets.c</code>, https://github.com/flatpak/flatpak/blob/main/common/flatpak-run-sockets.c). The runtime brings the client library: freedesktop-sdk builds <code>pcsc-lite</code> (<code>elements/components/pcsc-lite.bst</code>, 2.5.2 on its 25.08 branch, under the KDE 6.10 runtime, https://gitlab.com/freedesktop-sdk/freedesktop-sdk/-/blob/release/25.08/elements/components/pcsc-lite.bst), a client that falls back to older daemons. <code>--device=all</code> does not help: pcscd owns the reader. For the GnuPG route, <code>--socket=gpg-agent</code> (Flatpak 1.14, https://github.com/flatpak/flatpak/releases/tag/1.14.0).</li>
+<li><strong>AppImage</strong>: linuxdeploy copies <code>libpcsclite.so.1</code> into the AppImage (it is not on AppImage's exclusion list, https://github.com/AppImageCommunity/pkg2appimage/blob/master/excludelist), taken from the build image, Ubuntu 22.04: pcsc-lite 1.9.5, protocol 4.4 only. Daemons 2.3.0 to 2.4.0 speak 4.5 without backward support: on <strong>Debian 13</strong> and Ubuntu 25.10, such an AppImage would be refused the card. The study's fix: a <code>libpcsclite</code> built from pcsc-lite 2.4.1 or later (whose client falls back to 4.4 and speaks 4.5 and 4.6), built in the AppImage's job (meson, the client library alone). Relying on the system's library instead would stop the program from starting at all on a system without pcsc-lite, since <code>pcsc-sys</code> links it.</li>
+</ul>
+<h3 id="52-windows-and-macos">5.2 Windows and macOS<a class="headerlink" href="#52-windows-and-macos" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Windows</strong>: <code>winscard.dll</code> and the Smart Card service are part of Windows; the YubiKey's CCID interface uses Windows' own driver. Nothing to install, nothing to change in an installer. Gpg4win's scdaemon goes through the same WinSCard, exclusively by default: the same conflict as on Linux, and the same answer.</li>
+<li><strong>macOS</strong>: the <code>PCSC</code> framework is part of macOS (CryptoTokenKit underneath). Nothing to install.</li>
+</ul>
+<h3 id="53-android">5.3 Android<a class="headerlink" href="#53-android" title="Permanent link">&para;</a></h3>
+<ul>
+<li><code>android.permission.NFC</code> (granted at install); <code>uses-feature</code> NFC and USB host with <code>required="false"</code>; the USB permission asked at run time, through Android's dialog (section 4.5). NFC itself must be on, in Android's settings.</li>
+</ul>
+<h3 id="54-tests-with-a-virtual-card">5.4 Tests with a virtual card<a class="headerlink" href="#54-tests-with-a-virtual-card" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Sequoia's own recipe</strong> (<code>sequoia-keystore</code>, <code>.gitlab-ci.yml</code>, job <code>opcard</code>, https://gitlab.com/sequoia-pgp/sequoia-keystore/-/blob/main/.gitlab-ci.yml): <code>apt-get -y install libpcsclite-dev pcscd vsmartcard-vpcd</code>; <code>git clone --depth=1 https://github.com/Nitrokey/opcard-rs/</code>; <code>cargo build --example vpicc --features rsa2048,rsa4096-gen</code>; <code>/sbin/pcscd --disable-polkit --info --foreground &amp;</code>; <code>target/debug/examples/vpicc &amp;</code>; then the tests. The virtual card answers as <code>0000:00000000</code>, with the PINs 123456 and 12345678. <code>vsmartcard-vpcd</code> 3.3 is in Ubuntu 24.04 (universe, https://packages.ubuntu.com/noble/vsmartcard-vpcd; vsmartcard is Frank Morgner's, https://github.com/frankmorgner/vsmartcard), so a GitHub Actions job on <code>ubuntu-24.04</code> runs it as it is. opcard-rs is Nitrokey's OpenPGP card (the Nitrokey 3's), LGPL-3.0-only, 1.11.0 on 17 September 2026: specification 3.4, Curve25519, RSA 2048 to 4096, NIST and brainpool curves (https://github.com/Nitrokey/opcard-rs). It is a test tool beside the program, never linked into it.</li>
+<li><strong>Other virtual cards</strong>: container images of SmartPGP (ANSSI, JavaCard; no Curve25519), opcard-rs and CanoKey, for CI: "<strong>The virtual OpenPGP cards in these images offer no meaningful protection for private key material!</strong>" (openpgp-card's virtual cards, https://gitlab.com/openpgp-card/virtual-cards). Gnuk, emulated through USBIP, needs root and a kernel module: not for CI.</li>
+<li><strong>What such tests can cover</strong> (a <code>card-tests</code> feature, in the job above): resetting the virtual card and loading a test key with the admin PIN (test-only code: the program itself never administers a card); signing a PGP/MIME message with the card, and checking it with the certificate, and with GnuPG; encrypting to the certificate and opening with the card; a wrong PIN, then the tries left read and said; three wrong PINs, and the locked sentence; the card killed mid-operation (<code>vpicc</code> stopped); a certificate whose fingerprints do not match; a certificate without user IDs; a second program holding the card exclusively (a sharing violation).</li>
+<li><strong>Android</strong>: the Rust half against a mock bridge that records APDUs and replays answers (as libtumpa's <code>MockBridge</code>), fed with a transcript recorded from the virtual card; the Java half by hand, with a real key, over NFC, then USB.</li>
+</ul>
+<h3 id="what-sioul-does_4">What Sioul does<a class="headerlink" href="#what-sioul-does_4" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>CI</strong>: <code>libpcsclite-dev</code> in the Linux jobs that build Sioul: <strong>built</strong> (<code>.github/workflows/build.yml</code>).</li>
+<li><strong>The Flatpak</strong>: <code>--socket=pcsc</code>, beside <code>--device=all</code>, which security keys on websites need: <strong>built</strong> (<code>packaging/flatpak/com.aurelienpierre.Sioul.yml</code>).</li>
+<li><strong>The AppImage</strong>: pcsc-lite 2.5.2's client, built from its source in the release job (its archive checked by SHA-256) and linked <strong>statically</strong> into the programs (<code>PCSC_LIB_DIR</code>, <code>PCSC_LIB_NAME=static=pcsclite</code>), its licence shipped beside: <strong>built</strong>, one step past the study's advice. The AppImage carries no <code>libpcsclite.so</code>, speaks protocols 4.4 to 4.6, and starts on a system without pcsc-lite too (<code>.github/workflows/release.yml</code>).</li>
+<li><strong>Windows and macOS</strong>: nothing added; the code builds on both in CI; untried with a real key.</li>
+<li><strong>Tests without hardware</strong>: <code>SoftCard</code>, a software OpenPGP key behind the same traits as a card (its tries and its lock, a PIN for each signature, RSA's DigestInfo, Curve25519), drives signing, decrypting (RSA and X25519), the certificate check, the PIN's quiet time and the sentence of every failure: <strong>built</strong> (<code>crates/sioul-core/src/securitykey.rs</code>, its tests). The lookup of certificates runs against a stand-in server on the computer, and "Let GnuPG release it" against a stand-in <code>gpgconf</code>: <strong>built</strong> (<code>crates/sioul-sync/src/securitykey.rs</code>). The virtual-card job (opcard-rs through vsmartcard): <strong>not built</strong>, next (<a href="../client.html">client.md</a>, "As built").</li>
+</ul>
+<h2 id="6-security">6. Security<a class="headerlink" href="#6-security" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>The PIN</strong>: typed in the application's own field (password echo), handed to Rust at once, and held as <code>secrecy::SecretString</code> (what <code>openpgp-card</code> takes; zeroed when dropped) or as Sequoia's <code>Password</code> (kept encrypted in memory). Never logged, never in an error message, never written to disk or to the keyring: a PIN in the keyring would bring back what the card is for, a secret usable from the computer alone. Qt's <code>QString</code> copies of the field's text cannot be zeroed: the field is cleared at once, and the PIN never goes through QML properties that persist. On Android, no APDU is ever to be logged (a VERIFY carries the PIN, or its KDF hash, which unlocks the card as well), and none kept to replay.</li>
+<li><strong>A trap in <code>openpgp-card</code> 0.7.0</strong> (<code>src/ocard/apdu.rs</code>): its <code>Command</code> prints the PIN as "REDACTED" at the debug level, and a chained command is logged as "hidden due to secret data" (line 179); but a command sent in one piece, which a VERIFY always is, is logged whole at the trace level, <code>log::trace!(" -&gt; APDU command: {:02x?}", serialized)</code> (line 224), and the card's answers, session keys among them, are logged at that level too (lines 186 and 228). The chained case was fixed upstream in May 2024 (pull request 121, "Hide ADPU if it came from secret data"); the maintainers' issue on what gets logged is still open: "Right now, the APDU chunking code still logs PINs at the <code>trace</code> level. We should decide if this is what we want." (openpgp-card, issue 75, 28 May 2024, https://codeberg.org/openpgp-card/openpgp-card/issues/75). A program that installs no <code>log</code> logger writes nothing. To keep it so whatever comes later, the study proposed capping the <code>log</code> crate statically in release builds (<code>log = { features = ["release_max_level_info"] }</code>; the <code>log</code> crate's compile-time filters, https://docs.rs/log/latest/log/), and sending the same "hidden" test for the unchained path upstream.</li>
+<li><strong>KDF-DO</strong>, when it is set on the card (GnuPG: <code>gpg --card-edit</code>, <code>admin</code>, <code>kdf-setup</code>, done before the keys are loaded, since it resets the PINs' form; YubiKey Manager's documented commands have none), means that the PIN never travels in clear over USB or NFC; <code>openpgp-card</code> handles it.</li>
+<li><strong>The User PIN only</strong>: the application asks for the User PIN (PW1) and nothing else; never the Admin PIN (PW3) or the Reset Code. Unblocking, changing PINs, touch policies, loading keys: GnuPG, YubiKey Manager or <code>oct</code>, never the mail program. With the Admin PIN locked too, only a reset of the OpenPGP application is left, which erases its keys (YubiKey Manager, <code>ykman openpgp reset</code>): one more reason never to ask for it.</li>
+<li><strong>"Force signature PIN"</strong> (the card's PW1 status byte; <code>gpg --card-edit</code> → <code>forcesig</code>; <code>ykman openpgp access set-signature-policy always|once</code>): when it is forced, a verified PIN allows one signature only, so that each signature is a deliberate act; a program should then ask for the PIN each time, rather than replay a PIN it holds behind the card's back.</li>
+<li><strong>Touch</strong> (On or Cached, for the signing and decryption keys) is what stops a program on the computer from using the key while it is plugged in and its PIN held: every signature or decryption needs a finger on the key. The policy is set with YubiKey Manager; the application reads it and says "touch your key" at the right moment.</li>
+<li><strong>Someone with the computer or the phone, without the key</strong>, cannot sign as the key's holder nor open mail encrypted to them from then on, and cannot copy the private key, which never leaves the card. They can still read what is stored in clear (mail that came unencrypted; any decrypted file saved; until 19 October 2026, the decrypted copy of an encrypted message kept with the draft of an answer); send unsigned mail from the accounts (their passwords are in the keyring); and replace a certificate on disk (the check of each signature against the card catches it, for the holder's own key). A program left running in the session can wait for the next time the key is plugged in and its PIN typed: touch is the defence.</li>
+<li><strong>Compared with a key kept on the computer</strong>: a secret key file, with its passphrase in the keyring, lets any program running as the person sign and decrypt silently, and copy the key for ever. With the card, the key cannot be copied, and with touch it cannot be used silently.</li>
+<li><strong>Someone with the key, without the PIN</strong>, has three tries; then the key is locked (User PIN); then the Admin PIN's three tries; then only a reset. With the key and a PIN watched over a shoulder, they have the holder's signature until the key is revoked: the revocation certificate belongs offline.</li>
+<li><strong>An off-card backup</strong>: when GnuPG generates keys on a card and the person accepts an off-card backup, it writes the encryption key, protected by the passphrase chosen then, to <code>sk_&lt;key ID&gt;.gpg</code> in GnuPG's home folder ("Note: backup of card key saved to '%s'"; <code>card_write_key_to_backup_file</code>, "Write the <em>protected</em> secret key to the file"; GnuPG, <code>g10/keygen.c</code>, https://github.com/gpg/gnupg/blob/master/g10/keygen.c). Such a backup keeps old mail readable if the card is lost; it also means that the decryption key does not live only in the card: anyone with the session and that passphrase can decrypt without the card. Its place is offline, with the revocation certificate.</li>
+<li><strong>A certificate fetched</strong> cannot be forged into one that matches the card (the fingerprints and public keys are checked, and binding signatures need the primary key); an older copy could be served, one without a later revocation or extension: it is fetched over HTTPS only, from the places the person chose.</li>
+</ul>
+<h3 id="what-sioul-does_5">What Sioul does<a class="headerlink" href="#what-sioul-does_5" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>The PIN</strong>: typed in Sioul's own field (<code>qml/SecurityKeyBand.qml</code>), emptied at once, and held in Rust as Sequoia's <code>Password</code>, encrypted in memory, for 15 minutes after its last use. It is forgotten when its key's reader goes (watched while a PIN is held), on <strong>Forget the PIN now</strong>, and when Sioul closes; a PIN the key refused is never given again. Never written anywhere, never logged: <strong>built</strong> (<code>crates/sioul-core/src/securitykey.rs</code>, <code>PinMemory</code>; <code>crates/sioul-app/src/securitykey.rs</code>). Of the study's three choices (each time, while Sioul is open, for a quiet time), the quiet time was chosen.</li>
+<li><strong>A key that asks for its PIN at each signature</strong> is given it each time, even while Sioul holds it for decrypting: <strong>built</strong>.</li>
+<li><strong>Touch</strong>: each key's touch policy is read without the PIN, and "Touch your security key: it blinks." is said just before the key waits. The status word 6600, and 6982 just after the PIN was taken by a key that asks for a touch, are said as a touch missed (6982's meaning still to be confirmed on a YubiKey): <strong>built</strong> (<code>crates/sioul-sync/src/securitykey/smartcard.rs</code>).</li>
+<li><strong>The User PIN only</strong>: Sioul never asks for the Admin PIN or the Reset Code, never changes or unblocks a PIN, never loads or makes keys; its code holds no such call: <strong>built</strong>, as a rule.</li>
+<li><strong>Logs</strong>: instead of the static cap, each program caps the <code>log</code> level at "info" as it starts (<code>securitykey::cap_logging</code>), never raising it; Sioul installs no logger, and no crate it builds with installs one; a test holds all three: <strong>built</strong> (<code>crates/sioul-sync/src/securitykey.rs</code>). The static cap: not built. The fix for the unchained path upstream: not sent.</li>
+<li><strong>Session keys</strong> opened by the card stay in memory until Sioul closes (<code>pgp::SessionKeys</code>, by the SHA-256 of the encrypted bytes), so that a message, its attachments and the copy kept with an answer open again without the key; never on disk: <strong>built</strong> (<code>crates/sioul-core/src/pgp.rs</code>). Nothing touches the key because a message is shown.</li>
+<li><strong>The copy kept with an answer's draft</strong> stays as it came, encrypted when it came so, and opens only at Send, in memory, with the key that signs (<code>send::build_draft</code>): <strong>built</strong> on 19 October 2026 (<a href="../client.html">client.md</a>, "Encrypted messages you answer"). Until then the decrypted copy was written in the drafts folder, as the person's own text is (<code>protect_answer</code>, <code>crates/sioul-app/src/crypto.rs</code>), readable by someone with the computer, and the sharing carried it to every device; the copies written so are encrypted again on each (<code>sioul_core::draftcopies</code>).</li>
+</ul>
+<h2 id="7-recommendation-per-platform">7. Recommendation per platform<a class="headerlink" href="#7-recommendation-per-platform" title="Permanent link">&para;</a></h2>
+<p>The private key never comes out of the card, not even for a moment: the program hands the card what must be signed (a hash) or opened (a wrapped session key), and gets the result back. What it keeps on the device is the public part, which everyone may have anyway (Sioul puts it in the Autocrypt header of every message it sends from an address that has a key). Nothing secret is imported or stored.</p>
+<ul>
+<li><strong>Linux</strong>: Sioul talks to the card itself through PC/SC: <code>openpgp-card</code> 0.7 and <code>card-backend-pcsc</code> 0.5 (MIT OR Apache-2.0), in shared mode, one operation at a time, with Sioul's own Sequoia signer and decryptor (after Sequoia's key store, about 150 lines). The Flatpak gets <code>--socket=pcsc</code>, the AppImage a recent pcsc-lite client. GnuPG's exclusive hold on the key is said plainly, with a button that releases it; <code>pcsc-shared</code> in GnuPG's settings is the lasting fix. Not <code>sequoia-gpg-agent</code>: it would make GnuPG a requirement, its PIN window would not be Sioul's, and it does not exist on Android. Not <code>sequoia-keystore</code>: a server, Cap'n Proto and the <code>sq</code> home, for what 150 lines do.</li>
+<li><strong>Windows and macOS</strong>: the same code. The system's PC/SC (WinSCard, the PCSC framework) is built in, and nothing is to be installed. To be tested with the virtual card on Linux; on Windows and macOS, built by CI, and untried with a real key until someone has one there.</li>
+<li><strong>Android</strong>: Sioul speaks the card protocol itself, with the same Rust as on computers, over a small Java transport: <strong>NFC first</strong> (reader mode, <code>IsoDep</code>), <strong>USB-C second</strong> (CCID over Android's USB host API). No app to install. Not yubikit-android's OpenPGP module (the protocol twice, a Gradle dependency, YubiKeys only); not OpenKeychain (an extra app, "no longer actively developed").</li>
+</ul>
+<h3 id="what-sioul-does_6">What Sioul does<a class="headerlink" href="#what-sioul-does_6" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Linux</th>
+<th>Windows</th>
+<th>macOS</th>
+<th>Android</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The card through the system's smart card service</td>
+<td><strong>built</strong>: native, Flatpak, AppImage</td>
+<td><strong>built</strong></td>
+<td><strong>built</strong></td>
+<td>none on Android: Sioul's own transport, NFC and USB-C, <strong>built</strong> (23 October 2026)</td>
+</tr>
+<tr>
+<td>Signing at Send, opening on a click, the PIN and touch</td>
+<td><strong>built</strong></td>
+<td><strong>built</strong></td>
+<td><strong>built</strong></td>
+<td><strong>built</strong>, the PIN typed for each use, never kept</td>
+</tr>
+<tr>
+<td>"Let GnuPG release it"</td>
+<td><strong>built</strong>; in the Flatpak, GnuPG said to be out of reach</td>
+<td><strong>built</strong> (Gpg4win)</td>
+<td><strong>built</strong> (Homebrew, GPG Suite)</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Tried with a real key</td>
+<td><strong>yes</strong>: a YubiKey 5, native build, 8 October 2026</td>
+<td>not yet</td>
+<td>not yet</td>
+<td>not yet: a stand-in card in the tests (<code>securitykey::phone_tests</code>)</td>
+</tr>
+</tbody>
+</table>
+<p>As of 10 November 2026, from <a href="../client.html">client.md</a> ("Your keys on a security key"), which records the tests run: a software key on 7 October 2026, the window's states on a demo profile, a YubiKey 5 on Linux on 8 October 2026, and the phone's transport against a stand-in card.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="./spam-filter.html" class="md-footer__link md-footer__link--prev" aria-label="Previous: The spam filter&#x27;s evidence">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                The spam filter's evidence
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="./colour.html" class="md-footer__link md-footer__link--next" aria-label="Next: Colours on the screen">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                Colours on the screen
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; 2026 Aurélien Pierre · Sioul is free software, under the GPL-3.0-or-later licence.
+    </div>
+  
+  
+    <nav class="sioul-footer-links" aria-label="More about Sioul">
+      <a href="../../privacy.html">Privacy policy</a>
+      <a href="../../terms.html">Terms of use</a>
+      <a href="../index.html">For developers</a>
+      <a href="https://github.com/aurelienpierre/sioul" rel="noopener">Source code on GitHub</a>
+      <a href="https://github.com/aurelienpierre/sioul/issues" rel="noopener">Questions and reports, on GitHub</a>
+    </nav>
+  
+  
+    <div class="sioul-footer-made">
+      Made with
+      <a href="https://zensical.org/" target="_blank" rel="noopener">Zensical</a>
+    </div>
+  
+</div>
+      
+        
+<div class="md-social">
+  
+    
+    
+    
+    
+    <a href="https://github.com/aurelienpierre/sioul" target="_blank" rel="noopener" title="Sioul&#x27;s sources and issues, on GitHub" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M216.5 362.5c-66-8-112.5-55.5-112.5-117 0-25 9-52 24-70-6.5-16.5-5.5-51.5 2-66 20-2.5 47 8 63 22.5 19-6 39-9 63.5-9s44.5 3 62.5 8.5c15.5-14 43-24.5 63-22 7 13.5 8 48.5 1.5 65.5 16 19 24.5 44.5 24.5 70.5 0 61.5-46.5 108-113.5 116.5 17 11 28.5 35 28.5 62.5v52c0 15 12.5 23.5 27.5 17.5C441 459.5 512 369 512 257 512 115.5 397 0 255.5 0S0 115.5 0 257c0 111 70.5 203 165.5 237.5 13.5 5 26.5-4 26.5-17.5v-40c-7 3-16 5-24 5-33 0-52.5-18-66.5-51.5-5.5-13.5-11.5-21.5-23-23-6-.5-8-3-8-6 0-6 10-10.5 20-10.5 14.5 0 27 9 40 27.5 10 14.5 20.5 21 33 21s20.5-4.5 32-16c8.5-8.5 15-16 21-21"/></svg>
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog" role="status" aria-atomic="true">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      
+      
+        
+        
+      <script id="__config" type="application/json">{"annotate":null,"base":"../..","features":["content.code.copy","content.tooltips","navigation.footer","navigation.instant","navigation.sections","navigation.tabs","search.highlight"],"redirect":null,"search":"../../assets/javascripts/workers/search.7d14d953.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.67a597eb.min.js"></script>
+      
+    
+  </body>
+</html>

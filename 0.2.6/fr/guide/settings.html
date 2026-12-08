@@ -1,0 +1,3317 @@
+
+<!doctype html>
+<html lang="fr" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Les paramètres de Sioul – un seul endroit pour ce qui concerne Sioul tout entier, un ⚙ sur chaque page pour cette page ; chaque réglage dit en une phrase et enregistré tout de suite ; vos réglages partagés avec vos autres appareils, scellés, jamais vos mots de passe.">
+      
+      
+        <meta name="author" content="Aurélien Pierre">
+      
+      
+        <link rel="canonical" href="https://sioul.aurelienpierre.com/0.2.6/fr/guide/settings.html">
+      
+      
+        <link rel="prev" href="./accounts.html">
+      
+      
+        <link rel="next" href="./hours.html">
+      
+      
+        
+          <link rel="alternate" href="/0.2.6/" hreflang="en">
+        
+          <link rel="alternate" href="/0.2.6/fr/" hreflang="fr">
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.svg">
+      <meta name="generator" content="zensical-0.0.67">
+    
+    
+      
+        <title>Les paramètres - Sioul</title>
+      
+    
+    
+      
+        
+      
+      <link rel="stylesheet" href="../assets/stylesheets/modern/main.4ae390e2.min.css">
+      
+        
+          
+        
+        <link rel="stylesheet" href="../assets/stylesheets/modern/palette.96d1a7e4.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
+    
+      
+
+    
+    
+  
+  <meta name="robots" content="noindex">
+  
+  <link rel="icon" type="image/png" sizes="32x32" href="../assets/images/favicon-32.png">
+  <link rel="apple-touch-icon" href="../assets/images/apple-touch-icon.png">
+
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer" aria-label="Navigation"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#settings" class="md-skip">
+          Aller au contenu
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+        <aside class="md-banner">
+          <div class="md-banner__inner md-grid md-typeset">
+            
+            <div class="sioul-version">Ce guide est celui de Sioul 0.2.6, publiée le 8 décembre 2026, tel qu’il était ce jour-là.
+      <a href="/fr/">Le guide de la version en développement</a> ·
+      <a href="https://github.com/aurelienpierre/sioul/releases/tag/v0.2.6" rel="noopener">Télécharger la 0.2.6</a>
+  <label class="sioul-version__choice" hidden>Version du guide
+    <select data-sioul-versions data-lang="fr"></select>
+  </label>
+  </div>
+  <script>
+  (function () {
+    var select = document.querySelector("[data-sioul-versions]");
+    if (!select || !window.fetch) return;
+    var french = select.getAttribute("data-lang") === "fr";
+    fetch("/versions.json").then(function (answer) {
+      return answer.ok ? answer.json() : Promise.reject();
+    }).then(function (versions) {
+      // The version this page belongs to: the folder its address starts with, else main (the root).
+      function split() {
+        var rest = location.pathname.replace(/^\//, ""), here = "";
+        versions.forEach(function (v) { if (v.path && rest.indexOf(v.path) === 0) here = v.path; });
+        return { here: here, page: rest.slice(here.length) };
+      }
+      var now = split();
+      versions.forEach(function (v) {
+        var option = document.createElement("option"), title = v.version;
+        if (!v.path) {
+          title = french ? "en développement (main)" : "in development (main)";
+        } else if (v.date) {
+          var day = new Date(v.date + "T12:00:00");
+          title += " (" + day.toLocaleDateString(french ? "fr-FR" : "en-GB", { day: "numeric", month: "long", year: "numeric" }) + ")";
+        }
+        option.value = v.path;
+        option.textContent = title;
+        option.selected = v.path === now.here;
+        select.appendChild(option);
+      });
+      select.parentNode.hidden = false;
+      select.addEventListener("change", function () {
+        var page = split().page;
+        var home = "/" + select.value + (page.indexOf("fr/") === 0 ? "fr/" : "");
+        var target = "/" + select.value + page;
+        fetch(target, { method: "HEAD" }).then(function (answer) {
+          location.href = answer.ok ? target : home;
+        }, function () { location.href = home; });
+      });
+    }).catch(function () {});
+  })();
+  </script>
+
+          </div>
+          
+        </aside>
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="En-tête">
+    <a href="./.." title="Sioul" class="md-header__button md-logo" aria-label="Sioul" data-md-component="logo">
+      
+  <img src="../assets/images/logo.svg" alt="Sioul">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer" aria-label="Navigation">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-menu" viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Sioul
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Les paramètres
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Passer aux couleurs claires"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Passer aux couleurs claires" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun-moon" viewBox="0 0 24 24"><path d="M12 2v2M14.837 16.385a6 6 0 1 1-7.223-7.222c.624-.147.97.66.715 1.248a4 4 0 0 0 5.26 5.259c.589-.255 1.396.09 1.248.715M16 12a4 4 0 0 0-4-4M19 5l-1.256 1.256M20 12h2"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Passer aux couleurs sombres"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Passer aux couleurs sombres" for="__palette_2" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Couleurs comme le système les a"  type="radio" name="__palette" id="__palette_2">
+    
+      <label class="md-header__button md-icon" title="Couleurs comme le système les a" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-moon" viewBox="0 0 24 24"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+      <div class="md-header__option">
+  <div class="md-select">
+    
+    <button class="md-header__button md-icon" aria-label="Sélectionner la langue">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-languages" viewBox="0 0 24 24"><path d="m5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6"/></svg>
+    </button>
+    <div class="md-select__inner">
+      <ul class="md-select__list">
+        
+          <li class="md-select__item">
+            <a href="/0.2.6/" hreflang="en" class="md-select__link">
+              English
+            </a>
+          </li>
+        
+          <li class="md-select__item">
+            <a href="/0.2.6/fr/" hreflang="fr" class="md-select__link">
+              Français
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</div>
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search" aria-label="Recherche">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog" aria-label="Recherche">
+  <button type="button" class="md-search__button">
+    Recherche
+  </button>
+</div>
+      
+    
+    <div class="md-header__source">
+      
+        <a href="https://github.com/aurelienpierre/sioul" title="Aller au dépôt" class="md-source" rel="noopener">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    aurelienpierre/sioul
+  </div>
+</a>
+      
+    </div>
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="./.." title="Sioul" class="md-nav__button md-logo" aria-label="Sioul" data-md-component="logo">
+      
+  <img src="../assets/images/logo.svg" alt="Sioul">
+
+    </a>
+    Sioul
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/aurelienpierre/sioul" title="Aller au dépôt" class="md-source" rel="noopener">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    aurelienpierre/sioul
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_1" id="__nav_1_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Guide
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_1_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_1">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Guide
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Accueil
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_2" id="__nav_1_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  À propos de Sioul
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  À propos de Sioul
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./why.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Pourquoi Sioul fonctionne ainsi
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./how-it-is-built.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Comment Sioul est construit
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Fondé sur la recherche, et sur des refus
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./glossary.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les mots de Sioul
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_3" id="__nav_1_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Pour commencer
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Pour commencer
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./getting-started.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Pour commencer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./install.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Installer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./first-steps.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  La fenêtre et les connexions
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./going-further.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Aller plus loin
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./second-device.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Un deuxième appareil
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_4" id="__nav_1_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sioul pour…
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_4_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_4">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Sioul pour…
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-parents.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les parents
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./clients.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les consultants et indépendants
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-developers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les développeurs
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-coworking.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Le coworking
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-beauticians.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les esthéticiennes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-makers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les artisans et artistes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-health-professionals.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les soignants
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_5" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_1_5" id="__nav_1_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  La fenêtre
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_5_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_1_5">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  La fenêtre
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./porch.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Le Porche
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./mail.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les courriels
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./tasks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les tâches
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./agenda.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  L’agenda
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./contacts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les contacts et la carte
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./notes.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les notes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./projects.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les projets
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./supplies.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les stocks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./time.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Le temps et les factures
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./budgets.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les budgets et les comptes bancaires
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./papers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les papiers et les lettres
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./health.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  La santé
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./sites.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les sites
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./bookmarks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les signets
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./rules.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les règles : ce que fait Sioul quand quelque chose arrive
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./accounts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les comptes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les paramètres
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="settings.html" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les paramètres
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+
+<nav class="md-nav md-nav--secondary" aria-label="Table des matières">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table des matières
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#in-short" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        En bref
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-is-protected" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Protégé par défaut
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#display" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Affichage
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#hours" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Heures
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-reaches-you" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Ce qui vous joint
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#reminders" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Rappels
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#pauses" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Pauses
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#this-phone" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        La carte d’un téléphone
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#your-folder-and-sharing" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Partage
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#calls" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Appels
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#devices" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Appareils
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#invoices" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Factures
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#extensions" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Extensions
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#ai-agents" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Agents d’IA
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#each-pages-own-settings" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Les réglages propres à chaque page
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Les réglages propres à chaque page">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#your-filters" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Vos filtres
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#your-own-spam-filter" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Votre filtre à indésirables
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-travels-with-you" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Ce qui voyage avec vous
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#where-settings-are-kept" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Où les réglages sont gardés
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#going-further" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Pour aller plus loin
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Pour aller plus loin">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#words" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Mots que Sioul repère
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#compared-with-other-apps" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Comparé à d’autres applications
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#for-technical-readers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Côté technique
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_6" id="__nav_1_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Dans tout Sioul
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_6_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_6">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Dans tout Sioul
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./hours.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les heures : travail, démarches, loisirs, repas, sommeil
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./notifications.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Ce qui vous joint, et quand
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./pauses.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les pauses : temps libre et pause
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./calls.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les appels : qui peut sonner, et quand
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./texts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les SMS : lus et envoyés depuis votre ordinateur
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./ties.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les liens : la chaîne de chaque chose
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./sharing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Partager entre vos appareils
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./ai-agent.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Avec un agent d’IA
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_7" id="__nav_1_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Référence
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_7">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Référence
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./status.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Ce qui est construit, et jusqu’où c’est essayé
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./testing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Comment Sioul est testé
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./compatibility.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Fonctionne avec
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./without-sioul.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Votre administratif reste utilisable sans Sioul
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./every-app.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Toutes les applications qui lisent ce que vous gardez
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./privacy-security.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Vie privée et sécurité
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./security-plan.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Un plan de sécurité qu’on peut tenir
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./health-data.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Données de santé et hébergeur certifié
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./technical.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Côté technique
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://sioul.aurelienpierre.com/dev/index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Pour qui développe : les notes de conception (en anglais)
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../privacy.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Politique de confidentialité
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../terms.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Conditions d’utilisation
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../support.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Soutenir Sioul
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  
+                    
+                    
+                    
+                      
+                    
+                    
+                      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+                      <div class="md-sidebar-button__wrapper">
+                        <label class="md-sidebar-button" for="__toc"></label>
+                      </div>
+                    
+                  
+                  <div class="md-sidebar__inner">
+                    
+
+
+<nav class="md-nav md-nav--secondary" aria-label="Table des matières">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table des matières
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#in-short" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        En bref
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-is-protected" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Protégé par défaut
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#display" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Affichage
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#hours" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Heures
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-reaches-you" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Ce qui vous joint
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#reminders" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Rappels
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#pauses" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Pauses
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#this-phone" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        La carte d’un téléphone
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#your-folder-and-sharing" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Partage
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#calls" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Appels
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#devices" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Appareils
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#invoices" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Factures
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#extensions" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Extensions
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#ai-agents" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Agents d’IA
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#each-pages-own-settings" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Les réglages propres à chaque page
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Les réglages propres à chaque page">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#your-filters" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Vos filtres
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#your-own-spam-filter" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Votre filtre à indésirables
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-travels-with-you" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Ce qui voyage avec vous
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#where-settings-are-kept" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Où les réglages sont gardés
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#going-further" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Pour aller plus loin
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Pour aller plus loin">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#words" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Mots que Sioul repère
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#compared-with-other-apps" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Comparé à d’autres applications
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#for-technical-readers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Côté technique
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+  
+  
+
+
+<h1 id="settings">Les paramètres<a class="headerlink" href="#settings" title="Permanent link">&para;</a></h1>
+<h2 id="in-short">En bref<a class="headerlink" href="#in-short" title="Permanent link">&para;</a></h2>
+<p><strong>Paramètres</strong> est l’icône à curseurs en bas de la colonne de gauche ; sur un téléphone, et dans toute fenêtre de moins de 720 pixels de large, les lieux sont dans le tiroir qu’ouvre ☰, et Paramètres est en bas de celui-ci. On y trouve ce qui concerne Sioul tout entier ; ce qui concerne une seule page est sur cette page, derrière son ⚙ (<a href="#each-pages-own-settings">plus bas</a>). Chaque réglage dit en une phrase ce qu’il change, et s’enregistre dès que vous le changez : rien à confirmer, rien à appliquer. Vos réglages vous suivent sur vos autres appareils quand vous partagez entre eux ; vos mots de passe, jamais.</p>
+<p>La page Paramètres a un onglet pour chacune des sections ci-dessous, d’<strong>Affichage</strong> à <strong>Agents d’IA</strong>, en haut de la page. Ce qui règle un téléphone est sur sa carte dans <strong>Appareils</strong>. <strong>Mots</strong>, après <strong>Ce qui vous joint</strong>, garde les mots auxquels Sioul reconnaît les choses (<a href="#words">plus bas</a>). Les flèches du clavier passent d’un onglet à l’autre quand la rangée d’onglets a le focus. Dans une fenêtre trop étroite pour tous les noms, la rangée défile de côté : son bout coupé s’estompe, et la flèche à ce bout amène l’onglet suivant en vue.</p>
+<figure>
+  <a href="../assets/screens/fr/settings-tabs.png" title="Ouvrir l’image en grand"><img alt="Les Paramètres sur un ordinateur, sur leur premier onglet : en haut, les onglets Affichage, Heures, Ce qui vous joint, Mots, Rappels, Pauses, Partage, Appareils, Factures et Agents d’IA ; sous Affichage, « Langue et apparence » avec Langue, Couleurs, Afficher le nom des lieux à côté de leur icône et Afficher les mots de passe pendant la saisie, chacun avec sa phrase ; puis « Lecture du texte » avec Police, Taille et Interligne." loading="lazy" src="../assets/screens/fr/settings-tabs.png" /></a>
+<br />
+<figcaption>Un onglet par section, en haut.</figcaption>
+</figure>
+<p>Sur un téléphone, et dans une fenêtre aussi étroite, Paramètres s’ouvre plutôt sur la liste de ses sections, chacune avec une ligne qui dit ce qu’elle contient. Touchez-en une pour l’ouvrir ; Retour, ou la flèche en haut à gauche, vous ramène à la liste. Un lien vers un réglage, depuis une notification ou une autre page, ouvre directement sa section, et Retour vous ramène alors là où vous étiez. À votre visite suivante, Paramètres s’ouvre de nouveau sur la liste.</p>
+<figure>
+  <a href="../assets/screens/fr/settings-phone.png" title="Ouvrir l’image en grand"><img alt="Les Paramètres sur un téléphone : ☰ et Paramètres sur la barre du haut, puis la liste des sections, Affichage, Heures, Ce qui vous joint, Mots, Rappels, Pauses, Partage et Appareils, chacune avec une ligne sur ce qu’elle contient et une flèche, puis Factures, à moitié cachée ; la ligne d’état au bas de l’écran." loading="lazy" src="../assets/screens/fr/settings-phone.png" /></a>
+<br />
+<figcaption>Sur un téléphone, la liste des sections.</figcaption>
+</figure>
+<h2 id="what-is-protected">Protégé par défaut<a class="headerlink" href="#what-is-protected" title="Permanent link">&para;</a></h2>
+<ul>
+<li>Vos réglages ne contiennent aucun mot de passe, aucune clé, aucun jeton : ceux-là vont dans le trousseau de votre système, même quand vous les tapez dans un panneau de réglages.</li>
+<li>Vos réglages ne voyagent vers vos autres appareils que si vous partagez entre eux, et alors scellés, avec le reste du partage.</li>
+<li>Un fichier de réglages trouvé vide, après une panne ou avec un disque plein, n’est pas vidé d’un coup sur vos autres appareils : la ligne d’état le dit, et rien n’en est retiré ailleurs pendant dix minutes.</li>
+<li><strong>Afficher les mots de passe pendant la saisie</strong> reste sur l’appareil où vous l’avez choisi, et un téléphone ou une tablette dont d’autres voient l’écran peut garder son écran d’accueil discret (<strong>Détails sur l’écran d’accueil</strong>, plus bas).</li>
+</ul>
+<h2 id="display">Affichage<a class="headerlink" href="#display" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Langue</strong> : celle du système, English ou Français. Toutes les phrases de Sioul la suivent.</li>
+<li><strong>Couleurs</strong> : claires, sombres, ou celles du système. Celles du système, Sioul devient sombre ou clair avec lui, aussitôt, ses icônes aussi (le mode sombre de Windows 10 compris) ; avec le contraste élevé, selon la clarté des couleurs propres du système.</li>
+<li><strong>Afficher le nom des lieux à côté de leur icône</strong> : les lieux, à gauche de la fenêtre, montrent leur nom à côté de leur icône, dans une colonne plus large, pour qui lit plus facilement des mots que des icônes. Sans ce réglage, leurs icônes seules ; le nom de chacun s’affiche quand le pointeur s’y arrête, quand le clavier l’atteint, ou par un appui long sur un écran tactile. Il suit vos réglages sur vos autres appareils, quand vous les <a href="sharing.html">partagez</a>. Le bouton à l’extrémité gauche de la barre de titre, au-dessus des lieux, ou <span class="keys"><kbd class="key-f9">F9</kbd></span>, le change aussi. Le tiroir qu’ouvre ☰ sur un téléphone montre toujours leur nom.</li>
+<li><strong>Police</strong>, <strong>Taille</strong>, <strong>Interligne</strong>, sous <strong>Lecture du texte</strong> : la lecture des longs textes sur cet écran : les notes, les courriels, les notes d’une tâche, un courriel ouvert sur le Porche. Chaque page de texte long les suit, et ils se règlent ici seulement. Cet appareil seulement.</li>
+<li><strong>Afficher les mots de passe pendant la saisie</strong> : chaque champ de mot de passe, de phrase de passe ou de clé montre ce que vous tapez dès le départ, sur cet appareil. Sans ce réglage, l’œil au bout de chaque champ affiche ou masque ce que vous avez tapé, à tout moment.</li>
+<li>Les couleurs des sites, <strong>Couleurs adaptées à l’écran</strong> et <strong>Couleurs plus calmes sur les sites</strong>, sont à la page Sites, derrière son ⚙ : seuls les sites les suivent (<a href="sites.html#colours">Sites</a>).</li>
+<li><strong>Détails sur l’écran d’accueil</strong> (sur Android) : les cartes de Sioul sur l’écran d’accueil nomment ce qu’elles montrent : une prise prévue, un code que vous venez de demander à un site, vos rappels, un appel refusé, le titre de la prochaine étape ; les derniers courriels du Porche, avec leur expéditeur, leur objet et leur première ligne ; les prochains événements de vos agendas, avec leur titre, et les dates qu’on vous demande (<a href="first-steps.html#on-a-phone">La fenêtre et les connexions</a>). Sans ce réglage, elles ne nomment rien : la date, la météo et ce à quoi sert ce moment, puis qu’un code, un rappel ou des courriels attendent, l’heure des événements sans leur titre, chaque date par son seul type, et qu’une prochaine étape attend : pour un appareil dont d’autres voient l’écran d’accueil. Cet appareil seulement.</li>
+</ul>
+<h2 id="hours">Heures<a class="headerlink" href="#hours" title="Permanent link">&para;</a></h2>
+<figure>
+  <a href="../assets/screens/fr/settings-hours.png" title="Ouvrir l’image en grand"><img alt="L’onglet Heures des Paramètres : « Heures de travail », chaque jour de la semaine coché ou non, avec ses plages horaires, d’un début à une fin, et une phrase sur ce qu’elles font ; puis « Heures pour vos démarches », réglées de la même façon." loading="lazy" src="../assets/screens/fr/settings-hours.png" /></a>
+<br />
+<figcaption>Deux semaines : travail, vos démarches.</figcaption>
+</figure>
+<ul>
+<li><strong>Fuseau horaire</strong>, en premier : <strong>Suivre cet appareil</strong> au début (son fuseau nommé) : l’agenda, le planning, les rappels, la carte de l’écran d’accueil et aujourd’hui même suivent le fuseau où est l’appareil, et le suivent quand il change (un téléphone qui atterrit ailleurs, le fuseau d’un ordinateur changé) en moins d’une minute, sans redémarrer. Ou <strong>Un autre fuseau horaire…</strong>, trouvé en tapant une partie de son nom : pour un ordinateur dont l’horloge reste à la maison pendant un voyage, ou pour voir vos journées là où vous allez. Un événement ne bouge jamais : seule la façon dont son heure se lit change. Ce réglage reste sur cet appareil. Santé garde l’horloge du système, comme ses alarmes de prises.</li>
+<li><strong>Heures de travail</strong> : ces jours et à ces heures, le travail peut vous joindre. En dehors, il se repose.</li>
+<li><strong>Heures pour vos démarches</strong> : vos démarches viennent alors (organismes, factures, courriers, courses de santé).</li>
+<li><strong>Repas, repos et sommeil</strong>, sous leur propre titre : vos repas, siestes et nuit habituels, le réveil au lever, l’avis avant chacun et de combien <strong>Plus tard</strong> en décale un (<a href="health.html#meals-rest-and-sleep">Repas, repos et sommeil</a>). Toutes les pages les suivent : ce à quoi sert le moment présent, le plan, ce qui vous joint. Un jour qui diffère se change sur la page Santé, ce jour-là seulement. Les loisirs, c’est tout le reste du temps, ni travail ni démarches : il n’y a rien à régler pour eux.</li>
+<li><strong>Vacances et jours fériés</strong> : vos vacances, arrêts maladie et autres jours sans travail, calmes du premier jour au dernier, chacun avec un mot et son type ; puis chaque agenda de jours fériés ou de vacances scolaires auquel vous êtes abonné, avec sa case à cocher, <strong>ses jours comptent comme mes jours sans travail</strong> (cochée pour les jours fériés, pas pour les vacances scolaires, tant que vous ne la changez pas), et <strong>S’abonner à un agenda de vacances…</strong> (<a href="hours.html#vacations-and-holidays">Vacances et jours fériés</a>).</li>
+</ul>
+<p>Chaque jour de chaque semaine est actif ou non, avec une plage horaire ou plusieurs : <strong>+</strong> en ajoute une, <strong>×</strong> en retire une. Ce que chaque type d’heures apporte, et ce qui attend : <a href="hours.html">Les heures</a>.</p>
+<h2 id="what-reaches-you">Ce qui vous joint<a class="headerlink" href="#what-reaches-you" title="Permanent link">&para;</a></h2>
+<p>Une seule page pour quand chaque chose vous joint : Sioul décide de ce qui passe, et quand ; le « Ne pas déranger » d’Android décide seulement si cela fait du bruit. En haut, ce qui vaut maintenant en une phrase et les trois états (Comme d’habitude, Ne pas déranger, Joignable). Puis :</p>
+<ul>
+<li><strong>La règle habituelle</strong> : une phrase par cercle (Passent toujours, Vos proches, Sûrs, Vos contacts, Restreints, Tous les autres, Bloqués), avec ce que chacun compte, et <strong>Partir de</strong> : <strong>Comme Sioul le fait maintenant</strong>, <strong>Plus calme</strong> ou <strong>Plus joignable</strong>.</li>
+<li><strong>Vos exceptions</strong> : ce qui diffère de la règle habituelle, une phrase chacune, avec <strong>Modifier</strong> et <strong>✕</strong> ; <strong>Ajouter une exception…</strong> ouvre une carte : <strong>Quoi</strong>, <strong>De qui</strong>, <strong>Où</strong>, <strong>Quand cela vous joint</strong> (<a href="notifications.html#your-exceptions">Vos exceptions</a>).</li>
+<li><strong>« Ne pas déranger » se met tout seul</strong> : pendant le sommeil, pendant les pauses, pendant une indisponibilité, et <strong>Rien du tout</strong> pour le temps libre.</li>
+<li><strong>Les autres applications de ce téléphone</strong> (sur un ordinateur, <strong>Les notifications sur cet ordinateur</strong>) : sur un téléphone, ses interrupteurs pour les autres applications ; <strong>Regroupées à</strong> (09:00, 13:00 et 18:00 sauf si vous en réglez d’autres ; <a href="notifications.html#the-gathered-times">Les heures de regroupement</a>) et, sur un ordinateur, <strong>Les notifications pour information durent</strong> (5 minutes sauf si vous le changez).</li>
+<li>Repliés : <strong>Qui est dans quel cercle</strong>, Passent toujours à côté des listes Sûrs, Restreints et Bloqués ; <strong>Ce qui vient quand, en détail</strong>, chaque ligne à chaque moment, en lecture seule, un appui disant quelle ligne décide d’une case.</li>
+</ul>
+<p>Voir <a href="notifications.html">Ce qui vous joint, et quand</a>.</p>
+<h2 id="reminders">Rappels<a class="headerlink" href="#reminders" title="Permanent link">&para;</a></h2>
+<p>Chaque rappel vient une fois, en notification discrète, sans son, jamais répété. Se souvenir « le 30 » de ce qui était prévu est ce qui échoue le plus souvent, avec l’autisme et avec le TDAH (Landsiedel, Williams &amp; Abbot-Smith 2017 ; Altgassen, Kretschmer &amp; Kliegel 2014), et les rappels aident là où c’est la mémoire qui fait défaut (Jamieson et al. 2014).</p>
+<p>Trois rappels se règlent avec ce qu’ils vous rappellent : <strong>Avant un événement</strong> dans le <a href="agenda.html#the-agenda-settings">⚙ de l’Agenda</a>, <strong>Une attente finie</strong> dans le <a href="tasks.html#the-tasks-settings">⚙ des Tâches</a>, <strong>Paiements prévus : jours travaillés avant</strong> dans le <a href="budgets.html#the-bank-watch">⚙ de la page Budgets</a> (<a href="#each-pages-own-settings">plus bas</a>). Ici, les autres :</p>
+<ul>
+<li><strong>Dates demandées : jours travaillés avant</strong> : au début du travail, tant de jours travaillés avant la date demandée d’une tâche (2, sauf si vous changez ce nombre) ; 0 pour aucun.</li>
+<li><strong>Fenêtre de Sioul fermée</strong> : votre session lance un petit veilleur qui dit les rappels quand la fenêtre est fermée ; rien d’autre ne tourne, aucun courriel n’est relevé. Il faut pour cela la commande <code>sioul</code> installée à côté de Sioul (<a href="install.html#into-your-application-menu">Installer</a>). Il continue après une mise à jour, et repart s’il a été arrêté autrement que par ce réglage (sous Linux et macOS, et à chaque ouverture de la fenêtre). Pas encore sous Windows ; sur Android, l’interrupteur s’affiche, mais ne peut pas être activé, et dit pourquoi.</li>
+</ul>
+<p>Quand chaque rappel peut venir, et les nouveaux courriels, c’est <a href="#what-reaches-you">Ce qui vous joint</a> ; les heures de regroupement (<strong>Regroupées à</strong>) y sont aussi : ce que vos sites notifient vient alors en une seule notification, et, sur Android, les notifications des automates des autres applications reviennent. Les prises de médicaments sont rappelées depuis la page <a href="health.html">Santé</a>, et les papiers à renouveler depuis <a href="papers.html">Papiers</a>. Sur un téléphone, les prises, les événements et les nouveaux courriels sont dits ; les autres rappels viennent sur un ordinateur ou une tablette (<a href="first-steps.html#on-a-phone">Sur un téléphone ou une tablette</a>).</p>
+<h2 id="pauses">Pauses<a class="headerlink" href="#pauses" title="Permanent link">&para;</a></h2>
+<p>Le temps libre et la pause, préparés un jour calme : jusqu’où la fin du travail peut se décaler, si le mouvement est proposé ; pour la pause, ce qui vous aide, votre ligne, le guide de respiration, ce que tient le reste de la journée ensuite, de quel pays sont les numéros ; <strong>Essayer l’écran de pause</strong> ; <strong>Oublier la dernière pause</strong>, une fois qu’il y en a eu une. <strong>Rien du tout</strong>, pour le temps libre, est dans <a href="#what-reaches-you">Ce qui vous joint</a>, sous <strong>« Ne pas déranger » se met tout seul</strong>. Voir <a href="pauses.html">Les pauses</a>.</p>
+<h2 id="this-phone">La carte d’un téléphone<a class="headerlink" href="#this-phone" title="Permanent link">&para;</a></h2>
+<p>Ce qui règle un téléphone est sur sa propre carte dans <a href="#devices">Appareils</a>, dans ses <strong>Détails</strong> : chaque section s’ouvre quand vous appuyez sur son nom, quelle que soit la largeur, et reste comme vous l’avez laissée jusqu’à ce que vous la repliiez.</p>
+<ul>
+<li><strong>Appels</strong>, sur la carte de chaque téléphone, réglés depuis n’importe lequel de vos appareils : un profil de départ, <strong>Professionnel</strong>, <strong>Personnel</strong>, <strong>Les deux</strong> ou <strong>Comme Android</strong>, chacun avec ce qu’il fait en une ligne ; un petit tableau de qui sonne pendant vos heures de travail, le reste de la journée, la nuit et quand vous êtes indisponible, chaque case <strong>Sonne</strong> ou <strong>Messagerie</strong>, quand vous êtes indisponible aussi <strong>Comme d’habitude</strong> (sur un téléphone, une liste de lignes, chacune ouvrant ses quatre choix) ; <strong>Donner sa ligne à un groupe…</strong> ; les interrupteurs, chacun un seul réglage : les appels commerciaux et automatisés ne sonnent jamais, un second appel dans les 15 minutes sonne, les numéros appelés ces 14 derniers jours sonnent comme vos contacts, et sous <strong>Plus</strong> les numéros qui ne peuvent pas être ceux d’un appelant ou que votre réseau n’a pas pu vérifier. Tant que vous ne le changez pas, le tableau montre ce que fait le téléphone aujourd’hui, une case qui diffère selon les moments de la journée disant <strong>Varie</strong> ; les appels se règlent là seulement, et les préréglages de Ce qui vous joint n’y touchent pas. Android ne dit pas à Sioul sur quelle SIM arrive un appel : la carte le dit, et sur le téléphone ouvre la page des SIM d’Android. Voir <a href="calls.html#calls-per-phone">À chaque téléphone ses appels</a>.</li>
+<li>Sur le téléphone lui-même, sa carte a aussi :<ul>
+<li><strong>Ce qu’Android doit permettre</strong> : le rôle pour les appels, les contacts, le journal d’appels, l’accès aux notifications, les autorisations des SMS, l’accès à « Ne pas déranger », les alarmes exactes et aucune restriction de batterie, et <strong>Modifier les contacts</strong> tant que les personnes qui passent toujours sont tenues en accord avec les favoris du téléphone, chacun avec ce à quoi il sert, s’il est donné, et un bouton ; puis les notifications de Sioul.</li>
+<li><strong>Paramètres restreints d’Android</strong>, pour Sioul installé depuis un fichier : trois étapes, chacune un bouton, chacune cochée dès que Sioul voit qu’elle a marché (<a href="install.html#on-android">Installer</a>).</li>
+<li><strong>Notifications des autres applications</strong> : l’<strong>Accès aux notifications</strong> d’Android, <strong>Retenir les notifications des autres applications jusqu’à leur heure</strong> et, dessous, <strong>Retenir aussi les messages des personnes, selon qui écrit et quand</strong> et <strong>Dire dans les notifications du téléphone ce que Sioul retient</strong>, les applications qui ont commencé à sonner avant que Sioul les retienne, avec <strong>Rendre silencieux</strong> ; <strong>Laisser Sioul les rendre silencieuses</strong>, lié à votre ordinateur. Voir <a href="notifications.html#other-apps-on-a-phone">Les notifications des autres applications, sur Android</a>.</li>
+<li><strong>Chaque application, conversation et site, selon le moment</strong> : chaque application et chaque conversation qui a ses propres moments (comme d’habitude, tout de suite, regroupé ou retenu à chaque moment), puis toutes les applications, conversations et sites vus, chacun avec son choix.</li>
+<li><strong>Messages sur vos ordinateurs</strong> : la partie <strong>Messages de votre téléphone</strong>, et pour chaque application si ses messages vont sur le Porche de vos ordinateurs ; <strong>Répondre depuis vos ordinateurs</strong>. Voir <a href="notifications.html#messages-on-your-computers">Sur vos ordinateurs</a>.</li>
+<li><strong>SMS</strong> : ce que Sioul fait de vos SMS une fois que vous l’autorisez, la partie <strong>SMS</strong>, ce que garde votre téléphone et ce qui est parti vers vos ordinateurs, ce que prend son opérateur pour un message multimédia. Voir <a href="texts.html">Les SMS</a>.</li>
+<li><strong>Le filtrage des appels sur ce téléphone</strong>, sur un téléphone qui reçoit des appels : le filtrage qu’un téléphone garde tant que ses Appels ne disent rien, où va un appel refusé, et les numéros bloqués d’Android (<a href="calls.html#the-call-screening">Le filtrage des appels</a>).</li>
+<li><strong>« Ne pas déranger » sur ce téléphone</strong> : l’accès « Ne pas déranger » d’Android et ce que chaque mode laisse passer ; qui, parmi les personnes qui passent toujours, y est en favori ; <strong>Garder ce téléphone à jour en arrière-plan</strong> ; et, désactivé tant que vous ne l’activez pas, <strong>Relever le courrier toutes les deux minutes après un déverrouillage, pour un code en route</strong> (plus de batterie et de données, pas encore mesuré). Voir <a href="notifications.html#what-each-system-does">Ce que fait chaque système</a>.</li>
+<li><strong>Diagnostic</strong> : <strong>Laisser un ordinateur lire les fichiers de Sioul par USB (pour un diagnostic)</strong>, désactivé tant que vous ne l’activez pas. Tant qu’il est activé, tout ce qui a l’accès adb à ce téléphone peut lister et lire les fichiers que Sioul y garde, comme ses réglages, ses listes, ses courriels et ses journaux, pour trouver un problème qui ne se voit que là : un ordinateur que vous avez autorisé à déboguer le téléphone (débogage USB ou sans fil, dans les options pour les développeurs d’Android), et aussi une application à qui vous avez donné cet accès sur le téléphone lui-même, comme Shizuku ou une application adb par le débogage sans fil. Rien ne peut changer les fichiers par ce moyen. Vos mots de passe, vos jetons, les parties secrètes de vos clés OpenPGP, les codes que montre la carte de Sioul sur l’écran d’accueil et vos données de santé restent hors d’atteinte ; une demande que Sioul refuse peut laisser une ligne dans le journal d’Android. Ce réglage n’appartient qu’à ce téléphone et ne va jamais vers vos autres appareils : désactivez-le une fois le diagnostic fait. Les commandes sont dans les <a href="https://github.com/aurelienpierre/sioul/blob/main/docs/android.md#siouls-files-over-usb">notes pour les développeurs</a> (en anglais).</li>
+</ul>
+</li>
+<li>La carte d’un autre téléphone dit que ce qu’Android permet se règle sur ce téléphone-là. Sur un ordinateur, elle liste aussi chaque application, conversation et site qui a ses propres moments, une fois que le téléphone en a réglé : ils se changent là aussi.</li>
+</ul>
+<h2 id="your-folder-and-sharing">Partage<a class="headerlink" href="#your-folder-and-sharing" title="Permanent link">&para;</a></h2>
+<p>Le dossier des notes est à la page Notes, dans son ⚙ (<a href="notes.html#your-notes-folder">Votre dossier de notes</a>) ; une ligne dit ici lequel c’est, puisque vos notes partent de lui. En dessous, une ligne dit où Sioul garde ses propres listes sur cet appareil (encore dans votre dossier de notes, ou dans son propre dossier, avec le dossier des papiers et celui des courriers), et <strong>Où Sioul garde ses listes</strong> ouvre la fenêtre de leur déplacement (<a href="sharing.html#where-sioul-keeps-its-lists">Où Sioul garde ses listes</a>). Une fois les listes déplacées, une ligne compte les anciens fichiers de Sioul encore dans votre dossier de notes, avec <strong>Les retirer</strong>.</p>
+<ul>
+<li><strong>Entre vos appareils</strong> : partager avec vos autres appareils ce que Sioul garde sur celui-ci, partie par partie, scellé par une phrase de passe ; vos notes et vos papiers aussi, si vous les activez. Voir <a href="sharing.html">Partager entre vos appareils</a>.</li>
+<li><strong>Voir les versions précédentes</strong> : ce qu’un changement venu d’un autre appareil a remplacé ici, gardé sur cet appareil, avec <strong>Remettre</strong> (<a href="sharing.html#putting-back-an-older-version">Remettre une version précédente</a>).</li>
+<li><strong>Ce que Sioul garde ici</strong> : un lien vers la carte de cet appareil dans <a href="#devices">Appareils</a>, où cette carte se trouve : elle concerne cet appareil, pas le partage.</li>
+</ul>
+<h2 id="calls">Appels<a class="headerlink" href="#calls" title="Permanent link">&para;</a></h2>
+<p>Un onglet à part, avant <strong>Appareils</strong>, pour trouver les appels facilement : il ouvre la fiche de ce téléphone dans Appareils (sur un ordinateur, celle du premier téléphone), ses <strong>Appels</strong> et son filtrage des appels dépliés. Les numéros absents de vos contacts, les numéros masqués, qui sonne quand et le blocage se règlent là, sur la fiche de chaque téléphone. Voir <a href="calls.html#the-call-screening">Les appels</a>.</p>
+<h2 id="devices">Appareils<a class="headerlink" href="#devices" title="Permanent link">&para;</a></h2>
+<p>Chaque appareil avec lequel vous partagez, celui-ci d’abord, chacun sur une carte courte ; dans une fenêtre large, les cartes s’alignent en un tableau de quatre colonnes : l’appareil, ce qu’il est, où il en est maintenant, ce à quoi il sert. Le reste est dans les <strong>Détails</strong> de chaque carte, fermés jusqu’à ce que vous les ouvriez ; chaque carte reste comme vous l’avez laissée, sur cet appareil.</p>
+<ul>
+<li><strong>Ce qu’il est</strong> et où il en est <strong>maintenant</strong>, tels que chaque appareil les dit ; sauf s’il est utilisé, sa <strong>dernière ouverture</strong>, en dessous.</li>
+<li><strong>Pour</strong> : <strong>Travail</strong>, <strong>Vos démarches</strong>, <strong>Loisirs</strong>, plusieurs à la fois si vous voulez ; sans rien de coché, tout y arrive. Vous pouvez le dire de n’importe quel appareil, depuis n’importe lequel. Cela voyage avec vos réglages, vers chaque appareil qui partage <strong>Réglages et comptes</strong>. Chaque appareil ne fait alors venir que ce pour quoi il est fait, aux heures prévues pour cela.</li>
+<li>Sur ce téléphone, tant qu’Android n’a pas donné un accès, une ligne les compte, avec <strong>Ce qu’Android doit permettre</strong>, qui les ouvre.</li>
+<li>Dans les <strong>Détails</strong> : <strong>Renommer…</strong>, un nom à vous pour l’appareil, qui voyage avec vos réglages (laissé vide, le nom que lui donne son système revient) ; sur la carte de cet appareil, <strong>Ce qu’est cet appareil</strong>, sa seule place : un téléphone, une tablette ou un ordinateur, comme le système le dit sauf si vous choisissez. Un téléphone se porte sur soi : vos autres appareils l’appellent « le téléphone », et seuls les rappels des événements y viennent. Une tablette, comme un ordinateur, rappelle aussi les dates, les attentes, les paiements, les papiers et les contrats, et vos autres appareils l’appellent « la tablette ». La disposition de la fenêtre suit sa taille, quoi que vous choisissiez : une tablette tenue en largeur a celle d’un ordinateur, et rétrécie en écran partagé, celle d’un téléphone. Sans choix de votre part, Android de moins de 600 dp de large est un téléphone, Android à partir de 600 dp une tablette, et tout autre système un ordinateur ; cet appareil seulement ; sa <strong>dernière ouverture</strong> (tant qu’il est utilisé), son <strong>dernier partage</strong>, son <strong>Sioul</strong> ; <strong>Partage</strong>, les parties que l’appareil partage (une partie se change sur l’appareil lui-même ; celles de cet appareil sont dans <a href="#your-folder-and-sharing">Partage</a>, que <strong>Changer ce qui voyage depuis cet appareil…</strong> ouvre) ; <strong>Fichiers de Sioul</strong>, si ce que Sioul garde sur cet appareil y est scellé ou en clair ; sur la carte de cet appareil, la carte <strong>Ce que Sioul garde ici</strong> : scellé ou en clair, combien de versions précédentes de chaque fichier il garde, ses moyens de retour, et sur un téléphone <strong>Sceller ce que Sioul garde sur ce téléphone</strong> (ou, quand ce n’est pas proposé, une ligne qui dit pourquoi) (<a href="privacy-security.html#on-a-phone">Confidentialité et sécurité</a>) ; dans une fenêtre étroite, ce qui arrive sur lui à chaque moment ; les sections propres à un téléphone, ses <strong>Appels</strong>, et sur le téléphone lui-même ce qu’Android doit permettre et ce qui le règle (<a href="#this-phone">La carte d’un téléphone</a>) ; en dernier, pour un autre appareil, <strong>Le compter de nouveau</strong>, <strong>Oublier cet appareil</strong>, <strong>L’oublier maintenant</strong> et <strong>L’oublier et retirer ses fichiers…</strong>.</li>
+<li><strong>Ce qui arrive, et quand</strong>, sous les appareils : pour chaque appareil, ce qui arrive à chaque moment de votre semaine (travail, démarches, loisirs, repas, sommeil). Appuyez sur une case pour la changer ; <strong>Selon ce à quoi il sert</strong> la remet. Une phrase dit ce que cet appareil fait venir en ce moment (<a href="hours.html#what-each-device-is-for">À quoi sert chaque appareil</a>).</li>
+</ul>
+<p>Tant que cet appareil ne partage pas, il est le seul de la liste. Voir <a href="sharing.html#your-devices">Vos appareils</a>.</p>
+<h2 id="invoices">Factures<a class="headerlink" href="#invoices" title="Permanent link">&para;</a></h2>
+<p>Ce qu’impriment vos factures et comment comptent vos livres, comme votre pays le demande. Votre pays vient d’abord, puis ce qu’il exige ; le reste est replié sous <strong>Plus</strong> et <strong>Les livres</strong>. Chaque valeur est enregistrée quand vous quittez son champ, un choix aussitôt, comme partout dans les Paramètres.</p>
+<figure>
+  <a href="../assets/screens/fr/settings-invoices.png" title="Ouvrir l’image en grand"><img alt="Paramètres ▸ Factures : sa phrase en haut ; Les règles de votre pays, France ; Forme juridique ; Votre nom ou raison sociale ; ce que votre pays demande avant qu’une facture soit émise ; Vos identifiants, un SIRET, imprimé ; « TVA aujourd’hui : Franchise en base de TVA. » ; puis Plus, replié." loading="lazy" src="../assets/screens/fr/settings-invoices.png" /></a>
+<br />
+<figcaption>Votre pays d’abord, puis ce qu’il demande.</figcaption>
+</figure>
+<ul>
+<li><strong>En haut, une fois</strong>, quand vos réglages des factures ont été faits avant novembre 2026 : votre forme juridique, avec un bouton pour chacune. Un entrepreneur individuel (micro-entrepreneur compris) imprime « EI » après son nom ; une société non.</li>
+<li><strong>Les règles de votre pays</strong> : la France, l’Allemagne, la Belgique, le Royaume-Uni, la Suisse, ou <strong>Ailleurs</strong> pour tout autre pays, où chaque identifiant et chaque ligne sont les vôtres. L’Espagne et l’Italie sont listées comme non prises en charge, et Sioul dit pourquoi (<a href="time.html#your-countrys-rules">Les règles de votre pays</a>).</li>
+<li><strong>Forme juridique</strong>, quand les règles de votre pays nomment des formes : en France, <em>Entrepreneur individuel (micro-entrepreneur compris)</em>, EURL, SASU, SARL, SAS ou SA ; en Allemagne, en Belgique, au Royaume-Uni et en Suisse, <em>Entrepreneur individuel</em> ou <em>Société</em>. <em>Pas encore dite</em> vient en premier : les réglages faits avant novembre 2026 n’en disent aucune, et votre prochaine facture attend que vous choisissiez, pour qu’une société en franchise de TVA ne porte jamais « EI ».</li>
+<li><strong>Votre nom ou raison sociale</strong>. La loi demande que le nom d’un entrepreneur individuel porte « EI » : Sioul l’imprime pour vous juste après le nom (« Camille Exemple EI ») quand votre forme juridique le dit, et un nom qui le dit déjà ne le porte qu’une fois.</li>
+<li><strong>Avant qu’une facture soit émise, votre pays demande :</strong> ce qu’il exige de vous, en phrases.</li>
+<li><strong>Vos identifiants</strong> : chacun avec son type (un SIREN ou un SIRET, un numéro de TVA, la ville de votre registre du commerce, un autre que nomme votre pays), son numéro, et <strong>imprimé</strong> (un identifiant qui ne s’imprime pas ne compte pas pour ce qu’exige votre pays). En France, un numéro qui ne passe pas sa vérification (un chiffre faux) retient la facture jusqu’à ce qu’il soit juste. Tant que votre SIRET n’est pas encore attribué, écrivez « en cours d’attribution » comme SIRET : vos factures impriment « SIRET en cours d’attribution », la formule que donne service-public.gouv.fr. Un SIRET écrit dans vos réglages avant novembre 2026 est imprimé tant que vous ne dites pas d’identifiant ici.</li>
+<li><strong>La TVA aujourd’hui</strong>, en une phrase : « TVA aujourd’hui : Franchise en base de TVA. »</li>
+</ul>
+<p><strong>Plus</strong>, replié :</p>
+<ul>
+<li><strong>Régime d’imposition pour les livres</strong> : en France, micro ou réel.</li>
+<li><strong>Régime de TVA, à partir d’un jour</strong> : pas assujetti à la TVA, la franchise en base de TVA, ou redevable de la TVA, chacun à partir de son jour, que vous choisissez ou tapez dans un champ de date (2027-01-01) ; le premier régime n’a pas besoin de jour, et vaut jusqu’à celui du suivant. En franchise, écrivez sa mention avec vos mots quand vous en voulez une autre que celle de votre pays (« TVA non applicable, article 293 B du CGI » en France). <strong>À partir d’un autre jour</strong> ajoute le régime suivant, avec aujourd’hui pour jour tant que vous n’en choisissez pas un autre : quand votre chiffre d’affaires dépasse un seuil, ajoutez le jour à partir duquel la TVA s’applique (<a href="notifications.html#sioul-s-own">Ce qui vous joint</a>). Un jour tapé avec des barres obliques se lit le jour d’abord, quelle que soit la langue de la fenêtre : 01/02/2027 est le 1er février 2027, et le champ montre alors 2027-02-01. Un jour écrit à la main dans le fichier de configuration se lit de la même façon (2027-01-01, ou 01/01/2027, le jour d’abord) ; un jour qui ne se lit pas est dit en haut de ce bloc, et vos factures attendent qu’il se lise : il n’est jamais ignoré.</li>
+<li><strong>Nom commercial</strong>, <strong>Votre adresse</strong>, <strong>Code postal</strong>, <strong>Ville</strong>, <strong>Pays</strong>, et le <strong>Courriel imprimé sur les factures</strong>. <strong>Écrire le courriel</strong> envoie depuis cette adresse quand elle est l’un de vos comptes.</li>
+<li><strong>Comptes bancaires</strong> : titulaire, IBAN et BIC, imprimés sur vos factures ; un IBAN qui ne passe pas sa vérification est signalé. <strong>Le QR code de paiement sur les factures en euros</strong> : sur une facture en euros, le premier IBAN dont la clé est juste va dans un code QR pour payer par virement, avec le nom du titulaire.</li>
+<li><strong>Modalités de paiement</strong> : imprimées en bas. En France, Sioul imprime lui-même les mentions de retard de paiement pour les clients professionnels (pas d’escompte pour paiement anticipé, les pénalités, l’indemnité de 40 €) : laissez-les hors de ces modalités. Des modalités qui parlent de pénalités de retard retiennent une facture à un professionnel jusqu’à ce que vous gardiez les vôtres ou celles de Sioul, pour qu’une facture n’indique jamais deux taux : retirez-les de vos modalités (et donnez votre taux plus bas, s’il diffère), ou éteignez les mentions de Sioul sous <strong>Lignes imprimées</strong>.</li>
+<li><strong>Payable sous, en jours</strong>, et <strong>fin de mois</strong> : quand le paiement est dû, sauf si la fiche d’un client dit autre chose.</li>
+<li><strong>Taux des pénalités de retard, en pourcentage</strong> : le vôtre, quand ce n’est pas celui de votre pays par défaut (en France, le taux de la BCE majoré de 10 points).</li>
+<li>La langue des factures (la langue de Sioul, l’anglais ou le français) et leur devise (trois lettres, comme EUR, USD, CHF), sauf si la fiche d’un client en donne d’autres.</li>
+<li><strong>Numérotation</strong> : <code>{YYYY}-{N:3}</code> donne 2026-001, 2026-002… (l’année <code>{YYYY}</code> ou <code>{YY}</code>, le mois <code>{MM}</code>, et un seul compteur, <code>{N}</code>, ou <code>{N:4}</code> pour quatre chiffres au moins), <strong>depuis 1 chaque année</strong> ou <strong>jamais depuis 1 à nouveau</strong>, montré comme votre numérotation le suit : sans numérotation écrite, votre choix vaut pour la numérotation habituelle, et un préfixe à vous sans l’année, venu de réglages faits avant novembre 2026, ne peut pas repartir de 1 chaque année, ce que Sioul dit en mots ; <strong>Numérotation propre aux avoirs</strong>, quand les avoirs ont leur propre série. Avec l’année dans la numérotation, <strong>jamais depuis 1 à nouveau</strong> continue après le dernier numéro que vous avez émis : choisi après 2025-041 et 2026-016, il donne ensuite 2026-017 (2027-017 si cette facture est émise l’année suivante), jamais 2026-042. « Le prochain numéro : 2026-002 » montre ce qui vient, si bien qu’un changement de ce choix montre aussitôt son effet ; une numérotation qui ne se lit pas dit pourquoi, et n’est pas gardée. Les réglages faits avant novembre 2026 gardent leur préfixe tant que vous n’écrivez pas de numérotation ici.</li>
+<li><strong>Lignes imprimées</strong> : chaque mention de votre pays avec son interrupteur et, quand vous le voulez, son texte avec vos mots ; puis vos propres lignes, avec <strong>Une ligne à vous</strong>. Celles de la France sont la ligne de l’escompte, les pénalités, l’indemnité de 40 €, le capital d’une société et la TVA sur les débits.</li>
+<li><strong>Assurance professionnelle, telle qu’imprimée</strong> (assureur, coordonnées, couverture), et le <strong>Capital social, tel qu’imprimé</strong> d’une société.</li>
+</ul>
+<p><strong>Les livres</strong>, replié, en France (<a href="budgets.html#the-declaration">La déclaration</a>) :</p>
+<ul>
+<li><strong>Vos activités</strong> : ce que vous vendez, une ou deux : ventes de marchandises (BIC), prestations de services commerciales ou artisanales (BIC), autres prestations de services, libérales (BNC), ou profession libérale réglementée (CIPAV). Vos déclarations ont une ligne pour chacune ; les biens d’un paiement vont à votre activité de biens, ses services à celle de services. Aucune cochée, votre chiffre d’affaires est compté sans cotisations estimées, et la déclaration le dit.</li>
+<li><strong>Déclarer</strong> : chaque trimestre ou chaque mois, comme vous l’avez choisi auprès de l’URSSAF ; non dit, comme le dit votre budget de travail, et à défaut chaque trimestre.</li>
+<li><strong>Versement libératoire, payé avec chaque déclaration</strong> : quand vous l’avez choisi, l’impôt sur le revenu payé avec chaque déclaration, 1 %, 1,7 % ou 2,2 % de votre chiffre d’affaires.</li>
+<li><strong>Contribution à la formation, au titre de</strong> : le commerce, l’artisanat ou une profession libérale, pour la contribution à la formation professionnelle (CFP : 0,1 %, 0,3 % ou 0,2 %) ; <strong>Comme votre activité le dit</strong> la prend de votre activité quand elle le dit (ventes de marchandises : commerce ; BNC ou CIPAV : profession libérale), et sinon la CFP est dite non comptée.</li>
+<li><strong>Le jour où vous avez commencé</strong> (2026-06-12) : les seuils de votre première année sont calculés au prorata de vos jours d’activité, votre première déclaration regroupe vos premiers mois comme l’URSSAF le demande (en déclarant chaque mois, le mois où vous avez commencé et les trois suivants ; chaque trimestre, le trimestre où vous avez commencé et le suivant), et vos livres commencent ce jour-là. Sans lui, ils commencent avec la première facture ou recette que Sioul connaît. Un jour que Sioul ne sait pas lire est dit en haut, et reste de côté.</li>
+<li><strong>Le récapitulatif de TVA</strong> : chaque mois, ou chaque trimestre, quand vous êtes redevable de la TVA.</li>
+<li><strong>TVA sur les débits (une option prise auprès des impôts)</strong>.</li>
+<li><strong>Des taux à vous (ACRE, un taux que l’Urssaf vous a donné)</strong> : les cotisations sociales, le versement libératoire ou la contribution à la formation professionnelle ; l’activité (pour la contribution à la formation professionnelle, votre métier : <code>commerce</code>, <code>craft</code> ou <code>liberal</code>) ; le taux en pourcentage ; à partir d’un jour, jusqu’à un jour. L’ACRE en est un : Sioul ne peut pas savoir qu’elle vous a été accordée, alors écrivez son taux, jusqu’à la fin du troisième trimestre qui suit votre début.</li>
+</ul>
+<p><strong>Votre plateforme de facturation électronique</strong> : le nom de la plateforme agréée (une PA) que vous utilisez. À partir du 1er septembre 2027, vos factures aux entreprises françaises passent par une telle plateforme, et vos ventes aux particuliers y sont déclarées à la place (e-reporting) ; tant que Sioul n’envoie pas par la vôtre, déposez-y le PDF de ces factures.</p>
+<p>Sous ce bloc, deux de plus :</p>
+<ul>
+<li><strong>Les factures vont dans</strong> : le dossier où va une copie du fichier de chaque facture quand elle est émise ou imprimée à nouveau, <code>Factures</code> dans votre dossier Documents s’il est vide ; le fichier lui-même est gardé à côté de la facture, et voyage avec elle ;</li>
+<li><strong>Une heure coûte</strong> : le tarif quand un projet ne fixe pas le sien.</li>
+</ul>
+<p>Depuis novembre 2026, une facture est vérifiée avant d’être émise d’après ce que demandent les règles de votre pays : un SIREN qui manque, l’adresse d’un client professionnel (un client sans fiche est facturé comme une entreprise), le pays d’un client quand son adresse le laisse inconnu ou, pour des réglages faits avant, votre forme juridique, la retient, avec une phrase qui dit quoi ajouter. De même pour une ligne qui facture de la TVA alors que votre régime de TVA le jour de l’émission est la franchise, ou aucun, puisqu’une TVA portée sur une facture est due ; une ligne « TVA à un taux » sans son taux ; et un jour de régime de TVA qui ne se lit pas. L’éditeur les montre avant que vous appuyiez sur <strong>Émettre</strong> (<a href="time.html#the-editor">L’éditeur</a>).</p>
+<p><strong>Encore dans le fichier de configuration</strong> (<a href="#where-settings-are-kept">Où les réglages sont gardés</a>, sous <code>[invoice]</code>), un réglage de vos livres :</p>
+<ul>
+<li><code>[[invoice.threshold]]</code> : un seuil à vous par-dessus celui de Sioul de même <code>id</code>, à partir d’un jour : <code>amount</code>, en euros, et <code>from</code>. Les <code>id</code> sont <code>franchise-services</code>, <code>franchise-services-higher</code>, <code>franchise-goods</code>, <code>franchise-goods-higher</code>, <code>micro-services</code> et <code>micro-goods</code>. Les avocats et les auteurs, dont les seuils de franchise diffèrent, ne sont pas dans les règles de Sioul : écrivez les vôtres.</li>
+</ul>
+<div class="language-toml highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="k">[invoice]</span>
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="n">trade</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"liberal"</span>
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="k">[[invoice.threshold]]</span>
+</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="n">id</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"franchise-services"</span>
+</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="n">amount</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">50000</span>
+</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="n">from</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"2026-01-01"</span>
+</span></code></pre></div>
+<p>Tout ce que montre Paramètres ▸ Factures est gardé dans cette même table, <code>[invoice]</code>, que vous pouvez toujours lire et changer à la main : <a href="https://sioul.aurelienpierre.com/dev/projects.html#invoices">les notes de conception (en anglais)</a> en listent chaque clé. Les taux et les seuils sont ceux de la France pour 2026, tels que l’URSSAF et l’administration fiscale les publient, chacun avec son jour : une mise à jour de Sioul apporte les suivants, et les vôtres restent par-dessus.</p>
+<h2 id="extensions">Extensions<a class="headerlink" href="#extensions" title="Permanent link">&para;</a></h2>
+<p>Une extension apporte des données d’un service que Sioul ne parle pas lui-même, comme l’emploi du temps d’un élève sur un ENT. Paramètres ▸ Extensions liste ce que propose la liste des extensions, et dit pour chacune, avant que vous n’activiez quoi que ce soit, ce qu’elle apporte, les sites auxquels elle parle et si elle garde une connexion.</p>
+<div class="admonition note">
+<p class="admonition-title">Indépendantes, non officielles, et pas encore éprouvées</p>
+<p>Les extensions sont indépendantes et non officielles : ni Planity ni aucune plateforme scolaire ne les font, ne les approuvent ni ne les prennent en charge. Elles lisent un service comme le font ses propres applications, si bien qu’un changement du côté du service peut en arrêter une jusqu’à ce qu’une nouvelle version suive. Jusqu’où chacune a été essayée : celle de Planity, par ses auteurs contre des réponses enregistrées, et avec un vrai compte Planity Pro, sur un ordinateur et un téléphone, depuis le 26 novembre 2026 ; celle de Skolengo, contre des réponses enregistrées, et sur une vraie plateforme scolaire, sur un téléphone et un ordinateur, depuis décembre 2026. <a href="status.html#extensions">Ce qui est construit, et jusqu’où c’est essayé</a></p>
+</div>
+<ul>
+<li><strong>Activer</strong> télécharge son fichier et le vérifie d’après la liste ; <strong>Se connecter…</strong> ouvre la page du site lui-même dans une fenêtre de Sioul (sur un téléphone, un écran de Sioul), son nom toujours affiché au-dessus : vous y tapez votre mot de passe, jamais dans Sioul. Cette page ne partage rien avec vos Sites : vous y connecter ne déconnecte aucun site. La connexion reste dans le trousseau de cet appareil.</li>
+<li>Elle se met ensuite à jour d’elle-même toutes les trois heures. Chaque agenda qu’elle apporte (l’emploi du temps d’un élève) va dans <strong>un de vos calendriers</strong>, que vous choisissez sur sa ligne : un nouveau sur l’un de vos comptes, ou sur cet appareil seulement, créé avec le formulaire de <strong>Nouvel agenda…</strong> d’Agenda ⚙ (le nom de l’élève proposé), qui demande à qui il est ; ou un que vous avez déjà. La liste propose chaque calendrier à vous qui tient des événements, chacun disant à qui il est (« Vous », « Partenaire · Kim ») ; un que son serveur vous laisse en lecture seule, un abonnement, ou le calendrier de vos temps occupés que tient Sioul se montre avec sa raison et ne peut pas être choisi ; deux d’un même nom disent chacun combien d’événements ils tiennent. Un calendrier que vous gardez en lecture seule ou pour vos temps occupés (Agenda ⚙ ▸ Vos agendas, « Vous pouvez ») peut être choisi quand même : c’est à qui il est qui décide de ce qui vous parvient, et l’extension y écrit ; une ligne sous la liste le dit. Tant que vous n’avez pas choisi, rien n’est écrit. Une fois choisi, la ligne dit à qui est ce calendrier (« Emploi du temps est l’agenda de Kim. ») ; à qui il est, et si ses événements comptent comme votre temps occupé (l’interrupteur <strong>Temps occupé</strong> du calendrier), se changent dans Agenda ⚙ ▸ Vos agendas, sur la ligne du calendrier. Celui d’une autre personne (l’emploi du temps d’un ou d’une collègue, par exemple) ne vous rappelle rien et ne compte jamais : ses événements ne sont jamais votre temps, et ils sont écrits libres, pour que votre serveur et l’application d’agenda de votre téléphone ne les comptent pas non plus comme les vôtres. Partagez ce calendrier avec l’autre parent depuis Agenda ⚙ ou depuis son serveur : il n’a pas besoin de Sioul.</li>
+<li>Sioul n’y écrit que des événements qu’il marque comme ceux de l’extension : chacun porte le nom de l’extension comme catégorie (« Skolengo »), sa description finit par d’où il vient, et sa fiche dans Sioul dit « Vient de Skolengo ». Une extension peut ajouter des catégories à elle après son nom : Planity donne les prestations de chaque réservation (« Planity, Coupe, Couleur »), que Nextcloud et Thunderbird montrent à côté de l’événement. Une extension qui apporte aussi des contacts peut dire avec qui est chaque événement : Sioul relie alors le rendez-vous à la fiche de ce client, dans l’agenda même (un contact, comme l’écrit la norme des agendas, avec le nom du client tel que le service le donne ; jamais un participant, si bien que personne n’est invité), et le rendez-vous et la fiche se citent l’un l’autre sous <strong>Liens</strong>. Un client qui n’a pas encore de fiche est relié dès que sa fiche est faite ; une fiche supprimée ou fusionnée avec une autre est suivie à l’actualisation suivante. Rien d’autre dans ce calendrier n’est jamais lu comme venant de l’établissement, changé ni retiré. Un événement changé par son service est réécrit ; un événement inchangé est laissé tel quel, notes ajoutées comprises ; un événement annulé reste, barré, son titre « Annulé : … », et compte comme du temps libre (ceux de Skolengo depuis 0.2.0, les réservations de Planity avec leur historique), sauf si son extension demande que ses événements annulés quittent l’agenda (aucune des deux ne le fait) ; un événement que le service ne donne plus est retiré ; un jour où la plateforme n’a pas répondu ne change rien. Que ses événements comptent comme votre temps occupé, c’est l’interrupteur <strong>Temps occupé</strong> du calendrier, sur sa ligne dans Agenda ⚙ ▸ Vos agendas : réglé d’abord comme l’extension le propose (les événements d’un élève libres, les réservations d’un salon occupées), et éteint pour l’agenda d’une autre personne (plus haut).</li>
+<li>Sa ligne dit quand elle a tourné, et pour chaque agenda dans quel calendrier vont ses événements, combien et quand ils ont été lus, ou pourquoi rien n’a été écrit (un calendrier disparu ou qui ne peut plus être écrit : choisissez-en un autre sur la même ligne). <strong>Désactiver</strong> l’arrête sur cet appareil et laisse tout ; <strong>Retirer</strong> oublie sa connexion et demande s’il faut laisser ses événements dans vos calendriers ou les en retirer. Les calendriers eux-mêmes restent toujours.</li>
+<li>Quand quelque chose s’est mal passé, sa ligne le dit en une phrase, et dessous ce qu’a dit l’extension elle-même, dans ses propres mots (en anglais, comme elle les écrit) : quelle étape a échoué et pourquoi, comme un mot de passe refusé ou une connexion arrivée à son terme. <strong>Détails…</strong> montre les dernières lignes de son journal sur cet appareil, les plus récentes d’abord, sur un téléphone aussi : ce qui a été demandé à quel site et ce qu’il a répondu, ce qu’a fait le trousseau, ce qu’est devenu le formulaire de connexion. Sioul retire de chaque ligne les mots de passe, les jetons, les cookies et ce qui suit le point d’interrogation d’une adresse web : vous pouvez le <strong>Copier</strong> pour qui vous aide, après un coup d’œil à ce qu’il contient.</li>
+<li>Une extension qui se connecte par un formulaire de Sioul (un e-mail, un mot de passe, un lien à coller) ne tourne qu’une fois connectée sur cet appareil. Un champ peut porter le nom que lui donne son éditeur et une ligne d’aide : le lien de Planity est son « Lien iCal privé », et le formulaire dit où Planity Pro le montre (l’onglet Admin, puis « Paramètres Agenda » dans la liste de gauche, « Gestion des agendas », puis le lien « Synchroniser avec partenaires » en haut). Le formulaire attend 15 minutes : vous pouvez quitter Sioul pour copier le lien dans une autre application et revenir. Si personne ne répond d’ici là, il se ferme de lui-même, n’envoie rien, et la ligne le dit.</li>
+<li>Une extension peut demander à la place un <strong>jeton d’accès</strong> que vous créez sur le site du service et collez (celui de GitHub lit vos tickets et rien d’autre) : <strong>En créer un sur github.com</strong> ouvre cette page dans votre navigateur, ses droits remplis. Le champ du jeton est masqué, et le jeton va dans la propre entrée de l’extension dans le trousseau.</li>
+<li>Les <strong>tâches</strong> qu’apporte une extension (les tickets GitHub qui vous sont confiés) vont dans <strong>une de vos listes de tâches</strong>, que vous choisissez sur la ligne de chaque ensemble, ou restent <strong>Pas apportées</strong>. Une tâche que vous avez déjà dans la liste choisie pour lui, avec le même lien, est marquée comme celle de l’extension et n’est pas faite une deuxième fois ; dès lors, son état suit celui du service (faite quand le ticket est fermé, abandonnée quand il quitte vos ensembles), tandis que son titre, ses notes et ses dates restent tels que vous les avez écrits. Une tâche qui porte ce lien dans une autre liste n’est pas cherchée : une deuxième est alors faite dans la liste choisie. Une tâche que l’extension a faite suit le titre et les dates du service tant que vous ne les avez pas changés ; une tâche que vous avez cochée reste faite tant que le ticket est ouvert ; ce que vous ajoutez reste ; une tâche que le service ne compte plus comme vôtre est abandonnée une fois, jamais supprimée. Sa fiche dit d’où elle vient (« Vient de GitHub »), avec ses étiquettes, à qui elle est confiée et pourquoi elle est à vous. Les courriels de notification de GitHub sont liés à leur tâche à leur arrivée et, une fois leur signature prouvée comme celle de GitHub, font passer l’extension dans le quart d’heure plutôt qu’à son passage suivant, toutes les trois heures.</li>
+<li>Les <strong>contacts</strong> qu’apporte une extension vont dans un de vos carnets d’adresses, comme les tâches dans une liste. Pour les personnes de vos fils GitHub, une fiche que vous supprimez dans Sioul ne revient jamais, sur aucun de vos appareils.</li>
+<li>Une extension tourne à part de Sioul et ne reçoit que ce que dit sa liste : les sites qu’elle nomme, sa propre entrée dans le trousseau. Elle peut garder un court mémo sur cet appareil entre deux passages (ce qu’elle a lu la dernière fois), jamais partagé. Une mise à jour qui demande plus attend votre accord ; une qui demande moins s’applique aussitôt. Une extension retirée de la liste s’arrête, et sa ligne le dit.</li>
+<li>Chaque fiche dit la version qui tourne sur cet appareil, et celle que propose la liste quand elle diffère. Une version plus récente qui ne demande rien de plus est prise d’elle-même quand la liste est lue ; si elle n’a pas pu l’être, <strong>Mettre à jour vers la version…</strong> la prend. Une qui demande plus dit quoi, et attend <strong>Prendre la mise à jour</strong>. Quand plusieurs attendent, <strong>Tout mettre à jour</strong> les prend d’un coup, après une question si certaines demandent plus. Au pied de la page, la liste en service dit son numéro, quand elle a été lue et d’où elle vient ; <strong>Relire la liste</strong> la lit maintenant et dit ce qu’elle a trouvé.</li>
+<li><strong>Une autre adresse pour la liste</strong> (<code>[extensions] manifest</code> dans la configuration, pour des essais) : Sioul l’affiche en haut de la page et n’en lit rien tant que vous n’appuyez pas sur <strong>Faire confiance à cette adresse</strong>, une fois sur chaque appareil ; elle est ensuite lue depuis ce seul site.</li>
+</ul>
+<p><strong>Pourquoi cela fonctionne ainsi.</strong> La liste est reconnue à sa provenance : Sioul ne la lit que dans le dépôt des extensions sur GitHub, par une connexion dont votre système vérifie le certificat, et ne suit le chemin qu’entre les propres sites de GitHub. Le fichier de chaque extension doit ensuite correspondre à l’empreinte (SHA-256) que la liste donne pour lui, et une liste plus ancienne que celle que cet appareil a déjà prise est refusée. Ainsi un fichier modifié en chemin, ou sur une copie ailleurs, ne tourne jamais, et une ancienne liste servie à nouveau n’est pas prise. Ce que cela ne protège pas : qui contrôle le compte du dépôt sur GitHub peut publier une liste et ses fichiers, et vos appareils les prennent à leur lecture suivante ; une mise à jour qui demande plus (un autre site, une connexion) attend toujours votre accord. Jusqu’en décembre 2026, la liste portait aussi une signature faite à la main à chaque publication ; elle n’est plus demandée, pour que publier une mise à jour ne demande plus de geste à la main avec une clé de sécurité. Un appareil où tourne encore un Sioul plus ancien refuse une liste sans signature et garde ses extensions telles quelles, sans mise à jour, jusqu’à ce que Sioul y soit mis à jour.</p>
+<p><a href="https://sioul.aurelienpierre.com/dev/extensions.html">Les notes de conception (en anglais)</a> décrivent l’interface et chaque vérification.</p>
+<h2 id="ai-agents">Agents d’IA<a class="headerlink" href="#ai-agents" title="Permanent link">&para;</a></h2>
+<p>Ce qu’un agent d’IA que vous connectez avec <code>sioul mcp</code> peut utiliser. L’onglet dit d’abord ce qui vaut pour tous : ce qu’un agent lit part chez le fournisseur de son modèle ; il n’envoie, ne supprime et ne paie jamais rien, et ne voit jamais un mot de passe, un code ni un numéro de compte entier.</p>
+<ul>
+<li><strong>Ce qui n’est dans aucun projet</strong> : les autres courriels du Porche, les tâches et les notes d’aucun projet, l’agenda, les contacts, les messages du téléphone, les papiers, les contrats et les budgets qu’aucun projet n’utilise. Ouvert, sauf si vous le fermez ; fermé, les agents ne voient que les projets que vous ouvrez, chacun sur sa page (<a href="projects.html">Projets</a>), sans rien à régler ici pour eux.</li>
+<li><strong>SMS et appels</strong> : désactivé tant que vous ne l’activez pas, car les SMS portent les mots d’autres personnes et les appels disent avec qui vous parlez. Un appel manqué à rendre parvient toujours à un agent comme sa tâche.</li>
+<li><strong>Les outils de votre filtre à indésirables</strong> : un agent peut faire tourner, tester et juger votre propre filtre à indésirables, sur les ordinateurs. Activé, sauf si vous le désactivez.</li>
+<li><strong>Comptes Microsoft professionnels et scolaires</strong>, affiché quand vous en avez un : leurs courriels restent fermés aux agents tant que vous ne les ouvrez pas ici.</li>
+</ul>
+<p>Voir <a href="ai-agent.html#choosing-what-an-agent-sees">Avec un agent d’IA</a>.</p>
+<h2 id="each-pages-own-settings">Les réglages propres à chaque page<a class="headerlink" href="#each-pages-own-settings" title="Permanent link">&para;</a></h2>
+<p>Un réglage, un seul endroit. Ce qui appartient à une page est derrière le ⚙ au bout de la première rangée de cette page (sur Sites, sous la liste des sites) :</p>
+<table>
+<thead>
+<tr>
+<th>Page</th>
+<th>Derrière son ⚙</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="porch.html#the-porchs-settings">Porche</a></td>
+<td>les projets qui y sont montrés, les appels refusés par vos téléphones, comment les courriels sont triés et les expéditeurs connus</td>
+</tr>
+<tr>
+<td><a href="mail.html#settings">Courriels</a></td>
+<td>par conversation, vos filtres, votre propre filtre à indésirables, si dire Indésirable quitte aussi une liste, les thèmes des courriels, les listes quittées</td>
+</tr>
+<tr>
+<td><a href="tasks.html#the-tasks-settings">Tâches</a></td>
+<td>heures de bureau, types, catégories, listes de tâches (celles qui ne prennent pas d’événements : un agenda qui prend aussi des tâches se renomme avec les agendas), combien compte une tâche sans durée, où vont les nouvelles tâches, où vont les créneaux et leur alarme, le rappel quand une attente est finie, ce que tient une journée, ce qui est du travail et ce qui est à vous</td>
+</tr>
+<tr>
+<td><a href="agenda.html#the-agenda-settings">Agenda</a></td>
+<td>vos agendas et ce qu’est chacun (chaque agenda renommé ou supprimé sur sa ligne), vos disponibilités, les conflits comparés, où vont les nouveaux événements, l’heure à laquelle commence la journée, le temps gardé entre deux événements, combien dure un nouvel événement, le rappel avant un événement, les adresses suggérées pendant la saisie</td>
+</tr>
+<tr>
+<td><a href="budgets.html#the-bank-watch">Budgets</a></td>
+<td>le rappel avant un paiement prévu</td>
+</tr>
+<tr>
+<td><a href="contacts.html#the-contacts-settings">Contacts</a></td>
+<td>carnets d’adresses, les changements faits à de nombreux contacts à la fois, la carte, le pays des numéros de téléphone écrits sans indicatif</td>
+</tr>
+<tr>
+<td><a href="notes.html#your-notes-folder">Notes</a></td>
+<td>le dossier des notes, où vont les nouvelles notes</td>
+</tr>
+<tr>
+<td><a href="papers.html#where-papers-live">Papiers</a></td>
+<td>le dossier des papiers</td>
+</tr>
+<tr>
+<td><a href="papers.html#setting-it-up">Courrier</a></td>
+<td>le dossier des courriers, où arrivent les scans</td>
+</tr>
+<tr>
+<td><a href="texts.html#pictures-and-files">SMS</a></td>
+<td>les messages multimédias envoyés d’ici, sur un appareil sans téléphonie</td>
+</tr>
+<tr>
+<td><a href="sites.html#colours">Sites</a></td>
+<td>les couleurs des sites : celles de cet écran, des couleurs plus calmes (votre compte Bitwarden est dans <a href="accounts.html#your-password-manager">Comptes</a> seulement) ; aucun sur un téléphone, dont la page Sites ouvre chaque site dans le navigateur</td>
+</tr>
+<tr>
+<td><a href="health.html#prescriptions">Santé</a></td>
+<td>où vont les démarches, la pause pour bouger, la limite des discussions</td>
+</tr>
+</tbody>
+</table>
+<p>Le ⚙ les ouvre à droite de la page, qui reste à côté : deux cinquièmes de la fenêtre et un peu plus, de 520 à 760 pixels ; dans une fenêtre de moins de 720 pixels de large (celle d’un téléphone, d’une tablette en écran partagé), sur toute la fenêtre. Échap ou un clic à côté les ferme.</p>
+<p>Les réglages propres à chaque adresse, et le rythme auquel toutes les adresses sont relevées, sont dans <a href="accounts.html#a-mail-address">Comptes</a>. La lecture du texte long (la police, sa taille et l’interligne) est dans <a href="#display">Affichage</a>, et le fuseau horaire dans <a href="#hours">Heures</a> : chaque réglage a une seule place.</p>
+<h3 id="your-filters">Vos filtres<a class="headerlink" href="#your-filters" title="Permanent link">&para;</a></h3>
+<p>Dans le ⚙ de la page Courriels, sous <strong>Filtres</strong> : ce qui est fait aux courriels qui arrivent, sur leur serveur, selon des conditions (dans un dossier, archivé, en indésirable, suivi, marqué comme lu, à la corbeille, un mot-clé), une seule liste pour toutes vos adresses, chaque filtre en une phrase. <strong>Les appliquer aux boîtes de réception…</strong> dit d’abord ce qui changerait. Vos filtres voyagent avec vos réglages. Comment en faire un, et quand ils agissent : <a href="mail.html#filters">Courriels, Filtres</a>.</p>
+<h3 id="your-own-spam-filter">Votre filtre à indésirables<a class="headerlink" href="#your-own-spam-filter" title="Permanent link">&para;</a></h3>
+<p>Dans le ⚙ de la page Courriels, sous <strong>Votre filtre à indésirables</strong> : ce qu’il fait de chacun de ses avis sur les courriels d’un inconnu (<strong>Déplacer dans les indésirables</strong>, <strong>Signaler seulement</strong> ou <strong>Ne rien faire</strong>), à quel point il doit être sûr (<strong>Indésirable à partir de</strong>, 95 % sauf si vous le changez ; <strong>Peut-être indésirable à partir de</strong>, 50 %), et son apprentissage, sur chaque appareil, votre téléphone aussi : à la main avec <strong>Entraîner maintenant</strong>, puis de lui-même une fois par semaine pendant que cet appareil charge et reste inactif (<strong>Apprendre ici</strong>, l’interrupteur propre à cet appareil), son téléchargement sur tout réseau ou seulement en Wi-Fi et sur les autres réseaux non limités, comme vous le choisissez sur chaque appareil. Ses réglages : <a href="mail.html#your-own-spam-filter">Courriels, Votre filtre à indésirables</a> ; ce qu’il fait sur le Porche : <a href="porch.html#spam-and-your-own-filter">Les indésirables, et votre propre filtre</a> ; ce que l’apprentissage lit et garde : <a href="privacy-security.html#your-own-spam-filter">Vie privée et sécurité</a>.</p>
+<h2 id="what-travels-with-you">Ce qui voyage avec vous<a class="headerlink" href="#what-travels-with-you" title="Permanent link">&para;</a></h2>
+<p>Quand vous <a href="sharing.html">partagez entre vos appareils</a>, vos réglages partent avec la partie <strong>Réglages et comptes</strong>, scellés comme tout ce qui s’y trouve. Un réglage changé sur deux appareils garde le changement le plus récent, réglage par réglage. Ce que vous dites de chaque appareil dans <a href="#devices">Appareils</a>, son nom et ce à quoi il sert, voyage avec eux : vous le dites une fois, depuis l’appareil que vous avez en main.</p>
+<p>Ce qui reste sur chaque appareil : l’endroit où sont ses dossiers (le dossier des notes, celui des papiers et celui des courriers, celui où arrivent les scans), si les listes de Sioul sont sorties de son dossier de notes, la lecture du texte sur son écran (<strong>Lecture du texte</strong>, dans Affichage), le fuseau horaire qu’il montre (<strong>Fuseau horaire</strong>, dans Heures), <strong>Afficher les mots de passe pendant la saisie</strong>, les <strong>Détails sur l’écran d’accueil</strong> sur Android, <strong>Ce qu’est cet appareil</strong>, si son propre filtre à indésirables apprend là (<strong>Apprendre ici</strong>) et sur quels réseaux il télécharge, <strong>Garder ce téléphone à jour en arrière-plan</strong>, et la façon dont ses pages ont été laissées. Les mots de passe, les clés et les jetons ne voyagent jamais : chaque appareil garde les siens dans son trousseau.</p>
+<h2 id="where-settings-are-kept">Où les réglages sont gardés<a class="headerlink" href="#where-settings-are-kept" title="Permanent link">&para;</a></h2>
+<p>Dans un seul fichier de texte brut, <code>config.toml</code>, dans votre dossier de configuration (<code>~/.config/sioul/</code> sous Linux). Vous pouvez le lire et le modifier à la main : quand Sioul l’écrit, vos commentaires et votre ordre restent. Il ne contient aucun secret : les clés et les jetons que vous tapez dans un panneau de réglages (la clé du bouclier IA, la connexion d’une extension) vont dans le trousseau de votre système, comme les mots de passe.</p>
+<h2 id="going-further">Pour aller plus loin<a class="headerlink" href="#going-further" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Revenir à la valeur par défaut</strong> : effacer un réglage retire sa ligne de <code>config.toml</code>, et sa valeur par défaut revient.</li>
+<li><strong>Certaines listes voyagent entières</strong> : vos heures et vos filtres de courriel voyagent chacun comme une seule liste ; quand deux appareils changent la même liste avant de s’échanger leurs changements, la liste la plus récente est gardée. Changez une telle liste sur un appareil à la fois. Vos sites épinglés, vos jours de congé, vos routines, vos types de tâches et les mots que vous avez ajoutés ou retirés voyagent un par un : deux appareils qui y ajoutent au même moment gardent chacun le leur. Tant qu’un de vos appareils a un Sioul plus ancien, ces listes voyagent entières aussi (<a href="sharing.html#devices-on-different-versions">Des appareils sur des versions différentes de Sioul</a>).</li>
+<li><strong>Pas vidé partout d’un coup</strong> : un fichier de réglages trouvé vide ou disparu, après une panne ou avec un disque plein, ne compte comme retiré que s’il le reste dix minutes ; entre-temps, la ligne d’état le dit, et rien n’en est retiré sur vos autres appareils.</li>
+</ul>
+<h3 id="words">Mots que Sioul repère<a class="headerlink" href="#words" title="Permanent link">&para;</a></h3>
+<p>Sioul reconnaît les choses à leurs mots : un code dans un courriel, une facture, un courrier des impôts, le dossier de vos courriels indésirables, un appel qui sonne dans une messagerie, un expéditeur qui emprunte le nom d’une banque. Ces mots viennent de paquets de langue (le français et l’anglais ; l’allemand, l’espagnol et l’italien pour les codes, les validations, les dossiers, les réponses et les dates) et de paquets de pays (la France), et <strong>Paramètres ▸ Mots</strong> les montre : ajoutez les vôtres, retirez ceux qui se trompent.</p>
+<ul>
+<li><strong>Langues lues</strong> et <strong>Pays</strong>, en haut : une case pour chaque langue dont Sioul a les mots, et pour chaque pays dont il a les noms (ses organismes publics, les services de validation de ses banques, ses marques). Une langue cochée ajoute ses mots à chaque liste. Une fois, à vos débuts avec Sioul, il coche la langue de son interface, l’anglais et les langues dans lesquelles vos courriels sont écrits (au moins un courriel sur vingt, et vingt courriels, parmi les 500 plus récents), et le dit. Ensuite il n’en coche jamais une de lui-même : quand une bonne part de vos courriels arrive dans une langue que vous ne lisez pas, une notification discrète demande une fois sur chaque appareil, pendant vos heures de travail ou de démarches, « Une partie de vos courriels est en allemand » et « Les lire aussi en allemand ? », avec <strong>Lire aussi en allemand</strong>.</li>
+<li><strong>Une ligne pour chaque chose reconnue</strong>, en quatre groupes (les courriels ; l’argent et les papiers ; le téléphone ; les tâches et une adresse publique), avec le nombre de ses mots et, une fois que vous l’avez changée, combien vous en avez ajouté et retiré. Ouvrez une ligne : une phrase dit ce que font ses mots, puis chaque liste, un mot par pastille : <strong>×</strong> retire un mot, le champ en ajoute un. Mots entiers ; les majuscules et les accents ne comptent pas. <strong>Revenir aux mots par défaut</strong> retire les changements de cette ligne.</li>
+<li><strong>Vos changements sont gardés comme des différences</strong> : les mots ajoutés et ceux retirés, jamais une copie d’une liste, pour que les mots d’un Sioul plus récent vous parviennent encore. Un mot retiré puis ajouté de nouveau est là. Vos changements voyagent avec vos autres réglages.</li>
+<li><strong>Les marques de spam de votre fournisseur</strong> (« [SPAM] » au début d’un objet) sont enlevées avant que votre filtre à indésirables lise un courriel. Un changement compte à partir du prochain entraînement du filtre, sur tous les appareils à la fois.</li>
+<li><strong>La messagerie vocale par courriel</strong> n’est lue que pour les opérateurs que vous nommez, par le domaine d’où viennent leurs courriels ; aucun n’est nommé au départ (<a href="calls.html#afterwards-on-the-porch">Appels</a>).</li>
+<li><strong>Une adresse publique</strong> : les mots qui rendent un courriel hostile ou grossier, et ceux de chaque sujet. Ajoutez au sujet de l’assistance les mots de votre propre domaine.</li>
+</ul>
+<h2 id="compared-with-other-apps">Comparé à d’autres applications<a class="headerlink" href="#compared-with-other-apps" title="Permanent link">&para;</a></h2>
+<p>Toute application a des réglages, et un tableau ne comparerait rien de ce pour quoi on choisit une application : il n’y en a donc pas ici. Ce que Sioul fait à sa façon est dit plus haut : un seul endroit pour chaque réglage, une phrase pour chacun, enregistré tout de suite, les mêmes réglages sur chacun de vos appareils, et aucun secret parmi eux.</p>
+<h2 id="for-technical-readers">Côté technique<a class="headerlink" href="#for-technical-readers" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Le fichier</strong> : <code>config.toml</code> dans <code>~/.config/sioul/</code> sous Linux (ou <code>$XDG_CONFIG_HOME/sioul/</code>), <code>%APPDATA%\sioul\</code> sous Windows, <code>~/Library/Application Support/sioul/</code> sous macOS. Sioul l’écrit sur place (<code>toml_edit</code>), une clé à la fois, en gardant les commentaires et l’ordre ; une valeur vide retire la clé, et sa valeur par défaut revient.</li>
+<li><strong>Les secrets</strong> : les mots de passe des comptes, la clé du bouclier IA et la connexion de chaque extension vont dans le trousseau du système (le Secret Service, le trousseau de macOS, le gestionnaire d’identifiants de Windows, le KeyStore d’Android), jamais dans <code>config.toml</code>.</li>
+<li><strong>Partagé entrée par entrée</strong> : chaque réglage est une entrée, et chaque compte une entrée, repérée par son <code>id</code> ; de même chaque site épinglé (<code>[[site]]</code>), chaque routine, chaque type de tâche, chaque jour de congé, et les mots que vous avez ajoutés à une liste ou retirés d’elle, une fois que chaque appareil du partage lit cette forme (jusque-là, chacune de ces listes voyage entière) ; une liste comme vos heures (<code>[[window]]</code>) ou vos filtres (<code>[[mail.filter]]</code>) voyage entière, en une seule entrée. Le changement le plus récent l’emporte selon une horloge logique hybride, pour qu’un changement fait après en avoir vu un autre vienne toujours après lui. Chaque entrée est un enregistrement scellé (XChaCha20-Poly1305, sous une clé faite à partir de votre phrase de passe par Argon2id), comme le reste du <a href="sharing.html#what-it-protects-and-what-it-cannot-hide">partage</a>.</li>
+<li><strong>Ce que vous avez dit de chaque appareil</strong> (<code>[device."&lt;id&gt;"]</code>, <code>&lt;id&gt;</code> étant l’identifiant de l’appareil dans le partage, tel que <code>sioul devices</code> l’écrit) : <code>name</code>, et <code>area</code> (<code>work</code>, <code>admin</code>, <code>leisure</code>, joints par <code>+</code>) ; chacun est une entrée : un nom donné sur un appareil et ce à quoi il sert, dit sur un autre, restent tous les deux. Dessous, <code>[device."&lt;id&gt;".at]</code> garde les cases que vous avez changées, une clé par moment (<code>work</code>, <code>admin</code>, <code>leisure</code>, <code>meals</code>, <code>sleep</code>) : des usages joints par <code>+</code>, ou <code>none</code> pour rien ; chaque case est une entrée aussi. Un appareil sans table sert à tout, sous le nom de son système.</li>
+<li><strong>Gardé sur chaque appareil</strong> : <code>case_store</code> (le dossier des notes), <code>papers.folder</code> et <code>letters.folder</code> (le dossier des papiers et celui des courriers, lus une fois les listes de Sioul déplacées), <code>reading</code>, <code>history_weeks</code>, <code>letters.inbox</code> (où arrivent les scans), <code>dnd.background</code>, <code>agenda.time_zone</code>, <code>spam.train_here</code> et <code>spam.train_network</code>, <code>device_kind</code>, et pour chaque compte <code>maildir</code> et <code>history_weeks</code>. Les listes d’expéditeurs voyagent dans leur propre partie, <strong>Expéditeurs</strong>. Les choix d’affichage propres à un appareil (mots de passe affichés, détails de l’écran d’accueil, façon dont les pages ont été laissées) sont gardés dans l’état de la fenêtre, hors de <code>config.toml</code>. Que les listes de cet appareil aient été déplacées ou non n’est jamais un réglage : c’est <code>storage.toml</code> dans le dossier d’état de Sioul (<code>~/.local/state/sioul/</code> sous Linux), que rien de ce qui voyage ne peut changer.</li>
+<li><strong>Les panneaux</strong> : le ⚙ d’une page s’ouvre à sa droite, sur 42 % de la fenêtre, entre 520 et 760 pixels, en laissant 240 à la page ; sous 720 pixels (un téléphone, une fenêtre étroite : la taille de la fenêtre décide, jamais le système), sur toute la largeur. Les onglets de Paramètres couvrent la page ; chaque section se lit sur 720 pixels de large au plus, centrée, tandis qu’Appareils et <strong>Ce qui vient quand, en détail</strong>, dans Ce qui vous joint, prennent toute la largeur, les champs des appareils s’alignant en tableau à partir de 900 pixels.</li>
+<li><strong>Les mots</strong> (<code>[words]</code>) : <code>languages</code> et <code>countries</code>, puis une table pour chaque liste que vous avez changée, comme <code>[words.folders.trash]</code>, avec <code>add</code> (vos mots) et <code>remove</code> (les mots livrés que vous avez retirés) ; pour une liste de noms, comme les marques, <code>add</code> donne à chaque nom ses mots et <code>remove</code> liste des noms. Une configuration d’avant octobre 2026 reçoit <code>languages = ["fr", "en"]</code> et <code>countries = ["FR"]</code> à son premier démarrage, pour que rien ne change tant que vous ne changez rien. Les paquets sont dans <code>crates/sioul-core/data/words/</code> ; un paquet installé dans <code>$XDG_DATA_HOME/sioul/words/</code> ou <code>$XDG_DATA_DIRS/sioul/words/</code> remplace celui de Sioul quand sa date <code>checked</code> est plus récente. La table du filtre à indésirables garde les mots avec lesquels elle a été entraînée, pour que chaque appareil lise de la même façon. Comment les listes sont faites : <a href="https://sioul.aurelienpierre.com/dev/words.html">les mots que Sioul repère</a> (en anglais).</li>
+</ul>
+
+
+
+
+
+
+
+
+
+  
+  
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Pied de page" >
+        
+          
+          <a href="./accounts.html" class="md-footer__link md-footer__link--prev" aria-label="Précédent: Les comptes">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Précédent
+              </span>
+              <div class="md-ellipsis">
+                Les comptes
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="./hours.html" class="md-footer__link md-footer__link--next" aria-label="Suivant: Les heures : travail, démarches, loisirs, repas, sommeil">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Suivant
+              </span>
+              <div class="md-ellipsis">
+                Les heures : travail, démarches, loisirs, repas, sommeil
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; 2026 Aurélien Pierre · Sioul est un logiciel libre, sous licence GPL-3.0-or-later.
+    </div>
+  
+  
+    <nav class="sioul-footer-links" aria-label="Plus sur Sioul">
+      <a href="../privacy.html">Politique de confidentialité</a>
+      <a href="../terms.html">Conditions d’utilisation</a>
+      <a href="../../dev/index.html" hreflang="en">Pour les développeurs (en anglais)</a>
+      <a href="https://github.com/aurelienpierre/sioul" rel="noopener">Le code source sur GitHub</a>
+      <a href="https://github.com/aurelienpierre/sioul/issues" rel="noopener">Questions et signalements, sur GitHub</a>
+    </nav>
+  
+  
+    <div class="sioul-footer-made">
+      Fait avec
+      <a href="https://zensical.org/" target="_blank" rel="noopener">Zensical</a>
+    </div>
+  
+</div>
+      
+        
+<div class="md-social">
+  
+    
+    
+    
+    
+    <a href="https://github.com/aurelienpierre/sioul" target="_blank" rel="noopener" title="Les sources de Sioul et ses questions, sur GitHub" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M216.5 362.5c-66-8-112.5-55.5-112.5-117 0-25 9-52 24-70-6.5-16.5-5.5-51.5 2-66 20-2.5 47 8 63 22.5 19-6 39-9 63.5-9s44.5 3 62.5 8.5c15.5-14 43-24.5 63-22 7 13.5 8 48.5 1.5 65.5 16 19 24.5 44.5 24.5 70.5 0 61.5-46.5 108-113.5 116.5 17 11 28.5 35 28.5 62.5v52c0 15 12.5 23.5 27.5 17.5C441 459.5 512 369 512 257 512 115.5 397 0 255.5 0S0 115.5 0 257c0 111 70.5 203 165.5 237.5 13.5 5 26.5-4 26.5-17.5v-40c-7 3-16 5-24 5-33 0-52.5-18-66.5-51.5-5.5-13.5-11.5-21.5-23-23-6-.5-8-3-8-6 0-6 10-10.5 20-10.5 14.5 0 27 9 40 27.5 10 14.5 20.5 21 33 21s20.5-4.5 32-16c8.5-8.5 15-16 21-21"/></svg>
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog" role="status" aria-atomic="true">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      
+      
+        
+        
+      <script id="__config" type="application/json">{"annotate":null,"base":"..","features":["content.code.copy","content.tooltips","navigation.footer","navigation.instant","navigation.sections","navigation.tabs","search.highlight"],"redirect":null,"search":"../assets/javascripts/workers/search.7d14d953.min.js","tags":null,"translations":{"clipboard.copied":"Copié dans le presse-papier","clipboard.copy":"Copier dans le presse-papier","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 de plus sur cette page","search.result.more.other":"# de plus sur cette page","search.result.none":"Aucun document trouvé","search.result.one":"1 document trouvé","search.result.other":"# documents trouvés","search.result.placeholder":"Taper pour démarrer la recherche","search.result.term.missing":"Non trouvé","select.version":"Sélectionner la version"},"version":null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.67a597eb.min.js"></script>
+      
+    
+  </body>
+</html>
