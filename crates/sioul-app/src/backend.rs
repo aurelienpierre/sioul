@@ -4260,33 +4260,32 @@ fn config_parsed() -> (Config, bool) {
         config.storage = sioul_core::storage::Storage::here();
         return (config, *reads);
     }
-    let loaded = Config::load(&path);
     // A file there that did not read this time (on Windows, a copy an
-    // antivirus held at that moment, a lock refused on the window's thread)
-    // is not a profile without settings: what it said when it last read is
-    // kept, and it is read again at the next ask. Its defaults, cached
-    // under the file's stamp, made the Accounts page say "No account yet"
-    // while three accounts synced, until the file changed (issue #6, 8
-    // December 2026). Said not to read (`config_read`): nothing is taken
-    // away on that word.
-    if loaded.is_err()
-        && let Some(last) = LAST_READ.lock().ok().and_then(|last| last.get(&path).cloned())
-    {
-        let mut config = last;
-        config.storage = sioul_core::storage::Storage::here();
-        return (config, false);
-    }
-    let reads = loaded.is_ok();
-    let config = loaded.unwrap_or_default();
+    // antivirus held at that moment, Sioul's own start the likeliest; a lock
+    // refused on the window's thread) is not a profile without settings, and
+    // is never cached: it is read again at the next ask. Meanwhile what it
+    // said when it last read is given, else the defaults. Its defaults,
+    // cached under the file's stamp, made the Accounts page say "No account
+    // yet" while three accounts synced, until the file changed (issue #6, 8
+    // December 2026; review of windows-2, W2: the first read of a start too).
+    // Said not to read (`config_read`): nothing is taken away on that word.
+    let config = match Config::load(&path) {
+        Ok(config) => config,
+        Err(_) => {
+            let mut config = LAST_READ.lock().ok().and_then(|last| last.get(&path).cloned()).unwrap_or_default();
+            config.storage = sioul_core::storage::Storage::here();
+            return (config, false);
+        }
+    };
     // The words this program looks for, said once each time the file is read (`words::current`).
     sioul_core::words::set_current(sioul_core::words::Words::of(&config));
-    if reads && let Ok(mut last) = LAST_READ.lock() {
+    if let Ok(mut last) = LAST_READ.lock() {
         last.insert(path.clone(), config.clone());
     }
     if let (Some((size, time)), Ok(mut parsed)) = (stamp, PARSED.lock()) {
-        *parsed = Some((path, size, time, config.clone(), reads));
+        *parsed = Some((path, size, time, config.clone(), true));
     }
-    (config, reads)
+    (config, true)
 }
 
 /// A save of Sioul's own state (`filelock::save_state_merged`) said: its
@@ -10974,6 +10973,37 @@ mod tests {
         assert!(config_read().is_none(), "not read: nothing taken away on its word");
         std::fs::write(&path, account("home") + &account("work")).unwrap();
         assert_eq!(ids(), ["home", "work"], "read again at the next ask");
+        assert!(config_read().is_some());
+        TEST_CONFIG.with(|own| *own.borrow_mut() = None);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The first read of a start that fails (the likeliest moment for an
+    /// antivirus to hold the file) is not cached either: once the file reads,
+    /// its accounts are there, though its size and time did not move (review
+    /// of windows-2, W2).
+    #[cfg(unix)]
+    #[test]
+    fn a_first_read_that_fails_is_not_kept_as_no_account() {
+        use std::os::unix::fs::PermissionsExt;
+        sioul_core::config::stand_ins_only();
+        let dir = sioul_core::config::data_dir().join(format!("settings-first-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("config.toml");
+        TEST_CONFIG.with(|own| *own.borrow_mut() = Some(path.clone()));
+        std::fs::write(&path, "[[account]]\nid = \"home\"\nkind = \"imap\"\naddress = \"home@example.org\"\nhost = \"imap.example.org\"\n").unwrap();
+        // Settled: older than the two seconds a stamp is not trusted.
+        let settled = std::time::SystemTime::now() - std::time::Duration::from_secs(10);
+        std::fs::File::options().write(true).open(&path).unwrap().set_modified(settled).unwrap();
+        let ids = || load_config().accounts.iter().map(|a| a.id.clone()).collect::<Vec<_>>();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o000)).unwrap();
+        // Run as a user that reads every file (root): the refusal cannot be made here.
+        if std::fs::read(&path).is_err() {
+            assert!(ids().is_empty(), "not read, nothing read before: no account");
+            assert!(config_read().is_none());
+        }
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o644)).unwrap();
+        assert_eq!(ids(), ["home"], "read at the next ask, its size and time the same");
         assert!(config_read().is_some());
         TEST_CONFIG.with(|own| *own.borrow_mut() = None);
         let _ = std::fs::remove_dir_all(&dir);
