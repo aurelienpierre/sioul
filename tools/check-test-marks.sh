@@ -4,8 +4,12 @@
 #
 # A program or library about to ship holds no test-only code marker. The
 # documentation bundled with the MCP server contains examples of `SIOUL_TEST_`
-# variables; those are data, not enabled hooks. Feature-gated code therefore
-# carries an explicit `SIOUL_TEST_BUILD_` marker. A release build names none.
+# variables, and the developers' notes name the marks' prefix; those are
+# data, not enabled hooks. Feature-gated code therefore carries an explicit
+# mark, `SIOUL_TEST_BUILD_<NAME>: this build …`, and the check looks for the
+# whole of it, the words after the name included, which no page quotes (the
+# 0.2.5 release stopped on the prefix alone, written in docs/building.md and
+# bundled into `sioul`). A release build names none.
 # A test run builds with the
 # features of the tests, each with its mark: sioul-sync's `no-keyring`, which
 # keeps no password (SIOUL_TEST_BUILD_NO_KEYRING), and `insecure-test-tls`,
@@ -39,7 +43,7 @@ for file in "$@"; do
         status=2
         continue
     fi
-    marks=$(grep -a -o 'SIOUL_TEST_BUILD_[A-Z_]*' "$file" | sort | uniq -c | awk '{ printf "%s%s (%s)", (NR > 1 ? ", " : ""), $2, $1 }')
+    marks=$(grep -a -o 'SIOUL_TEST_BUILD_[A-Z_]*: this build' "$file" | sed 's/: this build$//' | sort | uniq -c | awk '{ printf "%s%s (%s)", (NR > 1 ? ", " : ""), $2, $1 }')
     if [ -n "$marks" ]; then
         echo "$file: built for tests, never to ship: $marks" >&2
         [ "$status" -eq 0 ] && status=1

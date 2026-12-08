@@ -53,18 +53,20 @@ fn every_test_feature_leaves_a_mark_the_shipping_check_finds() {
                 panic!("{name}'s feature “{feature}” has no SIOUL_TEST_BUILD_ mark: give it one in the code it turns on (as `no_keyring` does) and add it to MARKS");
             };
             let named = format!("feature = \"{feature}\"");
-            assert!(files.iter().any(|f| f.contains(&named) && f.contains(&format!("\"{mark}"))), "{name}'s feature “{feature}”: no source file of the crate both names it and keeps the mark {mark}");
+            assert!(files.iter().any(|f| f.contains(&named) && f.contains(&format!("\"{mark}: this build"))), "{name}'s feature “{feature}”: no source file of the crate both names it and keeps the mark \"{mark}: this build …\", which the shipping check looks for");
             seen += 1;
         }
     }
     assert_eq!(seen, MARKS.len(), "every feature of MARKS is still declared");
 }
 
-/// The shipping check looks for the one prefix every mark shares.
+/// The shipping check looks for the whole mark, its words after the name
+/// included: the prefix alone is written in the developers' notes, which
+/// `sioul` bundles for agents, and stopped the 0.2.5 release.
 #[test]
-fn the_shipping_check_looks_for_the_marks_prefix() {
+fn the_shipping_check_looks_for_the_whole_marks() {
     let script = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tools/check-test-marks.sh")).unwrap();
-    assert!(script.contains("grep -a -o 'SIOUL_TEST_BUILD_[A-Z_]*'"), "tools/check-test-marks.sh looks for SIOUL_TEST_BUILD_ marks");
+    assert!(script.contains("grep -a -o 'SIOUL_TEST_BUILD_[A-Z_]*: this build'"), "tools/check-test-marks.sh looks for whole SIOUL_TEST_BUILD_ marks");
     for (_, _, mark) in MARKS {
         assert!(mark.starts_with("SIOUL_TEST_BUILD_") && mark[17..].chars().all(|c| c.is_ascii_uppercase() || c == '_'), "{mark}");
     }
