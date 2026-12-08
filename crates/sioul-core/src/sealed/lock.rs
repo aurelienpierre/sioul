@@ -87,9 +87,43 @@ fn take_as(path: &Path, exclusive: bool, again: bool, folder: bool) -> Result<He
     #[cfg(unix)]
     std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
     let file = options.open(path).map_err(|e| Error::Locked(format!("{}: {e}", path.display())))?;
-    if exclusive { file.lock() } else { file.lock_shared() }.map_err(|e| Error::Locked(format!("{}: {e}", path.display())))?;
+    wait_for(&file, path, exclusive, super::on_window_thread())?;
     HELD.with(|held| held.borrow_mut().push((path.to_path_buf(), exclusive, folder)));
     Ok(Held { file: Some(file), path: path.to_path_buf(), _here: std::marker::PhantomData })
+}
+
+/// `file` locked, exclusive or shared. A change asked on the window's thread
+/// (`window`) waits `filelock::WINDOW_WAIT` at most, then is refused with a
+/// sentence that says the file is busy: the window never stops answering on
+/// a lock another program holds (the Windows hang of 8 December 2026). A
+/// read waits as long as it takes (refused, a read would show nothing, and a
+/// caller that saves what it read could write that nothing back), and so
+/// does every other thread; past `filelock::SAID_AFTER` the log says which
+/// lock it waits for, never what it guards.
+fn wait_for(file: &File, path: &Path, exclusive: bool, window: bool) -> Result<(), Error> {
+    let begin = std::time::Instant::now();
+    let locked = |e: std::io::Error| Error::Locked(format!("{}: {e}", path.display()));
+    loop {
+        let tried = if exclusive { file.try_lock() } else { file.try_lock_shared() };
+        match tried {
+            Ok(()) => return Ok(()),
+            Err(std::fs::TryLockError::WouldBlock) => {}
+            Err(std::fs::TryLockError::Error(e)) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+            Err(std::fs::TryLockError::Error(e)) => return Err(locked(e)),
+        }
+        let waited = begin.elapsed();
+        if window && exclusive && waited >= crate::filelock::WINDOW_WAIT {
+            eprintln!("sioul-lock: the window's thread did not wait for {} (held elsewhere for over {} ms)", path.display(), waited.as_millis());
+            return Err(Error::Locked("the file is busy: another part of Sioul, or another Sioul program, is using it; nothing was changed, try again in a moment".to_string()));
+        }
+        if waited >= crate::filelock::SAID_AFTER {
+            eprintln!("sioul-lock: waiting for {} for {} s: another thread or program holds it", path.display(), waited.as_secs());
+            if exclusive { file.lock() } else { file.lock_shared() }.map_err(locked)?;
+            eprintln!("sioul-lock: {} taken after {} s", path.display(), begin.elapsed().as_secs());
+            return Ok(());
+        }
+        std::thread::sleep(std::time::Duration::from_millis(if waited < std::time::Duration::from_millis(50) { 1 } else { 10 }));
+    }
 }
 
 /// The lock on `path` if no other holds it now; none when another does (never waited for).
