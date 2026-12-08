@@ -299,6 +299,12 @@ mod tests {
             assert_eq!(decode_utf7(&encode_utf7(name)), name);
         }
         assert_eq!(encode_utf7("Reçus"), "Re&AOc-us");
+        // Gmail's French Sent folder, as its server lists it: one "é" on the
+        // disk, UTF-8, never "Ã©" (issue #5's log said "envoyÃ©s": a UTF-8
+        // line read as Windows-1252 by the program that showed it).
+        let sent = folder("[Gmail]/Messages envoy&AOk-s", Some("/"), Some(Role::Sent));
+        assert_eq!((sent.display.as_str(), sent.local.as_str()), ("[Gmail]/Messages envoyés", ".[Gmail].Messages envoyés"));
+        assert_eq!(sent.local.as_bytes()[sent.local.len() - 3..sent.local.len() - 1], [0xC3, 0xA9], "é in UTF-8");
     }
 
     #[test]
