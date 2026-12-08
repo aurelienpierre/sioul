@@ -183,6 +183,11 @@ pub(crate) fn items_tick(qt: &QtThread, shared: &Arc<Shared>) {
     std::thread::spawn(move || {
         let mut engine = Engine::here(&config, &device, &sioul_core::zone::now());
         engine.tells_here = keeps_notices();
+        // A letter's scan kept as a paper passes the antivirus first, as an attachment does.
+        engine.scan = Box::new(scan);
+        engine.can_scan = can_scan();
+        let moment_config = config.clone();
+        engine.moment = Box::new(move |notice: &Notice| moment(&moment_config, notice));
         let uids: BTreeSet<String> = crate::work::loaded_known(&shared).map(|l| l.tasks.iter().map(|t| t.uid.clone()).collect()).unwrap_or_default();
         engine.known = Box::new(move |uid: &str| uids.contains(uid));
         let out = engine.on_items_here(tr());
@@ -193,6 +198,24 @@ pub(crate) fn items_tick(qt: &QtThread, shared: &Arc<Shared>) {
             *busy = false;
         }
     });
+}
+
+/// A file a site offered, placed where you said (`downloads::done`): the
+/// rules hooked on "a site offers a file" act on it (keep it as a paper),
+/// its antivirus answer the one the window had; said as any rule's acts.
+pub(crate) fn site_file(qt: &QtThread, shared: &Arc<Shared>, site: &str, file: &Path, name: &str, mime: &str, verdict: engine::Scanned) {
+    let config = load_config();
+    let Some(site) = sioul_core::sites::sites(&config).into_iter().find(|s| s.id == site) else { return };
+    let device = device();
+    let mut engine = Engine::here(&config, &device, &sioul_core::zone::now());
+    engine.tells_here = keeps_notices();
+    let verdict = std::sync::Mutex::new(Some(verdict));
+    engine.scan = Box::new(move |path: &Path| verdict.lock().ok().and_then(|mut v| v.take()).unwrap_or_else(|| scan(path)));
+    engine.can_scan = true;
+    let out = engine.on_site_file(&site, file, name, mime, tr());
+    if !out.is_empty() {
+        said(qt, shared, &out, &device);
+    }
 }
 
 /// The window's settling, when the rules' record or the papers came from

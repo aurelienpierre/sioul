@@ -787,10 +787,16 @@ pub fn all(config: &Config, tr: &Translator, now: &Zoned, events: &[Occurrence],
             });
         }
     }
+    // Told by the rules' engine from when this device first ran its phase 4 (presets G.2 and F.6, while
+    // they are on): what began before that stays told here, once, as it was.
+    let moved = crate::wiring::engine::moved_at(4);
+    let by_rules = |preset: &str, from: jiff::civil::Date| {
+        crate::wiring::call::preset_on(config, preset) && moved.is_some_and(|m| from.to_zoned(zone.clone()).is_ok_and(|z| z.timestamp().as_second() >= m))
+    };
     // Papers to renew, when renewing starts; not once a renewal task is made (it has its own date).
     for paper in papers.iter().filter(|p| p.renewal.is_empty()) {
         let (Some(from), Some(until)) = (paper.renew_from(), paper.until) else { continue };
-        if paper.added.is_some_and(|added| added > from) {
+        if paper.added.is_some_and(|added| added > from) || by_rules("paper-renewal-told", from) {
             continue;
         }
         let Some(due) = from.to_zoned(zone.clone()).ok().and_then(|z| work_from(&hours, &days_off, &z)) else { continue };
@@ -815,6 +821,9 @@ pub fn all(config: &Config, tr: &Translator, now: &Zoned, events: &[Occurrence],
     // Contracts renewing each year: two weeks before the last day a notice can leave.
     for contract in contracts.iter().filter(|c| c.is_open() && c.every == "year") {
         let (Some(renewal), Some(by)) = (contract.next_renewal(now.date()), contract.cancel_by(now.date())) else { continue };
+        if by.checked_sub(Span::new().days(14)).is_ok_and(|from| by_rules("contract-notice-told", from)) {
+            continue;
+        }
         let Some(from) = by.checked_sub(Span::new().days(14)).ok().and_then(|d| d.to_zoned(zone.clone()).ok()) else { continue };
         let Some(due) = work_from(&hours, &days_off, &from) else { continue };
         let Some(end) = by.tomorrow().ok().and_then(|d| d.to_zoned(zone.clone()).ok()) else { continue };

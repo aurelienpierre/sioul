@@ -265,7 +265,7 @@ Item {
     // Rust checks and places it (off the window's thread); `onDownloadFiled` or `onDownloadRefused` follows.
     function place(entry) {
         entry.placing = true
-        downloads.sioul.downloadDone(JSON.stringify({ hold: entry.hold, held: entry.held, name: entry.answer.name, place: entry.answer.place, folder: entry.answer.folder, mime: entry.said.mime }))
+        downloads.sioul.downloadDone(JSON.stringify({ hold: entry.hold, held: entry.held, name: entry.answer.name, place: entry.answer.place, folder: entry.answer.folder, mime: entry.said.mime, site: entry.said.site }))
     }
 
     // A file as its request is now: come whole, placed once answered; failed or cut, nothing kept.

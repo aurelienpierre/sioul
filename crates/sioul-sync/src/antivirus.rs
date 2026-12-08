@@ -133,11 +133,20 @@ pub fn for_rules(file: &Path, phone: bool) -> sioul_core::wiring::engine::Scanne
     if phone {
         return Scanned::NoAntivirus;
     }
-    match scan(file) {
+    for_rules_from(&scan(file), false)
+}
+
+/// A verdict already had, said as the rules read it (`for_rules`).
+pub fn for_rules_from(verdict: &Verdict, phone: bool) -> sioul_core::wiring::engine::Scanned {
+    use sioul_core::wiring::engine::Scanned;
+    if phone {
+        return Scanned::NoAntivirus;
+    }
+    match verdict {
         Verdict::Clean => Scanned::Clean,
-        Verdict::Infected(what) => Scanned::Infected(what),
+        Verdict::Infected(what) => Scanned::Infected(what.clone()),
         Verdict::TooBig => Scanned::Unanswered("too big".into()),
-        Verdict::Unavailable(detail) => Scanned::Unanswered(detail),
+        Verdict::Unavailable(detail) => Scanned::Unanswered(detail.clone()),
     }
 }
 
