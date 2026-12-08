@@ -9114,6 +9114,7 @@ agent-step-moved = Un agent d’IA a déplacé l’étape « { $title } » p
 agent-task-to-event = Un agent d’IA a fait de la tâche « { $title } » un rendez-vous, dans { $calendar }.
 agent-event-to-task = Un agent d’IA a fait de l’événement « { $title } » une tâche, dans { $list }.
 agent-setting-changed = Un agent d’IA a réglé « { $key } » sur { $value }.
+agent-agenda-changed = Un agent d’IA a réglé « { $field } » de l’agenda « { $agenda } » sur { $value }.
 agent-hours-set = Un agent d’IA a réglé vos { $kind ->
         [admin] heures pour vos démarches
        *[work] heures de travail

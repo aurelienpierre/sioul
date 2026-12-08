@@ -9050,6 +9050,7 @@ agent-step-moved = An AI agent moved the step “{ $title }” among the steps o
 agent-task-to-event = An AI agent made the task “{ $title }” an appointment, in { $calendar }.
 agent-event-to-task = An AI agent made the event “{ $title }” a task, in { $list }.
 agent-setting-changed = An AI agent set “{ $key }” to { $value }.
+agent-agenda-changed = An AI agent set “{ $field }” of the agenda “{ $agenda }” to { $value }.
 agent-hours-set = An AI agent set your { $kind ->
         [admin] admin hours
        *[work] working hours
