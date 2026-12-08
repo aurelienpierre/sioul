@@ -367,11 +367,25 @@ fn windows_log() {
     if crate::files::metadata(&path).is_ok_and(|m| m.len() > LOG_MOST) {
         let _ = crate::files::rename(&path, folder.join("sioul.old.log"));
     }
+    let _ = begin_log(&path);
     let wide: Vec<u16> = path.as_os_str().encode_wide().chain(std::iter::once(0)).collect();
     // SAFETY: a zero-terminated UTF-16 name alive for the call, which only reads it; before any thread writes.
     if unsafe { sioul_log_to_file(wide.as_ptr()) } {
         eprintln!("Sioul {} started at {} (process {})", sioul_core::build::DESCRIBED, jiff::Timestamp::now(), std::process::id());
     }
+}
+
+/// The log file begun with UTF-8's byte order mark when it is new or empty:
+/// Windows' own tools (Notepad, PowerShell 5's `Get-Content`) then read its
+/// lines as UTF-8, where they took them for Windows-1252 and showed a folder
+/// named "Messages envoyés" as "Messages envoyÃ©s" (issue #5). A file that
+/// holds lines already is left as it is.
+#[cfg(any(windows, test))]
+fn begin_log(path: &std::path::Path) -> std::io::Result<()> {
+    if crate::files::metadata(path).is_ok_and(|m| m.len() > 0) {
+        return Ok(());
+    }
+    crate::files::write(path, "\u{feff}")
 }
 
 /// Whether the start is timed: always on Android, else with SIOUL_TIMING.
@@ -990,6 +1004,26 @@ fn after_store() {
 /// (sioul-core's feature `stand-in-guard`, `config::stand_in_guard`; review
 /// of rules-crud, A): run in folders not made for tests, a test that asks for
 /// Sioul's folders stops before it is given one, and nothing is written.
+#[cfg(test)]
+mod log_tests {
+    /// A new log file begins with UTF-8's byte order mark, so that Windows'
+    /// tools read "envoyés" as written; one that holds lines is left as it is
+    /// (issue #5).
+    #[test]
+    fn a_new_log_says_it_is_utf8() {
+        let dir = std::env::temp_dir().join(format!("sioul-log-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let log = dir.join("sioul.log");
+        super::begin_log(&log).unwrap();
+        assert_eq!(std::fs::read(&log).unwrap(), [0xEF, 0xBB, 0xBF]);
+        std::fs::write(&log, "Sioul started\n").unwrap();
+        super::begin_log(&log).unwrap();
+        assert_eq!(std::fs::read_to_string(&log).unwrap(), "Sioul started\n", "lines kept, no mark in their midst");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
 #[cfg(test)]
 mod guard_tests {
     /// Run alone by the test below, in folders not made for tests: never on its own.

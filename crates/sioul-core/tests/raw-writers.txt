@@ -194,6 +194,8 @@ sioul-app/src/spam.rs	lock	1	crate::files::OpenOptions::new()
 
 # sioul-app/src/lib.rs: the window's log on Windows, the last one kept as sioul.old.log (state/log, in clear by rule): no item.
 sioul-app/src/lib.rs	windows_log	1	crate::files::rename(&path, folder.join("sioul.old.log"))
+# sioul-app/src/lib.rs: a new log file begun with UTF-8's mark (state/log, in clear by rule): no item.
+sioul-app/src/lib.rs	begin_log	1	crate::files::write(path, "\u{feff}")
 
 # sioul-app/src/storegate.rs: a recovery code written into the file the person chose in a dialog: no item.
 sioul-app/src/storegate.rs	save_code	1	crate::files::write(&path, text)
