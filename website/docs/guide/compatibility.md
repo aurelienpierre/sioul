@@ -244,6 +244,16 @@ On Ubuntu 24.04 and later, the AppImage runs sites without Chromium's sandbox: p
 
 Sioul writes what it says about its own working to a plain text file: `%LOCALAPPDATA%\state\sioul\log\sioul.log` (paste that line into the File Explorer's address bar). It holds what Sioul could not do, the locks it waited for, the graphics it draws with, and when it started; never a message's text, a password or a key. Past a megabyte, the older lines move to `sioul.old.log` at the next start. It is written in UTF-8, marked as such: Notepad shows its accents as written; in PowerShell, read it with `Get-Content -Encoding UTF8`, or a folder named "Messages envoyés" shows as "Messages envoyÃ©s". When you report a problem, attach that file.
 
+To say more in that file for a report, close Sioul (its icon in the notification area ▸ Quit Sioul), then start it from PowerShell with what to say:
+
+```powershell
+$env:SIOUL_STORE_COUNTS = "1"                           # each second, what reading its files took, and where
+$env:QT_LOGGING_RULES = "qml.info=true;js=false;qt.scenegraph.general=true;qt.rhi.general=true"    # the window's own lines (qml:), never web pages' (js:)
+& "$env:LOCALAPPDATA\Programs\Sioul\sioul-app.exe"
+```
+
+Every line goes to `sioul.log`, the window's `qml:` lines too; web pages' console lines (`js:`: sign-in pages, captured sites) stay out, as they do without these settings. Started with its error output sent to a file of your own (`2> sioul-err.txt`, or `Start-Process … -RedirectStandardError`), Sioul writes there instead of `sioul.log`, the window's lines included; that file has no UTF-8 mark: read it with `Get-Content -Encoding UTF8`.
+
 Windows' own error reports stay on for Sioul (they hold no copy of its memory's heap). For a window that no longer answers: Task Manager ▸ Details ▸ right-click `sioul-app.exe` ▸ Create dump file, before you end it. A dump holds what Sioul held, your messages included: keep it on your computer. Each release has the programs' debug symbols beside its installer (`sioul-…-windows-symbols.zip`), which make a dump readable.
 
 A second start of Sioul brings the open window forward and leaves, as on Linux and macOS.

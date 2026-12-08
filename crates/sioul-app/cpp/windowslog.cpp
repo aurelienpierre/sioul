@@ -7,7 +7,7 @@
 // own messages to the debugger's channel alone. Here the C runtime's error
 // output (which Qt writes to) and Windows' error handle (which Rust writes
 // to) both go to the file, unbuffered, appended; Qt's messages are written
-// there too, with the graphics backend and adapter chosen at the window's
+// there too (or to the error output a terminal redirected), with the graphics backend and adapter chosen at the window's
 // start (`qt.scenegraph.general`, `qt.rhi.general`), unless the environment
 // sets its own rules (QT_LOGGING_RULES).
 
@@ -31,14 +31,20 @@ void toFile(QtMsgType type, const QMessageLogContext &context, const QString &me
 }
 #endif
 
-// `path`: the log file, UTF-16, ending with a zero. True when the error output goes there now.
+// `path`: the log file, UTF-16, ending with a zero; null when the error
+// output was redirected already (`2> file`), which then stays as it is. Qt's
+// messages go to the error output in both cases, QML's `qml:` lines among
+// them (web pages' `js:` lines are filtered out below): Qt's own handler sends them to the debugger's channel alone in
+// a program without a console (issue #5). True when done.
 extern "C" bool sioul_log_to_file(const wchar_t *path)
 {
 #ifdef Q_OS_WIN
-    if (!_wfreopen(path, L"a", stderr))
-        return false;
-    std::setvbuf(stderr, nullptr, _IONBF, 0);
-    SetStdHandle(STD_ERROR_HANDLE, reinterpret_cast<HANDLE>(_get_osfhandle(_fileno(stderr))));
+    if (path) {
+        if (!_wfreopen(path, L"a", stderr))
+            return false;
+        std::setvbuf(stderr, nullptr, _IONBF, 0);
+        SetStdHandle(STD_ERROR_HANDLE, reinterpret_cast<HANDLE>(_get_osfhandle(_fileno(stderr))));
+    }
     qInstallMessageHandler(toFile);
     // Web pages' console lines (the `js` category: sign-in pages, captured sites) never reach the file.
     if (qEnvironmentVariableIsEmpty("QT_LOGGING_RULES"))

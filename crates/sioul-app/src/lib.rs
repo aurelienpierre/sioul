@@ -269,7 +269,8 @@ unsafe extern "C" {
     #[cfg(not(target_os = "android"))]
     fn sioul_new_application(count: i32, values: *const *const std::ffi::c_char) -> *mut std::ffi::c_void;
     /// On Windows, the error output and Qt's messages written to `path`, a
-    /// UTF-16 file name ending with a zero (cpp/windowslog.cpp); true when done.
+    /// UTF-16 file name ending with a zero (cpp/windowslog.cpp); null: Qt's
+    /// messages written to the error output as it is; true when done.
     #[cfg(windows)]
     fn sioul_log_to_file(path: *const u16) -> bool;
     /// Sioul's own icon on its windows (cpp/appicon.cpp); once the application is made.
@@ -356,6 +357,13 @@ fn windows_log() {
     use std::os::windows::ffi::OsStrExt;
     use std::os::windows::io::AsRawHandle;
     if !std::io::stderr().as_raw_handle().is_null() {
+        // Started with its error output kept (`2> file`, PowerShell's
+        // `-RedirectStandardError`): it stays there, and Qt's messages go there
+        // too, QML's `qml:` lines among them (never web pages' `js:`); Qt sent them to the
+        // debugger's channel alone, a window program having no console (issue
+        // #5: none reached the file).
+        // SAFETY: null asks for no file; before any thread writes.
+        unsafe { sioul_log_to_file(std::ptr::null()) };
         return;
     }
     // In clear by rule (`log/`): the door leaves it the system's file.
@@ -1021,6 +1029,30 @@ mod log_tests {
         super::begin_log(&log).unwrap();
         assert_eq!(std::fs::read_to_string(&log).unwrap(), "Sioul started\n", "lines kept, no mark in their midst");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+#[cfg(test)]
+mod windows_log_tests {
+    /// On Windows, Qt's messages (QML's `qml:` lines among them)
+    /// reach the log file, and the error output when it was redirected: the
+    /// handler is installed in both cases, the file opened only in the first
+    /// (issue #5: started with `-RedirectStandardError`, no QML line reached
+    /// the file). Read in the sources: the window is not built for Windows here.
+    #[test]
+    fn qml_lines_reach_the_log_or_the_redirected_error_output() {
+        let cpp = include_str!("../cpp/windowslog.cpp");
+        let body = &cpp[cpp.find("extern \"C\" bool sioul_log_to_file").expect("the function")..];
+        let reopen = body.find("_wfreopen").expect("the file opened");
+        let handler = body.find("qInstallMessageHandler(toFile)").expect("Qt's handler");
+        let only_with_a_path = body.find("if (path)").expect("the file opened only when named");
+        assert!(only_with_a_path < reopen && reopen < handler, "the file under `if (path)`, the handler after it");
+        let block_end = only_with_a_path + body[only_with_a_path..].find("\n    }").expect("its block");
+        assert!(handler > block_end, "the handler installed whatever the path");
+        let lib = include_str!("lib.rs");
+        let windows_log = &lib[lib.find("fn windows_log()").expect("windows_log")..];
+        let redirected = &windows_log[..windows_log.find("return;").expect("the redirected way")];
+        assert!(redirected.contains("sioul_log_to_file(std::ptr::null())"), "redirected: Qt's handler all the same");
     }
 }
 

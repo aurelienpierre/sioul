@@ -244,6 +244,16 @@ Sur Ubuntu 24.04 et suivants, l’AppImage fait tourner les sites sans le bac à
 
 Sioul écrit ce qu’il dit de son propre fonctionnement dans un fichier texte simple : `%LOCALAPPDATA%\state\sioul\log\sioul.log` (collez cette ligne dans la barre d’adresse de l’Explorateur de fichiers). On y trouve ce que Sioul n’a pas pu faire, les verrous qu’il a attendus, l’affichage graphique qu’il utilise et l’heure de son démarrage ; jamais le texte d’un message, un mot de passe ou une clé. Au-delà d’un mégaoctet, les lignes les plus anciennes passent dans `sioul.old.log` au démarrage suivant. Il est écrit en UTF-8, et marqué comme tel : le Bloc-notes montre ses accents comme ils sont écrits ; dans PowerShell, lisez-le avec `Get-Content -Encoding UTF8`, sinon un dossier nommé « Messages envoyés » s’affiche « Messages envoyÃ©s ». Quand vous signalez un problème, joignez ce fichier.
 
+Pour qu’il en dise plus dans ce fichier pour un signalement, fermez Sioul (son icône dans la zone de notification ▸ Quitter Sioul), puis lancez-le depuis PowerShell avec ce qu’il doit dire :
+
+```powershell
+$env:SIOUL_STORE_COUNTS = "1"                           # chaque seconde, ce qu’a pris la lecture de ses fichiers, et où
+$env:QT_LOGGING_RULES = "qml.info=true;js=false;qt.scenegraph.general=true;qt.rhi.general=true"    # les lignes de la fenêtre elle-même (qml:), jamais celles des pages web (js:)
+& "$env:LOCALAPPDATA\Programs\Sioul\sioul-app.exe"
+```
+
+Chaque ligne va dans `sioul.log`, celles de la fenêtre (`qml:`) aussi ; les lignes de console des pages web (`js:` : pages de connexion, sites capturés) restent dehors, comme sans ces réglages. Lancé avec sa sortie d’erreur envoyée dans un fichier à vous (`2> sioul-err.txt`, ou `Start-Process … -RedirectStandardError`), Sioul écrit là plutôt que dans `sioul.log`, les lignes de la fenêtre comprises ; ce fichier n’a pas la marque UTF-8 : lisez-le avec `Get-Content -Encoding UTF8`.
+
 Les rapports d’erreur de Windows restent actifs pour Sioul (ils ne gardent aucune copie du tas de sa mémoire). Pour une fenêtre qui ne répond plus : Gestionnaire des tâches ▸ Détails ▸ clic droit sur `sioul-app.exe` ▸ Créer un fichier de vidage, avant de l’arrêter. Un vidage contient ce que Sioul avait en mémoire, vos messages compris : gardez-le sur votre ordinateur. Chaque version publie les symboles de débogage des programmes à côté de son installateur (`sioul-…-windows-symbols.zip`), qui rendent un vidage lisible.
 
 Un second démarrage de Sioul ramène la fenêtre ouverte au premier plan et s’arrête, comme sous Linux et macOS.
