@@ -2454,6 +2454,9 @@ pub mod qobject {
         /// A new recovery code, shown once.
         #[qinvokable]
         fn make_recovery_code(self: &Sioul) -> QString;
+        /// The recovery code written into the file `url` a dialog chose: "" or what was done, said.
+        #[qinvokable]
+        fn save_recovery_code(self: &Sioul, url: &QString, code: &QString) -> QString;
         /// The security keys' ways back kept: what was done.
         #[qinvokable]
         fn keep_card_way(self: &Sioul) -> QString;
@@ -10396,6 +10399,10 @@ impl qobject::Sioul {
 
     fn make_recovery_code(&self) -> QString {
         QString::from(&crate::storegate::new_code())
+    }
+
+    fn save_recovery_code(&self, url: &QString, code: &QString) -> QString {
+        QString::from(&crate::storegate::save_code(&url.to_string(), &code.to_string()))
     }
 
     fn keep_card_way(&self) -> QString {

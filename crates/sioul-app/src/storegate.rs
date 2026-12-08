@@ -97,6 +97,18 @@ pub mod qobject {
         /// A way taken out.
         #[qinvokable]
         fn forget_way(self: &StoreGate, kind: &QString) -> QString;
+        /// At a first sealing: the recovery code made here said kept by the
+        /// person (written down, saved or printed); false while none was made.
+        #[qinvokable]
+        fn confirm_code(self: &StoreGate) -> bool;
+        /// At a first sealing: the sealing itself, once the recovery code is
+        /// confirmed kept; false, and nothing sealed, before.
+        #[qinvokable]
+        fn seal(self: Pin<&mut StoreGate>) -> bool;
+        /// The recovery code written into the file `url` (a file:// address
+        /// a dialog gave), with a line on what it is; "" or what went wrong.
+        #[qinvokable]
+        fn save_recovery_code(self: &StoreGate, url: &QString, code: &QString) -> QString;
     }
 
     impl cxx_qt::Threading for StoreGate {}
@@ -119,6 +131,20 @@ static BEGIN: Mutex<Option<Begin>> = Mutex::new(None);
 static OPENED: AtomicBool = AtomicBool::new(false);
 /// Whether the move ran past its first file here (one at a time).
 static PROCEEDING: AtomicBool = AtomicBool::new(false);
+/// A first sealing waits for the person (stage "first"): what is sealed and
+/// what stays in clear, said; a recovery code made, then confirmed kept; a
+/// passphrase if wanted; only then the sealing (the field report of 8
+/// December 2026: it sealed before asking anything, and nobody knew what).
+static FIRST: AtomicBool = AtomicBool::new(false);
+/// A recovery code made on this screen, and said kept by the person.
+static CODE_MADE: AtomicBool = AtomicBool::new(false);
+static CODE_KEPT: AtomicBool = AtomicBool::new(false);
+
+/// Whether the sealing may begin: at once, but at a first sealing only once
+/// the recovery code made there is confirmed kept.
+fn seal_allowed(first: bool, code_kept: bool) -> bool {
+    !first || code_kept
+}
 
 /// The environment's name for the descriptor the window gives the screen to
 /// hand its word on: one end of a pipe of the window's, never the standard
@@ -371,6 +397,12 @@ impl qobject::StoreGate {
         let Some(begin) = BEGIN.lock().unwrap_or_else(std::sync::PoisonError::into_inner).take() else { return };
         let qt = self.qt_thread();
         match begin {
+            // A first sealing: nothing sealed until the person has been told what, kept a
+            // recovery code and chosen a passphrase or none; the window's pictures go straight on.
+            Begin::Move { made: true } if std::env::var_os("SIOUL_GRAB").is_none() => {
+                FIRST.store(true, Ordering::Release);
+                tell(&qt, Some("first"), String::new());
+            }
             Begin::Move { made } => {
                 std::thread::spawn(move || {
                     if let Ok(store) = sioul_core::sealed::opened() {
@@ -480,7 +512,41 @@ impl qobject::StoreGate {
     }
 
     fn make_recovery_code(&self) -> QString {
-        QString::from(&new_code())
+        let code = new_code();
+        if !code.is_empty() {
+            // A new code replaces the one before: kept again before the sealing.
+            CODE_MADE.store(true, Ordering::Release);
+            CODE_KEPT.store(false, Ordering::Release);
+        }
+        QString::from(&code)
+    }
+
+    fn confirm_code(&self) -> bool {
+        let made = CODE_MADE.load(Ordering::Acquire);
+        if made {
+            CODE_KEPT.store(true, Ordering::Release);
+        }
+        made
+    }
+
+    fn seal(self: Pin<&mut Self>) -> bool {
+        if !seal_allowed(FIRST.load(Ordering::Acquire), CODE_KEPT.load(Ordering::Acquire)) || PROCEEDING.swap(true, Ordering::AcqRel) {
+            return false;
+        }
+        let qt = self.qt_thread();
+        std::thread::spawn(move || match sioul_core::sealed::opened() {
+            // The ways back were chosen before: the window opens once sealed.
+            Ok(store) => move_in(&qt, &store, false),
+            Err(e) => {
+                PROCEEDING.store(false, Ordering::Release);
+                answered(&qt, e.to_string());
+            }
+        });
+        true
+    }
+
+    fn save_recovery_code(&self, url: &QString, code: &QString) -> QString {
+        QString::from(&save_code(&url.to_string(), &code.to_string()))
     }
 
     fn keep_card_way(&self) -> QString {
@@ -587,6 +653,21 @@ pub(crate) fn new_code() -> String {
     })
 }
 
+/// A recovery code written into the file a dialog chose (`url`, a file://
+/// address), with a line on what it opens; "" or what went wrong. Written
+/// where the person chose, in clear: that is what saving it means.
+pub(crate) fn save_code(url: &str, code: &str) -> String {
+    let path = crate::backend::local_path(url);
+    if code.trim().is_empty() || path.as_os_str().is_empty() {
+        return say("store-way-code-not-saved");
+    }
+    let text = format!("{}\n\n{code}\n", say("store-way-code-file"));
+    match crate::files::write(&path, text) {
+        Ok(()) => crate::backend::say("store-way-code-saved", &[("path", path.display().to_string())]),
+        Err(e) => crate::backend::say("store-way-code-not-saved-why", &[("why", e.to_string())]),
+    }
+}
+
 /// The security keys' ways kept: what was done, in a sentence.
 pub(crate) fn keep_cards() -> String {
     with_key(|folders, key| {
@@ -605,6 +686,30 @@ pub(crate) fn forget(kind: &str) -> String {
 mod tests {
     use super::*;
     use sioul_core::sealed::{Folders, Options, RootKey, Store};
+
+    /// A first sealing seals nothing before the recovery code made on its
+    /// screen is confirmed kept (the field report of 8 December 2026); any
+    /// other move (plain files left from before, the sealing going on after
+    /// an interruption) seals at once, as before. A new code made after a
+    /// confirmation is to be confirmed again. Read in this file's source too:
+    /// `begin` starts no move at a first sealing, and `seal` asks first.
+    #[test]
+    fn nothing_is_sealed_before_the_recovery_code_is_confirmed() {
+        assert!(!seal_allowed(true, false), "a first sealing waits for the code");
+        assert!(seal_allowed(true, true));
+        assert!(seal_allowed(false, false), "the rest of a move goes on by itself");
+        let source = include_str!("storegate.rs");
+        let begin = source.find("Begin::Move { made: true } if").expect("a first sealing has its own arm in `begin`");
+        let arm_end = begin + source[begin..].find("Begin::Move { made } =>").unwrap();
+        assert!(!source[begin..arm_end].contains("move_in("), "a first sealing's arm starts no move");
+        let seal = source.find("fn seal(self: Pin<&mut Self>) -> bool {").unwrap();
+        let asked = seal + source[seal..].find("seal_allowed(").unwrap();
+        let moved = seal + source[seal..].find("move_in(").unwrap();
+        assert!(asked < moved, "`seal` asks whether the code is kept before it moves anything");
+        let made = source.find("fn make_recovery_code(&self) -> QString {").unwrap();
+        let body = &source[made..made + source[made..].find("\n    }\n").unwrap()];
+        assert!(body.contains("CODE_KEPT.store(false"), "a new code is to be confirmed again");
+    }
 
     /// Each way back gives the store's key, which the screen hands the window
     /// on its pipe (`word`, `told_from_gate`): the window opens the store with

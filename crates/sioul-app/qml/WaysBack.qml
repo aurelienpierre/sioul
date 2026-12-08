@@ -8,13 +8,19 @@
 // first sealing (StoreGateWindow.qml) and on the card "What Sioul keeps here"
 // (StoreCard.qml); `sioul` is the screen's object or the backend, which both
 // answer `storeWays`, `keepPassphraseWay`, `makeRecoveryCode`,
-// `keepCardWay`, `forgetWay` and `text`.
+// `saveRecoveryCode`, `keepCardWay`, `forgetWay` and `text`. A recovery
+// code made is shown once, with Copy, Save as file… and Print… (a PDF
+// written where you choose and opened in your PDF reader, to print from
+// there): the field report of 8 December 2026 found no way to copy it but
+// the keyboard.
 
 pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Controls.Basic
+import QtQuick.Dialogs
 import QtQuick.Layouts
+import com.aurelienpierre.sioul
 
 ColumnLayout {
     id: ways
@@ -27,6 +33,32 @@ ColumnLayout {
     property string code: ""
     // What the last press said ("" when done quietly).
     property string said: ""
+    // Only the recovery code's part: the first sealing's step 1 (StoreGateWindow.qml).
+    property bool codeOnly: false
+    // Only the passphrase's part: the first sealing's step 2.
+    property bool passphraseOnly: false
+
+    // The code on the clipboard, by its own field.
+    function copyCode() {
+        codeText.selectAll()
+        codeText.copy()
+        codeText.deselect()
+        ways.said = ways.sioul.text("ui-copied")
+    }
+
+    // The code as a page to print: a PDF where you chose, opened in your PDF reader.
+    function printCode(url) {
+        const path = ways.theme.localPath(url)
+        const escaped = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+        const html = "<h2>Sioul</h2><p>" + escaped(ways.sioul.text("store-way-code-file")) + "</p><p style=\"font-family: monospace; font-size: 20pt\">" + escaped(ways.code) + "</p>"
+        const failed = pdf.write(html, path)
+        if (failed !== "") {
+            ways.said = failed
+            return
+        }
+        ways.said = ways.sioul.text("store-way-code-printed")
+        Qt.openUrlExternally(ways.theme.fileUrl(path))
+    }
 
     function reread() {
         ways.kept = JSON.parse(ways.sioul.storeWays() || "{}")
@@ -39,6 +71,7 @@ ColumnLayout {
     Component.onCompleted: ways.reread()
 
     Label {
+        visible: !ways.codeOnly && !ways.passphraseOnly
         Layout.fillWidth: true
         text: ways.sioul.text("store-ways-help")
         textFormat: Text.PlainText
@@ -49,7 +82,7 @@ ColumnLayout {
     // None kept: what a lost keyring entry would cost, plainly.
     Label {
         objectName: "storeWaysNone"
-        visible: (ways.kept.ways || []).length === 0
+        visible: (ways.kept.ways || []).length === 0 && !ways.codeOnly && !ways.passphraseOnly
         Layout.fillWidth: true
         text: ways.sioul.text(ways.kept.sharing ? "store-ways-none" : "store-ways-none-alone")
         textFormat: Text.PlainText
@@ -60,6 +93,7 @@ ColumnLayout {
 
     // A passphrase.
     Label {
+        visible: !ways.codeOnly
         Layout.fillWidth: true
         Layout.topMargin: 6
         text: ways.sioul.text("store-way-passphrase") + (ways.has("passphrase") ? " · " + ways.sioul.text("store-way-kept") : "")
@@ -67,6 +101,7 @@ ColumnLayout {
         color: ways.theme.text
     }
     Label {
+        visible: !ways.codeOnly
         Layout.fillWidth: true
         text: ways.sioul.text("store-way-passphrase-help")
         textFormat: Text.PlainText
@@ -76,7 +111,7 @@ ColumnLayout {
     // Which one it is: a passphrase way stays the one it was kept with.
     Label {
         objectName: "storeWayPassphraseKept"
-        visible: (ways.kept.passphrase || "") !== ""
+        visible: (ways.kept.passphrase || "") !== "" && !ways.codeOnly
         Layout.fillWidth: true
         text: ways.kept.passphrase || ""
         textFormat: Text.PlainText
@@ -84,6 +119,7 @@ ColumnLayout {
         color: ways.theme.text
     }
     RowLayout {
+        visible: !ways.codeOnly
         Layout.fillWidth: true
         spacing: 6
 
@@ -110,12 +146,13 @@ ColumnLayout {
     CheckBox {
         id: sharing
 
-        visible: ways.kept.sharing === true
+        visible: ways.kept.sharing === true && !ways.codeOnly
         text: ways.sioul.text("store-way-passphrase-sharing")
     }
 
     // A recovery code.
     Label {
+        visible: !ways.passphraseOnly
         Layout.fillWidth: true
         Layout.topMargin: 6
         text: ways.sioul.text("store-way-code") + (ways.has("code") ? " · " + ways.sioul.text("store-way-kept") : "")
@@ -123,6 +160,7 @@ ColumnLayout {
         color: ways.theme.text
     }
     Label {
+        visible: !ways.passphraseOnly && !ways.codeOnly
         Layout.fillWidth: true
         text: ways.sioul.text("store-way-code-help")
         textFormat: Text.PlainText
@@ -131,6 +169,7 @@ ColumnLayout {
     }
     Button {
         objectName: "storeWayCodeMake"
+        visible: !ways.passphraseOnly
         text: ways.sioul.text("store-way-code-make")
         onClicked: {
             ways.code = ways.sioul.makeRecoveryCode()
@@ -144,7 +183,10 @@ ColumnLayout {
         wrapMode: Text.WordWrap
         color: ways.theme.warm
     }
-    TextEdit {
+    // Selectable, with the fields' menu (Copy, Select all) on a right click or a long press.
+    TextArea {
+        id: codeText
+
         objectName: "storeWayCode"
         visible: ways.code !== ""
         Layout.fillWidth: true
@@ -156,9 +198,50 @@ ColumnLayout {
         wrapMode: TextEdit.WrapAnywhere
         color: ways.theme.text
     }
+    Flow {
+        visible: ways.code !== ""
+        Layout.fillWidth: true
+        spacing: 6
+
+        Button {
+            objectName: "storeWayCodeCopy"
+            text: ways.sioul.text("store-way-code-copy")
+            onClicked: ways.copyCode()
+        }
+        Button {
+            objectName: "storeWayCodeSave"
+            text: ways.sioul.text("store-way-code-save")
+            onClicked: saveDialog.open()
+        }
+        Button {
+            objectName: "storeWayCodePrint"
+            text: ways.sioul.text("store-way-code-print")
+            onClicked: printDialog.open()
+        }
+    }
+    FileDialog {
+        id: saveDialog
+
+        fileMode: FileDialog.SaveFile
+        defaultSuffix: "txt"
+        nameFilters: ["*.txt"]
+        onAccepted: ways.said = ways.sioul.saveRecoveryCode(saveDialog.selectedFile.toString(), ways.code)
+    }
+    FileDialog {
+        id: printDialog
+
+        fileMode: FileDialog.SaveFile
+        defaultSuffix: "pdf"
+        nameFilters: ["*.pdf"]
+        onAccepted: ways.printCode(printDialog.selectedFile.toString())
+    }
+    PdfWriter {
+        id: pdf
+    }
 
     // A security key.
     Label {
+        visible: !ways.codeOnly && !ways.passphraseOnly
         Layout.fillWidth: true
         Layout.topMargin: 6
         text: ways.sioul.text("store-way-card") + (ways.has("card") ? " · " + ways.sioul.text("store-way-kept") : "")
@@ -166,6 +249,7 @@ ColumnLayout {
         color: ways.theme.text
     }
     Label {
+        visible: !ways.codeOnly && !ways.passphraseOnly
         Layout.fillWidth: true
         text: ways.sioul.text("store-way-card-help")
         textFormat: Text.PlainText
@@ -175,7 +259,7 @@ ColumnLayout {
     // Reset, or given a new encryption key since: its way opens nothing now.
     Label {
         objectName: "storeWayCardStale"
-        visible: (ways.kept.stale || []).length > 0
+        visible: (ways.kept.stale || []).length > 0 && !ways.codeOnly && !ways.passphraseOnly
         Layout.fillWidth: true
         text: ways.sioul.text("store-way-card-stale")
         textFormat: Text.PlainText
@@ -184,6 +268,7 @@ ColumnLayout {
     }
     Button {
         objectName: "storeWayCardKeep"
+        visible: !ways.codeOnly && !ways.passphraseOnly
         text: ways.sioul.text("store-way-keep")
         onClicked: {
             ways.said = ways.sioul.keepCardWay()
@@ -193,7 +278,7 @@ ColumnLayout {
 
     // Each kept: taken out again, on its own.
     Flow {
-        visible: (ways.kept.ways || []).length > 0
+        visible: (ways.kept.ways || []).length > 0 && !ways.codeOnly && !ways.passphraseOnly
         Layout.fillWidth: true
         spacing: 6
 
