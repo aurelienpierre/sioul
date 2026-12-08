@@ -103,18 +103,18 @@ QtObject {
     // A page's column of text and forms (PageColumn.qml): a legible width, centred.
     readonly property int readable: 720
 
-    // Qt 6.11's menu for what you type in (cut, copy, paste: TextEditingContextMenu),
-    // which Sioul's fields make at the first right click (qml/style/); none with a
-    // Qt that has it not (6.10: Basic's own fields have none there either). Looked
-    // for once, off the window's start.
-    readonly property Component fieldMenuMaker: Qt.createComponent("QtQuick.Controls.Basic.impl", "TextEditingContextMenu", Component.Asynchronous)
+    // The menu of what you type in or select (FieldMenu.qml: Cut, Copy, Paste,
+    // Select all), which Sioul's fields make at the first right click or long
+    // press (qml/style/), in the words the window gives (`fieldWords`).
+    readonly property Component fieldMenuMaker: Qt.createComponent("FieldMenu.qml")
+    property var fieldWords: ({ cut: "Cut", copy: "Copy", paste: "Paste", selectAll: "Select all" })
     readonly property bool fieldMenu: theme.fieldMenuMaker !== null && theme.fieldMenuMaker.status === Component.Ready
 
-    // That menu for one field: its `editor` (Qt 6.11), or its `control` (the first Qt that had it).
+    // That menu for one field.
     function fieldMenuFor(field) {
         if (!theme.fieldMenu)
             return null
-        return theme.fieldMenuMaker.createObject(field, { editor: field }) ?? theme.fieldMenuMaker.createObject(field, { control: field })
+        return theme.fieldMenuMaker.createObject(field, { field: field, words: theme.fieldWords })
     }
 
     // A side panel's width (a page's settings, Health's): all of a phone's; on

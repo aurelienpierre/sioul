@@ -1254,6 +1254,8 @@ SioulWindow {
         readingFamily: sioul.reading ? JSON.parse(sioul.reading).family : ""
         readingSize: sioul.reading ? JSON.parse(sioul.reading).size : 16
         readingSpacing: sioul.reading ? JSON.parse(sioul.reading).spacing : 1.5
+        // The menu of the fields you type in (FieldMenu.qml), in your language.
+        fieldWords: ({ cut: sioul.text("ui-cut"), copy: sioul.text("ui-copy"), paste: sioul.text("ui-paste"), selectAll: sioul.text("ui-select-all") })
 
         // The icons drawn for these colours, light or dark, whenever they
         // change: the system's turning dark at night, a choice in Settings
