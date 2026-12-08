@@ -1003,7 +1003,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "preview_rule",
         title: "Preview a rule",
-        description: "Simulates a phase-3 rule (tasks, events, notes or contacts) against current objects and this computer's rule-event memory. Give either a saved rule `id` or a draft `rule`. The result lists only objects this agent may access; restricted objects and their counts are omitted. In the default profile, this queues only the rule for Sioul's app to separately compute and show the full user-only report on the Rules page; that private report is neither written to disk nor returned by MCP. Unavailable for custom config profiles. This tool changes no rule or object.",
+        description: "Simulates a rule about tasks, events, notes, contacts, papers, letters, contracts or sites' news against current objects and this computer's rule-event memory. A site's news is given by its address alone, never its words. Give either a saved rule `id` or a draft `rule`. The result lists only objects this agent may access; restricted objects and their counts are omitted. In the default profile, this queues only the rule for Sioul's app to separately compute and show the full user-only report on the Rules page; that private report is neither written to disk nor returned by MCP. Unavailable for custom config profiles. This tool changes no rule or object.",
         writes: true,
         idempotent: false,
         open_world: false,

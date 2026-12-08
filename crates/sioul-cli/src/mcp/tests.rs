@@ -109,7 +109,7 @@ fn make(root: &Path) -> PathBuf {
     std::fs::write(
         &config,
         format!(
-            "language = \"en\"\ncase_store = \"{}\"\n\n[[account]]\nid = \"home\"\nkind = \"imap\"\naddress = \"jane@example.org\"\nhost = \"imap.example.org\"\nmaildir = \"{}\"\ntrusted_authserv_ids = [\"mx.example.org\"]\n\n[[account]]\nid = \"public\"\nkind = \"imap\"\naddress = \"contact@public.example\"\nhost = \"imap.public.example\"\nmaildir = \"{}\"\nshield = true\n\n[mcp]\noutside_projects = true\n",
+            "language = \"en\"\ncase_store = \"{}\"\n\n[[account]]\nid = \"home\"\nkind = \"imap\"\naddress = \"jane@example.org\"\nhost = \"imap.example.org\"\nmaildir = \"{}\"\ntrusted_authserv_ids = [\"mx.example.org\"]\n\n[[account]]\nid = \"public\"\nkind = \"imap\"\naddress = \"contact@public.example\"\nhost = \"imap.public.example\"\nmaildir = \"{}\"\nshield = true\n\n[[site]]\nid = \"chatter\"\nname = \"Chatter\"\nurl = \"https://chat.example\"\n\n[mcp]\noutside_projects = true\n",
             store.display().to_string().replace('\\', "\\\\"),
             mail.display().to_string().replace('\\', "\\\\"),
             public.display().to_string().replace('\\', "\\\\"),
@@ -984,7 +984,7 @@ fn rule_preview_returns_only_agent_accessible_objects_and_queues_no_results() {
 
     assert_eq!(preview["isError"], false, "{preview}");
     let data = &preview["structuredContent"];
-    assert_eq!(data["scope"], "agent-accessible phase-3 objects only");
+    assert_eq!(data["scope"], "agent-accessible objects only");
     let left_alone = data["left_alone"].as_array().unwrap();
     assert!(left_alone.iter().any(|item| item["title"] == "Find the rent receipt"), "{left_alone:?}");
     assert!(left_alone.iter().all(|item| item["title"] != "Pay the Zeugma tax"), "{left_alone:?}");
@@ -994,6 +994,38 @@ fn rule_preview_returns_only_agent_accessible_objects_and_queues_no_results() {
     let request = std::fs::read_to_string(queued).unwrap();
     assert!(request.contains("no matching task"), "{request}");
     assert!(!request.contains("Pay the Zeugma tax") && !request.contains("left_alone"), "{request}");
+}
+
+/// A site's news reaches an agent by its address and type alone (review of
+/// 0.3.0, R1): `preview_rule` over sites never gives what a page put in its
+/// notification, neither as a title nor in what the rule would do.
+#[test]
+fn rule_preview_gives_a_site_s_news_by_its_address_alone() {
+    let _home = home();
+    let notices = sioul_core::sites::Notices::default_path();
+    let words = ["Mira Quellbrook wrote", "see you at the Vantree gate"];
+    let mut kept = sioul_core::sites::Notices::default();
+    kept.notices.push(sioul_core::sites::Notice { site: "chatter".into(), title: words[0].into(), text: words[1].into(), at: jiff::Timestamp::now().as_second() - 60, told: false });
+    kept.save(&notices).unwrap();
+    let mut server = server();
+    let preview = call(&mut server, "preview_rule", json!({
+        "rule": {
+            "on": true,
+            "when": {"type": "site", "event": "notifies", "match": "all", "if": [{"field": "site", "test": "is", "value": ["chatter"]}]},
+            "then": {"type": "none", "action": "tell", "with": {"level": "quiet"}}
+        }
+    }));
+    let _ = std::fs::remove_file(&notices);
+    assert_eq!(preview["isError"], false, "{preview}");
+    let data = &preview["structuredContent"];
+    let all: Vec<&Value> = data["left_alone"].as_array().unwrap().iter().chain(data["changed"].as_array().unwrap()).collect();
+    let news: Vec<&&Value> = all.iter().filter(|entry| entry["type"] == "site").collect();
+    assert_eq!(news.len(), 1, "the news is there, by its address: {preview}");
+    assert!(news[0]["address"].as_str().is_some_and(|a| a.starts_with("sioul:site/chatter")), "{preview}");
+    assert!(news[0]["title"].is_null(), "no title: {preview}");
+    for said in ["Quellbrook", "Vantree"] {
+        assert!(!preview.to_string().contains(said), "{said} never reaches an agent: {preview}");
+    }
 }
 
 #[test]
