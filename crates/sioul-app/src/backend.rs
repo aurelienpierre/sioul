@@ -4242,6 +4242,8 @@ fn config_parsed() -> (Config, bool) {
     // within a tick of the clock look alike.
     type Parsed = (PathBuf, u64, std::time::SystemTime, Config, bool);
     static PARSED: Mutex<Option<Parsed>> = Mutex::new(None);
+    // The settings as their file said when it last read, by file (one, but in tests).
+    static LAST_READ: Mutex<BTreeMap<PathBuf, Config>> = Mutex::new(BTreeMap::new());
     let path = config_path();
     let settled = |time: &std::time::SystemTime| time.elapsed().is_ok_and(|age| age > std::time::Duration::from_secs(2));
     let stamp = crate::files::metadata(&path).ok().and_then(|m| Some((m.len(), m.modified().ok()?))).filter(|(_, time)| settled(time));
@@ -4259,10 +4261,28 @@ fn config_parsed() -> (Config, bool) {
         return (config, *reads);
     }
     let loaded = Config::load(&path);
+    // A file there that did not read this time (on Windows, a copy an
+    // antivirus held at that moment, a lock refused on the window's thread)
+    // is not a profile without settings: what it said when it last read is
+    // kept, and it is read again at the next ask. Its defaults, cached
+    // under the file's stamp, made the Accounts page say "No account yet"
+    // while three accounts synced, until the file changed (issue #6, 8
+    // December 2026). Said not to read (`config_read`): nothing is taken
+    // away on that word.
+    if loaded.is_err()
+        && let Some(last) = LAST_READ.lock().ok().and_then(|last| last.get(&path).cloned())
+    {
+        let mut config = last;
+        config.storage = sioul_core::storage::Storage::here();
+        return (config, false);
+    }
     let reads = loaded.is_ok();
     let config = loaded.unwrap_or_default();
     // The words this program looks for, said once each time the file is read (`words::current`).
     sioul_core::words::set_current(sioul_core::words::Words::of(&config));
+    if reads && let Ok(mut last) = LAST_READ.lock() {
+        last.insert(path.clone(), config.clone());
+    }
     if let (Some((size, time)), Ok(mut parsed)) = (stamp, PARSED.lock()) {
         *parsed = Some((path, size, time, config.clone(), reads));
     }
@@ -10932,6 +10952,32 @@ impl qobject::Sioul {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Settings that do not read for a moment (a copy held by an antivirus,
+    /// a lock refused) keep the accounts they said when they last read, and
+    /// are read again at the next ask; never the defaults, which made the
+    /// Accounts page say "No account yet" while three accounts synced (issue
+    /// #6). Said not to read all the same: nothing is taken away on them.
+    #[test]
+    fn settings_that_do_not_read_for_a_moment_keep_their_accounts() {
+        sioul_core::config::stand_ins_only();
+        let dir = sioul_core::config::data_dir().join(format!("settings-kept-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("config.toml");
+        TEST_CONFIG.with(|own| *own.borrow_mut() = Some(path.clone()));
+        let account = |id: &str| format!("[[account]]\nid = \"{id}\"\nkind = \"imap\"\naddress = \"{id}@example.org\"\nhost = \"imap.example.org\"\n\n");
+        let ids = || load_config().accounts.iter().map(|a| a.id.clone()).collect::<Vec<_>>();
+        std::fs::write(&path, account("home")).unwrap();
+        assert_eq!(ids(), ["home"]);
+        std::fs::write(&path, "[[account]\nid = ").unwrap();
+        assert_eq!(ids(), ["home"], "as it last read");
+        assert!(config_read().is_none(), "not read: nothing taken away on its word");
+        std::fs::write(&path, account("home") + &account("work")).unwrap();
+        assert_eq!(ids(), ["home", "work"], "read again at the next ask");
+        assert!(config_read().is_some());
+        TEST_CONFIG.with(|own| *own.borrow_mut() = None);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     /// Finding an address's servers, looking at what a server offers,
     /// adding an account (its sign-ins) and answering an invitation (its
