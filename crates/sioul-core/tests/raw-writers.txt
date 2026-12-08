@@ -1254,8 +1254,8 @@ sioul-core/src/wiring/objects.rs	save	1	crate::files::write_whole(&self.path, &t
 sioul-core/src/wiring/items.rs	on_items	1	crate::files::write(&memory.next_path(), next.to_string())
 sioul-core/src/wiring/items.rs	on_items	1	crate::files::remove_file(&memory.next_path())
 
-# sioul-core/src/wiring/engine.rs: the moment this device first ran the presets of phase 2 (state, its own), written whole: no item.
-sioul-core/src/wiring/engine.rs	presets_since	1	crate::files::write_whole(&path, &temporary, now.to_string())
+# sioul-core/src/wiring/engine.rs: the moment this device first ran the presets of phase 2, and those that moved into the engine in phase 4 (state, its own), written whole: no item.
+sioul-core/src/wiring/engine.rs	since_in	1	crate::files::write_whole(path, &temporary, now.to_string())
 
 # sioul-sync/src/plain.rs: notes, papers and letters kept in step with a WebDAV folder as plain files: its journal, Sioul's acts and the holds (state), a file fetched aside put in place or let go, a note moved aside as a conflicted copy or into the notes' trash (the notes folder): no item.
 sioul-sync/src/plain.rs	write_whole	1	crate::files::write_whole(path, &crate::share::temporary(path), bytes)
