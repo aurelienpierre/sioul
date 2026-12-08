@@ -237,6 +237,27 @@ pub fn retried(why: &str) -> bool {
 }
 
 impl Engine<'_> {
+    /// Whether an AI agent's rule may act on this subject (review of the
+    /// branch mcp-fix, 8 December 2026). Its own scope (`Rule::agent_scope`)
+    /// is not enough: "project is X" holds for a thing in X and in a project
+    /// closed to agents too. As agents' consent reads a thing
+    /// (`consent::Consent::allows`): every project it is in open to agents,
+    /// never the mail of an account kept from agents, never a task or an
+    /// event that reads as a health errand (`health::reads_as_errand`).
+    pub fn agent_reaches(&self, subject: &Subject) -> bool {
+        let projects = subject.projects();
+        if projects.is_empty() || projects.iter().any(|p| !self.rules.open_to_agents.contains(p.trim())) {
+            return false;
+        }
+        match subject {
+            Subject::Message(seen) => {
+                let card = seen.card();
+                !crate::consent::kept_accounts(&self.config).iter().any(|(id, folder)| card.account.as_deref() == Some(id.as_str()) || card.path.as_ref().is_some_and(|p| p.starts_with(folder)))
+            }
+            Subject::Item(item) => !crate::health::reads_as_errand(&item.tags, &item.title),
+        }
+    }
+
     /// The rules hooked on a signal, before its object is read: those about
     /// its type and event (and the one action it lets follow), its moment
     /// after the rule's `since` and within the week on arrival, not done
@@ -276,6 +297,10 @@ impl Engine<'_> {
         let base_object = objects::base_of(&signal.object).to_string();
         for (rule, same, before) in hooked {
             if !subject.holds(&rule.when) {
+                continue;
+            }
+            // An agent's rule acts only on what agents may see, whatever its conditions say.
+            if rule.by_agent() && !self.agent_reaches(subject) {
                 continue;
             }
             if self.acts.made_by(&base_object, &rule.id) {

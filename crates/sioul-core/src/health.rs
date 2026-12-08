@@ -1308,8 +1308,16 @@ pub fn is_errand(task: &crate::tasks::Task, recorded: &std::collections::BTreeSe
     if recorded.contains(&task.uid) {
         return true;
     }
+    reads_as_errand(&task.categories, &task.title)
+}
+
+/// Whether a thing's categories or title read as an errand's, in any
+/// language Sioul writes (`is_errand` without the record): what a rule sees
+/// of a task or an event (`wiring::objects::Item`), where an AI agent's rule
+/// never acts (`wiring::Engine::agent_reaches`).
+pub fn reads_as_errand(categories: &[String], title: &str) -> bool {
     let words = errand_words();
-    task.categories.iter().any(|c| words.categories.contains(&c.trim().to_lowercase())) || is_errand_title(&task.title)
+    categories.iter().any(|c| words.categories.contains(&c.trim().to_lowercase())) || is_errand_title(title)
 }
 
 /// Whether a title is one Sioul gives an errand, in any language it writes

@@ -87,6 +87,16 @@ pub struct Consent {
     made_of_calls: BTreeSet<String>,
 }
 
+/// The accounts whose mail is kept from agents whatever its projects, with
+/// their mail folders: the work and school Microsoft accounts (their mail
+/// stays on disk), unless `[mcp] work_accounts` opens them.
+pub fn kept_accounts(config: &crate::config::Config) -> Vec<(String, std::path::PathBuf)> {
+    if config.mcp.work_accounts {
+        return Vec::new();
+    }
+    config.every_account().filter(|a| a.is_microsoft_work()).map(|a| (a.id.clone(), a.maildir_path())).collect()
+}
+
 impl Consent {
     /// Every project closed, things outside projects as `outside` says; nothing tied.
     pub fn new(projects: &[Project], outside: bool) -> Consent {

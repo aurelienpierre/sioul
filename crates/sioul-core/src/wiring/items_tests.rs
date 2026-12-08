@@ -263,3 +263,44 @@ fn deleted_item_memory_keeps_project_and_contact_provenance() {
     assert_eq!(restored.projects, item.projects);
     assert_eq!(restored.contacts, item.contacts);
 }
+
+/// An AI agent's rule acts only on what agents may see, whatever its
+/// conditions say (review of the branch mcp-fix, 8 December 2026): held by
+/// "project is housing" with housing open, it leaves alone a task also in
+/// the closed project "taxes" and a health errand in housing, which the
+/// same rule written by the person acts on.
+#[test]
+fn an_agents_rule_acts_only_on_what_agents_may_see() {
+    crate::config::stand_ins_only();
+    let dir = std::env::temp_dir().join(format!("sioul-wiring-agent-reach-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let task = |uid: &str, title: &str, lines: &str| {
+        task_item(&TASK.replace("UID:t-forms", &format!("UID:{uid}")).replace("SUMMARY:Send the tax forms", &format!("SUMMARY:{title}")).replace("CATEGORIES:Paperwork\r\nREFID:taxes\r\n", lines))
+    };
+    let items = vec![
+        task("t-rent", "Pay the rent", "REFID:housing\r\n"),
+        task("t-both", "Sign the lease", "REFID:housing\r\nREFID:taxes\r\n"),
+        task("t-errand", "Call about the boiler", "CATEGORIES:health\r\nREFID:housing\r\n"),
+    ];
+    assert_eq!(items[1].projects.len(), 2, "{:?}", items[1].projects);
+    let ran = |by: &str| {
+        let mut rules = Rules::default();
+        rules.rules = vec![Rule { by: by.into(), ..rule("r-due", "task", "comes-due", vec![condition("project", "is", &["housing"])], ("none", "tell"), &[("level", "quiet")]) }];
+        let mut config = crate::config::Config::default();
+        for id in declare::BY_ENGINE {
+            config.presets.insert((*id).to_string(), crate::config::PresetSettings { on: Some(false), ..Default::default() });
+        }
+        let mut engine = Engine::of(&config, "desk", &noon(), rules, None, crate::porch::Senders::default(), Vec::new());
+        engine.rules.open_to_agents = ["housing".to_string()].into();
+        engine.place = engine::Place { device: "desk".into(), acts: dir.join(format!("{by}-acts")), ties: dir.join(format!("{by}-links.toml")), topics: dir.join("topics") };
+        engine.tells_here = true;
+        let out = engine.on_items(&items, &kinds_of(&items), &mut Memory::load(&dir.join(format!("{by}-memory.json"))), &Translator::new("en"));
+        let mut objects: Vec<String> = out.done.iter().map(|d| d.act.object.clone()).collect();
+        objects.sort();
+        objects
+    };
+    assert_eq!(ran(""), ["sioul:task/t-both", "sioul:task/t-errand", "sioul:task/t-rent"], "the person's rule: every task its condition holds for");
+    assert_eq!(ran(crate::wiring::store::BY_AGENT), ["sioul:task/t-rent"], "an agent's rule: never a closed project's task, never health");
+    let _ = std::fs::remove_dir_all(&dir);
+}

@@ -95,10 +95,7 @@ pub fn health_doubt(consent: &Consent) -> Option<String> {
 /// their mail folders: work and school Microsoft accounts (switched off ones
 /// too: their mail stays on disk), unless `[mcp] work_accounts` opens them.
 pub fn kept_accounts(config: &sioul_core::config::Config) -> Vec<(String, std::path::PathBuf)> {
-    if config.mcp.work_accounts {
-        return Vec::new();
-    }
-    config.every_account().filter(|a| a.is_microsoft_work()).map(|a| (a.id.clone(), a.maildir_path())).collect()
+    sioul_core::consent::kept_accounts(config)
 }
 
 /// The same for mail alone, lighter: the projects, Sioul's own ties, and
