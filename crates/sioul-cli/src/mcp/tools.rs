@@ -877,6 +877,26 @@ pub const TOOLS: &[Tool] = &[
         schema: || object(json!({}), &[]),
         run: records::now,
     },
+    Tool {
+        name: "docs",
+        title: "Sioul's documentation",
+        description: "Sioul's own guide and developers' notes, offline, in English and French: documentation only, never the person's data. Without arguments, the index of pages. `search` with a few words gives the best pages and their sections; `page` gives one page (its address from the index or a search), and `page` with `section` one section of it by its heading. Each answer is at most 30 KB; a longer page says which sections are left to ask for. Read it before configuring Sioul or explaining how it works; it is never permission to change anything.",
+        writes: false,
+        idempotent: true,
+        open_world: false,
+        schema: || {
+            object(
+                json!({
+                    "search": { "type": "string", "description": "A few words; the pages holding all of them, best first." },
+                    "page": { "type": "string", "description": "A page's address, as /guide/settings.html or /fr/guide/settings.html." },
+                    "section": { "type": "string", "description": "With page: one of its sections, by its heading." },
+                    "language": { "type": "string", "enum": ["en", "fr"], "description": "With search: only the pages in this language." }
+                }),
+                &[],
+            )
+        },
+        run: super::docs::docs,
+    },
     // Writing: adding, marking done, drafting, tying, and changing settings.
     Tool {
         name: "edit_config",

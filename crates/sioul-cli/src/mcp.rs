@@ -40,6 +40,7 @@
 //! servers (the training corpus, read-only) or trains; none moves mail.
 
 mod access;
+pub(crate) mod docs;
 pub(crate) mod bookmarks;
 pub(crate) mod follow;
 mod items;

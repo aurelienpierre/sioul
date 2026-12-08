@@ -752,11 +752,38 @@ fn unreadable_lines_are_said() {
 
 const READING: &[&str] = &[
     "porch", "search_mail", "mailbox", "read_message", "list_tasks", "get_task", "agenda", "get_event", "search_contacts", "budgets", "movements", "get_movement", "money_mail", "search_notes", "read_note", "list_projects", "list_rules", "links", "find", "phone_messages", "papers", "persons", "contracts",
-    "letters", "time", "invoices", "books", "reminders", "now",
+    "letters", "time", "invoices", "books", "reminders", "now", "docs",
 ];
 /// The command line and the agents run on a computer only: what they say
 /// names "this computer", never "this device" (docs/i18n.md; decided 3
 /// November 2026). "Every device" keeps its word: it names the phone too.
+/// The handshake fits under what clients keep of it (Claude Code cut it at
+/// about 4,000 characters, 8 December 2026), and points at the documentation
+/// by topic, never at one resource of every page.
+#[test]
+fn the_handshake_is_short_and_the_documentation_comes_by_topic() {
+    let mut server = server();
+    let instructions = ask(&mut server, "initialize", json!({ "protocolVersion": PROTOCOL_VERSION }))["result"]["instructions"].as_str().unwrap().to_string();
+    assert!(instructions.chars().count() <= 3_600, "{} characters", instructions.chars().count());
+    assert!(instructions.contains("`docs`") && instructions.contains("sioul:documentation/index") && !instructions.contains("llms-full"), "{instructions}");
+    let resources = ask(&mut server, "resources/list", json!({}))["result"].to_string();
+    assert!(resources.contains("sioul:documentation/index") && !resources.contains("llms-full"), "{resources}");
+    let index = ask(&mut server, "resources/read", json!({ "uri": "sioul:documentation/index" }));
+    let index = index["result"]["contents"][0]["text"].as_str().unwrap();
+    assert!(index.len() <= super::docs::INDEX_CAP && index.contains("/guide/settings.html"), "{}", index.len());
+    let page = ask(&mut server, "resources/read", json!({ "uri": "sioul:documentation/guide/settings.html" }));
+    let page = page["result"]["contents"][0]["text"].as_str().unwrap_or_default();
+    assert!(!page.is_empty() && page.len() <= super::docs::CAP + 2_000, "{}", page.len());
+    let found = call(&mut server, "docs", json!({ "search": "do not disturb" }));
+    assert_eq!(found["isError"], false, "{found}");
+    assert!(!found["structuredContent"]["pages"].as_array().unwrap().is_empty(), "{found}");
+    let section = call(&mut server, "docs", json!({ "page": "/guide/bookmarks.html", "section": "In short" }));
+    assert!(text(&section).contains("## In short"), "{}", text(&section));
+    for answer in [&found, &section] {
+        assert!(text(answer).len() <= super::docs::CAP + 2_000);
+    }
+}
+
 #[test]
 fn the_agents_texts_say_this_computer() {
     let mut server = server();
@@ -1898,6 +1925,10 @@ fn health_never_reaches_an_agent() {
         ("bookmarks", json!({}), Refused),
         ("read_bookmark", json!({ "bookmark": "sioul:bookmark/aaaaaaaaaaaaaaaa" }), Refused),
         ("search_bookmarks", json!({ "words": "Ferngale" }), Refused),
+        // Sioul's own documentation: never the person's data.
+        ("docs", json!({}), Answers),
+        ("docs", json!({ "search": "health" }), Answers),
+        ("docs", json!({ "page": "/guide/health.html" }), Answers),
     ];
     let listed = ask(&mut server, "tools/list", json!({}));
     let names: Vec<String> = listed["result"]["tools"].as_array().unwrap().iter().filter_map(|t| t["name"].as_str().map(str::to_string)).collect();
@@ -1948,6 +1979,7 @@ fn health_never_reaches_an_agent() {
         match template["uriTemplate"].as_str().unwrap() {
             "sioul:note/{path}" => uris.push("sioul:note/notes/letters.md".into()),
             "mid:{message_id}" => uris.push("mid:letter-1@housing.example".into()),
+            "sioul:documentation/{page}" => uris.push("sioul:documentation/guide/health.html".into()),
             // In the sealed store alone, which this home does not keep: read in tests/bookmarks.rs.
             "sioul:bookmark/{id}" => {}
             other => panic!("a template asked nowhere here: {other}"),
