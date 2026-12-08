@@ -731,6 +731,67 @@ Item {
             mock.catalogue = before
         }
 
+        // Phase 4: papers, paper letters and sites appear by their declarations alone (the same list
+        // on a computer and on a phone, where it gives way to a type's events); a letter's fields offer its own types and the persons; a paper is kept
+        // after a letter or a site's file, never after a site's notification; a letter is tied to a
+        // project after a letter alone.
+        function test_papers_letters_and_sites_by_their_declarations() {
+            const before = JSON.parse(JSON.stringify(mock.catalogue))
+            const choicesBefore = JSON.parse(JSON.stringify(mock.choices))
+            const added = JSON.parse(JSON.stringify(mock.catalogue))
+            added.groups.push({ id: "moments", name: "Moments" })
+            added.types[0].actions.forEach(a => a.after = ["message"])
+            added.types.push({ id: "paper", group: "kept", name: "A paper", available: true, phase: 4,
+                events: [{ id: "renewal-nears", name: "is due for renewal soon", available: true, phase: 4 }],
+                fields: [{ id: "type", name: "its type", tests: [{ id: "is", name: "is", value: "paper-kind" }], open: false, proof: false, available: true, phase: 4 }],
+                actions: [{ id: "keep", group: "make", name: "keep it as a paper", available: true, phase: 4, after: ["letter", "site/offers-file"], params: [{ id: "for", name: "Whom it is for", value: "person", required: false, fixed: true, from: [] }] }] })
+            added.types.push({ id: "letter", group: "sent", name: "A paper letter", available: true, phase: 4,
+                events: [{ id: "is-read", name: "is read", available: true, phase: 4 }],
+                fields: [{ id: "type", name: "what it is", tests: [{ id: "is", name: "is", value: "choice" }], choices: [{ id: "tax-notice", name: "a tax notice", available: true, phase: 4 }, { id: "bill", name: "a bill", available: true, phase: 4 }], open: false, proof: false, available: true, phase: 4 },
+                         { id: "for", name: "whom it is for", tests: [{ id: "is", name: "is", value: "person" }], open: false, proof: false, available: true, phase: 4 }],
+                actions: [{ id: "tie-to-project", group: "tie", name: "tie it to a project", available: true, phase: 4, after: ["letter"], params: [{ id: "project", name: "the project", value: "project", required: true, fixed: true, from: [] }] }] })
+            added.types.push({ id: "site", group: "moments", name: "A site", available: true, phase: 4,
+                events: [{ id: "notifies", name: "sends a notification", available: true, phase: 4 }, { id: "offers-file", name: "offers a file", available: true, phase: 4 }],
+                fields: [{ id: "type", name: "the site's type", tests: [{ id: "is", name: "is", value: "choice" }], choices: [{ id: "mailbox", name: "a personal space", available: true, phase: 4 }], open: false, proof: false, available: true, phase: 4 }],
+                actions: [] })
+            mock.catalogue = added
+            mock.choices = Object.assign({}, choicesBefore, { person: [{ id: "me", name: "You", available: true }, { id: "ann", name: "Ann", available: true }], "paper-kind": [{ id: "identity", name: "Identity card", available: true }] })
+            try {
+                tab.edit(null)
+                const form = editor()
+                tryVerify(() => form.opened)
+                verify(form.narrow, "this file's window is a phone's")
+                for (const id of ["paper", "letter", "site"]) {
+                    const object = find(form.contentItem, "ruleObject:" + id)
+                    verify(object !== null && object.enabled, id + ", by its declaration alone")
+                }
+                // On a phone the list gives way to the type's events once a type is picked; a computer shows both.
+                form.pickType("site")
+                compare(form.pickedType, "site")
+                verify(!find(form.contentItem, "ruleObjects").visible, "a phone: the site's events alone")
+                form.chooseWhen("letter", "is-read")
+                compare(form.draft.when.type, "letter")
+                const field = find(form.contentItem, "ruleField")
+                tryVerify(() => field !== null && field.visible)
+                compare(form.draft.when.if[0].field, "type", "a letter's first field, offered at once")
+                compare(find(find(form.contentItem, "ruleValue"), "ruleValueChoice").model.map(m => m.text).join(","), "a tax notice,a bill", "its own types")
+                form.setField(0, "for")
+                tryVerify(() => find(find(form.contentItem, "ruleValue"), "ruleValueChoice").model.map(m => m.text).join(",") === "You,Ann", 2000, "the persons")
+                const names = () => find(form.contentItem, "ruleAction").model.map(m => m.text).sort().join(",")
+                compare(names(), "keep it as a paper,make a task from a model,tell you,tie it to a project", "a message's actions never after a letter")
+                form.chooseWhen("site", "notifies")
+                compare(names(), "make a task from a model,tell you", "nothing kept from a notification")
+                form.chooseWhen("site", "offers-file")
+                compare(names(), "keep it as a paper,make a task from a model,tell you")
+                compare(past(form.contentItem, []).join("; "), "", "nothing past the window's edge")
+                form.close()
+                tryVerify(() => !form.opened)
+            } finally {
+                mock.catalogue = before
+                mock.choices = choicesBefore
+            }
+        }
+
         // Then: an action across types, a parameter fixed or taken from the message; the
         // preview's count; Save sends the rule as edited, the past unticked.
         function test_an_action_its_parameters_the_preview_and_save() {
