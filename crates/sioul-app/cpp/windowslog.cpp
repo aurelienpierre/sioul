@@ -40,8 +40,9 @@ extern "C" bool sioul_log_to_file(const wchar_t *path)
     std::setvbuf(stderr, nullptr, _IONBF, 0);
     SetStdHandle(STD_ERROR_HANDLE, reinterpret_cast<HANDLE>(_get_osfhandle(_fileno(stderr))));
     qInstallMessageHandler(toFile);
+    // Web pages' console lines (the `js` category: sign-in pages, captured sites) never reach the file.
     if (qEnvironmentVariableIsEmpty("QT_LOGGING_RULES"))
-        QLoggingCategory::setFilterRules(QStringLiteral("qt.scenegraph.general=true\nqt.rhi.general=true"));
+        QLoggingCategory::setFilterRules(QStringLiteral("qt.scenegraph.general=true\nqt.rhi.general=true\njs=false"));
     return true;
 #else
     (void)path;

@@ -414,6 +414,12 @@ pub(crate) fn wait_idle(limit: Duration) -> bool {
         {
             let state = state();
             if state.queue.is_empty() && state.lines.values().all(|line| line.current.is_none()) {
+                // The keeper's thread (`keep_soon`) dies with the program: what it was to write,
+                // written here, the newest, so that a finished order is never sent again at the
+                // next start (review of 0.2.6).
+                if state.keeping || state.keep_due {
+                    keep(state);
+                }
                 return true;
             }
             if begin.elapsed() >= limit {
@@ -612,6 +618,41 @@ mod tests {
         settled(uid);
         kept_written();
         assert!(!crate::files::read_to_string(kept_path()).unwrap_or_default().contains("kept-apart"), "written: no longer kept");
+        forget(uid);
+    }
+
+    /// Closing right after a write ended: the list on disk no longer holds the
+    /// finished order once `wait_idle` said so, though the keeper's thread was
+    /// still to write it (review of 0.2.6: the next start sent it again).
+    #[test]
+    fn closing_after_a_write_leaves_no_finished_order_on_disk() {
+        sioul_core::config::stand_ins_only();
+        let _one = one_at_a_time();
+        let gate = Arc::new(Mutex::new(()));
+        let held = gate.lock().unwrap();
+        let wait = Arc::clone(&gate);
+        let blocked: Run = Arc::new(move |_: &str, _: &Order| {
+            let _open = wait.lock();
+            Ok(String::new())
+        });
+        let (_, tell) = window();
+        let uid = "closing-after";
+        assert!(ask(uid, status("completed"), Arc::clone(&blocked), Arc::clone(&tell)));
+        kept_written();
+        assert!(crate::files::read_to_string(kept_path()).unwrap().contains(uid), "kept while it is written");
+        // The file's writer held: the keeper cannot write the list without the order yet.
+        let writing = KEPT_NUMBER.lock().unwrap();
+        drop(held);
+        settled(uid);
+        let closing = std::thread::spawn(move || {
+            assert!(wait_idle(Duration::from_secs(30)));
+            crate::files::read_to_string(kept_path()).unwrap_or_default()
+        });
+        std::thread::sleep(Duration::from_millis(300));
+        drop(writing);
+        let on_disk = closing.join().unwrap();
+        assert!(!on_disk.contains(uid), "the finished order is still on disk when the window closes: {on_disk}");
+        kept_written();
         forget(uid);
     }
 

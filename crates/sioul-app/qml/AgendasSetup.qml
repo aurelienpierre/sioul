@@ -187,6 +187,13 @@ ColumnLayout {
     // Read again, off the window's thread (Asked.qml, issue #4: it reads every calendar's
     // folder); the same answer changes nothing (its rows, their open menus, stay).
     function read() {
+        // A write refused (`problem`): the rows as last read put back at once, so that a switch,
+        // a choice or a number that was not saved never stays shown (an unchanged answer is not
+        // said again; review of 0.2.6).
+        if (setup.problem !== "" && viewAsked.text !== "") {
+            setup.viewText = ""
+            setup.take(viewAsked.text)
+        }
         viewAsked.again()
     }
     readonly property Asked viewAsked: Asked {
