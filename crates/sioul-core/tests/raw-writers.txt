@@ -334,6 +334,9 @@ sioul-core/src/appnotes.rs	write_whole	1	crate::files::rename(&temporary, path)
 sioul-core/src/attention.rs	save	1	crate::files::write(&fresh, toml::to_string(self).map_err(|e| e.to_string())?)
 sioul-core/src/attention.rs	save	1	crate::files::rename(&fresh, path)
 
+# sioul-core/src/agentwrites.rs: the time of the newest agent's change the window said, for the next start (state): no item.
+sioul-core/src/agentwrites.rs	mark_seen	1	crate::files::write(seen, at.to_string())
+
 # sioul-core/src/anchors.rs: whether a leg may be a step's time, as the window found it (state): no item.
 sioul-core/src/anchors.rs	say_steps_offered	1	crate::files::write(&path, format!("{word}\n"))
 
