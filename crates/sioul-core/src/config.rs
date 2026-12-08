@@ -4106,6 +4106,9 @@ pub(crate) mod stand_in_guard {
     use std::ffi::OsString;
     use std::sync::{Mutex, OnceLock, PoisonError};
 
+    /// What a build with the guard carries: a test build, never shipped.
+    pub(crate) const MARK: &str = "SIOUL_TEST_BUILD_STAND_IN_GUARD: this build refuses Sioul's folders unless they are stand-ins";
+
     /// The sets of the four variables found to be stand-ins.
     static FOUND: Mutex<Vec<Vec<Option<OsString>>>> = Mutex::new(Vec::new());
 
@@ -4136,6 +4139,8 @@ pub(crate) mod stand_in_guard {
 
     /// Stops the test unless the four variables `var` reads name stand-in folders.
     pub(crate) fn refuse_unless(var: &impl Fn(&str) -> Option<OsString>) {
+        // The feature's mark, for the shipping check (tools/check-test-marks.sh) to find.
+        let _ = std::hint::black_box(MARK);
         if !armed() || CHECKING.get() {
             return;
         }

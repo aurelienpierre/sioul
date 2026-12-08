@@ -203,11 +203,22 @@ async fn read_line(tcp: &mut TcpStream) -> Result<String, SyncError> {
 /// so that a server that passes one passes the others.
 pub(crate) fn tls_config() -> Arc<rustls::ClientConfig> {
     #[cfg(feature = "insecure-test-tls")]
-    if std::env::var_os("SIOUL_TEST_INSECURE_TLS").is_some() {
+    if insecure_tls_asked() {
         return insecure::config();
     }
     static CONFIG: OnceLock<Arc<rustls::ClientConfig>> = OnceLock::new();
     CONFIG.get_or_init(|| Arc::new(checking(Arc::new(rustls::crypto::ring::default_provider())))).clone()
+}
+
+/// The `insecure-test-tls` feature asked for (`SIOUL_TEST_INSECURE_TLS`
+/// set), its mark kept in the binary for the shipping check
+/// (tools/check-test-marks.sh) to find: a build with the feature accepts any
+/// certificate, plain HTTP to this computer, no antivirus and Google's
+/// address from the environment, and never ships.
+#[cfg(feature = "insecure-test-tls")]
+fn insecure_tls_asked() -> bool {
+    !std::hint::black_box("SIOUL_TEST_BUILD_INSECURE_TLS: this build accepts any certificate when asked").is_empty()
+        && std::env::var_os("SIOUL_TEST_INSECURE_TLS").is_some()
 }
 
 /// Windows and macOS: the system's own verifier (rustls-platform-verifier),

@@ -106,7 +106,7 @@ serde_json.workspace = true
 test-hooks = []
 # The sealed store's fixed test key (`sealed::RootKey::test`), for the tests
 # of the crates built on this one and the store's bench: never a real key.
-# Never enabled in Sioul's builds; it leaves the mark SIOUL_TEST_STORE_KEY in
+# Never enabled in Sioul's builds; it leaves the mark SIOUL_TEST_BUILD_STORE_KEY in
 # a binary, which tools/check-test-marks.sh refuses in anything about to ship.
 test-store-key = []
 # The guard of the tests' folders (`config::stand_in_guard`) in the test
@@ -116,5 +116,6 @@ test-store-key = []
 # stand-ins made for tests, so that a test that forgot to ask stops before
 # it reads or writes the person's own. Never enabled in Sioul's builds; a
 # program built beside the tests (`target/debug/sioul`, started by a test
-# with folders of its own) is not guarded.
+# with folders of its own) is not guarded. Its mark,
+# SIOUL_TEST_BUILD_STAND_IN_GUARD, is refused by tools/check-test-marks.sh.
 stand-in-guard = []

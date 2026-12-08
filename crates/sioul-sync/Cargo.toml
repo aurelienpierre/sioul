@@ -149,7 +149,9 @@ x25519-dalek = "=2.0.1"
 
 [features]
 # Accepts any server certificate when SIOUL_TEST_INSECURE_TLS is set: for tests
-# against a local server only. Never enabled in Sioul's builds.
+# against a local server only. Never enabled in Sioul's builds: its mark,
+# SIOUL_TEST_BUILD_INSECURE_TLS (`imap::insecure_tls_asked`), is refused by
+# tools/check-test-marks.sh.
 insecure-test-tls = []
 # The tests of the crates built on this one (their [dev-dependencies] turn it
 # on): every function of `secret` reads no entry and keeps nothing, so that no
@@ -159,6 +161,6 @@ insecure-test-tls = []
 no-keyring = []
 # The sealed store's fixed test key: with SIOUL_TEST_STORE_KEY set, `storekey`
 # gives it and reaches no keyring. For tests and the demo only; never in
-# Sioul's builds (its mark, SIOUL_TEST_STORE_KEY, is refused by
+# Sioul's builds (its mark, SIOUL_TEST_BUILD_STORE_KEY, is refused by
 # tools/check-test-marks.sh).
 test-store-key = ["sioul-core/test-store-key"]

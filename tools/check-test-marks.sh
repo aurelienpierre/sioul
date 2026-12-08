@@ -7,10 +7,15 @@
 # variables; those are data, not enabled hooks. Feature-gated code therefore
 # carries an explicit `SIOUL_TEST_BUILD_` marker. A release build names none.
 # A test run builds with the
-# features of the tests (sioul-sync's `no-keyring`, which keeps no password,
-# marked SIOUL_TEST_BUILD_NO_KEYRING; sioul-core's `test-hooks`, which sets your
-# addresses and the organizer's door for one test's thread, marked
-# SIOUL_TEST_BUILD_HOOKS),
+# features of the tests, each with its mark: sioul-sync's `no-keyring`, which
+# keeps no password (SIOUL_TEST_BUILD_NO_KEYRING), and `insecure-test-tls`,
+# which accepts any certificate (SIOUL_TEST_BUILD_INSECURE_TLS); sioul-core's
+# `test-hooks`, which sets your addresses and the organizer's door for one
+# test's thread (SIOUL_TEST_BUILD_HOOKS), `test-store-key`, the store's fixed
+# test key (SIOUL_TEST_BUILD_STORE_KEY), and `stand-in-guard`
+# (SIOUL_TEST_BUILD_STAND_IN_GUARD). sioul-core's test
+# `every_test_feature_leaves_a_mark_the_shipping_check_finds` fails when a
+# crate declares a feature without one;
 # and Cargo unifies them into every unit that run builds, the programs
 # included: after `cargo test`, `target/release/sioul` and `sioul-app` are
 # such programs until the next `cargo build --release` (review of
