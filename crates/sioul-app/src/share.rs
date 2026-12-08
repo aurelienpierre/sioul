@@ -3050,8 +3050,12 @@ fn watcher() {
         };
         let stores = stores_here(&here);
         // The folders watched before the files are looked at: a change after the look is told.
+        // A sealed folder is watched where its changes are written (`files::change_places`):
+        // under its own name it is nowhere on the disk, so a sealed profile's files were
+        // looked at every two seconds (0.6 % of a core at rest, measured 8 December 2026).
         if let Some(told) = told.as_mut() {
-            all_told = told.watch(&sioul_sync::trigger::Stamps::dirs_of(&stores));
+            let dirs = sioul_sync::trigger::Stamps::dirs_of(&stores).iter().flat_map(crate::files::change_places).collect();
+            all_told = told.watch(&dirs);
         }
         let now = sioul_sync::trigger::Stamps::of(&stores);
         looked = std::time::Instant::now();

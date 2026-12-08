@@ -391,3 +391,38 @@ fn locks_named_after_what_they_lock_leave_the_disk() {
     assert_eq!(kept, (true, true), "one held (a running watcher's), and one beside what stays in clear by rule: kept");
     assert!(opened.is_ok() && !named, "a lock taken now names nothing on the disk");
 }
+
+/// A sealed folder is nowhere on the disk under its own name, so a watch of
+/// the system (inotify) on it failed and the sharing's watcher looked at
+/// every shared file every two seconds. Its change places exist, and a file
+/// written into the folder, a new one or a replaced one, changes a file
+/// inside one of them: a watch there hears it.
+#[test]
+fn a_sealed_folder_s_changes_show_in_its_change_places() {
+    let base = scratch("change-places");
+    let (_store, _mounted) = mounted(&base.join("profile"));
+    let folder = base.join("profile/data/calendars/perso");
+    files::write(folder.join("1.ics"), "BEGIN:VCALENDAR\n").unwrap();
+    assert!(!folder.join("1.ics").exists(), "nothing under its own name on the disk");
+    let places = files::change_places(&folder);
+    assert!(!places.is_empty() && places.iter().all(|place| place.is_dir()), "{places:?}");
+    let stamps = || -> std::collections::BTreeMap<PathBuf, (std::time::SystemTime, u64)> {
+        places
+            .iter()
+            .flat_map(|place| std::fs::read_dir(place).unwrap().flatten())
+            .filter_map(|entry| entry.metadata().ok().filter(|m| m.is_file()).map(|m| (entry.path(), (m.modified().unwrap(), m.len()))))
+            .collect()
+    };
+    for write in [|folder: &Path| files::write(folder.join("2.ics"), "BEGIN:VCALENDAR\n"), |folder: &Path| files::write(folder.join("1.ics"), "BEGIN:VCALENDAR\nEND:VCALENDAR\n")] {
+        let before = stamps();
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        write(&folder).unwrap();
+        let after = stamps();
+        assert!(after.iter().any(|(path, stamp)| before.get(path) != Some(stamp)), "a write shows in {places:?}");
+    }
+    // The system's own folders are themselves; a folder outside Sioul's too.
+    let outside = base.join("elsewhere");
+    std::fs::create_dir_all(&outside).unwrap();
+    assert_eq!(files::change_places(&outside), vec![outside.clone()]);
+    let _ = std::fs::remove_dir_all(&base);
+}

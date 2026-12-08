@@ -1322,6 +1322,42 @@ pub fn is_dir<P: AsRef<Path>>(path: P) -> bool {
     metadata(path).is_ok_and(|m| m.is_dir())
 }
 
+/// The system's folders where a change to the folder `path` shows, for a
+/// watch the system keeps (inotify): the folder itself when it is the
+/// system's. A sealed folder is nowhere on the disk under its own name: a
+/// change there writes its list's journal or its list, each in a folder of
+/// the store's sealed files named after it, so those two folders are
+/// watched (the sealed files' folder itself while one is not made yet),
+/// with the folder's files not moved yet, where they are. Other sealed
+/// files share those folders: a watch may wake for nothing, and the looker
+/// finds nothing changed. Empty while its store is closed here.
+pub fn change_places<P: AsRef<Path>>(path: P) -> Vec<PathBuf> {
+    let place_of = |store: &Store, file: PathBuf, root: Root| match file.parent() {
+        Some(dir) if dir.is_dir() => dir.to_path_buf(),
+        _ => store.profile().sealed(root),
+    };
+    let sealed = |store: &Store, folder: &LogicalPath| {
+        let mut out = vec![place_of(store, store.journal_place(folder), folder.root()), place_of(store, store.manifest_place(folder, 0), folder.root())];
+        out.extend(real_place(store, folder).filter(|place| place.is_dir()));
+        out.dedup();
+        out
+    };
+    match route(path.as_ref()) {
+        Route::Plain(p) => vec![p],
+        Route::Sealed(store, logical) => sealed(&store, &logical),
+        Route::Top(store, top) => {
+            let mut out = vec![top.clone()];
+            for root in Root::ALL.iter().filter(|root| normal(store.profile().of(**root)) == top) {
+                if let Ok(logical) = LogicalPath::new(root.name()) {
+                    out.extend(sealed(&store, &logical));
+                }
+            }
+            out
+        }
+        Route::Closed => Vec::new(),
+    }
+}
+
 /// As `std::fs::canonicalize`: in a store, the path made absolute and normal (a store holds no link).
 pub fn canonicalize<P: AsRef<Path>>(path: P) -> io::Result<PathBuf> {
     let path = path.as_ref();
