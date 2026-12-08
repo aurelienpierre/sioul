@@ -21,8 +21,11 @@
 //!   its earlier versions, as every removal).
 //!
 //! - **a whole website** (`How::Site`, review of 8 December 2026, B8): run
-//!   apart from every sign-in (the window's own off-the-record profile; the
-//!   record says no `session`), never at a private address
+//!   in the person's own view, signed in where a pinned site is (the person's
+//!   decision of 8 December 2026: an accessibility layer, the person at the
+//!   browser, a challenge solved by hand; robots.txt is not read), the record
+//!   naming that `session`, so that the capture is closed to agents until
+//!   opened; never at a private address
 //!   (`site_refusal`), on the first page's own host alone (`site_host`, its
 //!   `www.` twin included), following only links that read as pages
 //!   (`site_link`): no file, no log-out, delete, unsubscribe or cancel link,
@@ -452,8 +455,6 @@ impl Run {
             return Err(Error::NotFound);
         }
         super::get(door.as_ref(), bookmark)?;
-        // A whole website runs apart from every sign-in (the window's off-the-record profile).
-        let session = if how == How::Site { None } else { session };
         let (mut id, started) = stamp_now();
         let taken: Vec<String> = door.folders(&captures_of(bookmark))?.iter().map(|f| door::name_of(f).to_string()).collect();
         if taken.contains(&id) {
@@ -794,10 +795,9 @@ mod tests {
         assert_eq!(followed, ["https://list.example/page.php", "https://list.example/about", "https://www.list.example/team"]);
     }
 
-    /// A whole website is captured apart from every sign-in (no session,
-    /// whatever is given), from the web only: never a private address.
+    /// A whole website is captured from the web only: never a private address.
     #[test]
-    fn a_whole_site_is_apart_and_never_private() {
+    fn a_whole_site_is_never_private() {
         for private in ["http://localhost:8080/", "http://192.168.1.10/", "http://10.0.0.1/admin", "http://[::1]/", "https://nas.local/", "https://router/", "file:///etc/passwd", "http://100.64.0.1/"] {
             assert!(site_refusal(private).is_some(), "{private}");
         }
@@ -805,8 +805,7 @@ mod tests {
         assert_eq!((site_host("https://www.list.example/a"), site_host("https://list.example/b"), site_host("https://a.github.io/")), ("list.example".to_string(), "list.example".to_string(), "a.github.io".to_string()));
         let door: Arc<dyn Door> = Arc::new(Memory::new());
         let id = web(door.as_ref());
-        let mut run = Run::start(door.clone(), &id, How::Site, Some("insurer".into()), "test").unwrap();
-        assert_eq!(run.record().session, None, "never in a sign-in");
+        let mut run = Run::start(door.clone(), &id, How::Site, None, "test").unwrap();
         let home = "http://192.168.1.10/";
         assert!(run.page(&mhtml::make(home, &page_with("Router", "<a href=\"/wifi\">Wi-Fi</a>"), &[]), home).is_err());
         assert_eq!(run.record().ended_by, EndedBy::Error);
@@ -839,6 +838,31 @@ mod tests {
             Step::Ended(record) => assert_eq!((record.ended_by, record.pages.len(), record.skipped), (EndedBy::Limit, 2, 2)),
             other => panic!("{other:?}"),
         }
+    }
+
+    /// A whole website captured in a pinned site's sign-in (the person's
+    /// decision of 8 December 2026) keeps its session, so it is closed to
+    /// agents until opened, and never follows a log-out, sign-out, delete or
+    /// unsubscribe link, nor an action asked in a query: only page loads.
+    #[test]
+    fn a_whole_site_in_a_sign_in_never_signs_out() {
+        let door: Arc<dyn Door> = Arc::new(Memory::new());
+        let id = web(door.as_ref());
+        let mut run = Run::start(door.clone(), &id, How::Site, Some("insurer".into()), "test").unwrap();
+        assert_eq!(run.record().session.as_deref(), Some("insurer"));
+        assert!(!run.record().open_to_agents(), "a sign-in's capture is closed to agents until opened");
+        let root = "https://claims.insurer.example/account";
+        let links = concat!(
+            "<a href=\"/logout\">Log out</a><a href=\"/auth/signout?next=/\">Bye</a><a href=\"/session/end\">Se déconnecter</a>",
+            "<a href=\"/account/delete\">Account</a><a href=\"/letters?action=unsubscribe\">Letters</a><a href=\"/x?_method=delete\">X</a>",
+            "<a href=\"/claims\">Claims</a>"
+        );
+        let next = match run.page(&mhtml::make(root, &page_with("Account", links), &[]), root).unwrap() {
+            Step::Saved { next, .. } => next,
+            other => panic!("{other:?}"),
+        };
+        assert_eq!(next.as_deref(), Some("https://claims.insurer.example/claims"));
+        assert!(run.queue.is_empty(), "nothing else queued: {:?}", run.queue);
     }
 
     /// A page of endless links queues no more than the pages a whole website

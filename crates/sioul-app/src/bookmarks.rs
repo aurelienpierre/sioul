@@ -263,14 +263,14 @@ pub(crate) fn start(bookmark: &str, how: &str, address: &str) -> String {
         "site" => capture::How::Site,
         _ => capture::How::Page,
     };
-    // A whole website: from the web only, apart from every sign-in (the view's off-the-record profile).
+    // A whole website: from the web only (in the person's own view, signed in where a pinned site is).
     if how == capture::How::Site
         && let Some(why) = capture::site_refusal(address)
     {
         return json(&json!({ "run": "", "problem": words(&Error::Refused(why)) }));
     }
     let sites = sioul_core::sites::sites(&load_config());
-    let session = if how == capture::How::Site { None } else { capture::session_of(&sites, address) };
+    let session = capture::session_of(&sites, address);
     let site = session.as_deref().and_then(|id| sites.iter().find(|s| s.id == id)).map(|s| s.name.clone()).unwrap_or_default();
     let engine = format!("Qt WebEngine {}", option_env!("QT_VERSION").unwrap_or("6"));
     match door().and_then(|door| capture::Run::start(door, bookmark, how, session.clone(), &engine)) {

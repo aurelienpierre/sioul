@@ -185,12 +185,6 @@ Item {
         challengeMs: 40
     }
 
-    Component {
-        id: signalSpy
-
-        SignalSpy {}
-    }
-
     TestCase {
         name: "CaptureBar"
         when: windowShown
@@ -236,17 +230,13 @@ Item {
             }
         }
 
-        // "Capture the whole website" asks the host for a view apart from
-        // every sign-in (BookmarkView.qml), which starts it; a page that does
-        // not load is skipped, never the end (review of 8 December 2026, B8, S7).
+        // "Capture the whole website" starts in the same view (signed in where
+        // a pinned site is: the person's decision of 8 December 2026); a page
+        // that does not load is skipped, never the end (review of 8 December 2026, B8, S7).
         function test_a_whole_site_skips_a_page_that_fails() {
-            const asked = signalSpy.createObject(root, { target: bar, signalName: "siteAsked" })
-            find("captureSite").clicked()
-            compare(asked.count, 1)
-            compare(bar.phase, "rest", "nothing starts before the host's view")
             mock.walled = 0
             view.broken = ["https://list.example/?page=2"]
-            bar.start("site")
+            find("captureSite").clicked()
             tryCompare(bar, "phase", "ended")
             compare(mock.calls, ["start site", "page 1", "skip", "page 3", "page 4"])
             compare(bar.end.ended_by, "end")
