@@ -9,7 +9,7 @@ use super::format::{self, Expected, Fault, Header, Inner, Role};
 use super::keys::{Keys, RootKey};
 use super::lock::{self, ProfileLock};
 use super::contents::Contents;
-use super::counts::{self, Kind as Counted};
+use super::counts::{self, Kind as Counted, Part};
 use super::window::{self, Cost};
 use super::manifest::{Cached, CachedRoot, Folder, Found, Loaded, Op, Rec, Shared, Ver};
 use super::storefile::{self, StoreFile};
@@ -254,13 +254,19 @@ impl Store {
     /// A file's blob opened whole into `out`.
     pub(crate) fn open_blob(&self, path: &LogicalPath, generation: u64, copy: u8, out: &mut dyn Write) -> Result<format::Got, Fault> {
         let place = self.blob_place(path, Role::File, generation, copy);
-        let mut file = match std::fs::File::open(&place) {
+        let began = counts::began();
+        let opened = std::fs::File::open(&place);
+        counts::part(Part::Open, began);
+        let mut file = match opened {
             Ok(file) => std::io::BufReader::with_capacity(64 << 10, file),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Err(Fault::Missing),
             Err(e) => return Err(Fault::Io(e)),
         };
         let name = self.name(Role::File, path.as_str(), generation, copy);
-        format::open(&mut file, &self.keys.sealing, &name, &Expected { role: Role::File, copy, generation: Some(generation), path: Some(path.as_str()) }, out, LARGEST)
+        let began = counts::began();
+        let got = format::open(&mut file, &self.keys.sealing, &name, &Expected { role: Role::File, copy, generation: Some(generation), path: Some(path.as_str()) }, out, LARGEST);
+        counts::part(Part::Decrypt, began);
+        got
     }
 
     /// A file's blob sealed and put in place.
@@ -474,13 +480,18 @@ impl Store {
                 if !rec.d.contains(&rec.g) {
                     let place = self.blob_place(path, Role::File, rec.g, 0);
                     let name = self.name(Role::File, path.as_str(), rec.g, 0);
-                    if let Ok(file) = std::fs::File::open(&place) {
+                    let opening = counts::began();
+                    let opened = std::fs::File::open(&place);
+                    counts::part(Part::Open, opening);
+                    if let Ok(file) = opened {
                         let mut file = std::io::BufReader::with_capacity(64 << 10, file);
                         let mut bytes = Vec::with_capacity(limit.min(rec.s as usize));
                         let expected = Expected { role: Role::File, copy: 0, generation: Some(rec.g), path: Some(path.as_str()) };
                         // A head that took the whole content is held to the list's hash, as `read` is;
                         // a part of it is authentic for its name (path, generation, copy) alone.
+                        let decrypting = counts::began();
                         let whole_hash = format::open_prefix(&mut file, &self.keys.sealing, &name, &expected, &mut bytes, limit as u64);
+                        counts::part(Part::Decrypt, decrypting);
                         if whole_hash.as_ref().is_ok_and(|hash| hash.as_ref().is_none_or(|hash| rec.h.is_empty() || *hash == rec.h)) {
                             bytes.truncate(limit);
                             counts::add(Counted::ReadOpened, began, Some(path.folder().as_str()));
@@ -525,10 +536,16 @@ impl Store {
                 if !rec.d.contains(&rec.g) {
                     let place = self.blob_place(path, Role::File, rec.g, 0);
                     let name = self.name(Role::File, path.as_str(), rec.g, 0);
-                    if let Ok(file) = std::fs::File::open(&place) {
+                    let opening = counts::began();
+                    let opened = std::fs::File::open(&place);
+                    counts::part(Part::Open, opening);
+                    if let Ok(file) = opened {
                         let mut file = std::io::BufReader::with_capacity(64 << 10, file);
                         let expected = Expected { role: Role::File, copy: 0, generation: Some(rec.g), path: Some(path.as_str()) };
-                        if let Ok(Some(bytes)) = format::open_range(&mut file, &self.keys.sealing, &name, &expected, from, len) {
+                        let decrypting = counts::began();
+                        let ranged = format::open_range(&mut file, &self.keys.sealing, &name, &expected, from, len);
+                        counts::part(Part::Decrypt, decrypting);
+                        if let Ok(Some(bytes)) = ranged {
                             counts::add(Counted::ReadOpened, began, Some(path.folder().as_str()));
                             window::note(Cost::Opened, path.folder().as_str());
                             return Ok(Some(bytes));

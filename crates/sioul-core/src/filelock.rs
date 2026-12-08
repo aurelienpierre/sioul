@@ -58,6 +58,18 @@ pub fn identity_plain(path: &Path, meta: &std::fs::Metadata) -> (u64, i128) {
 
 #[cfg(windows)]
 fn windows_identity(path: &Path) -> Option<(u64, i128)> {
+    windows_whole(path).map(|(_, _, index, changed)| (index, changed))
+}
+
+/// A file of the system's size, time, index and change time (nanoseconds
+/// since 1970), as `std::fs::metadata` and [`identity_plain`] give them
+/// together, from one opening of the file for its attributes, where the two
+/// made two: each opening of a file costs a call to the antivirus on
+/// Windows, and the sealed store asks this twice for every read
+/// (`sealed::disk::identity`; issue #5, 8 December 2026). None when it is
+/// not there or cannot be asked.
+#[cfg(windows)]
+pub(crate) fn windows_whole(path: &Path) -> Option<(u64, i128, u64, i128)> {
     use std::os::windows::fs::OpenOptionsExt;
     use std::os::windows::io::AsRawHandle;
     use windows_sys::Win32::Storage::FileSystem::{BY_HANDLE_FILE_INFORMATION, FILE_BASIC_INFO, FILE_FLAG_BACKUP_SEMANTICS, FILE_ID_INFO, FILE_READ_ATTRIBUTES, FileBasicInfo, FileIdInfo, GetFileInformationByHandle, GetFileInformationByHandleEx};
@@ -92,8 +104,9 @@ fn windows_identity(path: &Path) -> Option<(u64, i128)> {
         (u64::from(info.nFileIndexHigh) << 32) | u64::from(info.nFileIndexLow)
     };
     // 100-nanosecond ticks since 1601, made nanoseconds since 1970.
-    let changed = (i128::from(basic.ChangeTime) - 116_444_736_000_000_000) * 100;
-    Some((index, changed))
+    let since_1970 = |ticks: i64| (i128::from(ticks) - 116_444_736_000_000_000) * 100;
+    let length = (u64::from(info.nFileSizeHigh) << 32) | u64::from(info.nFileSizeLow);
+    Some((length, since_1970(basic.LastWriteTime), index, since_1970(basic.ChangeTime)))
 }
 
 /// Bytes written beside `path` under a hidden name of their own, then renamed
