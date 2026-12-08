@@ -259,6 +259,7 @@ pub mod contactfilter;
 pub mod contactimport;
 pub mod csv;
 pub mod titles;
+pub mod told;
 pub mod duplicates;
 pub mod einvoice;
 pub mod everywhere;

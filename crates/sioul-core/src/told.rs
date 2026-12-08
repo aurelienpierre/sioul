@@ -1,0 +1,542 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright © 2026 Aurélien Pierre
+
+//! What the system tells of changes in folders (`Told`): the window's
+//! watchers (the sharing's files, `share::watcher`; the stamps other programs
+//! leave, `changes::watch`) look at their files when one of their folders
+//! changed, and once a minute whatever, rather than every second or two.
+//! Each look stats every shared file (thousands, with years of events and an
+//! address book): some 4 µs each on Linux, 18 ms for 5,000 files, which every
+//! two seconds made close to one percent of a core at rest; on Windows each
+//! stat opens the file, which the antivirus looks at, and the window's CPU
+//! climbed 1.7 s every 10 s at rest (issue #5, 8 December 2026).
+//!
+//! - Linux and Android: inotify, one watch per folder.
+//! - Windows: `ReadDirectoryChangesW` on each folder, opened for listing and
+//!   shared every way (never in a writer's way, nor in the way of its
+//!   removal), its answers gathered on one completion port, so that any
+//!   number of folders is waited for at once.
+//! - Elsewhere (macOS): nothing told, and the watchers look every second or
+//!   two, as before.
+
+/// Linux's and Android's: inotify, one watch per folder.
+#[cfg(any(target_os = "linux", target_os = "android"))]
+pub struct Told {
+    fd: std::os::fd::OwnedFd,
+    /// Each folder watched, by its watch.
+    watched: std::collections::BTreeMap<std::path::PathBuf, i32>,
+}
+
+#[cfg(any(target_os = "linux", target_os = "android"))]
+impl Told {
+    /// What a folder's watch hears: a file made, written, closed, moved in or
+    /// out, its times or rights changed, gone; the folder itself gone or moved.
+    const HEARS: u32 = libc::IN_CREATE | libc::IN_DELETE | libc::IN_MODIFY | libc::IN_CLOSE_WRITE | libc::IN_MOVED_FROM | libc::IN_MOVED_TO | libc::IN_ATTRIB | libc::IN_DELETE_SELF | libc::IN_MOVE_SELF | libc::IN_ONLYDIR;
+
+    /// None when the system refuses (no inotify, too many instances).
+    pub fn new() -> Option<Told> {
+        use std::os::fd::FromRawFd;
+        // SAFETY: no pointer; the flags are inotify's.
+        let fd = unsafe { libc::inotify_init1(libc::IN_NONBLOCK | libc::IN_CLOEXEC) };
+        // SAFETY: a descriptor just made, owned here alone from now on.
+        (fd >= 0).then(|| Told { fd: unsafe { std::os::fd::OwnedFd::from_raw_fd(fd) }, watched: std::collections::BTreeMap::new() })
+    }
+
+    /// Watches exactly `dirs`, those no longer wanted let go; whether each is watched.
+    pub fn watch(&mut self, dirs: &std::collections::BTreeSet<std::path::PathBuf>) -> bool {
+        use std::os::fd::AsRawFd;
+        use std::os::unix::ffi::OsStrExt;
+        let fd = self.fd.as_raw_fd();
+        let gone: Vec<std::path::PathBuf> = self.watched.keys().filter(|dir| !dirs.contains(*dir)).cloned().collect();
+        for dir in gone {
+            if let Some(wd) = self.watched.remove(&dir) {
+                // SAFETY: this instance's own descriptor and one of its watches (Android's libc takes the watch as u32, glibc as int).
+                unsafe { libc::inotify_rm_watch(fd, wd as _) };
+            }
+        }
+        let mut all = true;
+        let new: Vec<&std::path::PathBuf> = dirs.iter().filter(|dir| !self.watched.contains_key(*dir)).collect();
+        for dir in new {
+            let Ok(path) = std::ffi::CString::new(dir.as_os_str().as_bytes()) else {
+                all = false;
+                continue;
+            };
+            // SAFETY: a zero-terminated path valid for the call, this instance's descriptor.
+            let wd = unsafe { libc::inotify_add_watch(fd, path.as_ptr(), Told::HEARS) };
+            if wd < 0 {
+                all = false;
+            } else {
+                self.watched.insert(dir.clone(), wd);
+            }
+        }
+        all
+    }
+
+    /// Waits for a change in a folder watched, `most` at most: whether one
+    /// came (or the wait was cut short: a look then costs nothing wrong).
+    /// What came is read whole, so that many changes make one look; a folder
+    /// gone, or moved away (its watch would follow it wherever it went, a
+    /// trash or a backup's name: the review of wt/perf, P4), lets its watch
+    /// go, for the next `watch` to make it again on whatever has its name.
+    pub fn wait(&mut self, most: std::time::Duration) -> bool {
+        use std::os::fd::AsRawFd;
+        let fd = self.fd.as_raw_fd();
+        let mut poll = libc::pollfd { fd, events: libc::POLLIN, revents: 0 };
+        let ms = i32::try_from(most.as_millis()).unwrap_or(i32::MAX);
+        // SAFETY: one pollfd, valid for the call.
+        let ready = unsafe { libc::poll(&mut poll, 1, ms) };
+        if ready == 0 {
+            return false;
+        }
+        let header = std::mem::size_of::<libc::inotify_event>();
+        let mut buffer = [0u8; 8192];
+        loop {
+            // SAFETY: a buffer of its own length, this instance's descriptor (non-blocking).
+            let read = unsafe { libc::read(fd, buffer.as_mut_ptr().cast(), buffer.len()) };
+            let Ok(read) = usize::try_from(read) else { break };
+            if read == 0 {
+                break;
+            }
+            let mut at = 0;
+            while at + header <= read {
+                // SAFETY: the kernel writes whole events; read unaligned, within the bytes read.
+                let event: libc::inotify_event = unsafe { std::ptr::read_unaligned(buffer[at..].as_ptr().cast()) };
+                if event.mask & (libc::IN_IGNORED | libc::IN_MOVE_SELF | libc::IN_DELETE_SELF) != 0 {
+                    if event.mask & libc::IN_IGNORED == 0 {
+                        // SAFETY: this instance's own descriptor and one of its watches.
+                        unsafe { libc::inotify_rm_watch(fd, event.wd as _) };
+                    }
+                    self.watched.retain(|_, wd| *wd != event.wd);
+                }
+                at += header + event.len as usize;
+            }
+        }
+        true
+    }
+}
+
+/// Windows': `ReadDirectoryChangesW` on each folder watched, its answers on one completion port.
+#[cfg(windows)]
+pub struct Told {
+    port: std::os::windows::io::OwnedHandle,
+    /// Each folder watched, by its path.
+    watched: std::collections::BTreeMap<std::path::PathBuf, win::Watch>,
+    /// The next watch's key on the port: never given twice, so that the
+    /// answer of a watch let go (still on its way) is known for none.
+    next: usize,
+}
+
+#[cfg(windows)]
+impl Told {
+    /// None when the system refuses a completion port.
+    pub fn new() -> Option<Told> {
+        win::port().map(|port| Told { port, watched: std::collections::BTreeMap::new(), next: 1 })
+    }
+
+    /// Watches exactly `dirs`, those no longer wanted let go; whether each is
+    /// watched. A folder moved away since it was watched (its handle follows
+    /// it, to a trash or a backup's name) is let go and its name watched again.
+    pub fn watch(&mut self, dirs: &std::collections::BTreeSet<std::path::PathBuf>) -> bool {
+        self.watched.retain(|dir, watch| dirs.contains(dir) && watch.still_there());
+        let mut all = true;
+        for dir in dirs {
+            if self.watched.contains_key(dir) {
+                continue;
+            }
+            let key = self.next;
+            self.next += 1;
+            match win::Watch::new(dir, &self.port, key) {
+                Some(watch) => {
+                    self.watched.insert(dir.clone(), watch);
+                }
+                None => all = false,
+            }
+        }
+        all
+    }
+
+    /// Waits for a change in a folder watched, `most` at most: whether one
+    /// came (or the wait was cut short: a look then costs nothing wrong).
+    /// What came is taken whole, so that many changes make one look; a
+    /// folder whose watch stopped (gone, or its changes too many to say:
+    /// told all the same) is let go, for the next `watch` to make it again.
+    pub fn wait(&mut self, most: std::time::Duration) -> bool {
+        let until = std::time::Instant::now() + most;
+        let (mut told, mut asked) = (false, false);
+        loop {
+            // Answers that keep coming (a watch's, or those of watches let go)
+            // end the wait at its time all the same, once the port was asked.
+            if asked && std::time::Instant::now() >= until {
+                return told;
+            }
+            asked = true;
+            let left = if told { 0 } else { u32::try_from(until.saturating_duration_since(std::time::Instant::now()).as_millis()).unwrap_or(u32::MAX - 1) };
+            match win::next(&self.port, left) {
+                win::Next::Nothing => return told,
+                // The port itself failed: the rest of the time waited all the same, so
+                // that a caller looking after each wait looks once a wait, not without end.
+                win::Next::Failed => {
+                    std::thread::sleep(until.saturating_duration_since(std::time::Instant::now()));
+                    return true;
+                }
+                win::Next::Came { key, ok } => {
+                    // The answer of a watch let go: nobody's.
+                    let Some(dir) = self.watched.iter().find(|(_, w)| w.key == key).map(|(dir, _)| dir.clone()) else { continue };
+                    told = true;
+                    if !ok || !self.watched.get_mut(&dir).is_some_and(win::Watch::arm) {
+                        self.watched.remove(&dir);
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Windows' calls, as kernel32 declares them (fileapi.h, winbase.h, ioapiset.h).
+#[cfg(windows)]
+mod win {
+    use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
+
+    type Handle = *mut std::ffi::c_void;
+
+    #[repr(C)]
+    pub(super) struct Overlapped {
+        internal: usize,
+        internal_high: usize,
+        offset: u32,
+        offset_high: u32,
+        event: Handle,
+    }
+
+    /// What `ReadDirectoryChangesW` writes, aligned as it asks (on a DWORD).
+    #[repr(C, align(8))]
+    struct Buffer([u8; 4096]);
+
+    /// What one call waits on: written by the system while it runs, so kept
+    /// at one place in memory (boxed) and let go only once the call ended.
+    struct Pending {
+        overlapped: Overlapped,
+        buffer: Buffer,
+    }
+
+    const FILE_LIST_DIRECTORY: u32 = 0x0001;
+    const SHARE_ALL: u32 = 0x0007;
+    const OPEN_EXISTING: u32 = 3;
+    const FILE_FLAG_BACKUP_SEMANTICS: u32 = 0x0200_0000;
+    const FILE_FLAG_OVERLAPPED: u32 = 0x4000_0000;
+    /// A name made, removed or renamed (a file's, a folder's), attributes, size, last write.
+    const HEARS: u32 = 0x0001 | 0x0002 | 0x0004 | 0x0008 | 0x0010;
+    const WAIT_TIMEOUT: i32 = 258;
+    /// What a call's `internal` says while it runs.
+    const STATUS_PENDING: usize = 0x103;
+
+    #[link(name = "kernel32")]
+    // SAFETY: kernel32's own, as fileapi.h, winbase.h and ioapiset.h declare them.
+    unsafe extern "system" {
+        fn CreateFileW(name: *const u16, access: u32, share: u32, security: *mut std::ffi::c_void, disposition: u32, flags: u32, template: Handle) -> Handle;
+        fn ReadDirectoryChangesW(dir: Handle, buffer: *mut std::ffi::c_void, length: u32, subtree: i32, filter: u32, returned: *mut u32, overlapped: *mut Overlapped, routine: *mut std::ffi::c_void) -> i32;
+        fn CreateIoCompletionPort(file: Handle, port: Handle, key: usize, threads: u32) -> Handle;
+        fn GetQueuedCompletionStatus(port: Handle, bytes: *mut u32, key: *mut usize, overlapped: *mut *mut Overlapped, milliseconds: u32) -> i32;
+        fn CancelIoEx(file: Handle, overlapped: *mut Overlapped) -> i32;
+        fn GetOverlappedResultEx(file: Handle, overlapped: *mut Overlapped, bytes: *mut u32, milliseconds: u32, alertable: i32) -> i32;
+        fn GetFinalPathNameByHandleW(file: Handle, path: *mut u16, length: u32, flags: u32) -> u32;
+    }
+
+    /// A new completion port, owned here.
+    pub(super) fn port() -> Option<OwnedHandle> {
+        // INVALID_HANDLE_VALUE (-1): a port tied to no file yet.
+        // SAFETY: no pointer; a new port, or null when refused.
+        let port = unsafe { CreateIoCompletionPort(-1_isize as Handle, std::ptr::null_mut(), 0, 1) };
+        // SAFETY: a handle the system just gave this process, owned from now on and closed once.
+        (!port.is_null()).then(|| unsafe { OwnedHandle::from_raw_handle(port) })
+    }
+
+    /// What came on the port.
+    pub(super) enum Next {
+        /// Nothing within the time.
+        Nothing,
+        /// The port itself failed.
+        Failed,
+        /// A watch's call ended: its key, and whether it ended well.
+        Came { key: usize, ok: bool },
+    }
+
+    /// The next answer on `port`, `milliseconds` at most.
+    pub(super) fn next(port: &OwnedHandle, milliseconds: u32) -> Next {
+        let (mut bytes, mut key, mut overlapped) = (0u32, 0usize, std::ptr::null_mut());
+        // SAFETY: the port's handle, alive with `port`; the three out-values are this frame's.
+        let ok = unsafe { GetQueuedCompletionStatus(port.as_raw_handle(), &mut bytes, &mut key, &mut overlapped, milliseconds) } != 0;
+        if overlapped.is_null() {
+            return if std::io::Error::last_os_error().raw_os_error() == Some(WAIT_TIMEOUT) { Next::Nothing } else { Next::Failed };
+        }
+        Next::Came { key, ok }
+    }
+
+    /// One folder watched: its handle, tied to the port under `key`, and its call waiting.
+    pub(super) struct Watch {
+        pub(super) key: usize,
+        dir: OwnedHandle,
+        /// Where the system said the folder was when it was watched.
+        place: Vec<u16>,
+        pending: *mut Pending,
+    }
+
+    // SAFETY: `pending` is this watch's alone, touched by the system and by the thread that owns the watch.
+    unsafe impl Send for Watch {}
+
+    impl Watch {
+        /// `dir` opened for listing, tied to `port`, its first call made; none when any step is refused.
+        pub(super) fn new(dir: &std::path::Path, port: &OwnedHandle, key: usize) -> Option<Watch> {
+            use std::os::windows::ffi::OsStrExt;
+            let name: Vec<u16> = dir.as_os_str().encode_wide().chain(std::iter::once(0)).collect();
+            // SAFETY: `name` ends with a zero and outlives the call; no security attributes, no template.
+            let handle = unsafe { CreateFileW(name.as_ptr(), FILE_LIST_DIRECTORY, SHARE_ALL, std::ptr::null_mut(), OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OVERLAPPED, std::ptr::null_mut()) };
+            if handle as isize == -1 {
+                return None;
+            }
+            // SAFETY: a handle the system just gave this process, owned from now on and closed once.
+            let dir = unsafe { OwnedHandle::from_raw_handle(handle) };
+            // SAFETY: both handles alive for the call; the folder's answers go to the port under `key`.
+            if unsafe { CreateIoCompletionPort(dir.as_raw_handle(), port.as_raw_handle(), key, 0) }.is_null() {
+                return None;
+            }
+            let pending = Box::into_raw(Box::new(Pending { overlapped: Overlapped { internal: 0, internal_high: 0, offset: 0, offset_high: 0, event: std::ptr::null_mut() }, buffer: Buffer([0; 4096]) }));
+            let mut watch = Watch { key, place: place_of(&dir), dir, pending };
+            watch.arm().then_some(watch)
+        }
+
+        /// The next call made: the folder's next changes go to the port. False when refused.
+        pub(super) fn arm(&mut self) -> bool {
+            let pending = self.pending;
+            // SAFETY: `pending` is boxed and lives until this watch's call ended (`drop`); the
+            // system writes the buffer and the overlapped until the call's answer is on the port.
+            unsafe {
+                (*pending).overlapped = Overlapped { internal: 0, internal_high: 0, offset: 0, offset_high: 0, event: std::ptr::null_mut() };
+                ReadDirectoryChangesW(self.dir.as_raw_handle(), (&raw mut (*pending).buffer).cast(), 4096, 0, HEARS, std::ptr::null_mut(), &raw mut (*pending).overlapped, std::ptr::null_mut()) != 0
+            }
+        }
+
+        /// Whether the folder watched is still where it was (not moved away).
+        pub(super) fn still_there(&self) -> bool {
+            let now = place_of(&self.dir);
+            !now.is_empty() && now == self.place
+        }
+    }
+
+    impl Drop for Watch {
+        /// Its call cancelled and waited for, a second at most, before its
+        /// buffer goes: the system writes no more there. A call still running
+        /// then keeps its buffer for good (a few kilobytes), never freed under it,
+        /// and the thread is never held.
+        fn drop(&mut self) {
+            let mut bytes = 0u32;
+            // SAFETY: the folder's handle is alive until after this body; `pending` too, freed
+            // last, and only once the system said its call ended (not STATUS_PENDING).
+            unsafe {
+                CancelIoEx(self.dir.as_raw_handle(), &raw mut (*self.pending).overlapped);
+                let ended = GetOverlappedResultEx(self.dir.as_raw_handle(), &raw mut (*self.pending).overlapped, &mut bytes, 1000, 0) != 0
+                    || std::ptr::read_volatile(&raw const (*self.pending).overlapped.internal) != STATUS_PENDING;
+                if ended {
+                    drop(Box::from_raw(self.pending));
+                }
+            }
+        }
+    }
+
+    /// Where the system says the folder behind `dir` is now (empty when it does not say).
+    fn place_of(dir: &OwnedHandle) -> Vec<u16> {
+        let mut place = vec![0u16; 1024];
+        // SAFETY: a buffer of `place.len()` UTF-16 characters, the handle alive for the call.
+        let length = unsafe { GetFinalPathNameByHandleW(dir.as_raw_handle(), place.as_mut_ptr(), place.len() as u32, 0) } as usize;
+        place.truncate(if length < place.len() { length } else { 0 });
+        place
+    }
+}
+
+/// Nothing told elsewhere: the files looked at every second or two, as before.
+#[cfg(not(any(target_os = "linux", target_os = "android", windows)))]
+pub struct Told;
+
+#[cfg(not(any(target_os = "linux", target_os = "android", windows)))]
+impl Told {
+    pub fn new() -> Option<Told> {
+        None
+    }
+
+    pub fn watch(&mut self, _: &std::collections::BTreeSet<std::path::PathBuf>) -> bool {
+        false
+    }
+
+    pub fn wait(&mut self, _: std::time::Duration) -> bool {
+        true
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The system tells of each change in a folder watched (a file made,
+    /// written in place, renamed in, removed; a folder made below, watched
+    /// once asked), nothing while nothing changes, many changes as one; a
+    /// folder let go tells nothing more, and one removed is watched again
+    /// once made again (Linux and Android: inotify).
+    #[cfg(any(target_os = "linux", target_os = "android"))]
+    #[test]
+    fn the_system_tells_of_changes_in_the_folders_watched() {
+        use std::time::Duration;
+        let base = std::env::temp_dir().join(format!("sioul-told-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let (a, below) = (base.join("a"), base.join("a/below"));
+        std::fs::create_dir_all(&a).unwrap();
+        let mut told = Told::new().expect("inotify");
+        let quiet = Duration::from_millis(150);
+        let soon = Duration::from_secs(2);
+        assert!(told.watch(&[a.clone()].into()));
+        assert!(!told.wait(quiet), "nothing changed");
+        std::fs::write(a.join("event.ics"), "one").unwrap();
+        std::fs::write(a.join("other.ics"), "two").unwrap();
+        assert!(told.wait(soon));
+        assert!(!told.wait(quiet), "read whole: one look for many changes");
+        {
+            use std::io::Write;
+            std::fs::OpenOptions::new().append(true).open(a.join("event.ics")).unwrap().write_all(b" more").unwrap();
+        }
+        assert!(told.wait(soon), "written in place");
+        std::fs::write(base.join("draft.tmp"), "new").unwrap();
+        std::fs::rename(base.join("draft.tmp"), a.join("event.ics")).unwrap();
+        assert!(told.wait(soon), "renamed in");
+        std::fs::remove_file(a.join("other.ics")).unwrap();
+        assert!(told.wait(soon), "removed");
+        std::fs::create_dir(&below).unwrap();
+        assert!(told.wait(soon), "a folder made below");
+        assert!(told.watch(&[a.clone(), below.clone()].into()));
+        std::fs::write(below.join("contact.vcf"), "three").unwrap();
+        assert!(told.wait(soon), "in the folder below, watched");
+        std::fs::remove_dir_all(&below).unwrap();
+        assert!(told.wait(soon));
+        let _ = told.wait(quiet);
+        std::fs::create_dir(&below).unwrap();
+        let _ = told.wait(soon);
+        assert!(told.watch(&[a.clone(), below.clone()].into()), "made again, watched again");
+        std::fs::write(below.join("contact.vcf"), "four").unwrap();
+        assert!(told.wait(soon), "in the folder made again");
+        // Moved away (to a trash, a backup's name) and made again: the new one watched, not the old.
+        std::fs::rename(&below, base.join("below.bak")).unwrap();
+        assert!(told.wait(soon));
+        let _ = told.wait(quiet);
+        std::fs::create_dir(&below).unwrap();
+        let _ = told.wait(soon);
+        assert!(told.watch(&[a.clone(), below.clone()].into()));
+        std::fs::write(base.join("below.bak/contact.vcf"), "five").unwrap();
+        let _ = told.wait(quiet);
+        std::fs::write(below.join("contact.vcf"), "six").unwrap();
+        assert!(told.wait(soon), "the folder made again under the name");
+        assert!(told.watch(&std::collections::BTreeSet::new()));
+        // Letting a watch go says so once (IN_IGNORED); then nothing more from it.
+        let _ = told.wait(quiet);
+        std::fs::write(a.join("event.ics"), "seven").unwrap();
+        assert!(!told.wait(quiet), "let go: nothing told");
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    /// Windows tells of each change in a folder watched (a file made,
+    /// written, renamed in, removed; a folder made below, watched once
+    /// asked), nothing while nothing changes; a folder let go tells nothing
+    /// more, and one moved away is let go and its name watched again (issue
+    /// #5: the window read the shared files every two seconds there).
+    #[cfg(windows)]
+    #[test]
+    fn windows_tells_of_changes_in_the_folders_watched() {
+        // Run on a thread of its own: a wait that never ends fails the test
+        // and names its step, never holds the whole run.
+        let step = std::sync::Arc::new(std::sync::Mutex::new("start"));
+        let (done, ended) = std::sync::mpsc::channel();
+        let at = std::sync::Arc::clone(&step);
+        std::thread::spawn(move || {
+            let _ = done.send(std::panic::catch_unwind(move || windows_steps(&at)));
+        });
+        match ended.recv_timeout(std::time::Duration::from_secs(120)) {
+            Ok(Ok(())) => {}
+            Ok(Err(panic)) => std::panic::resume_unwind(panic),
+            Err(_) => panic!("still waiting after two minutes, at: {}", step.lock().map(|s| *s).unwrap_or("?")),
+        }
+    }
+
+    #[cfg(windows)]
+    fn windows_steps(step: &std::sync::Mutex<&'static str>) {
+        use std::time::Duration;
+        let at = |name: &'static str| {
+            if let Ok(mut step) = step.lock() {
+                *step = name;
+            }
+        };
+        let base = std::env::temp_dir().join(format!("sioul-told-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let (a, below) = (base.join("a"), base.join("a").join("below"));
+        std::fs::create_dir_all(&a).unwrap();
+        let mut told = Told::new().expect("a completion port");
+        let quiet = Duration::from_millis(300);
+        let soon = Duration::from_secs(5);
+        // What came is taken, then a quiet moment says nothing more comes.
+        let settle = |told: &mut Told| {
+            let until = std::time::Instant::now() + Duration::from_secs(30);
+            while told.wait(quiet) {
+                assert!(std::time::Instant::now() < until, "still told of changes after 30 seconds");
+            }
+        };
+        at("first watch");
+        assert!(told.watch(&[a.clone()].into()));
+        assert!(!told.wait(quiet), "nothing changed");
+        at("made");
+        std::fs::write(a.join("event.ics"), "one").unwrap();
+        assert!(told.wait(soon), "made");
+        settle(&mut told);
+        at("written in place");
+        {
+            use std::io::Write;
+            std::fs::OpenOptions::new().append(true).open(a.join("event.ics")).unwrap().write_all(b" more").unwrap();
+        }
+        assert!(told.wait(soon), "written in place");
+        settle(&mut told);
+        at("renamed in");
+        std::fs::write(base.join("draft.tmp"), "new").unwrap();
+        settle(&mut told);
+        std::fs::rename(base.join("draft.tmp"), a.join("event.ics")).unwrap();
+        assert!(told.wait(soon), "renamed in");
+        settle(&mut told);
+        at("removed");
+        std::fs::remove_file(a.join("event.ics")).unwrap();
+        assert!(told.wait(soon), "removed");
+        settle(&mut told);
+        at("a folder made below");
+        std::fs::create_dir(&below).unwrap();
+        assert!(told.wait(soon), "a folder made below");
+        settle(&mut told);
+        at("the folder below watched");
+        assert!(told.watch(&[a.clone(), below.clone()].into()));
+        std::fs::write(below.join("contact.vcf"), "three").unwrap();
+        assert!(told.wait(soon), "in the folder below, watched");
+        settle(&mut told);
+        // Moved away and made again: the new one watched, not the old.
+        at("moved away");
+        std::fs::rename(&below, a.join("below.bak")).unwrap();
+        settle(&mut told);
+        std::fs::create_dir(&below).unwrap();
+        settle(&mut told);
+        at("made again, watched again");
+        assert!(told.watch(&[a.clone(), below.clone()].into()), "made again, watched again");
+        std::fs::write(below.join("contact.vcf"), "four").unwrap();
+        assert!(told.wait(soon), "the folder made again under the name");
+        settle(&mut told);
+        // Let go: nothing told of it.
+        at("let go");
+        assert!(told.watch(&std::collections::BTreeSet::new()));
+        settle(&mut told);
+        std::fs::write(a.join("event.ics"), "five").unwrap();
+        assert!(!told.wait(quiet), "let go: nothing told");
+        at("dropped");
+        drop(told);
+        let _ = std::fs::remove_dir_all(&base);
+    }
+}
