@@ -195,7 +195,7 @@ pub(crate) fn start_dav_watcher(qt: &QtThread, shared: &Arc<Shared>, account: Ac
         watchers.insert(account.id.clone(), Arc::clone(&control));
     }
     let (qt, shared) = (qt.clone(), Arc::clone(shared));
-    std::thread::spawn(move || {
+    crate::spawn_named("dav-watch", move || {
         // What this device has for it, in yes or no: its homes found here, its password kept here.
         let homes = !dav::Homes::load(&account.id).is_empty();
         let password = account.auth.as_deref() == Some("google") || sioul_sync::secret::password(&account).is_ok();

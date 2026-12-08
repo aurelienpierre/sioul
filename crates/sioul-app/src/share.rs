@@ -2957,8 +2957,8 @@ fn start_worker(qt: &QtThread, shared: &Arc<Shared>) {
         if !cfg!(target_os = "android") {
             sioul_sync::share::set_keeping(true);
         }
-        std::thread::spawn(worker);
-        std::thread::spawn(watcher);
+        crate::spawn_named("share-worker", worker);
+        crate::spawn_named("share-watcher", watcher);
     }
 }
 

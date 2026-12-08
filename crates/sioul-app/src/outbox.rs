@@ -188,7 +188,7 @@ pub(crate) fn start(qt: &QtThread, shared: &Arc<Shared>) {
         return;
     }
     let (qt, shared) = (qt.clone(), Arc::clone(shared));
-    std::thread::spawn(move || {
+    crate::spawn_named("outbox", move || {
         loop {
             let lines = run(now(), &send_mail, &|account| crate::pim::nudge(&shared, account), &|_| true);
             for line in lines {
