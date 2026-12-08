@@ -939,13 +939,20 @@ fn an_agent_changes_only_the_settings_meant_for_agents() {
     let catalogue: Value = serde_json::from_str(sioul_core::config::KEY_CATALOG_JSON).unwrap();
     let declared: Vec<&str> = catalogue["fields"].as_array().unwrap().iter().filter_map(|f| f["path"].as_str()).collect();
     let refused_prefixes = ["mcp", "bitwarden", "plain", "extensions", "case_store", "notes_folder", "known_senders", "blocked_senders", "share_", "format", "pause", "attention", "reach", "dnd", "screening", "quiet", "reminders", "notify", "calls", "device", "account", "site", "invoice", "github", "storage", "health", "free_time", "time_off", "routine", "map", "weather", "words", "porch"];
-    for (key, why) in super::write::AGENT_EDITABLE {
+    for (key, _, why) in super::write::AGENT_EDITABLE {
         assert!(declared.contains(key), "{key} is declared by Sioul's catalogue");
         assert!(!declared.iter().any(|d| d.starts_with(&format!("{key}."))), "{key} is a leaf, not a table");
         assert!(!refused_prefixes.iter().any(|p| key.starts_with(p)), "{key} is of a kind kept from agents");
         assert!(why.ends_with('.') && why.len() > 10, "{key} says why it is safe");
         assert!(keys.iter().any(|k| k == key), "{key} is listed");
     }
+    // A value of the wrong kind, or out of its range, is refused before anything is looked at or written (mcp-ux, 3).
+    for (key, body) in [("language", "12"), ("language", "\"klingon\""), ("reading.size", "200"), ("agenda.between", "\"5\""), ("mail.threads", "\"yes\""), ("reading.family", "\"a\\nb\""), ("theme", "dark")] {
+        let refused = call(&mut server, "edit_config", json!({ "action": "set", "file": "config.toml", "key": key, "body": body }));
+        assert_eq!(refused["isError"], true, "{refused}");
+        assert!(text(&refused).contains(&format!("“{key}” takes")), "{key} = {body}: {}", text(&refused));
+    }
+    assert_eq!(listed["structuredContent"]["takes"]["reading.size"], "a whole number from 8 to 40");
 }
 
 /// `edit_config read` gives the values of the settings an agent may change,
