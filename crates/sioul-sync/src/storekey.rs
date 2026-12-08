@@ -266,12 +266,32 @@ pub fn begin(origin: &'static str) -> Begin {
     }
     match root_key(&folders) {
         Ok(key) => match opened_with(&folders, &key, origin) {
-            Ok(store) if store.plain_files_left() > 0 => Begin::Move { made: false },
-            Ok(_) => Begin::Ready,
+            Ok(store) => begin_with(&store),
             Err(e) => Begin::NeedsKey(e),
         },
         Err(e) => Begin::NeedsKey(e),
     }
+}
+
+/// What an open store's start has left to do: its first sealing while it is
+/// still pending (`first_sealing_pending`), whatever stopped the last start;
+/// else the plain files left to move in; else nothing.
+pub fn begin_with(store: &Store) -> Begin {
+    let first = first_sealing_pending(store);
+    if first || store.plain_files_left() > 0 { Begin::Move { made: first } } else { Begin::Ready }
+}
+
+/// Whether a store's first sealing is still to be agreed to: nothing moved in
+/// yet. The store and its key are made at the first start, before its screen
+/// shows what is sealed and asks for a recovery code; a screen closed, a crash
+/// or a kill before "Seal now" left the store made and nothing moved, and the
+/// next start sealed everything without a word nor a recovery code (review of
+/// 0.2.6). The move marks each folder moved once its files are in, and the
+/// first one only after the person said the recovery code is kept, so this
+/// answer holds at every start until then. A store whose record does not read
+/// is not a first one (it was moved before).
+pub fn first_sealing_pending(store: &Store) -> bool {
+    matches!(store.moved(), Ok(moved) if moved.is_empty())
 }
 
 /// The person chose to seal what Sioul keeps here (a phone's offer): the
@@ -881,6 +901,35 @@ mod tests {
         }
         let earlier: Earlier = toml::from_str(&std::fs::read_to_string(folders.store_file()).unwrap()).unwrap();
         assert_eq!((earlier.format, earlier.id.is_empty()), (1, false));
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    /// A first sealing's screen left before "Seal now" (closed, a crash, a kill)
+    /// comes back at every start, a recovery code made but not said kept
+    /// included; nothing is moved in until then (review of 0.2.6: the next
+    /// start sealed everything without a word nor a recovery code). Once the
+    /// move put a folder in, the rest goes on by itself, as before.
+    #[test]
+    fn a_first_sealing_waits_at_every_start_until_something_is_moved_in() {
+        let base = scratch("first");
+        let folders = Folders::under(&base);
+        let key = RootKey::from_bytes([7u8; 32]);
+        drop(Store::create(&folders, &key, Options::default()).unwrap());
+        for start in 0..2 {
+            let store = Store::open(&folders, &key, Options::default()).unwrap();
+            assert!(first_sealing_pending(&store), "start {start}");
+            assert!(matches!(begin_with(&store), Begin::Move { made: true }), "start {start}: the first screen again");
+        }
+        make_recovery_code(&folders, &key).unwrap();
+        let store = Store::open(&folders, &key, Options::default()).unwrap();
+        assert!(matches!(begin_with(&store), Begin::Move { made: true }), "a code shown, not said kept: the first screen again");
+        store.mark_moved("config").unwrap();
+        assert!(!first_sealing_pending(&store));
+        assert!(!matches!(begin_with(&store), Begin::Move { made: true }), "begun after Seal now: goes on by itself");
+        drop(store);
+        let store = Store::open(&folders, &key, Options::default()).unwrap();
+        assert!(!first_sealing_pending(&store), "and at the next start");
+        drop(store);
         let _ = std::fs::remove_dir_all(&base);
     }
 

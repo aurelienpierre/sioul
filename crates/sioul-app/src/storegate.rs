@@ -347,6 +347,14 @@ fn proceed(qt: &Qt, key: &sioul_core::sealed::RootKey, from_way: bool, made: boo
     if from_way && let Err(e) = storekey::keep_in_keyring(&folders, key) {
         eprintln!("Sioul: the key a way back gave could not be kept in the keyring again: {e}");
     }
+    // A first sealing left before "Seal now" (the keyring opened late, or a way back used):
+    // its screen again, nothing moved until the recovery code is said kept (review of 0.2.6).
+    if storekey::first_sealing_pending(&store) && std::env::var_os("SIOUL_GRAB").is_none() {
+        FIRST.store(true, Ordering::Release);
+        PROCEEDING.store(false, Ordering::Release);
+        tell(qt, Some("first"), String::new());
+        return;
+    }
     move_in(qt, &store, made);
 }
 
@@ -399,6 +407,8 @@ impl qobject::StoreGate {
         match begin {
             // A first sealing: nothing sealed until the person has been told what, kept a
             // recovery code and chosen a passphrase or none; the window's pictures go straight on.
+            // `made` holds at every start until something is moved in (`first_sealing_pending`):
+            // a screen closed, a crash or a kill before "Seal now" brings it back, never a sealing.
             Begin::Move { made: true } if std::env::var_os("SIOUL_GRAB").is_none() => {
                 FIRST.store(true, Ordering::Release);
                 tell(&qt, Some("first"), String::new());
@@ -706,6 +716,11 @@ mod tests {
         let asked = seal + source[seal..].find("seal_allowed(").unwrap();
         let moved = seal + source[seal..].find("move_in(").unwrap();
         assert!(asked < moved, "`seal` asks whether the code is kept before it moves anything");
+        // A start that got the key late (the keyring, a way back) asks the same before it moves.
+        let proceed = source.find("fn proceed(qt: &Qt,").unwrap();
+        let pending = proceed + source[proceed..].find("storekey::first_sealing_pending(&store)").expect("`proceed` asks whether the first sealing is pending");
+        let moved = proceed + source[proceed..].find("move_in(qt, &store, made)").unwrap();
+        assert!(pending < moved, "`proceed` shows the first screen again before it moves anything");
         let made = source.find("fn make_recovery_code(&self) -> QString {").unwrap();
         let body = &source[made..made + source[made..].find("\n    }\n").unwrap()];
         assert!(body.contains("CODE_KEPT.store(false"), "a new code is to be confirmed again");
