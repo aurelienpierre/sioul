@@ -6,8 +6,12 @@
 // files wait to be sealed. Waiting for the keyring, it says so and goes on by
 // itself; **Use a way back…** opens it with what the person kept, or starts
 // again from the servers and the other devices. The move shows its progress.
-// At the first sealing, the ways back are offered once (WaysBack.qml), none
-// needed; then the window opens.
+// A first sealing seals nothing until the person has read what is sealed and
+// what stays in clear, made a recovery code and said it is kept (required),
+// then kept a passphrase or not (optional): only "Seal now" seals, with its
+// progress (the field report of 8 December 2026: it sealed first, asked
+// after, and nobody knew what). Every field has the fields' menu (Cut, Copy,
+// Paste, Select all), the window naming its theme.
 
 pragma ComponentBehavior: Bound
 
@@ -25,6 +29,12 @@ ApplicationWindow {
     property bool againAsked: false
     // The screen's object (storegate.rs), named `sioul` as the backend is, which the ways back's component takes.
     readonly property var gateObject: sioul
+    // The window's theme, which its fields' menus are made from (qml/style/).
+    readonly property var theme: gateTheme
+    // A first sealing's step: "what" (what is sealed, what stays in clear), "code", "passphrase".
+    property string firstStep: "what"
+    // The recovery code made in step 1, said kept.
+    property bool codeKept: false
 
     visible: true
     width: 560
@@ -33,7 +43,9 @@ ApplicationWindow {
     color: theme.background
 
     Theme {
-        id: theme
+        id: gateTheme
+
+        fieldWords: ({ cut: sioul.text("ui-cut"), copy: sioul.text("ui-copy"), paste: sioul.text("ui-paste"), selectAll: sioul.text("ui-select-all") })
     }
 
     StoreGate {
@@ -236,6 +248,106 @@ ApplicationWindow {
                         objectName: "storeGateStartAgainNo"
                         text: sioul.text("store-gate-start-again-no")
                         onClicked: window.againAsked = false
+                    }
+                }
+            }
+
+            // A first sealing, before anything is sealed: what, then the code, then a passphrase.
+            ColumnLayout {
+                objectName: "storeFirst"
+                visible: sioul.stage === "first"
+                Layout.fillWidth: true
+                spacing: 12
+
+                Label {
+                    Layout.fillWidth: true
+                    text: window.firstStep === "what" ? sioul.text("store-first-title") : window.firstStep === "code" ? sioul.text("store-first-code-title") : sioul.text("store-first-passphrase-title")
+                    font.bold: true
+                    wrapMode: Text.WordWrap
+                    color: gateTheme.text
+                }
+                Repeater {
+                    model: window.firstStep === "what" ? ["store-first-what", "store-first-plain", "store-first-steps"] : window.firstStep === "code" ? ["store-first-code-help"] : ["store-first-passphrase-help"]
+
+                    Label {
+                        required property string modelData
+
+                        Layout.fillWidth: true
+                        text: sioul.text(modelData)
+                        textFormat: Text.PlainText
+                        wrapMode: Text.WordWrap
+                        lineHeight: 1.25
+                        color: gateTheme.text
+                    }
+                }
+                // Step 1: the code, made, shown once, with Copy, Save as file… and Print….
+                WaysBack {
+                    id: firstCode
+
+                    objectName: "storeFirstCode"
+                    visible: window.firstStep === "code"
+                    codeOnly: true
+                    Layout.fillWidth: true
+                    sioul: window.gateObject
+                    theme: gateTheme
+                    onCodeChanged: window.codeKept = false
+                }
+                CheckBox {
+                    objectName: "storeFirstCodeKept"
+                    visible: window.firstStep === "code" && firstCode.code !== ""
+                    checked: window.codeKept
+                    text: sioul.text("store-first-code-kept")
+                    onToggled: window.codeKept = checked
+                }
+                // Step 2: a passphrase, if wanted.
+                WaysBack {
+                    objectName: "storeFirstPassphrase"
+                    visible: window.firstStep === "passphrase"
+                    passphraseOnly: true
+                    Layout.fillWidth: true
+                    sioul: window.gateObject
+                    theme: gateTheme
+                }
+                Label {
+                    objectName: "storeFirstAnswer"
+                    visible: sioul.answer !== ""
+                    Layout.fillWidth: true
+                    text: sioul.answer
+                    textFormat: Text.PlainText
+                    wrapMode: Text.WordWrap
+                    color: gateTheme.warm
+                }
+                RowLayout {
+                    spacing: 8
+
+                    Button {
+                        objectName: "storeFirstBack"
+                        visible: window.firstStep !== "what"
+                        text: sioul.text("store-first-back")
+                        onClicked: window.firstStep = window.firstStep === "passphrase" ? "code" : "what"
+                    }
+                    Button {
+                        objectName: "storeFirstNext"
+                        visible: window.firstStep !== "passphrase"
+                        highlighted: true
+                        // The code's step goes on only once the code is made and said kept.
+                        enabled: window.firstStep === "what" || (firstCode.code !== "" && window.codeKept)
+                        text: sioul.text("store-first-next")
+                        onClicked: {
+                            if (window.firstStep === "what") {
+                                window.firstStep = "code"
+                            } else if (sioul.confirmCode()) {
+                                window.firstStep = "passphrase"
+                            }
+                        }
+                    }
+                    Button {
+                        objectName: "storeFirstSeal"
+                        visible: window.firstStep === "passphrase"
+                        highlighted: true
+                        enabled: !sioul.busy
+                        text: sioul.text("store-first-seal")
+                        onClicked: sioul.seal()
                     }
                 }
             }
