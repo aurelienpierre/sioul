@@ -582,7 +582,7 @@ impl Run {
     /// Find the site's pages in one captured DOM and queue them in document
     /// order, one link deeper than the page: only links that read as pages
     /// (`site_link`), on the site's own host, not seen nor queued, within
-    /// `SITE_DEPTH`.
+    /// `SITE_DEPTH`, never more than `SITE_PAGES` saved and queued.
     fn discover_site(&mut self, dom: &Dom, address: &str) {
         let Some(base) = Url::parse(address).ok() else { return };
         let depth = self.depth + 1;
@@ -599,6 +599,11 @@ impl Run {
             url.set_fragment(None);
             if site_host(url.as_str()) != self.site || !site_link(&element, &url) {
                 continue;
+            }
+            // Never more queued than the pages left to take: a page of endless links (a calendar, a
+            // hostile site) would otherwise hold millions of addresses in memory.
+            if self.queue.len() + self.record.pages.len() >= SITE_PAGES {
+                return;
             }
             let found = url.to_string();
             if self.known.insert(found.clone()) {
@@ -834,6 +839,20 @@ mod tests {
             Step::Ended(record) => assert_eq!((record.ended_by, record.pages.len(), record.skipped), (EndedBy::Limit, 2, 2)),
             other => panic!("{other:?}"),
         }
+    }
+
+    /// A page of endless links queues no more than the pages a whole website
+    /// may still take (review of the branch mcp-fix, 8 December 2026).
+    #[test]
+    fn a_whole_site_queues_no_more_than_its_pages() {
+        let door: Arc<dyn Door> = Arc::new(Memory::new());
+        let id = web(door.as_ref());
+        let mut run = Run::start(door.clone(), &id, How::Site, None, "test").unwrap();
+        let root = "https://list.example/";
+        let links: String = (0..SITE_PAGES * 3).map(|n| format!("<a href=\"/day/{n}\">{n}</a>")).collect();
+        assert!(matches!(run.page(&mhtml::make(root, &page_with("Root", &links), &[]), root).unwrap(), Step::Saved { .. }));
+        assert_eq!(run.queue.len() + run.record.pages.len() + 1, SITE_PAGES, "one page saved, one handed on as the next, the rest queued up to the cap");
+        assert!(run.known.len() <= SITE_PAGES + 1);
     }
 
     #[test]
