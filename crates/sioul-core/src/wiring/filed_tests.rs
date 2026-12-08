@@ -479,3 +479,47 @@ fn the_next_moment_names_the_new_days() {
     assert_eq!(memory.next_moment(at("2026-12-20T12:00"), &zone), Some(at("2027-02-19T00:00")), "the day after it ends");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+// ---------------------------------------------------------------- the 0.3.0 review's proofs
+
+/// Review R2: a paper whose end is filled in after its renewal began (more
+/// than a week ago, after the device moved to phase 4) is told by nobody:
+/// the reminders leave it to the engine (`reminders.rs` `by_rules`), and the
+/// engine drops it as older than `NEWEST`.
+#[test]
+fn review_a_renewal_whose_end_is_filled_in_late_is_told() {
+    let dir = scratch("review-late");
+    let zone = jiff::tz::TimeZone::UTC;
+    let card = |until: Option<&str>| super::of_paper(&Paper { id: "p-late".into(), kind: crate::papers::Kind::Identity, title: "Card".into(), until: until.map(day), added: Some(day("2026-01-01")), ..Paper::default() }, &[], &zone);
+    let run = |items: &[Item], memory: &mut Memory| {
+        let mut engine = engine_with(&dir, "desk", "acts", Vec::new(), &["paper-renewal-told"], Scanned::Clean, Default::default());
+        engine.moved_since = at("2026-11-01T00:00");
+        engine.on_items(items, &["paper"].into(), memory, &Translator::new("en"))
+    };
+    let mut memory = Memory::load(&dir.join("memory.json"));
+    assert!(run(&[card(None)], &mut memory).done.is_empty(), "no end yet: nothing to renew");
+    // On 23 November the end is filled in: 8 February 2027, so renewing began on 10 November.
+    let reminders_leave_it = day("2026-11-10").to_zoned(zone.clone()).unwrap().timestamp().as_second() >= at("2026-11-01T00:00");
+    assert!(reminders_leave_it, "the reminders' own test (`by_rules`): theirs no longer");
+    let second = run(&[card(Some("2027-02-08"))], &mut memory);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(!second.done.is_empty(), "the renewal is told by nobody: {:?}", second.refused);
+}
+
+/// Review S1: changing a preset's parameters when its switch is unsaid
+/// writes `on = true` (`config::set_preset`, as `wiring.rs` `save_preset`
+/// passes the settings it read): G.3, off until turned on, is turned on.
+#[test]
+fn review_a_preset_s_parameters_leave_its_switch_as_it_was() {
+    let dir = scratch("review-switch");
+    let path = dir.join("config.toml");
+    std::fs::write(&path, "").unwrap();
+    let before = crate::wiring::call::preset_settings(&crate::config::Config::load(&path).unwrap(), "site-file-kept");
+    assert!(!crate::wiring::call::preset_on(&crate::config::Config::load(&path).unwrap(), "site-file-kept"), "off until said");
+    let mut set = before.clone();
+    set.params.insert("kind".into(), "bank-statement".into());
+    crate::config::set_preset(&path, "site-file-kept", &set).unwrap();
+    let on = crate::wiring::call::preset_on(&crate::config::Config::load(&path).unwrap(), "site-file-kept");
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(!on, "its parameters changed, its switch turned on");
+}

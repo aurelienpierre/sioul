@@ -276,7 +276,7 @@ pub const FORMAT: u32 = 4;
 /// (`[presets.<id>]`): on or off, and the choices it takes.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize, serde::Serialize)]
 pub struct PresetSettings {
-    /// On unless said.
+    /// Unsaid: as Sioul ships it, on except for `declare::OFF_UNTIL_SAID`.
     #[serde(default)]
     pub on: Option<bool>,
     /// The ways of the calls it answers ("in": theirs you missed; "out":
@@ -2655,7 +2655,8 @@ fn write_missed_call_preset(doc: &mut DocumentMut, preset: PresetSettings, alway
     }
 }
 
-/// A preset of the rules' engine set (`[presets.<id>]`): on or off, and for
+/// A preset of the rules' engine set (`[presets.<id>]`): on or off (left as
+/// it is when unsaid), its parameters, and for
 /// "missed-call-task" its ways, with the old switches it stands for written
 /// beside it (`write_missed_call_preset`); the settings' format marked.
 pub fn set_preset(path: &Path, id: &str, preset: &PresetSettings) -> Result<(), String> {
@@ -2669,7 +2670,11 @@ pub fn set_preset(path: &Path, id: &str, preset: &PresetSettings) -> Result<(), 
                 table.set_implicit(true);
                 let entry = table.entry(id).or_insert(Item::Table(Table::new()));
                 if let Some(entry) = entry.as_table_mut() {
-                    entry["on"] = value(preset.on.unwrap_or(true));
+                    // Its switch written only when said: a preset off until turned on
+                    // (`declare::OFF_UNTIL_SAID`) stays off when only its parameters change.
+                    if let Some(on) = preset.on {
+                        entry["on"] = value(on);
+                    }
                     if let Some(ways) = &preset.ways {
                         entry["ways"] = value(ways.iter().map(String::as_str).collect::<Array>());
                     }

@@ -15,7 +15,8 @@
 //! what it makes named from the rule and the object).
 //!
 //! Never on what was there before the rule (`Rule::since`), nor on what
-//! happened more than a week ago (`engine::NEWEST`); never on what the same
+//! happened more than a week ago (`engine::NEWEST`), except a moment that
+//! lasts while its window is open (`declare::LASTING`); never on what the same
 //! rule made, a chain stopping at `declare::CHAIN`. The first look at a type
 //! (or the first after a rule newer than it) records what is there and acts
 //! on no change, no first sight and no removal. What a rule wrote is
@@ -98,7 +99,7 @@ impl Engine<'_> {
                 if happening.event != rule.when.event
                     || (happening.event == "changes" && !changes_known)
                     || happening.at < rule.since
-                    || happening.at < now - engine::NEWEST
+                    || (happening.at < now - engine::NEWEST && !declare::lasting(kind, happening.event))
                 {
                     continue;
                 }

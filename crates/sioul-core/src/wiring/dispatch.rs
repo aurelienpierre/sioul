@@ -260,7 +260,8 @@ impl Engine<'_> {
 
     /// The rules hooked on a signal, before its object is read: those about
     /// its type and event (and the one action it lets follow), its moment
-    /// after the rule's `since` and within the week on arrival, not done
+    /// after the rule's `since` and within the week on arrival (any time
+    /// while it lasts, `declare::LASTING`), not done
     /// already on that object; each with what it does in short (`engine::same`)
     /// and whether it acted on it before (a preview says so).
     pub fn hooked<'r>(&self, signal: &Signal, rules: &[(&'r Rule, String)], mode: Mode, work: &Work) -> Vec<(&'r Rule, String, bool)> {
@@ -273,7 +274,9 @@ impl Engine<'_> {
             if signal.only.is_some_and(|(kind, action)| rule.then.kind != kind || rule.then.action != action) {
                 continue;
             }
-            if mode == Mode::Arrival && signal.at.is_none_or(|at| at < rule.since || at < now - engine::NEWEST) {
+            // A moment that lasts (`declare::LASTING`) is raised only while its window is open: no week's bound.
+            let lasts = declare::lasting(signal.kind, signal.event);
+            if mode == Mode::Arrival && signal.at.is_none_or(|at| at < rule.since || (!lasts && at < now - engine::NEWEST)) {
                 continue;
             }
             let before = self.acts.touched(&rule.id, &signal.object) || work.records.iter().any(|a| a.rule == rule.id && a.object == signal.object && a.pending.is_empty());
