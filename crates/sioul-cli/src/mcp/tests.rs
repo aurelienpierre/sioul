@@ -803,7 +803,7 @@ fn the_agents_texts_say_this_computer() {
     }
 }
 
-const WRITING: &[&str] = &["edit_config", "hours", "edit_rule", "preview_rule", "add_task", "draft_invoice", "add_steps", "complete_task", "add_event", "update_event", "delete_event", "update_task", "move_step", "check_item", "set_checklist", "convert_item", "delete_task", "task_to_event", "attach_to_event", "detach_from_event", "event_to_task", "add_note", "draft_reply", "draft_message", "link", "add_movement", "update_movement", "delete_movement", "same_movement"];
+const WRITING: &[&str] = &["edit_config", "hours", "agenda_settings", "edit_rule", "preview_rule", "add_task", "draft_invoice", "add_steps", "complete_task", "add_event", "update_event", "delete_event", "update_task", "move_step", "check_item", "set_checklist", "convert_item", "delete_task", "task_to_event", "attach_to_event", "detach_from_event", "event_to_task", "add_note", "draft_reply", "draft_message", "link", "add_movement", "update_movement", "delete_movement", "same_movement"];
 /// The bookmarks', read-only, listed after the general ones.
 const BOOKMARKS: &[&str] = &["bookmarks", "read_bookmark", "search_bookmarks"];
 /// The spam filter's, listed after the others; those that write, and the one that reads your servers.
@@ -1813,6 +1813,7 @@ fn health_never_reaches_an_agent() {
         ("edit_config", json!({ "action": "list" }), Answers),
         ("edit_config", json!({ "action": "read" }), Answers),
         ("hours", json!({ "action": "list" }), Answers),
+        ("agenda_settings", json!({ "action": "list" }), Answers),
         ("list_rules", json!({}), Answers),
         ("preview_rule", json!({
             "rule": {
@@ -4520,5 +4521,52 @@ fn an_agent_changes_the_hours_a_day_at_a_time() {
     let entry = journal.into_iter().find(|s| s.line == line).expect("said in the window");
     assert!(entry.put_back(), "Undo puts it back");
     assert!(std::fs::read_to_string(&path).unwrap().contains("start = \"09:00\""));
+    let _ = std::fs::remove_file(path);
+}
+
+/// An agenda's own settings through `agenda_settings` (issue #3): listed
+/// with whose each is, its person, what it is for and its busy time, a
+/// closed person's agenda left out and counted, refused by its place; a
+/// field, a value, a person of another relation or no one open, and a
+/// child's agenda made anyone else's, refused before anything is written;
+/// busy time turned through the switch's own door (`agendas::set_busy_time`);
+/// never outside the sealed store.
+#[test]
+fn an_agent_sets_an_agendas_own_settings() {
+    let home = home();
+    let mut server = server();
+    let listed = call(&mut server, "agenda_settings", json!({ "action": "list" }));
+    assert_eq!(listed["isError"], false, "{listed}");
+    let places: Vec<String> = listed["structuredContent"]["agendas"].as_array().unwrap().iter().map(|a| a["agenda"].as_str().unwrap().to_string()).collect();
+    assert!(places.iter().any(|p| p == "household/tilda"), "the opened child's agenda listed: {places:?}");
+    assert!(!places.iter().any(|p| p == "household/quorvelle") && !listed.to_string().contains("Quorvelle"), "the closed child's agenda left out: {listed}");
+    assert!(listed["structuredContent"]["kept_from_agents"].as_u64() >= Some(1), "{listed}");
+    let before = std::fs::read(&home.config).unwrap();
+    for (arguments, said) in [
+        (json!({ "action": "set", "agenda": "household/quorvelle", "field": "busy_time", "value": "no" }), "kept from agents"),
+        (json!({ "action": "set", "agenda": "household/nowhere", "field": "busy_time", "value": "no" }), "has no agenda"),
+        (json!({ "action": "set", "agenda": "household/tilda", "field": "access", "value": "read" }), "field is one of"),
+        (json!({ "action": "set", "agenda": "household/tilda", "field": "busy_time", "value": "maybe" }), "yes or no"),
+        (json!({ "action": "set", "agenda": "household/tilda", "field": "whose", "value": "yours" }), "stays a child's"),
+        (json!({ "action": "set", "agenda": "household/tilda", "field": "area", "value": "play" }), "work, admin or leisure"),
+        (json!({ "action": "set", "agenda": "household/tilda", "field": "person", "value": "sioul:person/nobody" }), "no one of the household open to agents"),
+        (json!({ "action": "set", "agenda": "household/tilda", "field": "person", "value": "sioul:person/p-odile" }), "is not of the relation"),
+        (json!({ "action": "set", "agenda": "household/tilda", "field": "busy_time", "value": "yes" }), "no sealed store"),
+    ] {
+        let refused = call(&mut server, "agenda_settings", arguments.clone());
+        assert_eq!(refused["isError"], true, "{arguments}: {refused}");
+        assert!(text(&refused).contains(said), "{arguments}: {}", text(&refused));
+    }
+    assert_eq!(std::fs::read(&home.config).unwrap(), before, "a refused change leaves the profile as it was");
+
+    // Busy time turned as the agenda's switch turns it: the person's word, in the agenda's own table.
+    let path = home.root.join("config/sioul/config-agendas.toml");
+    std::fs::write(&path, "language = \"en\"\n").unwrap();
+    let config = sioul_core::config::Config::load(&home.config).unwrap();
+    let written = sioul_core::agendas::set_busy_time(&path, &config, "household/tilda", false, &sioul_core::i18n::Translator::new("en")).unwrap();
+    assert!(written.is_some_and(|w| !w.subscribed && w.extensions.is_empty()), "turned as its switch turns it");
+    let after: toml::Table = std::fs::read_to_string(&path).unwrap().parse().unwrap();
+    assert_eq!(after["agenda"]["calendars"]["household/tilda"]["busy_time"].as_str(), Some("no"), "{after}");
+    assert!(sioul_core::agendas::set_busy_time(&path, &config, "household/nowhere", false, &sioul_core::i18n::Translator::new("en")).unwrap().is_none(), "no such agenda: nothing written");
     let _ = std::fs::remove_file(path);
 }

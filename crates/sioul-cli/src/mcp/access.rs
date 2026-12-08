@@ -67,6 +67,22 @@ fn agendas_for_persons(s: &Session) -> (std::collections::BTreeSet<String>, std:
     (persons.closed_agendas(&all), children)
 }
 
+/// The agendas an agent may see and set (`agenda_settings`), with the
+/// household as read: every agenda but a closed person's
+/// (`persons::Persons::closed_agendas`) and Sioul's own calendars of busy
+/// blocks (`Agenda::mirror`); and the places of those kept for a person's sake.
+pub(super) fn open_agendas(s: &Session) -> (Vec<sioul_core::agendas::Agenda>, std::collections::BTreeSet<String>, sioul_core::persons::Persons) {
+    use sioul_core::agendas;
+    use sioul_core::persons::Persons;
+    let papers = s.config.records_root().and_then(|root| sioul_core::papers::Wallet::load(&root).ok()).map(|w| w.papers).unwrap_or_default();
+    let own: Vec<String> = s.config.every_account().filter_map(|a| a.name.clone()).collect();
+    let persons = Persons::as_read(&Persons::default_path(), &s.config.agenda.calendars, &papers, &own);
+    let all: Vec<agendas::Agenda> = agendas::all(&s.config).into_iter().filter(|a| !a.mirror).map(|a| a.with_persons(&persons)).collect();
+    let closed = persons.closed_agendas(&all);
+    let open = all.into_iter().filter(|a| !closed.contains(&a.id)).collect();
+    (open, closed, persons)
+}
+
 /// The papers and persons kept from agents for the persons' sake
 /// (`persons::Persons::kept_from_agents`): the store as this device reads
 /// it, old texts read as Sioul's window reads them when they were not yet.

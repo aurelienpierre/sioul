@@ -822,6 +822,53 @@ pub fn set_field(path: &Path, id: &str, field: &str, value: &str) -> Result<(), 
     set_one(path, id, field, value)
 }
 
+/// What turning an agenda's "Counts as busy time" wrote (`set_busy_time`),
+/// for what follows it where it was turned.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct BusyWritten {
+    /// A calendar subscribed by its address: its own setting, `engagements`.
+    pub subscribed: bool,
+    /// The extensions writing into it, as (extension, its agenda), given the
+    /// same choice (`[extensions.busy]`): their events are written again with
+    /// it by the device that runs the extension, at once by the window that
+    /// turned it, else at its next refresh (`extensions::door::plan`).
+    pub extensions: Vec<(String, String)>,
+    /// Its server keeps the mark (`schedule-calendar-transp`): the word goes
+    /// there at once from the window that turned it when the network allows,
+    /// else after the account's next sync (the window's `busytime::keep_account`).
+    pub server_keeps: bool,
+}
+
+/// An agenda's "Counts as busy time" turned to `counts`, written where it is
+/// kept, as its switch in Agenda ⚙ ▸ Your agendas writes it (the window's
+/// `busytime::set`; an AI agent's `agenda_settings` goes through this one
+/// door too): a calendar subscribed by its address, its `engagements`; any
+/// other, your word (`busy_time`) and the same choice for the extensions
+/// writing into it. None, nothing written, for an agenda not here or one the
+/// switch does not change (another person's, a calendar of holidays:
+/// `BusyTime::changeable`).
+pub fn set_busy_time(path: &Path, config: &Config, at: &str, counts: bool, tr: &crate::i18n::Translator) -> Result<Option<BusyWritten>, String> {
+    let Some(collection) = vdir::collections(Kind::Calendars).into_iter().find(|c| place(c) == at) else { return Ok(None) };
+    let agenda = agenda_of(&collection, config);
+    if !agenda.busy_time.changeable() {
+        return Ok(None);
+    }
+    if collection.account == vdir::SUBSCRIBED {
+        crate::subscribed::set(path, &collection.id, "engagements", if counts { "true" } else { "false" }, tr)?;
+        return Ok(Some(BusyWritten { subscribed: true, ..BusyWritten::default() }));
+    }
+    set_field(path, at, "busy_time", if counts { "yes" } else { "no" })?;
+    // The extensions writing into it: the same choice, where a Sioul 0.1.0 reads it, on every device.
+    let mut extensions = Vec::new();
+    for key in extension_agendas(config, at) {
+        if let Some((extension, its)) = key.split_once('/') {
+            crate::config::set_extension_busy(path, extension, its, counts)?;
+            extensions.push((extension.to_string(), its.to_string()));
+        }
+    }
+    Ok(Some(BusyWritten { subscribed: false, extensions, server_keeps: agenda.busy_time.server_keeps }))
+}
+
 /// `set_field`, one field as it is written.
 fn set_one(path: &Path, id: &str, field: &str, value: &str) -> Result<(), String> {
     let written: Option<String> = match field {

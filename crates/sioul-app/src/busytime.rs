@@ -22,7 +22,7 @@
 //!   child's or a shared agenda your word stays, since its server's opaque
 //!   default for a calendar on your account would otherwise count it.
 
-use crate::backend::{QtThread, Shared, load_config, say};
+use crate::backend::{QtThread, Shared, load_config, say, tr};
 use sioul_core::agendas::{self, Agenda, BusySource, Whose};
 use sioul_core::config::{Account, Config};
 use sioul_core::vdir::{self, Collection, Kind, State};
@@ -45,23 +45,22 @@ pub(crate) fn set(qt: &QtThread, shared: &Arc<Shared>, place: &str, counts: bool
     if !agenda.busy_time.changeable() {
         return String::new();
     }
+    // A calendar subscribed by its address: its own setting, with what follows it in the window.
     if collection.account == vdir::SUBSCRIBED {
         return crate::subscriptions::set_field(qt, shared, &collection.id, "engagements", if counts { "true" } else { "false" });
     }
-    if let Err(problem) = agendas::set_field(&crate::backend::config_path(), place, "busy_time", if counts { "yes" } else { "no" }) {
-        return problem;
+    // Your word, and the same choice for the extensions writing into it, where a Sioul 0.1.0
+    // reads it: written as an AI agent's change writes them (`agendas::set_busy_time`).
+    let written = match agendas::set_busy_time(&crate::backend::config_path(), &config, place, counts, tr()) {
+        Ok(Some(written)) => written,
+        Ok(None) => return String::new(),
+        Err(problem) => return problem,
+    };
+    // Their events written again with it here when this device runs the extension.
+    for (extension, its) in &written.extensions {
+        crate::extensions::choose_busy(qt, extension, its, counts);
     }
-    // The extensions writing into it: the same choice, where a Sioul 0.1.0 reads it, on every
-    // device; their events written again with it here when this device runs the extension.
-    for key in agendas::extension_agendas(&config, place) {
-        if let Some((extension, its)) = key.split_once('/') {
-            if let Err(problem) = sioul_core::config::set_extension_busy(&crate::backend::config_path(), extension, its, counts) {
-                return problem;
-            }
-            crate::extensions::choose_busy(qt, extension, its, counts);
-        }
-    }
-    if agenda.busy_time.server_keeps {
+    if written.server_keeps {
         let (qt, place) = (qt.clone(), place.to_string());
         std::thread::spawn(move || {
             if let Err(problem) = push(&load_config(), &place) {
