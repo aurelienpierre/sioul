@@ -245,6 +245,7 @@ impl Contracts {
     pub fn save(&self) -> Result<(), String> {
         crate::filelock::with_lock(&self.root.join(MANIFEST), || self.write())?;
         crate::changes::said(crate::changes::Kind::Money);
+        crate::wiring::signals::raise("contract");
         Ok(())
     }
 

@@ -140,8 +140,9 @@ pub struct Act {
 pub const MARK_OFF: &str = "mark-off";
 
 /// The acts that make a new object, whose result a rule made: a task (from a
-/// model, a call's), a step of a task, an appointment (`Acts::making`).
-pub const MAKES: &[&str] = &["task", "step", "event"];
+/// model, a call's), a step of a task, an appointment, a paper (kept from a
+/// message, a letter or a site's file) (`Acts::making`).
+pub const MAKES: &[&str] = &["task", "step", "event", "paper", "paper-kept"];
 
 /// How long a pending act is tried again (milliseconds): a week.
 pub const PENDING_MS: i64 = 7 * 86_400_000;

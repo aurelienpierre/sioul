@@ -430,6 +430,8 @@ impl Wallet {
         crate::filelock::with_lock(&self.root.join(MANIFEST), || self.write())?;
         // Every view of a paper reads it again (the Papers page, a person's page, the dates asked).
         crate::changes::said(crate::changes::Kind::Papers);
+        // The rules read papers again at their next pass.
+        crate::wiring::signals::raise("paper");
         Ok(())
     }
 

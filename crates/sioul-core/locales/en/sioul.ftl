@@ -11839,6 +11839,19 @@ rules-tell-body-item = { $event ->
         [contact-changes] A contact changed: { $title }
         [contact-birthday-nears] A birthday within a week: { $title }
         [contact-is-deleted] A contact was removed: { $title }
+        [paper-is-made] A paper was kept: { $title }
+        [paper-renewal-nears] A paper is soon to renew: { $title }
+        [paper-ends] A paper came to its end: { $title }
+        [paper-changes] A paper changed: { $title }
+        [paper-is-deleted] A paper was removed: { $title }
+        [letter-scan-arrives] A letter was scanned: { $title }
+        [letter-is-read] A letter was read: { $title }
+        [letter-date-nears] A letter's date asked is within a week: { $title }
+        [letter-changes] A letter changed: { $title }
+        [letter-is-deleted] A letter was removed: { $title }
+        [contract-notice-nears] A contract's last day of notice nears: { $title }
+        [site-notifies] A site sent a notification: { $title }
+        [site-offers-file] A site offers a file: { $title }
        *[event-is-over] An event is over: { $title }
     }
 rules-call-said-comes-in = Call from { $who }
@@ -12586,3 +12599,88 @@ rule-act-tied = { $wrote ->
        *[yes] { $Subject } tied.
     }
 rules-action-tied = { $type } tied to it: { $action }
+
+# Rules, phase 4: papers, paper letters, contracts, sites (wiring/filed.rs).
+rules-event-paper-is-made = is kept
+rules-event-paper-ends = comes to its end
+rules-event-paper-changes = changes
+rules-event-paper-is-deleted = is removed
+rules-event-letter-is-read = is read
+rules-event-letter-date-nears = has its date asked within a week
+rules-event-letter-changes = changes
+rules-event-letter-is-deleted = is removed
+rules-event-contract-renews = renews
+rules-event-contract-ended = ends
+rules-field-paper-type = its type
+rules-field-paper-family = its family
+rules-field-paper-for = whom it is for
+rules-field-paper-title = its name
+rules-field-paper-file = a file
+rules-field-paper-date = a day it holds until
+rules-field-letter-sender = its sender
+rules-field-letter-type = what it is
+rules-field-letter-amount = the amount it states
+rules-field-letter-date = a date asked
+rules-field-letter-registered = sent registered
+rules-field-letter-reference = its reference
+rules-field-letter-for = whom it is for
+rules-field-letter-project = its project
+rules-field-contract-title = its name
+rules-field-contract-party = who it is with
+rules-field-site-site = the site
+rules-field-site-type = the site's type
+rules-field-site-area = what the site is for
+rules-field-site-title = the notification's title
+rules-field-site-text = the notification's words
+rules-field-site-file = the file's name
+rules-field-site-file-type = the file's type
+rules-choice-family-identity = identity
+rules-choice-family-health = health
+rules-choice-family-home = home
+rules-choice-family-money = money
+rules-choice-family-legal = procurations and measures
+rules-choice-family-warranty = a warranty
+rules-choice-family-other = another paper
+rules-choice-type-formal-notice = a formal notice
+rules-choice-type-decision = a decision
+rules-choice-type-tax-notice = a tax notice
+rules-choice-type-reminder = a reminder
+rules-choice-type-bill = a bill
+rules-choice-type-appointment = an appointment
+rules-choice-type-acknowledgment = an acknowledgment of receipt
+rules-choice-type-attestation = an attestation
+rules-choice-type-contract = a contract
+rules-choice-type-mailbox = a personal space (a secure mailbox)
+rules-choice-type-chat = a chat
+rules-choice-type-video = video calls
+rules-choice-type-social = a social network
+rules-choice-type-dating = dating and friendship
+rules-choice-type-other = something else
+rules-choice-file-type-pdf = a PDF
+rules-choice-file-type-image = an image
+rules-choice-file-type-document = a document
+rules-choice-file-type-archive = an archive
+rules-choice-file-type-calendar = an invitation
+rules-choice-file-type-audio = a sound
+rules-choice-file-type-video = a video
+rules-choice-file-type-text = a text
+rules-action-paper-set-for = say whom it is for
+rules-action-letter-tie-to-project = tie it to a project
+rules-once-paper-kept = Each file kept once, by the rule, what offered it and the file's content; a file kept already gets the tie.
+rules-refused-no-file = It holds no file to keep.
+rules-refused-letter-gone = The letter is no longer there.
+rules-refused-paper-gone = The paper is no longer there.
+rules-refused-infected-file = The antivirus refused its file: it is not kept.
+rules-tell-title-item = For one of your rules
+rule-act-paper-kept = { $wrote ->
+        [no] { $Subject }: { $paper } was in Papers already.
+       *[yes] { $Subject }: { $paper } is in Papers now.
+    }
+rule-act-paper-for = { $wrote ->
+        [no] { $Subject } said whom it is for already.
+       *[yes] { $Subject }: whom it is for written.
+    }
+rule-act-letter-project = { $wrote ->
+        [no] { $Subject } was in the project { $project } already.
+       *[yes] { $Subject } tied to the project { $project }.
+    }

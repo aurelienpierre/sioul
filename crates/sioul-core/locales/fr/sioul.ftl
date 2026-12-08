@@ -12283,6 +12283,19 @@ rules-tell-body-item = { $event ->
         [contact-changes] Un contact a changé : { $title }
         [contact-birthday-nears] Un anniversaire dans la semaine : { $title }
         [contact-is-deleted] Un contact a été supprimé : { $title }
+        [paper-is-made] Un papier a été gardé : { $title }
+        [paper-renewal-nears] Un papier est bientôt à renouveler : { $title }
+        [paper-ends] Un papier est arrivé à sa fin : { $title }
+        [paper-changes] Un papier a changé : { $title }
+        [paper-is-deleted] Un papier a été supprimé : { $title }
+        [letter-scan-arrives] Une lettre a été scannée : { $title }
+        [letter-is-read] Une lettre a été lue : { $title }
+        [letter-date-nears] La date demandée par une lettre est dans la semaine : { $title }
+        [letter-changes] Une lettre a changé : { $title }
+        [letter-is-deleted] Une lettre a été supprimée : { $title }
+        [contract-notice-nears] Le dernier jour de préavis d’un contrat approche : { $title }
+        [site-notifies] Un site a envoyé une notification : { $title }
+        [site-offers-file] Un site propose un fichier : { $title }
        *[event-is-over] Un événement est passé : { $title }
     }
 rules-call-said-comes-in = Appel de { $who }
@@ -13026,3 +13039,88 @@ rule-act-tied = { $wrote ->
        *[yes] { $Subject } : relié.
     }
 rules-action-tied = { $type } parmi ses liens : { $action }
+
+# Règles, phase 4 : papiers, lettres papier, contrats, sites (wiring/filed.rs).
+rules-event-paper-is-made = est gardé
+rules-event-paper-ends = arrive à sa fin
+rules-event-paper-changes = change
+rules-event-paper-is-deleted = est supprimé
+rules-event-letter-is-read = est lue
+rules-event-letter-date-nears = a sa date demandée dans la semaine
+rules-event-letter-changes = change
+rules-event-letter-is-deleted = est supprimée
+rules-event-contract-renews = se renouvelle
+rules-event-contract-ended = prend fin
+rules-field-paper-type = son type
+rules-field-paper-family = sa famille
+rules-field-paper-for = pour qui il est
+rules-field-paper-title = son nom
+rules-field-paper-file = un fichier
+rules-field-paper-date = un jour jusqu’où il vaut
+rules-field-letter-sender = son expéditeur
+rules-field-letter-type = ce qu’elle est
+rules-field-letter-amount = le montant qu’elle indique
+rules-field-letter-date = une date demandée
+rules-field-letter-registered = envoyée en recommandé
+rules-field-letter-reference = sa référence
+rules-field-letter-for = pour qui elle est
+rules-field-letter-project = son projet
+rules-field-contract-title = son nom
+rules-field-contract-party = avec qui il est passé
+rules-field-site-site = le site
+rules-field-site-type = le type du site
+rules-field-site-area = ce pour quoi est le site
+rules-field-site-title = le titre de la notification
+rules-field-site-text = les mots de la notification
+rules-field-site-file = le nom du fichier
+rules-field-site-file-type = le type du fichier
+rules-choice-family-identity = identité
+rules-choice-family-health = santé
+rules-choice-family-home = logement
+rules-choice-family-money = argent
+rules-choice-family-legal = procurations et mesures
+rules-choice-family-warranty = une garantie
+rules-choice-family-other = un autre papier
+rules-choice-type-formal-notice = une mise en demeure
+rules-choice-type-decision = une décision
+rules-choice-type-tax-notice = un avis d’impôt
+rules-choice-type-reminder = une relance
+rules-choice-type-bill = une facture
+rules-choice-type-appointment = un rendez-vous
+rules-choice-type-acknowledgment = un accusé de réception
+rules-choice-type-attestation = une attestation
+rules-choice-type-contract = un contrat
+rules-choice-type-mailbox = un espace personnel (une messagerie sécurisée)
+rules-choice-type-chat = une messagerie instantanée
+rules-choice-type-video = des appels vidéo
+rules-choice-type-social = un réseau social
+rules-choice-type-dating = rencontres et amitié
+rules-choice-type-other = autre chose
+rules-choice-file-type-pdf = un PDF
+rules-choice-file-type-image = une image
+rules-choice-file-type-document = un document
+rules-choice-file-type-archive = une archive
+rules-choice-file-type-calendar = une invitation
+rules-choice-file-type-audio = un son
+rules-choice-file-type-video = une vidéo
+rules-choice-file-type-text = un texte
+rules-action-paper-set-for = dire pour qui il est
+rules-action-letter-tie-to-project = la relier à un projet
+rules-once-paper-kept = Chaque fichier gardé une fois, selon la règle, ce qui l’a proposé et le contenu du fichier ; un fichier déjà gardé reçoit le lien.
+rules-refused-no-file = Il n’a pas de fichier à garder.
+rules-refused-letter-gone = La lettre n’est plus là.
+rules-refused-paper-gone = Le papier n’est plus là.
+rules-refused-infected-file = L’antivirus a refusé son fichier : il n’est pas gardé.
+rules-tell-title-item = Pour l’une de vos règles
+rule-act-paper-kept = { $wrote ->
+        [no] { $Subject } : { $paper } était déjà dans Papiers.
+       *[yes] { $Subject } : { $paper } est maintenant dans Papiers.
+    }
+rule-act-paper-for = { $wrote ->
+        [no] { $Subject } disait déjà pour qui il est.
+       *[yes] { $Subject } : pour qui il est, écrit.
+    }
+rule-act-letter-project = { $wrote ->
+        [no] { $Subject } était déjà dans le projet { $project }.
+       *[yes] { $Subject } : reliée au projet { $project }.
+    }

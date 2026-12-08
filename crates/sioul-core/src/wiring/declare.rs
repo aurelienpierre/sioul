@@ -20,7 +20,7 @@ use serde::Serialize;
 
 /// The phase of the wiring this Sioul runs: what is declared with a phase
 /// above it is shown as coming.
-pub const PHASE: u8 = 3;
+pub const PHASE: u8 = 4;
 
 /// The longest chain of rules: a rule acting on what another rule made, at
 /// most this many steps from the first object (design, decision 5).
@@ -252,6 +252,11 @@ pub struct TypeDecl {
     pub read: Option<Reader>,
     /// What happened to one of its objects (`objects`).
     pub happened: Option<Happened>,
+    /// What you keep yourself (a task, a paper, a contract you noted): a rule
+    /// about it may hook on its event alone, with no condition
+    /// (`needs_condition`). What others send you (mail, calls, letters, a
+    /// site's news) always needs one.
+    pub yours: bool,
 }
 
 impl TypeDecl {
@@ -376,6 +381,7 @@ const MESSAGE: TypeDecl = TypeDecl {
     phase: 1,
     read: None,
     happened: None,
+    yours: false,
     events: &[event("arrives", 1), event("is-sent", 2), event("is-said-spam", 7)],
     fields: &[
         field("sender", &[test("is", Value::Addresses)], true),
@@ -550,6 +556,7 @@ const TASK: TypeDecl = TypeDecl {
     phase: 2,
     read: Some(super::objects::tasks_here),
     happened: Some(super::objects::task_happened),
+    yours: true,
     events: &[
         event("is-made", 2),
         event("is-done", 2),
@@ -708,6 +715,7 @@ const EVENT: TypeDecl = TypeDecl {
     phase: 2,
     read: Some(super::objects::events_here),
     happened: Some(super::objects::event_happened),
+    yours: true,
     events: &[event("is-made", 2), event("moves", 2), event("is-over", 2), event("starts-soon", 3), event("is-cancelled", 3), event("changes", 3), event("is-deleted", 3)],
     fields: &[
         later("title", WORDS, 2),
@@ -782,6 +790,7 @@ const NOTE: TypeDecl = TypeDecl {
     phase: 3,
     read: Some(super::objects::notes_here),
     happened: Some(super::objects::note_happened),
+    yours: true,
     events: &[event("is-made", 3), event("changes", 3), event("box-ticked", 3), event("is-deleted", 3)],
     fields: &[later("title", WORDS, 3), later("folder", &[test("is", Value::Text), test("contains", Value::Text)], 3), later("tag", SAME_TEXT, 3), later("tied", PRESENT, 3)],
     actions: &[ActionDecl {
@@ -807,6 +816,7 @@ const CONTACT: TypeDecl = TypeDecl {
     phase: 3,
     read: Some(super::objects::contacts_here),
     happened: Some(super::objects::contact_happened),
+    yours: true,
     events: &[event("is-made", 3), event("changes", 3), event("birthday-nears", 3), event("is-deleted", 3)],
     fields: &[
         later("name", WORDS, 3),
@@ -841,6 +851,7 @@ const MOVEMENT: TypeDecl = TypeDecl {
     phase: 5,
     read: None,
     happened: None,
+    yours: false,
     events: &[event("appears", 5), event("did-not-leave", 5), event("day-comes", 5)],
     fields: &[],
     actions: &[
@@ -864,17 +875,183 @@ const MOVEMENT: TypeDecl = TypeDecl {
 };
 
 /// The types the presets name whose events and actions come in a later
-/// batch, with no fields yet: papers, letters and sites (4), money (5), the clock (6).
+/// batch, with no fields yet: money (5), the clock (6).
 const fn later_type(id: &'static str, group: &'static str, phase: u8, events: &'static [EventDecl], actions: &'static [ActionDecl]) -> TypeDecl {
-    TypeDecl { id, feature: None, group, phase, events, fields: &[], actions, read: None, happened: None }
+    TypeDecl { id, feature: None, group, phase, events, fields: &[], actions, read: None, happened: None, yours: false }
 }
 
 const SUPPLY: TypeDecl = later_type("supply", "money", 5, &[event("runs-low", 5), event("comes-in", 5)], &[ActionDecl { id: "take-out", writes: Writes::Supply, phase: 5, ..LATER }]);
-const PAPER: TypeDecl = later_type("paper", "kept", 4, &[event("renewal-nears", 4)], &[ActionDecl { id: "keep", group: "make", writes: Writes::Paper, phase: 4, ..LATER }]);
-const LETTER: TypeDecl = later_type("letter", "sent", 4, &[event("scan-arrives", 4)], &[ActionDecl { id: "read", writes: Writes::Letter, phase: 4, ..LATER }]);
-const CONTRACT: TypeDecl = later_type("contract", "money", 5, &[event("notice-nears", 5)], &[]);
 const INVOICE: TypeDecl = later_type("invoice", "money", 5, &[event("is-issued", 5), event("is-due", 5)], &[]);
-const SITE: TypeDecl = later_type("site", "moments", 4, &[event("offers-file", 4), event("notifies", 4)], &[]);
+
+/// The families of papers (`papers::Kind::family`).
+pub const PAPER_FAMILIES: &[Choice] = &[
+    Choice { id: "identity", phase: 4 },
+    Choice { id: "health", phase: 4 },
+    Choice { id: "home", phase: 4 },
+    Choice { id: "money", phase: 4 },
+    Choice { id: "legal", phase: 4 },
+    Choice { id: "warranty", phase: 4 },
+    Choice { id: "other", phase: 4 },
+];
+
+/// A paper of your wallet (`papers::Paper`): kept by you, by "Keep in
+/// papers", or by a rule; its renewal and its end are its own moments.
+const PAPER: TypeDecl = TypeDecl {
+    id: "paper",
+    feature: None,
+    group: "kept",
+    phase: 4,
+    read: Some(super::filed::papers_here),
+    happened: Some(super::filed::paper_happened),
+    yours: true,
+    events: &[event("is-made", 4), event("renewal-nears", 4), event("ends", 4), event("changes", 4), event("is-deleted", 4)],
+    fields: &[
+        later("type", &[test("is", Value::PaperKind), test("is-not", Value::PaperKind)], 4),
+        FieldDecl { id: "family", tests: CHOICE_TESTS, choices: PAPER_FAMILIES, open: false, proof: false, phase: 4 },
+        later("for", &[test("is", Value::Person), test("is-not", Value::Person)], 4),
+        later("title", WORDS, 4),
+        later("file", PRESENT, 4),
+        // It holds until a day (an identity card, an insurance): what "its renewal nears" and "it ends" read.
+        later("date", PRESENT, 4),
+    ],
+    actions: &[
+        // A letter's scan or a site's file kept as a paper, after the antivirus, as `keep-attachments` keeps a message's.
+        ActionDecl {
+            id: "keep",
+            group: "make",
+            params: &[param("kind", Value::PaperKind, false), param("title", Value::Text, false), param("for", Value::Person, false)],
+            writes: Writes::Paper,
+            undo: true,
+            once: "rules-once-paper-kept",
+            refuses: &["rules-refused-infected-file", "rules-refused-too-large", "rules-refused-write", "rules-refused-no-papers", "rules-refused-no-file"],
+            phase: 4,
+            run: Some(super::filed::run_keep),
+            back: Some(super::dispatch::back_paper),
+            records: &["paper-kept"],
+        },
+        // Whom it is for, when it says nobody yet: never over a holder you wrote.
+        ActionDecl {
+            id: "set-for",
+            group: "self",
+            params: &[param("for", Value::Person, true)],
+            writes: Writes::Paper,
+            undo: true,
+            once: "rules-once-record",
+            refuses: &["rules-refused-no-papers", "rules-refused-paper-gone"],
+            phase: 4,
+            run: Some(super::filed::run_set_for),
+            back: Some(super::filed::back_set_for),
+            records: &["paper-for"],
+        },
+    ],
+};
+
+/// What a paper letter is (`letters::Kind`).
+pub const LETTER_TYPES: &[Choice] = &[
+    Choice { id: "formal-notice", phase: 4 },
+    Choice { id: "decision", phase: 4 },
+    Choice { id: "tax-notice", phase: 4 },
+    Choice { id: "reminder", phase: 4 },
+    Choice { id: "bill", phase: 4 },
+    Choice { id: "appointment", phase: 4 },
+    Choice { id: "acknowledgment", phase: 4 },
+    Choice { id: "attestation", phase: 4 },
+    Choice { id: "contract", phase: 4 },
+    Choice { id: "other", phase: 4 },
+];
+
+/// A paper letter (`letters::Letter`): its scan arrives, it is read (the
+/// OCR, preset G.1's own module), its date asked nears.
+const LETTER: TypeDecl = TypeDecl {
+    id: "letter",
+    feature: None,
+    group: "sent",
+    phase: 4,
+    read: Some(super::filed::letters_here),
+    happened: Some(super::filed::letter_happened),
+    yours: false,
+    events: &[event("scan-arrives", 4), event("is-read", 4), event("date-nears", 4), event("changes", 4), event("is-deleted", 4)],
+    fields: &[
+        later("sender", CONTAINS, 4),
+        FieldDecl { id: "type", tests: CHOICE_TESTS, choices: LETTER_TYPES, open: false, proof: false, phase: 4 },
+        later("amount", NUMBER_TESTS, 4),
+        // It asks something by a date (`letters::Reading::deadline`).
+        later("date", PRESENT, 4),
+        later("registered", PRESENT, 4),
+        later("reference", &[test("exists", Value::None), test("missing", Value::None), test("is", Value::Text)], 4),
+        later("for", &[test("is", Value::Person), test("is-not", Value::Person)], 4),
+        later("project", &[test("is", Value::Project), test("is-not", Value::Project), test("exists", Value::None), test("missing", Value::None)], 4),
+    ],
+    actions: &[
+        // Read by the OCR (preset G.1): its own module, as today.
+        ActionDecl { id: "read", writes: Writes::Letter, phase: 4, ..LATER },
+        ActionDecl {
+            id: "tie-to-project",
+            group: "tie",
+            params: &[ParamDecl { id: "project", value: Value::Project, required: true, fixed: true, from: &[] }],
+            writes: Writes::Letter,
+            undo: true,
+            once: "rules-once-record",
+            refuses: &["rules-refused-no-project", "rules-refused-letter-gone"],
+            phase: 4,
+            run: Some(super::filed::run_letter_project),
+            back: Some(super::filed::back_letter_project),
+            records: &["letter-project"],
+        },
+    ],
+};
+
+/// A contract you noted (`contracts::Contract`): its notice day nears now
+/// (preset F.6); its renewal, its end and the rest with money (batch 3).
+const CONTRACT: TypeDecl = TypeDecl {
+    id: "contract",
+    feature: None,
+    group: "money",
+    phase: 4,
+    read: Some(super::filed::contracts_here),
+    happened: Some(super::filed::contract_happened),
+    yours: true,
+    events: &[event("notice-nears", 4), event("renews", 5), event("ended", 5)],
+    fields: &[later("title", WORDS, 4), later("party", CONTAINS, 4)],
+    actions: &[],
+};
+
+/// What a site is (`sites::TYPES`).
+pub const SITE_TYPES: &[Choice] = &[
+    Choice { id: "mailbox", phase: 4 },
+    Choice { id: "chat", phase: 4 },
+    Choice { id: "video", phase: 4 },
+    Choice { id: "social", phase: 4 },
+    Choice { id: "dating", phase: 4 },
+    Choice { id: "other", phase: 4 },
+];
+
+/// A site kept open in Sioul (`sites::Site`): it notifies (its news kept
+/// for the Porch, `sites::Notices`), it offers a file (a download on the
+/// Sites page, raised by the window: `filed::Engine::on_site_file`).
+const SITE: TypeDecl = TypeDecl {
+    id: "site",
+    feature: None,
+    group: "moments",
+    phase: 4,
+    read: Some(super::filed::site_notices_here),
+    happened: Some(super::filed::site_happened),
+    yours: false,
+    events: &[event("notifies", 4), event("offers-file", 4)],
+    fields: &[
+        // The site, by its name or its id in Sioul.
+        later("site", SAME_TEXT, 4),
+        FieldDecl { id: "type", tests: CHOICE_TESTS, choices: SITE_TYPES, open: false, proof: false, phase: 4 },
+        choice("area", AREAS),
+        // Its news: the notification's title and words.
+        later("title", WORDS, 4),
+        later("text", WORDS, 4),
+        // The file it offers: its name, its type.
+        later("file", CONTAINS, 4),
+        FieldDecl { id: "file-type", tests: CHOICE_TESTS, choices: ATTACHMENT_KINDS, open: false, proof: false, phase: 4 },
+    ],
+    actions: &[],
+};
 const CLOCK: TypeDecl = later_type("clock", "moments", 6, &[event("moment-begins", 6), event("day-comes", 6)], &[]);
 
 /// Which way a call went: theirs ("in"), yours ("out").
@@ -895,6 +1072,7 @@ const CALL: TypeDecl = TypeDecl {
     phase: 1,
     read: None,
     happened: None,
+    yours: false,
     // `rings` is the screening's moment alone (`offered`); `comes-in`: any call of theirs, once
     // it ended; `voicemail`: a voicemail left, as the phone's history says it. `ends` comes later.
     events: &[event("rings", 1), event("comes-in", 2), event("is-missed", 1), event("is-answered", 1), event("voicemail", 2), event("ends", 6)],
@@ -922,9 +1100,10 @@ const CALL: TypeDecl = TypeDecl {
 /// follows a missed call (its line says "Missed call at …"), marking a task
 /// done anything but a missed call, a ringing or a call nobody answered; an
 /// action on a note or a card, that note or card; declining a call, the
-/// moment it rings. A notice, a task from a model, "Tie it to…" and the
-/// actions on a task or an appointment (the object itself, or the ones tied
-/// to it) follow anything.
+/// moment it rings; a paper kept, a letter (its scan) or a file a site
+/// offers; whom a paper is for, that paper; a letter's project, that letter.
+/// A notice, a task from a model, "Tie it to…" and the actions on a task or
+/// an appointment (the object itself, or the ones tied to it) follow anything.
 pub fn after(then_kind: &str, action: &str) -> &'static [&'static str] {
     match (then_kind, action) {
         ("task", "call-back") => &["call/is-missed", "call/voicemail"],
@@ -934,6 +1113,10 @@ pub fn after(then_kind: &str, action: &str) -> &'static [&'static str] {
         ("message", _) => &["message"],
         ("note", _) => &["note"],
         ("contact", _) => &["contact"],
+        // A letter's scan or a site's file kept as a paper; whom a paper is for, after the paper.
+        ("paper", "keep") => &["letter", "site/offers-file"],
+        ("paper", _) => &["paper"],
+        ("letter", _) => &["letter"],
         _ => &[],
     }
 }
@@ -983,10 +1166,11 @@ pub fn follows(when_kind: &str, event: &str, then_kind: &str, action: &str) -> b
 /// Whether the engine does the action for a rule: declining a call is the
 /// phone's screening's alone, which decides before the phone rings, from
 /// what each phone's calls say (Settings ▸ Devices ▸ the phone's card ▸
-/// Calls); applying a guest's reply is its preset's own module's: declared,
-/// read in the presets, never one of your rules'.
+/// Calls); applying a guest's reply, and reading a letter (the OCR), are
+/// their presets' own modules': declared, read in the presets, never one of
+/// your rules'.
 pub fn by_engine(then_kind: &str, action: &str) -> bool {
-    !matches!((then_kind, action), ("call", "decline") | ("event", "apply-reply"))
+    !matches!((then_kind, action), ("call", "decline") | ("event", "apply-reply") | ("letter", "read"))
 }
 
 /// Whether a rule about `kind` needs a condition: for what others send you
@@ -995,7 +1179,7 @@ pub fn by_engine(then_kind: &str, action: &str) -> bool {
 /// December 2026, B68: every object declares its events "so rules always
 /// have a condition to hook on").
 pub fn needs_condition(kind: &str) -> bool {
-    of(kind).is_none_or(|t| t.group != "kept")
+    of(kind).is_none_or(|t| !t.yours)
 }
 
 /// Sioul itself: the actions that belong to no object.
@@ -1006,6 +1190,7 @@ const SIOUL: TypeDecl = TypeDecl {
     phase: 1,
     read: None,
     happened: None,
+    yours: false,
     events: &[],
     fields: &[],
     actions: &[
@@ -1366,11 +1551,12 @@ const PRESETS: &[PresetDecl] = &[
     PresetDecl { conditions: &[("kind", "is", &["bounce"])], ..preset("bounce-said", "A.19", ("message", "arrives"), ("message", "tie-to-sent"), 2) },
     preset("bank-line-joined", "F.3", ("movement", "appears"), ("movement", "join"), 5),
     preset("budget-presets-counted", "F.4", ("movement", "day-comes"), ("movement", "plan"), 5),
-    PresetDecl { with: &[("level", "now")], ..preset("contract-notice-told", "F.6", ("contract", "notice-nears"), ("none", "tell"), 5) },
+    PresetDecl { with: &[("level", "now")], ..preset("contract-notice-told", "F.6", ("contract", "notice-nears"), ("none", "tell"), 4) },
     PresetDecl { with: &[("level", "now")], params: &[("days", "reminders.payment_days")], ..preset("invoice-due-told", "F.7", ("invoice", "is-due"), ("none", "tell"), 5) },
     preset("letter-read", "G.1", ("letter", "scan-arrives"), ("letter", "read"), 4),
     PresetDecl { with: &[("level", "now")], ..preset("paper-renewal-told", "G.2", ("paper", "renewal-nears"), ("none", "tell"), 4) },
-    preset("site-file-kept", "G.3", ("site", "offers-file"), ("paper", "keep"), 4),
+    // A file a secure mailbox offers (a bank's statement, the tax office's notice) kept as a paper, without its card: off until you turn it on.
+    PresetDecl { conditions: &[("type", "is", &["mailbox"])], ..preset("site-file-kept", "G.3", ("site", "offers-file"), ("paper", "keep"), 4) },
 ];
 
 /// Presets the engine could run but whose own module runs them already:
@@ -1380,12 +1566,21 @@ const BESIDE_ITS_OWN: &[&str] = &["codes-told"];
 /// Presets whose own module runs them, which a rule of yours would now do a
 /// second time (what you keep needs no condition since phase 3): never offered
 /// beside their module, until they move into the engine.
-const RUN_ELSEWHERE: &[&str] = &["bigger-task-closes", "wait-over-told", "date-asked-reminded", "event-reminded", "preparation-set-aside", "paired-task-follows", "invitation-replies-read"];
+const RUN_ELSEWHERE: &[&str] = &["bigger-task-closes", "wait-over-told", "date-asked-reminded", "event-reminded", "preparation-set-aside", "paired-task-follows", "invitation-replies-read", "letter-read"];
 
 /// Presets the rules' engine runs (`wiring::call` for calls, `engine` for
 /// the others): no module of their own; their switch and choices are theirs
 /// (`[presets.<id>]`), each on until you turn it off.
-pub const BY_ENGINE: &[&str] = &["missed-call-task", "call-closes-task", "payment-refused-task", "send-closes-task", "sign-in-joins-code", "site-notice-folds", "bounce-said"];
+pub const BY_ENGINE: &[&str] = &["missed-call-task", "call-closes-task", "payment-refused-task", "send-closes-task", "sign-in-joins-code", "site-notice-folds", "bounce-said", "paper-renewal-told", "contract-notice-told", "site-file-kept"];
+
+/// Presets the engine runs that stay off until you turn them on (phase 4):
+/// a site's file kept as a paper skips the card that asks where it goes.
+pub const OFF_UNTIL_SAID: &[&str] = &["site-file-kept"];
+
+/// Presets that moved into the engine in phase 4, acting from the moment
+/// this device first ran phase 4 (`engine::presets_from`): what their old
+/// module told before is never told a second time.
+pub const SINCE_PHASE_FOUR: &[&str] = &["paper-renewal-told", "contract-notice-told", "site-file-kept"];
 
 /// The model of task "payment-refused-task" names: Sioul's own, never in
 /// your list of models (`engine::builtin_model`), named in your language.
@@ -1612,7 +1807,20 @@ mod tests {
                 ("call", "comes-in"),
                 ("call", "is-missed"),
                 ("call", "is-answered"),
-                ("call", "voicemail")
+                ("call", "voicemail"),
+                ("paper", "is-made"),
+                ("paper", "renewal-nears"),
+                ("paper", "ends"),
+                ("paper", "changes"),
+                ("paper", "is-deleted"),
+                ("letter", "scan-arrives"),
+                ("letter", "is-read"),
+                ("letter", "date-nears"),
+                ("letter", "changes"),
+                ("letter", "is-deleted"),
+                ("contract", "notice-nears"),
+                ("site", "notifies"),
+                ("site", "offers-file")
             ]
         );
         assert!(!offered("call", "rings") && offered("call", "is-missed"), "a call's ring is the screening's alone");
@@ -1639,6 +1847,9 @@ mod tests {
                 ("event", "give-category"),
                 ("note", "tag"),
                 ("contact", "add-to-group"),
+                ("paper", "keep"),
+                ("paper", "set-for"),
+                ("letter", "tie-to-project"),
                 ("none", "tell"),
                 ("none", "tie")
             ]
@@ -1657,6 +1868,11 @@ mod tests {
         assert!(follows("contact", "birthday-nears", "none", "tell") && follows("note", "changes", "none", "tie") && follows("contact", "is-made", "task", "make"));
         assert!(follows("message", "arrives", "task", "mark-done") && !phase_two("message", "arrives", "task", "mark-done"), "new in phase 3");
         assert!(!needs_condition("task") && !needs_condition("note") && needs_condition("message") && needs_condition("call"));
+        // Phase 4: papers and contracts are yours, letters and sites come from others; a paper is kept after a letter
+        // or a site's file alone, and preset G.1 (the OCR) stays in its own module.
+        assert!(!needs_condition("paper") && !needs_condition("contract") && needs_condition("letter") && needs_condition("site"));
+        assert!(follows("letter", "is-read", "paper", "keep") && follows("site", "offers-file", "paper", "keep") && !follows("site", "notifies", "paper", "keep") && !follows("message", "arrives", "paper", "set-for"));
+        assert!(follows("letter", "is-read", "task", "make") && follows("paper", "renewal-nears", "none", "tell") && !by_engine("letter", "read"));
         // Phase 2: a notice and a task from a model after calls, tasks and events; the task a sent message was for, done.
         assert!(follows("message", "arrives", "task", "make") && follows("call", "is-missed", "task", "make") && follows("task", "is-done", "none", "tell") && follows("event", "moves", "task", "make"));
         assert!(follows("message", "is-sent", "task", "mark-done") && !follows("message", "is-sent", "message", "keep-attachments") && !follows("call", "rings", "none", "tell"));

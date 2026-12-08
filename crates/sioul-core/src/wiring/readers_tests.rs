@@ -94,8 +94,10 @@ fn the_presets_say_what_sioul_does_by_itself() {
         assert_eq!(preset.runs, if declare::BY_ENGINE.contains(&preset.id) { "engine" } else { "as-today" }, "{}", preset.id);
     }
     // The engine runs the calls' two; codes told, which it could run, is never offered beside its own notice.
+    // Phase 4: a contract's notice, a paper's renewal and a site's file (G.3, off until said); the letters' reading (G.1) stays its own.
     let offered: Vec<&str> = presets.iter().filter(|p| p.offered).map(|p| p.id).collect();
-    assert_eq!(offered, ["missed-call-task", "call-closes-task", "payment-refused-task", "send-closes-task", "sign-in-joins-code", "site-notice-folds", "bounce-said"]);
+    assert_eq!(offered, ["missed-call-task", "call-closes-task", "payment-refused-task", "send-closes-task", "sign-in-joins-code", "site-notice-folds", "bounce-said", "contract-notice-told", "paper-renewal-told", "site-file-kept"]);
+    assert!(declare::from_preset("letter-read").is_none(), "the OCR, its own module");
     let codes = presets.iter().find(|p| p.id == "codes-told").unwrap();
     assert!(codes.rule.problem().is_none() && codes.phase == 1, "it could run");
     assert!(declare::from_preset("codes-told").is_none() && declare::from_preset("supplies-used").is_none(), "shown, not offered");

@@ -156,7 +156,7 @@ impl Engine<'_> {
         if self.rules.read_only() {
             return empty;
         }
-        let presets = engine::presets_from(&self.config, self.presets_since);
+        let presets = self.presets();
         let rules: Vec<(&Rule, String)> = self.rules.running().chain(&presets).filter(|r| kinds.contains(r.when.kind.as_str())).map(|r| (r, engine::same(r))).collect();
         let now = self.now.timestamp().as_second();
         let moment = Moment { now, today: self.now.date(), zone: self.zone.clone() };
@@ -295,7 +295,7 @@ impl Engine<'_> {
     /// once (two would both see one change). The signals raised meanwhile
     /// are taken: this pass reads what they named.
     pub fn on_items_here(&self, tr: &Translator) -> Outcome {
-        let presets = engine::presets_from(&self.config, self.presets_since);
+        let presets = self.presets();
         let kinds = watched(self.rules.running().chain(&presets));
         let _ = crate::wiring::signals::take();
         if kinds.is_empty() {
