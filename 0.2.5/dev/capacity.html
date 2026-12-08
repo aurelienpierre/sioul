@@ -1,0 +1,6346 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Sioul adapts the demands of work, institutions and money to the person: mail, tasks and everyday admin planned around attention, energy, health and rest, on your own devices.">
+      
+      
+        <meta name="author" content="Aurélien Pierre">
+      
+      
+        <link rel="canonical" href="https://sioul.aurelienpierre.com/0.2.5/dev/capacity.html">
+      
+      
+        <link rel="prev" href="./tasks.html">
+      
+      
+        <link rel="next" href="./pauses.html">
+      
+      
+        
+          <link rel="alternate" href="/0.2.5/" hreflang="en">
+        
+          <link rel="alternate" href="/0.2.5/fr/" hreflang="fr">
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.svg">
+      <meta name="generator" content="zensical-0.0.67">
+    
+    
+      
+        <title>What a day holds - Sioul</title>
+      
+    
+    
+      
+        
+      
+      <link rel="stylesheet" href="../assets/stylesheets/modern/main.4ae390e2.min.css">
+      
+        
+          
+        
+        <link rel="stylesheet" href="../assets/stylesheets/modern/palette.96d1a7e4.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
+    
+      
+
+    
+    
+  
+  <meta name="robots" content="noindex">
+  
+  <link rel="icon" type="image/png" sizes="32x32" href="../assets/images/favicon-32.png">
+  <link rel="apple-touch-icon" href="../assets/images/apple-touch-icon.png">
+
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer" aria-label="Navigation"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#what-a-day-holds-costs-gain-and-time-in-the-plan" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+        <aside class="md-banner">
+          <div class="md-banner__inner md-grid md-typeset">
+            
+            <div class="sioul-version">This is the guide of Sioul 0.2.5, published on 8 December 2026, as it was that day.
+      <a href="/">The guide of the version in development</a> ·
+      <a href="https://github.com/aurelienpierre/sioul/releases/tag/v0.2.5" rel="noopener">Download 0.2.5</a>
+  <label class="sioul-version__choice" hidden>Guide for
+    <select data-sioul-versions data-lang="en"></select>
+  </label>
+  </div>
+  <script>
+  (function () {
+    var select = document.querySelector("[data-sioul-versions]");
+    if (!select || !window.fetch) return;
+    var french = select.getAttribute("data-lang") === "fr";
+    fetch("/versions.json").then(function (answer) {
+      return answer.ok ? answer.json() : Promise.reject();
+    }).then(function (versions) {
+      // The version this page belongs to: the folder its address starts with, else main (the root).
+      function split() {
+        var rest = location.pathname.replace(/^\//, ""), here = "";
+        versions.forEach(function (v) { if (v.path && rest.indexOf(v.path) === 0) here = v.path; });
+        return { here: here, page: rest.slice(here.length) };
+      }
+      var now = split();
+      versions.forEach(function (v) {
+        var option = document.createElement("option"), title = v.version;
+        if (!v.path) {
+          title = french ? "en développement (main)" : "in development (main)";
+        } else if (v.date) {
+          var day = new Date(v.date + "T12:00:00");
+          title += " (" + day.toLocaleDateString(french ? "fr-FR" : "en-GB", { day: "numeric", month: "long", year: "numeric" }) + ")";
+        }
+        option.value = v.path;
+        option.textContent = title;
+        option.selected = v.path === now.here;
+        select.appendChild(option);
+      });
+      select.parentNode.hidden = false;
+      select.addEventListener("change", function () {
+        var page = split().page;
+        var home = "/" + select.value + (page.indexOf("fr/") === 0 ? "fr/" : "");
+        var target = "/" + select.value + page;
+        fetch(target, { method: "HEAD" }).then(function (answer) {
+          location.href = answer.ok ? target : home;
+        }, function () { location.href = home; });
+      });
+    }).catch(function () {});
+  })();
+  </script>
+
+          </div>
+          
+        </aside>
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="./.." title="Sioul" class="md-header__button md-logo" aria-label="Sioul" data-md-component="logo">
+      
+  <img src="../assets/images/logo.svg" alt="Sioul">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer" aria-label="Navigation">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-menu" viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Sioul
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              What a day holds
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to light colours"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to light colours" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun-moon" viewBox="0 0 24 24"><path d="M12 2v2M14.837 16.385a6 6 0 1 1-7.223-7.222c.624-.147.97.66.715 1.248a4 4 0 0 0 5.26 5.259c.589-.255 1.396.09 1.248.715M16 12a4 4 0 0 0-4-4M19 5l-1.256 1.256M20 12h2"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to dark colours"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to dark colours" for="__palette_2" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Colours as the system has them"  type="radio" name="__palette" id="__palette_2">
+    
+      <label class="md-header__button md-icon" title="Colours as the system has them" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-moon" viewBox="0 0 24 24"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+      <div class="md-header__option">
+  <div class="md-select">
+    
+    <button class="md-header__button md-icon" aria-label="Select language">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-languages" viewBox="0 0 24 24"><path d="m5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6"/></svg>
+    </button>
+    <div class="md-select__inner">
+      <ul class="md-select__list">
+        
+          <li class="md-select__item">
+            <a href="/0.2.5/" hreflang="en" class="md-select__link">
+              English
+            </a>
+          </li>
+        
+          <li class="md-select__item">
+            <a href="/0.2.5/fr/" hreflang="fr" class="md-select__link">
+              Français
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</div>
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search" aria-label="Search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog" aria-label="Search">
+  <button type="button" class="md-search__button">
+    Search
+  </button>
+</div>
+      
+    
+    <div class="md-header__source">
+      
+        <a href="https://github.com/aurelienpierre/sioul" title="Go to repository" class="md-source" rel="noopener">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    aurelienpierre/sioul
+  </div>
+</a>
+      
+    </div>
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="./.." title="Sioul" class="md-nav__button md-logo" aria-label="Sioul" data-md-component="logo">
+      
+  <img src="../assets/images/logo.svg" alt="Sioul">
+
+    </a>
+    Sioul
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/aurelienpierre/sioul" title="Go to repository" class="md-source" rel="noopener">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    aurelienpierre/sioul
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1" >
+        
+          
+          <label class="md-nav__link" for="__nav_1" id="__nav_1_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  User guide
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_1_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  User guide
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Home
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_2" id="__nav_1_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  About Sioul
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  About Sioul
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/why.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Why Sioul works this way
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/how-it-is-built.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  How Sioul is built
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/research.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Built on research, and on refusals
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/glossary.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sioul's words
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_3" id="__nav_1_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Getting started
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Getting started
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/getting-started.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Getting started
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/install.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Install
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/first-steps.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The window and signing in
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/going-further.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Going further
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/second-device.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A second device
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_4" id="__nav_1_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sioul for…
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_4_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_4">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Sioul for…
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/for-parents.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Parents
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/clients.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Consultants and freelancers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/for-developers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Developers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/for-coworking.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Co-working
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/for-beauticians.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Beauticians
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/for-makers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Craftsmen and artists
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/for-health-professionals.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Health professionals
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_5" id="__nav_1_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The window
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_5_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_5">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  The window
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/porch.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The Porch
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/mail.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Mail
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/tasks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tasks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/agenda.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Agenda
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/contacts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Contacts and the map
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/notes.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Notes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/projects.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Projects
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/supplies.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Supplies
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/time.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Time and invoices
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/budgets.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Budgets and bank accounts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/papers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Papers and letters
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/health.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Health
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/sites.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sites
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/bookmarks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Bookmarks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/rules.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Rules: what Sioul does when something happens
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/accounts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Accounts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/settings.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Settings
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_6" id="__nav_1_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Across Sioul
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_6_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_6">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Across Sioul
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/hours.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Hours: work, your admin, leisure, meals, sleep
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/notifications.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What reaches you, and when
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/pauses.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Pauses: Free time and Pause
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/calls.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Calls: who may ring, and when
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/texts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Texts: read and sent from your computer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/ties.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Ties: the chain from any thing
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/sharing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sharing between your devices
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/ai-agent.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Using an AI agent
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_7" id="__nav_1_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reference
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_7">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Reference
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/status.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What is built, and how far it was tried
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/testing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  How Sioul is tested
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/compatibility.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Works with
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/without-sioul.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Your admin stays usable without Sioul
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/every-app.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Every app that reads what you keep
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/privacy-security.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Privacy and security
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/security-plan.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A security plan you can live with
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/health-data.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Health data and a certified host
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/technical.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  For technical readers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://sioul.aurelienpierre.com/dev/index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  For developers: the design notes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../privacy.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Privacy policy
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../terms.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Terms of use
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../support.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Support Sioul
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  For developers
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  For developers
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Overview
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_2" id="__nav_2_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Start here
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Start here
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./start-here.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A map of the code
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./rust.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Rust
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./qt-quick.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Qt Quick and QML
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./cxx-qt.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The bridge: CXX-Qt
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./fluent.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Strings: Fluent
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./android-basics.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Android, the basics
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./end-to-end.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A feature, end to end
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_3" id="__nav_2_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Design
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Design
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./design.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Design
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What the research says
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./roadmap.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Roadmap
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_4" id="__nav_2_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Research
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_4_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_4">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Research
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The research notes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/tasks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Starting and keeping up with tasks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/done-for-the-day.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Done for today
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/life-admin.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Life admin, beyond tasks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/wearables.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  One's own watch
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/platform.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Google, security keys, GitHub
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/bundling.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Bitwarden, antivirus, sounds, weather
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/capacity-budget.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A day's capacity
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/wellbeing-gain.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Well-being gain as a budget
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/time-estimation.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  How long things take
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/meal-prompts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Meals, naps and sleep prompts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/emergency-pause.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The pause for overwhelming moments
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/global-pause.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Free time, the good moment
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/call-screening.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Screening phone calls
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/android-chats.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Chats on Android
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/sms.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Texts and notifications on the computer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/android-providers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Android's providers and DAVx⁵
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/spam-filter.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The spam filter's evidence
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/openpgp-card.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  OpenPGP on a security key
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/colour.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Colours on the screen
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/calls.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Devices of calls in sites
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/secure-mailboxes.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Secure mailboxes and their record
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/agendas.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Parents, children and two homes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/availability-sharing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sharing one's availability
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/budgets.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Budgets from one income to the next
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/money-ledger.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Money movements, fees and payouts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/persons.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The persons one does admin for
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/mail-topics.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sorting mail by topic
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/link-graph.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The chain of ties
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/android-holding.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Holding other apps' notifications
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/devices.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A device for each part of life
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/invoicing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Invoices: the law and the standard
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/calendar-contacts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  An event's contact and categories
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_5" id="__nav_2_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Building
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_5_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_5">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Building
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./building.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Building and running
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./android.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Android
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./architecture.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Architecture
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./i18n.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Languages
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./words.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The words Sioul looks for
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_6" id="__nav_2_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reference
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_6_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_6">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Reference
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./api.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  API reference
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./qml.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  QML files
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_7" id="__nav_2_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Mail
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_7">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Mail
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./porch.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The Porch
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./spam-filter.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Your own spam filter
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./topics.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Mail topics
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./client.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Mail, contacts, calendars
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./servers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What Sioul asks of a server
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./persons.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Persons
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./clients.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Clients and their files
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./notes-folder.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The notes folder
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./virtual-secretary.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Virtual Secretary
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_8" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_2_8" id="__nav_2_8_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tasks and time
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_8_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_2_8">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Tasks and time
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./tasks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tasks, notes, links, focus
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What a day holds
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="capacity.html" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What a day holds
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-what-you-give-and-where-it-is-kept" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        1. What you give, and where it is kept
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="1. What you give, and where it is kept">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-form" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The form
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-heaviness" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        2. Heaviness
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-the-ratings-the-plan-uses" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        3. The ratings the plan uses
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-load" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        4. Load
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-how-long-things-take-your-estimate-corrected" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        5. How long things take: your estimate corrected
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-the-days-free-time" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        6. The day's free time
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-what-a-day-holds-budgets" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        7. What a day holds: budgets
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8-the-plans-days" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        8. The plan's days
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#9-the-day-laid-out" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        9. The day laid out
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#10-what-gives-back-the-minimum" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        10. What gives back: the minimum
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#11-never-shown" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        11. Never shown
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#12-to-check-over-time" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        12. To check over time
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#13-open" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        13. Open
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./pauses.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The two pauses
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./attention.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What reaches you, and when
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./notifications.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Notifications
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./do-not-disturb.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Do not disturb
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./reviews.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The end of the day
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./areas.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Areas and hours
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./reminders.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reminders
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./rules.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Rules
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./projects.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Projects, time, invoices
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./sounds.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sounds
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_9" id="__nav_2_9_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Money and papers
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_9_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_9">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Money and papers
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./accounting.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Accounting
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./papers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Papers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./supplies.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Supplies
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_10" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_10" id="__nav_2_10_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Elsewhere
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_10_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_10">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Elsewhere
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./formats.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Formats and the way out
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./compatibility.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Compatibility
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./extensions.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Extensions
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./google.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Google
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./microsoft.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Microsoft
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./github.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  GitHub
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./sites.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sites
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./bookmarks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Bookmarks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./colour.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Colours on the screen
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./health.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Health
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./database.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Several devices
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./store.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The sealed store
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./texts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Texts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./ai.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  AI
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./mcp.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  AI agents (MCP)
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  
+                    
+                    
+                    
+                      
+                    
+                    
+                      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+                      <div class="md-sidebar-button__wrapper">
+                        <label class="md-sidebar-button" for="__toc"></label>
+                      </div>
+                    
+                  
+                  <div class="md-sidebar__inner">
+                    
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-what-you-give-and-where-it-is-kept" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        1. What you give, and where it is kept
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="1. What you give, and where it is kept">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-form" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The form
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-heaviness" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        2. Heaviness
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-the-ratings-the-plan-uses" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        3. The ratings the plan uses
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-load" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        4. Load
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-how-long-things-take-your-estimate-corrected" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        5. How long things take: your estimate corrected
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-the-days-free-time" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        6. The day's free time
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-what-a-day-holds-budgets" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        7. What a day holds: budgets
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8-the-plans-days" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        8. The plan's days
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#9-the-day-laid-out" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        9. The day laid out
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#10-what-gives-back-the-minimum" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        10. What gives back: the minimum
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#11-never-shown" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        11. Never shown
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#12-to-check-over-time" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        12. To check over time
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#13-open" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        13. Open
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+  
+  
+
+
+<h1 id="what-a-day-holds-costs-gain-and-time-in-the-plan">What a day holds: costs, gain and time in the plan<a class="headerlink" href="#what-a-day-holds-costs-gain-and-time-in-the-plan" title="Permanent link">&para;</a></h1>
+<p>The plan learns three things from your own record:</p>
+<ul>
+<li>how long your tasks take against your first guess;</li>
+<li>how much a day holds for you, cost by cost;</li>
+<li>how much of a day should give back.</li>
+</ul>
+<p>It lays each day with them, and says in words why a day holds what it holds.</p>
+<p>Nothing is guessed from behaviour alone (<a href="design.html">design.md</a>): what a day holds is learned only from the days whose outcome you gave yourself, and from the ratings you gave; a day you did not say counts for nothing. This is a planning aid. It makes no health claim. The evidence for pacing is thin, most thresholds below are informed guesses, and people differ more than any default (criterion 51 of <a href="research/capacity-budget.html">research/capacity-budget.md</a>).</p>
+<p>Each rule below is marked:</p>
+<ul>
+<li><strong>R</strong>: from research. The criterion and its study are named; the criteria are in <a href="research/capacity-budget.html">capacity-budget.md</a> (CB), <a href="research/wellbeing-gain.html">wellbeing-gain.md</a> (G) and <a href="research/time-estimation.html">time-estimation.md</a> (TE).</li>
+<li><strong>G</strong>: a guess. A default to tune, named in the code as a constant.</li>
+<li><strong>V</strong>: to check over time. Says which data, which signal, and when (last section).</li>
+</ul>
+<p>Code:</p>
+<ul>
+<li><code>crates/sioul-core/src/capacity.rs</code>: ratings, loads, ratios, the day's free time, budgets, the gain minimum, the balance and reasons in words;</li>
+<li><code>demands.rs</code>: costs, gain, heaviness, felt ratings;</li>
+<li><code>plan.rs</code>: days;</li>
+<li><code>dayview.rs</code>: the day laid out;</li>
+<li><code>timelog.rs</code>: the type of time records;</li>
+<li><code>tasks.rs</code>: the first estimate, <code>set_felt</code>;</li>
+<li><code>crates/sioul-app/src/capacity.rs</code>: the window's side.</li>
+</ul>
+<h2 id="1-what-you-give-and-where-it-is-kept">1. What you give, and where it is kept<a class="headerlink" href="#1-what-you-give-and-where-it-is-kept" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>What</th>
+<th>Where</th>
+<th>Written as</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Four costs (thinking, feelings, worry or anxiety, body and senses) and a gain, 0–10 each, unsaid until said</td>
+<td>task panel, event form, as tiles (<a href="#the-form">the form</a>)</td>
+<td><code>X-SIOUL-COST:COGNITIVE=3;EMOTIONAL=5;ANXIETY=7;BODY=2</code>, <code>X-SIOUL-GAIN:6</code></td>
+</tr>
+<tr>
+<td>How it was, said after the task, optional</td>
+<td>"How was it?" on finishing, the task panel</td>
+<td><code>X-SIOUL-FELT-COST;X-SIOUL-ON=20261006:ANXIETY=3</code>, <code>X-SIOUL-FELT-GAIN;X-SIOUL-ON=20261006:6</code>: one rating per day, the newest five kept in the task</td>
+</tr>
+<tr>
+<td>The first estimate</td>
+<td>written by Sioul when a task first gets an estimate</td>
+<td><code>X-SIOUL-ESTIMATE-FIRST:PT30M</code></td>
+</tr>
+<tr>
+<td>Heavy or light</td>
+<td>computed from the costs once one is rated, else chosen</td>
+<td><code>X-SIOUL-ENERGY:HEAVY</code> (no line for usual)</td>
+</tr>
+<tr>
+<td>How a time record's minutes were known</td>
+<td>the timer, the Time page</td>
+<td><code>kind = "measured" / "typed" / "corrected"</code> in <code>time/YYYY-MM.toml</code></td>
+</tr>
+<tr>
+<td>Dropped, apart from deleting</td>
+<td>the task panel</td>
+<td><code>STATUS:CANCELLED</code></td>
+</tr>
+<tr>
+<td>How the day went: too much / about right / too empty</td>
+<td>the end of the work day, the evening's review</td>
+<td><code>reviews/YYYY-MM.toml</code> (<a href="reviews.html">reviews.md</a>)</td>
+</tr>
+<tr>
+<td>Days learned from, even days, the start, time for you</td>
+<td>Tasks ⚙, "What a day holds"</td>
+<td><code>[planning]</code> in <code>config.toml</code></td>
+</tr>
+</tbody>
+</table>
+<p>All of it travels as the rest does:</p>
+<ul>
+<li>costs, felt ratings and the first estimate inside the task or the event, through CalDAV;</li>
+<li>time records, reviews and settings through the sharing's "time" and "settings" parts, sealed.</li>
+</ul>
+<p>Every device holding the same record plans the same day: nothing learned is stored, it is replayed from the record each time (section 6).</p>
+<p><strong>Details:</strong></p>
+<ul>
+<li><strong>Body and senses</strong> is the fourth cost: physical effort, standing, sensory load, noise, crowds. R: CB4 (NICE NG206; Chu 2018: crashes after physical and sensory load; Raymaker 2020: sensory load in autistic burnout).</li>
+<li><strong>The first estimate is written once.</strong> At creation when an estimate is given, or the first time a task without one gets one. Sioul never changes it. A task estimated before this existed has none, ever: its first guess is unknown, and its ratio uses the current estimate. R: TE1, TE32: a later estimate hides the gap.</li>
+<li><strong>Felt ratings are written only by "How was it?"</strong> (<code>tasks::set_felt</code>). The form's save never writes nor clears them.<ul>
+<li>A value the person does not move stays unsaid. It is never copied from the forecast, which would bring back the forecast's bias.</li>
+<li>R: CB6–7 (van Gog 2012; Rachman 1994: anxiety over-predicted beforehand), G5–G6.</li>
+</ul>
+</li>
+<li><strong>Time records written before kinds existed read as "unknown"</strong> and count as typed. The Time page says "not known how". R: TE4, TE15 (Roy, Christenfeld &amp; McKenzie 2005: typed durations are memories; Johnson &amp; Disney 1999).</li>
+<li><strong>A timed record whose minutes you change becomes "corrected"</strong>: on the Time page, or when Sioul cuts a timer left running all night. It still counts as timed: the case TE13 asks to catch at the source. G: corrected weighs as timed.</li>
+</ul>
+<h3 id="the-form">The form<a class="headerlink" href="#the-form" title="Permanent link">&para;</a></h3>
+<p>The four costs and the gain are asked as tiles (<code>CostTiles.qml</code>), in the task panel, the event form and "How was it?". Taking two minutes over what something will cost, against your needs and your capacity, is part of the point, so the form has to be light enough to fill in and plain in what it asks. The data does not change: the same <code>X-SIOUL-COST</code> and <code>X-SIOUL-GAIN</code> values, unsaid until said, and the same plan and budgets.</p>
+<ul>
+<li><strong>Five tiles.</strong> <strong>Thinking</strong>, <strong>Feelings</strong>, <strong>Worry</strong> and <strong>Body and senses</strong>, two by two, then <strong>Gives back</strong> under them. They are the four costs and the gain of the table above, under shorter names; the file keeps <code>COGNITIVE</code>, <code>EMOTIONAL</code>, <code>ANXIETY</code> and <code>BODY</code>.</li>
+<li><strong>A gauge from 0 to 10</strong>: a small cell for 0, then ten cells for 1 to 10.<ul>
+<li>A tap on a cell gives that value. A tap on the value given clears it, back to unsaid. Unsaid is not 0: 0 fills the small cell and reads "nothing".</li>
+<li>With the focus on a tile (Tab goes from one to the next), a digit gives 0 to 9, <strong>+</strong> or <strong>=</strong> gives 10, the arrows step by one, Delete or Backspace clears. From unsaid, the first arrow gives the faint value, the forecast in "How was it?", else 5. An arrow's value is given when the key comes up, not at each repeat.</li>
+<li>A screen reader hears "Thinking: 3, moderate", or "Thinking: unsaid", then the question.</li>
+<li>G: on a touch screen, the cells are 30 pixels wide at least. Where a gauge is narrower, a tap picks the nearest cell, and the tile's margins give 0 and 10.</li>
+</ul>
+</li>
+<li>
+<p><strong>A word beside the number</strong>, after Borg's CR10, the scale session-RPE rates a session with (research.md, finding 36; CB5). Words stand at fixed numbers; a number between two takes the word below it:</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>0</th>
+<th>1</th>
+<th>2</th>
+<th>3–4</th>
+<th>5–6</th>
+<th>7–9</th>
+<th>10</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Costs</td>
+<td>nothing</td>
+<td>very light</td>
+<td>light</td>
+<td>moderate</td>
+<td>hard</td>
+<td>very hard</td>
+<td>the most</td>
+</tr>
+<tr>
+<td>Gives back</td>
+<td>nothing</td>
+<td>a little</td>
+<td>a little</td>
+<td>some</td>
+<td>a good deal</td>
+<td>a lot</td>
+<td>the most</td>
+</tr>
+</tbody>
+</table>
+<p>In French: <em>rien, très léger, léger, modéré, lourd, très lourd, au maximum</em>; <em>rien, un peu, modérément, nettement, beaucoup, pleinement</em>. R: the costs' words follow CR10's anchors in plain words (Borg 1982), as session-RPE uses the scale (Foster et al. 2001). G: the gain's words, for which CR10 has no counterpart.</p>
+</li>
+<li>
+<p><strong>A concrete question in each tile</strong>, never a category alone. Feelings are asked about through what stirs them, for whoever finds feelings hard to name:</p>
+<ul>
+<li>Thinking: "Deciding, many things to hold in mind, something new to learn?"</li>
+<li>Feelings: "Talking to someone, being judged or disappointing someone, a painful reminder?"</li>
+<li>Worry: "A deadline, an answer you wait for, a risk of getting it wrong?"</li>
+<li>Body and senses: "Moving, standing, noise, crowds, screens, travel?"</li>
+<li>Gives back: "Will it give you anything back: rest, joy, meaning?"; in "How was it?", "Did it give you anything back…".</li>
+<li>R: the four sides, from NICE NG206 and the admin-burden findings (research.md, finding 36; CB1–4). G: the questions themselves, which no study tested.</li>
+</ul>
+</li>
+<li><strong>Faint values from what you felt before</strong> (<code>FeltIndex::proposal</code>): for each value the form leaves unsaid, the median of the last five said after the same item (the same task, or tasks of the same title), else after tasks of the same kind, rounded to a whole number, a half up. It is section 3's order without the forecast, since the form is where the forecast is said.<ul>
+<li>They show faintly on the unsaid tiles only, and nothing faint is written.</li>
+<li><strong>Looks right</strong> writes them all, in one save. A tap on a tile gives that tile alone; the others stay faint.</li>
+<li>A line says where they come from: this task, tasks of its kind, or both.</li>
+<li>An event has none: nothing is felt after an event.</li>
+</ul>
+</li>
+<li><strong>"How was it?"</strong> has the same tiles and no faint values. Each gauge shows the forecast as a thin mark across its cell, so that foreseen and felt compare at a glance. Only what you tap is kept as felt: the forecast is never copied (above).</li>
+<li><strong>Width.</strong> The tiles stand in two columns, or in one under 360 pixels, and on a touch screen wherever two columns would make a cell narrower than 30 pixels (a phone held upright). The word sits beside the gauge where the cells keep their size (14 pixels with a mouse, 30 with a finger), else beside the number. The cards that hold the tiles have no width cap of their own (<a href="qt-quick.html#a-computer-a-tablet-and-a-phone">qt-quick.md</a>, "An editing card's width").</li>
+</ul>
+<h2 id="2-heaviness">2. Heaviness<a class="headerlink" href="#2-heaviness" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>A task is as heavy as its highest cost</strong>, whichever it is, body included:<ul>
+<li>3 or less: light;</li>
+<li>4 to 6: usual;</li>
+<li>7 or more: heavy;</li>
+<li>"gives back" when the gain is 5 or more and no cost is above 3.</li>
+<li>R: CB9 (Schmeck 2015; Redelmeier &amp; Kahneman 1996: remembered load follows peaks).</li>
+<li>G: the thresholds 3, 7, 5 (<code>Level::LIGHT_TOP</code>, <code>HEAVY_FROM</code>, <code>GIVES_FROM</code>).</li>
+</ul>
+</li>
+<li><strong>Once a cost is rated, the word is computed</strong>, shown rather than chosen, and written to <code>X-SIOUL-ENERGY</code> so that older versions and other views agree. A file whose word disagrees with its costs is set right at its next save. No cost rated: the word chosen stands.</li>
+<li><strong>What gives back takes no room and is offered, never planned</strong> (as before), unless it has a date asked: a date makes it a duty, so the plan lays it like a light step. G: the date guard; without it, a dated admin task rated gain 5 and cost 2 would vanish from the plan.</li>
+<li><strong>The plan's heaviness uses the ratings it plans with</strong> (section 3): a call forecast at anxiety 9 and felt at 4 the last five times is planned as usual.</li>
+</ul>
+<h2 id="3-the-ratings-the-plan-uses">3. The ratings the plan uses<a class="headerlink" href="#3-the-ratings-the-plan-uses" title="Permanent link">&para;</a></h2>
+<p>For each cost and the gain, in this order (<code>FeltIndex::rates</code>):</p>
+<ol>
+<li>the median of the last five ratings said after the same item: the same task (a repeating one keeps its own five), or tasks with the same title, accents and case aside;</li>
+<li>else the forecast;</li>
+<li>else, for what the forecast leaves unsaid, the median of the last five said after tasks of the same kind (call, write…);</li>
+<li>else unsaid.</li>
+</ol>
+<p>R: G6 (median of the last five after-ratings), CB6 (after-task ratings for learning). G: the order item, forecast, kind; five.</p>
+<h2 id="4-load">4. Load<a class="headerlink" href="#4-load" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>The load of an item is its rating × its hours</strong>, every item counting at least half an hour, so a ten-minute dreaded call is not free.<ul>
+<li>Per cost: only the costs rated.</li>
+<li>In total: the item's heaviness rating, its highest cost when any is rated, else its word: light 2, usual 4, heavy 7, gives back 2.</li>
+<li>R: CB10 (session-RPE: Foster 2001; Haddad 2017), CB11.</li>
+<li>G: 30 minutes; 2 / 4 / 7 / 2.</li>
+</ul>
+</li>
+<li><strong>The total is the highest, not the sum of the costs.</strong> The research's total is the sum (CB28), itself an inference (CB-Q7). But an unrated item has only a word: with the sum, a rated item would weigh up to four times an unrated one of the same word. The total stays on the heaviness you chose: "the highest rating over all cost axes". G.</li>
+<li><strong>A day's load</strong>:<ul>
+<li>tasks by the minutes worked on them that day (their records);</li>
+<li>a task finished that day without any record, at its corrected length;</li>
+<li>time noted for a project alone, as usual work;</li>
+<li>events by their length, with their own ratings, else as usual;</li>
+<li>a task's time block (an event pinning a task: <a href="tasks.html">tasks.md</a>, "Pinned to a time") never as an event: it is the task's time, counted with the task, by its records like any task; a block over without the task done counts for nothing;</li>
+<li>meals, naps and sleep never (they are needs, G4).</li>
+<li>A task rated after it that day counts with that day's rating.</li>
+<li>R: CB10, CB12. G: events without ratings counted as usual (biased; said here).</li>
+</ul>
+</li>
+</ul>
+<h2 id="5-how-long-things-take-your-estimate-corrected">5. How long things take: your estimate corrected<a class="headerlink" href="#5-how-long-things-take-your-estimate-corrected" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>The ratio</strong> is y = ln(time spent / first estimate), with all records summed (TE7, TE14):<ul>
+<li>on finished tasks of every area alike, work, your admin and leisure, with or without a project: each teaches yours and its kind's (<code>capacity::tests::the_ratio_learns_from_every_area</code>);</li>
+<li>on finished tasks only, never on dropped or open ones (TE14);</li>
+<li>a whole's time with its steps', at every depth (<code>capacity::TaskTime</code>): a timer runs on the step being done, so a whole done through its steps holds little or none of its own; the steps' minutes join the whole's, weighed as their own records say, once the whole is finished. A step never teaches on its own: parts are guessed otherwise than wholes (Forsyth &amp; Burt 2008). The Time page's table reads the same sums (<code>capacity::tests::a_whole_s_time_holds_its_steps_time</code>);</li>
+<li>with the whole's own first estimate, else its current one (a task estimated before it was kept), never its steps' estimates summed: a whole with no estimate of its own teaches nothing.</li>
+</ul>
+</li>
+<li><strong>Weights</strong>:<ul>
+<li>by days since it was finished, halving every 4.5 days (TE8: 4–5);</li>
+<li>times how its minutes were known: timed (measured or corrected) 1, typed or unknown 0.25, mixed by minutes. G: 0.25 (TE15: "little").</li>
+<li>Robust: y is pulled in to three scaled median deviations of its median from five tasks on, and always held within ×8 and ÷8. Real overruns stay; a timer left running all night stops ruling (TE13: Leys 2013, Huber 1964).</li>
+<li>Tasks older than 90 days are not looked at. G.</li>
+</ul>
+</li>
+<li><strong>Yours</strong>: μ = w·ȳ + (1 − w)·ln 1.1, with w = min(1, n / 9), where n counts the weights of the tasks behind it (typed ones count little). Your ratio stands on its own from nine tasks. Before that it is pulled toward 1.1× (σ 0.5). R: TE9. G: 1.1, 9, the linear pull.</li>
+<li><strong>Per kind, pulled toward yours</strong>: μ_k = w_k·ȳ_k + (1 − w_k)·μ, with w_k = n_k / (n_k + 5). The kind is the task's area (work, admin, leisure):<ul>
+<li>three groups, always known;</li>
+<li>they differ in what a task is (focused work, forms and calls);</li>
+<li>the task kinds (call, write…) are often unsaid and number seven or more, and dozens of kinds with two tasks each add noise (TE10, time-estimation.md 5.5).</li>
+<li>R: TE10 (Efron &amp; Morris 1975). G: 5, the area.</li>
+</ul>
+</li>
+<li><strong>The plan lays each task at its corrected length</strong>: your estimate × exp(μ_k), for a task with an estimate of its own.<ul>
+<li>You still see your own estimate; the corrected one is never written back nor pre-filled.</li>
+<li>The focus timer and fog's small steps use yours.</li>
+<li>R: TE16, TE32.</li>
+<li>G: the correction applies to your estimate as it stands, revised or not. V4.</li>
+</ul>
+</li>
+<li>
+<p><strong>On request, in the task panel</strong>: "Tasks like this usually take about 1.3× the first guess; the plan already allows for it."</p>
+<ul>
+<li>Only when the kind's ratio stands on five tasks or more and differs from 1× by 15 % or more.</li>
+<li>A property of the plan and of the kind, never of you.</li>
+<li>R: TE25–26 (Kluger &amp; DeNisi 1996, Hattie &amp; Timperley 2007). G: 5, 15 %.</li>
+</ul>
+</li>
+<li>
+<p><strong>Where the person sees it</strong>: the Time page's "Done in this period, by area" (<code>timereport::estimates_by_area</code>): for the tasks done in the period that the page shows, the time spent on them with their steps' (<code>TaskTime</code>, as the ratio reads it) beside their own first estimate (else the current one), summed per area, each task once, under the area it leans to (<code>TaskAreas::leaning</code>: its own area; else, among its areas, those its categories say, so that a leisure task in a personal project counts as leisure; the first of them, work, then admin, then leisure), steps of a bigger task left out as here; three lines at most, one line of help, never a ratio or a grade (§11).</p>
+</li>
+</ul>
+<h2 id="6-the-days-free-time">6. The day's free time<a class="headerlink" href="#6-the-days-free-time" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Each day keeps free time for steps running long</strong>: the 85th percentile of the day's total less the sum of its steps' corrected lengths. It is unassigned, after the last step, within the day's hours, never added to a step.<ul>
+<li>The total comes from a simulation of 2000 days: one effect shared by the day's steps, d ~ N(0, 0.3 σ²), each step its own, ε ~ N(0, 0.7 σ²).</li>
+<li>σ is 0.5 widened by √(1 + 1/n) for n finished tasks (√2 with none): thin data gets a wider interval, so a higher percentile in effect (TE20). From ten tasks, it is the robust spread of y around its kind, widened the same way.</li>
+<li>The draws are seeded by the date and the steps' UIDs: the same day and steps give the same free time on every device.</li>
+</ul>
+</li>
+<li><strong>Fitted as the day fills, never sized for steps that are gone.</strong><ul>
+<li>As each step goes into a day, the plan checks that the day still holds its steps plus their free time, cutting a long step to the part that fits.</li>
+<li>The check uses the Fenton–Wilkinson form of the same model: a lognormal matched to the mean and variance of the day's total, the shared effect included. It is cheap enough to run at each step (Fenton 1960; TE18).</li>
+<li>Once every step is laid, the free time kept is the seeded simulation's, on the steps actually laid. It is never more than the day has left.</li>
+<li>An earlier version sized each day's free time on a first layout, then laid the days again. A long step then left the day while its free time stayed: three hours kept free for nothing, and the next step gone from today.</li>
+</ul>
+</li>
+<li><strong>Never more than a third of a day's room.</strong> With thin data the 85th percentile of a long step is about its own length again; the cap keeps two thirds of the day for steps. When it binds, the margin is simply smaller, and nothing is said. G: a third.</li>
+<li><strong>The next step keeps part of today.</strong> When the free time and the slot for you would leave the plan's next step nothing today, it takes what is left of today's room, as before free time was kept, so that Now and the day agree. This holds for a started step and any other next step. Only a step that cannot be cut (its margins) goes whole to the first day that holds it.<ul>
+<li>R: TE16–18 (Halkjelsvik &amp; Jørgensen 2018: add means, not medians; Trietsch 2012: activities move together), TE20 (Meeker 2017), Critical Chain's shared buffer.</li>
+<li>G: P85 (TE17: 80–90), 0.3, 2000, a third, the next step's exception.</li>
+</ul>
+</li>
+<li><strong>Today is weighed by what was finished today.</strong> Their y less their kind's gives today's effect, pulled toward an ordinary day: d̂ = Σ r / (n + 0.7/0.3), its spread narrowed as it should. Today's free time is then simulated around d̂: a slow morning keeps more of the afternoon free. A fast morning lays nothing more. R: TE19. G: only slowing.</li>
+</ul>
+<h2 id="7-what-a-day-holds-budgets">7. What a day holds: budgets<a class="headerlink" href="#7-what-a-day-holds-budgets" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>One budget per cost and one in total</strong>, in load units (section 4).</li>
+<li><strong>The start</strong>, before your days say more: "As now" by default.<ul>
+<li>"As now": your fullest weekday's hours of usual work plus two heavy hours fit under the 85 % fill: B₀ = (4·H + 2·3) / 0.85, H in hours. Nothing changes on day one.</li>
+<li>Each cost starts at the total: a cost of an item never passes its highest, so a cost's budget binds only once your days have lowered it.</li>
+<li>"Lighter" is three quarters, "much lighter" half: CB24's "about half of a recent full day", the advice to start pacing at half (#MEAction guide).</li>
+<li>There is no "fuller": "as now" leaves the hours as the only limit already.</li>
+<li>R: CB24. G: the formula, 0.75, 0.5.</li>
+</ul>
+</li>
+<li><strong>Replayed, day by day, each time.</strong> From the first day with an outcome (at most 180 days back), over the days of the record. A day without an outcome weighs nothing: it is neither light nor full. R: CB13, CB15 (Moussa 2019, REDI; Benson 2021: missing is not zero).</li>
+<li><strong>On each day with an outcome, in this order</strong> (<code>capacity::learn</code>):<ol>
+<li><strong>A drop.</strong><ul>
+<li>When the day was too much, look at the two days before it. A cost that had used 80 % or more of that day's budget, and was not blamed yet, falls by a fifth at once. That day is then blamed: two bad days after one full day lower it once.</li>
+<li>The total is treated the same way. Never below a quarter of the start.</li>
+<li>R: CB20 (NICE NG206: crashes come hours to days later; Chu 2018; Chiu &amp; Jain 1989, multiplicative decrease).</li>
+<li>G: two days back (research: 1–3), 80 %, a fifth, a quarter, blaming once.</li>
+</ul>
+</li>
+<li><strong>A freeze.</strong><ul>
+<li>Three days too much within seven hold every rise back.</li>
+<li>The freeze lifts after seven days with an outcome and none too much.</li>
+<li>A new baseline may stay lower: nothing brings the old one back.</li>
+<li>R: CB21 (NICE 1.11.15). G: the lift rule.</li>
+</ul>
+</li>
+<li><strong>What full good days showed.</strong> Fine days (about right or too empty) that used 70 % or more of their budget count, each at most 1.2 × that budget. A lighter day that went fine says only "at least this much". Their mean is weighted by days, halving every five, within the window (28 days by default, 14 to 90, your setting). R: CB15a (Tobin 1958, censored values), CB16–17 (Muth 1960; Visible's 14-day baseline), CB23. G: 70 %, 1.2.</li>
+<li><strong>A rise.</strong><ul>
+<li>When not frozen, toward that mean, a tenth at most, and only:<ul>
+<li>after seven days with an outcome, all fine, all within the window, using 80 % or more of their budget on average;</li>
+<li>and a week after the cost's last change.</li>
+</ul>
+</li>
+<li>What was learned weighs in proportion to the days with an outcome in the window: full weight from fourteen days. Before that, it is pulled toward the start.</li>
+<li>R: CB19 (NICE: never a fixed increase, only after stability; WHO's pacing phases: ≥7 days each; Levitt 1971; Chiu &amp; Jain 1989), CB24–25.</li>
+<li>G: a tenth a week, 80 %, fourteen days.</li>
+</ul>
+</li>
+<li><strong>Never down from good days.</strong> Good days below the budget never lower it; it falls only through the drop. R: CB15b.</li>
+</ol>
+</li>
+<li><strong>The cap.</strong> No day is planned above the heaviest fine day of the last 30 plus a tenth, per cost and in total, once three such days are known on that cost. R: CB22 (Frandsen 2025: a single session 10 % past the longest of 30 days raised injury). G: three days.</li>
+</ul>
+<h2 id="8-the-plans-days">8. The plan's days<a class="headerlink" href="#8-the-plans-days" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Each day is filled up to 85 % of each budget and of the total</strong>, after what its events already hold. R: CB27–28. G: 85 % (CB-Q18).</li>
+<li><strong>Today goes by its weather</strong>, which only ever lowers it (CB37):<ul>
+<li>clear 100 %, haze 60 %, fog 30 %, of both its room and its budgets;</li>
+<li>fog stays the day said bad. CB36's bad day is about 60 %, but haze already is, so fog goes lower, as its room already did.</li>
+<li>G: fog 30 %.</li>
+</ul>
+</li>
+<li><strong>After a pause</strong> (<a href="pauses.html">pauses.md</a>): the rest of today, and tomorrow if you ask, hold no more than a hazy day, 60 % of the room and the budgets and one heavy step, the morning's weather unchanged (<code>pause::today_level</code>). R: CB36 (the bad day, about 60 %), P23.</li>
+<li><strong>Free time's moved end</strong> (<a href="pauses.html">pauses.md</a>): today's room grows by the stretch the end of work moved, for light steps only, laid there first; the budgets do not grow (hours, not capacity). R: GP9, GP12–GP13; O: light steps only.</li>
+<li><strong>The days before and after an event whose highest cost is 7 or more</strong> take one heavy task fewer and hold three quarters of their budgets. R: CB34 (#MEAction "radical rest"; NICE 1.11.4 pre-emptive rest; Chu 2018). G: 7, three quarters, one fewer.</li>
+<li><strong>A step too heavy for what the day still holds</strong> goes to a later day. A long step that can be cut takes the part the budget lets in, a quarter of an hour at least. A step heavier than an ordinary empty day's budget gets a day of its own: the first day with no other task.</li>
+<li><strong>A task with margins is never cut</strong>, by decision:<ul>
+<li>the plan lays it whole on the first day whose room holds it with its margins;</li>
+<li>longer than any day's room, it gets a day of its own;</li>
+<li>the day lays it whole in a gap that holds it, else not today.</li>
+</ul>
+</li>
+<li><strong>A task pinned to a time</strong> (its time block, an event: <a href="tasks.html">tasks.md</a>, "Pinned to a time") is laid on its block's day first, whatever the room or the budgets: the block's time, its margins and a pause around it leave that day's room once, as an event's would, and the task is counted there at its block's minutes, its own load and heaviness, never an event's besides. Laid first, it is what each other step of that day is weighed against: the budgets, the heavy steps a day takes and the free time kept for steps running long all see it (the free time grows with its minutes too). Longer than its block, its rest goes on from the next day. The time budget until a date asked counts its block once (<code>plan::cushion</code>). A step given a time today by a drag before blocks (<code>X-SIOUL-AT</code>, read still) stays today, at its time, as before.</li>
+<li><strong>Half an hour of each day with two hours of room or more</strong> is kept for the time-for-you slot after the day's costliest block (section 9). G.</li>
+<li><strong>Even days</strong>, off by default.<ul>
+<li>With them, the plan is made once to see the coming week's load, events included, then again with each day held to the week's mean on each cost, never above 85 % of its budget.</li>
+<li>For energy-limiting illness, where a full day then an empty one is the boom and bust to avoid.</li>
+<li>R: CB35 (NICE; Andrews 2012). G: the seven-day mean.</li>
+</ul>
+</li>
+</ul>
+<h2 id="9-the-day-laid-out">9. The day laid out<a class="headerlink" href="#9-the-day-laid-out" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Order</strong>:<ul>
+<li>never two heavy steps in a row: when the next step in the plan's order is heavy after a heavy one, one of the next three that is not, and is free to go, comes first;</li>
+<li>two steps weighing most on the same cost (4 or more) are kept apart the same way;</li>
+<li>nothing goes before what it waits for.</li>
+<li>R: CB29–30 (Meijman &amp; Mulder 1998; Albulescu 2022; NICE 1.11.4 "alternate and vary"; de Jonge &amp; Dormann 2006). G: three, the dominant cost from 4.</li>
+</ul>
+</li>
+<li><strong>Breaks</strong>: after a heavy step, a light one or a break of a quarter of an hour. A usual or heavy step waits fifteen minutes past it; a light one only the usual five. R: CB29 (Albulescu 2022: more than ten minutes after demanding tasks). G: 15.</li>
+<li><strong>Time for you</strong>: two slots a day, half an hour each, or a quarter of an hour when that is all a gap holds.<ul>
+<li>The first comes right after the day's costliest block, a task or an event (by load, section 4), within its hours when they hold it, else in the free time after it. It is looked for within two hours.</li>
+<li>The second comes in the evening: the first free gap after today's hours (18:00 on a day without hours), before the night.</li>
+<li>They are yours to fill or leave empty: shown "Time for you", with at most one line ("Perhaps: Walk by the river") taken from your own items said to give back well (felt gain 6 or more, no felt cost above 3), rotated by day.</li>
+<li>They are quiet, a layer of the matrix of what reaches you (<code>state/slots.toml</code>, read by every process, <a href="attention.html">attention.md</a>); as usual, new mail is at most shown, the messages of sites, other apps' automatons and the pauses to move wait. Doses, meals and sleep, codes asked for, calls and an event's alarm still come.</li>
+<li>Off in Tasks ⚙.</li>
+<li>R: G11 (de Bloom 2017), G15 (Fredrickson 2000), G18–18b (Howe 2022; Killingsworth &amp; Gilbert 2010), G19 (van Roekel 2017), G21.</li>
+<li>G: 30 and 15 minutes, two hours, 18:00, what stays audible, 6 and 3, the rotation.</li>
+</ul>
+</li>
+<li><strong>The free time kept</strong> (section 6) shows after the last step: "Kept free, in case steps take longer". Never a countdown nor a target (TE24).</li>
+<li><strong>Why</strong>: at most two lines above the day, only when a rule changed it:<ul>
+<li>"Today holds a little less: yesterday was too much after a full day."</li>
+<li>"Today holds a little less: the hearing is tomorrow." / "…after the hearing yesterday."</li>
+<li>"Days hold a little more (or less) than two weeks ago", only past 30 %.</li>
+<li>R: CB45, CB48.</li>
+</ul>
+</li>
+</ul>
+<h2 id="10-what-gives-back-the-minimum">10. What gives back: the minimum<a class="headerlink" href="#10-what-gives-back-the-minimum" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Good hours of a day</strong>: Σ gain / 10 × hours over its items with a gain (said after, else forecast), each counting two hours at most. Slots left empty are not counted in the record: whether they were kept is not known. R: G8. G: two hours; slots not counted.</li>
+<li><strong>The minimum</strong>:<ul>
+<li>the 25th percentile of good hours over good days (about right) in the window, weighted by days, halving every five;</li>
+<li>held between half a good hour and four;</li>
+<li>one good hour while fewer than five good days are known.</li>
+<li>It is never learned downward from a bad stretch: a lower value waits while three of the last seven days with an outcome were not about right.</li>
+<li>R: G9–G11 (Sonnentag 2018, the recovery paradox), G10.</li>
+<li>G: the 25th percentile, the bounds, one hour, the stretch test.</li>
+</ul>
+</li>
+<li><strong>Used for</strong>:<ul>
+<li>the evening's balance (below / around / above it, in words, never shown as a number);</li>
+<li>the slots, which exist from the first day whatever the minimum.</li>
+<li>G: "around" is within a quarter.</li>
+</ul>
+</li>
+<li><strong>The day's balance</strong> (<code>capacity::Record::day_balance</code>, for the evening's review):<ul>
+<li>each cost and the total: "light" up to half of the budget, "heavy" above it, "usual" between; "" when nothing of it was recorded that day (CB12). A day said too much is never called light;</li>
+<li>the gain: below, around, above, or "" when nothing carried a gain;</li>
+<li>at most two lines on what the plan does next ("Tomorrow holds a little less: …").</li>
+<li>G: half, the whole.</li>
+</ul>
+</li>
+</ul>
+<h2 id="11-never-shown">11. Never shown<a class="headerlink" href="#11-never-shown" title="Permanent link">&para;</a></h2>
+<ul>
+<li>No score, no percentage, no number of load, budget or good hours, no gauge, no fuel tank, no red, no "over budget" (CB45–49, G20).</li>
+<li>No ratio as a grade: "about 1.3×", on request, as a property of the plan (TE25, TE31).</li>
+<li>No "late", no count of what was not done, no streak (CB47).</li>
+<li>No suggestion of social activity by default, no "good for you" (G21–22).</li>
+<li>Nothing inferred about a condition from the record (TE30).</li>
+</ul>
+<h2 id="12-to-check-over-time">12. To check over time<a class="headerlink" href="#12-to-check-over-time" title="Permanent link">&para;</a></h2>
+<p>Each check names its data, the signal to look at, and when to look.</p>
+<ol>
+<li><strong>The 85 % fill and the start.</strong><ul>
+<li>Data: replayed loads against budgets, and the reviews.</li>
+<li>Signal: the share of days said too much.</li>
+<li>When: after four weeks of reviews. Above about one day in five without drops settling, lower the fill or the start.</li>
+</ul>
+</li>
+<li><strong>Drops and rises.</strong><ul>
+<li>Data: <code>Learned::changes</code>.</li>
+<li>Signal: a drop, a rise and a drop again within two weeks, repeated: boom and bust inside Sioul.</li>
+<li>When: after six to eight weeks.</li>
+</ul>
+</li>
+<li><strong>Felt against forecast.</strong><ul>
+<li>Data: pairs of forecast and felt rating per cost.</li>
+<li>Signal: the mean gap (anxiety expected over-predicted).</li>
+<li>When: from twenty pairs. A large, stable gap would justify correcting forecasts per kind (CB7, not built).</li>
+</ul>
+</li>
+<li><strong>The ratio.</strong><ul>
+<li>Data: finished, timed tasks.</li>
+<li>Signal: the share of days whose real total stayed under the day's 85th percentile, expected near 85 %; the error of the median length (pinball loss).</li>
+<li>When: from thirty tasks. Also whether correcting a revised estimate over-pads.</li>
+</ul>
+</li>
+<li><strong>Typed against timed.</strong><ul>
+<li>Data: the share of typed minutes.</li>
+<li>Signal: mostly typed means the ratio stays near its prior. That is a fact to say in the guide, never a nag.</li>
+</ul>
+</li>
+<li><strong>The gain minimum.</strong><ul>
+<li>Data: good hours on about-right and too-empty days.</li>
+<li>Signal: do they separate?</li>
+<li>When: after five good days in four weeks.</li>
+</ul>
+</li>
+<li><strong>Time for you.</strong><ul>
+<li>Signal: whether the slots are turned off, or the plan's days felt fuller.</li>
+<li>When: weekly. It is the only observable.</li>
+</ul>
+</li>
+<li><strong>Unrated defaults.</strong><ul>
+<li>Data: felt ratings of items that were unrated before.</li>
+<li>Signal: their median highest cost against 2 / 4 / 7, and events against 4.</li>
+<li>When: from ten ratings per word.</li>
+</ul>
+</li>
+<li><strong>Blame window and 70 %.</strong><ul>
+<li>Data: bad days and the loads of the three days before.</li>
+<li>Signal: which day's load best predicts them.</li>
+<li>When: after twenty bad days, if ever.</li>
+</ul>
+</li>
+<li><strong>Free time's cap.</strong><ul>
+<li>Data: days where the third bound the free time, and those days' outcomes.</li>
+<li>Signal: whether days whose free time was cut end "too much" more often than others.</li>
+<li>When: after four weeks of reviews and twenty timed days.</li>
+</ul>
+</li>
+<li><strong>Speed.</strong><ul>
+<li>The record is replayed and two calendar spans read each time the plan is made (events kept five minutes).</li>
+<li>Signal: a slow Tasks page on a long record. If so, keep the replay per day.</li>
+</ul>
+</li>
+</ol>
+<h2 id="13-open">13. Open<a class="headerlink" href="#13-open" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Good hours, not built.</strong> The hardest and most anxious steps early in your own good hours (CB31) waits for research. It is not approximated by your working hours. Open:<ul>
+<li>who declares good hours, and how they move with an illness and its treatment;</li>
+<li>chronotype against fatigue rising through the day (Kratz 2017);</li>
+<li>the conflict between hard first (KC 2020, Berns 2006) and a small easy start for ADHD initiation (CB-Q8).</li>
+<li>See <a href="roadmap.html">roadmap.md</a>.</li>
+</ul>
+</li>
+<li><strong>Correcting forecasts per kind</strong> with the felt-against-forecast gap (CB7): not built, V3 first.</li>
+<li><strong>A weekly minimum</strong> for meaning, connection and time outdoors (G-Q3): not built.</li>
+<li><strong>Rating rarely</strong>: asking "How was it?" the first few times, then about one time in five (G5), is the panel's to pace. Here every rating counts the same.</li>
+<li><strong>Per-weekday budgets</strong> (CB-Q17): one budget for every day today.</li>
+<li><strong>Events sent by others carry no ratings</strong>: counted as usual, which biases the load.</li>
+<li><strong>Ratings may not survive other applications</strong> that drop unknown properties when they save; to test with Nextcloud Tasks and others.</li>
+<li><strong>Nothing here has been tested with Sioul's users.</strong> Whether it lightens admin is unknown.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="./tasks.html" class="md-footer__link md-footer__link--prev" aria-label="Previous: Tasks, notes, links, focus">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                Tasks, notes, links, focus
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="./pauses.html" class="md-footer__link md-footer__link--next" aria-label="Next: The two pauses">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                The two pauses
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; 2026 Aurélien Pierre · Sioul is free software, under the GPL-3.0-or-later licence.
+    </div>
+  
+  
+    <nav class="sioul-footer-links" aria-label="More about Sioul">
+      <a href="../privacy.html">Privacy policy</a>
+      <a href="../terms.html">Terms of use</a>
+      <a href="./index.html">For developers</a>
+      <a href="https://github.com/aurelienpierre/sioul" rel="noopener">Source code on GitHub</a>
+      <a href="https://github.com/aurelienpierre/sioul/issues" rel="noopener">Questions and reports, on GitHub</a>
+    </nav>
+  
+  
+    <div class="sioul-footer-made">
+      Made with
+      <a href="https://zensical.org/" target="_blank" rel="noopener">Zensical</a>
+    </div>
+  
+</div>
+      
+        
+<div class="md-social">
+  
+    
+    
+    
+    
+    <a href="https://github.com/aurelienpierre/sioul" target="_blank" rel="noopener" title="Sioul&#x27;s sources and issues, on GitHub" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M216.5 362.5c-66-8-112.5-55.5-112.5-117 0-25 9-52 24-70-6.5-16.5-5.5-51.5 2-66 20-2.5 47 8 63 22.5 19-6 39-9 63.5-9s44.5 3 62.5 8.5c15.5-14 43-24.5 63-22 7 13.5 8 48.5 1.5 65.5 16 19 24.5 44.5 24.5 70.5 0 61.5-46.5 108-113.5 116.5 17 11 28.5 35 28.5 62.5v52c0 15 12.5 23.5 27.5 17.5C441 459.5 512 369 512 257 512 115.5 397 0 255.5 0S0 115.5 0 257c0 111 70.5 203 165.5 237.5 13.5 5 26.5-4 26.5-17.5v-40c-7 3-16 5-24 5-33 0-52.5-18-66.5-51.5-5.5-13.5-11.5-21.5-23-23-6-.5-8-3-8-6 0-6 10-10.5 20-10.5 14.5 0 27 9 40 27.5 10 14.5 20.5 21 33 21s20.5-4.5 32-16c8.5-8.5 15-16 21-21"/></svg>
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog" role="status" aria-atomic="true">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      
+      
+        
+        
+      <script id="__config" type="application/json">{"annotate":null,"base":"..","features":["content.code.copy","content.tooltips","navigation.footer","navigation.instant","navigation.sections","navigation.tabs","search.highlight"],"redirect":null,"search":"../assets/javascripts/workers/search.7d14d953.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.67a597eb.min.js"></script>
+      
+    
+  </body>
+</html>

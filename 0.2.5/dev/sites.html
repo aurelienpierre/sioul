@@ -1,0 +1,5966 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Sioul adapts the demands of work, institutions and money to the person: mail, tasks and everyday admin planned around attention, energy, health and rest, on your own devices.">
+      
+      
+        <meta name="author" content="Aurélien Pierre">
+      
+      
+        <link rel="canonical" href="https://sioul.aurelienpierre.com/0.2.5/dev/sites.html">
+      
+      
+        <link rel="prev" href="./github.html">
+      
+      
+        <link rel="next" href="./bookmarks.html">
+      
+      
+        
+          <link rel="alternate" href="/0.2.5/" hreflang="en">
+        
+          <link rel="alternate" href="/0.2.5/fr/" hreflang="fr">
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.svg">
+      <meta name="generator" content="zensical-0.0.67">
+    
+    
+      
+        <title>Sites - Sioul</title>
+      
+    
+    
+      
+        
+      
+      <link rel="stylesheet" href="../assets/stylesheets/modern/main.4ae390e2.min.css">
+      
+        
+          
+        
+        <link rel="stylesheet" href="../assets/stylesheets/modern/palette.96d1a7e4.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
+    
+      
+
+    
+    
+  
+  <meta name="robots" content="noindex">
+  
+  <link rel="icon" type="image/png" sizes="32x32" href="../assets/images/favicon-32.png">
+  <link rel="apple-touch-icon" href="../assets/images/apple-touch-icon.png">
+
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer" aria-label="Navigation"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#sites-secure-mailboxes-chats-a-dating-site" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+        <aside class="md-banner">
+          <div class="md-banner__inner md-grid md-typeset">
+            
+            <div class="sioul-version">This is the guide of Sioul 0.2.5, published on 8 December 2026, as it was that day.
+      <a href="/">The guide of the version in development</a> ·
+      <a href="https://github.com/aurelienpierre/sioul/releases/tag/v0.2.5" rel="noopener">Download 0.2.5</a>
+  <label class="sioul-version__choice" hidden>Guide for
+    <select data-sioul-versions data-lang="en"></select>
+  </label>
+  </div>
+  <script>
+  (function () {
+    var select = document.querySelector("[data-sioul-versions]");
+    if (!select || !window.fetch) return;
+    var french = select.getAttribute("data-lang") === "fr";
+    fetch("/versions.json").then(function (answer) {
+      return answer.ok ? answer.json() : Promise.reject();
+    }).then(function (versions) {
+      // The version this page belongs to: the folder its address starts with, else main (the root).
+      function split() {
+        var rest = location.pathname.replace(/^\//, ""), here = "";
+        versions.forEach(function (v) { if (v.path && rest.indexOf(v.path) === 0) here = v.path; });
+        return { here: here, page: rest.slice(here.length) };
+      }
+      var now = split();
+      versions.forEach(function (v) {
+        var option = document.createElement("option"), title = v.version;
+        if (!v.path) {
+          title = french ? "en développement (main)" : "in development (main)";
+        } else if (v.date) {
+          var day = new Date(v.date + "T12:00:00");
+          title += " (" + day.toLocaleDateString(french ? "fr-FR" : "en-GB", { day: "numeric", month: "long", year: "numeric" }) + ")";
+        }
+        option.value = v.path;
+        option.textContent = title;
+        option.selected = v.path === now.here;
+        select.appendChild(option);
+      });
+      select.parentNode.hidden = false;
+      select.addEventListener("change", function () {
+        var page = split().page;
+        var home = "/" + select.value + (page.indexOf("fr/") === 0 ? "fr/" : "");
+        var target = "/" + select.value + page;
+        fetch(target, { method: "HEAD" }).then(function (answer) {
+          location.href = answer.ok ? target : home;
+        }, function () { location.href = home; });
+      });
+    }).catch(function () {});
+  })();
+  </script>
+
+          </div>
+          
+        </aside>
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="./.." title="Sioul" class="md-header__button md-logo" aria-label="Sioul" data-md-component="logo">
+      
+  <img src="../assets/images/logo.svg" alt="Sioul">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer" aria-label="Navigation">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-menu" viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Sioul
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Sites
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to light colours"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to light colours" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun-moon" viewBox="0 0 24 24"><path d="M12 2v2M14.837 16.385a6 6 0 1 1-7.223-7.222c.624-.147.97.66.715 1.248a4 4 0 0 0 5.26 5.259c.589-.255 1.396.09 1.248.715M16 12a4 4 0 0 0-4-4M19 5l-1.256 1.256M20 12h2"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to dark colours"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to dark colours" for="__palette_2" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Colours as the system has them"  type="radio" name="__palette" id="__palette_2">
+    
+      <label class="md-header__button md-icon" title="Colours as the system has them" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-moon" viewBox="0 0 24 24"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+      <div class="md-header__option">
+  <div class="md-select">
+    
+    <button class="md-header__button md-icon" aria-label="Select language">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-languages" viewBox="0 0 24 24"><path d="m5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6"/></svg>
+    </button>
+    <div class="md-select__inner">
+      <ul class="md-select__list">
+        
+          <li class="md-select__item">
+            <a href="/0.2.5/" hreflang="en" class="md-select__link">
+              English
+            </a>
+          </li>
+        
+          <li class="md-select__item">
+            <a href="/0.2.5/fr/" hreflang="fr" class="md-select__link">
+              Français
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</div>
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search" aria-label="Search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog" aria-label="Search">
+  <button type="button" class="md-search__button">
+    Search
+  </button>
+</div>
+      
+    
+    <div class="md-header__source">
+      
+        <a href="https://github.com/aurelienpierre/sioul" title="Go to repository" class="md-source" rel="noopener">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    aurelienpierre/sioul
+  </div>
+</a>
+      
+    </div>
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="./.." title="Sioul" class="md-nav__button md-logo" aria-label="Sioul" data-md-component="logo">
+      
+  <img src="../assets/images/logo.svg" alt="Sioul">
+
+    </a>
+    Sioul
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/aurelienpierre/sioul" title="Go to repository" class="md-source" rel="noopener">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    aurelienpierre/sioul
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1" >
+        
+          
+          <label class="md-nav__link" for="__nav_1" id="__nav_1_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  User guide
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_1_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  User guide
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Home
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_2" id="__nav_1_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  About Sioul
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  About Sioul
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/why.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Why Sioul works this way
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/how-it-is-built.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  How Sioul is built
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/research.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Built on research, and on refusals
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/glossary.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sioul's words
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_3" id="__nav_1_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Getting started
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Getting started
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/getting-started.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Getting started
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/install.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Install
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/first-steps.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The window and signing in
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/going-further.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Going further
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/second-device.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A second device
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_4" id="__nav_1_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sioul for…
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_4_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_4">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Sioul for…
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/for-parents.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Parents
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/clients.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Consultants and freelancers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/for-developers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Developers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/for-coworking.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Co-working
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/for-beauticians.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Beauticians
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/for-makers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Craftsmen and artists
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/for-health-professionals.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Health professionals
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_5" id="__nav_1_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The window
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_5_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_5">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  The window
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/porch.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The Porch
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/mail.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Mail
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/tasks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tasks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/agenda.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Agenda
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/contacts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Contacts and the map
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/notes.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Notes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/projects.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Projects
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/supplies.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Supplies
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/time.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Time and invoices
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/budgets.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Budgets and bank accounts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/papers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Papers and letters
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/health.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Health
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/sites.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sites
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/bookmarks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Bookmarks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/rules.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Rules: what Sioul does when something happens
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/accounts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Accounts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/settings.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Settings
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_6" id="__nav_1_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Across Sioul
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_6_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_6">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Across Sioul
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/hours.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Hours: work, your admin, leisure, meals, sleep
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/notifications.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What reaches you, and when
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/pauses.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Pauses: Free time and Pause
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/calls.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Calls: who may ring, and when
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/texts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Texts: read and sent from your computer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/ties.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Ties: the chain from any thing
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/sharing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sharing between your devices
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/ai-agent.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Using an AI agent
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_7" id="__nav_1_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reference
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_7">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Reference
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/status.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What is built, and how far it was tried
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/testing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  How Sioul is tested
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/compatibility.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Works with
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/without-sioul.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Your admin stays usable without Sioul
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/every-app.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Every app that reads what you keep
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/privacy-security.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Privacy and security
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/security-plan.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A security plan you can live with
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/health-data.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Health data and a certified host
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/technical.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  For technical readers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://sioul.aurelienpierre.com/dev/index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  For developers: the design notes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../privacy.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Privacy policy
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../terms.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Terms of use
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../support.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Support Sioul
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  For developers
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  For developers
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Overview
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_2" id="__nav_2_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Start here
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Start here
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./start-here.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A map of the code
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./rust.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Rust
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./qt-quick.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Qt Quick and QML
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./cxx-qt.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The bridge: CXX-Qt
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./fluent.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Strings: Fluent
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./android-basics.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Android, the basics
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./end-to-end.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A feature, end to end
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_3" id="__nav_2_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Design
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Design
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./design.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Design
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What the research says
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./roadmap.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Roadmap
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_4" id="__nav_2_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Research
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_4_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_4">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Research
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The research notes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/tasks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Starting and keeping up with tasks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/done-for-the-day.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Done for today
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/life-admin.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Life admin, beyond tasks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/wearables.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  One's own watch
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/platform.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Google, security keys, GitHub
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/bundling.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Bitwarden, antivirus, sounds, weather
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/capacity-budget.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A day's capacity
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/wellbeing-gain.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Well-being gain as a budget
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/time-estimation.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  How long things take
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/meal-prompts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Meals, naps and sleep prompts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/emergency-pause.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The pause for overwhelming moments
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/global-pause.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Free time, the good moment
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/call-screening.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Screening phone calls
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/android-chats.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Chats on Android
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/sms.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Texts and notifications on the computer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/android-providers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Android's providers and DAVx⁵
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/spam-filter.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The spam filter's evidence
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/openpgp-card.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  OpenPGP on a security key
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/colour.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Colours on the screen
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/calls.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Devices of calls in sites
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/secure-mailboxes.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Secure mailboxes and their record
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/agendas.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Parents, children and two homes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/availability-sharing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sharing one's availability
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/budgets.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Budgets from one income to the next
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/money-ledger.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Money movements, fees and payouts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/persons.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The persons one does admin for
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/mail-topics.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sorting mail by topic
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/link-graph.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The chain of ties
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/android-holding.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Holding other apps' notifications
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/devices.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A device for each part of life
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/invoicing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Invoices: the law and the standard
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/calendar-contacts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  An event's contact and categories
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_5" id="__nav_2_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Building
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_5_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_5">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Building
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./building.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Building and running
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./android.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Android
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./architecture.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Architecture
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./i18n.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Languages
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./words.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The words Sioul looks for
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_6" id="__nav_2_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reference
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_6_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_6">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Reference
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./api.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  API reference
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./qml.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  QML files
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_7" id="__nav_2_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Mail
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_7">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Mail
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./porch.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The Porch
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./spam-filter.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Your own spam filter
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./topics.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Mail topics
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./client.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Mail, contacts, calendars
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./servers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What Sioul asks of a server
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./persons.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Persons
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./clients.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Clients and their files
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./notes-folder.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The notes folder
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./virtual-secretary.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Virtual Secretary
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_8" id="__nav_2_8_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tasks and time
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_8_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_8">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Tasks and time
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./tasks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tasks, notes, links, focus
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./capacity.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What a day holds
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./pauses.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The two pauses
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./attention.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What reaches you, and when
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./notifications.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Notifications
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./do-not-disturb.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Do not disturb
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./reviews.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The end of the day
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./areas.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Areas and hours
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./reminders.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reminders
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./rules.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Rules
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./projects.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Projects, time, invoices
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./sounds.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sounds
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_9" id="__nav_2_9_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Money and papers
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_9_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_9">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Money and papers
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./accounting.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Accounting
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./papers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Papers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./supplies.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Supplies
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_10" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_2_10" id="__nav_2_10_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Elsewhere
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_10_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_2_10">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Elsewhere
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./formats.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Formats and the way out
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./compatibility.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Compatibility
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./extensions.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Extensions
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./google.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Google
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./microsoft.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Microsoft
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./github.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  GitHub
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sites
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="sites.html" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sites
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#what-a-site-is" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What a site is
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-list" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The list
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#presets" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Presets
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-browser" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The browser
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#on-android" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        On Android
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-devices-of-calls" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The devices of calls
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#downloads" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Downloads
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#closing" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Closing
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#notifications-at-your-pace" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Notifications at your pace
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#mail-that-announces-a-site" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Mail that announces a site
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#security-keys-and-one-time-codes" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Security keys and one-time codes
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#bitwarden" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Bitwarden
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./bookmarks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Bookmarks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./colour.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Colours on the screen
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./health.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Health
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./database.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Several devices
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./store.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The sealed store
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./texts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Texts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./ai.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  AI
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./mcp.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  AI agents (MCP)
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  
+                    
+                    
+                    
+                      
+                    
+                    
+                      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+                      <div class="md-sidebar-button__wrapper">
+                        <label class="md-sidebar-button" for="__toc"></label>
+                      </div>
+                    
+                  
+                  <div class="md-sidebar__inner">
+                    
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#what-a-site-is" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What a site is
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-list" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The list
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#presets" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Presets
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-browser" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The browser
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#on-android" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        On Android
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-devices-of-calls" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The devices of calls
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#downloads" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Downloads
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#closing" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Closing
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#notifications-at-your-pace" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Notifications at your pace
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#mail-that-announces-a-site" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Mail that announces a site
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#security-keys-and-one-time-codes" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Security keys and one-time codes
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#bitwarden" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Bitwarden
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+  
+  
+
+
+<h1 id="sites-secure-mailboxes-chats-a-dating-site">Sites: secure mailboxes, chats, a dating site<a class="headerlink" href="#sites-secure-mailboxes-chats-a-dating-site" title="Permanent link">&para;</a></h1>
+<p>Some mail never leaves its website: a bank's secure mailbox, the hospital's, the tax office's. Chats live in the browser too (Element, WhatsApp, Discord), and so does a dating site. Sites keeps them pinned, logged in once, and turns their notifications into something that waits for you.</p>
+<p>Sites are a stopgap: Sioul's encrypted mail exists so that such letters can come back to mail (<a href="design.html#portals">design.md</a>).</p>
+<h2 id="what-a-site-is">What a site is<a class="headerlink" href="#what-a-site-is" title="Permanent link">&para;</a></h2>
+<p>Not an account: it holds no sign-in of Sioul's (the site keeps its own, in its profile). <code>[[site]]</code> in the configuration; files older than 4 October 2026 kept sites as <code>[[account]]</code> of kind "portal", read as sites and moved to <code>[[site]]</code> the first time Sioul starts (<code>config::migrate_sites_at_start</code>, a copy of the file kept as <code>config-before-sites.toml</code>, made once: a move that fails at each start never writes over it):</p>
+<div class="language-toml highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="k">[[site]]</span>
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="n">id</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"element"</span>
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"Element"</span>
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="n">url</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"https://app.element.io"</span>
+</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="n">site</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"chat"</span><span class="w">            </span><span class="c1"># its type, how it behaves: "mailbox" (the default: a secure mailbox, a client area), "chat", "video", "social", "dating", "other"</span>
+</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="n">categories</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">"Amis"</span><span class="p">]</span><span class="w">    </span><span class="c1"># your own categories, any words ("Banque", "Santé"): the list filters by them</span>
+</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="n">area</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"leisure"</span><span class="w">         </span><span class="c1"># what it is for: "work", "admin", "leisure", joined by "+"; unsaid, by its type (docs/areas.md)</span>
+</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="n">microphone</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="w">        </span><span class="c1"># for calls; unsaid, chats, video calls and dating sites have them, no other site</span>
+</span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="n">camera</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+</span><span id="__span-0-10"><a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="n">screen</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="w">            </span><span class="c1"># sharing the screen</span>
+</span><span id="__span-0-11"><a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a><span class="n">realtime</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">false</span><span class="w">         </span><span class="c1"># its notifications at once</span>
+</span><span id="__span-0-12"><a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a><span class="n">muted</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">false</span><span class="w">            </span><span class="c1"># its sounds silenced</span>
+</span><span id="__span-0-13"><a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a><span class="n">background</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="w">        </span><span class="c1"># kept open to hear from it: chats by default</span>
+</span><span id="__span-0-14"><a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a><span class="n">announced_by</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[]</span><span class="w">        </span><span class="c1"># the domains whose mail announces it; the site's own domain by default</span>
+</span></code></pre></div>
+<h2 id="the-list">The list<a class="headerlink" href="#the-list" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Your order</strong>, kept in the configuration: a site's ⋮ ▸ Move up, Move down. Once your devices share each site apart (format 2, <a href="database.html#the-format-of-what-travels">database.md</a>), a move also writes it as <code>site_order</code> (the sites' ids, in order), which reaches your other devices with the sites; a site it does not name comes after, in the file's order. Before that, the list travels whole, its order with it. The sort button above the list groups them <strong>by type</strong> instead (secure mailboxes and client areas, chats, video calls, social networks, dating, other), your order kept within each.</li>
+<li><strong>Filtered</strong> (the funnel above the list): by what a site is for (work, your admin, leisure), by its type, by one of your categories, each with "any"; chosen again, a choice is undone. The filters in use are said under the title, with one button to show every site again.</li>
+<li><strong>Its own icon</strong>: asked of the site itself, never of an icon service that would learn which sites you keep (<code>sioul_sync::favicon</code>: the icon its page names, the larger the better, else <code>/favicon.ico</code>), kept in <code>~/.cache/sioul/favicons/</code> and asked again after a week; its type's icon until then, and for a site that gives none.</li>
+<li><strong>The sites for these hours</strong> first; the others fold under one line, "Other hours: 3" (<a href="areas.html">areas.md</a>).</li>
+<li><strong>Changed in place</strong>, from its menu: ⋮ for the site open, or a right click on any site of the list: name, address (https only), type and categories; its kind of thing; what it is for (work, admin, leisure, any of them together); the microphone, the camera, sharing the screen; the devices of calls; silenced, kept open; its place in your order; a link; Remove takes it out of Sioul (its sign-in stays in the profile until cleared). Sites are made, changed and removed here only, never in Accounts.</li>
+<li><strong>Tied to other things</strong>: ⋮ ▸ Link to… ties a site to a task, a note, a contact, a project, as a correspondent is (<code>sioul:site/&lt;id&gt;</code>, kept by the other thing, or in <code>links.toml</code>); a link to it opens the site. The link picker finds sites by name and address.</li>
+</ul>
+<h2 id="presets">Presets<a class="headerlink" href="#presets" title="Permanent link">&para;</a></h2>
+<p>"Add a site" offers the sites people usually keep (about 400 on 4 October 2026), by country and, where it matters, by state or province (Québec in Canada; American utilities by state), and for everyone: offices (taxes, health insurance, family allowances, jobs, retirement, studies, papers and residence), banks, electricity and gas, phone and internet, chats, video calls, social networks (LinkedIn for work; Facebook, Instagram, Reddit, X, Bluesky, Mastodon… for leisure; Nextdoor for both), dating and friendship. Filtered by type or category, and found by a word ("ameli", "banque"); one click fills the name, the sign-in address, its type, its categories in your language, what it is for, and the domains whose mail announces it; or the fields are filled by hand. Your country is your language's (French in Canada shows Canada), and can be changed. Left out on purpose: services without a web version (Signal, Viber, Session, Hinge, Bumble now), retired ones (Skype).</p>
+<p>"Usual sites ▾", beside "Pin a site", opens them as a menu: each country, then its groups (offices, banks, energy, phone and internet; chats, video calls, social networks, dating for everyone), then the sites; a country's states or provinces in a menu of their own ("By state", "By province"), each with its groups, or its sites at once when it has one group. Each country, state and group opens with "All of them (N)", which pins all of that group not pinned yet at once (a country's own, not its states'); a site already pinned is ticked and left as it is. Clicking a group's name opens it rather than pinning it all, so that nothing is pinned by a slip. Sites already pinned are known by their address (host and path), so two services on one host (canada.ca's accounts, a network and its messages) stay two.</p>
+<p>The list is a plain JSON file anyone can update without building Sioul: <code>presets/sites.json</code> in the sources, <code>{ "tags": { "health": { "name": { "en": "Health", "fr": "Santé" } } }, "countries": { "CA": { "sites": […], "regions": { "QC": { "sites": […] } } } }, "international": […] }</code>, each site <code>{ "name", "url", "type", "tags", "area", "announced_by", "about", "calls" }</code>; a country may say what its regions are called in a menu (<code>"regions_name": { "en": "By state", "fr": "Par État" }</code>). Of the copy built in, one in <code>$XDG_DATA_DIRS/sioul/presets/sites.json</code> and yours in <code>~/.local/share/sioul/presets/sites.json</code>, the one with the latest <code>checked</code> date is used. <code>tools/check-presets.py</code> asks every address as a browser would and says, for each: ok; moved (it answers from another address: worth updating); blocked (it refuses robots: check by hand); broken (not found, no such host: fix it). It exits with 1 when one is broken, so it can run on a schedule; <code>--only FR</code>, <code>--json</code>.</p>
+<h2 id="the-browser">The browser<a class="headerlink" href="#the-browser" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Qt WebEngine</strong> (Chromium), started before the application (<code>cpp/webengine.cpp</code>).</li>
+<li><strong>One persistent profile</strong> for every site (<code>sioul-sites</code>): cookies kept, so logins last; files cached on disk (512 MB at most).</li>
+<li><strong>A site's view</strong> is made the first time it opens and kept for the session; a chat's at start, to receive its notifications. It goes only closed as a browser closes a tab: as Sioul quits, or when the site is taken out (below, "Closing").</li>
+<li><strong>Permissions</strong>: notifications granted to every site before it asks, and kept (<code>persistentPermissionsPolicy: StoreOnDisk</code>, <code>profile.queryPermission(…).grant()</code>): Sioul catches them and gathers them (below), so no site asks for them again (Proton did, at each visit, while nothing was kept). The microphone, the camera and sharing the screen (you choose a screen or a window, or nothing) as each site's switches say: on for chats, video calls and dating sites, off for the others until you turn them on; a site asking while off is told in the status line, with where to turn it on; a yes kept from before is forgotten as soon as its switch is off. The clipboard (<code>ClipboardReadWrite</code>: Qt WebEngine has one permission for a page's Copy and for reading) as the site's switch <strong>Reading the clipboard</strong> says (<code>[[site]] clipboard</code>, on unless said; decision 40 of 26 November 2026; <code>SitesPage.qml</code>, <code>SitePopup.qml</code>, <code>SiteMenu.qml</code>): off, a request is refused and said in the status line, and a yes kept from before is forgotten (<code>keepPermissions</code>: a grant kept on disk is never asked again, so the switch would else stop nothing for a site that had copied once); an older Sioul passes over the field and grants it, as before. Geolocation never.</li>
+<li><strong>A page let go when hidden long</strong> (decision 48 of 26 November 2026; <code>[[site]] discard</code>, off unless said, computers only: ⋮ offers it neither on Android nor for a site kept open to hear from it): an hour after its view was last shown, with no call there, <code>WebEngineView.lifecycleState</code> is set to <code>Discarded</code> (<code>SitesPage.qml</code>, the holder's <code>letGo</code>), freeing its renderer (150 to 350 MB measured in a sandbox); shown again, it is set <code>Active</code> and loads again, losing its scroll and perhaps its sign-in. An older Sioul passes over the field and keeps every page.</li>
+<li><strong>Sharing the screen</strong> needs the view's <code>settings.screenCaptureEnabled</code>, set on every site's view and pop-up: Qt WebEngine keeps it off ("Disabled by default"), and then refuses every capture after the choice (Qt 6.11, <code>src/core/media_capture_devices_dispatcher.cpp</code>): you chose a screen, the call got <code>AbortError: Invalid state</code> (until 6 October 2026). The site's switch and your choice still decide. Checked by <code>tools/check-sites.py share</code>: a local page asks for the screen three times while Weston, headless, gives Xwayland a screen nobody sees; capture off, refused after the choice; on, a video track; the site's switch off, refused at once, the status line saying where to turn it on.</li>
+<li><strong>The devices of calls</strong>: the camera, the microphone and the speaker chosen, given to every call and changed during one (below, "The devices of calls").</li>
+<li><strong>Colours</strong>: every site and pop-up is shown in the screen's own colours, from its ICC profile, on X11 (Wayland and macOS convert by themselves), and "Calmer colours" (the Sites page's ⚙) softens loud colours on every computer: a shader over the view, through a lookup table made for each screen (<a href="colour.html">colour.md</a>).</li>
+<li><strong>Pop-ups</strong> (sign-in windows, call windows) open in a window of their own. Closed, by you or by the page once a sign-in is done, the window goes at once and its page closes behind it as a browser closes a tab.</li>
+<li><strong>Downloads</strong>: nothing a site sends is saved before you say where, in a card over the site (below, "Downloads").</li>
+<li>The user agent leaves out Qt's name: some chats refuse browsers they do not know.</li>
+</ul>
+<h2 id="on-android">On Android<a class="headerlink" href="#on-android" title="Permanent link">&para;</a></h2>
+<p>Qt WebEngine has no Android version. Android's Sites page (<code>qml/android/SitesPage.qml</code>) is the computer's list, menu and forms, shared with <code>SitesPage.qml</code> (<code>SitesList.qml</code>, <code>SiteRow.qml</code>, <code>SiteMenu.qml</code>, <code>SiteEditDialog.qml</code>, <code>SiteAddDialog.qml</code>): a site added from the usual sites or by hand, changed, removed, its type and what it is for, the filter, the order, each site's icon and its news. What only Qt WebEngine carries is left out there: kept open, the call switches and the devices of calls, the page's ⚙; Choose a login is in the site's screen's menu instead (below, "A login from Bitwarden"). A site opens in a screen of Sioul's own around the system's web view (<code>android/package/src/com/aurelienpierre/sioul/SiteScreen.java</code>, its rules in <code>SiteWeb.java</code>), or in the browser. Phase 1 of the design of 19 November 2026; <a href="android.html#sites">android.md</a> says what Android gives and what it does not.</p>
+<ul>
+<li><strong>Where it opens</strong> is Rust's (<code>crates/sioul-app/src/siteview.rs</code>): Java says which web view the device has, its package and version (<code>WebView.getCurrentWebViewPackage</code>, verb <code>site-webview</code>); a site opens in Sioul from Chromium 120 on (<code>siteview::OLDEST</code>, December 2023: older engines are no longer mended and the sites people keep refuse them; Android 9's last web view, 138, passes), else in the browser, as an address that is not https does. The engine's own version decides, read from its user agent ("Chrome/138…", <code>WebSettings.getDefaultUserAgent</code>), the package's numbering being its maker's (the review's V4). A web view that draws pages inside Sioul's own process (<code>WebViewCompat.isMultiProcessEnabled</code> false, androidx.webkit's <code>MULTI_PROCESS</code>; Android does so on low-memory devices) sends sites to the browser too, since a page's crash there would end Sioul (<code>Opens::OneProcess</code>, the review's V1); the screen asks again before making its view. These two answers are asked on Android's main thread, three seconds at most, when a site opens or the card shows, and kept only when whole (V3); the list reads what was found, and loads nothing. Each site's line in the list says which, and why (<code>opens_line</code>). Settings ▸ Devices, this device's card, says the web view's version and what it cannot carry, in one line (<code>card_line</code>): a site's news needs a script before the page's own and a channel back (androidx.webkit's <code>DOCUMENT_START_SCRIPT</code>, <code>WEB_MESSAGE_LISTENER</code>), a site silenced <code>MUTE_AUDIO</code>, darker pages <code>ALGORITHMIC_DARKENING</code>, each asked of the web view (<code>WebViewFeature.isFeatureSupported</code>, once per process).</li>
+<li><strong>The screen</strong>, one site at a time (another replaces it: <code>FLAG_ACTIVITY_CLEAR_TOP</code> over a live screen above the window; see "A login from Bitwarden" for one under it), over the window, in Sioul's task (one entry in Recents) and its process. A bar always in sight: back, the site's name and the host of the page shown, reload, a menu (what the site asked for and did not get, Fill from Bitwarden and Choose a login… where a Bitwarden account is set, Open in the browser, Share the page's address, Find in the page, Close this window for a pop-up, Close). The host is the committed page's (recorded by <code>doUpdateVisitedHistory</code> alone; <code>onPageCommitVisible</code>, which comes later and may name an older navigation, only draws the bar again: review of 22 November 2026, finding 1), never a navigation only asked for, in its ASCII form, cut on the left so that its end shows (the review of the extensions' sign-in, D1 and D2); "…" before a page has committed, "about:blank" for a blank page committed. The bar's two lines are always true (<code>SiteWeb.bar</code>, review N2 and N3): while the page shown is on the site's own domain, the site's name in bold over its host; on any other host (a redirect, a sign-in provider, a link wrapper, a tab or a pop-up, a blank page), that host in bold first and "from" the site's name under it, so that Sioul never lends the site's name to another domain's page. Back goes back in the page in front, then closes a pop-up, then the screen. Whatever brings Sioul up as its icon does (the icon, a notice, a dose's reminder, a share, the home screen's card, the Pause tile: each starts the launcher's intent with <code>FLAG_ACTIVITY_RESET_TASK_IF_NEEDED</code>) closes the screen first (<code>android:finishOnTaskLaunch</code>, which Android applies with that flag alone), so that the window shows at once on what was tapped and takes it as it becomes active (<code>backHere</code>); the site stays signed in, and Recents, which brings the task back without that flag, keeps it as it was (the review of 19 November 2026, L1). While the window asks for a fill, the screen is under it, the task's root, which Android spares: it stays, and comes back once the window has its answer (finding 11 of the review of 22 November 2026). A rotation, a split screen or a keyboard attached keeps the page (<code>configChanges</code>); the bar and the page keep out of the system's bars and above the keyboard (the window's insets from Android 11, <code>adjustResize</code> before). Its words are Rust's, in Sioul's language (<code>siteview::words</code>), its colours Sioul's.</li>
+<li><strong>One store for every site</strong>: the web view's own, in the window's process (<code>app_webview/</code> in the app's private folder), as a computer has one profile; cookies written as the screen is left (<code>CookieManager.flush</code>); third-party cookies refused, unlike a computer's Qt WebEngine (the review's S2, the coordinator's choice): with one store for every site, what sites embed would follow the person from one to another; a sign-in through a provider moves the page itself and keeps its cookies. The page shown is kept in the screen's state and loaded again when Android made the screen anew after ending the process. Never in a backup (<code>allowBackup="false"</code>), never in a transfer to a new device (<code>res/xml/sioul_data_extraction_rules.xml</code>). The extensions' sign-in page never shares it: it runs in a process of its own whose web view keeps its own folders (<code>app_webview_signin/</code>), emptied at each sign-in, so that a sign-in never signs a site out and neither sees the other's cookies (<a href="android.html#an-extensions-sign-in">android.md</a>).</li>
+<li><strong>Where a page goes</strong> (<code>SiteWeb.where</code>): an https page loads, and a blank one; in a frame, a page-made (<code>blob:</code>) or inline (<code>data:</code>) one too. A link tapped (a gesture, not a server's redirect) to another domain than both the site's and the page's (<code>sioul_core::sites::domain_of</code>, the same in Java) opens in the browser; so does a new tab's first page (a window opened without a size, <code>isDialog</code> false: a link with <code>target="_blank"</code>) on another domain than the site's and its opener's, redirects included, and the empty tab goes (review N1); a sign-in moving through other sites by redirects and forms stays, and so does every https page of a pop-up the site opened with a size (<code>isDialog</code> true, as sign-ins open theirs). A tab with a page of its own is as the site's page. <code>mailto:</code> and <code>tel:</code> at a tap go to their apps; anything else is refused (http, files, content, intents, other schemes), an http link tapped opening in the browser.</li>
+<li><strong>What a page may do</strong>: an upload through Android's file chooser (<code>onShowFileChooser</code>, several files where the page takes several), what it hands back checked before the page has it (<code>SiteWeb.chosen</code>, <code>mayUpload</code>; Android's reference for <code>FileChooserParams</code>: the result "must be treated as untrusted"): the chooser's types from the field's (an extension such as ".pdf" taken as its type, <code>acceptTypes</code>, where the web view's own intent would open nothing; the review's F5), said when no app lets one choose; another app's document (<code>content:</code>) only, never one of Sioul's own providers (its package's name or one under it, a user's number before <code>@</code> taken off) nor a <code>file:</code> path, which the web view would read as Sioul; only the answer to the request waiting (one request code each); a file to save or a folder (the chooser's other modes) not answered; a download asked about first, every time, a tap's included (the review's F4, and the owner's word of 19 November 2026): the question names the file (its name can be changed), its size when the site says it, the host it comes from, a line of caution for a program (<code>isProgram</code>), and where it goes, among the places Rust lists (<code>siteview::PLACES</code>) that the screen can save to (<code>SiteDownload.PLACES</code>): Downloads, or a folder chosen in Android's own "Save as" (<code>ACTION_CREATE_DOCUMENT</code>); Cancel saves nothing; one question at a time, while no other file is chosen or fetched, three files waiting at most, the others not saved and said once; then fetched by Sioul itself (<code>SiteDownload.java</code>, the review's F3 and F2), never through Android's download service, which would keep the site's cookies in its own database and send them on at each redirect: the web view's cookies for that address, sent to its host alone; a redirect followed on the same host only (<code>sameHost</code>, five at most); the answer checked before a byte is written (<code>verdict</code>: status 200, and no page where the web view had a file of another type unless the site calls it an attachment), 1 GiB at most with 200 MiB left free (<code>roomFor</code>); saved into Downloads (MediaStore, pending until whole, on Android 10 and later; on Android 9 the public folder with the storage permission, else Sioul's own downloads folder, said so) or into the document "Save as" made, a file cut short deleted (that document too), a name taken given a number; a line under the bar follows it (its share, else what came so far), with Stop, then Open once saved, or why not, with Open in the browser where the browser can save it; a file a form made (an address the screen saw sent a form's body in the last five minutes: <code>shouldInterceptRequest</code>, which answers nothing itself) or the page made itself (<code>blob:</code>, <code>data:</code>) cannot be asked for again, and the line says so at once; a window opened at a tap (<code>onCreateWindow</code> with a gesture; none without) shows over the page, one at a time, and goes at the page's <code>window.close()</code>; the camera, the microphone and the location are refused, the menu saying that the site asked (phase 2 asks you, site by site); full screen is not offered.</li>
+<li><strong>Safety</strong>: https only, mixed content never; no file or content access from a page; no JavaScript interface, and one script call into a page, the fill's (below); the screen not exported, without an intent filter, its one extra checked before anything (<code>SiteWeb.Opening.of</code>: an https address with a host, an id and a name without control characters, a domain, colours, the words it shows); certificate errors refused (Android's default, not overridden); a page's console never logged, and no address nor cookie in a log line; the web view's own user agent, saying it is one ("; wv"), without the device's model and build (<code>SiteWeb.userAgent</code>, the review's S1): a site that refuses browsers inside apps goes through Open in the browser; the header that names Sioul's package to every site (<code>X-Requested-With</code>) stays, since the web view no longer lets it be removed (androidx.webkit's <code>setRequestedWithHeaderOriginAllowList</code> "no longer does anything"); the web view's diagnostics off (<code>android.webkit.WebView.MetricsOptOut</code>); the service workers' own settings without file or content access either (<code>ServiceWorkerController</code>, S3); an HTTP sign-in of the server's own refused and said, with Open in the browser, and a request for protected videos refused and named in the menu's line (S4). Safe Browsing is the web view's default and stays on: where the device has its maker's services, the addresses visited are checked against the maker's list; a device without them has no such check.</li>
+<li><strong>A login from Bitwarden</strong> (21 November 2026): where a Bitwarden account is set on this device (<code>siteview::asked</code>'s <code>vault</code>), the screen's menu has <strong>Fill from Bitwarden</strong> and <strong>Choose a login…</strong>; without one, neither shows (the account is set in Accounts, not from a site). The screen asks Rust (<code>SiteScreen.nativeFill</code>, <code>crates/sioul-app/src/sitefill.rs</code>), in the window's process, with the address its web view committed for the page in front (the screen's own record from <code>doUpdateVisitedHistory</code>, never a value a page's script gave), https only. The vault open and one login for the site, made for its very host or chosen there last (the computer's rule, below in "Which login", and the same memory of the login chosen last, kept on each device), Rust builds the whole call at once: the computer's script, one constant (<code>sites::FILL_SCRIPT</code>), inside a guard that lets it run only in a document at the origin asked, its four values (the origin, the user name, the password, the code) quoted by Rust as JSON, the line separators and <code>&lt;</code> escaped as well (<code>sites::fill_call</code>), so that nothing in a password can change it. The computer's Sites page takes the same whole call (<code>sioul.bitwardenFill</code>), since it has the same gap between asking for the login and running the script. Anything else goes through the window: the screen brings it forward in Sioul's task (<code>FLAG_ACTIVITY_REORDER_TO_FRONT</code> on the launcher's own activity, <code>singleTop</code>: the same window, never a second), which shows its own unlock card (the master password and a code: no security key on a phone) or its chooser (<code>SiteFill.qml</code>, made with the window on Android: the cards of a computer's Sites page and of the accounts' forms), then brings the site back (verb <code>site-fill-back</code>, <code>SiteScreen.comeBack</code>) by a start from the window's own activity, on its main thread, with <code>FLAG_ACTIVITY_REORDER_TO_FRONT</code> alone: until Android 10, that flag moves an activity only for a start from an activity of its task (review of 22 November 2026, finding 4). The window's activity is known from Android's activity callbacks (<code>SiteScreen.WindowWatch</code>; Qt's own <code>QtNative.activity()</code> is not public in Qt 6.11); the application's context, with <code>FLAG_ACTIVITY_NEW_TASK</code>, is the fallback. The login chosen waits in Rust as a one-use ticket, the address asked and the login's id for two minutes, never its password; the site, back in front, takes it with the address it shows then (<code>onResume</code>), and Rust reads the password from the vault only then, for the same scheme, host and port alone (<code>sitefill::same_origin</code>), while the vault is still open: else the screen says the page changed, the vault was locked meanwhile, or the login waited too long. Cancel brings the site back with nothing filled, nothing said. A card never outlives its request (finding 8): a screen that goes while its fill waits (closed, or replaced by another site), or one that finds no window's activity, tells Rust (verb <code>forget</code>), which drops the request and any login chosen for it and tells the window, whose card closes; a request also waits ten minutes from the tap, after which the card closes by itself and the site comes back, saying that no login was chosen in time. The master password and the code from another app fit in those ten minutes; the login chosen then waits two for its page. The first fill of a session flips to the window and back; later fills of a site with one login do not. A screen Android made again after ending Sioul loads Rust first (<code>DoseAlarms.load</code>, as the receivers do); the vault is locked then, and the request waits for the window, which reads it once it has started (<code>sitefill::started</code>, <code>site_fill_waiting</code>). A site opened is decided from the live screen of the process (<code>SiteScreen.live</code>, set as a screen is made and let go as it ends) and whether it is under the window (<code>isUnderWindow</code>: from bringing the window forward until it resumes), never from a fill waiting (review of 22 November 2026, finding 3): a live screen over the window is cleared (<code>FLAG_ACTIVITY_CLEAR_TOP</code>); one under the window is closed, and the new one opens over the window, since clearing down to it would close the window too; with none known, nothing is cleared: after Android ended Sioul while the window asked, a record of the screen may wait under the window, and clearing down to it would close the window and leave the site alone. Such a record, made again as its task's root, closes itself.</li>
+<li><strong>The one script call into a page</strong> (the review of 19 November 2026 counted "no <code>evaluateJavascript</code>" among what holds; the fill adds exactly one, <code>SiteScreen.run</code>, and <code>SiteScreenCheck</code> counts them in all of Sioul's Java). Why it is safe: it goes one way, into the page, and nothing comes back (its result is not read; no JavaScript interface, no message listener or channel anywhere in Sioul's Java); the web view runs it in the main frame of the page shown, never in a frame of another site; it runs only while the page it was asked for is still in front at the scheme, host and port asked, checked again in Java just before (<code>SiteWeb.sameOrigin</code>, on the screen's record and on the web view's own <code>getUrl()</code>) as in Rust when the ticket was taken; and since both are copies the web view hands after the fact, the call checks again inside the page: its first statement compares the document's own <code>location.origin</code>, which no page can redefine, with the origin asked, and returns without touching anything when they differ (<code>sites::fill_call</code>; review of 22 November 2026, finding 1: a pop-up's opener could send it elsewhere while the window was in front). Its whole text is Rust's, the computer's script with values quoted there, so neither a page nor a password chooses what runs; the script is strict (<code>'use strict'</code>, finding 6), so a page's function it calls reads neither its caller nor its arguments. A page can do with it only what it could do with the password typed by hand: read the fields it lands in, which is why the address is checked twice. The password is in that call alone: never in an intent, a saved state, the log, the clipboard or a field kept by the screen. What is overwritten before it is freed: the login taken out of the vault (<code>sites::Login</code>), the call once quoted into Rust's answer, that answer as Java gives it back (<code>sioul_site_fill_free</code>), and main.cpp's UTF-16 copy. What is not: the texts made on the way (the quoting, the call growing as it is written, the zero added for C), Java's strings, which live until collected and which nothing here can shorten, and the web view's own copies (finding 9). While the vault is open, the password is in memory anyway.</li>
+<li><strong>Remove this site</strong> forgets its sign-in on this device (<code>sites::remove</code>, <code>siteview::forget_line</code>, verb <code>site-forget</code>, <code>SiteWeb.forget</code>, on Android's main thread; the review's K1): where the web view can delete a site's data alone (androidx.webkit's <code>DELETE_BROWSING_DATA</code>, <code>WebStorageCompat.deleteBrowsingDataForSite</code>: cookies, cache and the pages' storage of the site's registrable domain), all of it, and nothing is said; else its cookies for its address and its domain, each set expired with its own attributes where the web view gives them (<code>GET_COOKIE_INFO</code>), and its address's storage (<code>WebStorage.deleteOrigin</code>), and a line says that its cache and what it kept under its other addresses stay until Sioul's storage is cleared in Android's settings. The question says so before ("and its sign-in on this device"). A site removed on another device and gone with the settings is not forgotten here; nothing in Sioul's Java ever empties every site's store: the extensions' sign-in screen alone empties one, its own, in its process apart (<code>SiteScreenCheck</code>, <code>SignInCheck</code>).</li>
+<li><strong>A web view that does not load after all</strong> (turned off or updated between the list and the tap): the screen opens the site in the browser and closes, asking nothing more of the web view (<code>madeView</code>: the cookie manager is asked only once a view was made, and its failure is caught), so Sioul keeps running (the review's L5).</li>
+<li><strong>A drawing process that ends</strong> (a page's crash, or Android taking its memory back: <code>onRenderProcessGone</code>): the screen's web views go; in front, the screen closes, said in one line; behind another app, nothing is said over it, and the page is made again when the screen comes back (the review's L2). Sioul stays.</li>
+<li><strong>A page loaded again</strong> (after that, or in a screen Android made again after ending Sioul): the page kept, only when it is on the site's own domain, else the site's own address (<code>SiteWeb.again</code>), and a line under the bar says Android had closed it (L3): a form's page comes back empty, by a plain GET.</li>
+<li><strong>A page's dialogs</strong> (<code>alert</code>, <code>confirm</code>, <code>prompt</code>, leaving with <code>onbeforeunload</code>) are Sioul's own (<code>pageDialog</code>): the page's host as their title, OK (and Cancel where the page asks), and Close this site always; one at a time, a second within a second of the last refused at once, so that no page holds the screen. A refused navigation is said once a page, as "encrypted pages only" for http and "no other application from a page" for any other address (N5, R2).</li>
+<li><strong>What "kept on this device alone" does not cover</strong> (the review's K3): the page shown is kept in the screen's saved state, which Android holds in its memory and never in a backup (an address may hold a token); Android 16's transfer to another platform needs that platform's app named in the transfer rules, and Sioul names none (read, not tried); a site that keeps its sign-in in the page's session storage asks again each time its screen closes, since the screen's views go with it. A page's own picture is not shown in Recents (<code>setRecentsScreenshotEnabled(false)</code>, Android 13 and later), as a health card's is not; on Android 11 to 14 the system's bars take Sioul's colour, from 15 they are clear over the screen.</li>
+<li><strong>A notice about a site</strong>: <code>sioul:site/&lt;id&gt;#&lt;key&gt;</code> is among the addresses an Android notice may open (<code>ReminderOpener.isSiteAddress</code>, <code>eventalarms::is_notice_address</code>): the window takes it as it comes up and opens the site's screen.</li>
+<li><strong>Not on Android yet</strong>: a file a site offers saved into Notes, Papers or Letters (the computer's question offers them; the screen needs Rust to give each place's folder and to open its form once the file is in), a site's notifications (<code>sites.rs</code> stops before telling on Android, and the screen hears none), the camera and the microphone per site, darker pages, the site beside the list on a tablet. Never there: a security key or a passkey asked by a site, sharing the screen, a site's news while its screen is closed.</li>
+<li><strong>Checked</strong> on a computer only: <code>cargo test -p sioul-app siteview</code> (where a site opens, its line, the card's line, what the screen is given, the domain), <code>cargo test -p sioul-app sitefill</code> and <code>sites::tests</code> (a fill asked, the ticket, the same origin, the answer's JSON, the call's quoting, the computer's page taking the script from Rust), <code>tst_sitesandroid.qml</code> (the page at a phone's size on a stand-in), <code>tst_sitefill.qml</code> (the window's cards for a phone's fill, each answer handed back once), <code>android/jvm-checks/SiteScreenCheck.java</code> (the screen's rules, the fill's included, and its manifest and sources read), <code>EventOpenCheck.java</code> (a site's notice address). Not yet on a device.</li>
+</ul>
+<h2 id="the-devices-of-calls">The devices of calls<a class="headerlink" href="#the-devices-of-calls" title="Permanent link">&para;</a></h2>
+<p>You choose them in a site's menu ▸ Devices for calls…, or, during a call, from the camera button in the row above the site, which shows while that site or a pop-up it opened has a call. Both list the camera, the microphone and the speaker from the system's own list (Qt Multimedia's: the same on Linux, Windows and macOS), read from a site's first call or the first time the list shows, since Qt Multimedia, started for it, loads FFmpeg and asks the graphics drivers what they decode; "The system's own" when unsaid (<code>[calls]</code> in the configuration). The choice is the same for every site, and a change applies at once to every call open in Sioul and to the next ones. The research behind it: <a href="research/calls.html">research/calls.md</a>.</p>
+<ul>
+<li><strong>Why a script.</strong> Qt WebEngine 6.11 has no way to choose a site's devices or to change them under a call: it gives the device the page asked for, else the first of Chromium's list (<code>src/core/media_capture_devices_dispatcher.cpp</code>, <code>getDefaultDevices</code>), and a permission is only granted or denied. So the choice is made inside the page, by <code>crates/sioul-app/src/calls.js</code>, run in every page and frame of every site's view and pop-up, in the page's own world, before the page's scripts (<code>webFixesFor</code> in <code>SitesPage.qml</code>; Rust gives the file, <code>calls_script</code>).</li>
+<li><strong>A call keeps its tracks; Sioul changes what feeds them.</strong> For each camera or microphone track, the page gets a relay: Chromium's <code>MediaStreamTrackGenerator</code>, fed from the real device's track through a <code>MediaStreamTrackProcessor</code>. Its label, settings, abilities, constraints, <code>stop</code>, <code>clone</code> and <code>muted</code> answer as the real device's; copies made by <code>MediaStream.clone()</code> are dressed too, and an <code>ImageCapture</code> is made on the real track. A change asks for a new real track with the call's own settings (those the page asked for, with what <code>applyConstraints</code> changed since; looser if the device cannot meet them, echo cancellation, noise suppression and gain kept), feeds the relay from it, and stops the old one. The site's mute button, its voice meter (Web Audio binds its source to the track it was given), its effects and hanging up keep working; swapping tracks with <code>replaceTrack</code> broke all four in the lab. Hanging up closes every real device: once the page has stopped every copy of a relay, its device stops.</li>
+<li><strong>Without the relay</strong>, should a later Chromium drop <code>MediaStreamTrackGenerator</code> from pages, the script swaps the call's tracks in its senders (<code>replaceTrack</code>) and its streams instead, and what the page does to its old track (<code>stop</code>, <code>enabled</code>) reaches the new one; a voice meter or an effect may then stop. The check below would fail first.</li>
+<li><strong>Which device.</strong> At a call's start, the device chosen in Sioul, found by its name (the browser's device ids are each site's own), asked for as <code>ideal</code>, so that a call still starts when it cannot open. Before a site was first allowed a device, the browser gives no names: the call is moved to the chosen device right after that first grant, before the page gets its tracks (until 8 October 2026, a site's first call ignored the choice). During a call, a device the page asks for by its id (its own menu) is given: the latest choice wins. With "The system's own", the page's own choice stands; on Linux the call then uses Chromium's "default" device, which PulseAudio and PipeWire move when the system's default changes (Chromium opens it with no device name and without <code>PA_STREAM_DONT_MOVE</code>: <code>media/audio/pulse/pulse_util.cc</code>).</li>
+<li><strong>The speaker</strong>: given with <code>setSinkId</code> to every media element and audio context the page plays through, those playing by themselves (an <code>autoplay</code> element given a <code>srcObject</code>, which never calls <code>play()</code>: missed until 8 October 2026) included. An element the page sent elsewhere itself keeps that until the next change in Sioul.</li>
+<li><strong>The old callback forms</strong> <code>navigator.getUserMedia</code> and <code>navigator.webkitGetUserMedia</code>, still in Chromium 140, go the same way.</li>
+<li><strong>A change reaches every frame</strong>: <code>setCallDevice</code> dispatches a <code>sioul-devices</code> event in each frame of each view and pop-up (<code>everyFrame</code>: <code>mainFrame</code>, its <code>children</code>, <code>runJavaScript</code> in world 0), since a call may be inside a frame of another site, which the view's own <code>runJavaScript</code> never reaches. Each view and pop-up is also given its scripts again (<code>holder.fixes</code>, <code>SitePopup.webFixes</code>), so that a page loaded after a change starts with the new names (until 8 October 2026, a reloaded page started with the old ones).</li>
+<li><strong>Only sites allowed a device get the names</strong>, in the script or in the event: a site allowed no microphone and no camera gets an empty choice. Those allowed one can read the names from their browser anyway.</li>
+<li><strong>What the script tells Sioul</strong>, through <code>console.debug</code> kept before the page runs, each line marked <code>sioul:&lt;token&gt;:</code>, the token a secret of the run (<code>callToken</code>, from Qt's <code>Math.random</code>, which draws from <code>QRandomGenerator::global()</code>): "call" and "end" (every device closed, or the page gone: <code>pagehide</code>), which show and hide the call button (<code>calls</code>, <code>calling</code>; a pop-up counts its own); "changed"; "kept", with only the device's kind and the error's name, which the line above the site turns into a sentence naming the site and the device by the names Sioul has, never words from the page.</li>
+<li><strong>Costs</strong>, measured in the lab (Qt WebEngine 6.11.2, Chromium's fake devices, 640 × 480 at 20 fps): about 4 % of one core more in the page's process during a call; on a page whose main thread is busy 30 % to 60 % of the time, about 25 ms more sound delay, and in one run in five at 60 %, half the video frames. The relay runs on the page's main thread: in Qt WebEngine 6.11 a track cannot be sent to a worker.</li>
+<li><strong>Limits</strong>: a page can tell a relay from a camera (its constructor's name); a page that opens its device another way (another frame's <code>getUserMedia</code>) keeps it, unseen; the site's own menu may still name the old device after a change in Sioul; on a site's first call, the default device may open for an instant before the chosen one. Android's Sites use Android's WebView, which chooses devices itself: none of this applies there.</li>
+<li><strong>Checked</strong> by <code>tools/check-sites.py devices</code>, in bubblewrap with a <code>/dev</code> of its own (no camera, no sound card), no user's runtime folder (no sound server) and a network of its own, on Chromium's fake devices (<code>--use-fake-device-for-media-stream=device-count=3 --allow-loopback-in-peer-connection</code>): no real camera or microphone can be opened. Four test sites: a loopback call in the page (through a canvas effect, with a voice meter), one in a frame of another host, one in a pop-up, and a mailbox allowed no device. The calls start on the camera and microphone chosen before Sioul started, before any grant; follow a change of camera (fake camera 1 is grey: the previews and the effect's remote picture turn grey), of speaker (every element's <code>sinkId</code>) and of microphone (the sound still received, the meter reading); the page's own camera button blacks the picture and brings it back; a camera that is not there is said in the line above the site while the calls keep theirs; the mailbox hears nothing; after hanging up every track has ended and no site has a call; the page reloaded after one more change starts its new call on the camera chosen last. 26 checks, all passing on 9 October 2026.</li>
+</ul>
+<h2 id="downloads">Downloads<a class="headerlink" href="#downloads" title="Permanent link">&para;</a></h2>
+<p>Asked for on 19 November 2026: a file a site offered was saved straight into the system's Downloads folder, with no question. Now a card asks where each file goes, and it can go to Sioul's own Notes, Papers or Letters. On a computer; the phone's sites have their own screen and its own question (<code>SiteDownload.java</code>). Code: <code>sioul_core::downloads</code> (the rules), <code>sioul_core::filelock::place_new</code> and its <code>Pending</code> (a file placed whole under a free name), <code>crates/sioul-app/src/downloads.rs</code> (the held folders, the card's words, the places, the notices), <code>qml/SiteDownloads.qml</code> (the requests, one after the other) and <code>qml/DownloadCard.qml</code> (the card). Reviewed on 20 November 2026 (42 findings, all settled); the review's probe is <code>tools/web-downloads-probe/</code> (below).</p>
+<ul>
+<li><strong>Accepted at once, into Sioul's own folder.</strong> Qt WebEngine fetches a file whether its request is answered or not: held unanswered (the first build), the whole file waited, hidden, in the system's Downloads folder for as long as the card did. So each request is accepted inside the profile's <code>downloadRequested</code>, into a folder made for it in Sioul's cache (<code>downloads::hold</code>: <code>~/.cache/sioul/downloads/&lt;time&gt;-&lt;process&gt;-&lt;n&gt;</code>, mode 0700), under its name made one plain file name; the card then decides only where it goes from there, and Cancel deletes what came. <strong>The engine's own instant</strong>: Chromium starts every download by itself as a hidden file of the system's Downloads folder (<code>.org.chromium.Chromium.XXXXXX</code>, as the desktop's settings name that folder), a few milliseconds before or after it asks Sioul, and hands that file over when the request is accepted. Measured with <code>tools/web-downloads-probe/</code> on Qt WebEngine 6.11.2 (20 November 2026): 5 to 16 ms with the first 64 KB when the bytes come at a network's pace; 0.2 to 0.5 s, and the whole file, when 30 MB come from the same machine. No setting of Qt moves it: not the profile's <code>downloadPath</code> (set as the profile is made, tried), not the profile's builder, not the request's own folder; only the desktop's folder settings for the whole program would, which Sioul does not change. The released Sioul went through the same instant (it accepted at once into Downloads itself). Sioul never sweeps the system's Downloads folder (other browsers name their hidden files the same way); after a crash or a power cut in that instant, such a hidden file may stay there.</li>
+<li><strong>A page saved as an archive is never offered</strong>: a bookmark's capture asks the web view to save the page shown (<code>WebEngineView.save</code>, MHTML), which Qt hands to the same <code>downloadRequested</code>, already accepted; <code>isSavePageDownload</code> tells it apart, the Sites page leaves it alone, and the bookmark's view (<code>BookmarkView.qml</code>) lets the one it asked go on and cancels any other (<a href="bookmarks.html#capture">bookmarks.md</a>).</li>
+<li><strong>The request's view is read once</strong>, when it is offered (<code>SitesPage.onDownloadRequested</code>: the page's address, its site, its pop-up), and never again: Qt WebEngine 6.11.2 crashes on <code>download.view</code> once the page is gone (the review saw it three times). Its address, name, type and size are kept with it (<code>SiteDownloads</code>' entry).</li>
+<li><strong>Bounds</strong>: at most three files of one site wait for an answer; more are refused at once (cancelled, never fetched), said once (<code>download-too-many</code>). A file waiting unanswered past 1 GiB, or when less than 200 MiB would stay free on the cache's disk (<code>downloads::room</code>), is let go and said (<code>download-too-big</code>). A site that had a file refused this session, or offers more while one is asked, gets a flat link in its card: <strong>Refuse every file from this site until it is closed</strong>: those waiting go, the next are cancelled at once until the site is closed (taken out of Sioul) or reloaded by you, said once (<code>download-refused-site</code>).</li>
+<li><strong>At start</strong>, once this Sioul is the profile's (a second one hands over first), the whole held folder goes (renamed aside at once, removed off the window's thread), with the hidden files a day old that a stopped placing left in the papers' folder and where scans arrive (<code>filelock::sweep_parts</code>). <strong>At quit</strong>, every request under way is cancelled and its folder removed (<code>SitesPage.closeAll</code>).</li>
+<li><strong>The card</strong> (<code>DownloadCard.qml</code>, a modal card headed in two sections, as the settings' cards): <strong>The file</strong>, its name in a field (as <code>downloads::file_name</code> made it: <code>clean_name</code>, and a type's extension when the site gave none; its stem selected), its size when the site says it and the host it comes from, one line saying it waits in Sioul's own folder until a place is chosen and that Cancel deletes it (<code>download-waits</code>), and for a program a line of caution (<code>is_program</code>: by its extension, <code>links::is_program</code> and Android's installers, or by the type the site says); <strong>Where</strong>, five places, each with a line saying where, what follows, or why it cannot take this file. The places follow the name typed (asked again of <code>downloadOffer</code> a moment after it stops changing). Save and Cancel. The keyboard: Tab goes through it; the arrows move the choice among the places that can take the file; Enter in the field is Save, Enter on a place chooses it and saves there, Enter on Cancel cancels; Escape and a phone's back key are Cancel; the system's "Save as" window closed without a folder gives the keys back to the card. Every control is named for a screen reader (each place's line is its description); a problem under the places is an alert, announced. Words from the site are drawn as plain text, cut to 60 characters in their middle by Rust (<code>shortened</code>). At a phone's width it takes the window less its margins, Save and Cancel always in view.</li>
+<li><strong>Which place takes what</strong> (<code>downloads::refusal</code>, asked by the card, at Save and again at the placing): Downloads and a folder chosen take anything, but a folder in Sioul's own data, state, configuration or cache folders (<code>download-folder-own</code>). Notes take what Notes show (below) and never a name Sioul reads as one of its own lists (<code>is_sioul_own</code>: any <code>.toml</code>, a list's copy, a move's mark), nor a text larger than 2 MiB (<code>notes::TEXT_NOTE_BYTES</code>; known from the size the site says, else once it came). Papers never a program, nor such a name. Letters scans alone (PDFs and pictures), never a program. Each needs its folder on this device.</li>
+<li><strong>Pop-ups</strong>: a file offered from a pop-up is asked over that pop-up (the card is drawn in its window, which is raised); the pop-up gone before the answer, the question comes back to Sioul's window, over the Sites page, and Sioul's window is shown and raised for it.</li>
+<li><strong>The place chosen last for a site</strong> is offered first (<code>downloads::Memory</code>, <code>downloads.toml</code> in Sioul's state folder, this device's own, keyed by the site's id, else by its whole host); Downloads the first time, and whenever the place kept cannot take this file. "A folder I choose…" keeps its folder too, where the system's window opens next time.</li>
+<li><strong>One after the other</strong>: the oldest file not answered is asked first; one offered while the Sites page is not in view (or the window is in the tray), and no pop-up of its own shows, waits there, the status line saying so (<code>download-waiting</code>); the page leaving view while one is asked closes its card, and the question comes back with the page. A request Qt itself cancels or cuts while it waits is said as failed.</li>
+<li><strong>Save</strong> (<code>downloads::start</code>): the place checked for this name and kept for the site; for "A folder I choose…", the system's "Save as" window first (QtQuick.Dialogs' <code>FileDialog</code>, <code>SaveFile</code>, without its own question of a name taken where it can: such a name gets a number instead); its answer goes to the file it was opened for, and the window closes if that file goes meanwhile.</li>
+<li><strong>Come whole and answered</strong> (<code>downloads::done</code>, off the window's thread): checked by the antivirus when this computer has one (<code>antivirus::scan</code>, the one call a mail's attachment gets; a threat found deletes it, said as for an attachment; without an antivirus, or for a file larger than it scans, it is placed unchecked, with no question: the attachments' question before opening is not asked here. The status line and the notice then add that it was not checked, and why (<code>download-unchecked-too-big</code>, <code>download-unchecked-none</code>), and "Checking … with the antivirus…" is said only when <code>antivirus::present</code> finds one to ask: never on a phone, nor on Linux or macOS without ClamAV's programs; always on Windows, where only a scan says whether an antivirus answers AMSI), then placed by <code>filelock::place_new</code>: written beside its place under a short hidden name (<code>.sioul-&lt;process&gt;-&lt;n&gt;.part</code>, moved when on the same file system, else copied with its permissions and, on Windows, its zone mark), synced through a handle that may write (Windows refuses to flush one opened to read), then named by a hard link that fails when the name is taken; where links are not made (FAT, exFAT, some shares, a phone's shared storage), by creating the name new, which fails when it is taken too, and copying the bytes in; where the hidden file cannot be made at all (a sandbox's portal folder), by creating the final name new and writing it directly. Never a rename over a name; an error other than "no links here" (no room, a quota) fails the placing. A name taken gets a number, each place its own way: "statement (2).pdf" in Downloads, a chosen folder and Letters, "statement-2.pdf" in Papers, "statement 2.pdf" in Notes. The placed file is marked as come from the Internet (<code>mark_from_outside</code>: the Mark of the Web on Windows, the quarantine on macOS through the system's <code>xattr</code>), as an attachment saved is.<ul>
+<li><strong>Downloads</strong>: <code>config::downloads_dir</code>.</li>
+<li><strong>A folder I choose…</strong>: the folder the system's window gave.</li>
+<li><strong>Notes</strong>: where new notes go (<code>notes_folder</code>, "notes" unless set), in the notes folder; written beside first, the notes' lock taken for the naming alone (<code>Pending::prepare</code>, then <code>name</code> under <code>notes::with_lock</code>); "#", "^", "[" and "]" become "-", as in a new note's name.</li>
+<li><strong>Papers</strong>: by the wallet's own way in (<code>papers::file_download</code>: <code>keep_checked</code>, then a paper made at once, yours, with a title and a type guessed from its name; what Sioul guesses counts until you correct it). Its form opens to correct it only while the Sites page is still in view and no other card or form is open; closing the form keeps the paper. Otherwise its notice opens the paper.</li>
+<li><strong>Letters</strong>: by the letters' own way in (<code>letters::add_one</code>), where scans arrive; read twenty seconds later as a scanner's file is (<code>letters::tick</code>, at most 100 pages: <code>ocr::PAGES_READ</code>). The Letters page opens on it only while the Sites page is still in view; it waits there for the letter two minutes at most, and not once you leave the page.</li>
+<li><strong>A place that refuses the file</strong> once it came (full, closed, the wrong type, a text too large): the file stays held and its card asks again, saying why (<code>download_refused</code>), so that another place is chosen; Cancel deletes it. Nothing is lost that a site would not send twice.</li>
+</ul>
+</li>
+<li><strong>Said</strong>: while it comes, the status line (<code>download-coming</code>); once there, the status line and one notice (<code>notice::Kind::Minor</code>, to know), about an opaque id (<code>sioul:download/&lt;held folder's name&gt;</code>: the shown notices' list keeps no file's name), whose click opens what this session kept for it (<code>downloads::opened</code>): in a system's folder, <strong>Open</strong> (never for a program, nor for a name without an extension, which a desktop would open by what it finds inside: their notice opens the folder) and <strong>Show in its folder</strong>, both <code>file:</code> addresses the window opens (<code>main.qml</code>'s <code>openFile</code>, which opens a program's folder, never the program); in Notes, the note; in Papers, the paper (<code>sioul:paper/…</code>); in Letters, the letter. Nothing is opened by itself, and no download takes the window to another page by itself, but Letters' as above.</li>
+<li><strong>Failed or cut</strong> (<code>downloads::failed</code>): its held folder taken away; said in the status line and by a notice like a file placed, by Qt's reason (<code>interruptReason</code>): the disk full, the disk, the connection, the site, or cut short; the request cancelled in Chromium too, where a cut one would stay to be taken up again.</li>
+<li><strong>Cancel</strong>: the request cancelled while it still comes (the site sees its transfer end; a page has no event for a refused download), what came deleted (<code>downloads::drop_held</code>), said.</li>
+<li><strong>The name a site gives is never a path</strong> (<code>clean_name</code>): "/", "\" and the characters a file system refuses (<code>&lt; &gt; : " | ? *</code>, on every system) become "<em>"; control characters, the marks that turn text right to left, the zero-width ones, the line and paragraph separators, the soft hyphen, the fillers and blanks drawn as nothing and the tags go ("invoice", U+202E, "fdp.exe" is "invoicefdp.exe"); runs of dots and of spaces become one (a long gap cannot push ".exe" out of a line); dots and spaces at either end go; a name that is only a known type's extension (".pdf") is "download.pdf"; at most 120 characters and 200 bytes, its extension kept; then a device's name (CON, NUL, COM0–9, LPT0–9, with ¹ ² ³ too) gets "</em>" in front, so a long name cut down to one is caught. Nothing left, "download". A name with no extension gets its type's, for the types Sioul shows (<code>file_name</code>). <code>place_new</code> refuses any name that is not one plain name, so a file never lands outside the place chosen.</li>
+<li><strong>The system's own "Save as" window</strong> (KDE's, the documents portal's) may still ask "Replace?" by itself: Sioul numbers the name all the same, and the notice names the file as saved.</li>
+<li><strong>Marks of origin</strong>: on Windows, a copy carries the file's zone mark (<code>filelock::copy_zone</code>, a test on Windows), and every placed file gets the Mark of the Web; on macOS, the quarantine is written by the system's own <code>xattr</code> (no library of Sioul's), not carried from Chromium's; on Linux there is none.</li>
+<li><strong>Tested</strong>: <code>cargo test -p sioul-core downloads</code> (the name's cleaning, a type's extension, Sioul's own names, the numbering, programs, hosts, the memory per site), <code>filelock</code> (placed under a free name, never over one; prepared then named; dropped unnamed leaves nothing; the short hidden name; "no links here" told from no room; the sweep; a copy's permissions; Windows' zone mark), <code>notes::</code> (what Notes show), <code>links::</code> (the programs), <code>cargo test -p sioul-sync ocr</code> (the pages read), <code>cargo test -p sioul-app downloads</code> (each place on stand-in folders, a paper made at once, the refusals, Sioul's own folders, the card's words and places, the notice's opaque id and buttons, a place that fails, the held folders), <code>letters</code>; <code>tools/qml-test.sh tst_downloads.qml</code> (on stand-ins no kinder than the program, <code>tests/qml/DownloadsStandIn.qml</code>: a request that fetches once accepted, ignores a folder set later, cannot be cancelled once whole, and fails the test when its view is read; 22 tests: accepted at once and nothing placed before Save, each place, the name Rust answers, the card following the name typed, the keyboard, the folder's window and its answer, Cancel, a place that refuses, several in turn, three per site, a site refused as a whole, the bounds, a file cut, one out of view, a pop-up's, a letter shown only from Sites, quitting), <code>tst_downloads_access.qml</code> (with an assistive tool listening: names, descriptions, headed sections, the alert), <code>tst_noticeopen.qml</code> (the notices' routes, the opaque id). <strong>The probe</strong> (<code>tools/web-downloads-probe/run.sh</code>, by hand, never in CI): the project's own <code>SiteDownloads.qml</code> and card on real Qt WebEngine requests from a stand-in site on 127.0.0.1, in a scratch home, an inotify watcher logging every file made there: <code>held</code> and <code>trickle</code> (accepted at once, the engine's instant in Downloads measured), <code>view-cancel</code>, <code>view-save</code>, <code>view-next</code> (the view destroyed while the card waits: no crash), <code>many</code> (thirty files by script: three held). The pictures: <code>tools/demo/run.sh OUT en downloads [phone]</code>, a page made in the demo bank's view offers a statement and a program (no site reached).</li>
+<li><strong>Not built</strong>: the attachments' question before opening an unchecked file; the phone's places beyond Downloads and a chosen folder (its own screen, <code>SiteDownload.java</code>).</li>
+</ul>
+<h2 id="closing">Closing<a class="headerlink" href="#closing" title="Permanent link">&para;</a></h2>
+<p>Some sites keep a login only in the open page. Discord, as reported publicly (no real account was used here), takes its token out of its storage (localStorage) once the page has loaded and writes it back as the page goes: a reload keeps you logged in, a page destroyed without going logs you out. A browser lets a page go when it closes the tab or quits: it runs the page's <code>beforeunload</code>, then its <code>pagehide</code> and <code>unload</code>. Qt WebEngine does not when a view is destroyed, and quitting Sioul destroyed them: Discord asked to log in at every start (reported on 6 October 2026), while Chromium kept it on the same computer.</p>
+<ul>
+<li><strong>As Sioul quits</strong>, once its windows are gone, every site's page is closed as a browser closes its tabs (<code>WebEngineView.RequestClose</code>), the pop-ups' too; a page's "Leave the site?" is answered yes. Then Qt WebEngine shuts down with the application and writes what the sites keep (<code>SitesPage.qml</code>, <code>closeAll</code>; <code>cpp/webengine.cpp</code>, <code>sioul_close_sites</code>, called once <code>exec()</code> returns in <code>lib.rs</code>). The pages close in a few milliseconds (7 to 10 ms measured); Sioul waits two seconds at most, out of sight, its window gone (Chromium gives a page that does not answer half a second for each step).</li>
+<li><strong>Every way of quitting</strong> comes there: the window's close (its button, Alt+F4, the taskbar's Close); a logout or a shutdown (on X11, the session manager's "Die" is Qt's quit, which closes the windows; Plasma on Wayland closes them); SIGTERM, SIGINT (Ctrl+C) and SIGHUP, which ended Sioul on the spot with nothing written, and now quit it as its window does (<code>cpp/signals.cpp</code>: a pipe read by Qt's event loop; a second signal ends it at once, and so do thirty seconds).</li>
+<li><strong>While Sioul runs</strong>: a site taken out has its page closed so before its view goes (its login stays in the profile, whole); a pop-up closed, by you or by its page, closes its page behind it; a site's view, once made, stays for the session, so unticking "Keep it open" on a chat never opened no longer destroys its page.</li>
+<li><strong>What cannot be kept</strong>: Sioul killed (SIGKILL, a crash, the power cut) loses what the pages hold in memory, and what they wrote last: Chromium writes localStorage to the disk some seconds after a page writes it, then less often (a test killed 35 s after the load lost its last 30 s), cookies every thirty seconds. Its web processes killed with it may too: systemd stopping the unit Plasma starts Sioul in (<code>app-sioul@….service</code>, <code>KillMode=control-group</code>), as when the session ends without a logout, signals every process of it at once; in two tests the token written back at <code>beforeunload</code> was kept, those of <code>pagehide</code> and <code>unload</code> once.</li>
+<li><strong>Checked</strong> by <code>tools/check-sites.py quit</code>: a local page stands in for Discord (three tokens taken out of localStorage, each written back in one of the three handlers; a value written once; one written four times a second, in localStorage and in a cookie; a cookie from the server), Sioul run twice offscreen on a demo profile. Before: the window closed or SIGTERM, no handler ran, the three tokens lost; SIGTERM killed Sioul in 0.1 s. Now: the window closed, SIGTERM 1, 3 or 35 s after the load, a pop-up closed and the site taken out while Sioul runs: every token, value and cookie found, the last writes within a second and a half of the close; Sioul gone 0.3 to 0.9 s after the close (2.5 s on a machine loaded by six builds).</li>
+</ul>
+<h2 id="notifications-at-your-pace">Notifications at your pace<a class="headerlink" href="#notifications-at-your-pace" title="Permanent link">&para;</a></h2>
+<p>Every site's notifications are accepted, then caught by Sioul, never shown by the site itself:</p>
+<ul>
+<li>from the site in front of you: nothing more;</li>
+<li>from a site in real time (its checkbox, always in view; or real time for everything): a desktop notification at once, a notice to know (<a href="notifications.html">notifications.md</a>): about the site and the web notice's own key (<code>sioul:site/&lt;id&gt;#&lt;tag&gt;</code>), the site's cached icon on it, at normal urgency, gone after the minutes set; the same tag (one conversation) takes the last one's place; a click opens the site, then calls the web notice's own <code>click()</code>, kept by the Sites page (<code>webNotices</code>: Qt gives the object to JavaScript, which would collect it), so that the site opens the conversation, the site alone when it is gone; its <code>closed</code> takes Sioul's away for a call alone (some sites close a message's own after a few seconds); kept by the Sites page only when Sioul told it, an hour at most, and dropped once the site is opened; a notice without a tag keyed by its site alone, the next in its place; every message kept for the Porch and the next gathering, told or not;</li>
+<li><strong>a call</strong> ("incoming call", "vous appelle"…): at once, unless the site is silenced, a notice to do: it stays until the site withdraws it, three minutes at most (<code>CALL_RINGS</code>); a missed call waits like the rest;</li>
+<li>else it waits, under "<site> has news" in the Porch, in <code>$XDG_STATE_HOME/sioul/site-notices.toml</code> (a notification told twice is kept once; the newest two hundred). Opening the site clears its news.</li>
+<li><strong>Gathered</strong>: at set times (Settings ▸ Reminders, 9:00, 13:00 and 18:00 unless you set others; three a day helped most in a field trial, Fitz et al. 2019), one notification says which sites have news since the last time it rang, "WhatsApp (3) · Discord (1)", with Open the Porch: each site's notification is named once (<code>sites::Notice::told</code>, written only once set: an older Sioul passes the key over), and stays on the Porch until the site is opened. Only the sites of those hours, on the computer you are at (<code>sioul_sync::lease</code>, as the medicines).</li>
+<li>A site whose area does not fit the hours (<a href="areas.html">areas.md</a>) keeps its notifications, real time and calls included, until its hours come. While you sleep, every site keeps them: no gathered notification, no real time, no call (<a href="health.html">health.md</a>, "Do not disturb").</li>
+</ul>
+<h2 id="mail-that-announces-a-site">Mail that announces a site<a class="headerlink" href="#mail-that-announces-a-site" title="Permanent link">&para;</a></h2>
+<p>A message whose sender belongs to a site's <code>announced_by</code> ("you have a new message in your secure space") gets a button above its headers: "Open <site>".</p>
+<h2 id="security-keys-and-one-time-codes">Security keys and one-time codes<a class="headerlink" href="#security-keys-and-one-time-codes" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>A security key</strong> (WebAuthn, FIDO2: a YubiKey for GitHub, Proton Mail, Google…): when a site asks, Sioul's dialog says which of the key's accounts, asks its PIN (or a new one when the key has none or asks to change it, with how many tries are left), says to touch it again, and says in plain words why it failed (not registered, PIN blocked, timeout…), with Retry. A plain touch shows nothing: the key blinks and the page waits (Qt 6.11 says nothing then). Passkeys kept on the key work; passkeys in a phone or in the system do not on Linux and macOS (Qt WebEngine offers none); on Windows, Windows' own dialog takes all of it.</li>
+<li><strong>A fix for Qt 6.10–6.11</strong>: sites that ask <code>PublicKeyCredential.getClientCapabilities()</code> waited forever for an answer that never came (QTBUG-149575); a one-line script, in every page before its own, takes that question away, and the site asks the key directly.</li>
+<li><strong>Linux</strong>: works with Qt WebEngine built with udev (Fedora's is) and systemd's rules for keys (no udev rule to add). The Flatpak needs <code>--device=all</code> to reach <code>/dev/hidraw*</code>.</li>
+<li><strong>One-time codes</strong>: "Fill the login" on a page asking for a code writes the code the vault's secret gives now, only on the site its login belongs to, only when you click.</li>
+</ul>
+<h2 id="bitwarden">Bitwarden<a class="headerlink" href="#bitwarden" title="Permanent link">&para;</a></h2>
+<p>Logins are filled from Bitwarden, read by Sioul itself (<code>sioul_sync::bitwarden</code>): nothing to install, on every system. The account (its e-mail, and its server when it is not bitwarden.com: bitwarden.eu, or your own, Vaultwarden too, always over HTTPS) goes in the password manager's card at the top of Accounts ▸ Your accounts (<code>VaultCard.qml</code>, the core's <code>settings::for_view("bitwarden")</code>), its one place: the card holds the two fields while no account is set, and its settings once one is (Add an account lists no Bitwarden); it is kept in <code>[bitwarden]</code> of the configuration, shared with the other settings. One vault for the whole app: the Sites page fills logins from it (on a phone, the site's screen: below, "On a phone"), and every password field of the account forms offers "From Bitwarden…" (<code>VaultFill.qml</code>), which names the login that filled it. A password so taken is the vault's: one keeper per page (<code>VaultHeld.qml</code>) keeps every field the vault ever filled until the field is destroyed, whatever the hand does to it, and the value it gave until the next release. At each release (the vault locks, by Lock or its time without use: the signal <code>bitwarden_locked</code>; the vault read as not open; Add an account or the page left; the account added; the password dialog closed) it purges each such field: emptied when it still holds the vault's value, else left with the person's own text, and either way set by code twice, since <code>QQuickTextInput::setText</code> clears the field's undo and redo only when the text changes (the same code in Qt 6.9.0, 6.9.3, 6.10.0, 6.10.2 and 6.11.0). Until then it veils them (<code>PasswordField.veiled</code>: neither the eye nor "Show passwords as you type" shows them unless the vault is open). A field the vault never filled is left alone. Tested on the real page by <code>tst_vaulthold.qml</code> (emptied by hand, typed over, undone and redone, with the eye on and off, then Undo and Redo after each release). The choosers drop their last list as the vault locks. Only the account's own password dialog remembers the login chosen for its mail server; the forms remember nothing, so that a host the Sites page fills never inherits their choice. The Sites page's ⚙ says nothing of it; a fill asked without an account says where it goes, with a button that opens the card. The key settings a server gives are held to Bitwarden's own bounds, so a server cannot weaken them. "Fill the login" asks for the master password once per session; it derives the master key as Bitwarden's clients do (PBKDF2-SHA256 or Argon2id, as the account says), logs in with its hash, opens the user key (HKDF-stretched master key; AES-256-CBC checked by HMAC-SHA256 before anything is decrypted), an organisation's key through the RSA key, an item's own key when it has one, and newer accounts' COSE messages (XChaCha20-Poly1305, AES-256-GCM; XAES-256-GCM not yet). The password and the keys are dropped; the logins stay in memory, wiped when the vault closes. Read only: nothing is ever written to the vault. Bitwarden refuses clients too far behind its own version ("Please update your app to continue using Bitwarden": a declared 2024.12.0 was refused in October 2026), so Sioul declares itself Bitwarden's desktop app at the server's own version, read from its <code>/config</code> once a session (2026.9.0 when the server does not say).</p>
+<ul>
+<li><strong>The security key alone</strong> (Bitwarden's "log in with passkey", for a key whose passkey is used for encryption: Settings ▸ Security ▸ Master password in Bitwarden's web vault): "Open with my security key", above the password; what opened the vault last time is proposed first. Sioul asks Bitwarden for a login's options (<code>accounts/webauthn/assertion-options</code>, asked of no account: the key says whose it is), then asks the key at once, as for a second step (below), for the passkey (its PIN in Sioul's dialog) and its secret (WebAuthn PRF, salted with SHA-256 of "passwordless-login", as Bitwarden's apps salt it). The answer waits in the page until Sioul takes it from there; the secret never goes in an address, which would carry it out. Bitwarden checks the key's signature (<code>grant_type=webauthn</code>) and gives back an RSA key sealed by the secret and the user key sealed by that RSA key (<code>WebAuthnPrfOption</code>): the secret, stretched as a master key is (HKDF "enc" and "mac"), opens the RSA key, which opens the user key (RSA-OAEP-SHA1); the rest is as with the password. No second step and no new-device code: Bitwarden counts the key's PIN as a second factor. A passkey of another Bitwarden account than the one set in Accounts is refused (the access token names its e-mail). When the key gives no secret, when its encryption is off, or when Bitwarden does not know the key, the dialog says so and what to do in Bitwarden.</li>
+<li><strong>A second step</strong>, the account's own first, in the order Bitwarden's apps propose them, any other one choice away:<ul>
+<li><em>a security key</em> (a YubiKey or any FIDO2 key, as Bitwarden registers them now), asked at once when its step comes. A key signs only for the page it is asked from, and Bitwarden takes signatures for its vault's address only (<code>ServerDomain</code> and <code>Origins</code>): so the vault's own light security-key page (<code>webauthn-connector.html</code>, nothing shown unasked) is loaded, held unseen in the dialog (a one-point view, given the focus: a page asks a key only while it has it), and Sioul's script (<code>bitwarden-key.js</code>) asks the key there with Bitwarden's options as Bitwarden's page passes them (the AppID extension of keys registered as U2F included), then writes the answer word for word as that page writes it (<code>clientDataJson</code>, the extension results): the step's code. The PIN, when the key has one, comes in Sioul's own dialog, above; a plain touch shows nothing, the key blinks. "Stop" drops the page; "Use the security key" asks again. No separate window: one would cover the PIN's dialog;</li>
+<li><em>a YubiKey's code</em> (YubiKey OTP: it types it), <em>an authenticator app</em>, <em>e-mail</em> (the code is sent when this step is chosen, "Send the code again" beside it), <em>a recovery code</em>.</li>
+<li>Which steps come is the server's choice: a security key registered as FIDO2 is offered to every account; "YubiKey OTP" and Duo only while the account has Premium (Bitwarden hides them from every app otherwise, <code>TwoFactorProvider.RequiresPremium</code>). When no key is offered, the dialog says so and why.</li>
+<li>"Remember this device" is kept in the system keyring, so the next sessions skip the step. Duo cannot be taken here. A new device's code, mailed by Bitwarden, is asked the same way. This computer's identifier is kept (<code>$XDG_STATE_HOME/sioul/bitwarden-device</code>), so it is a new device once.</li>
+<li><strong>The key's page is the window's</strong> (<code>SitesWeb.qml</code>): on a computer, the sites' one web profile and Bitwarden's page that asks a key are held by the window, made the first time a site's view or a key asks for them, so that the vault's dialog asks the key the same way from Sites, from Accounts' card, and from "From Bitwarden…" in the account forms (<code>VaultUnlock.keys</code>, the window's <code>vaultKeys</code>). A phone has no Qt WebEngine: there, a security key as the only step makes the dialog say so instead of naming Duo, and point to an authenticator app or e-mail codes as a second step in Bitwarden, or the password typed; the card opens the vault by password and code.</li>
+</ul>
+</li>
+<li><strong>Locked again</strong> (3 November 2026): the password manager's card in Accounts shows the vault as it is on this device, "Bitwarden is open." with <strong>Lock</strong>, or "Bitwarden is locked." with <strong>Unlock</strong> (<code>settings::Kind::Vault</code>, SettingRow.qml); without an account set, one line, the account's e-mail and server, and a button that adds it and opens the vault; <strong>Lock Bitwarden</strong> (<code>bitwarden.lock_after</code>, minutes: never, 5, 15, 30, 60, 240; never unless you choose) locks it once unused that long, as Bitwarden's own apps do: opening it, a site's or a login's lookup and a fill count as use (<code>sites::Vault::touch</code>), and the window's minute locks it (<code>sites::bitwarden_lock_if_idle</code>, from <code>refresh_mode</code>, the status line saying so). Locked, its logins leave memory; the next fill asks to open it again. An older Sioul skips the setting's line. Tested: <code>sites::tests::the_vault_locks_after_its_time_without_use</code>, <code>settings::tests::the_vault_s_card_holds_its_account</code>, <code>tst_vaultrow.qml</code> and <code>tst_vaultcard.qml</code> (the card's three states, the forms' "From Bitwarden…"), on a stand-in vault: nothing asks Bitwarden.</li>
+<li><strong>Bitwarden's server is asked off the window's thread</strong>: the unlock, a passkey's options and its answer, the e-mail's code (<code>sites::bitwarden_later</code>). Each call gives the dialog a ticket at once, and its answer comes with the signal <code>bitwarden_answered(ticket, answer)</code>; the dialog waits for its own ticket only, says "Waiting for Bitwarden…" meanwhile, greys Open, and forgets the answer once closed (the vault opens all the same). The window stays free while the server answers. Checked by <code>tests/qml/tst_vault.qml</code> on a stand-in, and in the runner (<code>SIOUL_GRAB_STEPS=bitwarden-wait</code>, no account set, so no server is asked).</li>
+<li><strong>On a phone</strong> (21 November 2026): the site's screen fills a login from the same vault, held by the window's process (<a href="#on-android">On Android</a>, "A login from Bitwarden"). Its two lines, Fill from Bitwarden and Choose a login…, are in the screen's menu; the unlock card and the chooser are the window's, which comes forward for them and sends the site back once answered. A security key cannot be asked there: the vault opens with the master password and a code.</li>
+<li><strong>Which login</strong>: the site's only one is filled at once when it is made for the page's own host at its port (the same host, or the same once one leading "www." is taken off either; the port written, else the scheme's own), or when it was chosen there last; several, none, one made only for the page's rough domain, or another chosen there last open the chooser (<code>LoginChooser.qml</code>); ⋮ ▸ "Choose a login…" opens it any time. The rough domain is not enough (review of 22 November 2026, finding 2): where people register under a longer suffix (<code>asso.fr</code>, <code>nhs.uk</code>) or a host gives each customer a name (<code>github.io</code>), its last two labels are two people's sites. A login made for another host of the domain (<code>www.</code> and <code>login.</code> of one name) costs one chooser, once: chosen there, it is remembered for that host. The public suffix list would read registrable domains for the fill, the bar and the links alike; it is a later decision. The login chosen last for a site comes first (kept in <code>$XDG_STATE_HOME/sioul/bitwarden-chosen.json</code>, the site's host → Bitwarden's item id). The chooser holds names, user names and sites only: a password leaves the vault for the one login chosen. A login not made for the page's own host says which host it is for, in the warm colour ("for bank.example.net"), so a look-alike or a sister site shows. Opened for a site, the chooser's first line names the host the login will be filled in ("Fills the page on forum.example.net"): on a phone the window covers the site and its bar (finding 7).</li>
+<li><strong>The search</strong> (<code>bitwarden::Logins::find</code>): two fields, <strong>Site</strong> and <strong>User name</strong>, each optional, both matching when both are filled, each with a button at its end that empties it. Until 6 October 2026 one field searched names, user names and sites at once: "gmail" found every login with a Gmail address rather than Gmail's own.<ul>
+<li><strong>Site</strong> matches the login's sites, never its user name, best first: the same host; the same registrable domain (<code>sites::domain_of</code>; an address in numbers, 192.168.1.1, is its own); a host whose labels, or their parts between hyphens, begin with the words typed ("ameli": ameli.fr and assure.ameli.fr, not camelia.com; "agricole": credit-agricole.fr; "ameli.f", on the way to "ameli.fr", already); then the login's name, its words beginning with the words typed, or for an address typed, the domain's own name as a whole word ("ameli" for ameli.fr; "x" for x.com, not "Xbox"). A login's sites are its web addresses ("https://", "http://" or none): an app's ("androidapp://…") and a match pattern ("^https?://…") are no site.</li>
+<li><strong>User name</strong> matches the user name only, holding every word typed.</li>
+<li>Case and accents aside (<code>text::fold_char</code>). Neither field reads a password, a note or a one-time code's secret: the search reads an index made as the vault opens, each login's name, user name, sites and their domains, folded, and nothing else.</li>
+<li><strong>The order</strong>: the login chosen last for the page; then by how its site matched (host, domain, label, name); the page's own (its host, then its domain); the user name typed whole before a part of one; the name. Fifty are listed, the others counted ("12 more logins: narrow the search"); with both fields filled and nothing found, the chooser says to empty one.</li>
+<li><strong>Opened for a site</strong>: Site holds its domain (the page's host first among its logins), or the domain of the login chosen there last when that one was made for another domain (a site that signs in with Google). Changed for a sign-in on another domain, or emptied to search by user name alone.</li>
+<li><strong>Opened for a mail account</strong> (Accounts ▸ Password… ▸ From Bitwarden…): User name holds the address; Site stays empty, unless a login was chosen for that server before (its domain then). A mail server's domain is seldom where its provider's login is kept (imap.gmail.com and accounts.google.com, mail.ecloud.global and murena.io, imap.mail.me.com and icloud.com, ssl0.ovh.net and ovh.com), and with both fields matching it would hide the very login looked for; the server's own logins still come first. A whole mail address in User name also finds the logins made for its domain, whatever their user name (<code>mail_domain</code>): a provider's login kept under a customer number or another address than the account's, missed before 10 November 2026; those whose user name is the address come first. Another domain is no warning there: the password goes to the account's own server, which refuses a wrong one.</li>
+<li><strong>Keys</strong>: Tab goes from one field to the other (the buttons that empty them are no Tab stop); the arrows move in the list; Enter takes the highlighted login, the first unless moved, after searching what was just typed; Escape closes. Searched as you type, once typing pauses for 150 ms. Side by side, the two fields stack on a phone (under 400 px of dialog).</li>
+<li><strong>Speed</strong>: the index is made once, as the vault opens (58 ms for 20,000 made-up logins), and only the fifty kept are sorted: a search of those 20,000 took 1 to 5.5 ms on a desktop computer busy with builds (<code>cargo test -p sioul-sync a_large_vault_is_searched_quickly -- --ignored --nocapture</code>). Up to 5,000 logins the search runs on the window's thread, so the chooser opens filled; above, off it (<code>bitwarden_search</code> answers {"later": n}, then the signal <code>bitwarden_found(n, …)</code>): an older answer is dropped for a newer one, and Enter pressed before the answer takes its first login once it comes.</li>
+</ul>
+</li>
+<li><strong>The form</strong>: the login is written into the page's password field and the name field before it, as typing would (the values travel as JSON, so nothing in them can change the script); on a page asking for a one-time code, the code the vault's secret gives now (RFC 6238: base32, <code>otpauth://</code> with its digits, period and SHA-1/256/512, Steam's five characters).</li>
+<li><strong>Checked</strong> against Bitwarden's own key-derivation test vectors (PBKDF2, Argon2id, HKDF), RFC 6238's codes, a changed byte refused before decryption, and a COSE message; against the live cloud with a made-up account (refused for its password, not its version: <code>cargo test -p sioul-sync the_cloud_takes_the_version -- --ignored</code>); a passkey's keys made as Bitwarden's web vault makes them, opened by its secret and refused for another key's; the cloud's passkey options (<code>the_cloud_asks_a_passkey</code>, ignored: it asks Bitwarden); offscreen, Bitwarden's page held unseen in the dialog, focused as a key needs, the key asked at once, for both ways; a refusal and an answer without secret taken back to the dialog; the search on a made-up vault of twelve logins (<code>cargo test -p sioul-sync bitwarden</code>): by host then domain, label starts (ameli, not camelia), names when no site matches, user names alone, both fields together, "gmail" as a site finding none of the Gmail addresses, case and accents, passwords and one-time secrets never matched; offscreen, the chooser on a stand-in backend (Qt's test runner): what the fields hold as it opens for a site and for an account, the pause before searching, Tab, Enter right after typing, the arrows, Escape, emptying a field, the status line, the warning, a large vault's answers coming later and out of order, Enter before them, side by side at 1000 px and stacked at 412 px in English and French. The window's own steps on a made-up vault (<code>SIOUL_GRAB_STEPS=bitwarden-choose</code> with <code>SIOUL_TEST_VAULT</code>, in a test build only) follow the two fields (a site's logins, a user name alone, both fields, the last chosen first) but have not run with them yet. Not yet with a real key and vault: Qt WebEngine's support of the PRF extension is the first thing a real key shows.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="./github.html" class="md-footer__link md-footer__link--prev" aria-label="Previous: GitHub">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                GitHub
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="./bookmarks.html" class="md-footer__link md-footer__link--next" aria-label="Next: Bookmarks">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                Bookmarks
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; 2026 Aurélien Pierre · Sioul is free software, under the GPL-3.0-or-later licence.
+    </div>
+  
+  
+    <nav class="sioul-footer-links" aria-label="More about Sioul">
+      <a href="../privacy.html">Privacy policy</a>
+      <a href="../terms.html">Terms of use</a>
+      <a href="./index.html">For developers</a>
+      <a href="https://github.com/aurelienpierre/sioul" rel="noopener">Source code on GitHub</a>
+      <a href="https://github.com/aurelienpierre/sioul/issues" rel="noopener">Questions and reports, on GitHub</a>
+    </nav>
+  
+  
+    <div class="sioul-footer-made">
+      Made with
+      <a href="https://zensical.org/" target="_blank" rel="noopener">Zensical</a>
+    </div>
+  
+</div>
+      
+        
+<div class="md-social">
+  
+    
+    
+    
+    
+    <a href="https://github.com/aurelienpierre/sioul" target="_blank" rel="noopener" title="Sioul&#x27;s sources and issues, on GitHub" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M216.5 362.5c-66-8-112.5-55.5-112.5-117 0-25 9-52 24-70-6.5-16.5-5.5-51.5 2-66 20-2.5 47 8 63 22.5 19-6 39-9 63.5-9s44.5 3 62.5 8.5c15.5-14 43-24.5 63-22 7 13.5 8 48.5 1.5 65.5 16 19 24.5 44.5 24.5 70.5 0 61.5-46.5 108-113.5 116.5 17 11 28.5 35 28.5 62.5v52c0 15 12.5 23.5 27.5 17.5C441 459.5 512 369 512 257 512 115.5 397 0 255.5 0S0 115.5 0 257c0 111 70.5 203 165.5 237.5 13.5 5 26.5-4 26.5-17.5v-40c-7 3-16 5-24 5-33 0-52.5-18-66.5-51.5-5.5-13.5-11.5-21.5-23-23-6-.5-8-3-8-6 0-6 10-10.5 20-10.5 14.5 0 27 9 40 27.5 10 14.5 20.5 21 33 21s20.5-4.5 32-16c8.5-8.5 15-16 21-21"/></svg>
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog" role="status" aria-atomic="true">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      
+      
+        
+        
+      <script id="__config" type="application/json">{"annotate":null,"base":"..","features":["content.code.copy","content.tooltips","navigation.footer","navigation.instant","navigation.sections","navigation.tabs","search.highlight"],"redirect":null,"search":"../assets/javascripts/workers/search.7d14d953.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.67a597eb.min.js"></script>
+      
+    
+  </body>
+</html>

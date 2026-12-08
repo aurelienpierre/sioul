@@ -1,0 +1,6590 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Sioul adapts the demands of work, institutions and money to the person: mail, tasks and everyday admin planned around attention, energy, health and rest, on your own devices.">
+      
+      
+        <meta name="author" content="Aurélien Pierre">
+      
+      
+        <link rel="canonical" href="https://sioul.aurelienpierre.com/0.2.5/dev/research/invoicing.html">
+      
+      
+        <link rel="prev" href="./devices.html">
+      
+      
+        <link rel="next" href="./calendar-contacts.html">
+      
+      
+        
+          <link rel="alternate" href="/0.2.5/" hreflang="en">
+        
+          <link rel="alternate" href="/0.2.5/fr/" hreflang="fr">
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.svg">
+      <meta name="generator" content="zensical-0.0.67">
+    
+    
+      
+        <title>Invoices: the law and the standard - Sioul</title>
+      
+    
+    
+      
+        
+      
+      <link rel="stylesheet" href="../../assets/stylesheets/modern/main.4ae390e2.min.css">
+      
+        
+          
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/modern/palette.96d1a7e4.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("../..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
+    
+      
+
+    
+    
+  
+  <meta name="robots" content="noindex">
+  
+  <link rel="icon" type="image/png" sizes="32x32" href="../../assets/images/favicon-32.png">
+  <link rel="apple-touch-icon" href="../../assets/images/apple-touch-icon.png">
+
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer" aria-label="Navigation"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#invoices-the-law-the-standard-and-the-countries" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+        <aside class="md-banner">
+          <div class="md-banner__inner md-grid md-typeset">
+            
+            <div class="sioul-version">This is the guide of Sioul 0.2.5, published on 8 December 2026, as it was that day.
+      <a href="/">The guide of the version in development</a> ·
+      <a href="https://github.com/aurelienpierre/sioul/releases/tag/v0.2.5" rel="noopener">Download 0.2.5</a>
+  <label class="sioul-version__choice" hidden>Guide for
+    <select data-sioul-versions data-lang="en"></select>
+  </label>
+  </div>
+  <script>
+  (function () {
+    var select = document.querySelector("[data-sioul-versions]");
+    if (!select || !window.fetch) return;
+    var french = select.getAttribute("data-lang") === "fr";
+    fetch("/versions.json").then(function (answer) {
+      return answer.ok ? answer.json() : Promise.reject();
+    }).then(function (versions) {
+      // The version this page belongs to: the folder its address starts with, else main (the root).
+      function split() {
+        var rest = location.pathname.replace(/^\//, ""), here = "";
+        versions.forEach(function (v) { if (v.path && rest.indexOf(v.path) === 0) here = v.path; });
+        return { here: here, page: rest.slice(here.length) };
+      }
+      var now = split();
+      versions.forEach(function (v) {
+        var option = document.createElement("option"), title = v.version;
+        if (!v.path) {
+          title = french ? "en développement (main)" : "in development (main)";
+        } else if (v.date) {
+          var day = new Date(v.date + "T12:00:00");
+          title += " (" + day.toLocaleDateString(french ? "fr-FR" : "en-GB", { day: "numeric", month: "long", year: "numeric" }) + ")";
+        }
+        option.value = v.path;
+        option.textContent = title;
+        option.selected = v.path === now.here;
+        select.appendChild(option);
+      });
+      select.parentNode.hidden = false;
+      select.addEventListener("change", function () {
+        var page = split().page;
+        var home = "/" + select.value + (page.indexOf("fr/") === 0 ? "fr/" : "");
+        var target = "/" + select.value + page;
+        fetch(target, { method: "HEAD" }).then(function (answer) {
+          location.href = answer.ok ? target : home;
+        }, function () { location.href = home; });
+      });
+    }).catch(function () {});
+  })();
+  </script>
+
+          </div>
+          
+        </aside>
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="Sioul" class="md-header__button md-logo" aria-label="Sioul" data-md-component="logo">
+      
+  <img src="../../assets/images/logo.svg" alt="Sioul">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer" aria-label="Navigation">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-menu" viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Sioul
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Invoices: the law and the standard
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to light colours"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to light colours" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun-moon" viewBox="0 0 24 24"><path d="M12 2v2M14.837 16.385a6 6 0 1 1-7.223-7.222c.624-.147.97.66.715 1.248a4 4 0 0 0 5.26 5.259c.589-.255 1.396.09 1.248.715M16 12a4 4 0 0 0-4-4M19 5l-1.256 1.256M20 12h2"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to dark colours"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to dark colours" for="__palette_2" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Colours as the system has them"  type="radio" name="__palette" id="__palette_2">
+    
+      <label class="md-header__button md-icon" title="Colours as the system has them" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-moon" viewBox="0 0 24 24"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+      <div class="md-header__option">
+  <div class="md-select">
+    
+    <button class="md-header__button md-icon" aria-label="Select language">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-languages" viewBox="0 0 24 24"><path d="m5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6"/></svg>
+    </button>
+    <div class="md-select__inner">
+      <ul class="md-select__list">
+        
+          <li class="md-select__item">
+            <a href="/0.2.5/" hreflang="en" class="md-select__link">
+              English
+            </a>
+          </li>
+        
+          <li class="md-select__item">
+            <a href="/0.2.5/fr/" hreflang="fr" class="md-select__link">
+              Français
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</div>
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search" aria-label="Search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog" aria-label="Search">
+  <button type="button" class="md-search__button">
+    Search
+  </button>
+</div>
+      
+    
+    <div class="md-header__source">
+      
+        <a href="https://github.com/aurelienpierre/sioul" title="Go to repository" class="md-source" rel="noopener">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    aurelienpierre/sioul
+  </div>
+</a>
+      
+    </div>
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="Sioul" class="md-nav__button md-logo" aria-label="Sioul" data-md-component="logo">
+      
+  <img src="../../assets/images/logo.svg" alt="Sioul">
+
+    </a>
+    Sioul
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/aurelienpierre/sioul" title="Go to repository" class="md-source" rel="noopener">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    aurelienpierre/sioul
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1" >
+        
+          
+          <label class="md-nav__link" for="__nav_1" id="__nav_1_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  User guide
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_1_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  User guide
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Home
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_2" id="__nav_1_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  About Sioul
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  About Sioul
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/why.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Why Sioul works this way
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/how-it-is-built.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  How Sioul is built
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/research.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Built on research, and on refusals
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/glossary.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sioul's words
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_3" id="__nav_1_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Getting started
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Getting started
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/getting-started.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Getting started
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/install.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Install
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/first-steps.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The window and signing in
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/going-further.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Going further
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/second-device.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A second device
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_4" id="__nav_1_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sioul for…
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_4_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_4">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Sioul for…
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/for-parents.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Parents
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/clients.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Consultants and freelancers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/for-developers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Developers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/for-coworking.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Co-working
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/for-beauticians.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Beauticians
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/for-makers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Craftsmen and artists
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/for-health-professionals.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Health professionals
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_5" id="__nav_1_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The window
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_5_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_5">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  The window
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/porch.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The Porch
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/mail.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Mail
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/tasks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tasks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/agenda.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Agenda
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/contacts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Contacts and the map
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/notes.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Notes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/projects.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Projects
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/supplies.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Supplies
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/time.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Time and invoices
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/budgets.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Budgets and bank accounts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/papers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Papers and letters
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/health.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Health
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/sites.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sites
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/bookmarks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Bookmarks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/rules.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Rules: what Sioul does when something happens
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/accounts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Accounts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/settings.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Settings
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_6" id="__nav_1_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Across Sioul
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_6_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_6">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Across Sioul
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/hours.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Hours: work, your admin, leisure, meals, sleep
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/notifications.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What reaches you, and when
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/pauses.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Pauses: Free time and Pause
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/calls.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Calls: who may ring, and when
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/texts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Texts: read and sent from your computer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/ties.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Ties: the chain from any thing
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/sharing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sharing between your devices
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/ai-agent.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Using an AI agent
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_7" id="__nav_1_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reference
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_7">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Reference
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/status.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What is built, and how far it was tried
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/testing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  How Sioul is tested
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/compatibility.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Works with
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/without-sioul.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Your admin stays usable without Sioul
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/every-app.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Every app that reads what you keep
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/privacy-security.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Privacy and security
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/security-plan.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A security plan you can live with
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/health-data.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Health data and a certified host
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/technical.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  For technical readers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://sioul.aurelienpierre.com/dev/index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  For developers: the design notes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../privacy.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Privacy policy
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../terms.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Terms of use
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../support.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Support Sioul
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  For developers
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  For developers
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Overview
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_2" id="__nav_2_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Start here
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Start here
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../start-here.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A map of the code
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../rust.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Rust
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../qt-quick.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Qt Quick and QML
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cxx-qt.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The bridge: CXX-Qt
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../fluent.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Strings: Fluent
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../android-basics.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Android, the basics
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../end-to-end.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A feature, end to end
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_3" id="__nav_2_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Design
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Design
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../design.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Design
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../research.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What the research says
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../roadmap.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Roadmap
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_4" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_2_4" id="__nav_2_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Research
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_4_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_2_4">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Research
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The research notes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./tasks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Starting and keeping up with tasks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./done-for-the-day.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Done for today
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./life-admin.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Life admin, beyond tasks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./wearables.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  One's own watch
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./platform.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Google, security keys, GitHub
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./bundling.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Bitwarden, antivirus, sounds, weather
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./capacity-budget.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A day's capacity
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./wellbeing-gain.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Well-being gain as a budget
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./time-estimation.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  How long things take
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./meal-prompts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Meals, naps and sleep prompts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./emergency-pause.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The pause for overwhelming moments
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./global-pause.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Free time, the good moment
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./call-screening.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Screening phone calls
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./android-chats.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Chats on Android
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./sms.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Texts and notifications on the computer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./android-providers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Android's providers and DAVx⁵
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./spam-filter.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The spam filter's evidence
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./openpgp-card.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  OpenPGP on a security key
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./colour.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Colours on the screen
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./calls.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Devices of calls in sites
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./secure-mailboxes.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Secure mailboxes and their record
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./agendas.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Parents, children and two homes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./availability-sharing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sharing one's availability
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./budgets.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Budgets from one income to the next
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./money-ledger.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Money movements, fees and payouts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./persons.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The persons one does admin for
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./mail-topics.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sorting mail by topic
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./link-graph.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The chain of ties
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./android-holding.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Holding other apps' notifications
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./devices.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A device for each part of life
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Invoices: the law and the standard
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="invoicing.html" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Invoices: the law and the standard
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-france-what-an-invoice-says" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        1. France: what an invoice says
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="1. France: what an invoice says">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#11-the-texts" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        1.1 The texts
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#12-the-seller" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        1.2 The seller
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#13-the-client" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        1.3 The client
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#14-the-document" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        1.4 The document
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#15-vat-the-franchise-or-liable" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        1.5 VAT: the franchise, or liable
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#16-businesses-public-bodies-and-consumers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        1.6 Businesses, public bodies and consumers
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-numbers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        2. Numbers
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-corrections-and-deposits" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        3. Corrections and deposits
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="3. Corrections and deposits">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#31-credit-notes-and-corrective-invoices" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        3.1 Credit notes and corrective invoices
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#32-deposits" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        3.2 Deposits
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#33-quotes-later" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        3.3 Quotes (later)
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-payment-terms" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        4. Payment terms
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="4. Payment terms">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#41-between-businesses" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        4.1 Between businesses
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#42-consumers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        4.2 Consumers
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-keeping-invoices" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        5. Keeping invoices
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-the-books-of-a-micro-entrepreneur" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        6. The books of a micro-entrepreneur
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-urssaf-declarations-and-contributions-2026" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        7. URSSAF declarations and contributions, 2026
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8-thresholds-in-2026" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        8. Thresholds in 2026
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="8. Thresholds in 2026">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#81-the-micro-regime-art-50-0-and-102-ter-cgi" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        8.1 The micro regime (art. 50-0 and 102 ter CGI)
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#82-the-vat-franchise-art-293-b-cgi-unchanged-in-2026" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        8.2 The VAT franchise (art. 293 B CGI), unchanged in 2026
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#83-the-25000-threshold-that-was-not" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        8.3 The €25,000 threshold that was not
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#9-electronic-invoices-in-france" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        9. Electronic invoices in France
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#10-abroad-currency-and-language-from-france" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        10. Abroad, currency and language, from France
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#11-software-that-records-consumers-payments" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        11. Software that records consumers' payments
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#12-the-european-frame" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        12. The European frame
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#13-other-countries-what-the-presets-rest-on" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        13. Other countries: what the presets rest on
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#14-en-16931-the-vocabulary-of-the-record" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        14. EN 16931: the vocabulary of the record
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#15-the-issued-file-pdfa-3-factur-x-the-payment-qr-code" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        15. The issued file: PDF/A-3, Factur-X, the payment QR code
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#16-what-sioul-takes-from-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        16. What Sioul takes from it
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#17-sources" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        17. Sources
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./calendar-contacts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  An event's contact and categories
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_5" id="__nav_2_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Building
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_5_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_5">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Building
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../building.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Building and running
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../android.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Android
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../architecture.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Architecture
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../i18n.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Languages
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../words.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The words Sioul looks for
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_6" id="__nav_2_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reference
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_6_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_6">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Reference
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  API reference
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../qml.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  QML files
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_7" id="__nav_2_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Mail
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_7">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Mail
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../porch.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The Porch
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../spam-filter.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Your own spam filter
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../topics.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Mail topics
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../client.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Mail, contacts, calendars
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../servers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What Sioul asks of a server
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../persons.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Persons
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../clients.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Clients and their files
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../notes-folder.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The notes folder
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../virtual-secretary.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Virtual Secretary
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_8" id="__nav_2_8_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tasks and time
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_8_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_8">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Tasks and time
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tasks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tasks, notes, links, focus
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../capacity.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What a day holds
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../pauses.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The two pauses
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../attention.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What reaches you, and when
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../notifications.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Notifications
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../do-not-disturb.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Do not disturb
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reviews.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The end of the day
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../areas.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Areas and hours
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reminders.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reminders
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../rules.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Rules
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../projects.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Projects, time, invoices
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sounds.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sounds
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_9" id="__nav_2_9_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Money and papers
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_9_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_9">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Money and papers
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../accounting.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Accounting
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../papers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Papers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../supplies.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Supplies
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_10" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_10" id="__nav_2_10_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Elsewhere
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_10_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_10">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Elsewhere
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../formats.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Formats and the way out
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../compatibility.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Compatibility
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../extensions.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Extensions
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../google.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Google
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../microsoft.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Microsoft
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../github.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  GitHub
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sites.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sites
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../bookmarks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Bookmarks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../colour.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Colours on the screen
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../health.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Health
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../database.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Several devices
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../store.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The sealed store
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../texts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Texts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ai.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  AI
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../mcp.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  AI agents (MCP)
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  
+                    
+                    
+                    
+                      
+                    
+                    
+                      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+                      <div class="md-sidebar-button__wrapper">
+                        <label class="md-sidebar-button" for="__toc"></label>
+                      </div>
+                    
+                  
+                  <div class="md-sidebar__inner">
+                    
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-france-what-an-invoice-says" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        1. France: what an invoice says
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="1. France: what an invoice says">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#11-the-texts" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        1.1 The texts
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#12-the-seller" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        1.2 The seller
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#13-the-client" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        1.3 The client
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#14-the-document" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        1.4 The document
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#15-vat-the-franchise-or-liable" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        1.5 VAT: the franchise, or liable
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#16-businesses-public-bodies-and-consumers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        1.6 Businesses, public bodies and consumers
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-numbers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        2. Numbers
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-corrections-and-deposits" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        3. Corrections and deposits
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="3. Corrections and deposits">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#31-credit-notes-and-corrective-invoices" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        3.1 Credit notes and corrective invoices
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#32-deposits" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        3.2 Deposits
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#33-quotes-later" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        3.3 Quotes (later)
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-payment-terms" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        4. Payment terms
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="4. Payment terms">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#41-between-businesses" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        4.1 Between businesses
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#42-consumers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        4.2 Consumers
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-keeping-invoices" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        5. Keeping invoices
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-the-books-of-a-micro-entrepreneur" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        6. The books of a micro-entrepreneur
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-urssaf-declarations-and-contributions-2026" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        7. URSSAF declarations and contributions, 2026
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8-thresholds-in-2026" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        8. Thresholds in 2026
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="8. Thresholds in 2026">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#81-the-micro-regime-art-50-0-and-102-ter-cgi" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        8.1 The micro regime (art. 50-0 and 102 ter CGI)
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#82-the-vat-franchise-art-293-b-cgi-unchanged-in-2026" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        8.2 The VAT franchise (art. 293 B CGI), unchanged in 2026
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#83-the-25000-threshold-that-was-not" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        8.3 The €25,000 threshold that was not
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#9-electronic-invoices-in-france" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        9. Electronic invoices in France
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#10-abroad-currency-and-language-from-france" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        10. Abroad, currency and language, from France
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#11-software-that-records-consumers-payments" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        11. Software that records consumers' payments
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#12-the-european-frame" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        12. The European frame
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#13-other-countries-what-the-presets-rest-on" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        13. Other countries: what the presets rest on
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#14-en-16931-the-vocabulary-of-the-record" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        14. EN 16931: the vocabulary of the record
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#15-the-issued-file-pdfa-3-factur-x-the-payment-qr-code" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        15. The issued file: PDF/A-3, Factur-X, the payment QR code
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#16-what-sioul-takes-from-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        16. What Sioul takes from it
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#17-sources" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        17. Sources
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+  
+  
+
+
+<h1 id="invoices-the-law-the-standard-and-the-countries">Invoices: the law, the standard and the countries<a class="headerlink" href="#invoices-the-law-the-standard-and-the-countries" title="Permanent link">&para;</a></h1>
+<p><strong>The question</strong>: what must the invoices Sioul issues say and do, first for a French entrepreneur individuel (a micro-entrepreneur under the VAT franchise, or liable for VAT), then for people elsewhere or in a company: their mentions, numbers, corrections, deposits and payment terms; the books they feed and the thresholds of 2026; the calendar of electronic invoices; the European standard, EN 16931, whose vocabulary one record can use for every country; and which countries a template can serve at all.</p>
+<p>Researched on 16 November 2026, in two reports (French law; other countries and electronic invoices), trimmed here to what the design rests on. Findings 76 to 79 and 81 of <a href="../research.html">the findings</a> come from it; what was built is in <a href="../projects.html">projects.md</a> ("Invoices", "The books") and <a href="../accounting.html">accounting.md</a> ("The declaration", "Payments on your invoices", "Invoices on one device"). The issued file (the PDF/A-3 and the XML it carries, the payment QR code, the Rust libraries that write them and the validators that check them) is §15, with the invoicing's phase 2; finding 80 comes from it. Left out here: the artiste-auteur's case, and the approved platforms' offers.</p>
+<p><strong>How evidence is graded</strong>: each claim carries its source, official texts first (Légifrance, the BOFiP, impots.gouv.fr, service-public, URSSAF; EU law read on legislation.gov.uk and in the Official Journal, since EUR-Lex refuses automated reading; each country's administration), then the standards (EN 16931's rules as published for Peppol; Factur-X). <strong>secondary</strong> marks a claim resting on a specialist or commercial site, or on common practice; <strong>UNVERIFIED</strong> one not confirmed at a primary source during the research; <em>inference</em> Sioul's own reasoning. Nothing here is legal advice, and each figure says when it holds.</p>
+<p>Abbreviations: CGI, Code général des impôts; ann. II, its annexe II; C. com., Code de commerce; BOI, a BOFiP reference; SP, an entreprendre.service-public.gouv.fr sheet; LPF, Livre des procédures fiscales.</p>
+<h2 id="1-france-what-an-invoice-says">1. France: what an invoice says<a class="headerlink" href="#1-france-what-an-invoice-says" title="Permanent link">&para;</a></h2>
+<h3 id="11-the-texts">1.1 The texts<a class="headerlink" href="#11-the-texts" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>C. com. L441-9</strong> (every professional; version in force since 26 April 2019): every purchase of goods or services for a professional activity is invoiced, at delivery or completion; both parties keep a copy. It lists the commercial mentions: the parties, the dates, quantities and prices, discounts, the payment date, the escompte, the penalties, the €40 indemnity, the purchase order's number. A fine up to €75,000 for a natural person.</li>
+<li><strong>CGI art. 289 and ann. II art. 242 nonies A</strong> (the tax mentions), in force since 1 January 2025 (décret 2024-1195 of 21 December 2024); its new wording (the SIREN, the delivery address, the nature of the operations, the option for debits) applies from 1 September 2026, and <strong>from 1 September 2027 for micro-enterprises and SMEs</strong>.</li>
+<li><strong>C. com. R123-237</strong> (persons registered) and <strong>R526-27</strong> (an EI's name), as amended by décret 2022-725 (in force 15 May 2022).</li>
+<li>Official summaries: SP F31808, "Mentions obligatoires" (checked 11 August 2026), and SP F23208, "Tout savoir sur la facturation" (checked 7 August 2026).</li>
+</ul>
+<h3 id="12-the-seller">1.2 The seller<a class="headerlink" href="#12-the-seller" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>« EI »</strong>: an entrepreneur individuel's name carries "entrepreneur individuel" or "EI" immediately before or after it, nothing in between, on every professional document and correspondence; each bank account given to the activity carries it in its title (C. com. R526-27; also R123-237 9°). Example: "Camille Exemple EI". A micro-entrepreneur is an EI.</li>
+<li><strong>The address</strong> (L441-9; R123-237 3°) and <strong>the SIREN</strong> (R123-237 1°; 242 nonies A I-1°); the SIRET is accepted in practice, as it holds the SIREN; while it is being given, "SIRET en cours d'attribution" (SP F31808).</li>
+<li><strong>The register</strong>: a trader registered at the RCS writes "RCS" and the city of its court registry (R123-237 2°); a liberal profession (on the RNE only) writes none. An artisan's RNE mention on invoices: wording <strong>UNVERIFIED</strong> (the old "RM" mention ended with the Répertoire des métiers on 1 January 2023; common practice is "Immatriculée au RNE", or nothing beyond the SIREN). A company's form, capital and register are printed as the design asks; the research read R123-237 for sole traders only.</li>
+<li><strong>The VAT number</strong>: not required under the franchise (ann. II art. 242 nonies A II; BOI-TVA-DECLA-40-10-20 §55), except for services to a business in another member state (§10).</li>
+<li><strong>Insurance</strong>: an artisan whose trade requires it prints the insurance, the insurer's contact and the geographic coverage (Code de l'artisanat L132-1, cited by SP F31808; the fields beyond these three <strong>secondary</strong>); the building trades attach their décennale certificate (Code des assurances L243-2, <strong>secondary</strong>).</li>
+<li>Other mentions of particular trades (the legal conformity guarantee on listed consumer goods, the eco-participation, the members of an approved management body: SP F31808) are not modelled: they are the person's own lines.</li>
+</ul>
+<h3 id="13-the-client">1.3 The client<a class="headerlink" href="#13-the-client" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Name and address, and the billing address when different (L441-9; 242 nonies A I-1°); a consumer may object to their address being printed (SP F31808).</li>
+<li>A business's <strong>SIREN</strong> (242 nonies A I-1°, new wording), from 1 September 2027 for micro-enterprises (SP F31808; the impots.gouv.fr table of invoice data, August 2026).</li>
+<li>A client liable for VAT: its <strong>VAT number</strong> (I-4°), which may be left out at €150 excluding tax or less, except across borders (SP F31808).</li>
+<li>The <strong>delivery address</strong> of goods when different (I-7° bis), from 1 September 2027 for micro-enterprises.</li>
+<li>The client's <strong>purchase order</strong> number, when there is one (L441-9 I).</li>
+</ul>
+<h3 id="14-the-document">1.4 The document<a class="headerlink" href="#14-the-document" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>The issue date</strong> (I-6°) and <strong>a unique number</strong> (I-7°; §2 below).</li>
+<li><strong>The date of the sale or the service</strong>, or of a deposit, when it differs from the issue date (I-10°; L441-9). A period ("prestations du 1er au 31 octobre") is common practice (<strong>secondary</strong>); the texts say "date".</li>
+<li><strong>Each line</strong>: quantity, precise description, unit price excluding tax, VAT rate or exemption (I-8°; L441-9); for services, the materials and the labour apart (SP F31808).</li>
+<li><strong>The nature of the operations</strong>: goods, services or both (I-8° bis; impots.gouv.fr's codes LB, PS, LBPS), from 1 September 2027 for micro-enterprises. A franchise beneficiary with mixed activities already shows the goods and the services apart, on invoices and in the receipts book (BOI-TVA-DECLA-40-10-20 §300).</li>
+<li><strong>Discounts</strong> acquired and quantifiable at the time of the sale (I-9°; L441-9).</li>
+<li><strong>Totals</strong>: per rate the total excluding tax and the tax, and the tax due (I-11°); the totals excluding and including tax (SP F31808).</li>
+<li><strong>The currency</strong> (a data item of electronic invoices; §10) and <strong>the language</strong> (free; §10).</li>
+</ul>
+<h3 id="15-vat-the-franchise-or-liable">1.5 VAT: the franchise, or liable<a class="headerlink" href="#15-vat-the-franchise-or-liable" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>The franchise (art. 293 B CGI)</strong>: no VAT may appear (art. 293 E); the invoice says "<strong>TVA non applicable, article 293 B du CGI</strong>" (or "article 293 B bis" for the EU franchise, or art. 284 of directive 2006/112/EC) (BOI-TVA-DECLA-40-10-20 §50–53, version of 1 July 2026). VAT shown anyway is owed by the mere fact of invoicing it (art. 283-3 CGI), with no deduction for the client (§53, §60). A franchise beneficiary's invoice may leave out its own VAT number and the exemption reference whatever the amount (242 nonies A II; §55), never the mention (§50).</li>
+<li><strong>Recodification</strong>: VAT law moves from the CGI into the Code des impositions sur les biens et services (CIBS) on <strong>1 January 2027</strong> (ordonnance 2025-1247 of 17 December 2025, its date moved by ordonnance 2026-671 of 27 July 2026, art. 17); the CGI's references stay usable until <strong>30 June 2028</strong>, and doctrine stays opposable (BOI-RES-TVA-000253, 7 October 2026). Two impots.gouv.fr FAQs, both modified on 14 October 2026, give "TVA non applicable, article L. 2x3-3 du Code des impositions sur les biens et services" for use from 1 January 2027, but disagree on the number: L. 223-3 in one, L. 233-3 in the other (maxcompta.com, <strong>secondary</strong>, cites L. 233-3). The exact article: <strong>UNVERIFIED</strong>. Hence a mention the person can edit, the CGI's wording its default until the article is settled.</li>
+<li><strong>Liable for VAT</strong> (an EI past the thresholds, or by option, who stays a micro-entrepreneur for URSSAF up to the micro ceilings): per rate, the total excluding tax and the tax; the rate of each line; the total tax; its own VAT number, and the client's between businesses (I-2°, I-4°); the exemption's reference on an exempt line (I-12°); "Autoliquidation" when the client owes the tax (I-13°); "<strong>Option pour le paiement de la taxe d'après les débits</strong>" when a provider of services opted for it (I-11° bis, from 1 September 2027 for micro-enterprises and SMEs). From 1 January 2027 the simplified VAT regime (RSI) ends: the réel normal only (impots.gouv.fr FAQ, 14 October 2026).</li>
+<li><strong>Another currency, under VAT</strong>: the VAT is also given in euros, at the ECB's rate of the day it becomes due (art. 289 IV; BOI-TVA-DECLA-30-20-20-10 §380–400).</li>
+<li>The VAT rates themselves (20 %, 10 %, 5.5 %, 2.1 %) were not part of this research: Sioul ships them as they were known in mid-2026, to be checked.</li>
+</ul>
+<h3 id="16-businesses-public-bodies-and-consumers">1.6 Businesses, public bodies and consumers<a class="headerlink" href="#16-businesses-public-bodies-and-consumers" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>A business</strong> (a professional, or a legal person): an invoice for every sale or service (L441-9; art. 289 CGI); a franchise beneficiary invoices taxable persons and non-taxable legal persons like any taxable person (BOI-TVA-DECLA-40-10-20 §50). <strong>A public body</strong>: an invoice through Chorus Pro (SP F23208).</li>
+<li><strong>A consumer</strong>: VAT law asks no invoice (§50, §55), except for distance sales of goods and exempt intra-EU deliveries (SP F23208). For services, a <strong>note</strong> is due from €25 including tax, on request below, and the provider displays that it may be asked (arrêté 83-50/A of 3 October 1983, threshold raised to €25 on 15 July 2010; SP F23208 and F38350; DGCCRF); given once the service is done and before payment, in two copies, with the date, the provider's name and address, the client's name unless they object, the date and place of the service, each service with its quantity and price, and the totals. One invoice document with these fields covers it (<em>inference</em>).</li>
+<li><strong>The payment block</strong> of businesses (§4) is never printed for a consumer.</li>
+<li><strong>When</strong>: at delivery or completion; a monthly recap per client is allowed, issued by the end of the month; by the 15th of the next month for exempt intra-EU deliveries and business services taxed in another member state (SP F23208).</li>
+<li><strong>Sanctions</strong>: €15 per missing or wrong mention, capped at a quarter of the invoice's amount (art. 1737 CGI), the first offence in four years forgiven when corrected; failing to invoice, up to €75,000 for an EI (L441-9 II).</li>
+</ul>
+<h2 id="2-numbers">2. Numbers<a class="headerlink" href="#2-numbers" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>The rule</strong>: each invoice carries a unique number from a chronological and continuous sequence (242 nonies A I-7°; BOI-TVA-DECLA-30-20-20-10 §90, in force since 18 October 2013, current).</li>
+<li><strong>Several series</strong> only "lorsque les conditions d'exercice de l'activité de l'assujetti le justifient", used as first justified; each numbered in the order of issue, continuous, and two invoices of the same year never with one number; a distinct prefix per series is advised (§90). Accepted (§100): several billing sites; several client categories with different rules (taxable persons and private persons); several issuing methods (self-billing, a third party, electronic, paper). Not on its own (§110): one series per client, or per country of destination. A mandatary keeps a sequence per principal (§90).</li>
+<li><strong>Starting again each year</strong>: not said by the BOFiP; its "same year" wording lets a sequence restart each year when the year is in the number ("2026-0001"), which keeps numbers unique (<strong>secondary</strong>: Legalstart, Abby, Obat, lecoindesentrepreneurs). A monthly restart without the month in the number would break uniqueness.</li>
+<li><strong>Gaps</strong>: the sequence is continuous, so none; an issued invoice is never deleted but corrected (§3). The continuity is primary; the "no deletion" consequence <strong>secondary</strong> (commercial guides).</li>
+<li><strong>Drafts</strong>: the law numbers issued invoices; a draft or a quote takes no number from the sequence (<em>inference</em> from the rule; secondary guides agree). Hence the number given at issue, in the same step as the record, and a draft named by an id of its own.</li>
+<li><strong>Credit notes</strong>: an invoice in the law's eyes (art. 289 I-5 CGI), so numbered in a chronological, continuous sequence: the invoices' own, or a series of their own ("A2026-0001"), which secondary guides recommend. Whether doctrine expressly admits a series for credit notes: <strong>UNVERIFIED</strong>; the invoices' sequence is always safe.</li>
+<li><strong>Order</strong>: an invoice's date is its delivery's, or its issue's when sent electronically (§140); within a series, numbers rise with dates.</li>
+<li><strong>Elsewhere</strong>: a sequential number "based on one or more series" (Directive 2006/112/EC art. 226(2)); Spain requires a separate series for corrective invoices (Real Decreto 1619/2012 art. 6); a yearly reset is common practice, not a rule in the texts read.</li>
+</ul>
+<h2 id="3-corrections-and-deposits">3. Corrections and deposits<a class="headerlink" href="#3-corrections-and-deposits" title="Permanent link">&para;</a></h2>
+<h3 id="31-credit-notes-and-corrective-invoices">3.1 Credit notes and corrective invoices<a class="headerlink" href="#31-credit-notes-and-corrective-invoices" title="Permanent link">&para;</a></h3>
+<ul>
+<li>A document or message that changes an invoice and refers to it specifically and unambiguously is an invoice (art. 289 I-5 CGI), with every mandatory mention except the seller's VAT number and the exemption reference, whatever its amount (BOI-TVA-DECLA-30-20-20-20 §100, version of 19 January 2022, current).</li>
+<li><strong>Two forms</strong> (§100–110): a new invoice cancelling and replacing the first, citing it exactly and saying so; or a <strong>credit note</strong> citing the invoice's <strong>number and date</strong>, stating the reduction excluding tax and its VAT, the parties' names and addresses, and the totals due after the reduction. A year-end rebate may cite a set of invoices, or the contract, with their period.</li>
+<li><strong>As data</strong>: the corrected invoice's number is part of an electronic invoice's data from 1 September 2026, its date from 1 September 2027 (impots.gouv.fr's table; ann. IV art. 41 septies D CGI); EU-wide, the corrected invoice's number becomes a mandatory detail on 1 July 2030 (§12).</li>
+<li><strong>No other way</strong>: changing or deleting an issued invoice is not provided for (art. 289 I-5; the BOFiP above). Hence issued invoices never change, and "editing" one means a credit note, then a new invoice.</li>
+<li><strong>Related cases</strong>: losing the franchise in the year, corrective invoices go to taxable clients for the operations from the day of crossing, deposits included (BOI-TVA-DECLA-40-10-20 §170); under VAT, an invoice never paid recovers its VAT with a duplicate bearing the art. 272 mention (BOI-TVA-DECLA-30-20-20-20 §320–340).</li>
+</ul>
+<h3 id="32-deposits">3.2 Deposits<a class="headerlink" href="#32-deposits" title="Permanent link">&para;</a></h3>
+<ul>
+<li>A deposit paid before the operation is invoiced (art. 289 I-1-c CGI; BOI-TVA-DECLA-30-20-20-20 §160); a deposit invoice may leave out what is not known yet (the exchange rate, the exact date of the operation, a quantity or a price still variable) (§160–170), and gives the deposit's date when it differs from the issue date (242 nonies A I-10°). A franchise beneficiary does so for its business clients like anyone (BOI-TVA-DECLA-40-10-20 §50).</li>
+<li>The final invoice deducts the deposits invoiced (practice; <strong>secondary</strong>): it lists them by number and date with their amounts, and gives the balance due.</li>
+</ul>
+<h3 id="33-quotes-later">3.3 Quotes (later)<a class="headerlink" href="#33-quotes-later" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Not mandatory in general; mandatory before repairs and upkeep in building and household equipment, whatever the amount (arrêté of 24 January 2017; INC, a semi-official body; the text itself not re-read), and, per <strong>secondary</strong> sources, for personal services from €100 a month, removals and a few other trades. A quote is no invoice and takes no number from the invoices' sequence.</li>
+</ul>
+<h2 id="4-payment-terms">4. Payment terms<a class="headerlink" href="#4-payment-terms" title="Permanent link">&para;</a></h2>
+<h3 id="41-between-businesses">4.1 Between businesses<a class="headerlink" href="#41-between-businesses" title="Permanent link">&para;</a></h3>
+<p>C. com. L441-10, version in force since 26 April 2019 (ordonnance 2019-359), read on Légifrance on 16 November 2026.</p>
+<ul>
+<li><strong>By default</strong>: 30 days after the goods are received or the service performed (L441-10 I).</li>
+<li><strong>At most</strong>: 60 days from the invoice's date, or 45 days end of month when expressly agreed and not abusive (L441-10 I); periodic invoices, 45 days.</li>
+<li><strong>Penalties</strong> (L441-10 II), due the day after the due date, without a reminder: by default the ECB's rate of its latest main refinancing operation <strong>plus 10 points</strong>; a contractual rate, never below <strong>three times the legal interest rate</strong>. The ECB's rate is the one in force on 1 January for the first half-year, on 1 July for the second.<ul>
+<li>The ECB's rate: 2.15 % from 11 June 2025, 2.40 % from 17 June 2026, 2.65 % from 16 September 2026 (ecb.europa.eu). So the default penalty rate is <strong>12.15 %</strong> in the first half of 2026 and <strong>12.40 %</strong> in the second; 12.65 % in the first half of 2027 if unchanged.</li>
+<li>The legal interest rate for professional creditors: <strong>2.75 %</strong> in the second half of 2026 (arrêté of 26 June 2026; SP A15398), 2.62 % in the first (<strong>secondary</strong>); the floor of a contractual rate, <strong>8.25 %</strong> in the second half of 2026.</li>
+<li>Penalties are computed on the amount including tax, and bear no VAT (<strong>secondary</strong>).</li>
+</ul>
+</li>
+<li><strong>The €40 flat indemnity</strong> for recovery costs, owed by a professional client paying late (C. com. D441-5; SP F31808; justice.fr), more on proof of higher costs (L441-10 II).</li>
+<li><strong>Wording</strong>: L441-9 asks for the due date, the escompte's conditions, the penalty rate and the indemnity; the phrasing is free. "Escompte pour paiement anticipé : néant." is the usual wording (SP F31808). A suggested text: "En cas de retard de paiement, pénalités exigibles dès le lendemain de la date d'échéance, sans rappel, au taux de 12,40 % (taux BCE + 10 points) ; indemnité forfaitaire pour frais de recouvrement : 40 € (art. L441-10 et D441-5 du code de commerce)." The rate used is kept with each invoice, since it changes each half-year.</li>
+<li>Exceeding the legal terms: up to €75,000 for a natural person (L441-16; <strong>secondary</strong>, not re-read).</li>
+</ul>
+<h3 id="42-consumers">4.2 Consumers<a class="headerlink" href="#42-consumers" title="Permanent link">&para;</a></h3>
+<ul>
+<li>L441-9 and L441-10 cover purchases for a professional activity: no legal maximum term, no €40 (SP F31808: only a professional client owes it), no penalties by right; late interest at the legal rate (2.75 % in the second half of 2026) from a formal notice (Code civil 1231-6; <strong>secondary</strong>). Hence a due date and the means of payment only.</li>
+</ul>
+<h2 id="5-keeping-invoices">5. Keeping invoices<a class="headerlink" href="#5-keeping-invoices" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>10 years</strong> (C. com. L123-22, cited by SP F23208), <strong>6 years</strong> for tax (LPF L102 B; BOI-CF-COM-10-10-30): keep them 10.</li>
+<li><strong>In the format issued</strong>: an electronic invoice is kept as it was issued and sent (art. 289 V CGI); a converted copy may be kept beside it (BOI-CF-COM-10-10-30 §150–160). Invoices made by software and sent on paper: two copies printed, or the PDF or PDF/A-3 file secured so that it reproduces identically (same BOI).</li>
+<li><strong>Authenticity, integrity, legibility</strong>, from issue to the end of retention (art. 289 V), by a reliable audit trail (VII-1°), a qualified electronic signature or seal, or EDI (BOI-TVA-DECLA-30-20-30-20 §1–40). A PDF its issuer mails is a valid invoice backed by an audit trail (§30); for a very small business, comparing by hand the quote, order, delivery, invoice, credit notes and payments, traceable both ways, can suffice (§70).</li>
+<li>This stays the rule for consumers and clients abroad; for domestic invoices between businesses, the PDF stops being an invoice once the electronic obligation applies (§9).</li>
+<li>Hence issued invoices that never change, the exact bytes sent kept with a hash (<em>inference</em>: no text asks for a hash), and a trail from the invoice to its payments and credit notes.</li>
+</ul>
+<h2 id="6-the-books-of-a-micro-entrepreneur">6. The books of a micro-entrepreneur<a class="headerlink" href="#6-the-books-of-a-micro-entrepreneur" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>The texts</strong>: C. com. L123-28 (a book recording chronologically the amount and the origin of receipts; a purchases register summarised by year when the main business sells goods, food or lodging; exact wording <strong>secondary</strong>); CGI art. 50-0 (micro-BIC: a livre-journal day by day, backed by invoices; BOI-BIC-DECLA-30-30 §10–40); art. 102 ter (micro-BNC: the daily detail of receipts with the identity the client declared, the amount, the date and the form of payment; BOI-BNC-DECLA-20-30 §1–10); art. 286 II-1 (the franchise: the same, with quarterly and yearly totals, goods and services apart for mixed activities; BOI-TVA-DECLA-40-10-20 §290–300). Official summary: SP F36018 (checked 21 February 2026).</li>
+<li><strong>The receipts book</strong>, entry by entry <strong>by the date of collection</strong>, not the invoice's (BOI-BIC-DECLA-30-30 §20): the amount; the client and the nature of the sale or service; the means of payment, cash told apart from the others; the invoice's reference; goods and services in columns for a mixed activity; totals at the end of each quarter and each year. Consumer receipts of €76 or less may be recorded as one total per day (art. 286 I-3°; micro-BNC: cash paid on the spot only).</li>
+<li><strong>The purchases register</strong>: for goods, food and lodging only (§40); pure services are excluded.</li>
+<li><strong>Form</strong>: kept by software when the register is identified and dated with means "offrant toute garantie en matière de preuve" (SP F36018; C. com. R123-172 and after); 10 years. Hence the book made from the payments, each tied to its invoice (<em>inference</em>).</li>
+<li><strong>What Sioul does</strong> (phase 4, <a href="../projects.html#the-books">projects.md</a>): the receipts book made from the payments written on the invoices, a row per payment on its day of collection, with the invoice's client, the nature, the invoice, the means (cash apart), the amount and, under VAT, the amount excluding it; goods and services in columns for a mixed activity; each quarter's and each year's totals; as CSV and as a page printed to PDF; the receipts no invoice describes from the work budgets that declare, as before. Consumer receipts of €76 or less are not grouped per day (each is a row of its own), and the purchases register waits.</li>
+</ul>
+<h2 id="7-urssaf-declarations-and-contributions-2026">7. URSSAF declarations and contributions, 2026<a class="headerlink" href="#7-urssaf-declarations-and-contributions-2026" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>What is declared</strong>: the turnover <strong>actually collected</strong> in the period, excluding tax ("Seules les factures encaissées doivent être déclarées"), monthly or quarterly, <strong>zero periods too</strong>, online only (autoentrepreneur.urssaf.fr, "L'essentiel du statut", read 16 November 2026, rates from 1 January 2026).</li>
+<li><strong>When</strong>: monthly, by the last day of the next month; quarterly, by 30 April, 31 July, 31 October and 31 January; moved to the next working day after a weekend or a holiday. The first declaration gathers the start's period and the ones after it: monthly, the start month and the three after, due the last day of the fourth month after the start month (a start in January, 31 May; in March, 31 July); quarterly, the start quarter and the next (a start in the first quarter, 31 July; on 12 April 2026, 31 October 2026) (URSSAF's tables; justice.fr, "Micro-entrepreneur : déclarer son chiffre d'affaires", a start on 6 March 2026 first declared by 31 July 2026; propulsebyca.fr's monthly table; the review of phase 4, P4-1, corrected the earlier reading "at least 90 days after the start").</li>
+<li><strong>Categories</strong>, one amount each: sales of goods (BIC); commercial or craft services (BIC); other services (BNC); regulated liberal professions (CIPAV); classified tourist lettings.</li>
+<li><strong>Rates from 1 January 2026</strong>, metropolitan France:</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>Category</th>
+<th>Contributions</th>
+<th>Versement libératoire</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Sales of goods (BIC)</td>
+<td>12.3 %</td>
+<td>1 %</td>
+</tr>
+<tr>
+<td>Commercial or craft services (BIC)</td>
+<td>21.2 %</td>
+<td>1.7 %</td>
+</tr>
+<tr>
+<td>Other services (BNC)</td>
+<td>25.6 %</td>
+<td>2.2 %</td>
+</tr>
+<tr>
+<td>Liberal professions, CIPAV</td>
+<td>23.2 %</td>
+<td>2.2 %</td>
+</tr>
+</tbody>
+</table>
+<p>Secondary sources announced 26.1 % for BNC in 2026; URSSAF says 25.6 %. ACRE lowers the contributions for a first year (by a quarter for a start from 1 July 2026, by half before).</p>
+<ul>
+<li><strong>The CFP</strong> (vocational training), on turnover: 0.1 % for traders, 0.3 % for artisans, 0.2 % for liberal professions (URSSAF). <strong>The chambers' tax</strong>, by activity, is not due at €5,000 of turnover or less (justice.fr; <strong>secondary</strong>-level confidence, not re-read in the CGI).</li>
+<li><strong>The versement libératoire</strong>: for a household whose reference tax income of year N-2 is under a ceiling per part (€29,315 for 2026); chosen at registration or within three months, then each year by 30 September for the next.</li>
+<li><strong>The yearly return</strong>: the 2042-C-PRO, with flat allowances of 71 %, 50 % and 34 %; its boxes (5KO, 5KP, 5HQ; 5TA, 5TB, 5TE with the versement libératoire) <strong>secondary</strong>, to be checked on each year's form.</li>
+<li><strong>What Sioul does</strong> (phase 4): a declaration per period (each quarter, or each month as set) and per activity, the four above (classified tourist lettings left out), zero periods said, none before the books begin (the start of activity, else the first thing Sioul knows of); its day the last day of the next month, moved off a weekend (holidays not counted, so a day said may come a day or two before URSSAF's, never after); the first declaration gathering the start's period and the next three months, or the next quarter; each invoice line in its activity, apart from its nature (a meal or a night's lodging a sale, though a service for VAT); nothing below zero declared, what was given back beyond what came in said, since the form takes no amount below zero and no source says how a refund carries over; since the window (phase 3), money paid back counted in the period its money came in while that declaration is not made, else in none, the next declaration saying to correct the one made, as URSSAF's sheet "Déterminer mon chiffre d'affaires" says it, known only from a search snippet (<a href="money-ledger.html">money-ledger.md</a> §2.1; finding 82: a person is to read the sheet); the contributions estimated at the rates of each payment's day, the versement libératoire when chosen, the CFP by trade; ACRE as a rate of the person's own; the chambers' tax and the yearly return's boxes left out. The rates are the French preset's dated data, each overridable.</li>
+</ul>
+<h2 id="8-thresholds-in-2026">8. Thresholds in 2026<a class="headerlink" href="#8-thresholds-in-2026" title="Permanent link">&para;</a></h2>
+<h3 id="81-the-micro-regime-art-50-0-and-102-ter-cgi">8.1 The micro regime (art. 50-0 and 102 ter CGI)<a class="headerlink" href="#81-the-micro-regime-art-50-0-and-102-ter-cgi" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>€203,100</strong> for sales of goods, food and lodging; <strong>€83,600</strong> for services, BIC and BNC, CIPAV included; a mixed activity, both (SP F32353, checked 21 February 2026; URSSAF).</li>
+<li>Counted on turnover <strong>collected</strong> in the calendar year, excluding tax; the regime ends only after <strong>two consecutive years</strong> above, on 1 January of the next; the first year prorated to its days of activity (a start on 1 March 2026, services: 83,600 × 306 / 365 = €70,087).</li>
+<li><strong>What Sioul does</strong> (phase 4): the ceilings watched under the micro regime only, on the receipts book's turnover; prorated in the first year, to the euro; 80 % and the crossing said once each, and the regime's end once the year before was above too, said again on the first start of the year it takes effect, to do until the regime changes. The ceilings of 2022 to 2025 are in the preset (service-public, A16230, 5 January 2023: €188,700 and €77,700 from 2023, €176,200 and €72,600 in 2022), so a second year above is seen in 2026 too.</li>
+</ul>
+<h3 id="82-the-vat-franchise-art-293-b-cgi-unchanged-in-2026">8.2 The VAT franchise (art. 293 B CGI), unchanged in 2026<a class="headerlink" href="#82-the-vat-franchise-art-293-b-cgi-unchanged-in-2026" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Activity</th>
+<th>Base (year N-1)</th>
+<th>Higher (year N)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Goods, food on site, lodging</td>
+<td>€85,000</td>
+<td>€93,500</td>
+</tr>
+<tr>
+<td>Other services, liberal professions</td>
+<td>€37,500</td>
+<td>€41,250</td>
+</tr>
+<tr>
+<td>Lawyers, regulated activities</td>
+<td>€50,000</td>
+<td>€55,000</td>
+</tr>
+<tr>
+<td>Lawyers, other activities</td>
+<td>€35,000</td>
+<td>€38,500</td>
+</tr>
+<tr>
+<td>Authors, their works and rights</td>
+<td>€50,000</td>
+<td>€55,000</td>
+</tr>
+<tr>
+<td>Authors, other activities</td>
+<td>€35,000</td>
+<td>€38,500</td>
+</tr>
+</tbody>
+</table>
+<p>SP F21746 (checked 1 January 2026: "les seuils … restent inchangés"); BOI-TVA-DECLA-40-10-10 §130–140 (1 July 2026). Software and architecture are not an author's work for these thresholds (BOI-TVA-DECLA-40-30 §130): a software author uses the services' thresholds.</p>
+<ul>
+<li><strong>Counted</strong>: turnover excluding VAT of operations <strong>located in France</strong> whose VAT became due: goods at delivery, services at payment; a service to a business in another member state, taxed there, does not count (BOI-TVA-DECLA-40-10-10 §180–210). A mixed activity: both conditions (§160); several businesses of one person are added up (§300).</li>
+<li><strong>The higher threshold crossed in year N</strong>: VAT on operations <strong>from the day it is crossed</strong> (BOI-TVA-DECLA-40-10-20 §160; SP F21746), and corrective invoices to taxable clients from that day (§170); payments received later for services performed before stay untaxed (§160). URSSAF's page still says "the first day of the month of crossing", an older wording: the BOFiP is followed.</li>
+<li><strong>The base threshold crossed, not the higher one</strong>: the franchise holds for year N, VAT from <strong>1 January N+1</strong> (BOI-TVA-DECLA-40-10-10 §130). The old tolerance of two years no longer exists for VAT; it still does for the micro regime (§8.1).</li>
+<li><strong>Below again</strong>: the franchise from the next 1 January (BOI-TVA-DECLA-40-10-20 §190). An option for VAT at any time, for two years at least (art. 293 F; §230–240).</li>
+<li><strong>The first year</strong>: the thresholds prorated to the days of activity, the higher ones in the year of creation (BOI-TVA-DECLA-40-10-10 §285–295; SP F21746 annualises the turnover, which is equivalent). <strong>Conflict</strong>: the impots.gouv.fr FAQ of 14 October 2026 applies the higher thresholds unprorated in the year of creation; the BOFiP is opposable and stricter, and is followed.</li>
+<li><strong>What Sioul does</strong> (phase 4): the thresholds watched while the franchise holds, counted as above (goods on their invoice's day, services on each payment's, the reverse charge and what is outside the scope left out, refunds taken off), the goods' thresholds on the whole turnover of a mixed activity; prorated in the first year as the BOFiP says, its figures reproduced (a start on 12 June: €52,001 and €22,942); 80 % of the base threshold and its crossing said once each, to know, and on the first start of the next year "From today, VAT applies", to do; the higher one's crossing to do, with the corrective invoices to make, alone when one payment crosses both; one to do stays until the tax scheme says VAT from its day, told again at each start until then. A bank line tied to an invoice counts even with no payment written; a deposit counts once. Lawyers' and authors' own thresholds are not in the preset: a threshold of the person's own stands for them. Other countries' thresholds are not watched until researched (Germany's § 19 UStG among them).</li>
+</ul>
+<h3 id="83-the-25000-threshold-that-was-not">8.3 The €25,000 threshold that was not<a class="headerlink" href="#83-the-25000-threshold-that-was-not" title="Permanent link">&para;</a></h3>
+<ul>
+<li>The loi de finances 2025 made a single franchise threshold of €25,000 (higher €27,500); it was suspended, then repealed by loi 2025-1044 of 3 November 2025, art. 1, which restored the thresholds above for good (the BOFiP's news of 1 July 2026; SP F21746). Its article in the loi de finances 2025 (art. 30): <strong>secondary</strong>. Whether a narrower threshold survived in the loi de finances 2026: <strong>UNVERIFIED</strong>; the official pages of 2026 show none.</li>
+</ul>
+<h2 id="9-electronic-invoices-in-france">9. Electronic invoices in France<a class="headerlink" href="#9-electronic-invoices-in-france" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>The calendar</strong>: since <strong>1 September 2026</strong>, every business subject to VAT, under the franchise too, must be able to <strong>receive</strong> electronic invoices through an approved platform (plateforme agréée, PA); large and mid-sized companies issue them and report. From <strong>1 September 2027</strong>, SMEs and <strong>micro-enterprises issue</strong> them and send their reporting data (impots.gouv.fr FAQs; the FAQ "Je découvre la facturation électronique", version of 1 September 2026, §8.1). Before then, issuing them is voluntary, and a client must accept a compliant one (§5.2–5.3).</li>
+<li><strong>The franchise is in scope</strong>: "La réforme s'applique à tous les assujettis à la TVA, qu'ils soient redevables ou non (par exemple le franchisé en base)" (impots.gouv.fr FAQ, modified 28 September 2026).</li>
+<li><strong>Which flow</strong>: a taxable business established in France, an electronic invoice through a PA; a private person, or a business abroad, the transaction's data reported (e-reporting), the invoice itself sent by any channel, PDF or paper (impots.gouv.fr FAQs; FAQ §9.1; SP F23208). A franchise beneficiary reports every two calendar months, by the 25th to 30th of the next month (impots.gouv.fr's table of frequencies, August 2026); whether payment data are expected from it ("éventuellement"): <strong>UNVERIFIED</strong>.</li>
+<li><strong>Formats</strong>: structured data; "un PDF simple envoyé par voie électronique n'est pas une facture électronique au sens du dispositif" (FAQ §3.1). The base: UBL, UN/CEFACT CII and Factur-X (a PDF/A-3 carrying its CII XML), set by AFNOR XP Z12-012 (formats and profiles), XP Z12-013 (the API between software and a PA), XP Z12-014 (business cases); external specifications v3.2 of 30 April 2026 (impots.gouv.fr). The article that lists them: <strong>UNVERIFIED</strong>. The semantic model is EN 16931 (§14).</li>
+<li><strong>Data</strong>: from 2026, both SIRENs and countries, the operation's category (LB, PS, LBPS), the issue date, the number, totals and tax per rate, the currency, and when relevant the VAT numbers, the corrected invoice's number, the option for debits, and the exemption's reason, which "vise aussi le régime de la franchise en base"; from <strong>1 September 2027</strong>, each line's description, quantity and unit price, discounts, the delivery address, the corrected invoice's date, the escompte (ann. IV art. 41 septies D CGI; impots.gouv.fr's table, August 2026).</li>
+<li><strong>How to send</strong>: through a PA ("par l'intermédiaire obligatoire d'une plateforme agréée", FAQ §3.1). Software connected to at least one PA by its API (AFNOR XP Z12-013) is a "solution compatible" (§2.3); software that only exports files is not, but its user stays compliant uploading the file to their own PA, where the PA offers it (§9.1; that many PAs take Factur-X uploads: <strong>secondary</strong>).</li>
+<li><strong>Sanctions</strong> (SP F23208, citing art. 1737 and 1788 D CGI): €50 per invoice not issued electronically when it should be, capped at €15,000 a year; €500 per missing transmission of reporting data, same cap; the first offence in four years forgiven when corrected within 30 days.</li>
+</ul>
+<h2 id="10-abroad-currency-and-language-from-france">10. Abroad, currency and language, from France<a class="headerlink" href="#10-abroad-currency-and-language-from-france" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>A service to a business in another member state</strong>: taxed there (art. 259-1° CGI, <strong>secondary</strong> as a citation; art. 44 and 196 of directive 2006/112/EC), so not located in France: outside the French franchise and its thresholds (BOI-TVA-DECLA-40-10-10 §180). The invoice says "<strong>Autoliquidation</strong>" (242 nonies A I-13°; citing the article is not required: BOI-TVA-DECLA-30-20-20-10 §520–540), with <strong>both VAT numbers</strong>, even under the franchise (242 nonies A II c; BOI-TVA-DECLA-30-20-20-20 §50–60). Never the 293 B mention as its reason: the franchise does not govern an operation located abroad (<em>inference</em> from the BOFiP; some guides print it). A micro-entrepreneur asks its tax office for an intra-EU VAT number for such services, whatever their amount, keeping the franchise for French operations (impots.gouv.fr FAQ, 14 October 2026; art. 286 ter CGI). The invoice by the 15th of the next month (SP F23208); a European declaration of services (DES) each month by the 10th working day, on paper (cerfa 13694) allowed under the franchise (douane.gouv.fr, 7 February 2025).</li>
+<li><strong>A service to a consumer in the EU</strong>: French rules, the franchise applies (art. 259-2°; <strong>secondary</strong>), except electronic services past €10,000 a year across the EU, taxed in the consumer's state (art. 259 D; <strong>secondary</strong>).</li>
+<li><strong>Outside the EU</strong>: a business client's service is outside French VAT; "Autoliquidation" is only for operations located in another member state (BOI-TVA-DECLA-30-20-20-10 §540); "TVA non applicable – article 259-1 du CGI" is practice (<strong>secondary</strong>).</li>
+<li><strong>Goods</strong>: under the franchise, a delivery to an EU business stays under the franchise, with no exempt intra-EU delivery (BOI-TVA-DECLA-40-50 §1–20; art. 262 ter I CGI); liable, the exempt delivery cites its exemption and both VAT numbers.</li>
+<li><strong>Currency</strong>: any, the tax due being set in euros (art. 289 IV; BOI-TVA-DECLA-30-20-20-10 §380); under the franchise there is no VAT, so no question, but the books and the declarations count euros (the payment day's rate: practice, <strong>secondary</strong>).</li>
+<li><strong>Language</strong>: free; a sworn translation may be asked on request only (BOI-TVA-DECLA-30-20-20-10 §420–430). That the loi Toubon asks French on documents given to French consumers: <strong>secondary / UNVERIFIED</strong>.</li>
+<li><strong>What Sioul does</strong> (phase 4): the DES of each month's reverse-charged services (category <code>AE</code>), by each invoice's service day, since the sources do not give apart the month a service's VAT becomes due in the client's state; said by the 10th working day of the next month (weekends counted out, holidays not), with each invoice's client and VAT number; a deposit and its final invoice once; a credit note in the month it is issued, below zero, as the online service enters a decrease, and said when it credits another month's invoice (the manual of the online service, DGDDI, September 2019, gives the minus sign, rounding to the euro and "the calendar month in which VAT became due", not a credit note's month); an invoice in another currency listed, left out of the total, and said; a payment in another currency counts in the books at what reached the person in euros, as said, never at a rate of Sioul's own; the VAT summary names an invoice in another currency and does not count it.</li>
+</ul>
+<h2 id="11-software-that-records-consumers-payments">11. Software that records consumers' payments<a class="headerlink" href="#11-software-that-records-consumers-payments" title="Permanent link">&para;</a></h2>
+<ul>
+<li>A taxable person who sells to private customers and records their payments in software must use software meeting conditions of inalterability, security, conservation and archiving, proven by a certificate from an accredited body or an attestation from its editor (art. 286 I 3° bis CGI; BOI-TVA-DECLA-30-10-30, version of 25 March 2026). Invoicing software that follows consumers' payments counts, its cash function only (§30–40).</li>
+<li><strong>Not under the franchise</strong> (art. 286 II-2 CGI; §25): a micro-entrepreneur under the franchise needs no certificate and no attestation, even when its software records consumers' payments.</li>
+<li>The editor's attestation, abolished from 16 February 2025 (loi 2025-127, art. 43), is back since 21 February 2026 (loi 2026-103, art. 125; BOI §200–205). For <strong>free software</strong>, the user is treated as its editor and obtains the attestation for the version used (BOI, "Exemple 4 : Logiciel libre"). The fine (art. 1770 duodecies CGI), €7,500 per software: <strong>UNVERIFIED</strong>.</li>
+<li>Hence what the French preset says: liable for VAT, with consumers' payments recorded, Sioul has no certificate and no attestation.</li>
+</ul>
+<h2 id="12-the-european-frame">12. The European frame<a class="headerlink" href="#12-the-european-frame" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>When an invoice is due</strong> (Directive 2006/112/EC art. 220–222): supplies to taxable persons and to non-taxable legal persons, distance sales, intra-EU supplies of goods, advance payments before them; Member States may ask more (France does, for consumers' services). Cross-border reverse-charged services: by the 15th of the next month, 10 days from 1 July 2030.</li>
+<li><strong>What it says</strong> (art. 226, as amended by Directive 2010/45/EU): the issue date; a sequential number "based on one or more series"; the supplier's VAT number; the customer's when it owes the VAT or for intra-EU goods; names and addresses; the quantity and nature of the goods or services; the date of supply or of the advance when it differs; per rate or exemption the taxable amount, the unit price and the discounts; the rate; the VAT; for an exemption, a reference to its provision; the words "Reverse charge" when the customer owes the VAT; the margin schemes' words. Simplified invoices: up to €100, for corrective documents, and for small enterprises under art. 284 (art. 220a, 226b).</li>
+<li><strong>Currency</strong> (art. 230): any, the VAT due given in the national currency. <strong>Language</strong> (art. 248a): no general requirement of a translation may be imposed.</li>
+<li><strong>Small enterprises</strong> (Directive 2020/285, from 1 January 2025): a domestic exemption up to €85,000 (art. 284(1)); in other member states too, for a Union turnover up to €100,000, with an individual "EX" number (art. 284(2)–(3); the Commission's Explanatory Notes, 2024); what happens on crossing a threshold depends on each state's choice (art. 288a).</li>
+<li><strong>ViDA</strong> (Directive (EU) 2025/516, in force April 2025): member states may impose domestic electronic invoices without asking for a derogation, the ground of the French, Belgian and German mandates; from <strong>1 July 2030</strong> an electronic invoice is structured data conforming to EN 16931, and two details become mandatory: a corrected invoice's number, and the account to pay into (art. 226(16), (17)).</li>
+</ul>
+<h2 id="13-other-countries-what-the-presets-rest-on">13. Other countries: what the presets rest on<a class="headerlink" href="#13-other-countries-what-the-presets-rest-on" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Germany</strong>: § 14(4) UStG (the parties' names and addresses; the Steuernummer or the USt-IdNr.; the issue date; a unique number, in one or more series; the goods or services; the date of supply; the consideration by rate and exemption; the rate and the tax, or a note that an exemption applies). The <strong>Kleinunternehmer</strong> (§ 19 UStG, reformed on 1 January 2025): turnover up to €25,000 the year before and €100,000 the current year, the supplies now exempt; invoices by § 34a UStDV: names and addresses, the Steuernummer, the USt-IdNr. or the Kleinunternehmer-Identifikationsnummer (the German EX number), the issue date, the goods or services, the consideration as one sum, and a note that the small-business exemption applies; no number listed. Its wording is free; "Gemäß § 19 UStG wird keine Umsatzsteuer berechnet" is common practice (<strong>UNVERIFIED</strong> as an official wording). A Kleinunternehmer may always send a plain invoice. Electronic invoices: received by all since 1 January 2025; paper or PDF still allowed for 2025 and 2026, in 2027 only up to €800,000 of turnover, for nobody from 2028 (§ 27(38) UStG; BMF letters of 15 October 2024, 2025 and 2026); ZUGFeRD from 2.0.1 and XRechnung admitted, their MINIMUM and BASIC-WL profiles not (the 2024 letter, as reported by EY and Baker Tilly; the letter's text not read). The late-payment wording (§ 288 BGB) was not researched.</li>
+<li><strong>Belgium</strong>: content as art. 226 (VAT Code art. 53 §2, Royal Decree no. 1 art. 5: <strong>UNVERIFIED</strong> in detail). The franchise (VAT Code art. 56bis) up to €25,000 (<strong>secondary</strong>; <strong>UNVERIFIED</strong> at the FPS Finance); its mention: two wordings in use ("Régime particulier de franchise des petites entreprises", and "Petite entreprise soumise au régime de la franchise de taxe. TVA non applicable."), which one the Royal Decree prescribes <strong>UNVERIFIED</strong>; a franchise enterprise keeps a Belgian VAT number. From <strong>1 January 2026</strong>, invoices between Belgian businesses liable to VAT are structured electronic invoices sent through <strong>Peppol</strong>, Peppol BIS Billing 3.0 at least; a PDF by mail no longer suffices; consumers are left out; even a business selling only to consumers must be able to receive them (einvoice.belgium.be; a tolerance in the first quarter of 2026). Whether franchise enterprises must issue them: <strong>UNVERIFIED</strong>. Peppol is reached through a certified access point, which a desktop program cannot be.</li>
+<li><strong>Spain</strong>: content by Real Decreto 1619/2012 art. 6 (correlative numbers in each series, a separate series for corrective invoices; the NIF; "inversión del sujeto pasivo"); professionals invoicing Spanish businesses deduct an IRPF withholding of 15 % (7 % at the start). <strong>VERI*FACTU</strong> (Real Decreto 1007/2023; Orden HAC/1177/2024): any invoicing software a Spanish taxpayer uses keeps a hash-chained record of each invoice and prints a QR code (30 to 40 mm) and the words "VERI*FACTU", and its producer signs a declaration kept readable inside the program; companies from 1 January 2027, sole traders from 1 July 2027 (Real Decreto-ley 15/2025; <strong>secondary</strong>). A template cannot meet this.</li>
+<li><strong>Italy</strong>: invoices between Italian parties, businesses and consumers alike, go through the <strong>Sistema di Interscambio (SdI)</strong> in FatturaPA XML (fatturapa.gov.it, schema 1.2.3); the regime forfettario too since 1 January 2024 (DL 36/2022 art. 18; <strong>secondary</strong>). A PDF is no domestic invoice there.</li>
+<li><strong>Switzerland</strong>: liable for VAT from CHF 100,000 of worldwide turnover (estv.admin.ch); an invoice gives the supplier's name, address and VAT number (the UID followed by MWST, TVA or IVA; its format <strong>UNVERIFIED</strong>), the recipient's name and address (not on receipts up to CHF 400), the date or period, the description, the price, the rate and the VAT, 8.1 % standard (kmu.admin.ch). Not registered: no VAT and no mention; whoever states a tax on an invoice owes it (art. 27 MWSTG, <strong>UNVERIFIED</strong>, not read). No numbering rule found (<strong>UNVERIFIED</strong>). The QR-bill is the national payment slip (later).</li>
+<li><strong>The United Kingdom</strong>: any business invoice (gov.uk, "Invoicing and taking payment from customers"): a unique number; your name, address and contact details; the customer's name and address; a description; the supply and invoice dates; the amounts; VAT if any; the total owed; a sole trader using a business name adds their own name. Registration for VAT above £90,000 of taxable turnover (gov.uk). A full VAT invoice (HMRC VAT Notice 700 §16.3.1) gives the total VAT in sterling. Not registered: no mention, no VAT line. VAT invoices become electronic from 1 April 2029 (gov.uk, 28 October 2026).</li>
+<li><strong>The United States and Canada</strong>: no federal rule on an invoice's content was found (<strong>UNVERIFIED</strong> as a negative); Canada's content follows what the buyer needs for its input tax credits, by bands of $100 and $500 (canada.ca); sales taxes are a state's or a province's. Elsewhere serves them: identifiers and lines of the person's own.</li>
+<li><strong>The patterns</strong>: identifiers vary in number and name, so a list of (kind, value) is the only general shape. "No VAT" takes four shapes: a franchise with a mention (France, Belgium, Germany, Italy), not registered with none (the UK, Switzerland, Canada, the US), an exemption with a reference, the reverse charge with its words. Withholding taxes on the invoice (Spain, Italy) are a third kind of line, not modelled. Mandates that need certified software or the state's channel (Spain, Italy, from 2026 to 2028 France, Belgium and Germany) cannot be met by a PDF.</li>
+</ul>
+<h2 id="14-en-16931-the-vocabulary-of-the-record">14. EN 16931: the vocabulary of the record<a class="headerlink" href="#14-en-16931-the-vocabulary-of-the-record" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>What it is</strong>: the European semantic model of an invoice, each element a business term (BT-n) or group (BG-n), with business rules that check them (BR-…); two syntaxes, UN/CEFACT CII (Factur-X, ZUGFeRD) and UBL 2.1 (Peppol BIS Billing 3.0, "a Core Invoice Usage Specification" of it). Factur-X 1.09.2, the same as ZUGFeRD 2.5.2 (published 4 August 2026, in force 1 September 2026; fnfe-mpe.org), in its EN 16931 profile (<code>urn:cen.eu:en16931:2017</code>), serves France and Germany alike; the MINIMUM and BASIC WL profiles are no invoices in Germany and stop counting in France (Factur-X 1.07.2, read in full; the BMF's letter).</li>
+<li><strong>The terms the record uses</strong>: BT-1 the number; BT-2 the issue date; BT-3 the kind (UNTDID 1001: 380 an invoice, 381 a credit note, 384 a corrective invoice, 386 a prepayment invoice, 389 a self-billed invoice); BT-5 the currency (ISO 4217); BT-9 the due date and BT-20 the terms; BT-13 the purchase order; BG-3 the preceding invoice a credit note cites; BG-4 and BG-7 the seller and the buyer, with their identifiers (BT-30 a legal registration, such as a SIREN under scheme 0002; BT-31 the VAT number; BT-32 another tax registration; BT-47 and BT-48 the buyer's); BG-5, BG-8 and BG-15 the addresses, structured, with the ISO 3166-1 country; BG-14 the invoicing period. Lines (BG-25): BT-153 the name and BT-154 its details; BT-129 the quantity and BT-130 its unit, UN/ECE Recommendation 20's code (<code>HUR</code> hour, <code>MIN</code> minute, <code>DAY</code> day, <code>C62</code> one, <code>MON</code> month, <code>KMT</code> kilometre, <code>LS</code> lump sum); BT-146 the net price, for BT-149 units; BT-136 a line's allowance; BT-151 and BT-152 the VAT category and rate; BT-131 the net amount. Totals (BG-22): BT-106 the lines' sum; BT-109 without VAT; BT-110 the VAT; BT-112 with VAT; BT-113 paid in advance; BT-115 the amount due. The VAT breakdown (BG-23), per category and rate: BT-116 the base, BT-117 the VAT, BT-118 the category, BT-119 the rate, BT-120 and BT-121 the exemption's reason and code. Notes (BG-1), each with its subject code (UNTDID 4451: <code>AAB</code>, <code>PMD</code>, <code>PMT</code>, <code>REG</code>…).</li>
+<li><strong>Rounding</strong> (Factur-X 1.07.2 §7.1.8): money to two decimals, <strong>half away from zero</strong> (13.455 → 13.46, −13.455 → −13.46); the totals satisfy BR-CO-10 to BR-CO-16 exactly (the lines' sum, the bases and the VAT of the breakdown, without and with VAT, the amount due). Money in decimals or integer cents, never floating point.</li>
+<li><strong>VAT categories</strong> (UNTDID 5305, BT-151 and BT-118): <code>S</code> standard rate, <code>Z</code> zero-rated, <code>E</code> exempt (a reason's text or code required, BR-E-10), <code>AE</code> reverse charge, <code>K</code> intra-EU supply of goods, <code>G</code> export outside the EU, <code>O</code> outside the scope of VAT (then no other category on the invoice, BR-O-11 to 14).</li>
+<li><strong>Exemption codes</strong> (the VATEX list, EN 16931's code lists v15, used from 15 May 2025): the French franchise is <strong><code>E</code></strong> with <strong><code>VATEX-FR-FRANCHISE</code></strong> ("France domestic VAT franchise in base"), its mention as BT-120, a rate and a VAT of 0 (BR-E-05, BR-E-09); the reverse charge <strong><code>AE</code></strong> with <strong><code>VATEX-EU-AE</code></strong>, the seller's VAT identifier and the buyer's VAT number or legal registration required (BR-AE-02 to 04), and <code>VATEX-FR-AE</code> for a French domestic reverse charge; <code>K</code> with <code>VATEX-EU-IC</code>, <code>G</code> with <code>VATEX-EU-G</code>, <code>O</code> with <code>VATEX-EU-O</code>. No code exists for the German Kleinunternehmer (its text alone satisfies BR-E-10) nor for the EU's cross-border small-enterprise scheme. Not <code>O</code> for the franchise: its seller stays a taxable person, and <code>O</code> forbids the buyer's VAT number (BR-O-02 to 04). The French rule BR-FR-CO-16 asks the same pair of an invoice under the franchise (the next point).</li>
+<li><strong>The seller's number under the franchise</strong> (an open point until 26 November 2026): category <code>E</code> asks for the seller's VAT number, another tax registration (BT-32) or a tax representative (BR-E-02 to 04), and most French micro-entrepreneurs have no VAT number. The French rule BR-FR-CO-16, in our words: an invoice under the franchise carries its VAT breakdown in <code>E</code> (BT-118) with the code <code>VATEX-FR-FRANCHISE</code> (BT-121) and the franchise's mention as its text (BT-120); when the seller has no VAT number, its SIREN is given again as its tax registration (BT-32). In CII, BT-32 is the seller trade party's <code>SpecifiedTaxRegistration</code> with the scheme <code>FC</code>, BT-31 the same with <code>VA</code>: the CEN's EN 16931 schematron for CII accepts either for BR-E-02 (<code>EN16931-CII-model.sch</code>, in the ConnectingEurope/eInvoicing-EN16931 repository; read 26 November 2026). Sioul follows the rule as it was described to the project: AFNOR's copy of XP Z12-012 forbids text and data mining, so the norm itself was not read; Mustang, which runs France's rules of XP Z12-012, checks the result on a sample in CI (§15): on 26 November 2026, Mustang 2.26.0 found that sample valid in its three parts (PDF/A-3b, the schema, the rules) and gave no message from the French rules.</li>
+</ul>
+<h2 id="15-the-issued-file-pdfa-3-factur-x-the-payment-qr-code">15. The issued file: PDF/A-3, Factur-X, the payment QR code<a class="headerlink" href="#15-the-issued-file-pdfa-3-factur-x-the-payment-qr-code" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>The container</strong> (Factur-X 1.07.2 §6, read in full; ISO 19005-3): the PDF must be a PDF/A-3 without its attachment already (levels 3a, 3b or 3u; 3a, tagged, recommended): every font embedded, no JavaScript, no encryption, device colours under an output intent (sRGB is usual), all metadata in XMP. Exactly one invoice XML, named <strong><code>factur-x.xml</code></strong>, MIME type <code>text/xml</code>, its file specification with <code>/F</code>, <code>/UF</code> and <code>/AFRelationship</code>, listed in the catalog's <code>/AF</code> array and in the embedded files' name tree. The relationship: France accepts <code>Alternative</code>, <code>Source</code> or <code>Data</code> for the BASIC, EN 16931 and EXTENDED profiles; Germany only <strong><code>Alternative</code></strong> ("for legal reasons"), which says that the PDF and the XML carry the same invoice. The XMP adds the Factur-X schema (<code>urn:factur-x:pdfa:CrossIndustryDocument:invoice:1p0#</code>, the trailing <code>#</code> required): <code>fx:DocumentType</code> INVOICE, <code>fx:DocumentFileName</code> factur-x.xml, <code>fx:Version</code> 1.0, <code>fx:ConformanceLevel</code> (EN 16931 here, in agreement with the XML's BT-24), declared by a PDF/A extension schema as the specification's sample has it.</li>
+<li><strong>The XML</strong> (UN/CEFACT CII D22B, since Factur-X 1.07): the order of each aggregate's elements is fixed by the schema, so one serializer writes them; the profile's identifier, <code>urn:cen.eu:en16931:2017</code>, in BT-24; money to two decimals. The VAT cases: <code>S</code> with its rate; <code>E</code> with its reason, the French franchise as <code>VATEX-FR-FRANCHISE</code> and its mention; <code>AE</code> with <code>VATEX-EU-AE</code>, the seller's and the buyer's VAT numbers (BR-AE-02); <code>K</code> with <code>VATEX-EU-IC</code>, both VAT numbers, a delivery country and a delivery day or period (BR-IC-02, 11, 12); <code>G</code> with <code>VATEX-EU-G</code> and the seller's VAT number (BR-G-02); <code>O</code>, not subject to VAT, with <code>VATEX-EU-O</code> or its words, no rate, and neither side's VAT number (BR-O-02, 05, 10); the seller identified by BT-29, BT-30 or BT-31 (BR-CO-26); a due date or terms when something is due (BR-CO-25); a line's allowance with its reason (BR-41, 42). France's reform adds the business process (BT-23: <code>B1</code> goods, <code>S1</code> services, <code>M1</code> both; impots.gouv.fr's table of invoice data, August 2026) and the buyer's SIREN (BT-47).</li>
+<li><strong>The franchise without a VAT number</strong> (§14): the SIREN written twice, as the legal registration (BT-30, scheme <code>0002</code>) and as the tax registration (BT-32, <code>FC</code>), beside the breakdown in <code>E</code> with <code>VATEX-FR-FRANCHISE</code> and the mention (BR-FR-CO-16). A Steuernummer is BT-32 in Germany too (<code>FC</code>, as XRechnung binds it; <strong>UNVERIFIED</strong> here). The SIREN answers the exempt category only: a reverse charge still asks the seller's VAT number (BR-AE-02 takes <code>FC</code> too, but French law asks the seller's VAT number on such an invoice even under the franchise, §1.2, §10).</li>
+<li><strong>Why not Qt</strong>: Qt's PDF writer offers PDF 1.4, PDF/A-1b, PDF 1.6 and PDF/X-4, no PDF/A-2 nor PDF/A-3, and nothing sets <code>/AF</code> nor a relationship; PDF/A-1 forbids attachments (doc.qt.io, Qt 6.12). Relabelling its output as PDF/A-3 would be a hack only a validator could clear, file by file.</li>
+<li><strong>The Rust tools</strong> (crates.io and docs.rs, read 16 November 2026): <strong>krilla</strong> 0.8.2 (MIT or Apache-2.0; the PDF writer under Typst) validates PDF/A-3a, 3b and 3u, embeds files with their relationship, subsets and embeds fonts, writes the sRGB output intent; it needs Rust 1.92, and takes <strong>no XMP property of one's own</strong> yet (its issue #209, its draft pull request #408). lopdf (MIT) rewrites a PDF; pdf-writer and xmp-writer write one object by object. quick-xml (MIT) writes XML in order. For the QR code, qrcodegen (MIT, Nayuki's reference implementation, no dependency) fixes the error correction and caps the version; qrcode (MIT or Apache-2.0) too. The Factur-X crates of 2025 and 2026 (en16931, zugferd, factur-x, zugferd-rs, facturx) are young, single-maintainer and fast-changing: worth reading, not depending on for a legal file.</li>
+<li><strong>The EPC QR code</strong> (European Payments Council, EPC069-12 version 3.1, 19 March 2024; read): "informative"; for the data of a SEPA credit transfer <strong>shown at the same time in plain text</strong>, an invoice's case. Error correction M, version 13 at most, 331 bytes at most; elements on lines, none after the last one given: <code>BCD</code>, version <code>002</code> (the BIC optional) or <code>001</code>, character set <code>1</code> (UTF-8), <code>SCT</code>, the BIC, the beneficiary's name (70 characters at most), the IBAN, the amount (<code>EUR</code> and 0.01 to 999999999.99), a purpose code, then <strong>either</strong> a structured reference (ISO 11649 RF, 35 characters) <strong>or</strong> unstructured remittance information (140), and a note to the payer. Euro only. Belgian banks print it at 2 × 2 cm at least, with the Belgian structured communication as the reference (Febelfin, 1 February 2025); no size elsewhere. No French text requires, forbids or regulates a payment QR code on an invoice (<strong>UNVERIFIED</strong> as a negative). The name should be the account holder's own, so that the payer's bank's check of the payee (Verification of Payee, Regulation (EU) 2024/886, for euro transfers since 9 October 2025) raises no warning. The Swiss QR-bill is another code, its slip 210 × 105 mm at the page's foot (SIX's guidelines 2.4).</li>
+<li><strong>Validators</strong> (each run locally, on made-up invoices; an invoice names people and their money, so none goes to an online service): <strong>Mustang</strong> CLI 2.26.0 (Apache-2.0, 25 August 2026; ZUGFeRD 2.5.2 / Factur-X 1.09.2 since 2.25.0) checks a Factur-X PDF in one run: veraPDF for the PDF/A, the XML against its schema and the EN 16931 schematron, its arithmetic; <code>--action validate --source &lt;file&gt;</code>, an XML report with a summary status. veraPDF alone checks the PDF/A part; the CEN's EN 16931 artefacts (EUPL-1.2) run as XSLT; the KoSIT validator serves XRechnung. Mustang 2.26.0 also bundles France's rules of XP Z12-012 as a schematron (Flux 2, version 1.3.0 of 16 February 2026: <code>xslt/XP_Z12_012/20260216_BR-FR-Flux2-Schematron-CII_V1.3.0.xsl</code> in its jar) and runs them beside EN 16931's, their messages as warnings: on Sioul's own samples, BR-FR-05 asked the PMT, PMD and AAB notes of a credit note to a business too. Their text was not read for this note (the norm's copy forbids machine reading), only their messages on the samples; the approved platform applies them on reception.</li>
+</ul>
+<h2 id="16-what-sioul-takes-from-it">16. What Sioul takes from it<a class="headerlink" href="#16-what-sioul-takes-from-it" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>One record in EN 16931's terms</strong> (§14): kinds 380, 381 and 386; lines with UN/ECE units, a price per base quantity (an hour's rate over 60 minutes), a category and a rate; totals in integer cents, rounded half away from zero; the status read from payments and credit notes, never typed. Built in the invoicing's phase 1.</li>
+<li><strong>A number given at issue, never twice, never changed after</strong> (§2, §3, §5): drafts without a number; issuing all or nothing; a journal of each series' last number beside the records, carried by each device's claim; a credit note citing the invoice's number and date, in the same series by default; a final invoice citing the deposits it deducts. Built in phase 1; the issued file kept with its hash in phase 2; in phase 3, the window: deposit and final invoices and credit notes made from an invoice's pane and the editor, and the record's own hash kept in the series journal, so that a record changed outside Sioul is said.</li>
+<li><strong>What a French invoice says depends on the client, the legal form and the VAT scheme</strong> (§1, §4): three settings apart, the scheme dated; « EI » printed by Sioul; the business lines (escompte, penalties at the rate kept with the invoice, €40) for business clients only, a public body's late payments following rules not read here; a client billed as a business unless its profile says it is a consumer, since that side keeps every line a business's invoice must carry (<em>inference</em>), a consumer's address advised rather than required (§1.3); the franchise's mention editable, the CGI's wording by default; the client's SIREN said as missing before September 2027, required after. Built in phase 1, as the French preset.</li>
+<li><strong>Countries as data</strong> (§12, §13): presets for France, Germany, Belgium, the UK, Switzerland and Elsewhere; Spain and Italy named, not supported, with why; what was left unverified (Belgium's franchise mention, an artisan's RNE mention, Germany's late-payment wording, the CIBS article) left to the person, never printed as law; the client's country read from its address, in many languages, else from its VAT number, and asked when the address leaves it unknown; Monaco counted as France for VAT (Directive 2006/112/EC art. 7); other special territories (the French overseas departments, Liechtenstein, the Isle of Man) not researched, each counted as its own country. Built in phase 1.</li>
+<li><strong>The books follow the money received</strong> (§6, §7, §8, §10): payments written on invoices, from the bank's matching (at what the client paid, on the day a processor received it: <a href="../research.html">finding 62</a>) or by hand, money paid back on a credit note a negative receipt on its day, in phase 1. Built in phase 4 (<a href="../projects.html#the-books">projects.md</a>): the receipts book from them, read in one place; the declarations per period and activity, each with its day moved off a weekend, a zero one too, the first gathered as URSSAF's tables and justice.fr give it, and the contributions estimated; every euro of a bank line once; for an issuer liable to VAT, the VAT summary per period and rate, which files nothing; the franchise's thresholds and the micro ceilings, counted as the texts say, prorated in the first year, each step said once, one to do until the setting follows, what takes effect on 1 January said then; the DES each month; a payment in another currency counted at what reached the person in euros, as said. All as the French preset's dated data, a rate or a threshold of the person's own over any of them; holidays, ACRE, the chambers' tax, the VAT return's day, a service's DES month and a credit note's left as the sources leave them, and said (finding 81).</li>
+<li><strong>What Sioul does not file</strong>: the declarations, the DES and the VAT return stay the person's, on URSSAF's, the customs' and the tax office's own sites; the books prepare them.</li>
+<li><strong>Electronic invoices</strong> (§9, §14, §15): each issued invoice a PDF/A-3b written in Rust (krilla), carrying its Factur-X XML in the EN 16931 profile, the Factur-X properties added to krilla's XMP in place; the French franchise without a VAT number with its SIREN again as BT-32 (BR-FR-CO-16; a PDF/A-3 without XML until 26 November 2026); the EPC QR code on euro invoices with an IBAN; the file kept with its SHA-256 and given back as it is; Mustang over sample invoices in CI. Built in phase 2. In phase 3, Settings ▸ Invoices names the person's PA and says to upload each invoice's PDF there, which keeps a software that only exports files compliant (§9). Sending through the person's PA before September 2027, later; Peppol for Belgium, not reached.</li>
+<li><strong>What Sioul cannot do</strong>, said in the guide: Spain and Italy; Peppol; the certificate for consumers' payments under VAT (§11).</li>
+</ul>
+<h2 id="17-sources">17. Sources<a class="headerlink" href="#17-sources" title="Permanent link">&para;</a></h2>
+<p>French law and official pages:</p>
+<ul>
+<li>Code général des impôts, art. 50-0, 102 ter, 283, 286, 286 ter, 289, 293 B, 293 E, 293 F; annexe II, art. 242 nonies A; annexe IV, art. 41 septies D. Code de commerce, art. L123-22, L123-28, L441-9, L441-10, D441-5, R123-237, R526-27. Livre des procédures fiscales, art. L102 B. On Légifrance, https://www.legifrance.gouv.fr/</li>
+<li>BOFiP: BOI-TVA-DECLA-30-20-20-10 (numbers, currency, language), BOI-TVA-DECLA-30-20-20-20 (corrections, deposits, cross-border), BOI-TVA-DECLA-30-20-30-20 (the audit trail), BOI-TVA-DECLA-40-10-10 and BOI-TVA-DECLA-40-10-20 (the franchise, its thresholds and its mention), BOI-TVA-DECLA-40-30, BOI-TVA-DECLA-40-50, BOI-TVA-DECLA-30-10-30 (software that records consumers' payments), BOI-CF-COM-10-10-30 (keeping invoices), BOI-BIC-DECLA-30-30 and BOI-BNC-DECLA-20-30 (the books), BOI-RES-TVA-000253. https://bofip.impots.gouv.fr/</li>
+<li>Service-public: F31808 (an invoice's mandatory mentions), F23208 (invoicing), F36018 (a micro-entrepreneur's registers), F32353 (the micro regime's ceilings), F21746 (the VAT franchise), A15398 (the legal interest rate, 30 June 2026). https://entreprendre.service-public.gouv.fr/vosdroits/F31808, https://entreprendre.service-public.gouv.fr/vosdroits/F23208, https://entreprendre.service-public.gouv.fr/vosdroits/F36018, https://entreprendre.service-public.gouv.fr/vosdroits/F32353, https://entreprendre.service-public.gouv.fr/vosdroits/F21746</li>
+<li>impots.gouv.fr: the FAQs on electronic invoicing and on micro-entrepreneurs' VAT (modified 16 January, 28 September and 14 October 2026), the FAQ "Je découvre la facturation électronique" (1 September 2026), the table of invoice data and the table of frequencies (August 2026), the external specifications page (2 July 2026). https://www.impots.gouv.fr/professionnel/je-decouvre-la-facturation-electronique</li>
+<li>URSSAF, "L'essentiel du statut" (rates from 1 January 2026), read 16 November 2026. https://www.autoentrepreneur.urssaf.fr/</li>
+<li>The ECB's key interest rates. https://www.ecb.europa.eu/stats/policy_and_exchange_rates/key_ecb_interest_rates/html/index.en.html</li>
+<li>douane.gouv.fr, "La déclaration européenne de services (DES)" (7 February 2025); DGDDI, "Manuel utilisateur du service en ligne DES" (updated September 2019), https://www.douane.gouv.fr/sites/default/files/uploads/files/2019-09/Manuel%20Utilisateur%20DES.pdf; justice.fr (commercial documents, the chambers' tax; "Micro-entrepreneur : déclarer son chiffre d'affaires", the first declaration's day); propulsebyca.fr (its table of a monthly declarant's first declaration, by start month); service-public, actualité A16230 (5 January 2023, the micro ceilings of 2023 to 2025), https://entreprendre.service-public.gouv.fr/actualites/A16230</li>
+</ul>
+<p>European law and standards:</p>
+<ul>
+<li>Council Directive 2006/112/EC, art. 196, 220–248a, 284, 288a (read on legislation.gov.uk); Directive (EU) 2020/285; the Commission's Explanatory Notes on the special scheme for small enterprises (2024). http://data.europa.eu/eli/dir/2006/112/oj</li>
+<li>Council Directive (EU) 2025/516 (ViDA), read in the Official Journal. http://data.europa.eu/eli/dir/2025/516/oj</li>
+<li>EN 16931's business rules and code lists (VATEX), as published for Peppol BIS Billing 3.0. https://docs.peppol.eu/poacc/billing/3.0/</li>
+<li>FNFE-MPE and FeRD, Factur-X 1.09.2 / ZUGFeRD 2.5.2 (the specification of 1.07.2 read in full). https://fnfe-mpe.org/factur-x/</li>
+</ul>
+<p>Other countries:</p>
+<ul>
+<li>Germany: Umsatzsteuergesetz § 14, § 19, § 27(38) and Umsatzsteuer-Durchführungsverordnung § 33, § 34a (gesetze-im-internet.de); the BMF's letters of 15 October 2024, 2025 and 2026 on electronic invoices.</li>
+<li>Belgium: einvoice.belgium.be (FPS Finance), its FAQ and news of 18 December 2025.</li>
+<li>Spain: Real Decreto 1619/2012, Real Decreto 1007/2023, Orden HAC/1177/2024 (boe.es); the AEAT's guide to activities.</li>
+<li>Italy: fatturapa.gov.it (FatturaPA, the SdI).</li>
+<li>Switzerland: estv.admin.ch ("Tax liability VAT"), kmu.admin.ch ("Invoicing").</li>
+<li>United Kingdom: gov.uk ("Invoicing and taking payment from customers", "VAT registration thresholds", the e-invoicing roadmap of 28 October 2026); HMRC VAT Notice 700.</li>
+<li>Canada: canada.ca (RC4022; input tax credits).</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="./devices.html" class="md-footer__link md-footer__link--prev" aria-label="Previous: A device for each part of life">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                A device for each part of life
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="./calendar-contacts.html" class="md-footer__link md-footer__link--next" aria-label="Next: An event&#x27;s contact and categories">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                An event's contact and categories
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; 2026 Aurélien Pierre · Sioul is free software, under the GPL-3.0-or-later licence.
+    </div>
+  
+  
+    <nav class="sioul-footer-links" aria-label="More about Sioul">
+      <a href="../../privacy.html">Privacy policy</a>
+      <a href="../../terms.html">Terms of use</a>
+      <a href="../index.html">For developers</a>
+      <a href="https://github.com/aurelienpierre/sioul" rel="noopener">Source code on GitHub</a>
+      <a href="https://github.com/aurelienpierre/sioul/issues" rel="noopener">Questions and reports, on GitHub</a>
+    </nav>
+  
+  
+    <div class="sioul-footer-made">
+      Made with
+      <a href="https://zensical.org/" target="_blank" rel="noopener">Zensical</a>
+    </div>
+  
+</div>
+      
+        
+<div class="md-social">
+  
+    
+    
+    
+    
+    <a href="https://github.com/aurelienpierre/sioul" target="_blank" rel="noopener" title="Sioul&#x27;s sources and issues, on GitHub" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M216.5 362.5c-66-8-112.5-55.5-112.5-117 0-25 9-52 24-70-6.5-16.5-5.5-51.5 2-66 20-2.5 47 8 63 22.5 19-6 39-9 63.5-9s44.5 3 62.5 8.5c15.5-14 43-24.5 63-22 7 13.5 8 48.5 1.5 65.5 16 19 24.5 44.5 24.5 70.5 0 61.5-46.5 108-113.5 116.5 17 11 28.5 35 28.5 62.5v52c0 15 12.5 23.5 27.5 17.5C441 459.5 512 369 512 257 512 115.5 397 0 255.5 0S0 115.5 0 257c0 111 70.5 203 165.5 237.5 13.5 5 26.5-4 26.5-17.5v-40c-7 3-16 5-24 5-33 0-52.5-18-66.5-51.5-5.5-13.5-11.5-21.5-23-23-6-.5-8-3-8-6 0-6 10-10.5 20-10.5 14.5 0 27 9 40 27.5 10 14.5 20.5 21 33 21s20.5-4.5 32-16c8.5-8.5 15-16 21-21"/></svg>
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog" role="status" aria-atomic="true">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      
+      
+        
+        
+      <script id="__config" type="application/json">{"annotate":null,"base":"../..","features":["content.code.copy","content.tooltips","navigation.footer","navigation.instant","navigation.sections","navigation.tabs","search.highlight"],"redirect":null,"search":"../../assets/javascripts/workers/search.7d14d953.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.67a597eb.min.js"></script>
+      
+    
+  </body>
+</html>

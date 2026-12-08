@@ -1,0 +1,77 @@
+
+# How Sioul is tested {#testing}
+
+Sioul keeps your mail, your appointments, your money and your medicines. This page says how its code is checked before it reaches you, and where the checks stop. What each part has been tried with for real, part by part: [What is built, and how far it was tried](status.md).
+
+## At each change, on four systems {#ci}
+
+Each change to Sioul's code is built and tested by GitHub on its own machines (`.github/workflows/`):
+
+- **Linux, Windows and macOS** ("Build on three systems"): the window and the command line are built as they are published, and the tests that can see the change run, each system on folders made empty for the run. Every test runs once a week, by hand, and on the commit of each release, which is refused without that whole run. Before the build, three checks: every sentence exists in every language and reads, the sealed store is reached only through its door, and the word packs read. The developers' documentation is built with the website, its warnings counted as errors.
+- **Android** ("Android"): the phone's package (an APK) is built and signed, checked for Android's 16 KB memory pages, and checked to hold no test build.
+- **Coverage**: a run of its own, once a week, measures which lines the tests reach, and SonarQube Cloud reads the code for bugs and weak spots.
+
+A failure on any of the four systems is fixed before anything else lands.
+
+## Unit and integration tests {#tests}
+
+Sioul has some four thousand tests, written beside the code they check, in Rust. Most check one rule: a dose's doubt, an invoice's total, how a project's area is read. Others take a whole path: a message fetched, sorted onto the Porch and answered; a task made on one device and found on another; a sharing folder opened by a second device.
+
+- **Twice, side by side**, before a change lands: the tests of one part run at once, as many as the machine has threads, then run again over the folders the first run wrote. A test that leaves something behind, or that depends on another, fails the second run.
+- **In folders made for them**: a test that writes Sioul's files refuses to run in folders that do not carry the mark of folders made for tests. Your own files are never touched by a test run on your computer.
+- **In both languages**: the window's tests run in French and with no language set, and compare words in the running language, never English text.
+- **The window's pages**: 127 QML test files run each page and dialog on a stand-in for Sioul that records every call: a drag in the day view, a dose marked, a dialog's Back, nothing past a phone's edge. A test can run on the phone's own set of pages instead.
+- **Before a version**: one script runs everything at once, on a fresh set of folders (`tools/final-pass.sh`), and the demo window is opened at a phone's size, in French, its pictures looked at.
+
+## Stand-ins, never your accounts {#stand-ins}
+
+Sioul's automated tests, the integration tests included, run against programs that imitate a service, never against anyone's personal accounts, real mailboxes or calendars. Real use and trials by hand are recorded apart, on the [status page](status.md):
+
+- **Mail**: GreenMail, an IMAP and SMTP server made for tests, which accepts any login, run by hand on a computer for the tests that need a whole mail server.
+- **Contacts and calendars**: in the tests, a CalDAV and CardDAV stand-in of Sioul's own (sync tokens, connections cut, slow answers, refusals); by hand, Radicale, a CalDAV and CardDAV server, started without passwords.
+- **Google's tasks, Microsoft's sign-in, web pages**: small stand-in servers of Sioul's own, in the tests, that answer as the real service does, refusals and errors included.
+- **A demo profile**: invented mail, people, appointments and money, made by a script (`make-demo.py`), for the window's pictures and for measuring its speed.
+
+What is tried with a real service or device, and which, is said part by part on the [status page](status.md).
+
+## The phone, through adb {#android}
+
+GitHub builds, signs and checks the phone's package at each change (above); what the phone does is tried on real devices instead, since Android's own behaviour (alarms, its background service, notifications, the texts' provider) cannot be imitated well. A trial package, under an application id of its own, is installed beside the Sioul in use, so that nothing of a trial reaches its data:
+
+- **Installed and driven over USB** with Android's own tool, adb: each screen looked at from a fresh screenshot, nothing tapped blind.
+- **Its log read** with logcat, where Sioul writes under the tag `sioul`; with **Settings ▸ Devices ▸ Diagnosis** turned on, a computer may read Sioul's files on the phone for a diagnosis, until it is turned off.
+- **The phone's Java on a computer**: its classes are compiled and checked against Android's interfaces on a computer too (the JVM checks), each reader of the phone's files against a stand-in.
+
+## What a power cut or a full disk does {#power-and-disk}
+
+On a computer, Sioul seals what it keeps on the disk ([Privacy and security](privacy-security.md#what-stays-on-your-computer)). Its store is tested against the failures a disk meets:
+
+- **A power cut at every step of a write** (`a_power_cut_at_every_step_leaves_the_old_content_or_the_new`): the write is stopped before the flush, before and after the rename, before and after its journal line; at each, the file reads back whole, either as it was or as it was written, never half.
+- **A power cut while a list is folded** (`a_power_cut_while_a_list_is_folded_loses_nothing`).
+- **A full disk** (`the_disk_full_keeps_the_old_file_and_versions_go_first`, `the_disk_full_in_the_middle_of_a_write`): the old file stays, and earlier versions are the first to make room.
+- **A state file that no longer reads** is moved aside once and started again; a file of yours that no longer reads is never written over ([Your admin stays usable without Sioul](without-sioul.md#what-is-sioul-s-own)).
+
+## Exchanges between devices cut short {#interrupted}
+
+Your devices share through a folder a sync app carries, which may bring files late, in pieces, or twice ([Sharing between your devices](sharing.md)). The sharing is tested against that:
+
+- **A round brought before the end of the one before** (`a_round_brought_before_the_end_of_the_one_before_loses_nothing`), and a full round read in part, which never makes what came before it known.
+- **An exchange stopped half way**: what it wrote into your files is noted in a journal first, so that the next exchange never takes it for a change of yours and never sends it back with a later clock; a switch stopped half way doubles nothing (`a_switch_stopped_half_way_doubles_nothing`).
+- **A pull from the server cut short**: the sharing folder read over WebDAV, never taken for a whole one (`a_first_look_cut_short_is_never_taken_for_a_whole_one`, `a_listing_cut_short_is_no_listing`); a calendar's first pull, resumed at the next sync (`an_interrupted_pull_resumes`).
+- **A crash's leftovers**: a memory written ahead, drafts half saved, are swept once they are an hour old, never at once.
+
+## Accessibility {#accessibility}
+
+What exists, and what tests it, kept apart from what has not been tried:
+
+- **What exists**: keyboard paths (Tab, the arrows, Enter and Space, and the Menu key in the Rules table) through the view switchers' tabs, the Rules table and a rule's card, among other pages; in the Rules table and a rule's card no letter key does anything, whatever the keyboard's layout; on a phone the pages take a layout of their own (the menu in a drawer, the Rules table in two lines a row); many controls carry names for screen readers, through Qt's accessibility.
+- **What the automated tests check**: the QML tests drive pages by keys alone (the Rules table browsed and a rule made with the keyboard, the view switchers' tabs), lay pages out at a phone's width with nothing past its edge, and read the names some controls give screen readers.
+- **What is not on record yet**: no trial with assistive technologies (screen readers, switch or voice control, magnification), nor with disabled users. Until there is one, nothing is claimed of how Sioul works with them.
+
+## Where the checks stop {#limits}
+
+- Real services change without notice: a server that answers differently from its stand-in is found only in use, and said on the [status page](status.md).
+- iPhones and iPads are not supported, so not tested.
+- No trial with assistive technologies or with disabled users is on record yet ([Accessibility](#accessibility)).
+- macOS is built and tested by GitHub at each change, but no person has run Sioul on it yet.
+- The tests are written by the people and agents who write the code: an independent review of each larger change looks for what they missed, and its findings are fixed or listed.
