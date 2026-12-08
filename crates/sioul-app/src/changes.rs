@@ -229,7 +229,7 @@ pub(crate) fn stamps_changed(before: &Stamps, now: &Stamps) -> BTreeSet<Kind> {
 /// While the window shows, the stamps another program leaves (the command
 /// line, `sioul mcp`) looked at: a kind stamped again arrived. Those of
 /// before the window started are not news. Where the system tells of
-/// changes in their folder (`share::Told`, inotify; a sealed folder where
+/// changes in their folder (`share::Told`: inotify, `ReadDirectoryChangesW` on Windows; a sealed folder where
 /// its changes are written, `files::change_places`), looked at when told,
 /// and once a minute whatever; elsewhere, or while their folder is not made
 /// yet, every second as before. Hidden, a second's wait and nothing read, so
