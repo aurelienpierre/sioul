@@ -712,11 +712,22 @@ impl Memory {
     /// about to start, a date asked reaching today), Unix seconds: kept in a
     /// small file beside the memory (`next_path`), which `worth_a_pass` reads.
     pub fn next_moment(&self, now: i64, zone: &jiff::tz::TimeZone) -> Option<i64> {
+        // The start of the day a memo names, moved by `shift` days.
+        let day = |m: &Mark, key: &str, shift: i64| -> Option<i64> {
+            let date = m.memo.get(key).and_then(|d| d.parse::<Date>().ok())?;
+            let date = date.checked_add(jiff::Span::new().days(shift)).ok()?;
+            date.to_zoned(zone.clone()).ok().map(|z| z.timestamp().as_second())
+        };
         self.seen
             .values()
             .filter_map(|m| match m.kind.as_str() {
                 "event" => m.memo.get("start").and_then(|s| s.parse::<i64>().ok()).map(|s| s - SOON),
-                "task" => m.memo.get("due").and_then(|d| d.parse::<Date>().ok()).and_then(|d| d.to_zoned(zone.clone()).ok()).map(|z| z.timestamp().as_second()),
+                "task" => day(m, "due", 0),
+                // A paper's renewal starts, the day after it ends; a letter's date asked is a week
+                // away; a contract's last notice day is two weeks away (`filed`).
+                "paper" => [day(m, "renew-from", 0), day(m, "until", 1)].into_iter().flatten().filter(|at| *at > now).min(),
+                "letter" => day(m, "asked", -super::filed::DATE_NEARS_DAYS),
+                "contract" => day(m, "by", -super::filed::NOTICE_DAYS),
                 _ => None,
             })
             .filter(|at| *at > now)

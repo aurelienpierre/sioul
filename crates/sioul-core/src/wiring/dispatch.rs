@@ -233,7 +233,7 @@ impl Pass {
 /// for a week. The others are final: your own word, a message without an
 /// identifier, what the rule made itself, a chain at its end, a file refused.
 pub fn retried(why: &str) -> bool {
-    !matches!(why, "rules-refused-your-word" | "rules-refused-no-id" | "rules-refused-own" | "rules-refused-chain" | "rules-refused-infected" | "rules-refused-code-told" | "rules-refused-no-attachment" | "rules-refused-too-large")
+    !matches!(why, "rules-refused-your-word" | "rules-refused-no-id" | "rules-refused-own" | "rules-refused-chain" | "rules-refused-infected" | "rules-refused-infected-file" | "rules-refused-no-file" | "rules-refused-code-told" | "rules-refused-no-attachment" | "rules-refused-too-large")
 }
 
 impl Engine<'_> {
@@ -488,7 +488,7 @@ pub struct Undoing<'u> {
 /// Undo its action declares (`declare::recording`). Whether it was put back,
 /// or is gone already; an act of an action that declares none, true.
 pub fn put_back(act: &Act, undoing: &Undoing) -> Result<bool, String> {
-    if act.act.is_empty() || (!act.wrote && !matches!(act.act.as_str(), "paper" | "joined")) {
+    if act.act.is_empty() || (!act.wrote && !matches!(act.act.as_str(), "paper" | "paper-kept" | "joined")) {
         return Ok(true);
     }
     match declare::recording(&act.act).and_then(|a| a.back) {

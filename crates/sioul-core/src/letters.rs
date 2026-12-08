@@ -603,6 +603,7 @@ impl Letters {
     pub fn save(&self) -> Result<(), String> {
         crate::filelock::with_lock(&Letters::folder(&self.root).join(MANIFEST), || self.write())?;
         crate::changes::said(crate::changes::Kind::Letters);
+        crate::wiring::signals::raise("letter");
         Ok(())
     }
 

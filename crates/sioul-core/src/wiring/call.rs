@@ -235,7 +235,7 @@ pub fn preset_settings(config: &Config, id: &str) -> PresetSettings {
 /// Whether a preset of the engine is on, as your settings say.
 pub fn preset_on(config: &Config, id: &str) -> bool {
     let set = preset_settings(config, id);
-    set.on != Some(false) && (id != MISSED_CALL_TASK || set.ways.as_ref().is_none_or(|w| !w.is_empty()))
+    set.on.unwrap_or(!declare::OFF_UNTIL_SAID.contains(&id)) && (id != MISSED_CALL_TASK || set.ways.as_ref().is_none_or(|w| !w.is_empty()))
 }
 
 /// The rule a preset of the engine runs, as your settings say it: "missed-call-task" for the ways you chose.

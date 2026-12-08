@@ -329,13 +329,35 @@ pub fn has_work(rules: &Rules, record: &Acts, device: &str, more: impl FnOnce() 
 /// the calls' run on their phone, `wiring::call`) that your settings leave on
 /// (`[presets.<id>]`, on unless said), each as its rule.
 pub fn presets_on(config: &Config) -> Vec<Rule> {
-    presets_from(config, presets_since())
+    presets_from(config, presets_since(), moved_since(4))
 }
 
 /// The same, acting from `since` (an engine's `presets_since`, read once when
-/// it was made).
-pub fn presets_from(config: &Config, since: i64) -> Vec<Rule> {
-    declare::presets().into_iter().filter(|p| p.runs == "engine" && p.rule.when.kind != "call" && crate::wiring::call::preset_on(config, p.id)).map(|p| Rule { since, ..preset_with_params(config, &p) }).collect()
+/// it was made); those that moved into the engine in phase 4 from `moved`
+/// too (an engine's `moved_since`): what their module told before (a paper's
+/// renewal, a contract's notice) is never told again.
+pub fn presets_from(config: &Config, since: i64, moved: i64) -> Vec<Rule> {
+    declare::presets()
+        .into_iter()
+        .filter(|p| p.runs == "engine" && p.rule.when.kind != "call" && crate::wiring::call::preset_on(config, p.id))
+        .map(|p| {
+            let since = if declare::SINCE_PHASE_FOUR.contains(&p.id) { since.max(moved) } else { since };
+            Rule { since, ..preset_with_params(config, &p) }
+        })
+        .collect()
+}
+
+/// The moment this device first ran the presets that moved into the engine
+/// in `phase` (`declare::SINCE_PHASE_FOUR`), kept in its own state as
+/// `presets_since` keeps phase 2's; written the first time it is asked.
+pub fn moved_since(phase: u8) -> i64 {
+    since_in(&crate::config::state_dir().join("rules").join(format!("presets-since-{phase}")))
+}
+
+/// `moved_since`, read only: none while this device never ran them (the
+/// modules they left keep telling everything until then).
+pub fn moved_at(phase: u8) -> Option<i64> {
+    crate::files::read_to_string(&crate::config::state_dir().join("rules").join(format!("presets-since-{phase}"))).ok().and_then(|t| t.trim().parse().ok())
 }
 
 /// A preset's rule with the parameters you changed (`[presets.<id>] params`),
@@ -364,8 +386,12 @@ pub fn preset_with_params(config: &Config, preset: &declare::Preset) -> Rule {
 /// ran them, kept in its own state (never mail that reached the server
 /// before, fetched late). Written the first time it is asked.
 pub fn presets_since() -> i64 {
-    let path = crate::config::state_dir().join("rules").join("presets-since");
-    if let Some(at) = crate::files::read_to_string(&path).ok().and_then(|t| t.trim().parse().ok()) {
+    since_in(&crate::config::state_dir().join("rules").join("presets-since"))
+}
+
+/// The moment a file of the rules' state says, written now when there is none.
+fn since_in(path: &Path) -> i64 {
+    if let Some(at) = crate::files::read_to_string(path).ok().and_then(|t| t.trim().parse().ok()) {
         return at;
     }
     let now = crate::zone::now().timestamp().as_second();
@@ -374,7 +400,7 @@ pub fn presets_since() -> i64 {
     // empty and takes its own now for a first run. Not written (a read-only
     // state): from now, as each pass is asked.
     let temporary = path.with_file_name(format!(".presets-since.{}.{:?}.tmp", std::process::id(), std::thread::current().id()).replace(['(', ')'], ""));
-    let _ = crate::files::create_dir_all(path.parent().unwrap_or(&path)).and_then(|()| crate::files::write_whole(&path, &temporary, now.to_string()));
+    let _ = crate::files::create_dir_all(path.parent().unwrap_or(path)).and_then(|()| crate::files::write_whole(path, &temporary, now.to_string()));
     now
 }
 
@@ -482,6 +508,9 @@ pub struct Engine<'a> {
     /// When the presets of phase 2 act from on this device (`presets_since`),
     /// read once when the engine is made.
     pub presets_since: i64,
+    /// When the presets that moved into the engine in phase 4 act from on
+    /// this device (`moved_since`), read once when the engine is made.
+    pub moved_since: i64,
     pub workdays: Workdays,
     /// The person's own addresses: what they send is never acted on.
     pub own: Vec<String>,
@@ -562,6 +591,7 @@ impl<'a> Engine<'a> {
             acts: Acts::read(&acts::folder()),
             place: Place::here(device),
             presets_since: presets_since(),
+            moved_since: moved_since(4),
             workdays: Workdays::of(config),
             own,
             tells_here: false,
@@ -611,7 +641,7 @@ impl<'a> Engine<'a> {
         if first || self.rules.read_only() {
             return out;
         }
-        let presets = presets_from(&self.config, self.presets_since);
+        let presets = self.presets();
         let rules: Vec<&Rule> = self.rules.running().chain(&presets).filter(|r| r.when.kind == "message" && matches!(r.when.event.as_str(), "arrives" | "is-sent")).collect();
         let pass = self.pass(&rules, judged, Mode::Arrival, tr).0;
         out.absorb(pass);
@@ -670,7 +700,7 @@ impl<'a> Engine<'a> {
         let now_ms = self.now.timestamp().as_millisecond();
         let pending = self.acts.pending(now_ms);
         let mut out = Outcome::default();
-        let presets = presets_from(&self.config, self.presets_since);
+        let presets = self.presets();
         for act in pending {
             let Some(rule) = self.rules.running().chain(&presets).find(|r| r.id == act.rule) else { continue };
             if rule.when.kind != "message" {
@@ -717,6 +747,11 @@ impl<'a> Engine<'a> {
         }
         names.subjects.extend(subjects.iter().cloned());
         names
+    }
+
+    /// The presets this engine runs (`presets_from`), from its own moments.
+    pub(crate) fn presets(&self) -> Vec<Rule> {
+        presets_from(&self.config, self.presets_since, self.moved_since)
     }
 
     /// The instant a message's arrival stamps what a rule makes of it with,
@@ -846,13 +881,14 @@ impl<'a> Engine<'a> {
             // A message holding a code gives its title nothing of its subject.
             (_, None, _) => format!("{} {}", model.prefix.trim(), model.name.trim()).trim().to_string(),
         };
-        let days = match rule.then.with.get("days") {
+        let said_days = match rule.then.with.get("days") {
             Some(Param::Number(n)) => u32::try_from(*n).ok(),
             Some(Param::Text(t)) => t.trim().parse().ok(),
             _ => None,
-        }
-        .or(model.business_days)
-        .unwrap_or(routetasks::UNSAID_DAYS);
+        };
+        // A letter's task carries the date the letter asks, unless the rule names its days.
+        let asked = said_days.is_none().then(|| c.subject.item().filter(|i| i.kind == "letter").and_then(|i| i.memo.get("asked")).and_then(|d| d.parse::<jiff::civil::Date>().ok())).flatten();
+        let days = said_days.or(model.business_days).unwrap_or(routetasks::UNSAID_DAYS);
         let list = match Self::fixed(rule, "list") {
             Some(named) => (self.find_list)(&named),
             None => (self.lists)(&model),
@@ -874,7 +910,7 @@ impl<'a> Engine<'a> {
         let tied = c.work.ties.links.iter().chain(&c.work.new_ties).any(|e| e.how == MADE && (e.from == task || e.to == task));
         let found = (self.known)(&uid) || path.present() || tied;
         let stamp = self.stamp(c.at);
-        let due = self.workdays.date_asked(stamp.date(), days);
+        let due = asked.unwrap_or_else(|| self.workdays.date_asked(stamp.date(), days));
         let ties = if tied { Vec::new() } else { vec![Edge { from: task.clone(), to: object.clone(), how: MADE.into() }] };
         let mut doing = Doing { act: Act { act: "task".into(), result: task, wrote: !found, list: format!("{}/{}", list.account, list.id), ..c.base.clone() }, ties, ..Doing::default() };
         if !found {
@@ -918,7 +954,7 @@ impl<'a> Engine<'a> {
         if matches!(c.mode, Mode::Arrival | Mode::Retry) && level == "now" && !self.tells_here {
             return Err("rules-refused-elsewhere");
         }
-        let title = Self::fixed(rule, "words").map(|w| crate::masking::text(&w)).unwrap_or_else(|| tr.text("rules-tell-title", None));
+        let title = Self::fixed(rule, "words").map(|w| crate::masking::text(&w)).unwrap_or_else(|| tr.text(if matches!(c.subject, Subject::Item(_)) { "rules-tell-title-item" } else { "rules-tell-title" }, None));
         let object = c.base.object.clone();
         let notice = (level == "now").then(|| match c.subject {
             Subject::Message(seen) => {
@@ -1323,7 +1359,7 @@ impl<'a> Engine<'a> {
     /// antivirus read it clean, or that its file was replaced (written here
     /// the first time that is seen). Their ids.
     pub fn restore_marks(&self) -> Vec<String> {
-        let kept: Vec<&Act> = self.acts.all.iter().filter(|a| a.act == "paper" && a.wrote && a.unchecked && !a.digest.is_empty()).collect();
+        let kept: Vec<&Act> = self.acts.all.iter().filter(|a| matches!(a.act.as_str(), "paper" | "paper-kept") && a.wrote && a.unchecked && !a.digest.is_empty()).collect();
         if kept.is_empty() {
             return Vec::new();
         }
@@ -1360,7 +1396,7 @@ impl<'a> Engine<'a> {
     }
 
     /// The paper whose file holds these bytes (its digest), among those kept here.
-    fn paper_with(&self, wallet: &crate::papers::Wallet, sum: &str, size: u64, work: &mut Work) -> Option<String> {
+    pub(crate) fn paper_with(&self, wallet: &crate::papers::Wallet, sum: &str, size: u64, work: &mut Work) -> Option<String> {
         let files = work.papers.get_or_insert_with(|| wallet.papers.iter().filter_map(|p| wallet.file_path(p).map(|path| (p.id.clone(), crate::files::metadata(&path).map_or(0, |m| m.len()), path))).collect());
         files.iter().filter(|(_, len, _)| *len == size).find(|(_, _, path)| crate::files::read(path).is_ok_and(|bytes| digest(&bytes) == sum)).map(|(id, _, _)| id.clone())
     }
@@ -1465,7 +1501,7 @@ pub fn attachments(raw: &[u8]) -> Vec<(String, String, Vec<u8>)> {
 /// (`kept_name`), or found there already with the same bytes (another device
 /// kept it, the folder came with the sharing); else under a free name. Its
 /// path as the list names it.
-fn keep_named(wallet: &crate::papers::Wallet, file: &Path, name: &str, sum: &str) -> Result<String, String> {
+pub(crate) fn keep_named(wallet: &crate::papers::Wallet, file: &Path, name: &str, sum: &str) -> Result<String, String> {
     let named = kept_name(name, sum);
     let there = wallet.docs.folder.join(&named);
     if crate::files::read(&there).is_ok_and(|bytes| digest(&bytes) == sum) {
@@ -1491,7 +1527,7 @@ pub(crate) fn task_file(uid: &str, list: &str, find_list: &dyn Fn(&str) -> Optio
 /// The acts whose change lives in a file that travels by itself (CalDAV,
 /// CardDAV, the notes' folder): put back on the device where Undo is
 /// pressed, never a second time by the device that wrote it (`undo`).
-pub const TRAVELS: &[&str] = &["done", "closed", "dated", "tagged", "aside", "listed", "shifted", "categorised", "grouped", "note-tag", "note-tie"];
+pub const TRAVELS: &[&str] = &["done", "closed", "dated", "tagged", "aside", "listed", "shifted", "categorised", "grouped", "note-tag", "note-tie", "paper-for", "letter-project"];
 
 /// An act put back while it is as the rule left it (`put_back`), and the
 /// rule never does it again for that object either way. Put back (or gone

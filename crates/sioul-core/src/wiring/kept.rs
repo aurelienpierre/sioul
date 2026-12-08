@@ -37,7 +37,7 @@ use crate::files::Probe as _;
 pub const TIED: &str = "tied";
 
 /// A parameter's words: fixed, or taken from the object ("its project").
-fn param(c: &Call, key: &str) -> Option<String> {
+pub(crate) fn param(c: &Call, key: &str) -> Option<String> {
     match c.rule.then.with.get(key)? {
         Param::From { from } => c.subject.field(from).into_iter().next(),
         given => given.text().map(|t| t.trim().to_string()).filter(|t| !t.is_empty()),

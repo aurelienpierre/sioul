@@ -202,7 +202,9 @@ impl Notices {
         }
         let temporary = path.with_extension("toml.new");
         crate::files::write(&temporary, toml::to_string(self).map_err(|e| e.to_string())?).map_err(fail)?;
-        crate::files::rename(&temporary, path).map_err(fail)
+        crate::files::rename(&temporary, path).map_err(fail)?;
+        crate::wiring::signals::raise("site");
+        Ok(())
     }
 
     /// Keeps a notification; the same one told twice (a chat repeats itself) is kept once.

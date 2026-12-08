@@ -1,0 +1,481 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright © 2026 Aurélien Pierre
+
+//! Papers, letters, contracts and sites as rules read them and act on them
+//! (phase 4): each new field, holding and its turned test not; the first
+//! look acts on nothing; a letter's scan kept as one paper from two
+//! devices, never twice; a paper filled in since never taken back; a
+//! letter's task carrying its date asked; a site's file through the
+//! antivirus before it is kept (preset G.3 from a secure mailbox alone); a
+//! rule's own write no change; Undo only while things are as the rule left
+//! them; presets G.2 and F.6 told once, from when they moved into the
+//! engine. Invented names only.
+
+use crate::i18n::Translator;
+use crate::letters::{Letter, Letters, Reading};
+use crate::papers::{Paper, Wallet};
+use crate::projects::{Project, ProjectStore};
+use crate::storage::Places;
+use crate::wiring::acts::Acts;
+use crate::wiring::dispatch::Undoing;
+use crate::wiring::engine::{Engine, Place, Scanned};
+use crate::wiring::objects::{Item, Memory, holds};
+use crate::wiring::store::{Condition, Join, Model, Param, Rule, Rules, Then, When};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+
+/// 23 November 2026, noon UTC.
+fn noon() -> jiff::Zoned {
+    "2026-11-23T12:00".parse::<jiff::civil::DateTime>().unwrap().to_zoned(jiff::tz::TimeZone::UTC).unwrap()
+}
+
+fn at(day_time: &str) -> i64 {
+    day_time.parse::<jiff::civil::DateTime>().unwrap().to_zoned(jiff::tz::TimeZone::UTC).unwrap().timestamp().as_second()
+}
+
+fn day(text: &str) -> jiff::civil::Date {
+    text.parse().unwrap()
+}
+
+fn rule(id: &str, kind: &str, event: &str, conditions: Vec<Condition>, then: (&str, &str), with: &[(&str, &str)]) -> Rule {
+    Rule {
+        id: id.into(),
+        on: true,
+        since: at("2026-11-20T00:00"),
+        when: When { kind: kind.into(), event: event.into(), join: Join::All, conditions },
+        then: Then { kind: then.0.into(), action: then.1.into(), with: with.iter().map(|(k, v)| ((*k).to_string(), Param::Text((*v).to_string()))).collect() },
+        ..Rule::default()
+    }
+}
+
+fn condition(field: &str, test: &str, value: &[&str]) -> Condition {
+    Condition { field: field.into(), test: test.into(), value: value.iter().map(|v| (*v).to_string()).collect(), until: String::new() }
+}
+
+fn scratch(name: &str) -> PathBuf {
+    crate::config::stand_ins_only();
+    let dir = std::env::temp_dir().join(format!("sioul-wiring-filed-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("shared")).unwrap();
+    dir
+}
+
+/// Where papers and letters are, shared by every device of a test (the sharing carries them).
+fn places(dir: &Path) -> Places {
+    Places::under(&dir.join("shared"))
+}
+
+/// A letter received on `received`, its scan in the letters' folder.
+fn letter(dir: &Path, id: &str, received: &str, scan: &[u8], reading: Reading) -> Letter {
+    let folder = dir.join("shared").join("letters");
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join(format!("{id}.pdf")), scan).unwrap();
+    let letter = Letter { id: id.into(), file: format!("letters/{id}.pdf"), source: format!("{id}.pdf:1:1"), received: Some(day(received)), reading, status: "new".into(), ..Letter::default() };
+    Letters::change_at(&places(dir), |l| l.put(letter.clone())).unwrap();
+    letter
+}
+
+/// The letters and papers of a test as rules read them, from their files.
+fn read_here(dir: &Path) -> Vec<Item> {
+    let zone = jiff::tz::TimeZone::UTC;
+    let places = places(dir);
+    let mut items: Vec<Item> = Letters::load_at(&places).map(|l| l.list.iter().map(|l| super::of_letter(l, &[], &zone)).collect()).unwrap_or_default();
+    items.extend(Wallet::load_at(&places).map(|w| w.papers.iter().map(|p| super::of_paper(p, &[], &zone)).collect::<Vec<_>>()).unwrap_or_default());
+    items
+}
+
+/// An engine of `device` over the test's places, its own record in
+/// `acts`, its rules `rules`, the presets as `config` says (all of the
+/// engine's off unless named in `on`), its antivirus saying `scan`.
+fn engine_with(dir: &Path, device: &str, acts: &str, rules: Vec<Rule>, on: &[&str], scan: Scanned, config: crate::config::Config) -> Engine<'static> {
+    let mut all = Rules::default();
+    all.rules = rules;
+    all.models = vec![Model { id: "follow".into(), name: "Follow up".into(), prefix: "Follow up:".into(), ..Model::default() }];
+    let mut config = config;
+    for id in crate::wiring::declare::BY_ENGINE {
+        config.presets.insert((*id).to_string(), crate::config::PresetSettings { on: Some(on.contains(id)), ..Default::default() });
+    }
+    let store = ProjectStore { root: dir.to_path_buf(), notes: dir.to_path_buf(), projects: vec![Project { id: "taxes".into(), title: "Taxes".into(), ..Project::default() }, Project { id: "home".into(), title: "Home".into(), ..Project::default() }], ties: Default::default() };
+    let mut engine = Engine::of(&config, device, &noon(), all, Some(store), crate::porch::Senders::default(), Vec::new());
+    engine.acts = Acts::read(&dir.join(acts));
+    engine.place = Place { device: device.into(), acts: dir.join(acts), ties: dir.join(format!("{device}-links.toml")), topics: dir.join("topics") };
+    engine.places = Some(places(dir));
+    engine.scratch = dir.join("scratch");
+    engine.presets_since = 0;
+    engine.moved_since = 0;
+    engine.workdays = crate::routetasks::Workdays::new(&[], crate::vacations::DaysOff::default());
+    engine.tells_here = true;
+    engine.can_scan = scan != Scanned::NoAntivirus;
+    engine.scan = Box::new(move |_: &Path| scan.clone());
+    let tasks = dir.join("tasks");
+    std::fs::create_dir_all(&tasks).unwrap();
+    let list = crate::vdir::Collection { kind: crate::vdir::Kind::Calendars, account: "local".into(), id: "tasks".into(), dir: tasks, name: "Tasks".into(), color: None, read_only: false, components: vec!["VTODO".into()] };
+    let (a, b, c) = (list.clone(), list.clone(), list);
+    engine.lists = Box::new(move |_: &Model| Some(a.clone()));
+    engine.find_list = Box::new(move |_: &str| Some(b.clone()));
+    engine.all_lists = Box::new(move || vec![c.clone()]);
+    let here = dir.to_path_buf();
+    engine.reread = Box::new(move |_| read_here(&here));
+    engine
+}
+
+fn engine(dir: &Path, device: &str, rules: Vec<Rule>) -> Engine<'static> {
+    engine_with(dir, device, "acts", rules, &[], Scanned::Clean, crate::config::Config::default())
+}
+
+fn pass(engine: &Engine, dir: &Path, memory: &mut Memory) -> crate::wiring::engine::Outcome {
+    let items = read_here(dir);
+    engine.on_items(&items, &["letter", "paper"].into(), memory, &Translator::new("en"))
+}
+
+fn no_list(_: &str) -> Option<crate::vdir::Collection> {
+    None
+}
+
+fn no_lists() -> Vec<crate::vdir::Collection> {
+    Vec::new()
+}
+
+fn undoing<'u>(place: &'u Place, places: &'u Places) -> Undoing<'u> {
+    Undoing { place, places: Some(places), find_list: &no_list, all_lists: &no_lists, now_ms: noon().timestamp().as_millisecond() }
+}
+
+const BANK: &str = "[[account]]\nid = \"bank\"\nkind = \"portal\"\nname = \"Example Bank\"\nurl = \"https://bank.example.org\"\nsite = \"mailbox\"\n\n[[account]]\nid = \"chat\"\nkind = \"portal\"\nname = \"Example Chat\"\nurl = \"https://chat.example.org\"\nsite = \"chat\"\n";
+
+/// Each field of each new type holds on an object that has it, and its
+/// turned test does not; papers and contracts are yours (no condition
+/// needed), letters and sites are not.
+#[test]
+fn each_new_field_is_read() {
+    let zone = jiff::tz::TimeZone::UTC;
+    let paper = super::of_paper(&Paper { id: "p-id".into(), kind: crate::papers::Kind::Identity, title: "Identity card".into(), file: "papers/id.pdf".into(), until: Some(day("2027-01-10")), ..Paper::default() }, &["ann".into()], &zone);
+    let mine = super::of_paper(&Paper { id: "p-bill".into(), kind: crate::papers::Kind::Warranty, title: "Kettle".into(), ..Paper::default() }, &[], &zone);
+    let reading = Reading { sender: "Tax office".into(), kind: crate::letters::Kind::TaxNotice, amount: Some(crate::money::Money(4_200)), deadline: Some(day("2026-12-15")), registered: true, reference: "123 456".into(), ..Reading::default() };
+    let letter = super::of_letter(&Letter { id: "l-tax".into(), file: "letters/l-tax.pdf".into(), reading, project: "taxes".into(), ..Letter::default() }, &["ann".into()], &zone);
+    let bare = super::of_letter(&Letter { id: "l-bare".into(), file: "letters/l-bare.pdf".into(), ..Letter::default() }, &[], &zone);
+    let contract = super::of_contract(&crate::contracts::Contract { id: "c-home".into(), title: "Home insurance".into(), party: "Insure Example".into(), ..Default::default() }, day("2026-11-23"));
+    let config: crate::config::Config = toml::from_str(BANK).unwrap();
+    let sites = crate::sites::sites(&config);
+    let notice = super::of_site_notice(&sites[0], &crate::sites::Notice { site: "bank".into(), title: "New statement".into(), text: "Your November statement is ready".into(), at: at("2026-11-23T08:00"), told: false });
+    let file = super::of_site_file(&sites[0], Path::new("/held/statement.pdf"), "statement-november.pdf", "application/pdf", "abc");
+    let chat = super::of_site(&sites[1]);
+    let cases: Vec<(&Item, &str, &str, &[&str], &str)> = vec![
+        (&paper, "type", "is", &["identity"], "is-not"),
+        (&paper, "family", "is", &["identity"], "is-not"),
+        (&paper, "for", "is", &["ann"], "is-not"),
+        (&mine, "for", "is", &["me"], "is-not"),
+        (&paper, "title", "has-words", &["identity"], ""),
+        (&paper, "file", "exists", &[], "missing"),
+        (&paper, "date", "exists", &[], "missing"),
+        (&mine, "date", "missing", &[], "exists"),
+        (&letter, "sender", "contains", &["tax"], "not-contains"),
+        (&letter, "type", "is", &["tax-notice"], "is-not"),
+        (&letter, "amount", "above", &["40"], "below"),
+        (&letter, "date", "exists", &[], "missing"),
+        (&letter, "registered", "exists", &[], "missing"),
+        (&letter, "reference", "is", &["123 456"], ""),
+        (&letter, "for", "is", &["ann"], "is-not"),
+        (&letter, "project", "is", &["taxes"], "is-not"),
+        (&bare, "project", "missing", &[], "exists"),
+        (&bare, "reference", "missing", &[], "exists"),
+        (&contract, "title", "has-words", &["insurance"], ""),
+        (&contract, "party", "contains", &["insure"], "not-contains"),
+        (&notice, "site", "is", &["example bank"], "is-not"),
+        (&notice, "site", "is", &["bank"], "is-not"),
+        (&notice, "type", "is", &["mailbox"], "is-not"),
+        (&chat, "type", "is", &["chat"], "is-not"),
+        (&notice, "area", "is", &["admin"], "is-not"),
+        (&notice, "title", "has-words", &["statement"], ""),
+        (&notice, "text", "has-words", &["november"], ""),
+        (&file, "file", "contains", &["statement"], "not-contains"),
+        (&file, "file-type", "is", &["pdf"], "is-not"),
+    ];
+    for (item, field, test, value, turned) in cases {
+        let when = |test: &str| When { conditions: vec![condition(field, test, value)], ..When::default() };
+        assert!(holds(&when(test), item), "{} {field} {test}", item.kind);
+        if !turned.is_empty() {
+            assert!(!holds(&when(turned), item), "{} {field} {turned}", item.kind);
+        }
+    }
+    assert!(holds(&When::default(), &paper) && holds(&When::default(), &contract), "yours: no condition needed");
+    assert!(!holds(&When::default(), &letter) && !holds(&When::default(), &notice), "from others: a condition needed");
+    assert_eq!(letter.title, "Tax office", "a letter by its sender");
+    assert_ne!(notice.address, super::of_site_notice(&sites[0], &crate::sites::Notice { site: "bank".into(), title: "Another".into(), text: String::new(), at: 1, told: false }).address, "one object for each news");
+    assert_eq!(crate::wiring::objects::base_of(&notice.address), "sioul:site/bank", "tied to its site");
+}
+
+/// The first look records what is there and acts on nothing older than
+/// the week: a paper kept and a letter read long ago; a letter come since
+/// is scanned and read, a paper changed since is a change.
+#[test]
+fn the_first_look_acts_on_nothing() {
+    let dir = scratch("first");
+    letter(&dir, "l-old", "2026-10-01", b"%PDF old letter", Reading { sender: "Town hall".into(), ..Reading::default() });
+    Wallet::change_at(&places(&dir), |w| w.put(Paper { id: "p-old".into(), title: "Old card".into(), added: Some(day("2026-10-01")), ..Paper::default() })).unwrap();
+    let quiet = [("level", "quiet")];
+    let town = || vec![condition("sender", "contains", &["town"])];
+    let rules = vec![
+        rule("r-scan", "letter", "scan-arrives", town(), ("none", "tell"), &quiet),
+        rule("r-read", "letter", "is-read", town(), ("none", "tell"), &quiet),
+        rule("r-made", "paper", "is-made", Vec::new(), ("none", "tell"), &quiet),
+        rule("r-changed", "paper", "changes", Vec::new(), ("none", "tell"), &quiet),
+    ];
+    let mut memory = Memory::load(&dir.join("memory.json"));
+    let first = pass(&engine(&dir, "desk", rules.clone()), &dir, &mut memory);
+    assert!(first.done.is_empty() && first.refused.is_empty(), "{:?} {:?}", first.done, first.refused);
+    letter(&dir, "l-new", "2026-11-23", b"%PDF new letter", Reading { sender: "Town hall".into(), ..Reading::default() });
+    Wallet::change_at(&places(&dir), |w| {
+        let mut paper = w.get("p-old").cloned().unwrap();
+        paper.title = "Old card, renewed".into();
+        w.put(paper);
+    })
+    .unwrap();
+    let second = pass(&engine(&dir, "desk", rules), &dir, &mut memory);
+    let mut did: Vec<(&str, &str)> = second.done.iter().map(|d| (d.act.rule.as_str(), crate::wiring::objects::base_of(&d.act.object))).collect();
+    did.sort_unstable();
+    assert_eq!(did, [("r-changed", "sioul:paper/p-old"), ("r-read", "sioul:letter/l-new"), ("r-scan", "sioul:letter/l-new")]);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A letter's scan kept as a paper by two devices that each act before
+/// the other's record came: one paper, its id from the rule, the letter
+/// and the bytes; the second device ties it, writes nothing; a pass again
+/// does nothing.
+#[test]
+fn a_paper_is_kept_once_from_two_devices() {
+    let dir = scratch("twice");
+    letter(&dir, "l-tax", "2026-11-23", b"%PDF tax notice", Reading { sender: "Tax office".into(), kind: crate::letters::Kind::TaxNotice, ..Reading::default() });
+    let keep = rule("r-keep", "letter", "is-read", vec![condition("type", "is", &["tax-notice"])], ("paper", "keep"), &[]);
+    let mut desk_memory = Memory::load(&dir.join("desk-memory.json"));
+    let desk = pass(&engine_with(&dir, "desk", "desk-acts", vec![keep.clone()], &[], Scanned::Clean, Default::default()), &dir, &mut desk_memory);
+    assert_eq!(desk.done.iter().map(|d| (d.act.act.as_str(), d.act.wrote)).collect::<Vec<_>>(), [("paper-kept", true)], "{:?}", desk.refused);
+    let mut phone_memory = Memory::load(&dir.join("phone-memory.json"));
+    let phone = pass(&engine_with(&dir, "phone", "phone-acts", vec![keep.clone()], &[], Scanned::NoAntivirus, Default::default()), &dir, &mut phone_memory);
+    assert_eq!(phone.done.iter().map(|d| (d.act.act.as_str(), d.act.wrote)).collect::<Vec<_>>(), [("paper-kept", false)], "found kept: tied, never kept again");
+    assert_eq!(desk.done[0].act.result, phone.done[0].act.result, "the same paper");
+    let wallet = Wallet::load_at(&places(&dir)).unwrap();
+    assert_eq!(wallet.papers.len(), 1);
+    let paper = &wallet.papers[0];
+    assert_eq!((paper.kind, paper.title.as_str(), paper.unchecked), (crate::papers::Kind::TaxNotice, "Tax office", false), "its type from the letter's, its title its sender, checked on the desk");
+    assert_eq!(std::fs::read(wallet.file_path(paper).unwrap()).unwrap(), b"%PDF tax notice");
+    let again = pass(&engine_with(&dir, "desk", "desk-acts", vec![keep], &[], Scanned::Clean, Default::default()), &dir, &mut desk_memory);
+    assert!(again.done.is_empty(), "{:?}", again.done);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Undo takes a paper the rule kept out with its file while it is as the
+/// rule left it; one you filled in since (a date it holds until) stays.
+#[test]
+fn a_paper_filled_in_since_is_never_taken_back() {
+    let dir = scratch("filled");
+    letter(&dir, "l-one", "2026-11-23", b"%PDF first", Reading { sender: "Tax office".into(), ..Reading::default() });
+    letter(&dir, "l-two", "2026-11-23", b"%PDF second", Reading { sender: "Tax office".into(), ..Reading::default() });
+    let keep = rule("r-keep", "letter", "scan-arrives", vec![condition("sender", "contains", &["tax"])], ("paper", "keep"), &[("title", "Notice")]);
+    let desk = engine(&dir, "desk", vec![keep]);
+    let out = pass(&desk, &dir, &mut Memory::load(&dir.join("memory.json")));
+    assert_eq!(out.done.len(), 2, "{:?}", out.refused);
+    let (one, two) = (out.done[0].act.clone(), out.done[1].act.clone());
+    let filled = crate::links::id_of(&two.result);
+    Wallet::change_at(&places(&dir), |w| {
+        let mut paper = w.get(&filled).cloned().unwrap();
+        paper.until = Some(day("2027-11-23"));
+        w.put(paper);
+    })
+    .unwrap();
+    let all = places(&dir);
+    let u = undoing(&desk.place, &all);
+    assert!(!crate::wiring::dispatch::put_back(&two, &u).unwrap(), "filled in since: it stays");
+    assert!(crate::wiring::dispatch::put_back(&one, &u).unwrap());
+    let wallet = Wallet::load_at(&all).unwrap();
+    assert_eq!(wallet.papers.iter().map(|p| p.id.as_str()).collect::<Vec<_>>(), [filled.as_str()]);
+    assert_eq!(std::fs::read_dir(dir.join("shared").join("papers")).unwrap().count(), 1, "its file gone with it");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A task made from a letter carries the date the letter asks; a rule that
+/// names its days keeps its own.
+#[test]
+fn a_letter_s_task_carries_its_date_asked() {
+    let dir = scratch("asked");
+    letter(&dir, "l-fine", "2026-11-23", b"%PDF fine", Reading { sender: "Town hall".into(), deadline: Some(day("2026-12-15")), ..Reading::default() });
+    let task = rule("r-task", "letter", "is-read", vec![condition("date", "exists", &[])], ("task", "make"), &[("model", "follow")]);
+    let out = pass(&engine(&dir, "desk", vec![task]), &dir, &mut Memory::load(&dir.join("memory.json")));
+    assert_eq!(out.done.iter().map(|d| d.act.act.as_str()).collect::<Vec<_>>(), ["task"], "{:?}", out.refused);
+    let files: Vec<PathBuf> = std::fs::read_dir(dir.join("tasks")).unwrap().map(|e| e.unwrap().path()).collect();
+    let text = std::fs::read_to_string(&files[0]).unwrap();
+    assert!(text.contains("DUE;VALUE=DATE:20261215"), "{text}");
+    assert!(text.contains("SUMMARY:Follow up: Town hall"), "{text}");
+    // Its days said: the rule's.
+    let dir2 = scratch("asked-days");
+    letter(&dir2, "l-fine", "2026-11-23", b"%PDF fine", Reading { sender: "Town hall".into(), deadline: Some(day("2026-12-15")), ..Reading::default() });
+    let days = rule("r-days", "letter", "is-read", vec![condition("date", "exists", &[])], ("task", "make"), &[("model", "follow"), ("days", "2")]);
+    pass(&engine(&dir2, "desk", vec![days]), &dir2, &mut Memory::load(&dir2.join("memory.json")));
+    let files: Vec<PathBuf> = std::fs::read_dir(dir2.join("tasks")).unwrap().map(|e| e.unwrap().path()).collect();
+    assert!(!std::fs::read_to_string(&files[0]).unwrap().contains("20261215"));
+    let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_dir_all(&dir2);
+}
+
+/// A site's file goes through the antivirus before it is kept: refused,
+/// never kept, never tried again; clean, kept and checked; where none can
+/// be asked, kept marked unchecked. Preset G.3, once turned on, keeps the
+/// files of a secure mailbox, never a chat's.
+#[test]
+fn a_site_s_file_passes_the_antivirus_before_it_is_kept() {
+    let dir = scratch("site");
+    let config: crate::config::Config = toml::from_str(BANK).unwrap();
+    let sites = crate::sites::sites(&config);
+    let held = dir.join("held");
+    std::fs::create_dir_all(&held).unwrap();
+    let file = |name: &str, bytes: &[u8]| {
+        let path = held.join(name);
+        std::fs::write(&path, bytes).unwrap();
+        path
+    };
+    let tr = Translator::new("en");
+    let keep = rule("r-site", "site", "offers-file", vec![condition("type", "is", &["mailbox"])], ("paper", "keep"), &[]);
+    let asked: Arc<Mutex<Vec<PathBuf>>> = Arc::default();
+    let with = |scan: Scanned, rules: Vec<Rule>, on: &[&str]| {
+        let mut engine = engine_with(&dir, "desk", "acts", rules, on, scan.clone(), config.clone());
+        let seen = Arc::clone(&asked);
+        engine.scan = Box::new(move |path: &Path| {
+            seen.lock().unwrap().push(path.to_path_buf());
+            scan.clone()
+        });
+        engine
+    };
+    let bad = file("statement.pdf", b"%PDF infected");
+    let out = with(Scanned::Infected("Eicar".into()), vec![keep.clone()], &[]).on_site_file(&sites[0], &bad, "statement.pdf", "application/pdf", &tr);
+    assert!(out.done.is_empty() && out.refused.iter().any(|r| r.why == "rules-refused-infected-file" && !r.waits), "{out:?}");
+    assert_eq!(*asked.lock().unwrap(), [bad.clone()], "the antivirus asked first");
+    assert!(Wallet::load_at(&places(&dir)).unwrap().papers.is_empty(), "never kept");
+    let again = with(Scanned::Clean, vec![keep.clone()], &[]).on_site_file(&sites[0], &bad, "statement.pdf", "application/pdf", &tr);
+    assert!(again.done.is_empty(), "never tried again: {again:?}");
+    let good = file("receipt.pdf", b"%PDF clean receipt");
+    let out = with(Scanned::Clean, vec![keep.clone()], &[]).on_site_file(&sites[0], &good, "receipt.pdf", "application/pdf", &tr);
+    assert_eq!(out.done.iter().map(|d| (d.act.act.as_str(), d.act.wrote)).collect::<Vec<_>>(), [("paper-kept", true)], "{out:?}");
+    let wallet = Wallet::load_at(&places(&dir)).unwrap();
+    assert_eq!(wallet.papers.len(), 1);
+    assert!(!wallet.papers[0].unchecked && wallet.papers[0].title == "receipt");
+    // A chat's file: the rule's condition does not hold.
+    let chat = file("photo.pdf", b"%PDF chat");
+    assert!(with(Scanned::Clean, vec![keep], &[]).on_site_file(&sites[1], &chat, "photo.pdf", "application/pdf", &tr).done.is_empty());
+    // No antivirus here: kept, marked unchecked. Preset G.3 alone, turned on.
+    let phone = file("letter.pdf", b"%PDF from the phone");
+    let out = with(Scanned::NoAntivirus, Vec::new(), &["site-file-kept"]).on_site_file(&sites[0], &phone, "letter.pdf", "application/pdf", &tr);
+    assert_eq!(out.done.iter().map(|d| (d.act.rule.as_str(), d.act.act.as_str())).collect::<Vec<_>>(), [("preset:site-file-kept", "paper-kept")], "{out:?}");
+    assert!(Wallet::load_at(&places(&dir)).unwrap().papers.iter().any(|p| p.title == "letter" && p.unchecked));
+    assert!(with(Scanned::Clean, Vec::new(), &["site-file-kept"]).on_site_file(&sites[1], &chat, "photo.pdf", "application/pdf", &tr).done.is_empty(), "G.3: a secure mailbox's files alone");
+    assert!(!crate::wiring::call::preset_on(&crate::config::Config::default(), "site-file-kept") && crate::wiring::call::preset_on(&crate::config::Config::default(), "paper-renewal-told"), "G.3 off until said, G.2 on");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A letter tied to a project by a rule: its own write is no change for the
+/// next pass; a change of yours afterwards is one. Undo puts its project
+/// back while it is the one the rule set, never over yours; a project set
+/// by you is never replaced at a date's nearing.
+#[test]
+fn a_letter_s_project_its_own_write_and_its_undo() {
+    let dir = scratch("project");
+    letter(&dir, "l-tax", "2026-11-23", b"%PDF tax", Reading { sender: "Tax office".into(), deadline: Some(day("2026-11-27")), ..Reading::default() });
+    letter(&dir, "l-home", "2026-11-23", b"%PDF home", Reading { sender: "Tax office".into(), ..Reading::default() });
+    let tie = rule("r-tie", "letter", "scan-arrives", vec![condition("sender", "contains", &["tax"])], ("letter", "tie-to-project"), &[("project", "taxes")]);
+    let changed = rule("r-changed", "letter", "changes", vec![condition("sender", "contains", &["tax"])], ("none", "tell"), &[("level", "quiet")]);
+    let mut memory = Memory::load(&dir.join("memory.json"));
+    let desk = engine(&dir, "desk", vec![tie.clone(), changed.clone()]);
+    let out = pass(&desk, &dir, &mut memory);
+    assert_eq!(out.done.iter().map(|d| (d.act.act.as_str(), d.act.wrote)).collect::<Vec<_>>(), [("letter-project", true), ("letter-project", true)], "{:?}", out.refused);
+    let lines: Vec<String> = out.done.iter().map(|d| crate::wiring::words::act_line(&d.act, &desk.names(&[]), &Translator::new("en"))).collect();
+    assert!(lines.iter().all(|l| l.contains("Taxes")), "{lines:?}");
+    let again = pass(&engine(&dir, "desk", vec![tie.clone(), changed.clone()]), &dir, &mut memory);
+    assert!(again.done.is_empty(), "the rule's own write is no change: {:?}", again.done);
+    // You move one letter to Home: a change, told; Undo leaves it in Home, puts the other back.
+    Letters::change_at(&places(&dir), |l| l.list.iter_mut().filter(|l| l.id == "l-home").for_each(|l| l.project = "home".into())).unwrap();
+    let yours = pass(&engine(&dir, "desk", vec![tie.clone(), changed]), &dir, &mut memory);
+    assert_eq!(yours.done.iter().map(|d| (d.act.rule.as_str(), crate::wiring::objects::base_of(&d.act.object))).collect::<Vec<_>>(), [("r-changed", "sioul:letter/l-home")]);
+    let all = places(&dir);
+    let u = undoing(&desk.place, &all);
+    let act = |id: &str| out.done.iter().find(|d| d.act.result.ends_with(id)).unwrap().act.clone();
+    assert!(!crate::wiring::dispatch::put_back(&act("l-home"), &u).unwrap());
+    assert!(crate::wiring::dispatch::put_back(&act("l-tax"), &u).unwrap());
+    let letters = Letters::load_at(&all).unwrap();
+    assert_eq!((letters.get("l-home").unwrap().project.as_str(), letters.get("l-tax").unwrap().project.as_str()), ("home", ""));
+    // A date nearing never replaces a project you set.
+    let near = rule("r-near", "letter", "date-nears", vec![condition("sender", "contains", &["tax"])], ("letter", "tie-to-project"), &[("project", "taxes")]);
+    Letters::change_at(&all, |l| l.list.iter_mut().filter(|l| l.id == "l-tax").for_each(|l| l.project = "home".into())).unwrap();
+    let out = pass(&engine(&dir, "desk", vec![near]), &dir, &mut memory);
+    assert_eq!(out.done.iter().map(|d| (d.act.act.as_str(), d.act.wrote)).collect::<Vec<_>>(), [("letter-project", false)]);
+    assert_eq!(Letters::load_at(&all).unwrap().get("l-tax").unwrap().project, "home");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Whom a paper is for, set by a rule: Undo says nobody again while its
+/// holder is the one the rule wrote, never once you wrote another.
+#[test]
+fn whom_a_paper_is_for_comes_back_only_as_left() {
+    let dir = scratch("holder");
+    let all = places(&dir);
+    Wallet::change_at(&all, |w| {
+        w.put(Paper { id: "p-one".into(), title: "One".into(), holder: "Ann Example".into(), ..Paper::default() });
+        w.put(Paper { id: "p-two".into(), title: "Two".into(), holder: "Bob Example, by hand".into(), ..Paper::default() });
+    })
+    .unwrap();
+    let act = |id: &str| crate::wiring::acts::Act { act: "paper-for".into(), result: crate::links::paper_uri(id), wrote: true, digest: crate::wiring::engine::digest(b"Ann Example"), ..Default::default() };
+    let place = Place { device: "desk".into(), acts: dir.join("acts"), ties: dir.join("links.toml"), topics: dir.join("topics") };
+    let u = undoing(&place, &all);
+    assert!(crate::wiring::dispatch::put_back(&act("p-one"), &u).unwrap());
+    assert!(!crate::wiring::dispatch::put_back(&act("p-two"), &u).unwrap());
+    let wallet = Wallet::load_at(&all).unwrap();
+    assert_eq!((wallet.get("p-one").unwrap().holder.as_str(), wallet.get("p-two").unwrap().holder.as_str()), ("", "Bob Example, by hand"));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Presets G.2 and F.6, moved into the engine: a paper's renewal and a
+/// contract's notice told once, when they begin after the device first ran
+/// phase 4; one that began before is the reminders' (told then), never
+/// told again here.
+#[test]
+fn renewals_and_notices_told_once_from_when_they_moved() {
+    let dir = scratch("moved");
+    let zone = jiff::tz::TimeZone::UTC;
+    // An identity card renews from 90 days before its end: from 20 November; another from 18 November, before the move.
+    let card = |id: &str, until: &str| super::of_paper(&Paper { id: id.into(), kind: crate::papers::Kind::Identity, title: format!("Card {id}"), until: Some(day(until)), added: Some(day("2026-01-01")), ..Paper::default() }, &[], &zone);
+    let items = vec![card("p-new", "2027-02-18"), card("p-old", "2027-02-16")];
+    // A contract renewing each year on 5 January, 31 days' notice: its last day is 5 December, told from 21 November.
+    let contract = crate::contracts::Contract { id: "c-home".into(), title: "Home insurance".into(), renews: Some(day("2027-01-05")), every: "year".into(), notice_days: 31, ..Default::default() };
+    let mut all = items.clone();
+    all.push(super::of_contract(&contract, day("2026-11-23")));
+    let run = |memory: &mut Memory| {
+        let mut engine = engine_with(&dir, "desk", "acts", Vec::new(), &["paper-renewal-told", "contract-notice-told"], Scanned::Clean, Default::default());
+        engine.moved_since = at("2026-11-19T00:00");
+        engine.on_items(&all, &["paper", "contract"].into(), memory, &Translator::new("en"))
+    };
+    let mut memory = Memory::load(&dir.join("memory.json"));
+    let first = run(&mut memory);
+    let mut told: Vec<(&str, &str)> = first.done.iter().map(|d| (d.act.rule.as_str(), crate::wiring::objects::base_of(&d.act.object))).collect();
+    told.sort_unstable();
+    assert_eq!(told, [("preset:contract-notice-told", "sioul:contract/c-home"), ("preset:paper-renewal-told", "sioul:paper/p-new")], "{:?}", first.refused);
+    let mut bodies: Vec<&str> = first.notices.iter().map(|n| n.body.as_str()).collect();
+    bodies.sort_unstable();
+    assert_eq!(bodies, ["A contract's last day of notice nears: Home insurance", "A paper is soon to renew: Card p-new"], "told now");
+    assert!(first.notices.iter().all(|n| n.title == "For one of your rules"));
+    assert!(run(&mut memory).done.is_empty(), "once");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A letter's date asked, a paper's renewal and a contract's notice wake
+/// the pass at the start of their day.
+#[test]
+fn the_next_moment_names_the_new_days() {
+    let dir = scratch("next");
+    let zone = jiff::tz::TimeZone::UTC;
+    let mut memory = Memory::load(&dir.join("memory.json"));
+    let letter = super::of_letter(&Letter { id: "l".into(), reading: Reading { deadline: Some(day("2026-12-15")), ..Reading::default() }, ..Letter::default() }, &[], &zone);
+    memory.seen.insert(letter.address.clone(), crate::wiring::objects::Mark::of(&letter, false));
+    assert_eq!(memory.next_moment(at("2026-11-23T12:00"), &zone), Some(at("2026-12-08T00:00")));
+    let paper = super::of_paper(&Paper { id: "p".into(), kind: crate::papers::Kind::Identity, until: Some(day("2027-02-18")), ..Paper::default() }, &[], &zone);
+    memory.seen.insert(paper.address.clone(), crate::wiring::objects::Mark::of(&paper, false));
+    assert_eq!(memory.next_moment(at("2026-11-23T12:00"), &zone), Some(at("2026-12-08T00:00")), "the renewal began already: the letter's day comes first");
+    assert_eq!(memory.next_moment(at("2026-12-20T12:00"), &zone), Some(at("2027-02-19T00:00")), "the day after it ends");
+    let _ = std::fs::remove_dir_all(&dir);
+}
