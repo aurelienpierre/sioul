@@ -9,10 +9,9 @@
 // the theme's firmer `edge` at rest; with the focus, 2 points of its
 // `focusEdge`, the accent's hue at 3:1 or more against the border at rest and
 // the fill. The fill is the palette's `base`, which SioulWindow.qml gives the
-// theme's `field`. Cut, copy and paste come on a right click or a long press
-// where Qt has the menu for them (TextEditingContextMenu, Qt 6.11): made at the
-// first request, then kept; with an older Qt, as with Basic's own there, none,
-// and the click goes on to what is under the field. Every size is Basic's.
+// theme's `field`. Cut, Copy, Paste and Select all come on a right click or a
+// long press (FieldMenu.qml, by the window's theme): made at the first
+// request, then kept; a window without Sioul's theme has none. Every size is Basic's.
 
 import QtQuick
 import QtQuick.Controls.impl

@@ -108,6 +108,7 @@ fn main() {
         "qml/NotesPage.qml",
         "qml/NoteOutline.qml",
         "qml/Theme.qml",
+        "qml/FieldMenu.qml",
         "qml/SioulWindow.qml",
         "qml/SettingsPanel.qml",
         "qml/SettingsButton.qml",

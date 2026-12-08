@@ -459,14 +459,26 @@ Item {
             verify(Qt.colorEqual(area.background.border.color, light.focusEdge), "the text area's too")
         }
 
-        // Cut, copy and paste, made at the first right click (Qt 6.11's own menu).
+        // Cut, Copy, Paste and Select all (FieldMenu.qml), made at the first right click,
+        // whatever the Qt version; Select all selects, nothing to cut or copy before.
         function test_a_field_s_menu_comes_at_a_right_click() {
-            tryVerify(() => light.fieldMenu, 3000, "Qt's menu for fields found")
+            tryVerify(() => light.fieldMenu, 3000, "the fields' menu found")
             compare(area.T.ContextMenu.menu, null, "none made before it is asked")
             mouseClick(area, 20, 10, Qt.RightButton)
             tryVerify(() => area.T.ContextMenu.menu !== null, 1000, "made")
-            tryVerify(() => area.T.ContextMenu.menu.visible, 1000, "open")
-            area.T.ContextMenu.menu.close()
+            const menu = area.T.ContextMenu.menu
+            tryVerify(() => menu.visible, 1000, "open")
+            compare(menu.count, 4, "Cut, Copy, Paste, Select all")
+            const item = i => menu.itemAt(i)
+            compare([item(0).text, item(1).text, item(2).text, item(3).text], [light.fieldWords.cut, light.fieldWords.copy, light.fieldWords.paste, light.fieldWords.selectAll])
+            if (area.length > 0) {
+                area.deselect()
+                verify(!item(1).enabled, "nothing to copy without a selection")
+                item(3).triggered()
+                compare(area.selectedText.length, area.length, "Select all selects")
+                verify(item(1).enabled, "then Copy")
+            }
+            menu.close()
         }
     }
 }
