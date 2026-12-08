@@ -961,6 +961,26 @@ pub const TOOLS: &[Tool] = &[
         run: super::settings::agenda_settings,
     },
     Tool {
+        name: "devices",
+        title: "Devices and what a phone lets ring",
+        description: "Lists the devices in the sharing (id, name, kind, joined or not, what each is for, what a phone lets ring); or sets one field of one device, as its card in Settings ▸ Devices does: name, area, a cell at.<time>, or a phone's calls line (calls.profile, calls.switch.<key> such as commercial, calls.cell.<row>.<when>). A change changes config.toml, reaches the other devices with the settings, and is said in Sioul's window with Undo. Only when the person asked for it; say the change first.",
+        writes: true,
+        idempotent: true,
+        open_world: false,
+        schema: || {
+            object(
+                json!({
+                    "action": { "type": "string", "enum": ["list", "set"], "description": "List the devices, or set one field of one." },
+                    "device": { "type": "string", "description": "For set: its id from list, or its name." },
+                    "field": { "type": "string", "description": "For set: name, area, at.work|admin|leisure|meals|sleep, calls.profile, calls.switch.<commercial|twice|called|impossible|unverified>, calls.cell.<safe|contacts|restricted|unknown|hidden>.<work|day|night|busy>, calls.group.add, calls.group.remove, calls.clear." },
+                    "value": { "type": "string", "description": "area: work, admin, leisure joined by +, or everything. A cell: the same, none, or usual. calls.profile: professional, personal, both or as-android. A switch: on or off. A calls cell: rings or voicemail (usual while busy). Empty: back to the default." }
+                }),
+                &["action"],
+            )
+        },
+        run: super::settings::devices,
+    },
+    Tool {
         name: "edit_rule",
         title: "Add or edit a rule",
         description: "Adds or changes one automation rule of the agent's own, or turns one off; it changes the rules store. Read sioul:rules/catalogue.json and list_rules first. `action` is add, edit or set_on. Add needs `rule`; edit needs `id` and `rule`; set_on needs `id` and `on` (false only). A rule is one when/then JSON object: when.type and when.event, optional when.match (all or any), and when.if conditions; then.type, then.action, and then.with parameters. Parameter values are fixed JSON values or {\"from\":\"subject\"}. A rule an agent writes is saved off, marked as an agent's; the person turns it on in Sioul's Rules page after its preview. It must hold to projects open to agents with a condition \"project is …\" joined to every other one (match all), name only open projects, and never change what reaches the person (mail marked, moved or hidden, calls, do-not-disturb, pauses); at every run Sioul checks it again, and a project closed since stops it. An agent never turns a rule on, and never edits or turns off a rule the person wrote. The person must ask for the change. Each change is said in Sioul's window with Undo.",

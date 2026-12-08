@@ -362,3 +362,160 @@ pub(super) fn agenda_settings(s: &Session, args: &Args) -> Result<Answer, String
     }
     Ok(Answer { text, data: json!({ "agenda": agenda.id, "field": field, "value": value, "changed": said.is_some() }) })
 }
+
+// ---------------------------------------------------------------- devices
+
+/// The devices as Settings ▸ Devices lists them (`device_table`), read from
+/// this computer's own files, never the keyring: the others as the window
+/// last kept them. With them, whether a sharing folder is set here.
+fn device_rows(s: &Session) -> (Vec<sioul_sync::device_table::Row>, bool) {
+    let state = sioul_core::config::state_dir();
+    let now = jiff::Timestamp::now().as_second();
+    let read = sioul_sync::device_table::read(&state, &s.config, None, now);
+    let rows = sioul_sync::device_table::table(&read.facts(&s.config.devices, now, sioul_core::zone::current()), &s.tr);
+    (rows, read.sharing)
+}
+
+/// Whether a device has a section Calls on its card, as Settings ▸ Devices
+/// offers one: a phone, a device whose line says what it lets ring, or one
+/// that says it screens calls.
+fn takes_calls(config: &Config, id: &str, form: &str) -> bool {
+    let switch = sioul_core::everywhere::Switch::load(&sioul_core::everywhere::Switch::default_path());
+    form == "phone" || config.devices.get(id).is_some_and(|said| said.calls.is_some()) || switch.device.get(id).is_some_and(|d| sioul_core::calls::part_of(d).screens)
+}
+
+/// What a phone lets ring, as the agent reads it: its profile and switches;
+/// none while its line says nothing (the shared call screening).
+fn calls_json(config: &Config, id: &str) -> Value {
+    match config.devices.get(id).and_then(|said| said.calls.as_ref()) {
+        Some(line) => {
+            let grid = line.grid();
+            let switches: serde_json::Map<String, Value> = sioul_core::calls_line::SWITCHES.iter().map(|key| ((*key).to_string(), json!(grid.switches.get(key)))).collect();
+            json!({ "profile": grid.profile.id(), "switches": switches })
+        }
+        None => Value::Null,
+    }
+}
+
+/// The devices in the sharing (id, name, kind, joined or not, what each is
+/// for and its cells, what a phone lets ring), or one field of one device
+/// set, as its card in Settings ▸ Devices sets it: `name`, `area`, a cell
+/// `at.<time>`, or a field of a phone's calls line `calls.…`, which goes
+/// through the card's own door (`calls_line::say`) and says with Undo what
+/// it rings more than the phone did.
+pub(super) fn devices(s: &Session, args: &Args) -> Result<Answer, String> {
+    use sioul_core::device_said;
+    let action = args.needed("action")?;
+    if !matches!(action.as_str(), "list" | "set") {
+        return Err("action is list or set.".into());
+    }
+    let (rows, sharing) = device_rows(s);
+    if action == "list" {
+        let mut lines = Vec::new();
+        let mut out = Vec::new();
+        for row in &rows {
+            let joined = sharing;
+            let kind = if row.form.is_empty() { "device" } else { row.form.as_str() };
+            let calls = calls_json(&s.config, &row.id);
+            let ring = match calls["profile"].as_str() {
+                Some(profile) => format!("; calls: {profile}"),
+                None if takes_calls(&s.config, &row.id, &row.form) => "; calls: as the shared call screening".to_string(),
+                None => String::new(),
+            };
+            lines.push(format!("{} <{}>: a {kind}{}, {}; for {}{ring}.", one_line(&row.name), row.id, if row.here { ", this computer" } else { "" }, if joined { "in the sharing" } else { "not in a sharing" }, if row.area.is_empty() { "everything" } else { row.area.as_str() }));
+            out.push(json!({
+                "device": row.id,
+                "name": row.name,
+                "given": row.given,
+                "system": row.system,
+                "kind": row.form,
+                "here": row.here,
+                "joined": joined,
+                "state": row.code,
+                "area": if row.area.is_empty() { Value::Null } else { json!(row.area) },
+                "at": s.config.devices.get(&row.id).map(|said| json!(said.at)).unwrap_or(Value::Null),
+                "calls": calls,
+                "calls_offered": takes_calls(&s.config, &row.id, &row.form),
+                "reads_calls_lines": !row.no_lines,
+            }));
+        }
+        // What the settings say of a device the table does not hold (yet): never seen here.
+        for (id, said) in s.config.devices.iter().filter(|(id, _)| !rows.iter().any(|row| &row.id == *id)) {
+            let name = said.name().unwrap_or("(no name given)");
+            lines.push(format!("{} <{id}>: known only by the settings, not in the sharing seen from here.", one_line(name)));
+            out.push(json!({ "device": id, "name": name, "joined": false, "area": said.area, "at": said.at, "calls": calls_json(&s.config, id), "calls_offered": takes_calls(&s.config, id, "") }));
+        }
+        if !sharing {
+            lines.push("No sharing folder is set on this computer: it lists itself alone.".to_string());
+        }
+        return Ok(Answer { text: lines.join("\n"), data: json!({ "sharing": sharing, "devices": out }) });
+    }
+    let asked = args.needed("device")?;
+    let field = args.needed("field")?;
+    let value = args.line("value")?.unwrap_or_default();
+    // The device: by its id, else the one device of that name (given, or its system's), capitals aside.
+    let known: Vec<(String, String, String)> = rows.iter().map(|row| (row.id.clone(), row.name.clone(), row.form.clone())).chain(s.config.devices.iter().filter(|(id, _)| !rows.iter().any(|row| &row.id == *id)).map(|(id, said)| (id.clone(), said.name().unwrap_or_default().to_string(), String::new()))).collect();
+    let same = |name: &str| !name.is_empty() && name.to_lowercase() == asked.to_lowercase();
+    let found: Vec<&(String, String, String)> = match known.iter().find(|(id, _, _)| *id == asked) {
+        Some(one) => vec![one],
+        None => known.iter().filter(|(_, name, _)| same(name)).collect(),
+    };
+    let (id, name, form) = match found.as_slice() {
+        [one] => (*one).clone(),
+        [] => return Err(format!("No device is named “{}”; list gives them, each by its id.", one_line(&asked))),
+        _ => return Err(format!("Several devices are named “{}”: give its id, as list gives it.", one_line(&asked))),
+    };
+    // Each field read and checked before anything is written.
+    let calls = field.starts_with("calls.");
+    match field.as_str() {
+        "name" => {
+            if value.chars().count() > device_said::NAME_LENGTH {
+                return Err(format!("A device's name is {} characters at most; nothing was changed.", device_said::NAME_LENGTH));
+            }
+        }
+        "area" => {
+            if !matches!(value.to_lowercase().as_str(), "" | "everything") && sioul_core::areas::Area::parse(&value).is_none() {
+                return Err("area is work, admin or leisure, joined by + (work+leisure), or everything; nothing was changed.".into());
+            }
+        }
+        _ if field.starts_with("at.") => {
+            let time = &field["at.".len()..];
+            if !sioul_core::areas::Time::STATES.iter().any(|t| t.id() == time) {
+                return Err("A cell is at.work, at.admin, at.leisure, at.meals or at.sleep; nothing was changed.".into());
+            }
+            if device_said::said_cell(&value).is_none() {
+                return Err("A cell takes work, admin or leisure, joined by +, none for nothing, or usual (as the device's areas say); nothing was changed.".into());
+            }
+        }
+        _ if calls => {
+            if !takes_calls(&s.config, &id, &form) {
+                return Err(format!("{} takes no calls in Sioul: only a phone's card has a section Calls. Nothing was changed.", one_line(&name)));
+            }
+        }
+        _ => return Err("field is name, area, at.<time> (work, admin, leisure, meals, sleep) or calls.… (profile, switch.<key>, cell.<row>.<when>, group.add, group.remove, clear); nothing was changed.".into()),
+    }
+    let path = writable_config(s)?;
+    let shown = if value.is_empty() { "its default".to_string() } else { value.clone() };
+    let line = s.say("agent-device-changed", &[("field", field.clone()), ("device", one_line(&name)), ("value", one_line(&shown))]);
+    let said = change_and_say(
+        &path,
+        || -> Result<Option<String>, String> {
+            match field.as_str() {
+                "name" => device_said::set_name(&path, &id, &value).map(|()| None),
+                "area" => device_said::set_area(&path, &id, if value.eq_ignore_ascii_case("everything") { "" } else { value.as_str() }).map(|()| None),
+                _ if calls => sioul_core::calls_line::say(&path, &s.config, &id, &field, &value, &s.tr),
+                _ => {
+                    let time = device_said::cell_time(&field["at.".len()..]).ok_or_else(|| "A cell is at.work, at.admin, at.leisure, at.meals or at.sleep.".to_string())?;
+                    let areas = device_said::said_cell(&value).ok_or_else(|| "A cell takes work, admin or leisure, joined by +, none, or usual.".to_string())?;
+                    device_said::set_cell(&path, &id, time, areas).map(|()| None)
+                }
+            }
+        },
+        // What a change of a phone's calls rings more than the phone did, or the table of the person's own it replaced, said with it.
+        |louder| match louder {
+            Some(more) => format!("{line} {more}"),
+            None => line,
+        },
+    )?;
+    Ok(Answer { text: told(said.clone()), data: json!({ "device": id, "field": field, "value": value, "changed": said.is_some() }) })
+}

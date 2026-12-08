@@ -798,7 +798,7 @@ fn calls_views<'a>(config: &sioul_core::config::Config, devices: impl Iterator<I
     // Every group in use, held back or not: named to be offered a row, never matched to a caller here
     // (the same index as the lists', `Senders::load`, kept once for both).
     let categories = sioul_core::porch::Book::load(sioul_core::reach::region(config), &sioul_core::addressbooks::groups_held_back(config)).names();
-    let today = crate::calls::today(config);
+    let today = sioul_core::calls_line::today(config);
     // Who rings in a pause and under do-not-disturb: Your people among them only where Sioul screens
     // calls on the phone (never starred: elsewhere do-not-disturb holds them, said apart).
     let (held, held_screening) = (held_words(config, false), held_words(config, true));
@@ -910,65 +910,11 @@ pub(crate) fn say_of_device_said(id: &str, field: &str, value: &str) -> (String,
     (written.err().unwrap_or_default(), None)
 }
 
-/// What a phone lets ring (`sioul_core::calls_line`), as the card says it:
-/// "calls.profile" (a profile's id), `"calls.cell.<row>.<when>"` ("rings" or
-/// "voicemail"), `"calls.switch.<key>"` ("on" or "off"), "calls.group.add"
-/// and "calls.group.remove" (a group's name), "calls.clear" (the line taken
-/// out: the shared screening again). A change by hand on a line that said
-/// nothing starts from the profile offered for what the phone is for.
+/// What a phone lets ring (`sioul_core::calls_line::say`, the one door an
+/// AI agent's `devices` goes through too), as the card says it, in the
+/// window's words.
 fn say_of_calls(path: &Path, id: &str, field: &str, value: &str) -> Result<Option<String>, String> {
-    use sioul_core::calls_line::{self as line, Cell, Profile, Row, When};
-    let config = load_config();
-    let refused = || format!("{field} = {value}?");
-    let rest = field.strip_prefix("calls.").unwrap_or_default();
-    let current = config.devices.get(id).and_then(|s| s.calls.as_ref()).map(sioul_core::calls_line::Said::grid);
-    // A first change on a line that says nothing starts from what the phone does today, never from a profile.
-    let today = current.is_none().then(|| crate::calls::today(&config));
-    let start = today.as_ref().map_or_else(|| Profile::offered(config.devices.get(id).and_then(sioul_core::device_said::Said::area)).grid(), line::Today::grid);
-    // What is said with Undo: a table of your own replaced, or a first change that rings more than the phone did.
-    let own = current.as_ref().is_some_and(|g| g.profile == Profile::Own);
-    let louder = |but: Option<(&Row, When)>| today.as_ref().map(|t| line::louder_words(&t.louder(but), tr())).filter(|w| !w.is_empty());
-    // The whole field read first: nothing is written for a change that does not read (L4).
-    let said = match rest {
-        "profile" => {
-            let profile = Profile::read(value).filter(|p| *p != Profile::Own).ok_or_else(refused)?;
-            line::set_profile(path, id, profile, &start)?;
-            own.then(|| tr().text("phone-calls-undo-profile", None))
-        }
-        "group.add" => {
-            line::add_group(path, id, value, &start)?;
-            louder(None)
-        }
-        "group.remove" => {
-            line::remove_group(path, id, value)?;
-            None
-        }
-        "clear" => {
-            line::clear(path, id)?;
-            own.then(|| tr().text("phone-calls-undo-clear", None))
-        }
-        rest => {
-            if let Some(key) = rest.strip_prefix("switch.") {
-                let on = match value.trim() {
-                    "on" | "true" => true,
-                    "off" | "false" => false,
-                    _ => return Err(refused()),
-                };
-                if !line::SWITCHES.contains(&key) {
-                    return Err(refused());
-                }
-                line::set_switch(path, id, key, on, &start)?;
-                return Ok(louder(None));
-            }
-            let cell = rest.strip_prefix("cell.").ok_or_else(refused)?;
-            let (row, when) = cell.rsplit_once('.').ok_or_else(refused)?;
-            let (row, when) = (Row::read(row).ok_or_else(refused)?, When::read(when).ok_or_else(refused)?);
-            let cell = Cell::read(value).ok_or_else(refused)?;
-            line::set_cell(path, id, &row, when, cell, &start)?;
-            louder(Some((&row, when)))
-        }
-    };
-    Ok(said)
+    sioul_core::calls_line::say(path, &load_config(), id, field, value, tr())
 }
 
 /// A cell as the window says it: its time, one of the five, and its areas

@@ -803,7 +803,7 @@ fn the_agents_texts_say_this_computer() {
     }
 }
 
-const WRITING: &[&str] = &["edit_config", "hours", "agenda_settings", "edit_rule", "preview_rule", "add_task", "draft_invoice", "add_steps", "complete_task", "add_event", "update_event", "delete_event", "update_task", "move_step", "check_item", "set_checklist", "convert_item", "delete_task", "task_to_event", "attach_to_event", "detach_from_event", "event_to_task", "add_note", "draft_reply", "draft_message", "link", "add_movement", "update_movement", "delete_movement", "same_movement"];
+const WRITING: &[&str] = &["edit_config", "hours", "agenda_settings", "devices", "edit_rule", "preview_rule", "add_task", "draft_invoice", "add_steps", "complete_task", "add_event", "update_event", "delete_event", "update_task", "move_step", "check_item", "set_checklist", "convert_item", "delete_task", "task_to_event", "attach_to_event", "detach_from_event", "event_to_task", "add_note", "draft_reply", "draft_message", "link", "add_movement", "update_movement", "delete_movement", "same_movement"];
 /// The bookmarks', read-only, listed after the general ones.
 const BOOKMARKS: &[&str] = &["bookmarks", "read_bookmark", "search_bookmarks"];
 /// The spam filter's, listed after the others; those that write, and the one that reads your servers.
@@ -1814,6 +1814,7 @@ fn health_never_reaches_an_agent() {
         ("edit_config", json!({ "action": "read" }), Answers),
         ("hours", json!({ "action": "list" }), Answers),
         ("agenda_settings", json!({ "action": "list" }), Answers),
+        ("devices", json!({ "action": "list" }), Answers),
         ("list_rules", json!({}), Answers),
         ("preview_rule", json!({
             "rule": {
@@ -4568,5 +4569,52 @@ fn an_agent_sets_an_agendas_own_settings() {
     let after: toml::Table = std::fs::read_to_string(&path).unwrap().parse().unwrap();
     assert_eq!(after["agenda"]["calendars"]["household/tilda"]["busy_time"].as_str(), Some("no"), "{after}");
     assert!(sioul_core::agendas::set_busy_time(&path, &config, "household/nowhere", false, &sioul_core::i18n::Translator::new("en")).unwrap().is_none(), "no such agenda: nothing written");
+    let _ = std::fs::remove_file(path);
+}
+
+/// The devices through `devices` (issue #3): listed as Settings ▸ Devices
+/// lists them, from this computer's files alone; a device, a field, an area,
+/// a cell, a name too long, and a calls line on a device that has no
+/// section Calls refused before anything is written; never outside the
+/// sealed store. A phone's calls line goes through its card's own door
+/// (`calls_line::say`): a first change starts from what the phone does today.
+#[test]
+fn an_agent_sets_what_a_device_is_for_and_what_a_phone_lets_ring() {
+    let home = home();
+    let mut server = server();
+    let listed = call(&mut server, "devices", json!({ "action": "list" }));
+    assert_eq!(listed["isError"], false, "{listed}");
+    let devices = listed["structuredContent"]["devices"].as_array().unwrap().clone();
+    let this = devices.iter().find(|d| d["here"] == true).expect("this computer listed");
+    let name = this["name"].as_str().unwrap().to_string();
+    assert!(!name.is_empty() && this["calls_offered"] == false, "{this}");
+    let before = std::fs::read(&home.config).unwrap();
+    for (arguments, said) in [
+        (json!({ "action": "set", "device": "no such device", "field": "name", "value": "Desk" }), "No device is named"),
+        (json!({ "action": "set", "device": name, "field": "number", "value": "0123" }), "field is name, area"),
+        (json!({ "action": "set", "device": name, "field": "area", "value": "play" }), "area is work, admin or leisure"),
+        (json!({ "action": "set", "device": name, "field": "at.lunch", "value": "work" }), "A cell is at.work"),
+        (json!({ "action": "set", "device": name, "field": "at.meals", "value": "play" }), "A cell takes"),
+        (json!({ "action": "set", "device": name, "field": "name", "value": "x".repeat(61) }), "60 characters at most"),
+        (json!({ "action": "set", "device": name, "field": "calls.switch.commercial", "value": "on" }), "takes no calls"),
+        (json!({ "action": "set", "device": name, "field": "area", "value": "work+admin" }), "no sealed store"),
+    ] {
+        let refused = call(&mut server, "devices", arguments.clone());
+        assert_eq!(refused["isError"], true, "{arguments}: {refused}");
+        assert!(text(&refused).contains(said), "{arguments}: {}", text(&refused));
+    }
+    assert_eq!(std::fs::read(&home.config).unwrap(), before, "a refused change leaves the profile as it was");
+
+    // A phone's calls line, through the card's own door: commercial callers never ring there.
+    let path = home.root.join("config/sioul/config-devices.toml");
+    std::fs::write(&path, "language = \"en\"\n").unwrap();
+    let config = sioul_core::config::Config::load(&path).unwrap();
+    let tr = sioul_core::i18n::Translator::new("en");
+    sioul_core::calls_line::say(&path, &config, "phone-issue-3", "calls.switch.commercial", "on", &tr).unwrap();
+    let after = sioul_core::config::Config::load(&path).unwrap();
+    let line = after.devices["phone-issue-3"].calls.as_ref().expect("the phone's line written").grid();
+    assert!(line.switches.commercial, "{line:?}");
+    assert!(sioul_core::calls_line::say(&path, &after, "phone-issue-3", "calls.switch.loud", "on", &tr).is_err(), "a switch that does not read writes nothing");
+    assert!(sioul_core::calls_line::say(&path, &after, "phone-issue-3", "calls.profile", "own", &tr).is_err(), "a table of one's own is no profile");
     let _ = std::fs::remove_file(path);
 }

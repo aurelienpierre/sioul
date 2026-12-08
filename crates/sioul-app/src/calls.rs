@@ -348,17 +348,6 @@ pub(crate) fn busy_turns_dnd(config: &Config) -> bool {
     config.dnd.focus
 }
 
-/// What a phone whose line says nothing does today, for its card: the
-/// matrix's Calls rows and the shared screening, read over the coming
-/// week's moments as the phone reads them (`calls_line::Today`, M5).
-pub(crate) fn today(config: &Config) -> sioul_core::calls_line::Today {
-    let now = sioul_core::zone::now();
-    let clock = Clock::load(config, &now);
-    let from = now.date().to_zoned(now.time_zone().clone()).unwrap_or_else(|_| now.clone());
-    let until = from.checked_add(jiff::Span::new().days(7)).unwrap_or_else(|_| now.clone());
-    sioul_core::calls_line::Today::of(&Attention::of(config), &Screening::of(config), &clock, &from, &until)
-}
-
 /// Your people's row on each phone's card in Settings ▸ Devices (decision of
 /// 20 November 2026), while the circle holds someone: the matrix's Calls row
 /// Your people, the same on every phone, a line or none (no line's value
