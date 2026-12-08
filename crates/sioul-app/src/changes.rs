@@ -226,9 +226,14 @@ pub(crate) fn stamps_changed(before: &Stamps, now: &Stamps) -> BTreeSet<Kind> {
     now.iter().filter(|(kind, stamp)| before.get(kind) != Some(stamp)).map(|(kind, _)| *kind).collect()
 }
 
-/// Every second while the window shows, the stamps another program leaves
-/// (the command line, `sioul mcp`) looked at: a kind stamped again arrived.
-/// Those of before the window started are not news. A phone has no other
+/// While the window shows, the stamps another program leaves (the command
+/// line, `sioul mcp`) looked at: a kind stamped again arrived. Those of
+/// before the window started are not news. Where the system tells of
+/// changes in their folder (`share::Told`, inotify; a sealed folder where
+/// its changes are written, `files::change_places`), looked at when told,
+/// and once a minute whatever; elsewhere, or while their folder is not made
+/// yet, every second as before. Hidden, a second's wait and nothing read, so
+/// that the window shown again looks within a second. A phone has no other
 /// program writing Sioul's files.
 pub(crate) fn watch(qt: &QtThread, shared: &Arc<Shared>) {
     if cfg!(target_os = "android") {
@@ -238,10 +243,24 @@ pub(crate) fn watch(qt: &QtThread, shared: &Arc<Shared>) {
     std::thread::spawn(move || {
         let dir = sioul_core::changes::stamps_dir();
         let mut before = sioul_core::changes::stamped_in(&dir);
+        let mut told = crate::share::Told::new();
+        let mut watched = false;
+        let mut looked = std::time::Instant::now();
         loop {
-            std::thread::sleep(std::time::Duration::from_secs(1));
+            if let Some(told) = told.as_mut().filter(|_| watched) {
+                told.wait(std::time::Duration::from_secs(60));
+            }
+            // Never two looks within a second (other sealed files share the folders watched).
+            std::thread::sleep(std::time::Duration::from_secs(1).saturating_sub(looked.elapsed()));
+            looked = std::time::Instant::now();
             if !crate::share::window_shown() {
+                watched = false;
                 continue;
+            }
+            // Watched before the look: a stamp written after it is told.
+            if let Some(told) = told.as_mut() {
+                let places: std::collections::BTreeSet<_> = crate::files::change_places(&dir).into_iter().collect();
+                watched = !places.is_empty() && told.watch(&places);
             }
             let now = sioul_core::changes::stamped_in(&dir);
             let kinds = stamps_changed(&before, &now);
