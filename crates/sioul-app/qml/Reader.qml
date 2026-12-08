@@ -258,7 +258,8 @@ Panel {
             reader.invite = JSON.parse(invitation || "null")
             if (!first)
                 return
-            reader.senderContact = reader.reading && reader.reading.from_address ? reader.sioul.contactFor(reader.reading.from_address) : ""
+            // Found with the message, off the window's thread (every address book is read for it).
+            reader.senderContact = reader.reading && reader.reading.sender_contact ? reader.reading.sender_contact : ""
             reader.flagged = reader.reading ? reader.reading.flagged : false
             if (reader.reading) {
                 reader.readHereOnly = reader.sioul.opened(reader.key) === true
