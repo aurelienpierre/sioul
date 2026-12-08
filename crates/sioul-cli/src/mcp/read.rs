@@ -1500,8 +1500,40 @@ pub fn list_rules(s: &Session, args: &Args) -> Result<Answer, String> {
     }) })
 }
 
-/// Simulate a phase-3 rule for accessible objects, and queue only the rule
-/// for the app's separate user-only report.
+/// What an agent reads of an object a previewed rule meets, as the tool of
+/// its type gives it: a paper's or a contract's title (`papers`,
+/// `contracts`), a letter's sender, never its scan's name (`letters`); a
+/// site's news by its address and type alone, never its words (no tool gives
+/// a site's notifications: what a chat or a bank put in them stays in the
+/// window, review of 0.3.0, R1). None where the title is not given: the act
+/// is then said by its name, since its line quotes the title.
+fn preview_title(item: &sioul_core::wiring::items::Item) -> Option<String> {
+    match item.kind {
+        "site" => None,
+        "letter" => item.fields.get("sender").and_then(|s| s.first()).filter(|s| !s.trim().is_empty()).cloned(),
+        _ => Some(item.title.clone()),
+    }
+}
+
+/// One object of a preview, as an agent may read it (`preview_title`).
+fn preview_entry(item: &sioul_core::wiring::items::Item, said: &str, act: Option<(&str, &str)>) -> Value {
+    let mut entry = json!({ "type": item.kind });
+    match preview_title(item) {
+        Some(title) => entry["title"] = json!(mask::text(&title)),
+        None if item.kind == "site" => entry["address"] = json!(item.address),
+        None => entry["title"] = json!("(sender not read)"),
+    }
+    match act {
+        Some((line, _)) if preview_title(item).is_some() => entry["does"] = json!(mask::text(line)),
+        Some((_, name)) => entry["does"] = json!(name),
+        None => entry["why"] = json!(said),
+    }
+    entry
+}
+
+/// Simulate a rule about what you keep (tasks, events, notes, contacts,
+/// papers, letters, contracts, sites' news) for accessible objects, and
+/// queue only the rule for the app's separate user-only report.
 pub fn preview_rule(s: &Session, args: &Args) -> Result<Answer, String> {
     let id = args.text("id")?;
     let draft = args.raw("rule");
@@ -1529,7 +1561,7 @@ pub fn preview_rule(s: &Session, args: &Args) -> Result<Answer, String> {
         return Err("Give exactly one of “id” (a saved rule) or “rule” (a draft).".into());
     };
     if !sioul_core::wiring::items::kept_kinds().contains(&rule.when.kind.as_str()) {
-        return Err("preview_rule supports phase-3 task, event, note and contact rules only.".into());
+        return Err("preview_rule supports rules about tasks, events, notes, contacts, papers, letters, contracts and sites' news only.".into());
     }
     if rule.problem().is_some() || !rule.unknown.is_empty() {
         return Err("That rule is not available for preview in this Sioul.".into());
@@ -1541,7 +1573,7 @@ pub fn preview_rule(s: &Session, args: &Args) -> Result<Answer, String> {
     let loaded = Loaded::read(&s.config);
     let full_consent = access::of(s, &loaded);
     let world = loaded.world();
-    let kind = sioul_core::wiring::items::kept_kinds().into_iter().find(|kind| *kind == rule.when.kind).expect("phase-3 kind checked above");
+    let kind = sioul_core::wiring::items::kept_kinds().into_iter().find(|kind| *kind == rule.when.kind).expect("kind checked above");
     let all_items = sioul_core::wiring::items::read(&std::collections::BTreeSet::from([kind]));
     let items: Vec<_> = all_items.into_iter().filter(|item| access::allows(&full_consent, &world, &item.address)).collect();
     let addresses: std::collections::BTreeSet<String> = items.iter().map(|item| item.address.clone()).collect();
@@ -1558,17 +1590,9 @@ pub fn preview_rule(s: &Session, args: &Args) -> Result<Answer, String> {
         let address = sioul_core::wiring::objects::base_of(&action.object);
         let Some(item) = items.iter().find(|item| item.address == address) else { continue };
         changed_addresses.insert(address.to_string());
-        changed.push(json!({
-            "type": item.kind,
-            "title": mask::text(&item.title),
-            "does": mask::text(&action.line),
-        }));
+        changed.push(preview_entry(item, "", Some((&action.line, &action.act.act))));
     }
-    let left_alone: Vec<Value> = items.iter().filter(|item| !changed_addresses.contains(&item.address)).map(|item| json!({
-        "type": item.kind,
-        "title": mask::text(&item.title),
-        "why": "No action would be taken.",
-    })).collect();
+    let left_alone: Vec<Value> = items.iter().filter(|item| !changed_addresses.contains(&item.address)).map(|item| preview_entry(item, "No action would be taken.", None)).collect();
     let changed_total = changed.len();
     let left_total = left_alone.len();
     let changed: Vec<Value> = changed.into_iter().take(50).collect();
@@ -1576,13 +1600,13 @@ pub fn preview_rule(s: &Session, args: &Args) -> Result<Answer, String> {
 
     let request_id = sioul_core::wiring::preview_request::enqueue(&rule)?;
     let text = format!(
-        "Previewed accessible phase-3 objects: {changed_total} action(s) would be taken and {left_total} object(s) left alone. Sioul's app has queued the complete user-only report in the Rules page; its private results are not returned here."
+        "Previewed accessible objects: {changed_total} action(s) would be taken and {left_total} object(s) left alone. Sioul's app has queued the complete user-only report in the Rules page; its private results are not returned here."
     );
     Ok(Answer {
         text,
         data: json!({
             "request_id": request_id,
-            "scope": "agent-accessible phase-3 objects only",
+            "scope": "agent-accessible objects only",
             "changed": changed,
             "changed_more": changed_total.saturating_sub(50),
             "left_alone": left_alone,
