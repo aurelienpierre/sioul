@@ -3209,13 +3209,17 @@ pub fn set_value(path: &Path, key: &str, setting: &SettingValue) -> Result<(), S
                     tables.push(table.clone());
                 }
             }
-            // One row a day: a day given twice keeps its first hours.
-            let mut seen: Vec<String> = Vec::new();
+            // A day holds one range or several (09:00–12:00 and 14:00–17:00, as
+            // Settings ▸ Hours offers them); only the same range given twice is
+            // written once. Up to Sioul 0.2.5 a day kept its first range alone here,
+            // and a second range saved in the window was lost.
+            let mut seen: Vec<(String, String, String, u32)> = Vec::new();
             for w in windows {
-                if seen.contains(&w.day) {
+                let same = (w.day.trim().to_lowercase(), w.start.trim().to_string(), w.end.trim().to_string(), w.minutes);
+                if seen.contains(&same) {
                     continue;
                 }
-                seen.push(w.day.clone());
+                seen.push(same);
                 let mut table = Table::new();
                 table["day"] = value(w.day.as_str());
                 table["start"] = value(w.start.as_str());
@@ -4424,6 +4428,12 @@ mod tests {
         set_value(&path, "window", &SettingValue::Windows(vec![WindowValue { day: "monday".into(), start: "09:00".into(), end: "17:00".into(), minutes: 0 }])).unwrap();
         let again = Config::load(&path).unwrap();
         assert_eq!(again.working_hours()[0].day, "monday");
+        // A day of two ranges, a lunch between, keeps both; the same range given twice is written once.
+        let range = |start: &str, end: &str| WindowValue { day: "thursday".into(), start: start.into(), end: end.into(), minutes: 0 };
+        set_value(&path, "window", &SettingValue::Windows(vec![range("09:00", "12:00"), range("14:00", "17:00"), range("14:00", "17:00")])).unwrap();
+        let split = Config::load(&path).unwrap();
+        assert_eq!(split.working_hours().iter().map(|w| (w.start.as_str(), w.end_text())).collect::<Vec<_>>(), vec![("09:00", "12:00".to_string()), ("14:00", "17:00".to_string())]);
+        set_value(&path, "window", &SettingValue::Windows(vec![WindowValue { day: "monday".into(), start: "09:00".into(), end: "17:00".into(), minutes: 0 }])).unwrap();
         assert_eq!(again.week_hours().iter().filter(|w| w.kind() == "admin").map(|w| w.start.as_str()).collect::<Vec<_>>(), vec!["18:00"]);
         set_value(&path, "case_store", &SettingValue::Text("~/Notes".into())).unwrap();
         set_value(&path, "reading.size", &SettingValue::Int(18)).unwrap();
