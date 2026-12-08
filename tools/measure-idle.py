@@ -4,7 +4,7 @@
 
 """What Sioul's window takes while it is left alone, on a demo profile.
 
-    tools/measure-idle.py [--release] OUT [--sites N] [--gpu] [--bulk N] [--items N] [--shared] [--perf] [--app PATH]
+    tools/measure-idle.py [--release] OUT [--sites N] [--quiet-sites] [--gpu] [--bulk N] [--items N] [--shared] [--perf] [--app PATH]
 
 The window starts as tools/measure-memory.py starts it (bubblewrap, a demo
 profile made anew in OUT/profile, offscreen, software rendering, SIOUL_DEMO=1:
@@ -23,6 +23,8 @@ switches, a thread woken each), and its busiest threads by name.
 --sites N: N local pages standing in for chats (measure-memory.py's: a long
 list, a canvas drawn each second), kept open; 0: none. Without it, the demo's
 sites, which the sandbox's own network cannot reach.
+--quiet-sites: those N pages not kept open to hear from them (their ⋮), so
+frozen a minute after they are hidden, as a site you do not wait to hear from.
 --bulk N: a mailbox of N more messages (make-demo.py --bulk).
 --items N: N more past events in the demo's personal calendar and N more
 contacts, invented (Event n, Person n at example.org), for what grows with them.
@@ -137,6 +139,7 @@ def main():
     parser.add_argument("--release", action="store_true")
     parser.add_argument("out")
     parser.add_argument("--sites", type=int, default=-1, help="N local test sites in place of the demo's (0: no site)")
+    parser.add_argument("--quiet-sites", action="store_true", help="the N sites not kept open to hear from them (frozen once hidden)")
     parser.add_argument("--gpu", action="store_true", help="the real /dev, the graphics card reachable")
     parser.add_argument("--bulk", type=int, default=0, help="a mailbox of N more messages")
     parser.add_argument("--items", type=int, default=0, help="N more past events and N more contacts")
@@ -165,7 +168,7 @@ def main():
         threading.Thread(target=server.serve_forever, daemon=True).start()
         port = server.server_address[1]
     if args.sites >= 0:
-        memory.keep_sites(profile / "config/sioul/config.toml", port, args.sites)
+        memory.keep_sites(profile / "config/sioul/config.toml", port, args.sites, background=not args.quiet_sites)
     runtime = tempfile.mkdtemp(prefix="sioul-run.", dir="/tmp")
     env = {"HOME": HOME, "XDG_CONFIG_HOME": f"{HOME}/.config", "XDG_DATA_HOME": f"{HOME}/.local/share",
            "XDG_STATE_HOME": f"{HOME}/.local/state", "XDG_CACHE_HOME": f"{HOME}/.cache", "XDG_RUNTIME_DIR": runtime,

@@ -51,7 +51,7 @@ The ⋮ of the site open, or a right click on any site of the list:
 
 - **its type**: personal spaces (secure mailboxes, client areas), chats, video calls, social networks, dating and friendship, other sites;
 - **Its ties**: what the site is tied to, as a chain ([Ties](ties.md));
-- **Keep it open, to hear from it**: chats are kept open by default; another site is loaded when you first open it, and can tell of its news only from then on;
+- **Keep it open, to hear from it**: chats are kept open by default; another site is loaded when you first open it, and can tell of its news only from then on. What it costs, hidden: a site kept open keeps working a little while you look elsewhere or Sioul sits in the tray (the browser slows its timers, once a second, then once a minute), so its notifications come; a site not kept open is put to sleep a minute after you leave it, uses no processor until you come back, tells of no news meanwhile, and wakes at once where you left it, without loading again. Turn it on for the sites you wait to hear from, and off for the others;
 - **For** ▸ work, your admin, leisure, or several (unsaid, it follows the site's type);
 - **Microphone, for calls**, **Camera, for calls**, **Sharing the screen, for calls**: on for chats, video calls and dating sites, off for the others until you turn them on;
 - **Devices for calls…**: the camera, microphone and speaker that calls use, from your system's list;
