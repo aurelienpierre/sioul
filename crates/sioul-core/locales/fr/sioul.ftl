@@ -9114,6 +9114,14 @@ agent-step-moved = Un agent d’IA a déplacé l’étape « { $title } » p
 agent-task-to-event = Un agent d’IA a fait de la tâche « { $title } » un rendez-vous, dans { $calendar }.
 agent-event-to-task = Un agent d’IA a fait de l’événement « { $title } » une tâche, dans { $list }.
 agent-setting-changed = Un agent d’IA a réglé « { $key } » sur { $value }.
+agent-hours-set = Un agent d’IA a réglé vos { $kind ->
+        [admin] heures pour vos démarches
+       *[work] heures de travail
+    } du { $day } de { $start } à { $end }.
+agent-hours-taken-out = Un agent d’IA a retiré vos { $kind ->
+        [admin] heures pour vos démarches
+       *[work] heures de travail
+    } du { $day }.
 agent-changes-while-closed = Pendant que Sioul était fermé, un agent d’IA a fait { $count } { $n ->
         [one] changement. Il est proposé avec Annuler.
        *[other] changements. Chacun est proposé avec Annuler, le dernier d’abord.

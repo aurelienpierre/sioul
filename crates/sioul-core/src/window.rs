@@ -192,6 +192,18 @@ pub fn ranges_text(windows: &[AdminWindow]) -> String {
     parts.join("; ")
 }
 
+/// A day as the hours are written ("tuesday"), from its English or French
+/// name, full, in three letters or in two ("tu", "ma"); none for another word.
+pub fn day_name(text: &str) -> Option<&'static str> {
+    day_index(text).map(|day| NAMES[day])
+}
+
+/// A time as the hours are written ("09:00"), from "9:00", "9h00" or "9";
+/// none for words that are no time of a day ("24:00" ends one).
+pub fn clock_time(text: &str) -> Option<String> {
+    tidy_time(text).filter(|time| parse_time(time).is_some())
+}
+
 /// English and French day names, full or in three letters.
 fn parse_weekday(day: &str) -> Option<Weekday> {
     match day.trim().to_lowercase().as_str() {
@@ -339,5 +351,22 @@ mod tests {
         let spans = spans_on(&[night, evening], "2026-10-24".parse().unwrap(), monday.time_zone());
         let ends: Vec<String> = spans.iter().map(|(_, c)| c.datetime().to_string()).collect();
         assert_eq!(ends, vec!["2026-10-25T00:00:00", "2026-10-25T06:00:00"]);
+    }
+
+    /// A day and a time as an agent or a person says them read as the hours
+    /// are written (issue #3): any of the day's names, a time in any of its
+    /// usual forms, never a time past the end of a day.
+    #[test]
+    fn days_and_times_read_as_the_hours_write_them() {
+        for said in ["Tuesday", "tue", "tu", "ma", "mardi"] {
+            assert_eq!(day_name(said), Some("tuesday"), "{said}");
+        }
+        assert_eq!(day_name("someday"), None);
+        assert_eq!(clock_time("9"), Some("09:00".to_string()));
+        assert_eq!(clock_time("9h30"), Some("09:30".to_string()));
+        assert_eq!(clock_time("24:00"), Some("24:00".to_string()));
+        for wrong in ["24:30", "25:00", "9:60", "nine", ""] {
+            assert_eq!(clock_time(wrong), None, "{wrong}");
+        }
     }
 }

@@ -803,7 +803,7 @@ fn the_agents_texts_say_this_computer() {
     }
 }
 
-const WRITING: &[&str] = &["edit_config", "edit_rule", "preview_rule", "add_task", "draft_invoice", "add_steps", "complete_task", "add_event", "update_event", "delete_event", "update_task", "move_step", "check_item", "set_checklist", "convert_item", "delete_task", "task_to_event", "attach_to_event", "detach_from_event", "event_to_task", "add_note", "draft_reply", "draft_message", "link", "add_movement", "update_movement", "delete_movement", "same_movement"];
+const WRITING: &[&str] = &["edit_config", "hours", "edit_rule", "preview_rule", "add_task", "draft_invoice", "add_steps", "complete_task", "add_event", "update_event", "delete_event", "update_task", "move_step", "check_item", "set_checklist", "convert_item", "delete_task", "task_to_event", "attach_to_event", "detach_from_event", "event_to_task", "add_note", "draft_reply", "draft_message", "link", "add_movement", "update_movement", "delete_movement", "same_movement"];
 /// The bookmarks', read-only, listed after the general ones.
 const BOOKMARKS: &[&str] = &["bookmarks", "read_bookmark", "search_bookmarks"];
 /// The spam filter's, listed after the others; those that write, and the one that reads your servers.
@@ -1812,6 +1812,7 @@ fn health_never_reaches_an_agent() {
     let asks: Vec<(&str, Value, Expect)> = vec![
         ("edit_config", json!({ "action": "list" }), Answers),
         ("edit_config", json!({ "action": "read" }), Answers),
+        ("hours", json!({ "action": "list" }), Answers),
         ("list_rules", json!({}), Answers),
         ("preview_rule", json!({
             "rule": {
@@ -4459,4 +4460,65 @@ fn money_movements_are_written_as_the_window_writes_them() {
     assert_eq!(removed["isError"], false, "{removed}");
     assert!(said_about("Quillwort lessons").line.contains("An AI agent removed the movement"));
     assert!(text(&call(&mut server, "movements", json!({ "search": "quillwort" }))).contains("No movement says this."));
+}
+
+/// The week's hours through `hours` (issue #3): listed as Settings ▸ Hours
+/// shows them; a range of a day added, changed or taken out is checked first
+/// (the kind, the day, each time, the range meant), then written as that
+/// page writes one kind's week, the other kind's kept, and said in the
+/// window with Undo; never outside the sealed store.
+#[test]
+fn an_agent_changes_the_hours_a_day_at_a_time() {
+    use super::settings::{hours_after, write_week};
+    use sioul_core::config::WindowValue;
+    let home = home();
+    let mut server = server();
+    let listed = call(&mut server, "hours", json!({ "action": "list" }));
+    assert_eq!(listed["isError"], false, "{listed}");
+    assert!(listed["structuredContent"]["work"].is_array() && listed["structuredContent"]["admin"].is_array(), "{listed}");
+    let before = std::fs::read(&home.config).unwrap();
+    for (arguments, said) in [
+        (json!({ "action": "add", "kind": "leisure", "day": "monday", "start": "9", "end": "17" }), "kind is work or admin"),
+        (json!({ "action": "add", "kind": "work", "day": "someday", "start": "9", "end": "17" }), "is not a day"),
+        (json!({ "action": "add", "kind": "work", "day": "monday", "start": "25:00", "end": "17" }), "is a time of the day"),
+        (json!({ "action": "add", "kind": "work", "day": "monday", "start": "9", "end": "9:00" }), "the same time"),
+        (json!({ "action": "add", "kind": "admin", "day": "sunday", "start": "9", "end": "12" }), "no sealed store"),
+    ] {
+        let refused = call(&mut server, "hours", arguments.clone());
+        assert_eq!(refused["isError"], true, "{arguments}: {refused}");
+        assert!(text(&refused).contains(said), "{arguments}: {}", text(&refused));
+    }
+    assert_eq!(std::fs::read(&home.config).unwrap(), before, "a refused change leaves the profile as it was");
+
+    // One range of one day at a time, as Settings ▸ Hours offers them: a day holds one range or several.
+    let row = |day: &str, start: &str, end: &str| WindowValue { day: day.into(), start: start.into(), end: end.into(), minutes: 0 };
+    let hours = |start: &str, end: &str| Some((start.to_string(), end.to_string()));
+    let week = vec![row("tue", "09:00", "17:00")];
+    assert_eq!(hours_after(&week, "add", "work", "monday", None, hours("08:00", "21:00")).unwrap(), vec![row("monday", "08:00", "21:00"), row("tue", "09:00", "17:00")]);
+    assert!(hours_after(&week, "add", "work", "tuesday", None, hours("09:00", "17:00")).unwrap_err().contains("already has these working hours"));
+    let split = hours_after(&week, "add", "work", "tuesday", None, hours("18:00", "19:00")).unwrap();
+    assert_eq!(split, vec![row("tue", "09:00", "17:00"), row("tuesday", "18:00", "19:00")]);
+    assert!(hours_after(&split, "change", "work", "tuesday", None, hours("08:00", "12:00")).unwrap_err().contains("say which by its start"));
+    assert_eq!(hours_after(&split, "change", "work", "tuesday", Some("18:00"), hours("18:00", "20:00")).unwrap(), vec![row("tue", "09:00", "17:00"), row("tuesday", "18:00", "20:00")]);
+    assert_eq!(hours_after(&week, "change", "work", "tuesday", None, hours("08:00", "21:00")).unwrap(), vec![row("tuesday", "08:00", "21:00")]);
+    assert!(hours_after(&week, "change", "admin", "monday", None, hours("08:00", "21:00")).unwrap_err().contains("has no admin hours yet"));
+    assert_eq!(hours_after(&split, "remove", "work", "tuesday", Some("09:00"), None).unwrap(), vec![row("tuesday", "18:00", "19:00")]);
+    assert!(hours_after(&split, "remove", "work", "tuesday", None, None).unwrap().is_empty(), "the whole day off");
+    assert!(hours_after(&week, "remove", "work", "monday", None, None).unwrap_err().contains("has no working hours"));
+
+    // Written as Settings ▸ Hours writes a kind's week: the admin hours kept; said with Undo.
+    let path = home.root.join("config/sioul/config-hours.toml");
+    std::fs::write(&path, "language = \"en\"\n\n[[window]]\nday = \"monday\"\nstart = \"09:00\"\nend = \"17:00\"\n\n[[window]]\nday = \"monday\"\nstart = \"18:00\"\nend = \"19:00\"\nkind = \"admin\"\n").unwrap();
+    let line = format!("An AI agent set your working hours ({}).", std::process::id());
+    let said = write_week(&path, "work", &[row("monday", "08:00", "21:00"), row("tuesday", "08:00", "21:00")], line.clone()).unwrap();
+    assert_eq!(said.as_deref(), Some(line.as_str()));
+    let config = sioul_core::config::Config::load(&path).unwrap();
+    let work: Vec<(String, String, String)> = config.windows.iter().filter(|w| w.kind() == "work").map(|w| (w.day.clone(), w.start.clone(), w.end_text())).collect();
+    assert_eq!(work, [("monday", "08:00", "21:00"), ("tuesday", "08:00", "21:00")].map(|(d, s, e)| (d.to_string(), s.to_string(), e.to_string())));
+    assert!(config.windows.iter().any(|w| w.kind() == "admin" && w.start == "18:00"), "the admin hours kept");
+    let (journal, _) = sioul_core::agentwrites::since(0);
+    let entry = journal.into_iter().find(|s| s.line == line).expect("said in the window");
+    assert!(entry.put_back(), "Undo puts it back");
+    assert!(std::fs::read_to_string(&path).unwrap().contains("start = \"09:00\""));
+    let _ = std::fs::remove_file(path);
 }

@@ -52,6 +52,7 @@ mod phone;
 mod protocol;
 pub(crate) mod read;
 mod records;
+mod settings;
 mod spam;
 mod tools;
 mod transport;

@@ -310,19 +310,7 @@ pub(super) fn edit_config(s: &Session, args: &Args) -> Result<Answer, String> {
 
     // A custom --config file may be outside Sioul's four profile folders and
     // therefore outside the sealed store. Refuse rather than write it in clear.
-    let path = sioul_core::config::default_path();
-    if s.config_path != path {
-        return Err("This MCP connection uses a custom --config path. Editing is limited to the default profile so every write goes through the sealed store.".into());
-    }
-    let folders = sioul_core::sealed::Folders::of_profile();
-    match sioul_core::sealed::Store::id(&folders) {
-        Ok(Some(_)) => {}
-        Ok(None) => return Err("The default profile has no sealed store yet; no configuration was changed.".into()),
-        Err(error) => return Err(format!("The profile's sealed store cannot be checked: {error}")),
-    }
-    if !sioul_core::sealed::files::is_sealed(&path) {
-        return Err("config.toml is not currently routed through the sealed store (it may be a link or not yet moved into the store); no configuration was changed.".into());
-    }
+    let path = super::settings::writable_config(s)?;
 
     let line = s.say("agent-setting-changed", &[("key", key.clone()), ("value", one_line(&literal.chars().take(80).collect::<String>()))]);
     set_and_say(&path, &key, &literal, line.clone())?;
@@ -336,13 +324,7 @@ pub(super) fn edit_config(s: &Session, args: &Args) -> Result<Answer, String> {
 /// it was before and after, which the window's Undo puts back while it is
 /// still as the agent left it (`agentwrites`). Nothing said when nothing changed.
 pub(super) fn set_and_say(path: &Path, key: &str, literal: &str, line: String) -> Result<(), String> {
-    let before = crate::files::read_to_string(path).ok();
-    sioul_core::config::set_toml_literal(path, key, literal).map_err(|e| format!("The sealed configuration was not changed: {e}"))?;
-    let change = sioul_core::agentwrites::FileChange::of(path, before);
-    if change.before != change.after {
-        super::items::say_in_window(line, vec![change]);
-    }
-    Ok(())
+    super::settings::change_and_say(path, || sioul_core::config::set_toml_literal(path, key, literal).map_err(|e| format!("The sealed configuration was not changed: {e}")), |_| line).map(|_| ())
 }
 
 /// The keys an agent may change (`AGENT_EDITABLE`) that Sioul's configuration
