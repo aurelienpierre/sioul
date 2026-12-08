@@ -52,6 +52,19 @@ Item {
         function settings(key) { return "[]" }
         function projectPage(id) { return "null" }
         function clientProfile(client) { return "null" }
+        // The page as Rust makes it off the window's thread (`showProjectsPage`), here at once.
+        property string projectsView: ""
+        property int viewNumber: 0
+        function showProjectsPage(open) {
+            const got = JSON.parse(mock.projectsPage())
+            got.open = open
+            got.shown = null
+            got.routes = []
+            got.profile = null
+            // A new answer each time, as Rust's (a string the same as before would say nothing).
+            got.number = ++mock.viewNumber
+            mock.projectsView = JSON.stringify(got)
+        }
 
         function projectsPage() {
             mock.reads++

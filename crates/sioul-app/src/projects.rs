@@ -159,6 +159,34 @@ pub(crate) fn page(shared: &Shared, id: &str) -> String {
     json(&view)
 }
 
+/// The Projects page as last asked (`Shared::projects_asked`: the project
+/// open, "" for none), made off the window's thread, then shown
+/// (`projects_view`): one run at a time, the newest asked last. Its list, the
+/// project open, its routes and its client's profile may read every store
+/// (`work::loaded` with an empty cache: every task, event, contact, note and
+/// mailbox index), which on a slow computer with a sealed profile held the
+/// window for minutes (8 December 2026, Windows). JSON: {open, rows, filter,
+/// shown, routes, profile}; the page keeps what it showed until then.
+pub(crate) fn show_page(qt: &QtThread, shared: &Arc<Shared>) {
+    let qt = qt.clone();
+    crate::backend::coalesced(shared, |s| &s.projects_job, move |shared| {
+        let open = shared.projects_asked.lock().map(|a| a.clone()).unwrap_or_default();
+        let view = page_view(shared, &open);
+        let _ = qt.queue(move |mut sioul| sioul.as_mut().set_projects_view(cxx_qt_lib::QString::from(&view)));
+    });
+}
+
+/// The Projects page, with `open` open ("" for none), as `show_page` shows it.
+pub(crate) fn page_view(shared: &Arc<Shared>, open: &str) -> String {
+    let list: serde_json::Value = serde_json::from_str(&page_rows(shared)).unwrap_or_default();
+    let shown: serde_json::Value = if open.is_empty() { serde_json::Value::Null } else { serde_json::from_str(&page(shared, open)).unwrap_or_default() };
+    let routes: serde_json::Value = if open.is_empty() { serde_json::json!([]) } else { serde_json::from_str(&crate::backend::settings_rows(shared, &format!("project:{open}"))).unwrap_or_else(|_| serde_json::json!([])) };
+    let client = shown.get("client").and_then(|c| c.as_str()).unwrap_or_default();
+    let for_client = shown.get("for_client").and_then(|c| c.as_bool()).unwrap_or(false);
+    let profile: serde_json::Value = if for_client && !client.is_empty() { serde_json::from_str(&crate::invoices::client_profile(shared, client)).unwrap_or_default() } else { serde_json::Value::Null };
+    json(&serde_json::json!({ "open": open, "rows": list.get("rows").cloned().unwrap_or_else(|| serde_json::json!([])), "filter": list.get("filter").cloned().unwrap_or_default(), "shown": shown, "routes": routes, "profile": profile }))
+}
+
 /// Saves a project from its form (a new one when `id` is empty); returns {"id"} or {"error"}.
 pub(crate) fn save(qt: &QtThread, shared: &Arc<Shared>, id: &str, edit: &str) -> String {
     let result = serde_json::from_str::<ProjectEdit>(edit).map_err(|e| e.to_string()).and_then(|edit| {
