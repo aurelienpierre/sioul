@@ -54,15 +54,13 @@ Item {
         function clientProfile(client) { return "null" }
         // The page as Rust makes it off the window's thread (`showProjectsPage`), here at once.
         property string projectsView: ""
-        property int viewNumber: 0
         function showProjectsPage(open) {
             const got = JSON.parse(mock.projectsPage())
             got.open = open
-            got.shown = null
+            got.shown = open === "" ? null : { title: open, for_client: false, client: "" }
             got.routes = []
             got.profile = null
-            // A new answer each time, as Rust's (a string the same as before would say nothing).
-            got.number = ++mock.viewNumber
+            // As Rust's `page_view`: the same state gives the same string, and its setter then says nothing.
             mock.projectsView = JSON.stringify(got)
         }
 
@@ -197,6 +195,18 @@ Item {
             compare(mock.asHours, 1)
             compare(listed(page), ["Community garden"], "the hours' again")
             filter.fold()
+        }
+
+        // Review of 0.2.6: Rust's answer for a project already shown once is the same
+        // string, and cxx-qt's setter says nothing for an equal value.
+        function test_review_a_project_opened_again_after_back_shows() {
+            const page = createTemporaryObject(pageComponent, root)
+            waitForRendering(page)
+            page.open("lumen")
+            verify(page.shown !== null, "first open shows the project")
+            page.back()
+            page.open("lumen")
+            verify(page.shown !== null, "opened again after Back: the project is shown")
         }
 
         function test_the_time_changing_reads_it_again() {
