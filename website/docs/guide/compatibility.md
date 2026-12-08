@@ -246,6 +246,8 @@ Sioul writes what it says about its own working to a plain text file: `%LOCALAPP
 
 Windows' own error reports stay on for Sioul (they hold no copy of its memory's heap). For a window that no longer answers: Task Manager ▸ Details ▸ right-click `sioul-app.exe` ▸ Create dump file, before you end it. A dump holds what Sioul held, your messages included: keep it on your computer. Each release has the programs' debug symbols beside its installer (`sioul-…-windows-symbols.zip`), which make a dump readable.
 
+A second start of Sioul brings the open window forward and leaves, as on Linux and macOS.
+
 ## Not checked yet
 
 Worth trying, and welcome in [GitHub issues](https://github.com/aurelienpierre/sioul/issues) once tried:

@@ -246,6 +246,8 @@ Sioul écrit ce qu’il dit de son propre fonctionnement dans un fichier texte s
 
 Les rapports d’erreur de Windows restent actifs pour Sioul (ils ne gardent aucune copie du tas de sa mémoire). Pour une fenêtre qui ne répond plus : Gestionnaire des tâches ▸ Détails ▸ clic droit sur `sioul-app.exe` ▸ Créer un fichier de vidage, avant de l’arrêter. Un vidage contient ce que Sioul avait en mémoire, vos messages compris : gardez-le sur votre ordinateur. Chaque version publie les symboles de débogage des programmes à côté de son installateur (`sioul-…-windows-symbols.zip`), qui rendent un vidage lisible.
 
+Un second démarrage de Sioul ramène la fenêtre ouverte au premier plan et s’arrête, comme sous Linux et macOS.
+
 ## Pas encore vérifié {#not-checked-yet}
 
 À essayer, et bienvenu dans les [tickets GitHub](https://github.com/aurelienpierre/sioul/issues) une fois essayé :
