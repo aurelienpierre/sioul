@@ -9113,6 +9113,7 @@ agent-list-written = Un agent d’IA a écrit la liste de « { $title } ».
 agent-step-moved = Un agent d’IA a déplacé l’étape « { $title } » parmi les étapes de « { $whole } ».
 agent-task-to-event = Un agent d’IA a fait de la tâche « { $title } » un rendez-vous, dans { $calendar }.
 agent-event-to-task = Un agent d’IA a fait de l’événement « { $title } » une tâche, dans { $list }.
+agent-setting-changed = Un agent d’IA a réglé « { $key } » sur { $value }.
 event-delete-with-others = Une réunion avec d’autres n’est jamais supprimée ici : son serveur l’annulerait ou la déclinerait pour eux. Répondez-y, ou supprimez-la dans son application d’agenda.
 event-change-with-others = Une réunion avec d’autres garde son heure, son titre, son lieu, ses notes et son agenda tels que son organisateur les a mis : son serveur préviendrait chaque invité d’un changement. Votre temps autour, ses coûts et votre rappel se changent ici.
 event-organizes-guests = Il vous nomme organisateur d’invités : écrit ici, votre serveur les inviterait. Les invités s’ajoutent depuis le formulaire de l’événement, qui dit d’abord qui en est prévenu.

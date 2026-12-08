@@ -9049,6 +9049,7 @@ agent-list-written = An AI agent wrote the list of “{ $title }”.
 agent-step-moved = An AI agent moved the step “{ $title }” among the steps of “{ $whole }”.
 agent-task-to-event = An AI agent made the task “{ $title }” an appointment, in { $calendar }.
 agent-event-to-task = An AI agent made the event “{ $title }” a task, in { $list }.
+agent-setting-changed = An AI agent set “{ $key }” to { $value }.
 event-delete-with-others = A meeting with others is never deleted here: its server would cancel or decline it for them. Answer it, or delete it in its own calendar app.
 event-change-with-others = A meeting with others keeps its time, title, place, notes and calendar as its organizer set them: its server would tell every guest of a change. Your time around it, its costs and your reminder change here.
 event-organizes-guests = It names you as the organizer of guests: written here, your server would invite them. Guests are invited from the event's form, which says first who hears of it.

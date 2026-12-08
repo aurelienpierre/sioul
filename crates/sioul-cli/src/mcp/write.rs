@@ -148,36 +148,98 @@ pub(super) fn edit_rule(s: &Session, args: &Args) -> Result<Answer, String> {
     })
 }
 
-/// Read or change one value in the default profile's main TOML configuration.
-/// All IO goes through `crate::files`, which routes profile files through the
-/// sealed-store door once the profile has been sealed.
+/// The settings an agent may read and change through `edit_config`, each
+/// with why it is safe (review of 8 December 2026, B1): how Sioul looks and
+/// how it counts a day, nothing that reaches a server, a secret, a path, a
+/// format, what reaches the person, a pause, health or consent. Every other
+/// key is refused, one added to Sioul tomorrow included, until it is written
+/// here with its reason. A key is a leaf, never a table (a table set whole
+/// would drop the keys it holds).
+pub(super) const AGENT_EDITABLE: &[(&str, &str)] = &[
+    ("language", "The language Sioul speaks; nothing leaves this computer."),
+    ("theme", "Sioul's light or dark look."),
+    ("reading.family", "The font of long text."),
+    ("reading.size", "The size of long text."),
+    ("reading.spacing", "The line height of long text."),
+    ("mail.threads", "Whether folders show mail by conversation."),
+    ("tasks.estimate", "The minutes counted for a task without an estimate."),
+    ("planning.window_days", "How many past days the planning learns from."),
+    ("agenda.day_start", "The hour the day planning opens on."),
+    ("agenda.between", "The minutes kept between two events."),
+    ("agenda.new_event", "The minutes a new event lasts."),
+];
+
+/// Whether an agent may change `key`: one of `AGENT_EDITABLE`, exactly.
+pub(super) fn agent_may_set(key: &str) -> bool {
+    AGENT_EDITABLE.iter().any(|(allowed, _)| *allowed == key)
+}
+
+/// The value at a dotted key of a parsed configuration; None when unset.
+fn value_at<'a>(table: &'a toml::Table, key: &str) -> Option<&'a toml::Value> {
+    let mut parts = key.split('.');
+    let mut value = table.get(parts.next()?)?;
+    for part in parts {
+        value = value.as_table()?.get(part)?;
+    }
+    Some(value)
+}
+
+/// The values of `AGENT_EDITABLE` in a configuration's text, as JSON (null:
+/// unset, Sioul's default): never the text itself, which holds accounts,
+/// sites, invoices' bank details and words of the person's own (B2).
+fn agent_values(text: &str) -> Result<serde_json::Map<String, serde_json::Value>, String> {
+    let table: toml::Table = text.parse().map_err(|e| format!("config.toml cannot be read as TOML: {e}"))?;
+    Ok(AGENT_EDITABLE
+        .iter()
+        .map(|(key, _)| ((*key).to_string(), value_at(&table, key).and_then(|v| serde_json::to_value(v).ok()).unwrap_or(serde_json::Value::Null)))
+        .collect())
+}
+
+/// Read or change one value in the default profile's main TOML configuration,
+/// among the keys an agent may change (`AGENT_EDITABLE`). All IO goes through
+/// `crate::files`, which routes profile files through the sealed-store door
+/// once the profile has been sealed. A change is said in the window with Undo.
 pub(super) fn edit_config(s: &Session, args: &Args) -> Result<Answer, String> {
     let action = args.needed("action")?;
-    if action == "list" {
-        let keys = editable_config_keys()?;
-        return Ok(Answer {
-            text: "Supported file: config.toml (the default profile only). Use read to inspect it, then set one of the listed keys with a TOML literal. MCP access and consent settings cannot be changed here; change those in Sioul's Settings. Changes are written through the sealed-store door; passwords and keys are not in this file.".into(),
-            data: json!({ "files": ["config.toml"], "actions": ["list", "read", "set"], "keys": keys }),
-        });
-    }
-    if !matches!(action.as_str(), "read" | "set") {
+    if !matches!(action.as_str(), "list" | "read" | "set") {
         return Err("action is list, read or set.".into());
     }
     if args.text("file")?.as_deref().is_some_and(|file| file != "config.toml") {
         return Err("Only config.toml is supported; other profile files are not settings.".into());
     }
-    let key = if action == "set" {
-        let key = args.needed("key")?;
-        if key == "mcp" || key.starts_with("mcp.") {
-            return Err("MCP access and consent settings cannot be changed through edit_config; change them in Sioul's Settings.".into());
-        }
-        if !editable_config_keys()?.iter().any(|allowed| allowed == &key) {
-            return Err(format!("“{key}” is not a supported configuration key and cannot be changed through MCP."));
-        }
-        Some(key)
-    } else {
-        None
-    };
+    if action == "list" {
+        let keys = editable_config_keys()?;
+        let why: serde_json::Map<String, serde_json::Value> = AGENT_EDITABLE.iter().filter(|(k, _)| keys.iter().any(|key| key == k)).map(|(k, w)| ((*k).to_string(), json!(w))).collect();
+        return Ok(Answer {
+            text: format!(
+                "An agent may read and change these settings of config.toml (the default profile), and no other: {}. Use read for their values, then set one with a TOML literal. Everything else (accounts, sites, servers, folders, the sharing, what reaches the person, pauses, health, consent) is changed by the person in Sioul's Settings. Each change is said in Sioul's window with Undo.",
+                keys.join(", ")
+            ),
+            data: json!({ "files": ["config.toml"], "actions": ["list", "read", "set"], "keys": keys, "why": why }),
+        });
+    }
+    if action == "read" {
+        // The values of the keys an agent may change, parsed; never the file's text.
+        let source = match crate::files::read_to_string(&s.config_path) {
+            Ok(text) => text,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
+            Err(e) => return Err(format!("The configuration cannot be read: {e}")),
+        };
+        let values = agent_values(&source)?;
+        let lines: Vec<String> = values.iter().map(|(key, value)| if value.is_null() { format!("{key}: unset (Sioul's default)") } else { format!("{key} = {value}") }).collect();
+        return Ok(Answer {
+            text: format!("The settings an agent may change, as config.toml says them now:\n{}\nOther settings are not given to agents.", lines.join("\n")),
+            data: json!({ "file": "config.toml", "values": values }),
+        });
+    }
+
+    let key = args.needed("key")?;
+    if key == "mcp" || key.starts_with("mcp.") {
+        return Err("MCP access and consent settings cannot be changed through edit_config; change them in Sioul's Settings.".into());
+    }
+    if !agent_may_set(&key) {
+        return Err(format!("“{}” is not a setting an agent may change; list says which are. The person changes it in Sioul's Settings.", one_line(&key)));
+    }
 
     // A custom --config file may be outside Sioul's four profile folders and
     // therefore outside the sealed store. Refuse rather than write it in clear.
@@ -195,43 +257,40 @@ pub(super) fn edit_config(s: &Session, args: &Args) -> Result<Answer, String> {
         return Err("config.toml is not currently routed through the sealed store (it may be a link or not yet moved into the store); no configuration was changed.".into());
     }
 
-    if action == "read" {
-        let source = crate::files::read_to_string(&path).map_err(|e| format!("The sealed configuration cannot be read: {e}"))?;
-        return Ok(Answer {
-            text: source.clone(),
-            data: json!({ "file": "config.toml", "content": source }),
-        });
-    }
-
-    let key = key.ok_or_else(|| "A key is required when setting a value.".to_string())?;
     let literal = args.body("body")?;
     if literal.is_empty() {
         return Err("value is one TOML literal, for example true, 12, \"en\" or [\"a\", \"b\"].".into());
     }
-    sioul_core::config::set_toml_literal(&path, &key, &literal).map_err(|e| format!("The sealed configuration was not changed: {e}"))?;
-
+    let line = s.say("agent-setting-changed", &[("key", key.clone()), ("value", one_line(&literal.chars().take(80).collect::<String>()))]);
+    set_and_say(&path, &key, &literal, line.clone())?;
     Ok(Answer {
-        text: format!("Updated {key} in config.toml through Sioul's sealed store. The previous version remains recoverable in the store."),
+        text: format!("{line} Sioul's window says so, with Undo."),
         data: json!({ "file": "config.toml", "key": key, "updated": true, "sealed": true }),
     })
 }
 
-/// Keys declared by Sioul's configuration catalogue that the MCP editor may
-/// change. Array entries and user-chosen map keys need dedicated operations;
-/// MCP access controls belong to the person in Sioul's Settings.
+/// One setting written, and said in the window with Undo (B3): the file as
+/// it was before and after, which the window's Undo puts back while it is
+/// still as the agent left it (`agentwrites`). Nothing said when nothing changed.
+pub(super) fn set_and_say(path: &Path, key: &str, literal: &str, line: String) -> Result<(), String> {
+    let before = crate::files::read_to_string(path).ok();
+    sioul_core::config::set_toml_literal(path, key, literal).map_err(|e| format!("The sealed configuration was not changed: {e}"))?;
+    let change = sioul_core::agentwrites::FileChange::of(path, before);
+    if change.before != change.after {
+        super::items::say_in_window(line, vec![change]);
+    }
+    Ok(())
+}
+
+/// The keys an agent may change (`AGENT_EDITABLE`) that Sioul's configuration
+/// catalogue declares: one renamed in the catalogue stops being offered.
 fn editable_config_keys() -> Result<Vec<String>, String> {
     let catalogue: serde_json::Value = serde_json::from_str(sioul_core::config::KEY_CATALOG_JSON)
         .map_err(|e| format!("Sioul's configuration key catalogue cannot be read: {e}"))?;
     let fields = catalogue.get("fields").and_then(serde_json::Value::as_array)
         .ok_or_else(|| "Sioul's configuration key catalogue has no fields list.".to_string())?;
-    let mut keys: Vec<String> = fields.iter()
-        .filter_map(|field| field.get("path").and_then(serde_json::Value::as_str))
-        .filter(|path| !path.starts_with("mcp.") && *path != "mcp" && !path.contains("[]") && !path.contains('<'))
-        .map(str::to_owned)
-        .collect();
-    keys.sort();
-    keys.dedup();
-    Ok(keys)
+    let declared: Vec<&str> = fields.iter().filter_map(|field| field.get("path").and_then(serde_json::Value::as_str)).collect();
+    Ok(AGENT_EDITABLE.iter().map(|(key, _)| *key).filter(|key| declared.contains(key)).map(str::to_owned).collect())
 }
 
 /// The longest address taken: a link, not a document.

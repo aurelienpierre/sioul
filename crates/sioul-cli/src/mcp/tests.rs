@@ -906,17 +906,94 @@ fn config_editor_refuses_to_write_an_unsealed_profile() {
     assert!(text(&listed).contains("config.toml"), "{}", text(&listed));
     assert!(listed["structuredContent"]["keys"].as_array().unwrap().iter().any(|key| key == "language"));
     assert!(!listed["structuredContent"]["keys"].as_array().unwrap().iter().any(|key| key.as_str().unwrap().starts_with("mcp.")));
+    assert!(listed["structuredContent"]["why"]["language"].is_string(), "{listed}");
 
     let refused = call(&mut server, "edit_config", json!({ "action": "set", "file": "config.toml", "key": "mcp.texts", "body": "true" }));
     assert_eq!(refused["isError"], true, "{refused}");
     assert!(text(&refused).contains("MCP access and consent settings cannot be changed"), "{}", text(&refused));
     let unknown = call(&mut server, "edit_config", json!({ "action": "set", "file": "config.toml", "key": "not_a_real_setting", "body": "true" }));
     assert_eq!(unknown["isError"], true, "{unknown}");
-    assert!(text(&unknown).contains("not a supported configuration key"), "{}", text(&unknown));
+    assert!(text(&unknown).contains("not a setting an agent may change"), "{}", text(&unknown));
     let supported = call(&mut server, "edit_config", json!({ "action": "set", "file": "config.toml", "key": "language", "body": "\"fr\"" }));
     assert_eq!(supported["isError"], true, "{supported}");
     assert!(text(&supported).contains("no sealed store"), "{}", text(&supported));
     assert_eq!(std::fs::read(&path).unwrap(), before, "a refused change must leave the profile untouched");
+}
+
+/// The settings an agent may change are an allow-list (review of 8
+/// December 2026, B1): `list` offers none that reaches a server, a secret, a
+/// path, the sharing, a format, what reaches the person, a pause or consent,
+/// and `set` refuses them before anything else is looked at.
+#[test]
+fn an_agent_changes_only_the_settings_meant_for_agents() {
+    let mut server = server();
+    let listed = call(&mut server, "edit_config", json!({ "action": "list" }));
+    let keys: Vec<String> = listed["structuredContent"]["keys"].as_array().unwrap().iter().map(|k| k.as_str().unwrap().to_string()).collect();
+    for kept in ["bitwarden.server", "plain.carry", "plain.account", "case_store", "notes_folder", "known_senders", "blocked_senders", "share_projects", "history_weeks", "format", "pause", "pause.doses", "pause.helps", "reminders.doses_in_sleep", "reading", "spam", "bitwarden", "device_kind", "extensions", "dnd", "reach", "quiet", "screening", "attention", "notify", "calls"] {
+        assert!(!keys.iter().any(|k| k == kept), "{kept} is not offered to agents: {keys:?}");
+        let refused = call(&mut server, "edit_config", json!({ "action": "set", "file": "config.toml", "key": kept, "body": "\"x\"" }));
+        assert_eq!(refused["isError"], true, "{refused}");
+        assert!(text(&refused).contains("not a setting an agent may change"), "{kept}: {}", text(&refused));
+    }
+    // Each key of the list a leaf Sioul declares, none of a kind kept from agents.
+    let catalogue: Value = serde_json::from_str(sioul_core::config::KEY_CATALOG_JSON).unwrap();
+    let declared: Vec<&str> = catalogue["fields"].as_array().unwrap().iter().filter_map(|f| f["path"].as_str()).collect();
+    let refused_prefixes = ["mcp", "bitwarden", "plain", "extensions", "case_store", "notes_folder", "known_senders", "blocked_senders", "share_", "format", "pause", "attention", "reach", "dnd", "screening", "quiet", "reminders", "notify", "calls", "device", "account", "site", "invoice", "github", "storage", "health", "free_time", "time_off", "routine", "map", "weather", "words", "porch"];
+    for (key, why) in super::write::AGENT_EDITABLE {
+        assert!(declared.contains(key), "{key} is declared by Sioul's catalogue");
+        assert!(!declared.iter().any(|d| d.starts_with(&format!("{key}."))), "{key} is a leaf, not a table");
+        assert!(!refused_prefixes.iter().any(|p| key.starts_with(p)), "{key} is of a kind kept from agents");
+        assert!(why.ends_with('.') && why.len() > 10, "{key} says why it is safe");
+        assert!(keys.iter().any(|k| k == key), "{key} is listed");
+    }
+}
+
+/// `edit_config read` gives the values of the settings an agent may change,
+/// parsed, and nothing else of config.toml (review of 8 December 2026, B2):
+/// no bank detail, no site (a health portal among them), no account, no
+/// words of the person's own; the file needs no sealed store to be read so.
+#[test]
+fn reading_the_settings_gives_only_what_agents_may_change() {
+    let home = home();
+    let path = home.root.join("config/sioul/config-read.toml");
+    let source = format!(
+        "theme = \"dark\"\n{}\n[reading]\nsize = 19\n\n[pause]\nhelps = [\"Quillaine breathing words\"]\ngrounding = \"Quillaine grounding words\"\n\n[invoice]\nname = \"Quillaine Studio\"\n\n[[invoice.bank]]\nholder = \"Quillaine\"\niban = \"FR7630006000011234567890189\"\n\n[[site]]\nid = \"doctor\"\nurl = \"https://portal.ferngale-health.example\"\ncategories = [\"Santé\"]\n",
+        std::fs::read_to_string(&home.config).unwrap()
+    );
+    std::fs::write(&path, source).unwrap();
+    let mut server = Server::new(&path, "en");
+    let read = call(&mut server, "edit_config", json!({ "action": "read" }));
+    assert_eq!(read["isError"], false, "{read}");
+    let values = &read["structuredContent"]["values"];
+    assert_eq!(values["language"], "en", "{read}");
+    assert_eq!(values["theme"], "dark", "{read}");
+    assert_eq!(values["reading.size"], 19, "{read}");
+    assert!(values["agenda.between"].is_null(), "unset: null");
+    let all = read.to_string();
+    for kept in ["FR76", "3000 6000", "Quillaine", "ferngale", "Santé", "jane@example.org", "imap.example.org", "outside_projects", "case_store", "maildir"] {
+        assert!(!all.contains(kept), "{kept} never reaches an agent: {all}");
+    }
+    let _ = std::fs::remove_file(path);
+}
+
+/// A setting an agent changed is said in the window with Undo, as its
+/// other writes are (review of 8 December 2026, B3): the journal the window
+/// reads holds the line and the file before and after, and Undo puts the
+/// file back.
+#[test]
+fn a_setting_an_agent_changed_is_said_with_undo() {
+    let home = home();
+    let path = home.root.join("config/sioul/config-said.toml");
+    std::fs::write(&path, "language = \"en\"\n").unwrap();
+    let line = format!("An AI agent set “agenda.between” to 15 ({}).", std::process::id());
+    super::write::set_and_say(&path, "agenda.between", "15", line.clone()).unwrap();
+    let (said, _) = sioul_core::agentwrites::since(0);
+    let said = said.into_iter().find(|s| s.line == line).expect("the change is in the window's journal");
+    assert_eq!(said.files.len(), 1);
+    assert!(said.files[0].after.as_deref().unwrap().contains("between = 15"), "{said:?}");
+    assert!(said.put_back(), "Undo puts it back");
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), "language = \"en\"\n");
+    let _ = std::fs::remove_file(path);
 }
 
 /// A message without a Message-ID is read by its address
@@ -1596,6 +1673,7 @@ fn health_never_reaches_an_agent() {
     use Expect::{Answers, Kept, Refused};
     let asks: Vec<(&str, Value, Expect)> = vec![
         ("edit_config", json!({ "action": "list" }), Answers),
+        ("edit_config", json!({ "action": "read" }), Answers),
         ("list_rules", json!({}), Answers),
         ("preview_rule", json!({
             "rule": {
