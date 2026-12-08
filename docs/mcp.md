@@ -29,7 +29,7 @@ In `claude_desktop_config.json` (macOS: `~/Library/Application Support/Claude/`;
   }
 }
 ```
-The full path: Claude Desktop does not read your shell's `PATH` (on Windows, `"C:\\Users\\you\\.cargo\\bin\\sioul.exe"`). `"args": ["--language", "fr", "mcp"]` for French.
+The full path: Claude Desktop does not read your shell's `PATH` (on Windows, `"C:\\Users\\you\\.cargo\\bin\\sioul.exe"`, or `"C:\\Users\\you\\AppData\\Local\\Programs\\Sioul\\sioul.exe"` from the per-user installer). On Windows, closing Claude Desktop's window leaves it running in the notification area, and it reads the file only when it starts: quit it from there. A server missing from its developer area means the file was not read; a server listed with an error means the command did not start. `"args": ["--language", "fr", "mcp"]` for French.
 
 ## A new program, the same connection
 A client keeps `sioul mcp` running for as long as it runs itself, days at times. When an install puts a new Sioul in place (`tools/install.sh`, a package, `cargo install`), the server takes it up by itself: the agent gets the new tools without a restart of its client.

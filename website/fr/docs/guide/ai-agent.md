@@ -49,7 +49,12 @@ Un agent peut aussi vous aider à configurer Sioul en lisant ce guide. Dans l’
     ```
 
     En JSON, chaque barre oblique inverse d’un chemin Windows doit être doublée (`\\`). Gardez les autres entrées déjà présentes : si le fichier contient un objet `mcpServers`, ajoutez `sioul` à cet objet au lieu d’en créer un deuxième.
-    4. Enregistrez le fichier, puis quittez complètement Claude Desktop et relancez-le. Sioul devrait apparaître comme connecté dans la zone développeur/MCP. Sinon, vérifiez le chemin et la ponctuation JSON, puis redémarrez Claude Desktop. Sioul doit être installé sur le même ordinateur Windows ; cette connexion locale ne se connecte pas à Sioul sur un téléphone.
+    4. Enregistrez le fichier, puis quittez complètement Claude Desktop et relancez-le. Fermer sa fenêtre ne suffit pas : Claude Desktop reste ouvert dans la zone de notification, près de l’horloge, et ne lit son fichier de configuration qu’au démarrage. Faites un clic droit sur son icône à cet endroit, choisissez **Quit** (Quitter), puis rouvrez-le. Sioul devrait alors apparaître comme connecté dans la zone développeur/MCP.
+
+        - **Sioul n’apparaît pas du tout** : Claude Desktop n’a pas lu le fichier. Le plus souvent, il n’a pas été complètement quitté ; quittez-le depuis la zone de notification et rouvrez-le. Sinon, ouvrez le fichier depuis **Edit Config** pour être sûr que c’est bien celui que lit Claude Desktop, et vérifiez sa ponctuation JSON : une seule erreur lui fait ignorer tout le fichier.
+        - **Sioul apparaît, avec une erreur** : Claude Desktop a lu le fichier mais n’a pas pu lancer `sioul.exe`. Vérifiez le chemin, avec chaque barre oblique inverse doublée.
+
+        Sioul doit être installé sur le même ordinateur Windows ; cette connexion locale ne se connecte pas à Sioul sur un téléphone.
 
     Pour que les outils de Sioul répondent en français : `"args": ["--language", "fr", "mcp"]`.
 
@@ -90,7 +95,7 @@ Un agent peut aussi vous aider à configurer Sioul en lisant ce guide. Dans l’
 
     Les applications de conversation ne savent pas toutes lancer un programme MCP local. La connexion Sioul décrite ici utilise **l’entrée et la sortie standard sur le même ordinateur** ; les connexions MCP de ChatGPT, lorsqu’elles sont disponibles, visent des serveurs distants accessibles par Internet et ne lancent pas directement ce `sioul.exe` sous Windows. Ne créez pas de tunnel public et n’exposez pas votre ordinateur pour faire fonctionner cette connexion locale. Vous pouvez tout de même demander de l’aide à ChatGPT en lui donnant les liens publics du guide ou en collant les instructions utiles, mais cela ne le connecte pas à vos données Sioul. La prise en charge MCP à distance dépend du produit ChatGPT, de l’offre et des fonctions de connecteur ou de développement disponibles ; consultez la [documentation OpenAI sur MCP et les connecteurs](https://help.openai.com/) pour connaître les possibilités actuelles. Le transport HTTP de Sioul est une interface technique, pas une connexion ChatGPT publique prête à l’emploi.
 
-`sioul mcp` a été testé seul, et tourne dans Claude Code : le 10 novembre 2026, une session y a listé ses outils et l’un d’eux, en lecture seule, a répondu. Il n’a pas encore été essayé dans Claude Desktop. Si quelque chose ne marche pas, un mot dans [les tickets GitHub](https://github.com/aurelienpierre/sioul/issues) aide.
+`sioul mcp` a été testé seul, et tourne dans Claude Code : le 10 novembre 2026, une session y a listé ses outils et l’un d’eux, en lecture seule, a répondu. Le 8 décembre 2026, il a tourné dans Claude Desktop sous Windows, avec Sioul installé pour un seul utilisateur (`%LOCALAPPDATA%\Programs\Sioul\sioul.exe`) : Claude Desktop a listé ses outils et l’un d’eux, en lecture seule, a répondu. Il n’a pas encore été essayé dans Claude Desktop sous macOS. Si quelque chose ne marche pas, un mot dans [les tickets GitHub](https://github.com/aurelienpierre/sioul/issues) aide.
 
 **Le déconnecter.** Dans Claude Code : `claude mcp remove sioul --scope user` (ou sans `--scope user` pour une connexion faite dans un seul dossier). Dans Claude Desktop : retirez l’entrée `sioul` de `mcpServers` dans son fichier de configuration, puis quittez et relancez Claude Desktop. Sioul ne répond alors plus à aucun agent. Pour le garder connecté mais fermé, fermez chaque projet aux agents et laissez fermées les choses d’aucun projet (Paramètres ▸ Agents d’IA) ; un changement vaut dès la requête suivante de l’agent.
 

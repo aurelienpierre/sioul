@@ -49,7 +49,12 @@ An agent can also help you set up Sioul by reading this user guide. In the agent
     ```
 
     In JSON, each backslash in a Windows path must be doubled (`\\`). Keep any other existing entries in the file; if it already has an `mcpServers` object, add `sioul` inside that object rather than creating a second one.
-    4. Save the file and fully quit and reopen Claude Desktop. Its developer/MCP area should show Sioul as connected. If it does not, check the path and JSON punctuation, then restart Claude Desktop. Sioul must be installed on the same Windows computer; the connection is local and does not connect to Sioul on a phone.
+    4. Save the file and fully quit and reopen Claude Desktop. Closing its window is not enough: Claude Desktop keeps running in the notification area, by the clock, and reads its config file only when it starts. Right-click its icon there and choose **Quit**, then open it again. Its developer/MCP area should then show Sioul as connected.
+
+        - **Sioul is not listed at all**: Claude Desktop has not read the file. Most often it was not fully quit; quit it from the notification area and open it again. Otherwise, open the file from **Edit Config** to be sure it is the one Claude Desktop reads, and check its JSON punctuation: one mistake makes it ignore the whole file.
+        - **Sioul is listed, with an error**: Claude Desktop read the file but could not start `sioul.exe`. Check the path, with every backslash doubled.
+
+        Sioul must be installed on the same Windows computer; the connection is local and does not connect to Sioul on a phone.
 
     For French responses from Sioul's tools, set `"args": ["--language", "fr", "mcp"]`.
 
@@ -90,7 +95,7 @@ An agent can also help you set up Sioul by reading this user guide. In the agent
 
     Sioul currently provides local MCP over **standard input and output** only; it has no Streamable HTTP transport or OAuth for remote connections. ChatGPT cannot directly launch the local `sioul mcp` process. Some supported ChatGPT products may offer a secure tunnel for a local MCP server, but Sioul is not ready to use one until it implements Streamable HTTP and suitable authentication. Do not expose your computer or publish a tunnel address as a workaround. See [OpenAI's MCP/connector documentation](https://help.openai.com/) for current product availability.
 
-`sioul mcp` has been tested on its own, and runs inside Claude Code: on 10 November 2026 a session there listed its tools and a read-only one answered. It has not yet been tried inside Claude Desktop. If something does not work, a word in [GitHub issues](https://github.com/aurelienpierre/sioul/issues) helps.
+`sioul mcp` has been tested on its own, and runs inside Claude Code: on 10 November 2026 a session there listed its tools and a read-only one answered. On 8 December 2026 it ran inside Claude Desktop on Windows, with Sioul installed for one user (`%LOCALAPPDATA%\Programs\Sioul\sioul.exe`): Claude Desktop listed its tools and a read-only one answered. It has not yet been tried inside Claude Desktop on macOS. If something does not work, a word in [GitHub issues](https://github.com/aurelienpierre/sioul/issues) helps.
 
 **Disconnecting.** In Claude Code: `claude mcp remove sioul --scope user` (or without `--scope user` for a connection made in one folder). In Claude Desktop: remove the `sioul` entry from `mcpServers` in its configuration file, then quit and start Claude Desktop again. Sioul then answers no agent. To keep it connected but closed, close each project to agents and leave things in no project closed (Settings ▸ AI agents); a change applies at the agent's next request.
 
