@@ -54,6 +54,34 @@ Item {
         }
     }
 
+    // As asked.rs (review of 0.2.6): the answer last made for a key at once; `answered`
+    // only when it changed.
+    QtObject {
+        id: likeRust
+
+        signal answered(string key, string answer)
+        property var kept: ({})
+        function ask(kind, args) {
+            const key = kind + " " + args
+            const before = likeRust.kept[key] || ""
+            const made = "status of [" + args + "]"
+            Qt.callLater(() => {
+                if (likeRust.kept[key] !== made) {
+                    likeRust.kept[key] = made
+                    likeRust.answered(key, made)
+                }
+            })
+            return before
+        }
+    }
+
+    Asked {
+        id: status
+
+        sioul: likeRust
+        kind: "share-status"
+    }
+
     TestCase {
         name: "Asked"
         when: windowShown
@@ -63,6 +91,19 @@ Item {
             backend.asks = []
             rows.text = ""
             root.arrived = []
+        }
+
+        // Review of 0.2.6: Settings ▸ sharing's folder A, then B, then A again shows A's state, not B's.
+        function test_a_key_asked_again_shows_its_own_answer() {
+            status.args = "A"
+            status.again()
+            tryCompare(status, "text", "status of [A]")
+            status.args = "B"
+            status.again()
+            tryCompare(status, "text", "status of [B]")
+            status.args = "A"
+            status.again()
+            tryCompare(status, "text", "status of [A]", 1000, "A asked again: A's answer, not B's")
         }
 
         function test_nothing_known_until_the_answer_comes() {
