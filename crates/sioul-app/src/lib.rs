@@ -268,6 +268,10 @@ unsafe extern "C" {
     /// strings, the program's arguments, which it copies; made with `new`.
     #[cfg(not(target_os = "android"))]
     fn sioul_new_application(count: i32, values: *const *const std::ffi::c_char) -> *mut std::ffi::c_void;
+    /// On Windows, the error output and Qt's messages written to `path`, a
+    /// UTF-16 file name ending with a zero (cpp/windowslog.cpp); true when done.
+    #[cfg(windows)]
+    fn sioul_log_to_file(path: *const u16) -> bool;
     /// Sioul's own icon on its windows (cpp/appicon.cpp); once the application is made.
     #[cfg(not(target_os = "android"))]
     fn sioul_set_window_icon();
@@ -327,6 +331,47 @@ pub(crate) fn timing(what: &str) {
 /// panics when the system refuses a thread.
 pub(crate) fn spawn_named<T: Send + 'static>(name: &str, work: impl FnOnce() -> T + Send + 'static) -> std::thread::JoinHandle<T> {
     std::thread::Builder::new().name(name.to_string()).spawn(work).expect("failed to spawn thread")
+}
+
+/// The window's log file on Windows: `%LOCALAPPDATA%\state\sioul\log\sioul.log`.
+#[cfg(windows)]
+const LOG_NAME: &str = "sioul.log";
+
+/// Past this size, the log is kept as `sioul.old.log` at the next start and a new one begun.
+#[cfg(windows)]
+const LOG_MOST: u64 = 1024 * 1024;
+
+/// On Windows, what Sioul writes on its error output (each program's own
+/// lines: what it could not do, the times of its start with SIOUL_TIMING,
+/// locks waited for, never a message's text, a password or a key) and Qt's
+/// messages (the graphics backend chosen at the start among them) go to a
+/// plain text file in the state folder's `log` (kept in clear by rule,
+/// `files::stays_plain`, so that it can be read after a hang without Sioul):
+/// Sioul is a window program there, and what it said went nowhere (issue
+/// #4, 8 December 2026). Started from a terminal that keeps its error output
+/// (`2> file`), it stays there. Two files at most: past a megabyte, the last
+/// one is kept as `sioul.old.log`.
+#[cfg(windows)]
+fn windows_log() {
+    use std::os::windows::ffi::OsStrExt;
+    use std::os::windows::io::AsRawHandle;
+    if !std::io::stderr().as_raw_handle().is_null() {
+        return;
+    }
+    // In clear by rule (`log/`): the door leaves it the system's file.
+    let folder = sioul_core::config::state_dir().join("log");
+    if crate::files::create_dir_all(&folder).is_err() {
+        return;
+    }
+    let path = folder.join(LOG_NAME);
+    if crate::files::metadata(&path).is_ok_and(|m| m.len() > LOG_MOST) {
+        let _ = crate::files::rename(&path, folder.join("sioul.old.log"));
+    }
+    let wide: Vec<u16> = path.as_os_str().encode_wide().chain(std::iter::once(0)).collect();
+    // SAFETY: a zero-terminated UTF-16 name alive for the call, which only reads it; before any thread writes.
+    if unsafe { sioul_log_to_file(wide.as_ptr()) } {
+        eprintln!("Sioul {} started at {} (process {})", sioul_core::build::DESCRIBED, jiff::Timestamp::now(), std::process::id());
+    }
 }
 
 /// Whether the start is timed: always on Android, else with SIOUL_TIMING.
@@ -559,6 +604,9 @@ pub fn run() -> i32 {
     unsafe { cxx_qt_init_crate_sioul_app() };
     // Mail, keys, drafts and caches are kept in folders that are yours alone.
     sioul_core::config::make_private_dirs();
+    // On Windows, what Sioul says of its own working goes to a log file (no terminal there).
+    #[cfg(windows)]
+    windows_log();
     // A phone's notes folder written down once, at its first start: its own storage,
     // never derived again; a blank phone's lists kept private (docs/notes-folder.md, "On a phone").
     if let Some(phone) = sioul_core::config::Phone::here()

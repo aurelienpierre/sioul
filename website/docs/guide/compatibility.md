@@ -240,6 +240,12 @@ How to connect one, and what it may see: [Using an AI agent](ai-agent.md).
 
 On Ubuntu 24.04 and later, the AppImage runs sites without Chromium's sandbox: prefer the Flatpak there ([Install](install.md#download)). **Not supported**: iPhone and iPad.
 
+### When Sioul hangs or stops on Windows {#windows-log}
+
+Sioul writes what it says about its own working to a plain text file: `%LOCALAPPDATA%\state\sioul\log\sioul.log` (paste that line into the File Explorer's address bar). It holds what Sioul could not do, the locks it waited for, the graphics it draws with, and when it started; never a message's text, a password or a key. Past a megabyte, the older lines move to `sioul.old.log` at the next start. When you report a problem, attach that file.
+
+Windows' own error reports stay on for Sioul (they hold no copy of its memory's heap). For a window that no longer answers: Task Manager ▸ Details ▸ right-click `sioul-app.exe` ▸ Create dump file, before you end it. A dump holds what Sioul held, your messages included: keep it on your computer. Each release has the programs' debug symbols beside its installer (`sioul-…-windows-symbols.zip`), which make a dump readable.
+
 ## Not checked yet
 
 Worth trying, and welcome in [GitHub issues](https://github.com/aurelienpierre/sioul/issues) once tried:

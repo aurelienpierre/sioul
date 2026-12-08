@@ -66,12 +66,13 @@ Name: "{autodesktop}\Sioul"; Filename: "{app}\sioul-app.exe"; IconFilename: "{ap
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
-; Windows Error Reporting leaves Sioul's two programs out, for you alone: each
-; writes this at its start (crates/sioul-core/src/coredump.rs); the uninstall
-; takes it away.
+; Windows Error Reporting is left on for Sioul's two programs since 0.2.6, so
+; that a hang or a crash leaves Windows' own report (its reports hold no heap:
+; crates/sioul-core/src/coredump.rs). The exclusion an older installer wrote
+; in your part of the registry is taken away.
 [Registry]
-Root: HKCU; Subkey: "Software\Microsoft\Windows\Windows Error Reporting\ExcludedApplications"; ValueType: dword; ValueName: "sioul-app.exe"; ValueData: 1; Flags: uninsdeletevalue
-Root: HKCU; Subkey: "Software\Microsoft\Windows\Windows Error Reporting\ExcludedApplications"; ValueType: dword; ValueName: "sioul.exe"; ValueData: 1; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Microsoft\Windows\Windows Error Reporting\ExcludedApplications"; ValueType: none; ValueName: "sioul-app.exe"; Flags: deletevalue
+Root: HKCU; Subkey: "Software\Microsoft\Windows\Windows Error Reporting\ExcludedApplications"; ValueType: none; ValueName: "sioul.exe"; Flags: deletevalue
 
 [Run]
 Filename: "{app}\sioul-app.exe"; Description: "{cm:LaunchProgram,Sioul}"; Flags: nowait postinstall skipifsilent

@@ -22,7 +22,8 @@
 //! the notes), the pages Poppler and Tesseract read a scan from,
 //! Qt's own caches, the virus scanner's database, the spam filter's and the
 //! topics' training input (fastText reads it by its path), a job's error
-//! output, and Chromium's profile. Everything else under the four folders is
+//! output, Chromium's profile, and the window's log on Windows (`state/log`,
+//! read after a hang without Sioul). Everything else under the four folders is
 //! sealed once the profile's store exists.
 //!
 //! **A folder of the person's placed inside Sioul's folders** (notes, papers,
@@ -186,7 +187,9 @@ pub fn stays_plain(root: Root, rest: &Path) -> bool {
         // path (ShareActivity.java, its files streamed, up to 32 MB) and Rust takes in; the
         // shared files stay there with their draft until it goes, as `cache/attachments` does.
         Root::Data => matches!(first, "clamav" | "QtWebEngine" | "qtwebengine" | "memos-recording") || (first == "handed" && cfg!(target_os = "android")),
-        Root::State => false,
+        // `log` on Windows: the window's log file, plain text so that it can be
+        // read after a hang without Sioul (lib.rs, `windows_log`).
+        Root::State => first == "log",
         Root::Cache => matches!(first, "sounds" | "favicons" | "downloads" | "captures" | "attachments" | "photos" | "texts" | "texts-attached" | "calls" | "chosen" | "ocr" | "spam" | "qmlcache" | "QtWebEngine" | "qtwebengine") || first.starts_with("qtpipelinecache"),
     }
 }

@@ -20,9 +20,11 @@
 //!   not dumpable can no longer do.
 //! - **macOS and other Unix**: the limit at 0; macOS writes no core file by
 //!   default, and its crash reports hold no memory.
-//! - **Windows**: Windows Error Reporting leaves Sioul out (an exclusion for
-//!   the program's name, yours alone), and a report made all the same holds
-//!   no heap (`WerSetFlags`).
+//! - **Windows**: a report of Windows Error Reporting holds no heap
+//!   (`WerSetFlags`). Since 0.2.6 Sioul is no longer left out of it (the
+//!   exclusion an older Sioul wrote for its name is taken away): after a hang
+//!   or a crash, Windows' own report, with its stacks and without the heap,
+//!   is what says where it stopped (the Windows hang of 8 December 2026).
 //!
 //! `SIOUL_CORE_DUMP=1` in the environment leaves all of this as the system
 //! has it, to debug a crash.
@@ -68,7 +70,7 @@ fn keep_memory_off_disk(allowed: bool) -> Result<(), String> {
         }
     }
     #[cfg(windows)]
-    windows::exclude()?;
+    windows::no_heap()?;
     Ok(())
 }
 
@@ -115,7 +117,6 @@ pub fn core_limit() -> Option<u64> {
 mod windows {
     #[link(name = "wer")]
     unsafe extern "system" {
-        fn WerAddExcludedApplication(exe_name: *const u16, all_users: i32) -> i32;
         fn WerRemoveExcludedApplication(exe_name: *const u16, all_users: i32) -> i32;
         fn WerSetFlags(flags: u32) -> i32;
     }
@@ -129,12 +130,11 @@ mod windows {
         Some(exe.file_name()?.encode_wide().chain(std::iter::once(0)).collect())
     }
 
-    pub(super) fn exclude() -> Result<(), String> {
+    /// A report without the heap; the exclusion an older Sioul wrote taken away.
+    pub(super) fn no_heap() -> Result<(), String> {
+        include();
         // SAFETY: the flags are a plain number.
-        unsafe { WerSetFlags(NO_HEAP) };
-        let Some(name) = program() else { return Err("no program name".into()) };
-        // SAFETY: `name` is a zero-terminated UTF-16 string that outlives the call.
-        let result = unsafe { WerAddExcludedApplication(name.as_ptr(), 0) };
+        let result = unsafe { WerSetFlags(NO_HEAP) };
         if result < 0 { Err(format!("Windows Error Reporting: {result:#x}")) } else { Ok(()) }
     }
 

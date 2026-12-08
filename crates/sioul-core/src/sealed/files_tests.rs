@@ -347,6 +347,10 @@ fn a_memo_being_recorded_stays_in_clear_outside_the_cache() {
     assert!(files::stays_plain(Root::Data, Path::new("memos-recording/2026-11-27 18.40.ogg")));
     assert!(!files::stays_plain(Root::Data, Path::new("notes/memos/2026-11-27 18.40.ogg")));
     assert!(!files::stays_plain(Root::Cache, Path::new("memos-recording/2026-11-27 18.40.ogg")), "only the data folder's");
+    // The window's log on Windows, read after a hang without Sioul; nothing else of the state folder.
+    assert!(files::stays_plain(Root::State, Path::new("log/sioul.log")));
+    assert!(!files::stays_plain(Root::State, Path::new("task-writes.json")));
+    assert!(!files::stays_plain(Root::Data, Path::new("log/sioul.log")), "only the state folder's");
     let base = scratch("memo-recording");
     std::fs::create_dir_all(base.join("data/memos-recording")).unwrap();
     std::fs::write(base.join("data/memos-recording/m.ogg"), b"OggS").unwrap();

@@ -358,6 +358,10 @@ fn main() {
     if !android {
         cpp.extend(["cpp/screencolours.h", "cpp/screencolours.cpp"]);
     }
+    // The window's log file, on Windows (src/lib.rs, `windows_log`).
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
+        cpp.push("cpp/windowslog.cpp");
+    }
     // texts: pictures made small for a multimedia message, on computers (src/attach.rs).
     if !android {
         cpp.push("cpp/pictures.cpp");

@@ -240,6 +240,12 @@ Comment en connecter un, et ce qu’il peut voir : [Avec un agent d’IA](ai-a
 
 Sur Ubuntu 24.04 et suivants, l’AppImage fait tourner les sites sans le bac à sable de Chromium : préférez-y le Flatpak ([Installer](install.md#download)). **Non pris en charge** : iPhone et iPad.
 
+### Quand Sioul se fige ou s’arrête sous Windows {#windows-log}
+
+Sioul écrit ce qu’il dit de son propre fonctionnement dans un fichier texte simple : `%LOCALAPPDATA%\state\sioul\log\sioul.log` (collez cette ligne dans la barre d’adresse de l’Explorateur de fichiers). On y trouve ce que Sioul n’a pas pu faire, les verrous qu’il a attendus, l’affichage graphique qu’il utilise et l’heure de son démarrage ; jamais le texte d’un message, un mot de passe ou une clé. Au-delà d’un mégaoctet, les lignes les plus anciennes passent dans `sioul.old.log` au démarrage suivant. Quand vous signalez un problème, joignez ce fichier.
+
+Les rapports d’erreur de Windows restent actifs pour Sioul (ils ne gardent aucune copie du tas de sa mémoire). Pour une fenêtre qui ne répond plus : Gestionnaire des tâches ▸ Détails ▸ clic droit sur `sioul-app.exe` ▸ Créer un fichier de vidage, avant de l’arrêter. Un vidage contient ce que Sioul avait en mémoire, vos messages compris : gardez-le sur votre ordinateur. Chaque version publie les symboles de débogage des programmes à côté de son installateur (`sioul-…-windows-symbols.zip`), qui rendent un vidage lisible.
+
 ## Pas encore vérifié {#not-checked-yet}
 
 À essayer, et bienvenu dans les [tickets GitHub](https://github.com/aurelienpierre/sioul/issues) une fois essayé :
