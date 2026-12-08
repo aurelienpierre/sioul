@@ -257,10 +257,11 @@ Item {
             }
         }
     }
-    // Turning slowly while it fetches.
+    // Turning slowly while it fetches, and only where it can be seen: an
+    // animation running in a hidden window still ticks sixty times a second.
     RotationAnimator {
         target: refreshButton.glyph
-        running: column.sioul.busy
+        running: column.sioul.busy && refreshButton.visible && column.window.visible
         from: 0
         to: 360
         duration: 1600
