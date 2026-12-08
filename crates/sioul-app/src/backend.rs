@@ -4460,7 +4460,10 @@ pub(crate) fn agendas_setup_view(shared: &Shared) -> String {
 
 /// A view's settings, as JSON (`settings`): readable from any thread, so that
 /// a page that waits on slow reads (every task list, the keyring) asks it off
-/// the window's thread (`projects::show_page`).
+/// the window's thread (`projects::show_page`, `ask("settings-<view>")`). Every
+/// view's helpers touch no Qt object: they read the configuration, the keyring,
+/// statics kept by the window (`colour::said`, `letters::reader_hint`), and on
+/// Android the screen's width through Java (`steps::java`, callable from any thread).
 pub(crate) fn settings_rows(shared: &Arc<Shared>, view: &str) -> String {
     let config = load_config();
     let lists: Vec<(String, String)> = sioul_core::tasks::lists().into_iter().filter(|c| !c.read_only).map(|c| (format!("{}/{}", c.account, c.id), c.label(&config, tr()))).collect();

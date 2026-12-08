@@ -82,6 +82,10 @@ Item {
         }
         page.openId = id
         page.problem = ""
+        // The page Rust made last, when it is this project's: shown at once. Asked again, Rust
+        // may make the very same text, and its setter then says nothing (review of 0.2.6:
+        // the same project opened again after Back stayed empty).
+        page.showView(page.sioul.projectsView)
         page.reload()
     }
 
