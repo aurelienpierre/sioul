@@ -147,9 +147,31 @@ Item {
         scroll.ScrollBar.vertical.position = 0
     }
 
+    // The rows, made off the window's thread (Asked.qml; issue #4: on Windows the
+    // reads behind them held the window grey for a minute): the page shows at once,
+    // its rows when they come, a line saying they are being read meanwhile.
     function reload() {
-        page.rows = JSON.parse(page.sioul.settings("parameters"))
+        rowsAsked.again()
     }
+    Asked {
+        id: rowsAsked
+
+        sioul: page.sioul
+        kind: "settings-parameters"
+        direct: () => page.sioul.settings("parameters")
+        onArrived: text => {
+            page.rows = JSON.parse(text)
+            // A setting asked for before the rows came: shown now.
+            if (page.settingAsked !== "") {
+                const key = page.settingAsked
+                page.settingAsked = ""
+                page.showSetting(key)
+            }
+        }
+    }
+    readonly property bool rowsKnown: rowsAsked.known
+    // A setting asked for (a link) before the rows came.
+    property string settingAsked: ""
 
     // `shown`: the value the row showed: a list's change is set over the files as they are now.
     function save(key, value, shown) {
@@ -248,6 +270,12 @@ Item {
             return
         }
         const row = page.rows.find(r => r.key === key)
+        // Its section not known before the rows come: shown once they are.
+        if (!row && !page.rowsKnown && !page.sections.includes(key.split(".")[0])) {
+            page.settingAsked = key
+            page.reload()
+            return
+        }
         if (row)
             page.section = row.section
         // A tab without settings of its own (Calls): the tab itself.
@@ -453,6 +481,16 @@ Item {
                 wide: page.section === "devices" || (page.section === "attention" && (reaches.item as ReachesTab) !== null && (reaches.item as ReachesTab).view === "table")
                 spacing: 6
 
+                // The rows not come yet (`rowsAsked`): said calmly, in their place.
+                Label {
+                    objectName: "settingsReading"
+                    visible: !page.rowsKnown && !page.listed && page.section !== "attention" && page.section !== "words"
+                    Layout.fillWidth: true
+                    Layout.topMargin: 12
+                    text: page.sioul.text("settings-reading")
+                    wrapMode: Text.Wrap
+                    color: page.theme.muted
+                }
                 Label {
                     visible: page.problem !== ""
                     Layout.fillWidth: true

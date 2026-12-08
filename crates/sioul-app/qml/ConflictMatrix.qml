@@ -33,11 +33,20 @@ ColumnLayout {
     // The names' column of the triangle: what the boxes leave of the width, 200 at most.
     readonly property real nameWidth: Math.max(80, Math.min(200, matrix.width - matrix.agendas.length * 30 - 8))
 
+    // Off the window's thread (Asked.qml, issue #4).
     function read() {
-        try {
-            matrix.view = JSON.parse(matrix.sioul.agendasSetup())
-        } catch (e) {
-            matrix.view = { agendas: [], pairs: [] }
+        viewAsked.again()
+    }
+    readonly property Asked viewAsked: Asked {
+        sioul: matrix.sioul
+        kind: "agendas-setup"
+        direct: () => matrix.sioul.agendasSetup()
+        onArrived: text => {
+            try {
+                matrix.view = JSON.parse(text)
+            } catch (e) {
+                matrix.view = { agendas: [], pairs: [] }
+            }
         }
     }
 

@@ -36,8 +36,23 @@ SafePopup {
         return groups
     }
 
+    // The rows, made off the window's thread (Asked.qml, issue #4): the panel opens at
+    // once, its rows when they come, a line saying they are being read meanwhile.
     function reload() {
-        panel.rows = panel.view === "" ? [] : JSON.parse(panel.sioul.settings(panel.view))
+        if (panel.view === "")
+            panel.rows = []
+        else
+            rowsAsked.again()
+    }
+    readonly property Asked rowsAsked: Asked {
+        sioul: panel.sioul
+        kind: "settings-" + panel.view
+        direct: () => panel.sioul.settings(panel.view)
+        onArrived: text => {
+            panel.rows = JSON.parse(text)
+            if (panel.wanted !== "")
+                panel.place()
+        }
     }
 
     // A setting at the top of the panel, its group's title above it (a door by
@@ -176,6 +191,15 @@ SafePopup {
                     Accessible.name: panel.sioul.text("ui-close")
                     onClicked: panel.close()
                 }
+            }
+            // The rows not come yet (`rowsAsked`): said calmly, in their place.
+            Label {
+                objectName: "settingsReading"
+                visible: !panel.rowsAsked.known && panel.view !== ""
+                Layout.fillWidth: true
+                text: panel.sioul.text("settings-reading")
+                wrapMode: Text.Wrap
+                color: panel.theme.muted
             }
             Label {
                 visible: panel.problem !== ""

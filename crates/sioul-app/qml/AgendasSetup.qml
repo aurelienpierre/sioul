@@ -184,10 +184,21 @@ ColumnLayout {
         ]
     }
 
-    // Read again; `kept`, the same answer changes nothing (its rows, their open menus, stay).
-    function read(kept) {
-        const text = setup.sioul.agendasSetup()
-        if (kept === true && text === setup.viewText)
+    // Read again, off the window's thread (Asked.qml, issue #4: it reads every calendar's
+    // folder); the same answer changes nothing (its rows, their open menus, stay).
+    function read() {
+        viewAsked.again()
+    }
+    readonly property Asked viewAsked: Asked {
+        sioul: setup.sioul
+        kind: "agendas-setup"
+        direct: () => setup.sioul.agendasSetup()
+        onArrived: text => setup.take(text)
+    }
+    // Who sees each agenda asked once, after the agendas first came.
+    property bool sharingAsked: false
+    function take(text) {
+        if (text === setup.viewText)
             return
         setup.viewText = text
         try {
@@ -207,6 +218,10 @@ ColumnLayout {
         if (added)
             setup.sharing = next
         setup.measureColumns()
+        if (!setup.sharingAsked) {
+            setup.sharingAsked = true
+            asking.start()
+        }
     }
 
     // Who sees each agenda on a server, asked once the page is drawn, each answer into its row.
@@ -345,11 +360,11 @@ ColumnLayout {
         // An agenda's role or person, or a person, changed here or on another device:
         // the agendas and their choosers read again.
         function onAgendasChanged() {
-            setup.read(true)
+            setup.read()
         }
 
         function onPersonsChanged() {
-            setup.read(true)
+            setup.read()
         }
 
         function onAgendaShared(id, answer) {
@@ -399,10 +414,7 @@ ColumnLayout {
 
     objectName: "agendasSetup"
     spacing: 4
-    Component.onCompleted: {
-        setup.read()
-        asking.start()
-    }
+    Component.onCompleted: setup.read()
 
     // Who sees each one asked once the page is drawn, never before it shows.
     Timer {

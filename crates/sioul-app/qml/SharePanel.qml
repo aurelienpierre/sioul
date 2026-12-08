@@ -139,14 +139,35 @@ ColumnLayout {
     property bool filesAccess: true
     property var candidates: []
 
+    // Made off the window's thread (Asked.qml, issue #4): the state reads the sealed
+    // folder and the keyring, the candidates walk your synced folders; the panel shows
+    // at once, each when it comes.
     function reload() {
         panel.filesAccess = panel.sioul.filesAccess()
-        panel.status = JSON.parse(panel.sioul.shareStatus(folderField.text))
-        if (!folderField.activeFocus)
-            folderField.text = panel.status.folder
-        if (!placeField.activeFocus)
-            placeField.text = (panel.status.backup || {}).given || ""
-        panel.candidates = panel.status.on || !panel.filesAccess ? [] : JSON.parse(panel.sioul.shareCandidates() || "[]").filter(c => c !== folderField.text)
+        statusAsked.args = folderField.text
+        statusAsked.again()
+    }
+    readonly property Asked statusAsked: Asked {
+        sioul: panel.sioul
+        kind: "share-status"
+        direct: () => panel.sioul.shareStatus(folderField.text)
+        onArrived: text => {
+            panel.status = JSON.parse(text)
+            if (!folderField.activeFocus)
+                folderField.text = panel.status.folder
+            if (!placeField.activeFocus)
+                placeField.text = (panel.status.backup || {}).given || ""
+            if (panel.status.on || !panel.filesAccess)
+                panel.candidates = []
+            else
+                candidatesAsked.again()
+        }
+    }
+    readonly property Asked candidatesAsked: Asked {
+        sioul: panel.sioul
+        kind: "share-candidates"
+        direct: () => panel.sioul.shareCandidates() || "[]"
+        onArrived: text => panel.candidates = panel.status.on || !panel.filesAccess ? [] : JSON.parse(text).filter(c => c !== folderField.text)
     }
 
     // A folder typed or picked: what it holds is said at once.

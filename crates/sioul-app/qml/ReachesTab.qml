@@ -70,10 +70,26 @@ ColumnLayout {
     // The card that adds or changes an exception, once made.
     readonly property var card: cardLoader.item
 
+    // Made off the window's thread (Asked.qml, issue #4): what reaches you reads your
+    // contacts, your devices and the hours; the tab shows at once, its rows when they come.
     function reload() {
-        tab.shown = JSON.parse(tab.sioul.reachesView() || "null") || tab.shown
-        if (tab.shown.phone)
-            tab.apps = JSON.parse(tab.sioul.appNotesSetup() || "null")
+        viewAsked.again()
+    }
+    readonly property Asked viewAsked: Asked {
+        sioul: tab.sioul
+        kind: "reaches-view"
+        direct: () => tab.sioul.reachesView()
+        onArrived: text => {
+            tab.shown = JSON.parse(text || "null") || tab.shown
+            if (tab.shown.phone)
+                appsAsked.again()
+        }
+    }
+    readonly property Asked appsAsked: Asked {
+        sioul: tab.sioul
+        kind: "app-notes-setup"
+        direct: () => tab.sioul.appNotesSetup()
+        onArrived: text => tab.apps = JSON.parse(text || "null")
     }
 
     function setting(key) {
@@ -158,8 +174,14 @@ ColumnLayout {
     }
 
     function readLists() {
+        listsAsked.again()
+    }
+    readonly property Asked listsAsked: Asked {
+        sioul: tab.sioul
+        kind: "settings-senders"
+        direct: () => tab.sioul.settings("senders") || "[]"
         // The lists of addresses, numbers and domains alone: a person's list is on their sheet, a group's an exception.
-        tab.lists = JSON.parse(tab.sioul.settings("senders") || "[]").filter(r => ["safe", "restricted", "blocked", "neutral"].indexOf(r.key) >= 0)
+        onArrived: text => tab.lists = JSON.parse(text).filter(r => ["safe", "restricted", "blocked", "neutral"].indexOf(r.key) >= 0)
     }
 
     // A cell of What comes when, opened by its row's and column's ids: for the pictures.
@@ -194,6 +216,16 @@ ColumnLayout {
     }
 
     spacing: tab.theme.sectionGap
+
+    // Not come yet (`viewAsked`): said calmly, at the top of the tab.
+    Label {
+        objectName: "reachesReading"
+        visible: !tab.viewAsked.known
+        Layout.fillWidth: true
+        text: tab.sioul.text("settings-reading")
+        wrapMode: Text.Wrap
+        color: tab.theme.muted
+    }
     Component.onCompleted: {
         tab.reload()
         tab.readLists()

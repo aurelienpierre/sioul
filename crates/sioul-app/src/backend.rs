@@ -4441,6 +4441,23 @@ pub(crate) static AWAY: AtomicBool = AtomicBool::new(false);
 /// changes and the sharing's go on as before.
 pub(crate) static HIDDEN: AtomicBool = AtomicBool::new(false);
 
+/// Your accounts as the Accounts page lists them (`accounts`), from the
+/// configuration and the last syncs' lines alone: readable from any thread,
+/// and quick, so that the page never waits for the Porch to list them (issue
+/// #6: "No account yet" while the whole mail was read for the Porch).
+pub(crate) fn accounts_view(shared: &Shared) -> String {
+    let statuses = shared.statuses.lock().map(|s| s.clone()).unwrap_or_default();
+    let wanted = shared.password_wanted.lock().map(|w| w.clone()).unwrap_or_default();
+    json(&view::accounts(&load_config(), tr(), &statuses, &wanted))
+}
+
+/// The agendas' setup (`agendas_setup`): readable from any thread.
+pub(crate) fn agendas_setup_view(shared: &Shared) -> String {
+    // The accounts whose last sync went wrong: their agendas' "Synced" says so.
+    let problems: std::collections::BTreeSet<String> = shared.statuses.lock().map(|s| s.iter().filter(|(_, (_, problem))| *problem).map(|(account, _)| account.clone()).collect()).unwrap_or_default();
+    crate::agenda::setup(&problems)
+}
+
 /// A view's settings, as JSON (`settings`): readable from any thread, so that
 /// a page that waits on slow reads (every task list, the keyring) asks it off
 /// the window's thread (`projects::show_page`).
@@ -4902,6 +4919,14 @@ pub(crate) fn show(qt: &QtThread, shared: &Arc<Shared>) {
     }
     let qt = qt.clone();
     coalesced(shared, |s| &s.views_job, move |shared| {
+        // Your accounts first, while none is listed yet: the Porch below reads all the mail,
+        // a minute and more on a slow disk, and Accounts said "No account yet" meanwhile (issue #6).
+        let accounts = accounts_view(shared);
+        let _ = qt.queue(move |mut sioul| {
+            if sioul.accounts().is_empty() {
+                sioul.as_mut().set_accounts(QString::from(&accounts));
+            }
+        });
         // One look at the mail for the Mail page and the Porch: the folder the
         // page shows (the inbox, most often) is parsed once for both, not once
         // each (the question was whether the phone parses each message once).
@@ -7236,9 +7261,7 @@ impl qobject::Sioul {
     }
 
     fn agendas_setup(&self) -> QString {
-        // The accounts whose last sync went wrong: their agendas' "Synced" says so.
-        let problems: std::collections::BTreeSet<String> = self.shared().statuses.lock().map(|s| s.iter().filter(|(_, (_, problem))| *problem).map(|(account, _)| account.clone()).collect()).unwrap_or_default();
-        QString::from(&crate::agenda::setup(&problems))
+        QString::from(&agendas_setup_view(&self.shared()))
     }
 
     fn set_agenda_busy(self: Pin<&mut Self>, id: &QString, counts: bool) -> QString {
@@ -10224,6 +10247,31 @@ impl qobject::Sioul {
                 let shared = self.shared();
                 Arc::new(move || crate::wiring::view(&shared))
             }
+            // What Settings and the pages' ⚙ read (issue #4): every task list, the keyring,
+            // the sealed files; each held the window while it waited (Asked.qml).
+            _ if kind.starts_with("settings-") => {
+                let (shared, view) = (self.shared(), kind["settings-".len()..].to_string());
+                Arc::new(move || settings_rows(&shared, &view))
+            }
+            "accounts" => {
+                let shared = self.shared();
+                Arc::new(move || accounts_view(&shared))
+            }
+            "devices" => Arc::new(crate::share::devices),
+            "share-status" => {
+                let folder = json.clone();
+                Arc::new(move || crate::share::status(&folder))
+            }
+            "share-candidates" => Arc::new(|| crate::backend::json(&crate::share::candidates())),
+            "reaches-view" => {
+                let realtime = self.shared().realtime.load(Ordering::Relaxed);
+                Arc::new(move || crate::reaches::view(realtime))
+            }
+            "app-notes-setup" => Arc::new(crate::appnotes::setup),
+            "agendas-setup" => {
+                let shared = self.shared();
+                Arc::new(move || agendas_setup_view(&shared))
+            }
             _ => return QString::default(),
         };
         QString::from(&crate::asked::ask(&self.qt_thread(), &kind, &json, work))
@@ -10900,6 +10948,47 @@ mod tests {
             let waited = backend[start..].find(waits).unwrap_or_else(|| panic!("{function}: {waits}"));
             assert!(spawned < waited, "{function}: {waits} runs off the window's thread");
         }
+    }
+
+    /// Settings, the pages' ⚙ and Accounts are read off the window's thread
+    /// (issue #4: a slow Windows computer's window stood grey for a minute
+    /// while Settings read every task list, the keyring and the sealed files):
+    /// none of their files calls a slow reader itself, but through `Asked.qml`,
+    /// whose `direct` is a stand-in's (the window's tests) alone.
+    #[test]
+    fn settings_are_read_off_the_window_s_thread() {
+        let qml = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("qml");
+        let readers = ["sioul.settings(", "sioul.devices(", "sioul.shareStatus(", "sioul.shareCandidates(", "sioul.reachesView(", "sioul.appNotesSetup(", "sioul.agendasSetup("];
+        for file in ["ParametersPage.qml", "SettingsPanel.qml", "AccountsPage.qml", "VaultCard.qml", "ReachesTab.qml", "DevicesTab.qml", "SharePanel.qml", "AgendasSetup.qml", "ConflictMatrix.qml", "TaskListsSetup.qml", "AppNotesSetup.qml"] {
+            let text = std::fs::read_to_string(qml.join(file)).unwrap();
+            for (number, line) in text.lines().enumerate() {
+                for reader in readers {
+                    assert!(!line.contains(reader) || line.trim_start().starts_with("direct:"), "{file}:{}: {reader} on the window's thread", number + 1);
+                }
+            }
+        }
+        let backend = std::fs::read_to_string(std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src/backend.rs")).unwrap();
+        for kind in ["_ if kind.starts_with(\"settings-\")", "\"accounts\" =>", "\"devices\" =>", "\"share-status\" =>", "\"share-candidates\" =>", "\"reaches-view\" =>", "\"app-notes-setup\" =>", "\"agendas-setup\" =>"] {
+            assert!(backend.contains(kind), "`ask` makes {kind}");
+        }
+    }
+
+    /// Accounts lists your accounts from the configuration alone, before the
+    /// Porch has read any mail (issue #6: "No account yet" while three synced).
+    #[test]
+    fn accounts_are_listed_from_the_configuration_alone() {
+        sioul_core::config::stand_ins_only();
+        let base = sioul_core::config::data_dir().join(format!("accounts-view-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&base).unwrap();
+        let path = base.join("config.toml");
+        let config = "[[account]]\nid = \"work\"\nkind = \"imap\"\naddress = \"jane@example.org\"\nhost = \"imap.example.org\"\n\n[[account]]\nid = \"home\"\nkind = \"imap\"\naddress = \"jane@example.net\"\nhost = \"imap.example.net\"\n\n[[account]]\nid = \"calendars\"\nkind = \"dav\"\naddress = \"jane@example.net\"\nhost = \"dav.example.net\"\n";
+        std::fs::write(&path, config).unwrap();
+        TEST_CONFIG.with(|own| *own.borrow_mut() = Some(path));
+        let listed: Vec<serde_json::Value> = serde_json::from_str(&accounts_view(&Shared::default())).unwrap();
+        TEST_CONFIG.with(|own| *own.borrow_mut() = None);
+        let _ = std::fs::remove_dir_all(&base);
+        assert_eq!(listed.len(), 3, "{listed:?}");
     }
 
     /// What held the window on a slow computer with a sealed profile (the
