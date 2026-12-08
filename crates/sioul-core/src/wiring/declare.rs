@@ -1582,6 +1582,21 @@ pub const OFF_UNTIL_SAID: &[&str] = &["site-file-kept"];
 /// module told before is never told a second time.
 pub const SINCE_PHASE_FOUR: &[&str] = &["paper-renewal-told", "contract-notice-told", "site-file-kept"];
 
+/// Moments that last: raised only while their window is open (`filed`:
+/// a paper's renewal until it ends, a contract's notice until its last
+/// day), so acted on whenever a pass meets them open after the rule's
+/// `since`, not only within the week (`engine::NEWEST`). A paper's end
+/// typed in late, a contract noted with its window already open, a device
+/// off for weeks: each is told once, while there is still time. The
+/// reminders leave these to the engine from the same moment (`reminders`,
+/// `by_rules`), so that every one is told exactly once.
+pub const LASTING: &[(&str, &str)] = &[("paper", "renewal-nears"), ("contract", "notice-nears")];
+
+/// Whether `event` of `kind` is a moment that lasts (`LASTING`).
+pub fn lasting(kind: &str, event: &str) -> bool {
+    LASTING.iter().any(|(k, e)| *k == kind && *e == event)
+}
+
 /// The model of task "payment-refused-task" names: Sioul's own, never in
 /// your list of models (`engine::builtin_model`), named in your language.
 pub const PAYMENT_REFUSED_MODEL: &str = "sioul:payment-refused";

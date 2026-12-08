@@ -54,7 +54,7 @@ A rule acts on what comes after it is saved, never on what was there before. Eac
 
 - **An account's first fetch on a device**: the first time a device fetches an account's inbox, it brings the last days of mail (14 by default), and no rule acts on them; nor do a project's routes make tasks of them.
 - **What came before the rule**: a rule acts on mail that reached your provider after it was saved, changed or turned on again.
-- **Mail fetched more than a week after it arrived**: a message that reaches a device more than 7 days after it reached your provider (a device offline for weeks, a folder fetched late) is left alone. A task or an event is the same: what happened to it more than 7 days ago starts no rule.
+- **Mail fetched more than a week after it arrived**: a message that reaches a device more than 7 days after it reached your provider (a device offline for weeks, a folder fetched late) is left alone. A task or an event is the same: what happened to it more than 7 days ago starts no rule. A paper's renewal and a contract's notice are the exception: they last until their end, and are told while they last.
 - **The look back over the last 30 days writes nothing**: a rule's card shows what it would have done with the mail of the last 30 days, and does none of it. Only **Also for these messages, once each**, ticked before **Save**, acts on them, once each, and never where a rule doing the same acted already.
 
 ## The table {#the-list}
@@ -171,7 +171,7 @@ What can follow:
 - **Tie it to a project**, on a letter: when it has none, or when it was just scanned or read (then the project was Sioul's guess); never over a project you chose.
 - **Make a task from a model**, after a letter: the task carries the date the letter asks, unless the rule says its own days.
 
-Three presets come with them. **A paper to renew is told** and **a contract's notice is told** are on, as the reminders did before: once this device runs them, each renewal and each notice is told once, by the rule, and what began before stays the reminders'. **A site's file is kept as a paper** is off until you turn it on: it keeps the files your secure mailboxes offer, after you chose where the file goes on the card, and after the antivirus. Reading a scan into a letter stays the Letters page's own.
+Three presets come with them. **A paper to renew is told** and **a contract's notice is told** are on, as the reminders did before: once this device runs them, each renewal and each notice is told once, by the rule, and what began before stays the reminders'. A renewal that began before Sioul knew it (a paper's end typed in late, a contract noted with its window already open, a device off for weeks) is told at once, while there is still time. **A site's file is kept as a paper** is off until you turn it on: it keeps the files your secure mailboxes offer, after you chose where the file goes on the card, and after the antivirus. Reading a scan into a letter stays the Letters page's own.
 
 ## From a message {#from-a-message}
 
