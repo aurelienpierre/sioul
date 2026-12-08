@@ -37,6 +37,10 @@
 //!   under way then), and hidden files a day old that a stopped placing left
 //!   in the papers' folder and where scans arrive.
 //!
+//! Once placed, the rules hooked on "a site offers a file" act on it
+//! (`arrivals::site_file`): kept as a paper too when one says so (preset
+//! G.3), with the antivirus's answer the card's file had.
+//!
 //! The rules (the name's cleaning, programs, hosts, the memory per site) are
 //! the core's (`sioul_core::downloads`).
 
@@ -317,6 +321,8 @@ pub(crate) fn start(qt: &QtThread, shared: &Shared, asked: &str) -> String {
 #[derive(Deserialize, Default)]
 #[serde(default)]
 struct Ended {
+    /// The site's id in Sioul ("" for none): its rules act on the file once placed.
+    site: String,
     hold: String,
     /// Its name in the held folder.
     held: String,
@@ -531,6 +537,11 @@ pub(crate) fn done(qt: &QtThread, shared: &Arc<Shared>, asked: &str) {
         crate::backend::tell(&qt, &shared, line);
         tell_notice(notice, opens);
         over(hold.display().to_string(), place.id(), placed.id.clone());
+        // The site's rules ("a site offers a file": keep it as a paper, preset G.3) act on it where
+        // it is now, with the antivirus's answer above: never scanned twice.
+        if !asked.site.trim().is_empty() {
+            crate::arrivals::site_file(&qt, &shared, asked.site.trim(), &placed.path, &name, &asked.mime, antivirus::for_rules_from(&verdict, System::here() == System::Phone));
+        }
         if place == Place::Letters {
             // Read once it is twenty seconds old, as a scanner's file is (`letters::tick`), rather than at a later minute.
             std::thread::sleep(std::time::Duration::from_secs(21));
