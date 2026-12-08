@@ -951,16 +951,62 @@ fn take<R>(path: &Path, lock: &Path, then: impl FnOnce(std::io::Result<bool>) ->
         Ok(file) => file,
         Err(e) => return then(moot_or_refused(path, lock.parent().unwrap_or(Path::new(".")), e)),
     };
-    loop {
-        match file.lock() {
-            Ok(()) => break,
-            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
-            Err(e) => return then(Err(e)),
-        }
+    if let Err(e) = lock_waiting(|| file.try_lock(), || file.lock(), lock, crate::sealed::on_window_thread()) {
+        return then(Err(e));
     }
     let out = then(Ok(true));
     let _ = file.unlock();
     out
+}
+
+/// How long the window's thread waits for a lock another thread or program
+/// holds: then the lock is refused, so that the window never stops
+/// answering on a file (the Windows hang of 8 December 2026).
+pub const WINDOW_WAIT: std::time::Duration = std::time::Duration::from_secs(1);
+
+/// How long any other thread waits for a lock before the log says which
+/// one it waits for (it goes on waiting).
+pub const SAID_AFTER: std::time::Duration = std::time::Duration::from_secs(5);
+
+/// A lock file locked (`try_lock`, else `lock` that waits), `lock` being its
+/// place. On the window's thread (`window`), `WINDOW_WAIT` at most, then a
+/// refusal that says the file is busy; elsewhere as long as it takes, the log
+/// saying so past `SAID_AFTER` (the lock's place, never what it guards).
+fn lock_waiting(try_lock: impl Fn() -> Result<(), files::TryLockError>, lock_now: impl Fn() -> std::io::Result<()>, lock: &Path, window: bool) -> std::io::Result<()> {
+    let begin = std::time::Instant::now();
+    let mut said = false;
+    loop {
+        match try_lock() {
+            Ok(()) => break,
+            Err(files::TryLockError::WouldBlock) => {}
+            Err(files::TryLockError::Error(e)) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+            Err(files::TryLockError::Error(e)) => return Err(e),
+        }
+        let waited = begin.elapsed();
+        if window && waited >= WINDOW_WAIT {
+            eprintln!("sioul-lock: the window's thread did not wait for {} (held elsewhere for over {} ms)", lock.display(), WINDOW_WAIT.as_millis());
+            return Err(std::io::Error::new(std::io::ErrorKind::TimedOut, "the file is busy: another part of Sioul, or another Sioul program, is using it"));
+        }
+        if !window && waited >= SAID_AFTER {
+            if !said {
+                eprintln!("sioul-lock: waiting for {} for {} s: another thread or program holds it", lock.display(), waited.as_secs());
+                said = true;
+            }
+            // Long held: waited for as before, without looking again and again.
+            loop {
+                match lock_now() {
+                    Ok(()) => break,
+                    Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+                    Err(e) => return Err(e),
+                }
+            }
+            eprintln!("sioul-lock: {} taken after {} s", lock.display(), begin.elapsed().as_secs());
+            break;
+        }
+        // Short first, so that a lock held a moment costs a moment.
+        std::thread::sleep(std::time::Duration::from_millis(if waited < std::time::Duration::from_millis(50) { 1 } else { 10 }));
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -1429,6 +1475,59 @@ mod tests {
         let copied = base.join("copy");
         assert_eq!(copy_whole(&path, &copied).unwrap(), 6);
         assert_eq!(std::fs::read(&copied).unwrap(), b"sealed");
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    /// The window's thread never waits long on a lock another thread holds
+    /// (the Windows hang of 8 December 2026): a write is refused after
+    /// `WINDOW_WAIT`, in words that say the file is busy, and a work that may
+    /// run without its lock (`with_lock_or_unlocked`) runs; any other thread
+    /// waits until the lock is let go, as before. A lock let go in time is
+    /// taken on the window's thread too.
+    #[test]
+    fn the_window_s_thread_waits_a_second_at_most_for_a_lock() {
+        let base = std::env::temp_dir().join(format!("sioul-window-lock-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&base).unwrap();
+        let path = base.join("projects.toml");
+        let (taken_tx, taken_rx) = std::sync::mpsc::channel();
+        let (go_tx, go_rx) = std::sync::mpsc::channel::<()>();
+        let holder = {
+            let path = path.clone();
+            std::thread::spawn(move || {
+                with_lock(&path, || -> Result<(), String> {
+                    taken_tx.send(()).unwrap();
+                    let _ = go_rx.recv();
+                    Ok(())
+                })
+            })
+        };
+        taken_rx.recv().unwrap();
+        crate::sealed::mark_window_thread();
+        let begin = std::time::Instant::now();
+        let refused: Result<(), String> = with_lock(&path, || Ok(()));
+        let ran_anyway = with_lock_or_unlocked(&path, || true);
+        crate::sealed::unmark_window_thread();
+        let waited = begin.elapsed();
+        let said = refused.expect_err("refused once the second is over");
+        assert!(said.contains("busy"), "{said}");
+        assert!(ran_anyway, "a cache's work runs without its lock");
+        assert!(waited >= WINDOW_WAIT * 2, "waited its second each time: {waited:?}");
+        // Elsewhere, waited for until let go.
+        let waiting = {
+            let path = path.clone();
+            std::thread::spawn(move || with_lock(&path, || -> Result<bool, String> { Ok(true) }))
+        };
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        assert!(!waiting.is_finished(), "another thread waits");
+        go_tx.send(()).unwrap();
+        assert_eq!(waiting.join().unwrap(), Ok(true));
+        holder.join().unwrap().unwrap();
+        // Free: taken at once on the window's thread.
+        crate::sealed::mark_window_thread();
+        let free: Result<bool, String> = with_lock(&path, || Ok(true));
+        crate::sealed::unmark_window_thread();
+        assert_eq!(free, Ok(true));
         let _ = std::fs::remove_dir_all(&base);
     }
 
