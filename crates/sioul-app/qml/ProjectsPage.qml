@@ -44,13 +44,26 @@ Item {
     // The client's profile of the project open, for work for a client: {exists, summary, …}; null for none.
     property var profile: null
 
+    // Asked of Rust, made off the window's thread (it may read every store:
+    // minutes on a slow computer, 8 December 2026): `projectsView` brings it,
+    // and the page shows what it had until then.
     function reload() {
-        const got = JSON.parse(page.sioul.projectsPage() || "{}")
+        page.sioul.showProjectsPage(page.openId)
+    }
+
+    // The page as Rust made it last: {open, rows, filter, shown, routes, profile}.
+    // An answer made for another project than the one open now changes only the list.
+    function showView(text) {
+        const got = JSON.parse(text || "{}")
+        if (got.rows === undefined)
+            return
         page.rows = got.rows || []
         page.filter = got.filter || null
-        page.shown = page.openId !== "" ? JSON.parse(page.sioul.projectPage(page.openId) || "null") : null
-        page.routes = page.openId !== "" ? JSON.parse(page.sioul.settings("project:" + page.openId) || "[]") : []
-        page.profile = page.shown !== null && page.shown.for_client && page.shown.client !== "" ? JSON.parse(page.sioul.clientProfile(page.shown.client) || "null") : null
+        if ((got.open || "") !== page.openId)
+            return
+        page.shown = page.openId !== "" ? (got.shown || null) : null
+        page.routes = page.openId !== "" ? (got.routes || []) : []
+        page.profile = page.shown !== null && page.shown.for_client && page.shown.client !== "" ? (got.profile || null) : null
     }
 
     // A setting of the project's own (its routes, whether AI agents may read it), saved at once.
@@ -61,6 +74,12 @@ Item {
     }
 
     function open(id) {
+        // Another project's page is never shown under this one's name while its own is made.
+        if (id !== page.openId) {
+            page.shown = null
+            page.routes = []
+            page.profile = null
+        }
         page.openId = id
         page.problem = ""
         page.reload()
@@ -139,7 +158,10 @@ Item {
         if (page.visible)
             page.reload()
     }
-    Component.onCompleted: page.reload()
+    Component.onCompleted: {
+        page.showView(page.sioul.projectsView)
+        page.reload()
+    }
 
     // The time changed (work's hours over, a meal, the night): the filter's ticks follow.
     Connections {
@@ -156,6 +178,10 @@ Item {
 
         function onLinksChanged() {
             page.reload()
+        }
+
+        function onProjectsViewChanged() {
+            page.showView(page.sioul.projectsView)
         }
 
         function onTasksChanged() {

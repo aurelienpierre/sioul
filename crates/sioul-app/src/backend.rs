@@ -126,6 +126,9 @@ pub mod qobject {
         #[qproperty(QString, topic_groups)]
         // The Time page as last asked (`show_time_page`), made off the window's thread.
         #[qproperty(QString, time_view)]
+        // The Projects page as last asked (`show_projects_page`), made off the window's thread:
+        // {open, rows, filter, shown, routes, profile}.
+        #[qproperty(QString, projects_view)]
         // Settings ▸ Extensions as last made (`extensions::page`): what the signed list offers, this device's record of each.
         #[qproperty(QString, extensions)]
         // A sign-in page an extension asked for, on a computer (SignInWindow.qml): {open, watch, host}; "" for none.
@@ -3270,6 +3273,12 @@ pub mod qobject {
         #[qinvokable]
         fn project_page(self: &Sioul, id: &QString) -> QString;
 
+        /// The Projects page, with the project `open` ("" for none), made off
+        /// the window's thread (every store may be read: never on the window's
+        /// thread, docs/projects.md): `projects_view` follows.
+        #[qinvokable]
+        fn show_projects_page(self: Pin<&mut Sioul>, open: &QString);
+
         /// Saves a project from its form (a new one when `id` is empty); returns {"id"} or {"error"}.
         #[qinvokable]
         fn save_project(self: Pin<&mut Sioul>, id: &QString, edit: &QString) -> QString;
@@ -4022,6 +4031,7 @@ pub struct SioulRust {
     places_found: QString,
     topic_groups: QString,
     time_view: QString,
+    projects_view: QString,
     extensions: QString,
     sign_in_page: QString,
     extension_sign_in_form: QString,
@@ -4129,6 +4139,9 @@ pub(crate) struct Shared {
     /// The Time page (`projects::show_time`), and what it asked last: period, day, project.
     pub(crate) time_job: Job,
     pub(crate) time_asked: Mutex<(String, String, String)>,
+    /// The Projects page (`projects::show_page`), and the project it asked open last.
+    pub(crate) projects_job: Job,
+    pub(crate) projects_asked: Mutex<String>,
     /// The agenda's days (`agenda::show_agenda`), and only the newest shown.
     pub(crate) agenda_job: Job,
     pub(crate) agenda_generation: AtomicU64,
@@ -4414,6 +4427,82 @@ pub(crate) static AWAY: AtomicBool = AtomicBool::new(false);
 /// made once when it shows again (`set_hidden`). Mail's reports, the minute's
 /// changes and the sharing's go on as before.
 pub(crate) static HIDDEN: AtomicBool = AtomicBool::new(false);
+
+/// A view's settings, as JSON (`settings`): readable from any thread, so that
+/// a page that waits on slow reads (every task list, the keyring) asks it off
+/// the window's thread (`projects::show_page`).
+pub(crate) fn settings_rows(shared: &Arc<Shared>, view: &str) -> String {
+    let config = load_config();
+    let lists: Vec<(String, String)> = sioul_core::tasks::lists().into_iter().filter(|c| !c.read_only).map(|c| (format!("{}/{}", c.account, c.id), c.label(&config, tr()))).collect();
+    let store = config.places().and_then(|places| ProjectStore::open(&places).ok());
+    let mut rows = sioul_core::settings::for_view(view, &config, tr(), &lists, store.as_ref());
+    // The categories are the tasks': the core does not read them.
+    if view == "tasks" {
+        let categories = work::categories_in_use(shared);
+        if !categories.is_empty() {
+            let at = rows.iter().position(|r| r.key == "tasks.kind").map_or(rows.len(), |i| i + 1);
+            rows.insert(at, sioul_core::settings::categories(tr(), categories));
+        }
+    }
+    // Whether the keyring keeps a key: the core does not read the keyring.
+    for row in rows.iter_mut().filter(|r| r.key == "ai_key") {
+        // The keyring not answering: shown as kept, never as none (nothing is forgotten).
+        row.value = config::SettingValue::Bool(!matches!(sioul_sync::shield_ai::api_key(), Ok(None)));
+    }
+    // Whether the session starts the reminders' watcher: the desktop's own entry says.
+    for row in rows.iter_mut().filter(|r| r.key == "reminders_closed") {
+        row.value = config::SettingValue::Bool(crate::remind::background());
+    }
+    // On a phone, whether Android lets the events' reminders come on time.
+    if cfg!(target_os = "android") {
+        for row in rows.iter_mut().filter(|r| r.key == "reminders.before_event") {
+            row.help = format!("{} {}", row.help, tr().text(if crate::alarms::exact() { "set-reminders-before-exact" } else { "set-reminders-before-inexact" }, None));
+        }
+    }
+    for row in rows.iter_mut().filter(|r| r.key == "passwords_shown") {
+        row.value = config::SettingValue::Bool(work::view_flag(shared, "passwords-shown"));
+    }
+    // Where scans arrive: what installs the reading programs, when this computer lacks them.
+    for row in rows.iter_mut().filter(|r| r.key == "letters.inbox") {
+        let hint = crate::letters::reader_hint();
+        if !hint.is_empty() {
+            row.help = format!("{} {}", row.help, say("letters-reader-missing", &[("hint", hint)]));
+        }
+    }
+    // What this device is found to be, named in its first choice: Android's width is read here.
+    for row in rows.iter_mut().filter(|r| r.key == "device_kind") {
+        if let Some(first) = row.choices.first_mut() {
+            first.label = sioul_core::settings::device_kind_found(tr(), crate::devicekind::guessed());
+        }
+    }
+    // colour: what this screen gets, said under its switch (the Sites page's ⚙);
+    // neither line on a phone, whose sites open in the browser (docs/colour.md).
+    if cfg!(target_os = "android") {
+        rows.retain(|r| r.key != "screen_colours" && r.key != "calmer_colours");
+    }
+    #[cfg(not(target_os = "android"))]
+    for row in rows.iter_mut().filter(|r| r.key == "screen_colours") {
+        use crate::colour::Said;
+        let said = match crate::colour::said() {
+            Said::Converted(name) if !name.is_empty() => say("colour-said-converted", &[("profile", name)]),
+            Said::Converted(_) => tr().text("colour-said-converted-unnamed", None),
+            Said::Desktop => tr().text("colour-said-desktop", None),
+            Said::Plain => tr().text("colour-said-plain", None),
+            Said::Off | Said::Unknown => String::new(),
+        };
+        if !said.is_empty() {
+            row.help = format!("{} {said}", row.help);
+        }
+    }
+    // The phone's home screen card: its details, this device's own (homecard.rs).
+    if crate::homecard::has_setting()
+        && let Some(at) = rows.iter().position(|r| r.key == "passwords_shown")
+    {
+        let row = crate::homecard::setting(&rows[at].group, &rows[at].section, !work::view_flag(shared, crate::homecard::PLAIN));
+        rows.insert(at + 1, row);
+    }
+    json(&rows)
+}
 
 /// Runs `work` on a thread for the job `which` picks out (see `Job`).
 pub(crate) fn coalesced(shared: &Arc<Shared>, which: fn(&Shared) -> &Job, work: impl Fn(&Arc<Shared>) + Send + 'static) {
@@ -8726,6 +8815,9 @@ impl qobject::Sioul {
         if shared.time_job.deferred.swap(false, Ordering::SeqCst) {
             crate::projects::show_time(&qt, &shared);
         }
+        if shared.projects_job.deferred.swap(false, Ordering::SeqCst) {
+            crate::projects::show_page(&qt, &shared);
+        }
         crate::share::set_shown(true);
         // Something shared to Sioul, a mailto: link opened with it: its draft (docs/android.md, "Sharing").
         crate::outside::take(self.as_mut());
@@ -9628,6 +9720,14 @@ impl qobject::Sioul {
         QString::from(&crate::projects::page(&self.shared(), &id.to_string()))
     }
 
+    fn show_projects_page(self: Pin<&mut Self>, open: &QString) {
+        let shared = self.shared();
+        if let Ok(mut asked) = shared.projects_asked.lock() {
+            *asked = open.to_string();
+        }
+        crate::projects::show_page(&self.qt_thread(), &shared);
+    }
+
     fn save_project(self: Pin<&mut Self>, id: &QString, edit: &QString) -> QString {
         QString::from(&crate::projects::save(&self.qt_thread(), &self.shared(), &id.to_string(), &edit.to_string()))
     }
@@ -9870,76 +9970,7 @@ impl qobject::Sioul {
     }
 
     fn settings(&self, view: &QString) -> QString {
-        let config = load_config();
-        let lists: Vec<(String, String)> = sioul_core::tasks::lists().into_iter().filter(|c| !c.read_only).map(|c| (format!("{}/{}", c.account, c.id), c.label(&config, tr()))).collect();
-        let store = config.places().and_then(|places| ProjectStore::open(&places).ok());
-        let mut rows = sioul_core::settings::for_view(&view.to_string(), &config, tr(), &lists, store.as_ref());
-        // The categories are the tasks': the core does not read them.
-        if view.to_string() == "tasks" {
-            let categories = work::categories_in_use(&self.shared());
-            if !categories.is_empty() {
-                let at = rows.iter().position(|r| r.key == "tasks.kind").map_or(rows.len(), |i| i + 1);
-                rows.insert(at, sioul_core::settings::categories(tr(), categories));
-            }
-        }
-        // Whether the keyring keeps a key: the core does not read the keyring.
-        for row in rows.iter_mut().filter(|r| r.key == "ai_key") {
-            // The keyring not answering: shown as kept, never as none (nothing is forgotten).
-            row.value = config::SettingValue::Bool(!matches!(sioul_sync::shield_ai::api_key(), Ok(None)));
-        }
-        // Whether the session starts the reminders' watcher: the desktop's own entry says.
-        for row in rows.iter_mut().filter(|r| r.key == "reminders_closed") {
-            row.value = config::SettingValue::Bool(crate::remind::background());
-        }
-        // On a phone, whether Android lets the events' reminders come on time.
-        if cfg!(target_os = "android") {
-            for row in rows.iter_mut().filter(|r| r.key == "reminders.before_event") {
-                row.help = format!("{} {}", row.help, tr().text(if crate::alarms::exact() { "set-reminders-before-exact" } else { "set-reminders-before-inexact" }, None));
-            }
-        }
-        for row in rows.iter_mut().filter(|r| r.key == "passwords_shown") {
-            row.value = config::SettingValue::Bool(work::view_flag(&self.shared(), "passwords-shown"));
-        }
-        // Where scans arrive: what installs the reading programs, when this computer lacks them.
-        for row in rows.iter_mut().filter(|r| r.key == "letters.inbox") {
-            let hint = crate::letters::reader_hint();
-            if !hint.is_empty() {
-                row.help = format!("{} {}", row.help, say("letters-reader-missing", &[("hint", hint)]));
-            }
-        }
-        // What this device is found to be, named in its first choice: Android's width is read here.
-        for row in rows.iter_mut().filter(|r| r.key == "device_kind") {
-            if let Some(first) = row.choices.first_mut() {
-                first.label = sioul_core::settings::device_kind_found(tr(), crate::devicekind::guessed());
-            }
-        }
-        // colour: what this screen gets, said under its switch (the Sites page's ⚙);
-        // neither line on a phone, whose sites open in the browser (docs/colour.md).
-        if cfg!(target_os = "android") {
-            rows.retain(|r| r.key != "screen_colours" && r.key != "calmer_colours");
-        }
-        #[cfg(not(target_os = "android"))]
-        for row in rows.iter_mut().filter(|r| r.key == "screen_colours") {
-            use crate::colour::Said;
-            let said = match crate::colour::said() {
-                Said::Converted(name) if !name.is_empty() => say("colour-said-converted", &[("profile", name)]),
-                Said::Converted(_) => tr().text("colour-said-converted-unnamed", None),
-                Said::Desktop => tr().text("colour-said-desktop", None),
-                Said::Plain => tr().text("colour-said-plain", None),
-                Said::Off | Said::Unknown => String::new(),
-            };
-            if !said.is_empty() {
-                row.help = format!("{} {said}", row.help);
-            }
-        }
-        // The phone's home screen card: its details, this device's own (homecard.rs).
-        if crate::homecard::has_setting()
-            && let Some(at) = rows.iter().position(|r| r.key == "passwords_shown")
-        {
-            let row = crate::homecard::setting(&rows[at].group, &rows[at].section, !work::view_flag(&self.shared(), crate::homecard::PLAIN));
-            rows.insert(at + 1, row);
-        }
-        QString::from(&json(&rows))
+        QString::from(&settings_rows(&self.shared(), &view.to_string()))
     }
 
     fn setting_page(&self, key: &QString) -> QString {
@@ -10830,6 +10861,23 @@ mod tests {
             let spawned = backend[start..].find("std::thread::spawn").unwrap_or_else(|| panic!("{function}: a thread of its own"));
             let waited = backend[start..].find(waits).unwrap_or_else(|| panic!("{function}: {waits}"));
             assert!(spawned < waited, "{function}: {waits} runs off the window's thread");
+        }
+    }
+
+    /// What held the window on a slow computer with a sealed profile (the
+    /// Windows hang of 8 December 2026): the Projects page is made off the
+    /// window's thread, and asks no store from QML any more.
+    #[test]
+    fn the_projects_page_is_made_off_the_window_s_thread() {
+        let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        let projects = std::fs::read_to_string(dir.join("src/projects.rs")).unwrap();
+        let start = projects.find("pub(crate) fn show_page(").unwrap();
+        let coalesced = projects[start..].find("coalesced(").unwrap();
+        let made = projects[start..].find("page_view(").unwrap();
+        assert!(coalesced < made, "the Projects page made on its job's thread");
+        let page = std::fs::read_to_string(dir.join("qml/ProjectsPage.qml")).unwrap();
+        for synchronous in ["sioul.projectsPage(", "sioul.projectPage(", "sioul.clientProfile(", "sioul.settings("] {
+            assert!(!page.contains(synchronous), "ProjectsPage.qml asks {synchronous} on the window's thread");
         }
     }
 
