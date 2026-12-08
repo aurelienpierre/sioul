@@ -69,9 +69,9 @@ pub fn entries(sessions: &[Session], tasks: &[Task], projects: &[Project], zone:
 
 /// What each stretch of time is for, as the Time page's filter reads it
 /// (docs/areas.md, "A page's filter by area"), made once per reading of the
-/// page: each project's area once (`Project::area_shown`, which reads its
-/// open tasks), each task's once (`TaskAreas::of`), then a look-up a
-/// stretch, so that a year of stretches costs no more than its projects.
+/// page: each project's area once (`Project::area_of`: what its record
+/// says), each task's once (`TaskAreas::of`), then a look-up a stretch, so
+/// that a year of stretches costs no more than its projects.
 pub struct StretchAreas {
     projects: std::collections::BTreeMap<String, Option<crate::areas::Area>>,
     tasks: std::collections::BTreeMap<String, crate::areas::Area>,
@@ -79,17 +79,23 @@ pub struct StretchAreas {
 
 impl StretchAreas {
     pub fn of(projects: &[Project], tasks: &[Task], areas: &crate::areas::TaskAreas) -> StretchAreas {
-        StretchAreas { projects: projects.iter().map(|p| (p.id.clone(), p.area_shown(tasks, areas))).collect(), tasks: tasks.iter().map(|t| (t.uid.clone(), areas.of(t))).collect() }
+        StretchAreas { projects: projects.iter().map(|p| (p.id.clone(), p.area_of())).collect(), tasks: tasks.iter().map(|t| (t.uid.clone(), areas.of(t))).collect() }
     }
 
-    /// A stretch's area: its project's, as the Projects page shows it; with
-    /// no project, its task's; none for time noted on nothing, on a project
-    /// gone, or on one that shows whatever the ticks, which every tick shows.
+    /// A stretch's area: its project's, as its record says; with no project,
+    /// its task's; none for time noted on nothing, on a project gone, or on
+    /// one that says none (`unsaid` tells that one apart).
     pub fn area_of(&self, entry: &Entry) -> Option<crate::areas::Area> {
         if !entry.project.is_empty() {
             return self.projects.get(&entry.project).copied().flatten();
         }
         if entry.task.is_empty() { None } else { self.tasks.get(&entry.task).copied() }
+    }
+
+    /// Whether a stretch is on a project that says no area: shown only
+    /// while every area is ticked, as the Projects page lists that project.
+    pub fn unsaid(&self, entry: &Entry) -> bool {
+        !entry.project.is_empty() && self.projects.get(&entry.project).is_some_and(Option::is_none)
     }
 }
 
@@ -494,22 +500,22 @@ mod tests {
         assert_eq!(got, [("admin", 75, 60)], "the step's time in its whole's, the step and the open whole's step on no line");
     }
 
-    /// The Time page's filter asks each project's area once per reading,
+    /// The Time page's filter reads each project's area once per reading,
     /// never once per stretch (the review of the branch `views`, V6: a year of
     /// 2,500 stretches on a project with neither a word nor a client took a
-    /// second on the window's thread): two projects, 3,000 tasks, 2,500
-    /// stretches, two asks.
+    /// second on the window's thread); a project that says no area is
+    /// unsaid, whatever its tasks are for (issue #5).
     #[test]
     fn each_project_s_area_is_asked_once_per_reading() {
         use crate::areas::{Area, TaskAreas};
         let projects = [Project { id: "own".into(), title: "Own".into(), ..Project::default() }, Project { id: "lumen".into(), title: "Lumen".into(), client: Some("Lumen".into()), ..Project::default() }];
         let tasks: Vec<Task> = (0..3000u32).map(|k| Task { uid: format!("t{k}"), projects: vec![if k % 3 == 0 { "own".to_string() } else { "lumen".to_string() }], categories: vec![if k % 2 == 0 { "Famille".to_string() } else { "courses".to_string() }], status: if k % 10 == 0 { crate::tasks::Status::NeedsAction } else { crate::tasks::Status::Completed }, ..Task::default() }).collect();
         let entries: Vec<Entry> = (0..2500u32).map(|k| Entry { key: format!("e{k}"), start: i64::from(k) * 3600, day: Date::ZERO, minutes: 30, project: if k % 2 == 0 { "own".into() } else { "lumen".into() }, task: String::new(), title: String::new(), note: String::new(), billable: false, invoice: String::new() }).collect();
-        crate::projects::AREA_SHOWN_ASKED.with(|n| n.set(0));
         let stretches = StretchAreas::of(&projects, &tasks, &TaskAreas::usual());
-        let shown = entries.iter().filter(|e| stretches.area_of(e).is_none_or(|a| a.meets(Area::LEISURE))).count();
-        assert_eq!(crate::projects::AREA_SHOWN_ASKED.with(std::cell::Cell::get), 2, "once a project");
-        assert_eq!(shown, 2500, "both unsaid, client or not (decided 3 December 2026): their open tasks are leisure's, so all their stretches show");
+        assert_eq!(stretches.projects.len(), 2, "once a project");
+        assert!(entries.iter().all(|e| stretches.area_of(e).is_none() && stretches.unsaid(e)), "both unsaid, client or not (decided 3 December 2026), whatever their tasks are for");
+        let shown = entries.iter().filter(|e| stretches.area_of(e).is_some_and(|a| a.meets(Area::LEISURE))).count();
+        assert_eq!(shown, 0, "no area of theirs is ticked");
     }
 
     /// What a stretch of time is for, as the Time page's filter reads it: its
@@ -529,6 +535,7 @@ mod tests {
         assert_eq!(of(entry("", "report")), Some(Area::WORK), "no project: its task's");
         assert_eq!(of(entry("", "forms")), Some(Area::ALL), "in no project, saying nothing: every area (B67)");
         assert_eq!((of(entry("", "")), of(entry("gone", "report"))), (None, None), "on nothing, or a project gone: always shown");
+        assert_eq!((stretches.unsaid(&entry("lumen", "")), stretches.unsaid(&entry("garden", "")), stretches.unsaid(&entry("", "")), stretches.unsaid(&entry("gone", ""))), (true, false, false, false), "only a project there that says none");
     }
 
     #[test]

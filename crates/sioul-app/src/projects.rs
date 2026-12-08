@@ -46,7 +46,7 @@ pub(crate) fn entries(shared: &Shared) -> Vec<Entry> {
 /// The projects, for the list.
 pub(crate) fn rows(shared: &Shared) -> String {
     let loaded = loaded(shared);
-    json(&projectview::rows(&loaded, &entries(shared), &loaded.projects, &sioul_core::areas::TaskAreas::of_config(&load_config(), &loaded.projects)))
+    json(&projectview::rows(&loaded, &entries(shared), &loaded.projects))
 }
 
 /// The Projects and Time pages' filter as this device keeps it (docs/areas.md,
@@ -129,7 +129,7 @@ pub(crate) fn page_rows(shared: &Shared) -> String {
     let now = sioul_core::zone::now();
     let (ticked, filter) = filter(&crate::hours::mode_at(&now), now.timestamp().as_second());
     let loaded = loaded(shared);
-    let rows = listed(projectview::rows(&loaded, &entries(shared), &loaded.projects, &sioul_core::areas::TaskAreas::of_config(&load_config(), &loaded.projects)), ticked);
+    let rows = listed(projectview::rows(&loaded, &entries(shared), &loaded.projects), ticked);
     json(&serde_json::json!({ "rows": rows, "filter": filter }))
 }
 
@@ -141,10 +141,13 @@ struct Listed {
     shown: bool,
 }
 
-/// Each row, shown when its area meets `ticked`, or whatever the ticks when
-/// it shows for none (`Project::area_shown`), in their order.
+/// Each row, shown when its area meets `ticked`; one that says no area,
+/// only when every area is ticked ("All areas"): a project's nature is never
+/// inferred, from its client nor its tasks, and a project with no purpose
+/// belongs to no one area (issue #5, 8 December 2026: a new project with no
+/// purpose ticked was listed under Work). In their order.
 fn listed(rows: Vec<projectview::ProjectRow>, ticked: sioul_core::areas::Area) -> Vec<Listed> {
-    rows.into_iter().map(|row| Listed { shown: sioul_core::areas::Area::parse(&row.area).is_none_or(|area| area.meets(ticked)), row }).collect()
+    rows.into_iter().map(|row| Listed { shown: sioul_core::areas::Area::parse(&row.area).map_or(ticked == sioul_core::areas::Area::ALL, |area| area.meets(ticked)), row }).collect()
 }
 
 /// One project's page, as JSON; "" when it is gone.
@@ -317,7 +320,8 @@ pub(crate) fn time(shared: &Shared, period: &str, anchor: &str, project: &str) -
     // Each project's area once, each task's once, then a look-up a stretch (`StretchAreas`).
     let task_areas = sioul_core::areas::TaskAreas::of_config(&config, &loaded.projects);
     let stretches = timereport::StretchAreas::of(&loaded.projects, &loaded.tasks, &task_areas);
-    let shows = |e: &Entry| !project.is_empty() || stretches.area_of(e).is_none_or(|area| area.meets(ticked));
+    // Time on a project that says no area shows while every area is ticked, as that project is listed.
+    let shows = |e: &Entry| !project.is_empty() || if stretches.unsaid(e) { ticked == sioul_core::areas::Area::ALL } else { stretches.area_of(e).is_none_or(|area| area.meets(ticked)) };
     let mut view = timereport::view(&all, &loaded.projects, &|key| by_hand.contains(key), period, anchor, Some(project).filter(|p| !p.is_empty()), config.invoice.rate, today, tr(), &shows);
     // How each stretch's minutes were known, said quietly: timed, typed, corrected, or not known.
     let kinds: std::collections::BTreeMap<String, Option<timelog::Kind>> = sessions.iter().map(|s| (s.key(), s.kind)).collect();
@@ -879,9 +883,11 @@ mod tests {
         let rows = || vec![row("lumen", "work"), row("garden", "admin+leisure"), row("choir", "leisure"), row("old", "")];
         let shown = |ticked: Area| listed(rows(), ticked).into_iter().map(|l| (l.row.id, l.shown)).collect::<Vec<_>>();
         let at = |ids: &[(&str, bool)]| ids.iter().map(|(id, on)| (id.to_string(), *on)).collect::<Vec<_>>();
-        assert_eq!(shown(Area::LEISURE), at(&[("lumen", false), ("garden", true), ("choir", true), ("old", true)]));
-        assert_eq!(shown(Area::WORK), at(&[("lumen", true), ("garden", false), ("choir", false), ("old", true)]), "no area: whatever the ticks");
-        assert_eq!(shown(Area::default()), at(&[("lumen", false), ("garden", false), ("choir", false), ("old", true)]));
+        assert_eq!(shown(Area::LEISURE), at(&[("lumen", false), ("garden", true), ("choir", true), ("old", false)]));
+        assert_eq!(shown(Area::WORK), at(&[("lumen", true), ("garden", false), ("choir", false), ("old", false)]), "no area: never under Work (issue #5)");
+        assert_eq!(shown(Area::WORK.with(Area::ADMIN)), at(&[("lumen", true), ("garden", true), ("choir", false), ("old", false)]));
+        assert_eq!(shown(Area::ALL), at(&[("lumen", true), ("garden", true), ("choir", true), ("old", true)]), "no area: under All areas alone");
+        assert_eq!(shown(Area::default()), at(&[("lumen", false), ("garden", false), ("choir", false), ("old", false)]));
         let json = serde_json::to_value(listed(rows(), Area::ADMIN)).unwrap();
         assert_eq!((json[1]["id"].as_str(), json[1]["area"].as_str(), json[1]["shown"].as_bool()), (Some("garden"), Some("admin+leisure"), Some(true)), "{json}");
         let _ = std::fs::remove_dir_all(&dir);

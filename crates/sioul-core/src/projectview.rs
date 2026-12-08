@@ -94,19 +94,19 @@ pub struct ProjectRow {
     pub client: String,
     pub open_tasks: usize,
     pub unbilled: String,
-    /// What it shows for, in the files' words ("work", "admin+leisure"):
-    /// `Project::area_shown`; "" when it shows whatever the ticks (unsaid,
-    /// no client, no open task). The Projects page's filter lists it while
-    /// one of them is ticked (docs/areas.md). Until 0.0.11, `personal`.
+    /// What it is for, in the files' words ("work", "admin+leisure"):
+    /// `Project::area_of`, what its record says; "" when it says none. The
+    /// Projects page's filter lists it while one of them is ticked, and a
+    /// project that says none only when every area is (docs/areas.md;
+    /// issue #5: never inferred from its client nor its tasks). Until 0.0.11,
+    /// `personal`.
     pub area: String,
     /// Open to AI agents (`Project::ai`).
     pub ai: bool,
 }
 
-/// Every project, for the list; `areas`, how tasks get their area (the
-/// person's words, `TaskAreas::of_config`): an unsaid project without a
-/// client shows for its open tasks' areas (`Project::area_shown`).
-pub fn rows(loaded: &Loaded, entries: &[Entry], projects: &[Project], areas: &crate::areas::TaskAreas) -> Vec<ProjectRow> {
+/// Every project, for the list, each with what its record says it is for (`Project::area_of`).
+pub fn rows(loaded: &Loaded, entries: &[Entry], projects: &[Project]) -> Vec<ProjectRow> {
     let mut out: Vec<ProjectRow> = projects
         .iter()
         .map(|c| {
@@ -119,7 +119,7 @@ pub fn rows(loaded: &Loaded, entries: &[Entry], projects: &[Project], areas: &cr
                 client: c.client.clone().unwrap_or_default(),
                 open_tasks: loaded.tasks.iter().filter(|t| t.status.is_open() && t.projects.iter().any(|x| x == &c.id)).count(),
                 unbilled: if unbilled > 0 { duration(unbilled) } else { String::new() },
-                area: c.area_shown(&loaded.tasks, areas).map(crate::areas::Area::id).unwrap_or_default(),
+                area: c.area_of().map(crate::areas::Area::id).unwrap_or_default(),
                 ai: c.ai,
             }
         })
@@ -419,7 +419,7 @@ mod tests {
         assert_eq!(page.moments.last().map(|m| m.detail.as_str()), Some("From Jane"));
         assert_eq!((page.open_tasks, page.done_tasks, page.unbilled.as_str()), (1, 1, "2 h 30"));
         assert_eq!(page.unbilled_amount, tr.money(crate::money::Money(15000)));
-        let listed = rows(&loaded, &entries, &[Project { id: "housing".into(), title: "Housing".into(), ..Project::default() }, lumen], &crate::areas::TaskAreas::usual());
+        let listed = rows(&loaded, &entries, &[Project { id: "housing".into(), title: "Housing".into(), ..Project::default() }, lumen]);
         assert_eq!(listed[0].id, "lumen", "projects first");
         let _ = std::fs::remove_dir_all(&root);
     }
