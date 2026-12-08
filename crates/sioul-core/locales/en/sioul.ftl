@@ -9050,6 +9050,10 @@ agent-step-moved = An AI agent moved the step “{ $title }” among the steps o
 agent-task-to-event = An AI agent made the task “{ $title }” an appointment, in { $calendar }.
 agent-event-to-task = An AI agent made the event “{ $title }” a task, in { $list }.
 agent-setting-changed = An AI agent set “{ $key }” to { $value }.
+agent-changes-while-closed = While Sioul was closed, an AI agent made { $count } { $n ->
+        [one] change. It is offered with Undo.
+       *[other] changes. Each is offered with Undo, the last first.
+    }
 agent-rule-added = An AI agent added a rule; it stays off until you turn it on in Rules: { $rule }
 agent-rule-changed = An AI agent changed a rule; it stays off until you turn it on in Rules: { $rule }
 agent-rule-off = An AI agent turned a rule off: { $rule }

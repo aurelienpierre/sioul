@@ -7,15 +7,18 @@
 //! and puts them back only while they are still as the agent left them.
 //! One line per change in `$XDG_STATE_HOME/sioul/mcp/said.jsonl`, yours
 //! alone, never shared; the window reads what was added since it last
-//! looked, and takes out what is older than a day.
+//! looked, and takes out what is older than 30 days. What it last said is
+//! kept beside (`said.seen`, the newest change's time), so that changes an
+//! agent made while the window was closed are said at its next start
+//! (`unseen`; 8 December 2026: they were never said before).
 
 #[allow(unused_imports)]
 use crate::files::Probe as _;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
-/// Kept this long, then taken out by the window.
-pub const KEPT_MS: i64 = 86_400_000;
+/// Kept this long, then taken out by the window: 30 days.
+pub const KEPT_MS: i64 = 30 * 86_400_000;
 
 /// A file an agent wrote: its text before (None: there was none) and after (None: it is gone).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -106,6 +109,31 @@ pub fn since(offset: u64) -> (Vec<Said>, u64) {
     (added, len)
 }
 
+/// Where the window keeps the time of the newest change it said.
+pub fn seen_path() -> PathBuf {
+    crate::config::state_dir().join("mcp").join("said.seen")
+}
+
+/// The time (ms) of the newest change the window said; None when it never kept one.
+pub fn seen(seen: &Path) -> Option<i64> {
+    crate::files::read_to_string(seen).ok()?.trim().parse().ok()
+}
+
+/// The newest change said, at `at` (ms), kept for the next start.
+pub fn mark_seen(seen: &Path, at: i64) -> Result<(), String> {
+    if let Some(parent) = seen.parent() {
+        crate::files::create_dir_all(parent).map_err(|e| e.to_string())?;
+    }
+    crate::files::write(seen, at.to_string()).map_err(|e| e.to_string())
+}
+
+/// The changes of `journal` newer than `seen` (ms), oldest first: what an
+/// agent changed while the window was not there to say it.
+pub fn unseen(journal: &Path, seen: i64) -> Vec<Said> {
+    let Ok(text) = crate::files::read_to_string(journal) else { return Vec::new() };
+    text.lines().filter_map(|l| serde_json::from_str::<Said>(l).ok()).filter(|s| s.at > seen).collect()
+}
+
 /// What is older than `KEPT_MS` taken out; how many went.
 pub fn trim(now_ms: i64) -> Result<usize, String> {
     crate::calls::rewrite_lines(&path(), |line| serde_json::from_str::<Said>(line).is_ok_and(|s| now_ms - s.at > KEPT_MS))
@@ -114,6 +142,24 @@ pub fn trim(now_ms: i64) -> Result<usize, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// What an agent changed while the window was closed is found at the
+    /// next start, from the newest change the window said; a month is kept.
+    #[test]
+    fn changes_made_while_the_window_was_closed_are_found() {
+        let dir = std::env::temp_dir().join(format!("sioul-agentwrites-unseen-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let (journal, seen_file) = (dir.join("said.jsonl"), dir.join("said.seen"));
+        let lines: String = [(1_000, "said"), (2_000, "while closed"), (3_000, "also while closed")].iter().map(|(at, line)| serde_json::to_string(&Said { at: *at, line: (*line).into(), files: Vec::new() }).unwrap() + "\n").collect();
+        std::fs::write(&journal, lines).unwrap();
+        assert_eq!(seen(&seen_file), None);
+        mark_seen(&seen_file, 1_000).unwrap();
+        let found: Vec<String> = unseen(&journal, seen(&seen_file).unwrap()).into_iter().map(|s| s.line).collect();
+        assert_eq!(found, ["while closed", "also while closed"]);
+        assert!(KEPT_MS >= 30 * 86_400_000);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     /// Put back only while every file is as the agent left it.
     #[test]
