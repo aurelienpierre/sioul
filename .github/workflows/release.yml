@@ -60,8 +60,14 @@ jobs:
       version: ${{ steps.version.outputs.version }}
       tag: ${{ steps.version.outputs.tag }}
     steps:
+      # The commit the packages are built from: the tag's, typed or pushed.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      # The tag's version without its "v"; else Cargo.toml's.
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      # The tag's version without its "v", which must be what Cargo.toml's
+      # [workspace.package] says on that commit (0.2.2 shipped reporting
+      # 0.2.1): tools/release-version.py stops the run with both numbers
+      # otherwise. No tag: Cargo.toml's version.
       # The tag typed comes through the environment, never into the script's
       # text (SonarQube S7630: a tag holding shell would have run), and must
       # read as a version tag.
@@ -76,8 +82,11 @@ jobs:
             echo "Not a version tag: '$tag' (v0.0.1, v1.2.3-rc.1)." >&2
             exit 1
           fi
-          version="${tag#v}"
-          [ -n "$version" ] || version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)
+          python3 tools/release-version.py --self-test
+          if ! version=$(python3 tools/release-version.py "$tag"); then
+            echo "::error title=Version::The tag and Cargo.toml disagree (above); nothing is built." >&2
+            exit 1
+          fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "Version $version, tag '${tag}'"
