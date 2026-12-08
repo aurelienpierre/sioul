@@ -176,8 +176,10 @@ Item {
     Connections {
         target: page.sioul
 
+        // Only while shown, as the others: a hidden page reads again when it shows.
         function onLinksChanged() {
-            page.reload()
+            if (page.visible)
+                page.reload()
         }
 
         function onProjectsViewChanged() {

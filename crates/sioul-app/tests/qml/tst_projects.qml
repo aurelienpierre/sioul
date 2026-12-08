@@ -209,6 +209,27 @@ Item {
             compare(listed(page), ["Studio Lumen site"], "work's in working hours")
         }
 
+        // A link made anywhere reads the list again only while the page shows (the Windows
+        // hang of 8 December 2026: every link read every store for a page nobody saw);
+        // shown again, it reads once. What it asks is made off the window's thread
+        // (`showProjectsPage`), its answer taken when it comes.
+        function test_a_hidden_page_waits_to_be_shown_to_read_again() {
+            const page = createTemporaryObject(pageComponent, root)
+            waitForRendering(page)
+            page.visible = false
+            const before = mock.reads
+            mock.linksChanged()
+            mock.tasksChanged()
+            mock.projectsChanged()
+            compare(mock.reads, before, "nothing read while hidden")
+            mock.ticked = "admin"
+            page.visible = true
+            compare(mock.reads, before + 1, "read once, shown again")
+            compare(listed(page), ["Community garden", "Tax return"], "the answer taken when it came")
+            mock.linksChanged()
+            compare(mock.reads, before + 2, "shown, a link reads it again")
+        }
+
         function test_asleep_no_cover_the_filter_says_what_shows() {
             mock.ticked = ""
             shell.moment = { quiet: true, sleep: true, line: "Sleep: nothing disturbs until 07:00." }
