@@ -1008,10 +1008,6 @@ fn after_store() {
     std::thread::spawn(pim::tidy_meetings);
 }
 
-/// The guard of the tests' folders holds in this crate's test programs too
-/// (sioul-core's feature `stand-in-guard`, `config::stand_in_guard`; review
-/// of rules-crud, A): run in folders not made for tests, a test that asks for
-/// Sioul's folders stops before it is given one, and nothing is written.
 #[cfg(test)]
 mod log_tests {
     /// A new log file begins with UTF-8's byte order mark, so that Windows'
@@ -1056,6 +1052,10 @@ mod windows_log_tests {
     }
 }
 
+/// The guard of the tests' folders holds in this crate's test programs too
+/// (sioul-core's feature `stand-in-guard`, `config::stand_in_guard`; review
+/// of rules-crud, A): run in folders not made for tests, a test that asks for
+/// Sioul's folders stops before it is given one, and nothing is written.
 #[cfg(test)]
 mod guard_tests {
     /// Run alone by the test below, in folders not made for tests: never on its own.
