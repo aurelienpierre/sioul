@@ -312,11 +312,19 @@ pub(crate) fn freed(bytes: u64) {
 }
 
 /// A file's identity, to see that another process changed it: its size, its time, and where the system says, its index.
+/// On Windows, one opening of the file for its attributes (`filelock::windows_whole`), not two.
 pub(crate) fn identity(path: &Path) -> Option<(u64, i128, u64, i128)> {
-    let meta = std::fs::metadata(path).ok()?;
-    let modified = meta.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_nanos() as i128);
-    let (index, changed) = crate::filelock::identity_plain(path, &meta);
-    Some((meta.len(), modified, index, changed))
+    #[cfg(windows)]
+    {
+        crate::filelock::windows_whole(path)
+    }
+    #[cfg(not(windows))]
+    {
+        let meta = std::fs::metadata(path).ok()?;
+        let modified = meta.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_nanos() as i128);
+        let (index, changed) = crate::filelock::identity_plain(path, &meta);
+        Some((meta.len(), modified, index, changed))
+    }
 }
 
 #[cfg(test)]
@@ -395,5 +403,28 @@ mod tests {
         };
         assert!(retried(missing, || 0_u8, true).is_err());
         assert_eq!(tries.get(), 1);
+    }
+
+    /// A file's identity, read from one opening on Windows, is what the
+    /// system's metadata says of its size and time, and the index and change
+    /// time `identity_plain` reads; it moves when the file is written again,
+    /// and a missing file has none (issue #5).
+    #[test]
+    fn a_file_s_identity_is_its_metadata_s() {
+        let dir = std::env::temp_dir().join(format!("sioul-identity-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("blob");
+        std::fs::write(&file, b"twelve bytes").unwrap();
+        let meta = std::fs::metadata(&file).unwrap();
+        let (len, modified, index, changed) = super::identity(&file).expect("a file there has one");
+        let said = meta.modified().unwrap().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos() as i128;
+        assert_eq!((len, modified), (12, said));
+        assert_eq!((index, changed), crate::filelock::identity_plain(&file, &meta));
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        std::fs::write(&file, b"another thirteen").unwrap();
+        assert_ne!(super::identity(&file).map(|i| (i.0, i.3)), Some((len, changed)), "written again");
+        assert_eq!(super::identity(&dir.join("gone")), None);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

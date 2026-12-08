@@ -3,9 +3,13 @@
 
 //! What the door did, counted, for a measure (docs/store.md, "Bench"): with
 //! `SIOUL_STORE_COUNTS` set, each second in which it did something is said
-//! on the error output, as counts and times by kind of call, and the folders
-//! whose reads took longest (their logical names, never a content). Off, a
-//! call costs one load of a flag: no clock is read (`began` gives none).
+//! on the error output, as counts and times by kind of call; where their time
+//! went, by part (`Part`: the folder's list said current, a lock waited for,
+//! a list read, a copy opened on the disk, its pieces decrypted), so that a
+//! lock, the antivirus and the decryption are told apart (issue #5, 8
+//! December 2026); and the folders whose reads took longest, with the thread
+//! that read them (their logical names, never a content). Off, a call costs
+//! one load of a flag: no clock is read (`began` gives none).
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -30,10 +34,34 @@ pub(crate) enum Kind {
 
 const NAMES: [&str; 7] = ["route", "stat", "list", "read kept", "read opened", "read locked", "write"];
 
+/// Where a call's time goes, each part timed apart: one call may hold several
+/// (a read under the lock waits for it, reads the list, opens a copy and
+/// decrypts it), and a part is counted in whichever call it ran.
+#[derive(Clone, Copy)]
+pub(crate) enum Part {
+    /// A folder's list said current: its manifest's and journal's identities
+    /// asked of the disk (`Store::current`), two openings of a file for its
+    /// attributes on Windows.
+    Look,
+    /// A folder's or the profile's lock waited for (`lock::take_as`), its file opened.
+    LockWait,
+    /// A folder's list read whole: its manifest and journal opened and decrypted (`Store::load_shared`).
+    List,
+    /// A copy opened on the disk for its content: where an antivirus that
+    /// scans each file as it is opened spends its time.
+    Open,
+    /// A copy's pieces read, decrypted and inflated (`format::open`).
+    Decrypt,
+}
+
+const PARTS: [&str; 5] = ["look", "lock wait", "list read", "open", "decrypt"];
+
 static COUNTS: [AtomicU64; 7] = [const { AtomicU64::new(0) }; 7];
 static NANOS: [AtomicU64; 7] = [const { AtomicU64::new(0) }; 7];
-/// By folder: the reads that opened a copy, and their time.
-static FOLDERS: Mutex<Option<HashMap<String, (u64, u64)>>> = Mutex::new(None);
+static PART_COUNTS: [AtomicU64; 5] = [const { AtomicU64::new(0) }; 5];
+static PART_NANOS: [AtomicU64; 5] = [const { AtomicU64::new(0) }; 5];
+/// By folder and the thread that read: the reads that opened a copy, and their time.
+static FOLDERS: Mutex<Option<HashMap<(String, String), (u64, u64)>>> = Mutex::new(None);
 
 static ON: LazyLock<bool> = LazyLock::new(|| {
     let on = std::env::var_os("SIOUL_STORE_COUNTS").is_some();
@@ -60,29 +88,71 @@ pub(crate) fn add(kind: Kind, began: Option<Instant>, folder: Option<&str>) {
     COUNTS[kind as usize].fetch_add(1, Ordering::Relaxed);
     NANOS[kind as usize].fetch_add(nanos, Ordering::Relaxed);
     if let Some(folder) = folder {
+        // The thread that read: who reads at rest, named (`spawn_named`); the window's own is "main".
+        let thread = std::thread::current().name().unwrap_or("unnamed").to_string();
         let mut folders = FOLDERS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        let seen = folders.get_or_insert_with(HashMap::new).entry(folder.to_string()).or_default();
+        let seen = folders.get_or_insert_with(HashMap::new).entry((folder.to_string(), thread)).or_default();
         seen.0 += 1;
         seen.1 += nanos;
     }
 }
 
+/// One part of a call that began at `began`.
+pub(crate) fn part(part: Part, began: Option<Instant>) {
+    let Some(began) = began else { return };
+    PART_COUNTS[part as usize].fetch_add(1, Ordering::Relaxed);
+    PART_NANOS[part as usize].fetch_add(began.elapsed().as_nanos() as u64, Ordering::Relaxed);
+}
+
 fn say_each_second() {
     loop {
         std::thread::sleep(Duration::from_secs(1));
-        let said: Vec<String> = (0..NAMES.len())
-            .filter_map(|i| {
-                let n = COUNTS[i].swap(0, Ordering::Relaxed);
-                let ns = NANOS[i].swap(0, Ordering::Relaxed);
-                (n > 0).then(|| format!("{} {n} in {} ms", NAMES[i], ns / 1_000_000))
-            })
-            .collect();
-        let mut folders: Vec<(String, (u64, u64))> = FOLDERS.lock().unwrap_or_else(std::sync::PoisonError::into_inner).take().unwrap_or_default().into_iter().collect();
-        if said.is_empty() {
-            continue;
+        let take = |counts: &[AtomicU64], nanos: &[AtomicU64]| -> Vec<(u64, u64)> { counts.iter().zip(nanos).map(|(n, ns)| (n.swap(0, Ordering::Relaxed), ns.swap(0, Ordering::Relaxed))).collect() };
+        let kinds = take(&COUNTS, &NANOS);
+        let parts = take(&PART_COUNTS, &PART_NANOS);
+        let folders = FOLDERS.lock().unwrap_or_else(std::sync::PoisonError::into_inner).take().unwrap_or_default();
+        if let Some(line) = said(&kinds, &parts, folders) {
+            eprintln!("{line}");
         }
-        folders.sort_by_key(|(_, (_, ns))| std::cmp::Reverse(*ns));
-        let slowest: Vec<String> = folders.iter().take(4).map(|(folder, (n, ns))| format!("{folder} {n} in {} ms", ns / 1_000_000)).collect();
-        eprintln!("sioul-store: {}; slowest reads: {}", said.join(", "), slowest.join(", "));
+    }
+}
+
+/// A second's line: the calls by kind, their parts, and the four folders
+/// whose reads took longest, each with its thread; none when nothing was called.
+fn said(kinds: &[(u64, u64)], parts: &[(u64, u64)], folders: HashMap<(String, String), (u64, u64)>) -> Option<String> {
+    let each = |names: &[&str], counted: &[(u64, u64)]| -> Vec<String> { names.iter().zip(counted).filter(|(_, (n, _))| *n > 0).map(|(name, (n, ns))| format!("{name} {n} in {} ms", ns / 1_000_000)).collect() };
+    let calls = each(&NAMES, kinds);
+    if calls.is_empty() {
+        return None;
+    }
+    let mut folders: Vec<((String, String), (u64, u64))> = folders.into_iter().collect();
+    folders.sort_by(|a, b| b.1.1.cmp(&a.1.1).then_with(|| a.0.cmp(&b.0)));
+    let slowest: Vec<String> = folders.iter().take(4).map(|((folder, thread), (n, ns))| format!("{folder} {n} in {} ms by {thread}", ns / 1_000_000)).collect();
+    Some(format!("sioul-store: {}; parts: {}; slowest reads: {}", calls.join(", "), each(&PARTS, parts).join(", "), slowest.join(", ")))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A second's line says the calls, where their time went (a lock waited
+    /// for apart from a copy opened and from its decryption), and the
+    /// slowest folders with the thread that read them; nothing at all when
+    /// nothing was called (issue #5: a calendar read of 22 s could not say
+    /// whether it waited for a lock, the antivirus or the decryption).
+    #[test]
+    fn a_second_s_line_tells_a_lock_from_a_decryption() {
+        let mut kinds = vec![(0, 0); NAMES.len()];
+        kinds[Kind::ReadOpened as usize] = (32, 23_461_000_000);
+        let mut parts = vec![(0, 0); PARTS.len()];
+        parts[Part::LockWait as usize] = (2, 22_000_000_000);
+        parts[Part::Open as usize] = (32, 1_200_000_000);
+        parts[Part::Decrypt as usize] = (32, 250_000_000);
+        let folders: HashMap<(String, String), (u64, u64)> = [(("data/calendars/a/b".to_string(), "work-show".to_string()), (1, 22_044_000_000)), (("data/mail/a/cur".to_string(), "main".to_string()), (31, 1_416_000_000))].into_iter().collect();
+        assert_eq!(
+            said(&kinds, &parts, folders).as_deref(),
+            Some("sioul-store: read opened 32 in 23461 ms; parts: lock wait 2 in 22000 ms, open 32 in 1200 ms, decrypt 32 in 250 ms; slowest reads: data/calendars/a/b 1 in 22044 ms by work-show, data/mail/a/cur 31 in 1416 ms by main")
+        );
+        assert_eq!(said(&vec![(0, 0); NAMES.len()], &parts, HashMap::new()), None, "nothing called: nothing said");
     }
 }

@@ -86,8 +86,11 @@ fn take_as(path: &Path, exclusive: bool, again: bool, folder: bool) -> Result<He
     options.create(true).truncate(false).write(true);
     #[cfg(unix)]
     std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    let began = super::counts::began();
     let file = options.open(path).map_err(|e| Error::Locked(format!("{}: {e}", path.display())))?;
-    wait_for(&file, path, exclusive, super::on_window_thread())?;
+    let waited = wait_for(&file, path, exclusive, super::on_window_thread());
+    super::counts::part(super::counts::Part::LockWait, began);
+    waited?;
     HELD.with(|held| held.borrow_mut().push((path.to_path_buf(), exclusive, folder)));
     Ok(Held { file: Some(file), path: path.to_path_buf(), _here: std::marker::PhantomData })
 }

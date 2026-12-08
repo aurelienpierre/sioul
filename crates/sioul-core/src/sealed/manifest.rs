@@ -21,6 +21,7 @@
 //! it; a file that its manifest named and no blob holds stays named,
 //! damaged, never absent. Said once (`Notice::Rebuilt`).
 
+use super::counts::{self, Part};
 use super::format::{self, Expected, Fault, Header, Inner, Role};
 use super::{Error, LogicalPath, Notice, Root, Store, disk, lines};
 use serde::{Deserialize, Serialize};
@@ -369,7 +370,10 @@ impl Store {
             return None;
         }
         let cached = self.cache.lock().unwrap_or_else(std::sync::PoisonError::into_inner).get(folder.as_str()).cloned()?;
-        (disk::identity(&cached.places.0) == cached.manifest && disk::identity(&cached.places.1) == cached.journal).then_some(cached.folder)
+        let began = counts::began();
+        let current = disk::identity(&cached.places.0) == cached.manifest && disk::identity(&cached.places.1) == cached.journal;
+        counts::part(Part::Look, began);
+        current.then_some(cached.folder)
     }
 
     /// A folder's manifest's first copy's place and its journal's: named once, then kept.
@@ -393,7 +397,15 @@ impl Store {
         state
     }
 
+    /// The folder's list read whole from its manifest and journal, timed (`counts::Part::List`).
     fn load_whole(&self, folder: &LogicalPath, exclusive: bool) -> Result<Shared, Error> {
+        let began = counts::began();
+        let loaded = self.load_whole_untimed(folder, exclusive);
+        counts::part(Part::List, began);
+        loaded
+    }
+
+    fn load_whole_untimed(&self, folder: &LogicalPath, exclusive: bool) -> Result<Shared, Error> {
         let first = match self.read_manifest(folder, 0) {
             Ok(read) => Some(read),
             Err(Fault::Io(e)) => return Err(Error::Io(format!("{folder}: {e}"))),
