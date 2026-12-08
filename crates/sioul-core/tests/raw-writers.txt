@@ -192,9 +192,15 @@ sioul-app/src/sites.rs	login	1	crate::files::write(chosen_path(), text)
 # sioul-app/src/spam.rs: the training's lock files (the window's, a phone's run by itself): no item.
 sioul-app/src/spam.rs	lock	1	crate::files::OpenOptions::new()
 
+# sioul-app/src/lib.rs: the window's log on Windows, the last one kept as sioul.old.log (state/log, in clear by rule): no item.
+sioul-app/src/lib.rs	windows_log	1	crate::files::rename(&path, folder.join("sioul.old.log"))
+
+# sioul-app/src/storegate.rs: a recovery code written into the file the person chose in a dialog: no item.
+sioul-app/src/storegate.rs	save_code	1	crate::files::write(&path, text)
+
 # sioul-app/src/taskwrites.rs: the tasks' changes not written yet, kept to send at the next start (state, this device's own): no item.
-sioul-app/src/taskwrites.rs	keep	1	crate::files::remove_file(&path)
-sioul-app/src/taskwrites.rs	keep	1	crate::files::write_whole(&path, &temporary, crate::backend::json(&kept))
+sioul-app/src/taskwrites.rs	write_kept	1	crate::files::remove_file(&path)
+sioul-app/src/taskwrites.rs	write_kept	1	crate::files::write_whole(&path, &temporary, crate::backend::json(&kept))
 sioul-app/src/taskwrites.rs	resume_with	1	crate::files::remove_file(&path)
 
 # sioul-app/src/door.rs: Java's door to Sioul's own files on a phone (the texts' last question, a picture message's part), written whole: no item.

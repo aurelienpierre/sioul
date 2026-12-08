@@ -29,7 +29,10 @@
 //! form's save is queued behind it. What waits is kept on disk at each
 //! change (`state/task-writes.json`) and sent again at the next start
 //! (`resume`); closing the window waits a few seconds for the queue
-//! (`wait_idle`).
+//! (`wait_idle`). That file is written by a thread of its own (`keep_soon`),
+//! never on the window's thread and never while the queue's lock is held: on
+//! a sealed profile it is a flushed, encrypted write, and a tick on a slow
+//! disk waited for it before the row showed anything (8 December 2026).
 
 use crate::backend::{QtThread, Shared, tr};
 use cxx_qt_lib::QString;
@@ -122,7 +125,16 @@ struct State {
     running: bool,
     /// The window to tell when no job is at hand (a plan read, a settling's end).
     tell: Option<Tell>,
+    /// What waits changed since it was last kept on disk (`keep_soon`), and
+    /// whether the thread that keeps it runs.
+    keep_due: bool,
+    keeping: bool,
+    /// Each change's number, so that an older list is never written over a newer one.
+    keep_number: u64,
 }
+
+/// The number of the list last written on disk: one write at a time, the newest kept.
+static KEPT_NUMBER: Mutex<u64> = Mutex::new(0);
 
 static STATE: Mutex<Option<State>> = Mutex::new(None);
 
@@ -208,14 +220,58 @@ struct Kept {
     order: Order,
 }
 
-/// What waits, what is being written included, kept on disk in its order;
-/// the file taken away when nothing waits.
-fn keep(state: &State) {
+/// What waits, what is being written included, in its order, with its number.
+fn kept_now(state: &mut State) -> (u64, Vec<Kept>) {
     let mut kept: Vec<Kept> = state.lines.iter().filter_map(|(uid, line)| line.current.clone().map(|order| Kept { uid: uid.clone(), order })).collect();
     kept.extend(state.queue.iter().map(|job| Kept { uid: job.uid.clone(), order: job.order.clone() }));
     for line in state.lines.values() {
         kept.extend(line.held.iter().map(|job| Kept { uid: job.uid.clone(), order: job.order.clone() }));
     }
+    state.keep_number += 1;
+    (state.keep_number, kept)
+}
+
+/// What waits kept on disk now, by the calling thread (closing the window).
+fn keep(mut state: Guard) {
+    let (number, kept) = kept_now(&mut state);
+    state.keep_due = false;
+    drop(state);
+    write_kept(number, &kept);
+}
+
+/// What waits kept on disk soon, by a thread of its own: the window's thread
+/// and the worker only note it, and the queue's lock is never held while the
+/// file is written. Each change since the last write is in the next one.
+fn keep_soon(now: &mut State) {
+    now.keep_due = true;
+    if now.keeping {
+        return;
+    }
+    now.keeping = true;
+    std::thread::spawn(|| {
+        loop {
+            let (number, kept) = {
+                let mut state = state();
+                if !state.keep_due {
+                    state.keeping = false;
+                    return;
+                }
+                state.keep_due = false;
+                kept_now(&mut state)
+            };
+            write_kept(number, &kept);
+        }
+    });
+}
+
+/// The list numbered `number` written, unless a newer one was; the file
+/// taken away when nothing waits.
+fn write_kept(number: u64, kept: &[Kept]) {
+    let mut last = KEPT_NUMBER.lock().unwrap_or_else(|e| e.into_inner());
+    if *last >= number {
+        return;
+    }
+    *last = number;
     let path = kept_path();
     if kept.is_empty() {
         if crate::files::exists(&path) {
@@ -315,7 +371,7 @@ fn resume_line(uid: &str, again: bool) -> bool {
     jobs.extend(held);
     if jobs.is_empty() {
         state.lines.retain(|_, line| !line.empty());
-        keep(&state);
+        keep_soon(&mut state);
         let text = told(&state);
         drop(state);
         tell(text);
@@ -361,7 +417,7 @@ pub(crate) fn wait_idle(limit: Duration) -> bool {
                 return true;
             }
             if begin.elapsed() >= limit {
-                keep(&state);
+                keep(state);
                 eprintln!("task writes: closing while a change is being written: kept, sent at the next start");
                 return false;
             }
@@ -400,7 +456,7 @@ fn push(uid: String, order: Order, run: Run, tell: Tell) {
 /// The worker started when none runs; the window told.
 fn start(mut state: Guard, tell: Tell) {
     state.tell = Some(Arc::clone(&tell));
-    keep(&state);
+    keep_soon(&mut state);
     let text = told(&state);
     let begin = !state.running;
     state.running = true;
@@ -425,7 +481,7 @@ fn work() {
             // Behind an order that failed: held, written once it is tried again or left.
             if line.failed.is_some() {
                 line.held.push(job);
-                keep(&state);
+                keep_soon(&mut state);
                 continue;
             }
             line.current = Some(job.order.clone());
@@ -454,7 +510,7 @@ fn work() {
             Err(problem) => line.failed = Some((job, problem)),
         }
         state.lines.retain(|_, line| !line.empty());
-        keep(&state);
+        keep_soon(&mut state);
         let text = told(&state);
         drop(state);
         tell(text);
@@ -510,6 +566,53 @@ mod tests {
             assert!(begin.elapsed() < Duration::from_secs(60), "the queue never ended");
             std::thread::sleep(Duration::from_millis(5));
         }
+    }
+
+    /// Waits until what waits is written on disk (`keep_soon`'s thread is done).
+    fn kept_written() {
+        let begin = Instant::now();
+        while {
+            let state = state();
+            state.keeping || state.keep_due
+        } {
+            assert!(begin.elapsed() < Duration::from_secs(60), "the list was never written");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
+
+    /// The window's thread never writes the list of what waits, nor waits on
+    /// the queue's lock while it is written: a tick asked while the file is
+    /// slow to write (a sealed profile, an old disk) returns at once
+    /// (8 December 2026); the list is written soon after, by a thread of its own.
+    #[test]
+    fn a_tick_never_waits_for_the_list_on_disk() {
+        sioul_core::config::stand_ins_only();
+        let _one = one_at_a_time();
+        let gate = Arc::new(Mutex::new(()));
+        let held = gate.lock().unwrap();
+        let wait = Arc::clone(&gate);
+        let blocked: Run = Arc::new(move |_: &str, _: &Order| {
+            let _open = wait.lock();
+            Ok(String::new())
+        });
+        let (_, tell) = window();
+        let uid = "kept-apart";
+        // The file's writer held: a write now would wait as long as it is.
+        let writing = KEPT_NUMBER.lock().unwrap();
+        let begin = Instant::now();
+        assert!(ask(uid, status("completed"), Arc::clone(&blocked), Arc::clone(&tell)));
+        ask(uid, save("then"), Arc::clone(&blocked), Arc::clone(&tell));
+        assert!(begin.elapsed() < Duration::from_secs(2), "the window's thread waited for the file: {:?}", begin.elapsed());
+        assert!(shown()[uid].saving, "said saving at once");
+        drop(writing);
+        kept_written();
+        let kept: Vec<Kept> = serde_json::from_str(&crate::files::read_to_string(kept_path()).unwrap()).unwrap();
+        assert!(kept.iter().any(|k| k.uid == uid && k.order == save("then")), "kept on disk soon after");
+        drop(held);
+        settled(uid);
+        kept_written();
+        assert!(!crate::files::read_to_string(kept_path()).unwrap_or_default().contains("kept-apart"), "written: no longer kept");
+        forget(uid);
     }
 
     fn status(status: &str) -> Order {
@@ -693,6 +796,7 @@ mod tests {
         assert_eq!(resume_with(recording, tell), 1);
         settled(uid);
         assert!(sent.lock().unwrap().contains(&(uid.to_string(), save("again"))));
+        kept_written();
         assert!(!crate::files::read_to_string(kept_path()).unwrap_or_default().contains("again"), "sent: no longer kept");
         forget(uid);
     }
