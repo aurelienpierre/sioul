@@ -11,7 +11,9 @@
 // `again()` asks; `arrived(text)` says the answer. The answer last made for the
 // same question is given at once the first time, while nothing is shown yet;
 // later, what is shown stays until the new answer comes, so that a switch you
-// just turned never turns back for a moment. `known`: an answer came.
+// just turned never turns back for a moment. Asked another question (another
+// folder), its own answer last made shows at once, or nothing: never the
+// previous question's. `known`: an answer came.
 
 import QtQuick
 
@@ -29,12 +31,15 @@ QtObject {
     // without `ask` (the window's tests): its answer taken at each ask.
     property var direct: null
     readonly property bool known: asked.text !== ""
+    // The question `text` answers ("" none): another question's answer is never kept as this one's.
+    property string textKey: ""
 
     signal arrived(string text)
 
-    function take(answer) {
+    function take(answer, key) {
         if (answer === "")
             return
+        asked.textKey = key
         asked.text = answer
         asked.arrived(answer)
     }
@@ -42,14 +47,23 @@ QtObject {
     function again() {
         if (typeof asked.sioul.ask !== "function") {
             if (asked.direct !== null)
-                asked.take(asked.direct())
+                asked.take(asked.direct(), asked.kind + " " + asked.args)
             return
         }
         if (asked.kind === "")
             return
+        const key = asked.kind + " " + asked.args
         const kept = asked.sioul.ask(asked.kind, asked.args)
-        if (asked.text === "")
-            asked.take(kept)
+        // Another question than the one shown (the sharing's folder A, then B, then A): its own
+        // answer last made, at once, or nothing known; asked.rs says an answer again only when it
+        // changed, so waiting would keep the other question's answer (review of 0.2.6).
+        if (asked.textKey !== key) {
+            asked.text = ""
+            asked.textKey = key
+            asked.take(kept, key)
+        } else if (asked.text === "") {
+            asked.take(kept, key)
+        }
     }
 
     readonly property Connections heard: Connections {
@@ -58,7 +72,7 @@ QtObject {
 
         function onAnswered(key, answer) {
             if (key === asked.kind + " " + asked.args)
-                asked.take(answer)
+                asked.take(answer, key)
         }
     }
 }
