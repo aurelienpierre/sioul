@@ -220,6 +220,25 @@ pub(crate) fn folder(action: &str, path: &str, to: &str, with: bool) -> String {
     outcome.err().map(|e| words(&e)).unwrap_or_default()
 }
 
+/// While a whole website is captured from `start`, why the view may not go
+/// to `address` ("" when it may): an address `capture::site_refusal` refuses
+/// (not the web's, or a private one), or another host than the capture's
+/// (`capture::site_host`). The view rejects such a main-frame navigation
+/// before the browser sends it (BookmarkView.qml, `onNavigationRequested`):
+/// a page of the site answering with a redirect to the local network, or a
+/// script setting `location`, never reaches it with the signed-in profile
+/// (review of 8 December 2026, S-C2). A name that resolves to a private
+/// address is not caught here (no network asked).
+pub(crate) fn navigation_refused(start: &str, address: &str) -> &'static str {
+    if let Some(why) = capture::site_refusal(address) {
+        return why;
+    }
+    if capture::site_host(address) != capture::site_host(start) {
+        return "another site than the one captured";
+    }
+    ""
+}
+
 /// The folder the web view saves each page into, made yours alone: Chromium writes it by its path.
 pub(crate) fn hold() -> String {
     let folder = sioul_core::config::cache_dir().join("captures");
@@ -390,5 +409,24 @@ pub(crate) fn export(folder: &str) -> String {
     match door().and_then(|door| bookmarks::export(door.as_ref(), &folder)) {
         Ok(done) => json(&json!({ "line": say("bookmarks-exported", &[("n", done.bookmarks.to_string()), ("files", done.files.to_string()), ("folder", folder.display().to_string())]), "problem": "" })),
         Err(e) => json(&json!({ "line": "", "problem": words(&e) })),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A whole website's view goes nowhere but its own host on the web
+    /// (review S-C2): a redirect or a script to the local network, to
+    /// another host or to a scheme not the web's is refused; the same host,
+    /// with or without `www.`, goes.
+    #[test]
+    fn a_whole_website_s_view_stays_on_its_host() {
+        let start = "https://www.example.org/docs/";
+        assert_eq!(navigation_refused(start, "https://example.org/docs/page-2"), "");
+        assert_eq!(navigation_refused(start, "https://www.example.org/about"), "");
+        for elsewhere in ["http://192.168.1.1/admin", "http://127.0.0.1:8080/", "http://router.lan/", "http://localhost/", "file:///etc/passwd", "https://example.com/", "https://evil.example.net/"] {
+            assert_ne!(navigation_refused(start, elsewhere), "", "{elsewhere}");
+        }
     }
 }

@@ -144,10 +144,14 @@ Item {
         property var loads: []
         // Addresses whose load fails.
         property var broken: []
+        // Addresses whose load never ends.
+        property var hanging: []
 
         onUrlChanged: {
             view.loads = view.loads.concat([view.url])
-            loadTimer.restart()
+            bar.loadStarted()
+            if (view.hanging.indexOf(view.url) < 0)
+                loadTimer.restart()
         }
         function save(path, format) {
             mock.archives[path] = view.url
@@ -206,6 +210,8 @@ Item {
             mock.signed = false
             mock.walled = 3
             view.broken = []
+            view.hanging = []
+            bar.loadLimitMs = 60000
             bar.challengeMs = 40
             loadTimer.stop()
             saveTimer.stop()
@@ -240,6 +246,16 @@ Item {
             tryCompare(bar, "phase", "ended")
             compare(mock.calls, ["start site", "page 1", "skip", "page 3", "page 4"])
             compare(bar.end.ended_by, "end")
+        }
+
+        // A whole website's page whose load never ends is skipped once its time is over (M-C3).
+        function test_a_whole_site_skips_a_page_that_never_loads() {
+            mock.walled = 0
+            bar.loadLimitMs = 100
+            view.hanging = ["https://list.example/?page=2"]
+            find("captureSite").clicked()
+            tryCompare(bar, "phase", "ended", 5000)
+            compare(mock.calls, ["start site", "page 1", "skip", "page 3", "page 4"])
         }
 
         function test_one_page() {

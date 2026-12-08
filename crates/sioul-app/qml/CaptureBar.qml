@@ -83,6 +83,13 @@ Rectangle {
     property int retryMs: 10000
     property int sameMs: 2000
     property int challengeMs: 5000
+    // A whole website's page whose load has not ended after this long is skipped
+    // (a long poll, a stalled resource held the run for ever: review of 8 December 2026, M-C3).
+    property int loadLimitMs: 60000
+    // A whole website's first address: the view goes to no other host while it runs (`navigationRefused`).
+    property string siteAddress: ""
+    // The load stopped by the limit: its stop is the skip already asked, not another.
+    property bool stoppedByLimit: false
 
     // Read asked for the capture just made (the card opens its text).
     signal readAsked(string capture)
@@ -114,6 +121,7 @@ Rectangle {
         if (bar.busy || bar.phase === "starting" || bar.phase === "ending" || bar.view === null || bar.bookmark === null)
             return
         bar.phase = "starting"
+        bar.siteAddress = String(bar.view.url)
         bar.call("capture-start", { bookmark: bar.bookmark.id, how: how, address: String(bar.view.url) }, answer => {
             if (bar.phase !== "starting")
                 return
@@ -146,6 +154,7 @@ Rectangle {
 
     function finish(by) {
         settle.stop()
+        loadLimit.stop()
         pace.stop()
         retry.stop()
         look.stop()
@@ -170,8 +179,28 @@ Rectangle {
             bar.ended(bar.end)
     }
 
-    // The host: a load of the view ended (`ok`: it succeeded).
+    // The host: a load of the view began. A whole website's page gets `loadLimitMs` to end.
+    function loadStarted() {
+        if (bar.busy && bar.how === "site")
+            loadLimit.restart()
+    }
+
+    // The host, for each main-frame navigation while a whole website runs: why the
+    // view may not go there (another host, a private address), "" when it may.
+    function navigationRefused(address) {
+        if (!bar.busy || bar.how !== "site")
+            return ""
+        return bar.sioul.captureNavigationRefused(bar.siteAddress, address)
+    }
+
+    // The host: a load of the view ended (`ok`: it succeeded; a load stopped, or
+    // a navigation refused, while a whole website runs, is a page that failed).
     function loaded(ok) {
+        loadLimit.stop()
+        if (!ok && bar.stoppedByLimit) {
+            bar.stoppedByLimit = false
+            return
+        }
         if (!bar.busy || bar.phase === "limit")
             return
         if (!ok) {
@@ -331,6 +360,21 @@ Rectangle {
         onTriggered: {
             if (bar.busy && bar.view !== null)
                 bar.view.url = String(bar.view.url)
+        }
+    }
+    // A whole website's page that does not end loading: stopped, skipped, the run goes on.
+    Timer {
+        id: loadLimit
+
+        interval: bar.loadLimitMs
+        onTriggered: {
+            if (!bar.busy || bar.how !== "site" || bar.phase !== "running")
+                return
+            if (bar.view !== null && bar.view.loading === true && typeof bar.view.stop === "function") {
+                bar.stoppedByLimit = true
+                bar.view.stop()
+            }
+            bar.skipPage()
         }
     }
     Timer {

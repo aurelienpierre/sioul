@@ -242,6 +242,13 @@ pub mod qobject {
         #[qinvokable]
         fn capture_hold(self: &Sioul) -> QString;
 
+        /// While a whole website is captured from `start`, why the view may
+        /// not go to `address` (another host, or one `capture::site_refusal`
+        /// refuses: a private address); "" when it may. Pure parsing, no
+        /// network: asked by the view for each main-frame navigation.
+        #[qinvokable]
+        fn capture_navigation_refused(self: &Sioul, start: &QString, address: &QString) -> QString;
+
         /// The Supplies page, as JSON (`supplies::page`): its calm view, every supply, the archived.
         #[qinvokable]
         fn supplies_page(self: &Sioul) -> QString;
@@ -6108,6 +6115,10 @@ impl qobject::Sioul {
 
     fn capture_hold(&self) -> QString {
         QString::from(&crate::bookmarks::hold())
+    }
+
+    fn capture_navigation_refused(&self, start: &QString, address: &QString) -> QString {
+        QString::from(crate::bookmarks::navigation_refused(&start.to_string(), &address.to_string()))
     }
 
     fn supplies_page(&self) -> QString {

@@ -116,7 +116,9 @@ Item {
             Layout.fillHeight: true
             profile: holder.window.sitesWeb().profile()
             onLoadingChanged: info => {
-                if (info.status === WebEngineView.LoadSucceededStatus) {
+                if (info.status === WebEngineView.LoadStartedStatus) {
+                    captureBar.loadStarted()
+                } else if (info.status === WebEngineView.LoadSucceededStatus) {
                     captureBar.loaded(true)
                     if (holder.captureAtLoad && !captureBar.busy) {
                         holder.captureAtLoad = false
@@ -124,7 +126,21 @@ Item {
                     }
                 } else if (info.status === WebEngineView.LoadFailedStatus) {
                     captureBar.loaded(false)
+                } else if (info.status === WebEngineView.LoadStoppedStatus && captureBar.busy && captureBar.how === "site") {
+                    // A navigation refused below, or a load the limit stopped: a page that failed, skipped.
+                    captureBar.loaded(false)
                 }
+            }
+            // While a whole website is captured, the view goes to no other host and to
+            // no private address: a redirect or a script of a page is refused before
+            // the browser sends it, with the signed-in profile (review of 8 December 2026, S-C2).
+            onNavigationRequested: request => {
+                if (!request.isMainFrame || captureBar.navigationRefused(String(request.url)) === "")
+                    return
+                if (typeof request.reject === "function")
+                    request.reject()
+                else
+                    request.action = WebEngineNavigationRequest.IgnoreRequest
             }
             // A page that opens another window: shown here, in the same view; never
             // while a capture runs, which keeps the list's page (review of the bookmarks, S1).
