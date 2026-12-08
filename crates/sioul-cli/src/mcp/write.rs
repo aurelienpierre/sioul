@@ -273,10 +273,13 @@ pub(super) fn edit_config(s: &Session, args: &Args) -> Result<Answer, String> {
         let keys = editable_config_keys()?;
         let why: serde_json::Map<String, serde_json::Value> = AGENT_EDITABLE.iter().filter(|(k, _, _)| keys.iter().any(|key| key == k)).map(|(k, _, w)| ((*k).to_string(), json!(w))).collect();
         let takes: serde_json::Map<String, serde_json::Value> = AGENT_EDITABLE.iter().filter(|(k, _, _)| keys.iter().any(|key| key == k)).map(|(k, t, _)| ((*k).to_string(), json!(t.said()))).collect();
+        // Each key on a line of its own, with what it takes and why it is safe: a client that
+        // passes on the text alone (Claude Desktop's bridge, issue #3) gives the agent the whole list.
+        let lines: Vec<String> = AGENT_EDITABLE.iter().filter(|(k, _, _)| keys.iter().any(|key| key == k)).map(|(k, t, w)| format!("- {k}: {}. {w}", t.said())).collect();
         return Ok(Answer {
             text: format!(
-                "An agent may read and change these settings of config.toml (the default profile), and no other: {}. Use read for their values, then set one with a TOML literal. Everything else (accounts, sites, servers, folders, the sharing, what reaches the person, pauses, health, consent) is changed by the person in Sioul's Settings. Each change is said in Sioul's window with Undo.",
-                keys.join(", ")
+                "An agent may read and change these settings of config.toml (the default profile), and no other:\n{}\nUse read for their values, then set one with a TOML literal. The hours, the agendas and the devices have tools of their own (hours, agenda_settings, devices). Everything else (accounts, sites, servers, folders, the sharing, pauses, health, consent) is changed by the person in Sioul's Settings. Each change is said in Sioul's window with Undo.",
+                lines.join("\n")
             ),
             data: json!({ "files": ["config.toml"], "actions": ["list", "read", "set"], "keys": keys, "why": why, "takes": takes }),
         });

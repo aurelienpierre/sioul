@@ -4618,3 +4618,30 @@ fn an_agent_sets_what_a_device_is_for_and_what_a_phone_lets_ring() {
     assert!(sioul_core::calls_line::say(&path, &after, "phone-issue-3", "calls.profile", "own", &tr).is_err(), "a table of one's own is no profile");
     let _ = std::fs::remove_file(path);
 }
+
+/// The two smaller points of issue #3. `edit_config list` says each key, what
+/// it takes and why it is safe in its text, not only in `structuredContent`,
+/// for clients that pass on the text alone. `resources/list` answers as MCP
+/// 2025-06-18 asks: the capability said at the handshake, each resource with
+/// its `uri` and `name` (required) and its media type, a cursor taken, the
+/// whole list in one page. Whether a client shows resources to its model is
+/// the client's: resources are application-driven, and the documentation
+/// comes through the `docs` tool besides.
+#[test]
+fn settings_keys_in_the_text_and_resources_as_mcp_asks() {
+    let mut server = server();
+    let listed = call(&mut server, "edit_config", json!({ "action": "list" }));
+    assert!(text(&listed).contains("\n- reading.size: a whole number from 8 to 40. The size of long text."), "{}", text(&listed));
+    assert!(text(&listed).contains("- language: one of \"en\", \"fr\"."), "{}", text(&listed));
+    let init = ask(&mut server, "initialize", json!({ "protocolVersion": PROTOCOL_VERSION }));
+    assert!(init["result"]["capabilities"]["resources"].is_object(), "{init}");
+    for params in [json!({}), json!({ "cursor": "anything" })] {
+        let answer = ask(&mut server, "resources/list", params);
+        let resources = answer["result"]["resources"].as_array().expect("a list of resources");
+        assert!(answer["result"].get("nextCursor").is_none(), "{answer}");
+        for resource in resources {
+            assert!(resource["uri"].is_string() && resource["name"].is_string() && resource["mimeType"].is_string(), "{resource}");
+        }
+        assert!(resources.iter().any(|r| r["uri"] == "sioul:settings/config-keys.json") && resources.iter().any(|r| r["uri"] == "sioul:documentation/index"), "{answer}");
+    }
+}
