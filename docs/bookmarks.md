@@ -38,12 +38,16 @@ In Sioul's own web view (`BookmarkView.qml`), with **the sites' one web profile*
 
 ### Capturing a whole website
 
-**Capture the whole website** starts at the page shown and follows links in
-the captured DOM. It keeps pages in document order, breadth first, only where
-the link belongs to the capture's own domain. It skips fragments, assets,
-file downloads, pages already seen, and pages outside the site. It uses the
-same 200-page limit and challenge, sign-in, Stop and Elsewhere rules as list
-captures. The capture record keeps `how = "site"`.
+**Capture the whole website** (`How::Site`, review of 8 December 2026, B8) starts at the page shown and follows links in the captured DOM, breadth first, in document order. Unlike a page or a list, it never runs in a sign-in:
+
+- **A view of its own** (`BookmarkView.qml`, `apart`): the page loads again in an off-the-record profile made for it (no storage name, no persistent cookies, nothing on disk, gone with the window), so no cookie of a pinned site or of any other site goes with its requests; the record says no `session`. Any download there but the bar's page save is cancelled. The signed-in view shows again once it ends.
+- **The web only** (`capture::site_refusal`): never this computer, a home or office network or a name of one (a private, loopback, link-local or shared address; `localhost`, `.local`, `.lan`, `.internal`, `.home.arpa`, a one-label name).
+- **The first page's host alone** (`capture::site_host`, its `www.` twin included): `a.github.io` and `b.github.io` are two sites, not one domain.
+- **Pages only** (`capture::site_link`): an address with no extension or a web page's (`html`, `htm`, `php`, `asp`, `aspx`, `jsp`, `shtml`, `xhtml`, `cfm`); never a link marked `rel="nofollow"`, `download`, `data-method` or `data-confirm`; never one whose address or text says log out, sign out, delete, remove, unsubscribe, cancel, revoke, deactivate, disconnect (and their French words), nor one whose query names an action (`action`, `do`, `cmd`, `op`, `method`, `delete`, `token`, `confirm`…). It follows links (GET) and never sends a form.
+- **Bounds**: `SITE_DEPTH` (5 links deep), `SITE_PAGES` (1,000 pages, "Go on for 200 more" included), `SITE_FILE_BYTES` (a page's archive above 25 MB is skipped), `SITE_BYTES` (300 MB of gzipped pages in all, then it ends at the limit), `SITE_TIME` (3 hours); the pace is the bar's, a page every 6 to 8 s.
+- **A bad page is skipped, not fatal** (`Run::skip`): a page that does not load, one that lands on another site (a redirect, a sign-in's detour) or one too big is counted in `skipped` and the run goes to the next page.
+
+The capture record keeps `how = "site"` and `skipped`.
 
 ### Following a list
 
@@ -59,7 +63,7 @@ Detected, never pointed at (the decision of 3 December 2026; `pager::next`, on t
 
 ### What a capture records
 
-`capture.toml`, format 1: `bookmark`, `id` (when it started, "20261203-194012"), `started`, `ended`, `how` (`page`, `follow`), `ended_by` (`end`, `stop`, `repeat`, `limit`, `error`, `closed`), `next` (how the next page was found), `session` (below), `agents`, `keep`, `engine`, `sioul`, and each `[[page]]`: `n`, `address`, `title`, `saved`, `text_hash` (`sha256:…`, the repeats), `rows` (its tables' rows), `bytes`.
+`capture.toml`, format 1: `bookmark`, `id` (when it started, "20261203-194012"), `started`, `ended`, `how` (`page`, `follow`, `site`), `skipped` (a whole website's pages skipped; an older Sioul reads the record without it), `ended_by` (`end`, `stop`, `repeat`, `limit`, `error`, `closed`), `next` (how the next page was found), `session` (below), `agents`, `keep`, `engine`, `sioul`, and each `[[page]]`: `n`, `address`, `title`, `saved`, `text_hash` (`sha256:…`, the repeats), `rows` (its tables' rows), `bytes`.
 
 **A capture made after a sign-in**: `session` names the pinned site whose domain is the page's (`capture::session_of`, `sites::domain_of`): what Sioul knows without reading the page, never a cookie or a token. Such a capture is closed to agents until the person opens it (`agents = "open"`), on the bar's end line or in the card. A page may still show something of the person's through the cookies of a site never pinned: the profile is shared; the rule names what Sioul can know. So **the person's word holds on any capture** (`Record::open_to_agents`: `agents = "closed"` closes it, `"open"` opens it; unsaid, open unless it has a `session`): the card's ⋮ on a capture outside every pinned site offers "Keep it from AI agents" (review of the bookmarks, S4).
 

@@ -20,6 +20,18 @@
 //!   the person keeps; older ones go (the store keeps them a while among
 //!   its earlier versions, as every removal).
 //!
+//! - **a whole website** (`How::Site`, review of 8 December 2026, B8): run
+//!   apart from every sign-in (the window's own off-the-record profile; the
+//!   record says no `session`), never at a private address
+//!   (`site_refusal`), on the first page's own host alone (`site_host`, its
+//!   `www.` twin included), following only links that read as pages
+//!   (`site_link`): no file, no log-out, delete, unsubscribe or cancel link,
+//!   no action in its query, nothing marked `nofollow`, `data-method` or
+//!   `download`; at most `SITE_DEPTH` links deep, `SITE_PAGES` pages,
+//!   `SITE_FILE_BYTES` a page and `SITE_BYTES` in all, `SITE_TIME` long; a
+//!   page that fails to load or leaves the site is skipped and counted
+//!   (`skip`, `Record::skipped`), never the end of the run.
+//!
 //! Every file is written through the store's door, sealed, never over a
 //! file there. Pace and settling are the window's (a page every 6 to 8 s):
 //! nothing here waits.
@@ -43,6 +55,91 @@ pub const LIMIT: usize = 200;
 pub const KEPT: usize = 3;
 /// How many times a page found the same as the one before is saved again before the capture stops.
 pub const SAME_TRIES: u8 = 4;
+/// A whole website: links followed at most this deep from the first page.
+pub const SITE_DEPTH: usize = 5;
+/// A whole website: the most pages, "Go on" included.
+pub const SITE_PAGES: usize = 1000;
+/// A whole website: a page's archive above this is not kept (skipped).
+pub const SITE_FILE_BYTES: usize = 25 * 1024 * 1024;
+/// A whole website: what its pages take in all, gzipped, before it stops.
+pub const SITE_BYTES: u64 = 300 * 1024 * 1024;
+/// A whole website: how long it runs, at most.
+pub const SITE_TIME: std::time::Duration = std::time::Duration::from_secs(3 * 3600);
+
+/// Why a whole website is not captured from `address`, in words for a
+/// reason (`Error::Refused`); none when it may be: only the web (http,
+/// https), never this computer, a home or office network, nor a name of
+/// one (`localhost`, `.local`, `.lan`, `.internal`, `.home.arpa`, a name of
+/// one label).
+pub fn site_refusal(address: &str) -> Option<&'static str> {
+    let Ok(url) = Url::parse(address) else { return Some("an address that is not the web's") };
+    if !matches!(url.scheme(), "http" | "https") {
+        return Some("an address that is not the web's");
+    }
+    let private = match url.host() {
+        None => true,
+        Some(ammonia::url::Host::Ipv4(ip)) => ip.is_private() || ip.is_loopback() || ip.is_link_local() || ip.is_unspecified() || ip.is_broadcast() || ip.octets()[0] == 100 && (64..128).contains(&ip.octets()[1]),
+        Some(ammonia::url::Host::Ipv6(ip)) => ip.is_loopback() || ip.is_unspecified() || (ip.segments()[0] & 0xfe00) == 0xfc00 || (ip.segments()[0] & 0xffc0) == 0xfe80 || ip.to_ipv4_mapped().is_some_and(|v4| v4.is_private() || v4.is_loopback() || v4.is_link_local()),
+        Some(ammonia::url::Host::Domain(name)) => {
+            let name = name.trim_end_matches('.').to_ascii_lowercase();
+            !name.contains('.') || [".localhost", ".local", ".lan", ".internal", ".home.arpa", ".intranet", ".corp"].iter().any(|end| name.ends_with(end)) || name == "localhost"
+        }
+    };
+    private.then_some("a private address: whole websites are captured from the web only")
+}
+
+/// The host a whole website keeps to: the first page's, without `www.`
+/// (`www.example.org` and `example.org` are one site; `a.github.io` and
+/// `b.github.io` are two).
+pub fn site_host(address: &str) -> String {
+    let host = crate::sites::host_of(address);
+    host.strip_prefix("www.").unwrap_or(&host).to_string()
+}
+
+/// Words of a link, its address or its text, that act on an account rather than show a page.
+const ACTING: &[&str] = &[
+    "logout", "log-out", "log_out", "signout", "sign-out", "sign_out", "logoff", "log-off", "sign off", "log out", "sign out",
+    "delete", "remove", "destroy", "unsubscribe", "cancel", "revoke", "deactivate", "disable", "unlink", "disconnect", "close-account", "mark-all", "markall",
+    "deconnexion", "déconnexion", "deconnecter", "déconnecter", "se déconnecter", "supprimer", "suppression", "desabonner", "désabonner", "désinscrire", "desinscrire", "annuler", "résilier", "resilier",
+];
+/// Keys of a query that ask a server to do something.
+const ACTING_KEYS: &[&str] = &["action", "do", "cmd", "op", "method", "_method", "task", "logout", "delete", "remove", "token", "csrf", "_token", "nonce", "confirm"];
+/// What a page's address may end with: none, or a web page's.
+const PAGE_ENDINGS: &[&str] = &["html", "htm", "php", "asp", "aspx", "jsp", "shtml", "xhtml", "cfm"];
+
+/// Whether a link of a captured page is a page a whole website follows,
+/// its absolute address given (`site_link`'s checks, B8 and S6): a plain
+/// page of the web, not a file, not marked `nofollow`, `download` or
+/// `data-method`, and nothing in its address or its text that acts on an
+/// account (log out, delete, unsubscribe, cancel…) or asks an action of
+/// the server in its query.
+pub fn site_link(element: &super::dom::Handle, url: &Url) -> bool {
+    if !matches!(url.scheme(), "http" | "https") {
+        return false;
+    }
+    let rel = element.attr("rel").unwrap_or_default().to_ascii_lowercase();
+    if rel.split_whitespace().any(|r| r == "nofollow") || element.attr("data-method").is_some() || element.attr("download").is_some() || element.attr("data-confirm").is_some() {
+        return false;
+    }
+    let path = url.path().to_lowercase();
+    let last = path.rsplit('/').next().unwrap_or("");
+    if let Some((_, extension)) = last.rsplit_once('.')
+        && !PAGE_ENDINGS.contains(&extension)
+    {
+        return false;
+    }
+    let text = element.text().to_lowercase();
+    let decoded = percent_decoded(&path);
+    let query = url.query().map(|q| percent_decoded(&q.to_lowercase())).unwrap_or_default();
+    if ACTING.iter().any(|word| decoded.contains(word) || query.contains(word) || text.contains(word)) {
+        return false;
+    }
+    !url.query_pairs().any(|(key, _)| ACTING_KEYS.contains(&key.to_ascii_lowercase().as_str()))
+}
+
+fn percent_decoded(text: &str) -> String {
+    ammonia::url::form_urlencoded::parse(format!("x={text}").as_bytes()).next().map(|(_, v)| v.into_owned()).unwrap_or_else(|| text.to_string())
+}
 
 /// How a capture ended.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -138,6 +235,10 @@ pub struct Record {
     /// The pinned site whose sign-in it ran in, by its id; none outside every pinned site's domain.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub session: Option<String>,
+    /// A whole website: the pages skipped (a load that failed, a page of
+    /// another site, too big). An older Sioul reads the record without it.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub skipped: usize,
     /// The person's word on agents: "open" or "closed"; unsaid, closed for a
     /// capture made in a pinned site's sign-in, open for any other.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -261,6 +362,10 @@ pub fn session_of(sites: &[crate::sites::Site], address: &str) -> Option<String>
     sites.iter().find(|s| crate::sites::domain_of(&crate::sites::host_of(&s.url)) == domain).map(|s| s.id.clone())
 }
 
+fn is_zero(n: &usize) -> bool {
+    *n == 0
+}
+
 fn gzip(bytes: &[u8]) -> Vec<u8> {
     use std::io::Write;
     let mut encoder = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
@@ -324,10 +429,20 @@ pub struct Run {
     same: u8,
     /// The next page, held while the limit asks.
     waiting: Option<String>,
-    /// The site of its first page (`sites::domain_of`): no page of another is kept.
+    /// The site of its first page (`sites::domain_of`; a whole website's
+    /// `site_host`): no page of another is kept.
     site: String,
-    /// Whole-site captures: same-domain pages found in document order.
-    queue: Vec<String>,
+    /// Whole-site captures: same-host pages found in document order, each
+    /// with how many links deep it is.
+    queue: std::collections::VecDeque<(String, usize)>,
+    /// Whole-site captures: every address saved or queued, normalized.
+    known: std::collections::HashSet<String>,
+    /// Whole-site captures: how deep the page asked last is.
+    depth: usize,
+    /// Whole-site captures: the gzipped bytes kept so far.
+    bytes: u64,
+    /// When it started, for `SITE_TIME`.
+    began: std::time::Instant,
 }
 
 impl Run {
@@ -337,6 +452,8 @@ impl Run {
             return Err(Error::NotFound);
         }
         super::get(door.as_ref(), bookmark)?;
+        // A whole website runs apart from every sign-in (the window's off-the-record profile).
+        let session = if how == How::Site { None } else { session };
         let (mut id, started) = stamp_now();
         let taken: Vec<String> = door.folders(&captures_of(bookmark))?.iter().map(|f| door::name_of(f).to_string()).collect();
         if taken.contains(&id) {
@@ -352,6 +469,7 @@ impl Run {
             ended_by: EndedBy::Running,
             next: None,
             session,
+            skipped: 0,
             agents: None,
             keep: false,
             engine: engine.to_string(),
@@ -360,7 +478,7 @@ impl Run {
         };
         let folder = format!("{}/{id}", captures_of(bookmark));
         write_record(door.as_ref(), &folder, &record)?;
-        Ok(Run { door, folder, record, learned: None, hashes: Vec::new(), addresses: Vec::new(), after_a_list: false, limit: LIMIT, same: 0, waiting: None, site: String::new(), queue: Vec::new() })
+        Ok(Run { door, folder, record, learned: None, hashes: Vec::new(), addresses: Vec::new(), after_a_list: false, limit: LIMIT, same: 0, waiting: None, site: String::new(), queue: Default::default(), known: Default::default(), depth: 0, bytes: 0, began: std::time::Instant::now() })
     }
 
     pub fn record(&self) -> &Record {
@@ -371,13 +489,28 @@ impl Run {
     pub fn page(&mut self, archive: &[u8], shown: &str) -> Result<Step, Error> {
         let Some(read) = mhtml::read(archive) else { return Err(Error::Refused("the page's archive")) };
         let address = if read.address.is_empty() { shown.to_string() } else { read.address.clone() };
+        if self.record.how == How::Site {
+            if self.site.is_empty()
+                && let Some(why) = site_refusal(&address)
+            {
+                self.finish(EndedBy::Error)?;
+                return Err(Error::Refused(why));
+            }
+            // Its caps: time and bytes in all end it; a page too big, or of another site, is skipped.
+            if self.began.elapsed() >= SITE_TIME || self.bytes >= SITE_BYTES {
+                return self.finish(EndedBy::Limit).map(|r| Step::Ended(Box::new(r)));
+            }
+            if !self.site.is_empty() && (archive.len() > SITE_FILE_BYTES || site_host(&address) != self.site) {
+                return self.skip();
+            }
+        }
         let dom = Dom::parse(&read.html);
         if challenge::is_challenge(&dom, &read.locations, self.after_a_list) {
             return Ok(Step::Challenge);
         }
         // Only the capture's own site is kept: a page the view wandered to
         // (a link clicked, a popup, a sign-in's detour) waits to come back.
-        let site = crate::sites::domain_of(&crate::sites::host_of(&address));
+        let site = if self.record.how == How::Site { site_host(&address) } else { crate::sites::domain_of(&crate::sites::host_of(&address)) };
         if !self.site.is_empty() && site != self.site {
             return Ok(Step::Elsewhere);
         }
@@ -385,14 +518,7 @@ impl Run {
         let hashed = hash(&text);
         if self.hashes.last() == Some(&hashed) {
             if self.record.how == How::Site {
-                if let Some(next) = self.next_site() {
-                    if self.record.pages.len() >= self.limit {
-                        self.waiting = Some(next);
-                        return Ok(Step::Limit { pages: self.record.pages.len() });
-                    }
-                    return Ok(Step::Saved { page: self.record.pages.len(), next: Some(next) });
-                }
-                return self.finish(EndedBy::End).map(|r| Step::Ended(Box::new(r)));
+                return self.onward();
             }
             self.same += 1;
             if self.same < SAME_TRIES {
@@ -402,14 +528,7 @@ impl Run {
         }
         if self.hashes.contains(&hashed) {
             if self.record.how == How::Site {
-                if let Some(next) = self.next_site() {
-                    if self.record.pages.len() >= self.limit {
-                        self.waiting = Some(next);
-                        return Ok(Step::Limit { pages: self.record.pages.len() });
-                    }
-                    return Ok(Step::Saved { page: self.record.pages.len(), next: Some(next) });
-                }
-                return self.finish(EndedBy::End).map(|r| Step::Ended(Box::new(r)));
+                return self.onward();
             }
             return self.finish(EndedBy::Repeat).map(|r| Step::Ended(Box::new(r)));
         }
@@ -425,9 +544,11 @@ impl Run {
         self.door.write_unversioned(&format!("{folder}/{n:03}.mhtml.gz"), &mht, Expect::Absent)?;
         self.door.write(&format!("{folder}/{n:03}.md"), md.as_bytes(), Expect::Absent)?;
         let rows = extract::table_rows(&text);
+        self.bytes += (html.len() + mht.len() + md.len()) as u64;
         self.record.pages.push(Page { n, address: address.clone(), title: dom.title(), saved, text_hash: hashed.clone(), rows, bytes: Bytes { html: html.len() as u64, mhtml: mht.len() as u64, md: md.len() as u64 } });
         self.hashes.push(hashed);
         self.addresses.push(address.clone());
+        self.known.insert(normalize_address(&address));
         if self.site.is_empty() {
             self.site = site;
         }
@@ -438,14 +559,7 @@ impl Run {
         }
         if self.record.how == How::Site {
             self.discover_site(&dom, &address);
-            let Some(next) = self.next_site() else {
-                return self.finish(EndedBy::End).map(|r| Step::Ended(Box::new(r)));
-            };
-            if n >= self.limit {
-                self.waiting = Some(next);
-                return Ok(Step::Limit { pages: n });
-            }
-            return Ok(Step::Saved { page: n, next: Some(next) });
+            return self.onward();
         }
         let next = pager::next(&dom, &address, self.learned.as_ref());
         let Some(next) = next else { return self.finish(EndedBy::End).map(|r| Step::Ended(Box::new(r))) };
@@ -465,11 +579,16 @@ impl Run {
         Ok(Step::Saved { page: n, next: Some(next.address) })
     }
 
-    /// Find same-domain pages in one captured DOM and enqueue them in
-    /// document order. Assets, file links and addresses already seen or queued
-    /// are left out.
+    /// Find the site's pages in one captured DOM and queue them in document
+    /// order, one link deeper than the page: only links that read as pages
+    /// (`site_link`), on the site's own host, not seen nor queued, within
+    /// `SITE_DEPTH`.
     fn discover_site(&mut self, dom: &Dom, address: &str) {
         let Some(base) = Url::parse(address).ok() else { return };
+        let depth = self.depth + 1;
+        if depth > SITE_DEPTH {
+            return;
+        }
         for element in dom.elements() {
             if !matches!(element.tag(), "a" | "area") {
                 continue;
@@ -477,40 +596,56 @@ impl Run {
             let Some(href) = element.attr("href") else { continue };
             let Some(found) = extract::absolute(&href, Some(&base)) else { continue };
             let Ok(mut url) = Url::parse(&found) else { continue };
-            if !matches!(url.scheme(), "http" | "https") {
-                continue;
-            }
             url.set_fragment(None);
-            let Some(host) = url.host_str() else { continue };
-            if crate::sites::domain_of(host) != self.site {
-                continue;
-            }
-            let path = url.path().to_ascii_lowercase();
-            let extension = path.rsplit('.').next().unwrap_or("");
-            if matches!(extension, "pdf" | "jpg" | "jpeg" | "png" | "gif" | "webp" | "svg" | "zip" | "gz" | "mp3" | "mp4") {
+            if site_host(url.as_str()) != self.site || !site_link(&element, &url) {
                 continue;
             }
             let found = url.to_string();
-            if self.addresses.iter().any(|a| normalize_address(a) == found)
-                || self.queue.iter().any(|a| a == &found) {
-                continue;
+            if self.known.insert(found.clone()) {
+                self.queue.push_back((found, depth));
             }
-            self.queue.push(found);
         }
     }
 
     fn next_site(&mut self) -> Option<String> {
-        while !self.queue.is_empty() {
-            let address = self.queue.remove(0);
-            if !self.addresses.iter().any(|a| normalize_address(a) == address) {
-                return Some(address);
-            }
+        let (address, depth) = self.queue.pop_front()?;
+        self.depth = depth;
+        Some(address)
+    }
+
+    /// A whole website's next step: the next page queued, the limit asked
+    /// for, or its end (`SITE_PAGES` reached, or nothing left).
+    fn onward(&mut self) -> Result<Step, Error> {
+        let pages = self.record.pages.len();
+        if pages >= SITE_PAGES {
+            return self.finish(EndedBy::Limit).map(|r| Step::Ended(Box::new(r)));
         }
-        None
+        let Some(next) = self.next_site() else {
+            return self.finish(EndedBy::End).map(|r| Step::Ended(Box::new(r)));
+        };
+        if pages >= self.limit {
+            self.waiting = Some(next);
+            return Ok(Step::Limit { pages });
+        }
+        Ok(Step::Saved { page: pages, next: Some(next) })
+    }
+
+    /// A whole website: the page under way skipped (its load failed, it is of
+    /// another site, or too big) and counted; the next one, or the end. Any
+    /// other capture: nothing to skip to, it ends in error.
+    pub fn skip(&mut self) -> Result<Step, Error> {
+        if self.record.how != How::Site {
+            return self.finish(EndedBy::Error).map(|r| Step::Ended(Box::new(r)));
+        }
+        self.record.skipped += 1;
+        self.onward()
     }
 
     /// "Go on for 200 more": the next page to load.
     pub fn go_on(&mut self) -> Option<String> {
+        if self.record.how == How::Site && self.record.pages.len() >= SITE_PAGES {
+            return None;
+        }
         self.limit = self.record.pages.len() + LIMIT;
         self.waiting.take()
     }
@@ -614,6 +749,89 @@ mod tests {
         let contact = "<html><head><title>Contact</title></head><body><main><h1>Contact</h1></main></body></html>";
         match run.page(&mhtml::make("https://list.example/contact", contact, &[]), "https://list.example/contact").unwrap() {
             Step::Ended(record) => assert_eq!((record.how, record.ended_by, record.pages.len()), (How::Site, EndedBy::End, 4)),
+            other => panic!("{other:?}"),
+        }
+    }
+
+    fn page_with(title: &str, links: &str) -> String {
+        format!("<html><head><title>{title}</title></head><body><main><h1>{title}</h1>{links}</main></body></html>")
+    }
+
+    /// A whole website never follows what acts on an account, a file, an
+    /// action asked in a query, nor a link marked against following (review of
+    /// 8 December 2026, B8, S6): only pages.
+    #[test]
+    fn a_whole_site_follows_pages_only() {
+        let door: Arc<dyn Door> = Arc::new(Memory::new());
+        let id = web(door.as_ref());
+        let mut run = Run::start(door.clone(), &id, How::Site, None, "test").unwrap();
+        let root = "https://list.example/";
+        let links = concat!(
+            "<a href=\"/logout\">Bye</a><a href=\"/account/delete?id=3\">Account</a><a href=\"/news?action=remove&id=2\">News</a>",
+            "<a href=\"/newsletter/unsubscribe\">Letters</a><a rel=\"nofollow external\" href=\"/x\">X</a><a data-method=\"delete\" href=\"/y\">Y</a>",
+            "<a href=\"/setup.exe\">Setup</a><a href=\"/report.pdf\">Report</a><a href=\"/archive.tar.xz\">Archive</a><a download href=\"/z\">Z</a>",
+            "<a href=\"/session\">Se déconnecter</a><a href=\"/orders/42\">Cancel order</a><a href=\"/mail?do=markall\">Mail</a>",
+            "<a href=\"/page.php\">Page</a><a href=\"/about\">About</a><a href=\"https://other.list.example/b\">Other host</a><a href=\"https://www.list.example/team\">Team</a>"
+        );
+        let mut followed = Vec::new();
+        let mut next = match run.page(&mhtml::make(root, &page_with("Root", links), &[]), root).unwrap() {
+            Step::Saved { next, .. } => next,
+            other => panic!("{other:?}"),
+        };
+        while let Some(address) = next {
+            followed.push(address.clone());
+            next = match run.page(&mhtml::make(&address, &page_with(&address, ""), &[]), &address).unwrap() {
+                Step::Saved { next, .. } => next,
+                Step::Ended(_) => None,
+                other => panic!("{other:?}"),
+            };
+        }
+        assert_eq!(followed, ["https://list.example/page.php", "https://list.example/about", "https://www.list.example/team"]);
+    }
+
+    /// A whole website is captured apart from every sign-in (no session,
+    /// whatever is given), from the web only: never a private address.
+    #[test]
+    fn a_whole_site_is_apart_and_never_private() {
+        for private in ["http://localhost:8080/", "http://192.168.1.10/", "http://10.0.0.1/admin", "http://[::1]/", "https://nas.local/", "https://router/", "file:///etc/passwd", "http://100.64.0.1/"] {
+            assert!(site_refusal(private).is_some(), "{private}");
+        }
+        assert_eq!(site_refusal("https://www.list.example/hosts"), None);
+        assert_eq!((site_host("https://www.list.example/a"), site_host("https://list.example/b"), site_host("https://a.github.io/")), ("list.example".to_string(), "list.example".to_string(), "a.github.io".to_string()));
+        let door: Arc<dyn Door> = Arc::new(Memory::new());
+        let id = web(door.as_ref());
+        let mut run = Run::start(door.clone(), &id, How::Site, Some("insurer".into()), "test").unwrap();
+        assert_eq!(run.record().session, None, "never in a sign-in");
+        let home = "http://192.168.1.10/";
+        assert!(run.page(&mhtml::make(home, &page_with("Router", "<a href=\"/wifi\">Wi-Fi</a>"), &[]), home).is_err());
+        assert_eq!(run.record().ended_by, EndedBy::Error);
+        assert!(run.record().pages.is_empty());
+    }
+
+    /// A page that fails to load, leaves the site or is too big is skipped
+    /// and counted, never the end; depth and bytes in all are bounded (S7, S9).
+    #[test]
+    fn a_whole_site_skips_bad_pages_and_keeps_to_its_bounds() {
+        let door: Arc<dyn Door> = Arc::new(Memory::new());
+        let id = web(door.as_ref());
+        let mut run = Run::start(door.clone(), &id, How::Site, None, "test").unwrap();
+        let root = "https://list.example/";
+        let links = "<a href=\"/a\">A</a><a href=\"/b\">B</a><a href=\"/c\">C</a><a href=\"/d\">D</a>";
+        assert!(matches!(run.page(&mhtml::make(root, &page_with("Root", links), &[]), root).unwrap(), Step::Saved { next: Some(ref n), .. } if n == "https://list.example/a"));
+        // /a failed to load twice: skipped, /b next.
+        assert!(matches!(run.skip().unwrap(), Step::Saved { next: Some(ref n), .. } if n == "https://list.example/b"));
+        // /b redirected to another site: skipped, /c next.
+        let away = "https://elsewhere.example/login";
+        assert!(matches!(run.page(&mhtml::make(away, &page_with("Away", ""), &[]), away).unwrap(), Step::Saved { next: Some(ref n), .. } if n == "https://list.example/c"));
+        // /c at the deepest level: its links are not followed.
+        run.depth = SITE_DEPTH;
+        let c = "https://list.example/c";
+        assert!(matches!(run.page(&mhtml::make(c, &page_with("C", "<a href=\"/deeper\">Deeper</a>"), &[]), c).unwrap(), Step::Saved { next: Some(ref n), .. } if n == "https://list.example/d"));
+        // The bytes in all reached: it ends at the limit.
+        run.bytes = SITE_BYTES;
+        let d = "https://list.example/d";
+        match run.page(&mhtml::make(d, &page_with("D", ""), &[]), d).unwrap() {
+            Step::Ended(record) => assert_eq!((record.ended_by, record.pages.len(), record.skipped), (EndedBy::Limit, 2, 2)),
             other => panic!("{other:?}"),
         }
     }

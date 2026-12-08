@@ -76,6 +76,7 @@ fn answer(action: &str, args: &Value) -> String {
         "folder" => folder(&text("action"), &text("path"), &text("to"), args["with"].as_bool().unwrap_or(false)),
         "capture-start" => start(&text("bookmark"), &text("how"), &text("address")),
         "capture-page" => page_saved(&text("run"), &text("path"), &text("shown")),
+        "capture-skip" => skipped(&text("run")),
         "capture-go-on" => go_on(&text("run")),
         "capture-end" => end(&text("run"), &text("by")),
         "capture-set" => capture_set(&text("bookmark"), &text("id"), &text("what")),
@@ -262,8 +263,14 @@ pub(crate) fn start(bookmark: &str, how: &str, address: &str) -> String {
         "site" => capture::How::Site,
         _ => capture::How::Page,
     };
+    // A whole website: from the web only, apart from every sign-in (the view's off-the-record profile).
+    if how == capture::How::Site
+        && let Some(why) = capture::site_refusal(address)
+    {
+        return json(&json!({ "run": "", "problem": words(&Error::Refused(why)) }));
+    }
     let sites = sioul_core::sites::sites(&load_config());
-    let session = capture::session_of(&sites, address);
+    let session = if how == capture::How::Site { None } else { capture::session_of(&sites, address) };
     let site = session.as_deref().and_then(|id| sites.iter().find(|s| s.id == id)).map(|s| s.name.clone()).unwrap_or_default();
     let engine = format!("Qt WebEngine {}", option_env!("QT_VERSION").unwrap_or("6"));
     match door().and_then(|door| capture::Run::start(door, bookmark, how, session.clone(), &engine)) {
@@ -298,7 +305,16 @@ pub(crate) fn page_saved(key: &str, path: &str, shown: &str) -> String {
         let _ = crate::files::remove_file(held);
     }
     let Some(bytes) = bytes else { return json(&json!({ "step": "error", "problem": tr().text("bookmarks-capture-not-saved", None) })) };
-    let outcome = with_run(key, |run| run.page(&bytes, shown));
+    stepped(key, with_run(key, |run| run.page(&bytes, shown)))
+}
+
+/// A whole website's page skipped (its load failed twice): the next, or the end. JSON as `page_saved`.
+pub(crate) fn skipped(key: &str) -> String {
+    stepped(key, with_run(key, capture::Run::skip))
+}
+
+/// What a run said of a page, for the bar. JSON.
+fn stepped(key: &str, outcome: Option<Result<capture::Step, Error>>) -> String {
     let answer = match outcome {
         None => json!({ "step": "error", "problem": tr().text("bookmarks-capture-gone", None) }),
         Some(Err(e)) => json!({ "step": "error", "problem": words(&e) }),

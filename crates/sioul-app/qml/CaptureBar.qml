@@ -17,6 +17,10 @@
 //   page is not kept; each new load, and every 5 s, it is saved again, and
 //   the capture goes on by itself once the page is no longer a check.
 // - At 200 pages: "Go on for 200 more".
+// - A whole website ("site"): asked of the host (`siteAsked`), which loads
+//   the page in a view of its own, apart from every sign-in, then starts it
+//   (BookmarkView.qml); a page that fails to load is skipped
+//   (`capture-skip`), never the end of the run (review of 8 December 2026, B8).
 // - Ended: how many pages were kept and why it stopped; for a capture made
 //   in a site's sign-in, a line saying agents cannot read it, and the switch.
 //
@@ -81,6 +85,8 @@ Rectangle {
 
     // Read asked for the capture just made (the card opens its text).
     signal readAsked(string capture)
+    // "Capture the whole website" pressed: the host gives a view apart from every sign-in, then calls start("site").
+    signal siteAsked
     // The capture ended: the page shows it in the bookmark's card.
     signal ended(var end)
 
@@ -172,6 +178,11 @@ Rectangle {
         if (!ok) {
             if (bar.phase === "paused")
                 return
+            // A whole website: the page skipped, the run goes on.
+            if (bar.how === "site") {
+                bar.skipPage()
+                return
+            }
             if (bar.retried) {
                 bar.finish("error")
                 return
@@ -182,6 +193,19 @@ Rectangle {
         }
         bar.retried = false
         settle.restart()
+    }
+
+    // A whole website's page that did not load: skipped and counted by Rust, which says the next.
+    function skipPage() {
+        if (!bar.busy || bar.giving)
+            return
+        settle.stop()
+        const run = bar.run
+        bar.giving = true
+        bar.call("capture-skip", { run: run }, answer => {
+            bar.giving = false
+            bar.stepped(run, JSON.parse(answer))
+        })
     }
 
     // The view asked to save the page shown into the held folder.
@@ -357,7 +381,7 @@ Rectangle {
             visible: !bar.busy
             enabled: bar.view !== null && bar.bookmark !== null
             text: bar.sioul.text("bookmarks-capture-whole-site")
-            onClicked: bar.start("site")
+            onClicked: bar.siteAsked()
         }
         Label {
             objectName: "captureLine"

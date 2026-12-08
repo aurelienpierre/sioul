@@ -73,6 +73,8 @@ Item {
                 answer = mock.captureStart(a.bookmark, a.how, a.address)
             else if (action === "capture-page")
                 answer = mock.capturePage(a.run, a.path, a.shown)
+            else if (action === "capture-skip")
+                answer = mock.captureSkip(a.run)
             else if (action === "capture-go-on")
                 answer = mock.captureGoOn(a.run)
             else if (action === "capture-end")
@@ -114,6 +116,11 @@ Item {
                 return JSON.stringify({ step: "limit", page: mock.kept })
             return JSON.stringify({ step: "saved", page: mock.kept, next: "https://list.example/?page=" + (n + 1) })
         }
+        // A whole website's page that did not load: skipped, the next one said.
+        function captureSkip(run) {
+            mock.calls = mock.calls.concat(["skip"])
+            return JSON.stringify({ step: "saved", page: mock.kept, next: "https://list.example/?page=" + (mock.pageOf(view.url) + 1) })
+        }
         function captureGoOn(run) {
             mock.limit += 200
             return "https://list.example/?page=" + (mock.kept + 1)
@@ -135,6 +142,8 @@ Item {
 
         property string url: "https://list.example/"
         property var loads: []
+        // Addresses whose load fails.
+        property var broken: []
 
         onUrlChanged: {
             view.loads = view.loads.concat([view.url])
@@ -150,7 +159,7 @@ Item {
         id: loadTimer
 
         interval: 10
-        onTriggered: bar.loaded(true)
+        onTriggered: bar.loaded(view.broken.indexOf(view.url) < 0)
     }
     Timer {
         id: saveTimer
@@ -176,6 +185,12 @@ Item {
         challengeMs: 40
     }
 
+    Component {
+        id: signalSpy
+
+        SignalSpy {}
+    }
+
     TestCase {
         name: "CaptureBar"
         when: windowShown
@@ -196,6 +211,7 @@ Item {
             mock.limit = 200
             mock.signed = false
             mock.walled = 3
+            view.broken = []
             bar.challengeMs = 40
             loadTimer.stop()
             saveTimer.stop()
@@ -218,6 +234,22 @@ Item {
                 verify(find("captureLine").text.indexOf("Liste") >= 0)
                 verify(!shown("captureStop") && !shown("captureGoOn") && !shown("captureRead"))
             }
+        }
+
+        // "Capture the whole website" asks the host for a view apart from
+        // every sign-in (BookmarkView.qml), which starts it; a page that does
+        // not load is skipped, never the end (review of 8 December 2026, B8, S7).
+        function test_a_whole_site_skips_a_page_that_fails() {
+            const asked = signalSpy.createObject(root, { target: bar, signalName: "siteAsked" })
+            find("captureSite").clicked()
+            compare(asked.count, 1)
+            compare(bar.phase, "rest", "nothing starts before the host's view")
+            mock.walled = 0
+            view.broken = ["https://list.example/?page=2"]
+            bar.start("site")
+            tryCompare(bar, "phase", "ended")
+            compare(mock.calls, ["start site", "page 1", "skip", "page 3", "page 4"])
+            compare(bar.end.ended_by, "end")
         }
 
         function test_one_page() {

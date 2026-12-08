@@ -12395,6 +12395,7 @@ bookmarks-captured-line = Captured { $day } · { $pages ->
 bookmarks-capture-page = Capture this page
 bookmarks-capture-list = Capture the whole list
 bookmarks-capture-whole-site = Capture the whole website
+bookmarks-capture-site-not-loaded = The page did not load apart from your sign-ins, so the whole website was not captured. Check the address, then try again.
 bookmarks-capture-into = Kept in “{ $title }”.
 bookmarks-capture-running = Page { $n }. Sioul follows the list at a calm pace.
 bookmarks-capture-challenge = The site checks that a person is here. Do what the page asks; the capture goes on by itself.
