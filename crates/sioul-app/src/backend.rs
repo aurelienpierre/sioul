@@ -4094,6 +4094,9 @@ pub(crate) struct Shared {
     pub(crate) work_shown_generation: AtomicU64,
     /// Everything links reach, read after the last change.
     pub(crate) loaded: Mutex<Option<Arc<sioul_core::links::Loaded>>>,
+    /// The last read of everything, kept when the cache is emptied: what the
+    /// window's thread is given meanwhile (`work::loaded`), never read there again.
+    pub(crate) loaded_last: Mutex<Option<Arc<sioul_core::links::Loaded>>>,
     /// The tie index of that reading (`ties::Built`), made on a worker thread
     /// the first time a page asks (`work::ties_made`); dropped when what it
     /// reads beyond it changes (persons, papers, letters, money, agendas,

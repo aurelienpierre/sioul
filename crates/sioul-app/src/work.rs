@@ -106,14 +106,30 @@ impl WorkState {
     }
 }
 
-/// Everything read, kept until the next change.
+/// Everything read, kept until the next change. On the window's thread
+/// (`sealed::on_window_thread`) it never reads once something was read: with
+/// the cache just emptied it gives what is known (the plan's read, else the
+/// last read, `loaded_known`), and the read is the job's that emptied it
+/// (`show_work`, which every change that empties the cache asks). A read of
+/// every task, event, contact, note and mailbox index there held the window
+/// for minutes on a slow computer with a sealed profile (8 December 2026,
+/// Windows). Only the very first read, before anything is known, is made
+/// where it is asked.
 pub(crate) fn loaded(shared: &Shared) -> Arc<Loaded> {
     if let Some(found) = shared.loaded.lock().ok().and_then(|l| l.clone()) {
         return found;
     }
+    if sioul_core::sealed::on_window_thread()
+        && let Some(known) = loaded_known(shared)
+    {
+        return known;
+    }
     let fresh = Arc::new(read_loaded(shared));
     if let Ok(mut cache) = shared.loaded.lock() {
         *cache = Some(Arc::clone(&fresh));
+    }
+    if let Ok(mut last) = shared.loaded_last.lock() {
+        *last = Some(Arc::clone(&fresh));
     }
     fresh
 }
@@ -381,7 +397,10 @@ pub(crate) fn errand_among(tasks: &[Task], uid: &str) -> bool {
 /// Everything as the plan last read it, else the last read kept; none before
 /// the first read: what a card reads on the window's thread, never the stores.
 pub(crate) fn loaded_known(shared: &Shared) -> Option<Arc<Loaded>> {
-    plan_shown().map(|p| Arc::clone(&p.desk.loaded)).or_else(|| shared.loaded.lock().ok().and_then(|l| l.clone()))
+    plan_shown()
+        .map(|p| Arc::clone(&p.desk.loaded))
+        .or_else(|| shared.loaded.lock().ok().and_then(|l| l.clone()))
+        .or_else(|| shared.loaded_last.lock().ok().and_then(|l| l.clone()))
 }
 
 /// What a task's card offers to choose from, wherever it opens (the card
@@ -3501,6 +3520,30 @@ mod tests {
         // As before: the copy read, written whole, takes the tick back.
         let whole = tasks::task_of_text(&tasks::apply(&ticked, &TaskEdit { categories: vec!["House".into()], ..read }, &zone, &now).unwrap(), &zone).unwrap();
         assert!(whole.notes.contains("- [ ]"));
+    }
+
+    /// On the window's thread, `loaded` with the cache just emptied gives the
+    /// last read and reads nothing (the Windows hang of 8 December 2026); the
+    /// very first read, nothing known yet, is made there; off the window's
+    /// thread, an emptied cache is read again as before.
+    #[test]
+    fn the_window_s_thread_never_reads_every_store_again() {
+        sioul_core::config::stand_ins_only();
+        let shared = Arc::new(Shared::default());
+        forget_plan();
+        LOADS.with(|n| n.set(0));
+        sioul_core::sealed::mark_window_thread();
+        let first = loaded(&shared);
+        assert_eq!(LOADS.with(std::cell::Cell::get), 1, "nothing known yet: read once, where asked");
+        *shared.loaded.lock().unwrap() = None;
+        let again = loaded(&shared);
+        sioul_core::sealed::unmark_window_thread();
+        assert_eq!(LOADS.with(std::cell::Cell::get), 1, "the window's thread read nothing again");
+        assert!(Arc::ptr_eq(&first, &again), "the last read given");
+        assert!(shared.loaded.lock().unwrap().is_none(), "the cache left for the job that reads");
+        let fresh = loaded(&shared);
+        assert_eq!(LOADS.with(std::cell::Cell::get), 2, "off the window's thread, read again");
+        assert!(!Arc::ptr_eq(&first, &fresh));
     }
 
     /// Today laid again (`relay_today`) reads no store and keeps the plan as
