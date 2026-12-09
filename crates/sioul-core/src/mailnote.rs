@@ -368,16 +368,23 @@ fn read_already(t: &Triaged) -> bool {
 /// Whether a message is never told, whatever the time: set aside (forged,
 /// spam, a borrowed name, blocked), in the review queue (your own filter
 /// flagged it, or moved it into a Junk folder), hostile, a code (it has its
-/// own notification), from yourself, in the less important accounts' lane, a
-/// newsletter in the Filed lane unless `newsletters` (an automatic sender
-/// there, a bill from no-reply, is told), or read already.
+/// own notification), from one of your own addresses (proven or not, a
+/// project's too: what you sent is never news to you), a draft, in the less
+/// important accounts' lane, a newsletter in the Filed lane unless
+/// `newsletters` (an automatic sender there, a bill from no-reply, is told),
+/// or read already.
 pub fn never(t: &Triaged, newsletters: bool) -> bool {
     match &t.lane {
         Lane::SetAside | Lane::Review | Lane::Hostile | Lane::RightNow | Lane::Low => return true,
         Lane::Filed if !newsletters && t.reasons.contains(&Reason::Newsletter) => return true,
         _ => {}
     }
-    t.reasons.iter().any(|r| matches!(r, Reason::FromYourself | Reason::Blocked)) || read_already(t)
+    t.reasons.iter().any(|r| matches!(r, Reason::FromYourself | Reason::OwnAddress | Reason::Blocked)) || read_already(t) || draft(t)
+}
+
+/// A draft (Maildir's `D`): one a mail client left in an inbox is yours, not news.
+fn draft(t: &Triaged) -> bool {
+    t.card.path.as_deref().is_some_and(|p| crate::maildir::flags_of(p).contains('D'))
 }
 
 /// The moment as new mail sees it: what now is for, its columns and layers
@@ -671,6 +678,25 @@ mod tests {
         assert!(waited_for(Some(stamp("2026-11-27T08:00:00")), gathering));
         assert!(!waited_for(Some(stamp("2026-11-27T13:05:00")), gathering), "come after it: the next one");
         assert!(!waited_for(None, gathering) && !waited_for(Some(1), None));
+    }
+
+    /// What you sent is never news (9 December 2026): your own mail is
+    /// never told, proven or not, whatever lane took it; nor a draft a mail
+    /// client left in an inbox.
+    #[test]
+    fn your_own_mail_is_never_told() {
+        let senders = Senders::default();
+        let usual = crate::config::Priority::default();
+        let unsigned = message("home", "Me <me@example.net>", "", "From my other address", "11@example.net", &senders, usual);
+        assert!(unsigned.reasons.contains(&Reason::OwnAddress), "{:?}", unsigned.reasons);
+        let tagged = message("home", "Me <me@example.net>", "Authentication-Results: mx.example.net; dkim=fail header.d=example.net; spf=softfail smtp.mailfrom=example.net\r\n", "***SPAM*** test", "12@example.net", &senders, usual);
+        let mut draft = message("home", "Alice <alice@example.org>", "", "Not sent yet", "13@example.org", &senders, usual);
+        draft.card.path = Some(PathBuf::from("/mail/home/cur/1759400000.U1-13.sioul:2,D"));
+        for t in [&unsigned, &tagged, &draft] {
+            assert!(never(t, true), "{:?} {:?}", t.card.subject, t.reasons);
+        }
+        let sorted = sort(&[unsigned, tagged, draft], &Ledger::default(), true, |_| Fate::Now);
+        assert!(sorted.now.is_empty() && sorted.never.len() == 3, "{sorted:?}");
     }
 
     #[test]
