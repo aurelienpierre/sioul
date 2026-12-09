@@ -1244,6 +1244,10 @@ sioul-app/src/work.rs	settle_memos_left	1	crate::files::remove_dir(&folder)
 sioul-core/src/sealed/files.rs	lock_file	1	std::fs::OpenOptions::new()
 # sioul-core/src/sealed/store.rs: the lock of a store's creation, empty: no item.
 sioul-core/src/sealed/store.rs	creation_lock	1	std::fs::OpenOptions::new()
+# sioul-sync/src/storekey.rs: the mark that the person put what Sioul keeps here back in clear and wants it left so (config, its own): no item.
+sioul-sync/src/storekey.rs	keep_in_clear	1	crate::files::write(&mark, format!("# What Sioul keeps on this device stays in clear, by your choice (docs/store.md, \"Back in clear\").\n# Remove this file, or seal it again in Settings, for Sioul to seal it.\nsince_ms = {}\n", now_ms()))
+sioul-sync/src/storekey.rs	keep_in_clear	1	crate::files::remove_file(&mark)
+
 # sioul-sync/src/storekey.rs: starting again without the key, the sealed folders set aside whole, never removed; put back as they were by a way back (`sioul store reopen`): as they are.
 sioul-sync/src/storekey.rs	set_aside_sealed	1	crate::files::rename(&sealed, folders.of(root).join(format!("{ASIDE}{when}")))
 sioul-sync/src/storekey.rs	set_aside_sealed	1	crate::files::rename(folders.store_file(), aside.join("store.toml"))
