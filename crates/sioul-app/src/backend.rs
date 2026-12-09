@@ -4534,8 +4534,9 @@ pub(crate) static HIDDEN: AtomicBool = AtomicBool::new(false);
 /// #6: "No account yet" while the whole mail was read for the Porch).
 pub(crate) fn accounts_view(shared: &Shared) -> String {
     let statuses = shared.statuses.lock().map(|s| s.clone()).unwrap_or_default();
-    let wanted = shared.password_wanted.lock().map(|w| w.clone()).unwrap_or_default();
-    json(&view::accounts(&load_config(), tr(), &statuses, &wanted))
+    let config = load_config();
+    let wanted = passwords_wanted(shared, &config);
+    json(&view::accounts(&config, tr(), &statuses, &wanted))
 }
 
 /// The agendas' setup (`agendas_setup`): readable from any thread.
@@ -4983,7 +4984,7 @@ fn compute(shared: &Shared) -> Views {
         json(&page)
     });
     let statuses = shared.statuses.lock().map(|s| s.clone()).unwrap_or_default();
-    let wanted = shared.password_wanted.lock().map(|w| w.clone()).unwrap_or_default();
+    let wanted = passwords_wanted(shared, &world.config);
     Views {
         // On a phone, a line on other apps' notifications held and come back (docs/android.md).
         porch: crate::appnotes::with_line(json(&porch)),
@@ -5323,16 +5324,41 @@ pub(crate) fn start_watcher(qt: &QtThread, shared: &Arc<Shared>, account: Accoun
     });
 }
 
-/// Notes whether an account's password is wanted after what its sync said:
-/// none here, or refused. Its card then offers to give one.
+/// Notes whether an account's password is wanted after what its sync said
+/// (`error`: None when it went through, or a password was given): none
+/// here, or refused. Its card then offers to give one, prominently.
 pub(crate) fn want_password(shared: &Shared, id: &str, error: Option<&SyncError>) {
     if let Ok(mut wanted) = shared.password_wanted.lock() {
-        if error.is_some_and(SyncError::wants_password) {
+        note_wanted(&mut wanted, id, error);
+    }
+}
+
+/// `want_password`'s rule: a refused password (or none kept) is wanted until
+/// a sync goes through or a password is given. Any other error leaves it as
+/// it was: until 9 December 2026 any report cleared it (a network error, a
+/// wait asked by the server after "Sync now"), and a card still saying the
+/// password was refused offered no Password… (a Yahoo account, locked out).
+pub(crate) fn note_wanted(wanted: &mut BTreeSet<String>, id: &str, error: Option<&SyncError>) {
+    match error {
+        Some(e) if e.wants_password() => {
             wanted.insert(id.to_string());
-        } else {
+        }
+        Some(_) => {}
+        None => {
             wanted.remove(id);
         }
     }
+}
+
+/// The accounts whose password is wanted now: none kept here, or refused,
+/// by their last sync, or by any other request at any of their servers
+/// (sending, a search, a move, another process: `hostclock`, which a
+/// restart keeps), so that the person can always give it again.
+pub(crate) fn passwords_wanted(shared: &Shared, config: &Config) -> BTreeSet<String> {
+    let mut wanted = shared.password_wanted.lock().map(|w| w.clone()).unwrap_or_default();
+    let refused = sioul_sync::hostclock::logins_refused();
+    wanted.extend(config.every_account().filter(|a| sioul_sync::hostclock::refuses(a, &refused)).map(|a| a.id.clone()));
+    wanted
 }
 
 /// What a watcher said: the account's status, the provider's id to learn,
@@ -5410,9 +5436,7 @@ fn reported(qt: &QtThread, shared: &Arc<Shared>, account: &Account, result: Resu
     let unchanged = matches!(&result, Ok(report) if !report.first && report.new.is_empty() && report.elsewhere.is_empty() && !report.held_back);
     if mail_as_before(&account.id, &account.maildir_path(), unchanged && !problem) {
         // The Porch as it stands: its accounts' lines alone said again ("Synced at 14:05").
-        let statuses = shared.statuses.lock().map(|s| s.clone()).unwrap_or_default();
-        let wanted = shared.password_wanted.lock().map(|w| w.clone()).unwrap_or_default();
-        let accounts = json(&view::accounts(&load_config(), tr(), &statuses, &wanted));
+        let accounts = accounts_view(shared);
         let _ = qt.queue(move |mut sioul| sioul.as_mut().set_accounts(QString::from(&accounts)));
         return;
     }
@@ -11073,6 +11097,71 @@ impl qobject::Sioul {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The issue of 9 December 2026 (a Yahoo account said its password was
+    /// refused, and Accounts offered no Password…): a refused password stays
+    /// wanted through whatever its sync says next, short of going through:
+    /// the connection lost after "Sync now", the server asking to wait, a
+    /// command refused, the keyring silent. It goes once a sync goes through
+    /// or a password is given. None kept here is wanted the same way.
+    #[test]
+    fn a_refused_password_stays_wanted_until_a_sync_goes_through() {
+        use sioul_sync::AppPasswords;
+        let mut wanted = BTreeSet::new();
+        let yahoo = SyncError::AppPassword(AppPasswords::Yahoo, "[AUTHENTICATIONFAILED] LOGIN Invalid credentials".into());
+        note_wanted(&mut wanted, "yahoo", Some(&yahoo));
+        assert!(wanted.contains("yahoo"));
+        for later in [
+            SyncError::Network("connection reset".into()),
+            SyncError::Wait { host: "imap.mail.yahoo.com:993".into(), until: 0 },
+            SyncError::Server("[UNAVAILABLE] try later".into()),
+            SyncError::Keyring("no answer".into()),
+            SyncError::Disk("full".into()),
+        ] {
+            note_wanted(&mut wanted, "yahoo", Some(&later));
+            assert!(wanted.contains("yahoo"), "still wanted after {later:?}");
+        }
+        // After a restart, the refusal kept said again (`hostclock`): still wanted.
+        note_wanted(&mut wanted, "yahoo", Some(&SyncError::Login("[AUTHENTICATIONFAILED] LOGIN Invalid credentials".into())));
+        assert!(wanted.contains("yahoo"));
+        // Went through: no longer.
+        note_wanted(&mut wanted, "yahoo", None);
+        assert!(!wanted.contains("yahoo"));
+        // Another error alone never makes it wanted.
+        note_wanted(&mut wanted, "home", Some(&SyncError::Network("timed out".into())));
+        assert!(!wanted.contains("home"));
+        note_wanted(&mut wanted, "home", Some(&SyncError::NoPassword));
+        assert!(wanted.contains("home"));
+    }
+
+    /// A password refused by a request other than the account's sync (the
+    /// sending server's 535 while the inbox's connection stays open, a
+    /// search, another process), or kept refused across a restart: the
+    /// account's card offers its password all the same, prominently, until
+    /// the refusal is lifted.
+    #[test]
+    fn an_account_refused_by_any_request_is_offered_its_password() {
+        let shared = Shared::default();
+        let mut account = Account::imap("relogin-any", "relogin-any@yahoo.example", "imap.mail.yahoo.com", 9932, Security::Tls, None);
+        account.smtp_host = Some("smtp.mail.yahoo.com".into());
+        account.smtp_port = Some(4652);
+        let config = Config { accounts: vec![account], ..Config::default() };
+        let synced: BTreeMap<String, (String, bool)> = [("relogin-any".to_string(), ("Synced at 14:05".to_string(), false))].into();
+        let card = |wanted: &BTreeSet<String>| {
+            let views = view::accounts(&config, tr(), &synced, wanted);
+            (views[0].password_based, views[0].password_wanted)
+        };
+        assert_eq!(card(&passwords_wanted(&shared, &config)), (true, false), "offered, quietly");
+        sioul_sync::hostclock::refused("smtp.mail.yahoo.com:4652", "relogin-any@yahoo.example", "(#AUTH005) Too many bad auth attempts.");
+        assert_eq!(card(&passwords_wanted(&shared, &config)), (true, true), "offered prominently, its inbox synced or not");
+        sioul_sync::hostclock::forgive_host("smtp.mail.yahoo.com:4652");
+        assert_eq!(card(&passwords_wanted(&shared, &config)), (true, false));
+        // Its sync's own refusal, noted in memory, the same.
+        want_password(&shared, "relogin-any", Some(&SyncError::Login("Invalid credentials".into())));
+        assert_eq!(card(&passwords_wanted(&shared, &config)), (true, true));
+        want_password(&shared, "relogin-any", None);
+        assert_eq!(card(&passwords_wanted(&shared, &config)), (true, false));
+    }
 
     /// Settings that do not read for a moment (a copy held by an antivirus,
     /// a lock refused) keep the accounts they said when they last read, and

@@ -1271,9 +1271,19 @@ pub struct AccountView {
     /// The name it logs in with (`Account::login`: its user name, else its
     /// address): the user name its login in a vault is found by (Bitwarden).
     pub login: Option<String>,
-    /// No password kept on this device, or its server refused it: one can be
-    /// given (an account come from another device arrives without one).
+    /// It signs in with a password (not Google's nor Microsoft's sign-in, and
+    /// not at Microsoft's server, which takes none): its card offers to give
+    /// it again whatever its status, so that nobody is ever locked out.
+    pub password_based: bool,
+    /// A password account with no password kept on this device, or one a
+    /// server of it refused (its last sync, sending, any request kept
+    /// refused, `hostclock`): its card offers to give one prominently (an
+    /// account come from another device arrives without one).
     pub password_wanted: bool,
+    /// Its sign-in was refused, whatever it signs in with, and whatever its
+    /// sync said since (a network error, a wait): an account signed in with
+    /// Google or Microsoft shows its "Sign in again" then too.
+    pub sign_in_refused: bool,
     /// Your name as recipients see it, and the signature, in Markdown.
     pub name: String,
     pub signature: String,
@@ -1360,7 +1370,9 @@ pub fn accounts(config: &Config, tr: &Translator, status: &BTreeMap<String, (Str
                 host: a.host.clone(),
                 login: a.login().map(str::to_string),
                 // Signed in with Google or Microsoft: no password; at Microsoft, none would work.
+                password_based: a.auth.is_none() && a.kind != AccountKind::Portal && !a.host.as_deref().is_some_and(|h| h.eq_ignore_ascii_case(crate::config::MICROSOFT_IMAP)),
                 password_wanted: wanted.contains(&a.id) && a.auth.is_none() && !a.host.as_deref().is_some_and(|h| h.eq_ignore_ascii_case(crate::config::MICROSOFT_IMAP)),
+                sign_in_refused: wanted.contains(&a.id),
                 name: a.name.clone().unwrap_or_default(),
                 signature: a.signature.clone().unwrap_or_default(),
                 enabled: a.enabled,
@@ -2197,6 +2209,55 @@ host = "outlook.office365.com"
         assert_eq!(signs_in("home"), Some(tr.text("account-signed-in-microsoft-personal", None)));
         assert_eq!(signs_in("work"), Some(tr.text("account-signed-in-microsoft-work", None)));
         assert_eq!(signs_in("old"), None);
+    }
+
+    /// Every account that signs in with a password can be given it again,
+    /// whatever its status (the issue of 9 December 2026: a Yahoo account
+    /// locked out); prominently when it is wanted. Google's and Microsoft's
+    /// sign-ins are never offered a password, but are said refused.
+    #[test]
+    fn a_password_account_can_always_be_given_its_password() {
+        let config: Config = toml::from_str(
+            r#"
+[[account]]
+id = "yahoo"
+kind = "imap"
+address = "noa@yahoo.example"
+host = "imap.mail.yahoo.com"
+smtp_host = "smtp.mail.yahoo.com"
+
+[[account]]
+id = "calendars"
+kind = "dav"
+address = "noa@example.org"
+url = "https://dav.example.org/"
+
+[[account]]
+id = "gmail"
+kind = "imap"
+address = "noa@gmail.com"
+host = "imap.gmail.com"
+auth = "google"
+
+[[account]]
+id = "old"
+kind = "imap"
+address = "old@hotmail.com"
+host = "outlook.office365.com"
+"#,
+        )
+        .unwrap();
+        let tr = Translator::new("en");
+        let synced: BTreeMap<String, (String, bool)> = [("yahoo".to_string(), ("Synced at 14:05".to_string(), false))].into();
+        for wanted in [BTreeSet::new(), ["yahoo", "calendars", "gmail", "old"].iter().map(|s| s.to_string()).collect::<BTreeSet<String>>()] {
+            let views = accounts(&config, &tr, &synced, &wanted);
+            let view = |id: &str| views.iter().find(|v| v.id == id).unwrap();
+            let some = !wanted.is_empty();
+            assert_eq!((view("yahoo").password_based, view("yahoo").password_wanted, view("yahoo").sign_in_refused), (true, some, some), "whatever its status says");
+            assert_eq!((view("calendars").password_based, view("calendars").password_wanted), (true, some));
+            assert_eq!((view("gmail").password_based, view("gmail").password_wanted, view("gmail").sign_in_refused), (false, false, some));
+            assert_eq!((view("old").password_based, view("old").password_wanted), (false, false), "Microsoft's sign-in instead");
+        }
     }
 
     /// The password dialog looks in a vault for the name an account logs in

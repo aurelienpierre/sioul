@@ -1941,16 +1941,9 @@ Item {
                 wrapMode: Text.Wrap
                 color: service.modelData.status_error ? page.theme.warm : page.theme.text
             }
-            // No password on this device (an account come from another one), or refused.
-            Button {
-                visible: service.modelData.password_wanted
-                enabled: !page.sioul.formBusy
-                text: page.sioul.text("account-password")
-                onClicked: page.askPassword(service.modelData)
-            }
             // Google ended the access: its page again, with the key kept.
             Button {
-                visible: service.modelData.google && service.modelData.service !== "mail" && service.modelData.status_error
+                visible: service.modelData.google && service.modelData.service !== "mail" && (service.modelData.status_error || service.modelData.sign_in_refused)
                 enabled: !page.sioul.formBusy
                 text: page.sioul.text("ui-google-again")
                 onClicked: {
@@ -1959,11 +1952,61 @@ Item {
                 }
             }
         }
+        // Its password, given again whatever its status says, so that nobody is
+        // ever locked out (9 December 2026: a Yahoo account said its password was
+        // refused, and nothing here let it be given again). Prominent when it is
+        // wanted (refused, by any of its servers, or none kept on this device),
+        // with the provider's page for an app password (Yahoo's, Google's);
+        // quiet otherwise. Never for Google's or Microsoft's sign-in, nor at
+        // Microsoft's server, which takes none. Below the line, to fit a phone.
+        Flow {
+            id: signIn
+
+            // The provider's words and page when its server takes app passwords only, else {}.
+            readonly property var appWords: service.modelData.password_based ? JSON.parse(page.sioul.appPasswordFor(service.modelData.host || "") || "{}") : ({})
+            readonly property bool wanted: service.modelData.password_wanted
+
+            objectName: "signIn"
+            visible: service.modelData.password_based
+            Layout.fillWidth: true
+            Layout.leftMargin: 28
+            spacing: 8
+
+            // Refused while its last sync went through (its sending server, a search):
+            // said here, since its line says nothing of it.
+            Label {
+                objectName: "passwordRefusedLine"
+                visible: signIn.wanted && !service.modelData.status_error
+                width: signIn.width
+                text: page.sioul.text("account-password-refused-line")
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: page.theme.warm
+            }
+            Button {
+                objectName: "passwordButton"
+                highlighted: signIn.wanted
+                flat: !signIn.wanted
+                enabled: !page.sioul.formBusy
+                text: page.sioul.text(signIn.wanted && signIn.appWords.url ? "account-app-password" : "account-password")
+                onClicked: page.askPassword(service.modelData)
+            }
+            // Where the provider makes the app password, in the system's browser.
+            Button {
+                objectName: "appPasswordPage"
+                visible: signIn.wanted && !!signIn.appWords.url
+                flat: true
+                text: page.sioul.text("ui-app-passwords")
+                icon.name: "internet-web-browser"
+                icon.color: page.theme.text
+                onClicked: Qt.openUrlExternally(signIn.appWords.url)
+            }
+        }
         // Microsoft's mail: its access ended (or never given on this device), or
         // added with a password Microsoft no longer takes: Microsoft's page.
         // Never a password. Below the line, to fit a phone.
         Flow {
-            visible: service.modelData.service === "mail" && ((service.modelData.microsoft && service.modelData.status_error) || (service.modelData.at_microsoft && !service.modelData.microsoft))
+            visible: service.modelData.service === "mail" && ((service.modelData.microsoft && (service.modelData.status_error || service.modelData.sign_in_refused)) || (service.modelData.at_microsoft && !service.modelData.microsoft))
             Layout.fillWidth: true
             Layout.leftMargin: 28
             spacing: 8
@@ -1978,7 +2021,7 @@ Item {
         // this device): Google's page again, or an app password instead; never
         // the account's password. Below the line, to fit a phone.
         Flow {
-            visible: service.modelData.google && service.modelData.service === "mail" && service.modelData.status_error
+            visible: service.modelData.google && service.modelData.service === "mail" && (service.modelData.status_error || service.modelData.sign_in_refused)
             Layout.fillWidth: true
             Layout.leftMargin: 28
             spacing: 8
