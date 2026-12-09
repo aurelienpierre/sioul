@@ -1,0 +1,66 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright © 2026 Aurélien Pierre
+
+//! A calendar or a task list kept on your devices (the part "lists":
+//! `data/calendars/local/`, `state/dav/local/`) through the sharing (9
+//! December 2026; docs/database.md, "Sioul's own calendars and lists"):
+//! renamed on one device, its name reaches the others; removed on one
+//! (`vdir::remove_collection`: its folder gone, its state kept and marked
+//! removed), it stays removed on every device, even on one that changed one
+//! of its tasks while it was away: the state, which only the removal
+//! changed, hides the list wherever it lands. Fiction only.
+
+use super::tests::{Computer, MINUTE, NOW, quick_key, scratch};
+use super::*;
+use sioul_core::vdir::State;
+
+const DIR: &str = "data/calendars/local/chores";
+const STATE: &str = "state/dav/local/calendars/chores.toml";
+
+fn task(uid: &str, summary: &str) -> String {
+    format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Sioul//tests//EN\r\nBEGIN:VTODO\r\nUID:{uid}\r\nDTSTAMP:20261005T120000Z\r\nSUMMARY:{summary}\r\nEND:VTODO\r\nEND:VCALENDAR\r\n")
+}
+
+fn state_on(c: &Computer) -> State {
+    toml::from_str(&c.read(STATE)).unwrap_or_default()
+}
+
+#[test]
+fn a_local_list_renamed_or_removed_reaches_every_device_and_stays_removed() {
+    let base = scratch("local-list-removed");
+    let folder = base.join("Sync").join("Sioul");
+    let key = quick_key(&folder, "four words make a passphrase").unwrap();
+    let (desk, phone) = (Computer::new(&base, "desk"), Computer::new(&base, "phone"));
+    desk.write(STATE, &toml::to_string(&State { components: vec!["VTODO".into()], ..State::default() }).unwrap());
+    desk.write(&format!("{DIR}/displayname"), "Chores");
+    desk.write(&format!("{DIR}/a.ics"), &task("chores-a", "Water the plants"));
+    desk.write(&format!("{DIR}/b.ics"), &task("chores-b", "Bins out"));
+    desk.exchange(&folder, &key, NOW);
+    phone.exchange(&folder, &key, NOW + MINUTE);
+    assert_eq!(phone.read(&format!("{DIR}/displayname")), "Chores", "it travels");
+    assert!(phone.read(&format!("{DIR}/b.ics")).contains("chores-b"));
+
+    // Renamed on the desk: the new name on the phone.
+    desk.write(&format!("{DIR}/displayname"), "House chores");
+    desk.exchange(&folder, &key, NOW + 2 * MINUTE);
+    phone.exchange(&folder, &key, NOW + 3 * MINUTE);
+    assert_eq!(phone.read(&format!("{DIR}/displayname")), "House chores", "renamed everywhere");
+
+    // The phone, away, changes a task; meanwhile the desk removes the list.
+    phone.write(&format!("{DIR}/a.ics"), &task("chores-a", "Water the plants twice"));
+    let mut removed = state_on(&desk);
+    removed.removed = true;
+    desk.write(STATE, &toml::to_string(&removed).unwrap());
+    std::fs::remove_dir_all(desk.path(DIR)).unwrap();
+    desk.exchange(&folder, &key, NOW + 4 * MINUTE);
+    // The phone comes back, its change among what it sends.
+    phone.exchange(&folder, &key, NOW + 5 * MINUTE);
+    desk.exchange(&folder, &key, NOW + 6 * MINUTE);
+    phone.exchange(&folder, &key, NOW + 7 * MINUTE);
+    for (who, c) in [("desk", &desk), ("phone", &phone)] {
+        assert!(state_on(c).removed, "{who}: the list stays removed, hidden wherever its tasks land");
+        assert_eq!(state_on(c).components, ["VTODO"], "{who}: its state whole, its name taken");
+    }
+    assert!(!phone.path(&format!("{DIR}/b.ics")).exists(), "what the phone did not change goes there too");
+    assert!(!phone.path(&format!("{DIR}/displayname")).exists(), "its name goes with it");
+}

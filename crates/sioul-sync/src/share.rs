@@ -15431,6 +15431,10 @@ mod drafts_tests;
 mod lists_tests;
 
 #[cfg(test)]
+#[path = "share_local_lists_tests.rs"]
+mod local_lists_tests;
+
+#[cfg(test)]
 #[path = "share_move_tests.rs"]
 mod move_tests;
 
