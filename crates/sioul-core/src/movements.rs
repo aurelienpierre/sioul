@@ -944,6 +944,12 @@ impl Edit {
         self.remove("link", &[("source", source)])
     }
 
+    /// `source` no longer joined, only while its link still joins it to
+    /// `movement`, made `how` (a rule's join taken back, never yours since).
+    pub fn unlink_if(&mut self, source: &str, movement: &str, how: &str) -> bool {
+        self.remove("link", &[("source", source), ("movement", movement), ("how", how)])
+    }
+
     /// "Not the same": `a` and `b` never one movement; a link between them goes.
     pub fn apart(&mut self, a: &str, b: &str) {
         let (a, b) = ordered(a, b);

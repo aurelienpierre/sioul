@@ -238,8 +238,11 @@ pub fn back_plan(act: &Act, u: &Undoing) -> Result<bool, String> {
 
 /// Say the movement is the same as one planned or announced
 /// (`movement/same`): the nearest by its day within a week, the same way,
-/// in the budget the rule names, that no bank's line joined yet. Through the
-/// money's own door (`movements::acts::same`); none: nothing to do.
+/// of the same amount within a hundredth (as the matching joins a letter's
+/// payment), in the budget the rule names, that no bank's line joined yet
+/// and that you never said "Not the same" of. Written as the rule's join
+/// (`how = "rule"`): it teaches no payee's name and lifts no "Not the same"
+/// (review of rules-3-4, B3). None: nothing to do.
 pub fn run_same(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<Doing>, &'static str> {
     let item = c.subject.item().filter(|i| i.kind == "movement").ok_or("rules-problem-pair")?;
     let root = e.places.as_ref().map(|p| p.records.clone()).ok_or("rules-refused-no-budget")?;
@@ -252,26 +255,37 @@ pub fn run_same(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<Doing>, &'st
     if movement.sources.iter().any(|s| !matches!(s.kind, movements::Kind::Bank | movements::Kind::Hold)) {
         return Ok(vec![untouched]);
     }
-    let apart = |m: &Movement| (m.day - movement.day).get_days().abs();
+    let store = movements::Store::load(&root).unwrap_or_default();
+    let said_apart = |m: &Movement| m.sources.iter().any(|s| movement.sources.iter().any(|t| store.apart.iter().any(|a| (a.a == s.key && a.b == t.key) || (a.a == t.key && a.b == s.key))));
+    let cents = movement.sum.amount().cents();
+    let days = |m: &Movement| (m.day - movement.day).get_days().abs();
     let other = books
         .movements
         .iter()
         .filter(|m| m.address() != movement.address() && m.way == movement.way && matches!(m.state, State::Planned | State::Announced))
         .filter(|m| !m.sources.iter().any(|s| s.kind == movements::Kind::Bank) && m.place.budgets().contains(&budget.as_str()))
-        .filter(|m| apart(m) <= 7)
-        .min_by_key(|m| (apart(m), m.steady_key().to_string()));
+        .filter(|m| days(m) <= 7 && (m.sum.amount().cents() - cents).abs() <= cents.abs() / 100 + 1 && !said_apart(m))
+        .min_by_key(|m| (days(m), m.steady_key().to_string()));
     let Some(other) = other else { return Ok(vec![untouched]) };
-    let key = other.steady_key().to_string();
+    let (yours, key) = (movement.steady_key().to_string(), other.steady_key().to_string());
     if c.mode != Mode::Preview {
-        movements::acts::same(&root, &e.words, movement, other).map_err(|_| "rules-refused-write")?;
+        movements::Store::edit(&root, |edit| edit.link(&yours, &key, "rule", None)).map_err(|_| "rules-refused-write")?;
+        movements::said();
     }
-    Ok(vec![Doing { act: Act { act: "same".into(), result: other.address(), wrote: true, digest: key, ..c.base.clone() }, ..Doing::default() }])
+    Ok(vec![Doing { act: Act { act: "same".into(), result: other.address(), wrote: true, digest: format!("{yours}\n{key}"), ..c.base.clone() }, ..Doing::default() }])
 }
 
-/// "The same" taken back: the planned one no longer joined by your hand.
+/// "The same" taken back: the planned one unjoined, only while the rule's
+/// join of the two movements it named is still there (a join you made since,
+/// or "Not the same" said, is left as it is).
 pub fn back_same(act: &Act, u: &Undoing) -> Result<bool, String> {
     let Some(root) = records_of(u) else { return Ok(false) };
-    movements::Store::edit(&root, |edit| edit.unlink(&act.digest)).map(|_| true)
+    let Some((yours, key)) = act.digest.split_once('\n') else { return Ok(false) };
+    // Unjoined already ("Not the same", or taken back by hand): nothing left to take back.
+    if !movements::Store::load(&root).unwrap_or_default().links.iter().any(|l| l.source == key) {
+        return Ok(true);
+    }
+    movements::Store::edit(&root, |edit| edit.unlink_if(key, yours, "rule"))
 }
 
 /// Place a movement in a budget (`movement/place`): only one no budget holds
