@@ -1019,8 +1019,8 @@ ColumnLayout {
         property string kind: ""
         property string card: ""
         property bool asked: false
-        // Taking this one out leaves none.
-        readonly property bool last: store.ways.filter(w => !(w.kind === removeCard.kind && (removeCard.card === "" || w.card === removeCard.card))).length === 0
+        // Taking this one out leaves none that opens (a stale security key opens nothing).
+        readonly property bool last: store.ways.filter(w => !w.stale && !(w.kind === removeCard.kind && (removeCard.card === "" || w.card === removeCard.card))).length === 0
 
         function begin(kind, card) {
             removeCard.kind = kind
