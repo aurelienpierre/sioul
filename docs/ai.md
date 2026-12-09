@@ -16,7 +16,8 @@ Sioul works with AI in two ways today: the agents you connect yourself, through 
   - propose a triage;
   - create tasks and links;
   - change, move and delete events and tasks, and record, change or remove your money movements, when you ask it to (never a meeting with others, never a payment), each said in the window with Undo;
-  - write drafts.
+  - write drafts;
+  - read Sioul's own documentation, offline and by topic: the MCP tool `docs`, or `sioul docs` from a shell ([mcp.md](mcp.md), "The offline website documentation").
 - **The drafts an agent writes are ordinary `.md` files** ([design.md](design.md), "Notes and drafts"). Strategy notes written with an agent become emails without copying and pasting.
 
 ## Limits that do not move
