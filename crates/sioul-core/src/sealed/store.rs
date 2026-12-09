@@ -319,6 +319,12 @@ impl Store {
     /// A folder's state with its lock held exclusive (and the profile's shared), mended if it must be.
     fn change_folder(&self, folder: &LogicalPath) -> Result<(ProfileLock, lock::Held, Folder), Error> {
         let profile = self.hold()?;
+        // Put back in clear meanwhile, by another process (`unseal_in_place`, which takes the
+        // profile's lock exclusive): nothing lands in folders nobody reads any more, whose blobs
+        // would also make every later sealing refuse (`Exists`). The writer is told, and nothing is written.
+        if !self.folders.store_file().exists() && !self.folders.sealed(Root::Data).join("store.toml").exists() {
+            return Err(Error::NotCreated);
+        }
         let held = lock::take_folder(&self.folder_lock(folder), true, false)?;
         match self.load(folder, true)? {
             Loaded::Ready(state) => Ok((profile, held, state)),

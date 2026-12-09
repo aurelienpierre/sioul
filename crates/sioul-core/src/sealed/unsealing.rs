@@ -372,6 +372,24 @@ mod tests {
         let _ = std::fs::remove_dir_all(base);
     }
 
+    /// Another process that still holds the store it opened (the agents' server, a command) writes
+    /// nothing once it went back in clear: no write lost in folders nobody reads, and no blob that
+    /// would make the next sealing answer `Exists` (review of store-settings, 9 December 2026).
+    #[test]
+    fn a_store_that_went_back_in_clear_takes_no_late_write() {
+        let (base, folders) = made("late");
+        let other = Store::open(&folders, &RootKey::test(), Options::default()).unwrap();
+        let store = Store::open(&folders, &RootKey::test(), Options::default()).unwrap();
+        store.unseal_in_place(&|_, _| {}, &|| {}).unwrap();
+        in_clear(&folders);
+        let late = other.write(&LogicalPath::new("data/tasks/late.toml").unwrap(), b"late = true\n", How::default());
+        assert!(matches!(late, Err(Error::NotCreated)), "refused: {late:?}");
+        assert!(!Root::ALL.iter().any(|root| folders.sealed(*root).exists()), "no sealed folder made again");
+        let again = Store::create(&folders, &RootKey::test(), Options::default());
+        assert!(again.is_ok(), "a new sealing is made: {:?}", again.err());
+        let _ = std::fs::remove_dir_all(base);
+    }
+
     #[test]
     fn a_putting_back_in_clear_killed_half_way_rolls_back_or_finishes() {
         // Before the mark: rolled back, still sealed. After it: finished at the next start.
