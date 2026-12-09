@@ -634,8 +634,9 @@ pub fn back_set_for(act: &Act, u: &Undoing) -> Result<bool, String> {
 
 /// Tie a letter to a project (`letter/tie-to-project`): its project, as the
 /// Letters page writes it. Over one already there only when the letter just
-/// came or was just read (that one is Sioul's guess from its words, which
-/// your rule says better); once it is in a project of yours, never.
+/// came or was just read and that one is Sioul's guess from its words
+/// (`letters::project_of`), which your rule says better; a project you chose
+/// (on a linked scan, before or while it was read) is never replaced.
 pub fn run_letter_project(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<Doing>, &'static str> {
     let item = c.subject.item().filter(|i| i.kind == "letter").ok_or("rules-problem-pair")?;
     let project = crate::wiring::kept::param(c, "project").ok_or("rules-problem-param")?;
@@ -647,14 +648,19 @@ pub fn run_letter_project(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<Do
     let fresh = matches!(c.event, "scan-arrives" | "is-read") && c.mode != Mode::Retry && !e.acts.is_pending(&c.rule.id, &c.base.object);
     let result = item.address.clone();
     let preview = c.mode == Mode::Preview;
-    let decide = |letter: &crate::letters::Letter| -> Option<String> { (letter.project != project && (letter.project.is_empty() || fresh)).then(|| letter.project.clone()) };
+    let projects = e.store.as_ref().map(|s| s.projects.as_slice()).unwrap_or_default();
+    // Sioul's guess from the letter's words: what the reading put there when you chose none (review of rules-3-4, A1).
+    let guessed = |letters: &crate::letters::Letters, letter: &crate::letters::Letter| crate::letters::project_of(&letters.text(letter), &letter.reading.sender, projects).unwrap_or_default() == letter.project;
+    let decide = |letter: &crate::letters::Letter, guess: bool| -> Option<String> { (letter.project != project && (letter.project.is_empty() || (fresh && guess))).then(|| letter.project.clone()) };
     let changed: Option<String> = if preview {
         let letters = crate::letters::Letters::load_at(places).map_err(|_| "rules-refused-letter-gone")?;
-        decide(letters.get(&id).ok_or("rules-refused-letter-gone")?)
+        let letter = letters.get(&id).ok_or("rules-refused-letter-gone")?;
+        decide(letter, guessed(&letters, letter))
     } else {
         crate::letters::Letters::try_change_at(places, |letters| {
+            let guess = letters.get(&id).is_some_and(|letter| guessed(letters, letter));
             let letter = letters.list.iter_mut().find(|l| l.id == id).ok_or_else(|| "gone".to_string())?;
-            let was = decide(letter);
+            let was = decide(letter, guess);
             if was.is_some() {
                 letter.project = project.clone();
             }

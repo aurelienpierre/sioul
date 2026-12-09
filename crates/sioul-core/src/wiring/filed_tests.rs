@@ -622,6 +622,24 @@ fn a_letter_s_project_tried_again_never_replaces_yours() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// A1 (review of rules-3-4): a project you chose on a linked scan, before
+/// or while it was read, is never replaced by a rule on its arrival; the
+/// reading's own guess from its words is.
+#[test]
+fn a_letter_s_project_you_chose_is_never_replaced_on_its_arrival() {
+    let dir = scratch("chosen-project");
+    letter(&dir, "l-mine", "2026-11-23", b"%PDF mine", Reading { sender: "Tax office".into(), ..Reading::default() });
+    letter(&dir, "l-guess", "2026-11-23", b"%PDF guess", Reading { sender: "Home insurance".into(), ..Reading::default() });
+    Letters::change_at(&places(&dir), |l| l.list.iter_mut().for_each(|l| l.project = "home".into())).unwrap();
+    let tie = rule("r-tie", "letter", "scan-arrives", vec![condition("sender", "contains", &["o"])], ("letter", "tie-to-project"), &[("project", "taxes")]);
+    let mut memory = Memory::load(&dir.join("memory.json"));
+    let out = pass(&engine(&dir, "desk", vec![tie]), &dir, &mut memory);
+    let letters = Letters::load_at(&places(&dir)).unwrap();
+    let project = |id: &str| letters.get(id).unwrap().project.clone();
+    assert_eq!((project("l-mine"), project("l-guess")), ("home".to_string(), "taxes".to_string()), "{out:?}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// M2: a paper of the same id written meanwhile is never replaced.
 #[test]
 fn a_paper_written_meanwhile_is_never_replaced() {
