@@ -201,6 +201,11 @@ fn closed_project(root: &Path, store: &Path, mail: &Path) {
     let today = Zoned::now().date().to_string();
     let bill = sioul_core::invoice::Invoice { number: "2026-099".into(), date: today.clone(), due: today, project: "taxes".into(), project_title: "Zeugma taxes".into(), client: sioul_core::invoice::Client { name: "Zeugma Ltd".into(), ..Default::default() }, totals: sioul_core::invoice::Totals { due: 5000, ..Default::default() }, currency: "EUR".into(), ..Default::default() };
     sioul_core::invoice::keep_issued(&sioul_core::invoice::folder(), &bill).unwrap();
+    // In no project: an invoice, and one for a client whose file holds a health mark, never given (rules batch 3).
+    let open = sioul_core::invoice::Invoice { number: "2026-096".into(), project: String::new(), project_title: String::new(), client: sioul_core::invoice::Client { name: "Brindle Works".into(), ..Default::default() }, ..bill.clone() };
+    sioul_core::invoice::keep_issued(&sioul_core::invoice::folder(), &open).unwrap();
+    let care = sioul_core::invoice::Invoice { number: "2026-097".into(), client: sioul_core::invoice::Client { name: "Ilsa Fernwood".into(), ..Default::default() }, health: true, ..open.clone() };
+    sioul_core::invoice::keep_issued(&sioul_core::invoice::folder(), &care).unwrap();
     let letter = sioul_core::letters::Letter {
         id: "zeugma-letter".into(),
         file: "letters/2026/zeugma-letter.pdf".into(),
@@ -282,7 +287,7 @@ fn closed_project(root: &Path, store: &Path, mail: &Path) {
     // A new phone that SMS Backup & Restore gave the old history: the same text under its own row, given once.
     let restored = sioul_core::texts::own_file(&sioul_core::texts::folder(), sioul_core::texts::LOG, "phone-2");
     sioul_core::texts::append(&restored, &[sms("sms-902", &["+33199001234"], "See you tomorrow at the market.", 40)], &seal, None).unwrap();
-    let _ = std::fs::read_to_string(store.join("sioul-budgets.toml")).map(|budgets| std::fs::write(store.join("sioul-budgets.toml"), format!("{budgets}\n[[budget]]\nid = \"zeugma\"\ntitle = \"Zeugma income\"\nperiod = \"month\"\ntarget = 0\n")));
+    let _ = std::fs::read_to_string(store.join("sioul-budgets.toml")).map(|budgets| std::fs::write(store.join("sioul-budgets.toml"), format!("{budgets}\n[[budget]]\nid = \"zeugma\"\ntitle = \"Zeugma income\"\nperiod = \"month\"\ntarget = 0\n\n[[line]]\nbudget = \"zeugma\"\ndate = {}\namount = -30\nlabel = \"Zeugma fee\"\n", Zoned::now().date())));
 }
 
 /// Words planted in what is a person's (`a_closed_person_is_never_shown`):
@@ -967,6 +972,15 @@ fn rules_written_by_agents_stay_within_what_is_open_to_them() {
     assert_eq!(saved["isError"], false, "{saved}");
     assert_eq!(draft["structuredContent"]["changed"], saved["structuredContent"]["changed"], "{draft} {saved}");
     assert_eq!(draft["structuredContent"]["left_alone"], saved["structuredContent"]["left_alone"]);
+    // A budget kept from agents (the closed project's), named in a condition or in what a rule does (rules batch 3).
+    let closed = mine(json!({"on": true, "when": {"type": "movement", "event": "appears", "if": [{"field": "budget", "test": "is", "value": ["zeugma"]}]}, "then": tell.clone()}));
+    let planned = mine(json!({"on": true, "when": {"type": "invoice", "event": "is-issued", "if": []}, "then": {"type": "movement", "action": "plan", "with": {"budget": "zeugma", "direction": "credit", "amount": {"from": "total"}}}}));
+    let home_budget = mine(json!({"on": true, "when": {"type": "movement", "event": "appears", "if": [{"field": "budget", "test": "is", "value": ["home"]}]}, "then": tell}));
+    let listed = call(&mut server, "list_rules", json!({}));
+    assert!(!listed.to_string().contains(&closed) && !listed.to_string().contains(&planned), "{listed}");
+    assert!(listed.to_string().contains(&home_budget), "{listed}");
+    let asked = call(&mut server, "preview_rule", json!({"id": closed}));
+    assert_eq!(asked["isError"], true, "{asked}");
     let _ = std::fs::remove_file(home.root.join("data/sioul/rules.toml"));
 }
 
@@ -994,6 +1008,32 @@ fn rule_preview_returns_only_agent_accessible_objects_and_queues_no_results() {
     let request = std::fs::read_to_string(queued).unwrap();
     assert!(request.contains("no matching task"), "{request}");
     assert!(!request.contains("Pay the Zeugma tax") && !request.contains("left_alone"), "{request}");
+}
+
+/// Rules about money reach an agent as their own tools give them (rules
+/// batch 3): a movement of a budget kept from agents, an invoice of a closed
+/// project and one for a client whose file holds a health mark are in no
+/// preview, nor in `invoices`; a rule naming a budget kept from agents is
+/// listed as no rule.
+#[test]
+fn rules_about_money_reach_an_agent_as_their_tools_do() {
+    let _home = home();
+    let mut server = server();
+    let tell = json!({"type": "none", "action": "tell", "with": {"level": "quiet"}});
+    let preview = call(&mut server, "preview_rule", json!({"rule": {"on": true, "when": {"type": "invoice", "event": "is-issued", "match": "all", "if": []}, "then": tell.clone()}}));
+    assert_eq!(preview["isError"], false, "{preview}");
+    let said = preview.to_string();
+    assert!(said.contains("2026-096"), "{preview}");
+    for kept in ["2026-097", "Fernwood", "2026-099", "Zeugma"] {
+        assert!(!said.contains(kept), "{kept}: {preview}");
+    }
+    let invoices = call(&mut server, "invoices", json!({}));
+    assert!(invoices.to_string().contains("2026-096") && !invoices.to_string().contains("Fernwood") && !invoices.to_string().contains("2026-097"), "{invoices}");
+    let links = call(&mut server, "links", json!({ "uri": "sioul:invoice/2026-097" }));
+    assert!(!links.to_string().contains("Fernwood"), "{links}");
+    let preview = call(&mut server, "preview_rule", json!({"rule": {"on": true, "when": {"type": "movement", "event": "appears", "match": "all", "if": []}, "then": tell}}));
+    assert_eq!(preview["isError"], false, "{preview}");
+    assert!(!preview.to_string().contains("Zeugma"), "{preview}");
 }
 
 /// A site's news reaches an agent by its address and type alone (review of

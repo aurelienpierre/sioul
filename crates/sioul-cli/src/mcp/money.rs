@@ -69,6 +69,12 @@ impl Opened {
     }
 }
 
+/// The movements an agent may see, by address, as `movements` gives them
+/// (`Opened::shows`): what a previewed rule may meet. None without books.
+pub(super) fn shown_addresses(s: &Session) -> BTreeSet<String> {
+    opened(s).map(|o| o.books.movements.iter().filter(|m| o.shows(m)).map(Movement::address).collect()).unwrap_or_default()
+}
+
 /// A movement's words and data, masked (account and card numbers).
 fn shown(lines: Vec<String>) -> Vec<String> {
     lines.iter().map(|l| mask::text(l)).collect()

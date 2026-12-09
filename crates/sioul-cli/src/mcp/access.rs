@@ -253,10 +253,20 @@ pub fn rule_projects(rule: &sioul_core::wiring::store::Rule) -> Vec<String> {
 
 /// Whether an agent may see a stored rule, preview it, turn it or change
 /// it (review of 8 December 2026, B5, B6): every project it names, in a
-/// condition or in what it does, open to agents; one naming none, while
+/// condition or in what it does, open to agents, and every budget's; one naming none, while
 /// things outside projects are open; never one this Sioul does not know.
 /// A rule kept from agents is answered as a rule that does not exist.
 pub fn rule_open(rule: &sioul_core::wiring::store::Rule, consent: &Consent) -> bool {
-    let projects = rule_projects(rule);
+    let mut projects = rule_projects(rule);
+    // A budget it names ("budget is …", a planned movement's budget): its projects, as `movements` keeps it.
+    let budgets = rule.when.conditions.iter().filter(|c| c.field == "budget").flat_map(|c| c.value.clone()).chain(rule.then.with.get("budget").and_then(|p| p.text()));
+    for budget in budgets.map(|b| b.trim().to_string()).filter(|b| !b.is_empty()) {
+        let theirs = consent.budget_projects(&budget);
+        // A budget of no project, as things outside projects are.
+        if theirs.is_empty() && !consent.outside {
+            return false;
+        }
+        projects.extend(theirs);
+    }
     rule.unknown.is_empty() && consent.allows_projects(projects.iter().map(String::as_str))
 }
