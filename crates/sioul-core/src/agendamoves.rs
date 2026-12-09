@@ -192,7 +192,9 @@ pub fn copies() -> Vec<SetAside> {
             let written = crate::files::metadata(&path).and_then(|m| m.modified()).ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_secs() as i64);
             let parts = items_of(&text);
             let events = parts.iter().filter(|p| kinds_of(p).0).count();
-            Some(SetAside { file, name, written, events, tasks: parts.len() - events })
+            // A journal entry is neither (review M2): never counted as a task.
+            let tasks = parts.iter().filter(|p| matches!(kinds_of(p), (false, true))).count();
+            Some(SetAside { file, name, written, events, tasks })
         })
         // An empty list's copy holds nothing to put back.
         .filter(|c| c.events + c.tasks > 0)
@@ -401,6 +403,20 @@ mod tests {
         assert_eq!(again.moved, 0, "nothing twice");
         assert_eq!(to.items().len(), 4);
         crate::agenda::own_addresses_here(None);
+    }
+
+    /// A journal entry in a copy counts as neither an event nor a task
+    /// (the review of agenda-crud, M2).
+    #[test]
+    fn a_journal_entry_is_no_task() {
+        crate::config::stand_ins_only();
+        let copy = vdir::removed_copies().join("journal@test.ics");
+        std::fs::create_dir_all(vdir::removed_copies()).unwrap();
+        let text = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nX-WR-CALNAME:Journal\r\nBEGIN:VJOURNAL\r\nUID:j-1\r\nSUMMARY:Note\r\nEND:VJOURNAL\r\nBEGIN:VTODO\r\nUID:j-2\r\nSUMMARY:Chore\r\nEND:VTODO\r\nEND:VCALENDAR\r\n";
+        std::fs::write(&copy, text).unwrap();
+        let listed = copies().into_iter().find(|c| c.file == "journal@test.ics").expect("listed");
+        let _ = std::fs::remove_file(&copy);
+        assert_eq!((listed.events, listed.tasks), (0, 1));
     }
 
     /// A copy set aside by a removal: listed with its name and counts, each

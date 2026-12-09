@@ -1083,10 +1083,6 @@ pub mod qobject {
         #[qinvokable]
         fn agenda_removal(self: &Sioul, id: &QString) -> QString;
 
-        /// An agenda removed (yours, a copy first) or left (someone else's), what it holds with it; the line said.
-        #[qinvokable]
-        fn remove_agenda(self: Pin<&mut Sioul>, id: &QString) -> QString;
-
         /// An agenda or a task list removed as `how` says (`servers::remove`): "" or
         /// "delete", with what it holds; "move:<place>", its items moved there first.
         /// Done in a thread, said on the status line; what went wrong before it started, else "".
@@ -7412,10 +7408,6 @@ impl qobject::Sioul {
 
     fn agenda_removal(&self, id: &QString) -> QString {
         QString::from(&crate::servers::removal(&id.to_string()))
-    }
-
-    fn remove_agenda(self: Pin<&mut Self>, id: &QString) -> QString {
-        QString::from(&crate::servers::remove(&self.qt_thread(), &self.shared(), &id.to_string(), ""))
     }
 
     fn remove_agenda_as(self: Pin<&mut Self>, id: &QString, how: &QString) -> QString {

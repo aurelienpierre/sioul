@@ -437,17 +437,25 @@ pub(crate) fn copies() -> String {
             serde_json::json!({ "file": c.file, "name": c.name, "when": when, "line": line, "events": c.events, "tasks": c.tasks })
         })
         .collect();
+    let into: Vec<serde_json::Value> = copy_targets(&config).iter().map(|c| serde_json::json!({ "id": agendas::place(c), "label": c.label(&config, tr()), "events": c.holds("VEVENT"), "tasks": c.holds("VTODO") })).collect();
+    json(&serde_json::json!({ "copies": copies, "into": into }))
+}
+
+/// Where a copy's items may go back: every calendar and list that may take
+/// them, from no calendar of its own.
+fn copy_targets(config: &Config) -> Vec<Collection> {
     let any = agendamoves::Held { events: 0, tasks: 0, meetings: 0 };
     let nowhere = vdir::Collection { kind: Kind::Calendars, account: String::new(), id: String::new(), dir: std::path::PathBuf::new(), name: String::new(), color: None, read_only: true, components: Vec::new() };
-    let into: Vec<serde_json::Value> = agendamoves::targets(&nowhere, &any, &config).iter().map(|c| serde_json::json!({ "id": agendas::place(c), "label": c.label(&config, tr()), "events": c.holds("VEVENT"), "tasks": c.holds("VTODO") })).collect();
-    json(&serde_json::json!({ "copies": copies, "into": into }))
+    agendamoves::targets(&nowhere, &any, config)
 }
 
 /// A copy's items put back into a calendar or a list (`agendamoves::put_back`),
 /// in a thread of its own, what was done said. "" once started, else why not.
 pub(crate) fn put_back(qt: &QtThread, shared: &Arc<Shared>, file: &str, into: &str) -> String {
     let Some(copy) = agendamoves::copy_path(file) else { return tr().text("agenda-copy-gone", None) };
-    let Some((target, _, _)) = find(into) else { return tr().text("agenda-move-target-gone", None) };
+    // Only into a place that may take them (review M4): never a mirror, a calendar read by its
+    // address, Google Tasks, one you only read, nor one of an account no longer set up.
+    let Some(target) = copy_targets(&load_config()).into_iter().find(|c| agendas::place(c) == into) else { return tr().text("agenda-move-target-gone", None) };
     let (qt, shared) = (qt.clone(), Arc::clone(shared));
     std::thread::spawn(move || {
         let said = match agendamoves::put_back(&copy, &target, &sioul_core::agenda::own_addresses()) {
