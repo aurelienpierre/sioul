@@ -207,37 +207,68 @@ pub fn moments_of(mode: &crate::quiet::Mode) -> Vec<&'static str> {
 }
 
 /// The clock now, as rules read it: the day (`sioul:clock/day-<date>`) and
-/// the moment it is (`sioul:clock/<moment>-<its end>`). `paused`: when the
-/// pause began, which names a pause (it has no end).
-pub fn of_clock(mode: &crate::quiet::Mode, paused: Option<i64>, now: &Zoned) -> Vec<Item> {
+/// each moment it is, one object per moment (`sioul:clock/<moment>`), which
+/// stays the same while the moment lasts: its end moved ("A little longer",
+/// a meal pushed, a time zone) or admin hours beginning inside work's never
+/// make it another (review of rules-3-4, C1). Its memo keeps when it began
+/// (`began`, by the hours, the same on every device; a pause: when it
+/// began, `paused`) and when it ends.
+pub fn of_clock(mode: &crate::quiet::Mode, paused: Option<i64>, now: &Zoned, began: &BTreeMap<&'static str, i64>) -> Vec<Item> {
     let (weekday, hour) = day_and_hour(now);
     let today = now.date();
     let mut day = Item { kind: "clock", address: format!("sioul:clock/day-{today}"), title: today.to_string(), list: "day".into(), ..Item::default() };
     day.fields.insert("weekday", vec![weekday.clone()]);
     day.fields.insert("hour", vec!["00:00".into()]);
-    if let Some(next) = today.tomorrow().ok().and_then(|d| d.to_zoned(now.time_zone().clone()).ok()) {
-        day.memo.insert("until", next.timestamp().as_second().to_string());
+    let midnight = |date: jiff::civil::Date| date.to_zoned(now.time_zone().clone()).ok().map(|z| z.timestamp().as_second());
+    if let Some(next) = today.tomorrow().ok().and_then(midnight) {
+        day.memo.insert("until", next.to_string());
     }
     let mut out = vec![day];
-    let moments = moments_of(mode);
-    if moments.is_empty() {
-        return out;
-    }
     let until = mode.until.as_ref().map(|u| u.timestamp().as_second());
-    let key = match (moments.as_slice(), paused, until) {
-        (["pause"], Some(since), _) => since.to_string(),
-        (_, _, Some(until)) => until.to_string(),
-        _ => today.to_string(),
-    };
-    let name = moments.join("+");
-    let mut item = Item { kind: "clock", address: format!("sioul:clock/{name}-{key}"), title: name, list: "moment".into(), ..Item::default() };
-    item.fields.insert("moment", moments.iter().map(|m| (*m).to_string()).collect());
-    item.fields.insert("weekday", vec![weekday]);
-    item.fields.insert("hour", vec![hour]);
-    if let Some(until) = until {
-        item.memo.insert("until", until.to_string());
+    for moment in moments_of(mode) {
+        let start = if moment == "pause" { paused } else { began.get(moment).copied() };
+        let mut item = Item { kind: "clock", address: format!("sioul:clock/{moment}"), title: moment.to_string(), list: "moment".into(), ..Item::default() };
+        item.fields.insert("moment", vec![moment.to_string()]);
+        item.fields.insert("weekday", vec![weekday.clone()]);
+        item.fields.insert("hour", vec![hour.clone()]);
+        // Its start unknown (the hours read nothing before it): today's, the same on every device.
+        if let Some(start) = start.or_else(|| midnight(today)) {
+            item.memo.insert("began", start.to_string());
+        }
+        if let Some(until) = until {
+            item.memo.insert("until", until.to_string());
+        }
+        out.push(item);
     }
-    out.push(item);
+    out
+}
+
+/// When each moment that holds at `now` began, by `holds` (what the hours
+/// say each moment is): looked back a quarter of an hour at a time, a day
+/// at most, then to the minute. A moment held the whole day back is left
+/// out (`of_clock` names it by the day).
+pub fn began_of(now: &Zoned, holds: impl Fn(&Zoned) -> Vec<&'static str>) -> BTreeMap<&'static str, i64> {
+    let zone = now.time_zone().clone();
+    let at = |second: i64| jiff::Timestamp::from_second(second).ok().map(|t| t.to_zoned(zone.clone()));
+    let held = |moment: &str, second: i64| at(second).is_some_and(|z| holds(&z).contains(&moment));
+    let mut out = BTreeMap::new();
+    let now_s = now.timestamp().as_second();
+    for moment in holds(now) {
+        let mut inside = now_s;
+        let outside = (1..=96).map(|step| now_s - step * 15 * 60).find(|second| {
+            let before = held(moment, *second);
+            if before {
+                inside = *second;
+            }
+            !before
+        });
+        let Some(mut outside) = outside else { continue };
+        while inside - outside > 60 {
+            let middle = outside + (inside - outside) / 2;
+            if held(moment, middle) { inside = middle } else { outside = middle }
+        }
+        out.insert(moment, inside - inside.rem_euclid(60));
+    }
     out
 }
 
@@ -247,13 +278,18 @@ pub fn clock_here() -> Vec<Item> {
     let Some(config) = config_here() else { return Vec::new() };
     let now = crate::zone::now();
     let paused = crate::quiet::Overrides::load(&crate::quiet::Overrides::default_path()).paused_from();
-    of_clock(&crate::reach::Clock::load(&config, &now).mode(&now), paused, &now)
+    let clock = crate::reach::Clock::load(&config, &now);
+    let began = began_of(&now, |at| moments_of(&clock.mode(at)));
+    of_clock(&clock.mode(&now), paused, &now, &began)
 }
 
-/// The clock: a day comes (at its start), a moment begins (when this
-/// device first saw it, never at the first look at the clock: a rule made
-/// in the afternoon does not tell that the morning began).
-pub fn clock_happened(item: &Item, _: Option<&Mark>, moment: &Moment) -> Vec<Happening> {
+/// The clock: a day comes (at its start), a moment begins (at its start,
+/// once this device saw it after its first look at the clock: a rule made
+/// in the afternoon does not tell that the morning began). A moment this
+/// device saw already begins again only once it ended by its own reckoning
+/// and began anew (work after lunch); named by when it began, it is one
+/// object on every device, told once.
+pub fn clock_happened(item: &Item, before: Option<&Mark>, moment: &Moment) -> Vec<Happening> {
     if item.list == "day" {
         let start = moment.today.to_zoned(moment.zone.clone()).map_or(0, |z| z.timestamp().as_second());
         return vec![Happening { event: "day-comes", at: start, object: item.address.clone() }];
@@ -261,7 +297,15 @@ pub fn clock_happened(item: &Item, _: Option<&Mark>, moment: &Moment) -> Vec<Hap
     if item.created == 0 {
         return Vec::new();
     }
-    vec![Happening { event: "moment-begins", at: item.created, object: item.address.clone() }]
+    let began = item.memo.get("began").cloned().unwrap_or_default();
+    if let Some(before) = before {
+        let ended = before.memo.get("until").and_then(|u| u.parse::<i64>().ok()).is_some_and(|until| until <= moment.now);
+        if before.memo.get("began") == Some(&began) || !ended {
+            return Vec::new();
+        }
+    }
+    let at = began.parse::<i64>().unwrap_or(item.created);
+    vec![Happening { event: "moment-begins", at, object: moment_object(&item.address, "moment-begins", &at.to_string()) }]
 }
 
 // ---------------------------------------------------------------- bookmarks
