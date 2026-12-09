@@ -112,11 +112,11 @@ impl Weights {
 pub fn family(kind: Kind) -> &'static str {
     match kind {
         Kind::Task | Kind::Event => "time",
-        Kind::Mail | Kind::Draft | Kind::Letter | Kind::Call => "messages",
+        Kind::Mail | Kind::Draft | Kind::Letter | Kind::Call | Kind::Text => "messages",
         Kind::Contact | Kind::Person | Kind::Client => "people",
         Kind::Movement | Kind::Budget | Kind::Invoice | Kind::Contract => "money",
         Kind::Project => "projects",
-        Kind::Note | Kind::Paper | Kind::Site | Kind::Bookmark | Kind::Web | Kind::File | Kind::Other => "records",
+        Kind::Note | Kind::Paper | Kind::Site | Kind::Bookmark | Kind::Supply | Kind::Web | Kind::File | Kind::Other => "records",
     }
 }
 
@@ -141,6 +141,8 @@ pub fn kind_id(kind: Kind) -> &'static str {
         Kind::Site => "site",
         Kind::Call => "call",
         Kind::Bookmark => "bookmark",
+        Kind::Supply => "supply",
+        Kind::Text => "text",
         Kind::Web => "web",
         Kind::File => "file",
         Kind::Other => "other",
@@ -153,7 +155,7 @@ pub fn kind_id(kind: Kind) -> &'static str {
 pub const FIRST_KINDS: [Kind; 5] = [Kind::Letter, Kind::Task, Kind::Note, Kind::Mail, Kind::Movement];
 
 /// Every kind, for the words' check.
-pub const KINDS: [Kind; 21] = [Kind::Task, Kind::Event, Kind::Mail, Kind::Draft, Kind::Note, Kind::Contact, Kind::Person, Kind::Budget, Kind::Project, Kind::Paper, Kind::Contract, Kind::Letter, Kind::Invoice, Kind::Movement, Kind::Client, Kind::Site, Kind::Call, Kind::Bookmark, Kind::Web, Kind::File, Kind::Other];
+pub const KINDS: [Kind; 23] = [Kind::Task, Kind::Event, Kind::Mail, Kind::Draft, Kind::Note, Kind::Contact, Kind::Person, Kind::Budget, Kind::Project, Kind::Paper, Kind::Contract, Kind::Letter, Kind::Invoice, Kind::Movement, Kind::Client, Kind::Site, Kind::Call, Kind::Bookmark, Kind::Supply, Kind::Text, Kind::Web, Kind::File, Kind::Other];
 
 /// A collection: shown with what it holds, not walked through unless it is
 /// the entry point. A budget whole (`sioul:budget/<budget>`) is one; its line is not.

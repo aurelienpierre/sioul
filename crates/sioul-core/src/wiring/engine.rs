@@ -1615,7 +1615,7 @@ pub(crate) fn task_file(uid: &str, list: &str, find_list: &dyn Fn(&str) -> Optio
 /// The acts whose change lives in a file that travels by itself (CalDAV,
 /// CardDAV, the notes' folder): put back on the device where Undo is
 /// pressed, never a second time by the device that wrote it (`undo`).
-pub const TRAVELS: &[&str] = &["done", "closed", "dated", "tagged", "aside", "listed", "shifted", "categorised", "grouped", "note-tag", "note-tie", "paper-for", "letter-project"];
+pub const TRAVELS: &[&str] = &["done", "closed", "dated", "tagged", "aside", "listed", "shifted", "categorised", "grouped", "note-tag", "note-tie", "paper-for", "letter-project", "planned", "same", "placed", "contract-made"];
 
 /// An act put back while it is as the rule left it (`put_back`), and the
 /// rule never does it again for that object either way. Put back (or gone

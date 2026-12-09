@@ -71,6 +71,10 @@ pub enum Kind {
     Call,
     /// A bookmark (`bookmarks`): a web address or a file kept as knowledge about the world.
     Bookmark,
+    /// A supply (`supplies`): something you keep a stock of, `sioul:supply/<id>`.
+    Supply,
+    /// A text of one of your phones (`texts`): `sioul:text/<phone>:<ms>-<in|out>`, no number in it.
+    Text,
     Web,
     File,
     Other,
@@ -101,6 +105,8 @@ pub fn kind_of(uri: &str) -> Kind {
             "call" => Kind::Call,
             "client" => Kind::Client,
             "bookmark" => Kind::Bookmark,
+            "supply" => Kind::Supply,
+            "text" => Kind::Text,
             // A message without a Message-ID: `sioul:mail/<account>/<digest>`.
             "mail" => Kind::Mail,
             _ => Kind::Other,
@@ -247,6 +253,18 @@ pub fn budget_whole_uri(budget: &str) -> String {
 /// of its sources: "sioul:movement/preset:rent%2F2026-11-01".
 pub fn movement_uri(id: &str) -> String {
     format!("sioul:movement/{}", encode(id))
+}
+
+/// A supply (`supplies::Supply`), by its id.
+pub fn supply_uri(id: &str) -> String {
+    format!("sioul:supply/{}", encode(id))
+}
+
+/// A text of a phone (`texts::Text`): the phone by its name in the sharing,
+/// when it was sent or received (ms), which way. No number is ever part of
+/// it, as a call's (`call_uri`).
+pub fn text_uri(phone: &str, at_ms: i64, out: bool) -> String {
+    format!("sioul:text/{}:{at_ms}-{}", encode(phone), if out { "out" } else { "in" })
 }
 
 /// A site of Sioul's Sites, by its id.
@@ -986,9 +1004,20 @@ impl World<'_> {
             }
             // A call, by the tie index that read the phones' calls (`ties::Sources::calls`): its card reads
             // it; one past the month the phones keep their calls is no longer found.
-            Kind::Call => {
+            Kind::Call | Kind::Text => {
                 out.title = id.clone();
                 out.key = uri.clone();
+            }
+            // A supply, by its name as the supplies' list keeps it.
+            Kind::Supply => {
+                out.key = uri.clone();
+                out.title = crate::config::Config::load(&crate::config::default_path())
+                    .ok()
+                    .and_then(|c| c.records_root())
+                    .and_then(|root| crate::supplies::List::load(&root).ok())
+                    .and_then(|list| list.get(&id).map(|s| s.name_shown().to_string()))
+                    .unwrap_or_else(|| id.clone());
+                out.found = true;
             }
             // A money movement, by its address (`movements::Movement::address`): its card reads it.
             // Its key its address: the window opens it there (the Budgets page's Movements tab).

@@ -727,7 +727,10 @@ impl Memory {
                 // away; a contract's last notice day is two weeks away (`filed`).
                 "paper" => [day(m, "renew-from", 0), day(m, "until", 1)].into_iter().flatten().filter(|at| *at > now).min(),
                 "letter" => day(m, "asked", -super::filed::DATE_NEARS_DAYS),
-                "contract" => day(m, "by", -super::filed::NOTICE_DAYS),
+                "contract" => [day(m, "by", -super::filed::NOTICE_DAYS), day(m, "next", 0), day(m, "end", 1)].into_iter().flatten().filter(|at| *at > now).min(),
+                // A movement's day; an invoice's due day (`money`).
+                "movement" => day(m, "day", 0),
+                "invoice" => day(m, "due", 0),
                 _ => None,
             })
             .filter(|at| *at > now)
