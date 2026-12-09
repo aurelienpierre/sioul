@@ -2066,9 +2066,10 @@ Item {
                 onClicked: writing.now().edit(service.modelData)
             }
         }
-        // Its mark's colour in the mailbox (the unified mailbox's part 4): one of
-        // eight, or as its rank gives it; carried with your settings to your
-        // other devices. With a single address there is no mark at all.
+        // Its colour in the mailbox (the unified mailbox's part 4): its mark's tint and
+        // the accent on the left edge of its rows, one of eight, or as its rank gives
+        // it; carried with your settings to your other devices. With a single address
+        // there is no mark at all.
         Flow {
             objectName: "accountColour"
             visible: service.modelData.service === "mail" && service.modelData.enabled && page.accounts.filter(a => a.service === "mail" && a.enabled).length > 1
@@ -2111,6 +2112,15 @@ Item {
                         verticalAlignment: Text.AlignVCenter
                         text: swatch.chosen ? "✓" : ""
                         color: page.theme.text
+                    }
+                    // Its accent, as the left edge of its rows shows it.
+                    Rectangle {
+                        x: 3
+                        y: 4
+                        width: 4
+                        height: swatch.height - 8
+                        radius: 2
+                        color: page.theme.accents[swatch.index]
                     }
                 }
             }

@@ -74,11 +74,16 @@ QtObject {
     readonly property color warm: dark ? "#d4a56c" : "#8f6330"
     readonly property color forged: dark ? "#d38e70" : "#97573a"
     readonly property color focus: dark ? "#c9d9cf" : "#2f4a3d"
-    // An address's mark in the mailbox (the unified mailbox's part 4): eight
-    // quiet tints, the window's own text on each in both themes (10:1 light,
-    // 4.9:1 at least dark), given in order of the addresses' priority unless
-    // chosen in Accounts (`mailbox::tints`).
-    readonly property var tints: dark ? ["#3f5a4c", "#6b5440", "#48566e", "#6b4a50", "#574d6b", "#3f5f63", "#66603c", "#5c5248"] : ["#d3e3d9", "#ecd8c2", "#d2dbea", "#ecd4d8", "#ddd5ea", "#cfe4e6", "#e8e1c0", "#e3d9cd"]
+    // Each address's colour (the unified mailbox's part 4; 9 December 2026), in
+    // order of the addresses' priority unless chosen in Accounts
+    // (`mailbox::tints`). Eight hues after Okabe and Ito's palette for colour
+    // blindness: the first six stay apart (ΔE 7 at least) for deuteranopia,
+    // protanopia and tritanopia alike. `accents`: the left edge of a message's
+    // row wherever several addresses mix, 3:1 at least against the page in
+    // both themes; `tints`: the same hues, quiet, under an address's letter,
+    // the window's own text on each 10:1 light and 4.5:1 at least dark.
+    readonly property var accents: dark ? ["#4a9fd8", "#e69f00", "#13b386", "#ec7a33", "#7cc6ef", "#d88ab5", "#e0d43c", "#a3a3a3"] : ["#0072b2", "#a86e00", "#00805d", "#9c2a00", "#2a86bd", "#b0508a", "#8a7c00", "#6e6e6e"]
+    readonly property var tints: dark ? ["#2e4d60", "#664d12", "#1a5442", "#684024", "#405b68", "#614653", "#646028", "#4e4f4d"] : ["#c7e0ee", "#ecdfc7", "#c7e3db", "#e9d0c7", "#d0e4f0", "#eed8e5", "#e5e2c7", "#dfdfdf"]
     // A phone held upright: narrower margins and spacing (main.qml says when).
     property bool compact: false
     // Fingers rather than a mouse (a phone, or the runner's phone size): what is
