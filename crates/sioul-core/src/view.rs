@@ -1599,6 +1599,9 @@ pub struct MailAccountView {
     pub folders: Vec<FolderEntry>,
     /// The other folders, folded under "More folders".
     pub more: Vec<FolderEntry>,
+    /// Its colour (`mailbox::tints`): its mark's tint and its accent, the
+    /// left edge of its messages' rows wherever several addresses mix.
+    pub tint: u8,
 }
 
 #[derive(Debug, Serialize)]
@@ -1622,9 +1625,11 @@ pub struct FolderEntry {
 pub fn mail_accounts(accounts: &[(Account, Vec<Folder>)], tr: &Translator, mode: &crate::quiet::Mode) -> Vec<MailAccountView> {
     let mut ranked: Vec<&(Account, Vec<Folder>)> = accounts.iter().collect();
     ranked.sort_by_key(|(account, _)| account.priority);
+    let tints = crate::mailbox::tints(&ranked.iter().map(|(account, _)| account).collect::<Vec<_>>());
     ranked
         .into_iter()
-        .map(|(account, folders)| {
+        .zip(tints)
+        .map(|((account, folders), tint)| {
             let root = account.maildir_path();
             // An address whose area is unsaid is work's.
             let area = account.area.as_deref().and_then(crate::areas::Area::parse).unwrap_or(crate::areas::Area::WORK);
@@ -1659,6 +1664,7 @@ pub fn mail_accounts(accounts: &[(Account, Vec<Folder>)], tr: &Translator, mode:
                 resting,
                 folders,
                 more,
+                tint,
             }
         })
         .collect()
@@ -1712,6 +1718,9 @@ pub struct MailItem {
     pub size: usize,
     /// A row inside a conversation, under its first; folded until it is opened.
     pub member: bool,
+    /// The picture beside it (`faces`), as a file URL: the window's to fill; none for its initials.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub face: String,
     /// Your filter's quiet word on a message it flagged where it lies ("maybe
     /// spam"; the matrix's "Flag only"), as the Porch and the mailbox say it;
     /// "" for any other, and once you said it is not spam (`labels::Flags`).

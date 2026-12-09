@@ -215,6 +215,28 @@ Item {
     property string moveFromAccount: ""
     property string moveFromFolder: ""
 
+    // Messages of several addresses mix here (the mailbox, a search): each row's
+    // address said by the accent on its left edge (Theme.qml's `accents`), its name
+    // to screen readers.
+    readonly property bool mixed: page.accounts.length > 1 && (page.boxListed || page.searchOpen)
+
+    // An address's accent by its id; transparent for one unknown here.
+    function accentOf(account) {
+        const found = page.accounts.find(a => a.id === account)
+        return found ? page.theme.accents[(found.tint || 0) % page.theme.accents.length] : "transparent"
+    }
+
+    // An address's whole name by its id, for screen readers; "" for one unknown here.
+    function accountTitle(account) {
+        const found = page.accounts.find(a => a.id === account)
+        return found ? found.title : ""
+    }
+
+    // The name a row's initials are made from: who wrote; for what you sent, the address it went to.
+    function faceName(row) {
+        return row.trust_level === "own" && row.address ? row.address.split("@")[0] : row.who
+    }
+
     function rowShown(item) {
         return !item.member || page.threadsOpen[item.thread] === true
     }
@@ -1570,8 +1592,8 @@ Item {
                     height: visible ? implicitHeight : 0
                     width: list.width - 12
                     highlighted: page.sameMessage(page.openKey, row.modelData.key) || row.chosen
-                    // Its words for screen readers: the row has no text of its own.
-                    Accessible.name: [row.modelData.who, row.modelData.subject, row.modelData.date].filter(t => !!t).join(", ")
+                    // Its words for screen readers: the row has no text of its own; its address where several mix.
+                    Accessible.name: [page.mixed ? page.accountTitle(row.modelData.account) : "", row.modelData.who, row.modelData.subject, row.modelData.date].filter(t => !!t).join(", ")
                     padding: 10
                     leftPadding: row.modelData.member ? 40 : 10
                     topInset: 1
@@ -1595,6 +1617,11 @@ Item {
                         radius: page.theme.radius
                         border.color: row.visualFocus ? page.theme.focus : row.chosen ? page.theme.accent : row.highlighted ? page.theme.line : "transparent"
                         border.width: row.visualFocus ? 2 : 1
+
+                        AccountEdge {
+                            visible: page.mixed && !!row.modelData.account
+                            color: page.accentOf(row.modelData.account)
+                        }
                     }
 
                     TapHandler {
@@ -2344,6 +2371,12 @@ Item {
                 radius: page.theme.radius
                 border.color: boxRow.visualFocus ? page.theme.focus : boxRow.chosen ? page.theme.accent : boxRow.highlighted ? page.theme.line : "transparent"
                 border.width: boxRow.visualFocus ? 2 : 1
+
+                AccountEdge {
+                    objectName: "rowEdge"
+                    visible: page.mixed
+                    color: page.accentOf(boxRow.model.account)
+                }
             }
 
             TapHandler {
@@ -2553,10 +2586,39 @@ Item {
                 rowMenu.now().show(page.boxRows[phoneRow.index], phoneRow.index)
             }
 
+            // The address's accent on its left edge, drawn by the background's own
+            // gradient: a phone's row keeps to its few objects.
             background: Rectangle {
-                color: phoneRow.chosen ? page.theme.hover : phoneRow.highlighted || phoneRow.pressed ? page.theme.surface : "transparent"
+                id: phoneBack
+
+                readonly property color fill: phoneRow.chosen ? page.theme.hover : phoneRow.highlighted || phoneRow.pressed ? page.theme.surface : "transparent"
+                readonly property color edge: page.mixed ? page.accentOf(phoneRow.model.account) : phoneBack.fill
+                readonly property real edgeEnd: 4 / Math.max(4, phoneBack.width)
+
+                objectName: "rowEdge"
+                color: phoneBack.fill
                 radius: page.theme.radius
                 border.color: phoneRow.chosen ? page.theme.accent : "transparent"
+                gradient: Gradient {
+                    orientation: Gradient.Horizontal
+
+                    GradientStop {
+                        position: 0
+                        color: phoneBack.edge
+                    }
+                    GradientStop {
+                        position: phoneBack.edgeEnd
+                        color: phoneBack.edge
+                    }
+                    GradientStop {
+                        position: phoneBack.edgeEnd + 0.0001
+                        color: phoneBack.fill
+                    }
+                    GradientStop {
+                        position: 1
+                        color: phoneBack.fill
+                    }
+                }
             }
 
             contentItem: Item {
@@ -2760,6 +2822,38 @@ Item {
             font.pixelSize: 13
             text: addressSwitch.modelData.title
         }
+    }
+
+    // An address's accent on the left edge of a message's row, where several addresses mix.
+    // A conversation's first row in the mailbox: how many messages it holds,
+    // and the arrow that unfolds it (the folder's list has its own, the same).
+    component ConversationButton: ToolButton {
+        id: conversation
+
+        property string thread: ""
+        property int size: 1
+        readonly property bool open: page.threadsOpen[conversation.thread] === true
+
+        objectName: "conversation"
+        visible: conversation.size > 1
+        padding: 2
+        text: page.theme.plain((conversation.open ? "▾ " : "▸ ") + conversation.size)
+        font.pixelSize: 12
+        Accessible.name: page.sioul.textWith("ui-conversation", "n", String(conversation.size))
+        ToolTip.visible: hovered
+        ToolTip.text: page.theme.plain(page.sioul.textWith("ui-conversation", "n", String(conversation.size)))
+        ToolTip.delay: 400
+        onClicked: page.threadsOpen = page.toggle(page.threadsOpen, conversation.thread, !conversation.open)
+    }
+
+    component AccountEdge: Rectangle {
+        anchors.left: parent.left
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        anchors.topMargin: 3
+        anchors.bottomMargin: 3
+        width: 4
+        radius: 2
     }
 
     // Spam and Not spam on a row to settle (a computer's): the act of the
