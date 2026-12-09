@@ -1439,6 +1439,8 @@ pub fn after(then_kind: &str, action: &str) -> &'static [&'static str] {
         // A bookmark's category and folder, after the bookmark.
         ("bookmark", _) => &["bookmark"],
         ("task" | "event", _) | ("none", "tie") => NOT_THE_CLOCK,
+        // A planned movement: never each working day, nor labelled with a text's sender (review of rules-3-4, B5).
+        ("movement", "plan") => &["message", "task", "event", "note", "contact", "movement", "supply", "call", "paper", "letter", "contract", "invoice", "bookmark", "project", "site"],
         _ => &[],
     }
 }
@@ -2282,6 +2284,7 @@ mod tests {
         assert!(follows("call", "voicemail", "task", "call-back") && !phase_one("call", "voicemail", "task", "call-back"));
         assert!(follows("call", "is-missed", "task", "call-back") && follows("call", "is-answered", "task", "mark-done") && !follows("call", "rings", "task", "call-back"));
         assert!(!follows("call", "is-answered", "task", "call-back") && !follows("call", "is-missed", "task", "mark-done") && !follows("call", "ends", "task", "call-back"), "an answered call never makes a \"Missed call\" task");
+        assert!(follows("invoice", "is-partly-paid", "movement", "plan") && !follows("clock", "moment-begins", "movement", "plan") && !follows("text", "arrives", "movement", "plan"), "a planned movement never from the clock nor a text (B5)");
         assert!(!follows("message", "arrives", "task", "call-back"));
         assert!(follows("call", "rings", "call", "decline") && !by_engine("call", "decline"));
         for writes in [Writes::Send, Writes::Trash, Writes::Pay, Writes::Setting, Writes::Health] {
