@@ -5,8 +5,9 @@
 La documentation est aussi disponible en anglais :
 
 - [Index de la documentation en anglais](https://sioul.aurelienpierre.com/llms.txt)
-- [Site complet en Markdown](https://sioul.aurelienpierre.com/fr/ai/llms.txt) : copies en Markdown de toutes les pages du site français, sans HTML généré ni navigation du site.
-- [Texte complet du site](https://sioul.aurelienpierre.com/llms-full.txt) : toutes les pages Markdown, réunies avec un titre indiquant leur langue et leur adresse.
+- [Toutes les pages françaises en Markdown](https://sioul.aurelienpierre.com/fr/ai/llms.txt) : une ligne par page du guide et des autres pages, avec ce que dit chacune. Chaque page est aussi un fichier Markdown à part, sous `/fr/ai/` (la page des paramètres du guide est `/fr/ai/guide/settings.md`) : lisez les pages dont vous avez besoin, une à une.
+- [Toutes les pages anglaises en Markdown](https://sioul.aurelienpierre.com/ai/llms.txt) : de même pour le guide anglais et les notes des développeurs, sous `/ai/`.
+- Sur un ordinateur où Sioul est installé, la même documentation se lit sans réseau : `sioul docs` affiche l’index, `sioul docs <page>` une page, `--section` une de ses sections, `--search` les pages qui parlent de quelques mots ; les clients MCP ont l’outil `docs`.
 
 ## Premiers pas et agents d’IA
 
