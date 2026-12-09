@@ -600,6 +600,28 @@ fn a_preset_turned_on_again_acts_from_then() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// M1: a letter's project tried again (the rule's project missing at first)
+/// is set only where the letter has none: one chosen meanwhile stays.
+#[test]
+fn a_letter_s_project_tried_again_never_replaces_yours() {
+    let dir = scratch("retry-project");
+    letter(&dir, "l-tax", "2026-11-23", b"%PDF tax", Reading { sender: "Tax office".into(), ..Reading::default() });
+    let tie = rule("r-tie", "letter", "scan-arrives", vec![condition("sender", "contains", &["tax"])], ("letter", "tie-to-project"), &[("project", "later")]);
+    let mut memory = Memory::load(&dir.join("memory.json"));
+    let first = pass(&engine(&dir, "desk", vec![tie.clone()]), &dir, &mut memory);
+    assert!(first.refused.iter().any(|r| r.why == "rules-refused-no-project" && r.waits), "{first:?}");
+    // Meanwhile you put it in Home; then the project "later" is made.
+    Letters::change_at(&places(&dir), |l| l.list.iter_mut().for_each(|l| l.project = "home".into())).unwrap();
+    let mut desk = engine(&dir, "desk", vec![tie]);
+    if let Some(store) = desk.store.as_mut() {
+        store.projects.push(Project { id: "later".into(), title: "Later".into(), ..Project::default() });
+    }
+    let out = pass(&desk, &dir, &mut memory);
+    assert_eq!(out.done.iter().map(|d| (d.act.act.as_str(), d.act.wrote)).collect::<Vec<_>>(), [("letter-project", false)], "{out:?}");
+    assert_eq!(Letters::load_at(&places(&dir)).unwrap().get("l-tax").unwrap().project, "home");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// M2: a paper of the same id written meanwhile is never replaced.
 #[test]
 fn a_paper_written_meanwhile_is_never_replaced() {
