@@ -12589,7 +12589,11 @@ store-way-removed = This way back is taken out.
 store-last-way = This is the last way back: it stays, unless you say you accept losing what only this device holds if your keyring loses its key.
 store-code-new-title = A new recovery code
 store-code-make-title = A recovery code
-store-code-old-stops = The code you kept before stops working as soon as the new one is made: keep the new one in its place.
+store-code-old-stops = The code you kept before still works until you tick that you kept the new one; from then on, only the new one opens.
+store-code-new-kept = I kept this new code somewhere safe, away from this device
+store-code-keep = Keep this code
+store-code-kept = The new recovery code is kept: the one before opens nothing now.
+store-way-in-settings = After the first sealing, ways back are changed or taken out in Settings ▸ Sealing, after the passphrase or the keyring.
 # Clients and their files (docs/clients.md): the words of what the core keeps and says.
 clients-file-invite = Keep notes and records about this client…
 clients-folder-no-longer = No longer in your template
