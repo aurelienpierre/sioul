@@ -1041,6 +1041,10 @@ ui-drafts-here = Brouillons
 ui-more-folders = Autres dossiers
 ui-no-mail-accounts = Pas encore de compte de courriel : ajoutez-en un dans Comptes.
 ui-folders = Revenir aux dossiers
+mail-views = Adresses et dossiers
+mail-views-all = Tous les dossiers…
+mail-view-choose = { $view } : choisir ce que montre la liste
+mail-view-choose-tip = Choisir ce que montre la liste : toutes les adresses, les brouillons, ou une adresse
 ui-search = Chercher
 ui-discard = Supprimer le brouillon
 
