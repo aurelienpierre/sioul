@@ -1,0 +1,394 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright © 2026 Aurélien Pierre
+
+//! Settings ▸ Sealing (StorePage.qml, docs/store.md, "Its
+//! settings"): one page for the sealed store, on computers and phones. The
+//! calm view first (sealed or not, what is sealed and what stays in clear,
+//! how it opens, the ways back), then each act in a card of its own:
+//!
+//! - **Seal it** (`prepare`, `prepared_code`, `confirm_code`,
+//!   `prepared_passphrase`, `seal_now`): the first sealing's steps of 0.2.6,
+//!   unchanged in their guarantees: a recovery code made and said kept before
+//!   anything is sealed. Here nothing exists on the disk until "Seal now"
+//!   (`storekey::Prepared`, held in memory); then the move in turns, its
+//!   progress on the page, safe to stop (the next start goes on).
+//! - **Put it back in clear** (`phonestore::unseal`, `Store::unseal_in_place`):
+//!   safe to stop too (rolled back before its mark, finished after); on a
+//!   computer the person's choice is kept (`storekey::keep_in_clear`), so that
+//!   the next start does not seal it again by itself.
+//! - **The passphrase** changed, added or taken out, **a new recovery code**,
+//!   **a security key** added or taken out (`storekey::change_passphrase`,
+//!   `remove_way`): a change or a removal asks first the passphrase kept now,
+//!   or the keyring's answer; the last way back goes only on the person's
+//!   plain word that they accept the loss (`KeyError::LastWay`).
+//! - **A copy in clear** (`export`, `sealed::export`) and **the check**
+//!   (`check`, `Store::check`), each on a thread, its progress and its
+//!   summary on the page.
+//!
+//! Every act runs off the window's thread and shares the one state the page
+//! reads (`phonestore`'s): one at a time. No passphrase, code or key is ever
+//! written to the error output, a notice or the clipboard: a recovery code
+//! goes to the page once, and to the clipboard only by its Copy button.
+
+use crate::backend::{say, tr};
+use sioul_core::sealed::Folders;
+use sioul_sync::storekey::{self, KeyError, Proof, WayOut};
+use std::sync::Mutex;
+
+/// A sealing being prepared on the page (`Shared::store_sealing`): in memory only, gone when dropped.
+type Held = Mutex<Option<storekey::Prepared>>;
+
+fn prepared(held: &Held) -> std::sync::MutexGuard<'_, Option<storekey::Prepared>> {
+    held.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+/// Whether what Sioul keeps here is sealed and open in this window.
+fn sealed() -> bool {
+    sioul_core::sealed::opened().is_ok()
+}
+
+/// The page's state, read again while an act runs: see StorePage.qml.
+pub(crate) fn page_json(held: &Held) -> String {
+    let folders = Folders::of_profile();
+    let here = crate::phonestore::state_json();
+    let sealed = sealed();
+    let busy = here["busy"].as_str().unwrap_or_default().to_string();
+    let has_store = sioul_core::sealed::Store::ids(&folders).is_ok_and(|ids| !ids.is_empty());
+    let config = crate::backend::load_config();
+    // What stays in clear, by rule: the notes, the papers and the letters, each where it is; sealed
+    // with the rest only where the person placed it inside Sioul's folders, knowing the trade.
+    let mut outside = Vec::new();
+    let mut place = |what: &str, folder: Option<std::path::PathBuf>| {
+        if let Some(folder) = folder.filter(|f| !f.as_os_str().is_empty()) {
+            outside.push(serde_json::json!({ "what": what, "path": folder.display().to_string(), "sealed": sealed && sioul_core::sealed::files::would_seal(&folder) }));
+        }
+    };
+    place("notes", config.notes_root_path());
+    place("papers", Some(config.papers_folder()));
+    place("letters", Some(config.letters_folder()));
+    let lists_clear = sealed && config.records_root().is_some_and(|records| !sioul_core::sealed::files::inside_sioul(&records));
+    // How it opens now: the list the security-key-only lock joins later, each with its card.
+    let wrapped = sioul_core::sealed::StoreFile::load(&folders).ok().flatten().is_some_and(|file| file.wrapped.is_some());
+    let opens: Vec<serde_json::Value> = if !has_store {
+        Vec::new()
+    } else if wrapped {
+        vec![serde_json::json!({ "kind": "passphrase-start" })]
+    } else if cfg!(target_os = "android") {
+        vec![serde_json::json!({ "kind": "keystore" })]
+    } else {
+        vec![serde_json::json!({ "kind": "keyring" })]
+    };
+    let keys = sioul_core::pgp::Keys::load();
+    let stale = storekey::stale_cards(&folders, &keys);
+    let ways: Vec<serde_json::Value> = storekey::ways(&folders)
+        .iter()
+        .map(|way| {
+            let made = if way.made_ms > 0 { sioul_core::securitykey::full_date(tr(), way.made_ms / 1000) } else { String::new() };
+            let card = if way.kind == "card" { storekey::card_of(way) } else { String::new() };
+            serde_json::json!({ "kind": way.kind, "made": made, "sharing": way.said == "sharing", "card": card, "stale": !card.is_empty() && stale.iter().any(|s| s.eq_ignore_ascii_case(&card)) })
+        })
+        .collect();
+    let cards_known = sioul_core::pgp::cards_for_ways(&keys).len();
+    let versions = sioul_core::sealed::opened().map_or(sioul_core::sealed::VERSIONS, |s| s.versions_kept());
+    let prepared = prepared(held);
+    let prepared = prepared.as_ref().map(|p| serde_json::json!({ "ready": p.ready(), "ways": p.ways() }));
+    serde_json::json!({
+        "sealed": sealed,
+        "phone": cfg!(target_os = "android"),
+        "store": has_store,
+        "seal": !has_store && busy.is_empty() && here["closing"] != true,
+        "unseal": sealed && busy.is_empty() && here["closing"] != true,
+        "outside": outside,
+        "lists_clear": lists_clear,
+        "opens": opens,
+        "ways": ways,
+        "cards_known": cards_known,
+        "sharing": crate::share::here().folder_path().is_some(),
+        "versions": versions,
+        "prepared": prepared,
+        "busy": busy,
+        "line": here["line"],
+        "said": here["said"],
+        "closing": here["closing"],
+        "lost": here["lost"],
+        "why": here["why"],
+        "result": crate::phonestore::result(),
+    })
+    .to_string()
+}
+
+/// A sealing begun on the page: its store's id and key made in memory, nothing written.
+pub(crate) fn prepare(held: &Held) -> bool {
+    if sealed() || crate::phonestore::busy() {
+        return false;
+    }
+    *prepared(held) = Some(storekey::Prepared::new());
+    true
+}
+
+/// The prepared sealing's recovery code, shown once; one made before stops. "" when none could be made.
+pub(crate) fn prepared_code(held: &Held) -> String {
+    let mut held = prepared(held);
+    let Some(p) = held.as_mut() else { return String::new() };
+    p.make_code().unwrap_or_else(|e| {
+        eprintln!("Sioul: a recovery code could not be made: {e}");
+        String::new()
+    })
+}
+
+/// The person said the code is kept: whether one was made.
+pub(crate) fn confirm_code(held: &Held) -> bool {
+    prepared(held).as_mut().is_some_and(storekey::Prepared::confirm_code)
+}
+
+/// The prepared sealing's passphrase, optional ("" takes it away): "" when done, else why not.
+pub(crate) fn prepared_passphrase(held: &Held, passphrase: &str, sharing: bool) -> String {
+    let mut held = prepared(held);
+    let Some(p) = held.as_mut() else { return String::new() };
+    let given = (!passphrase.is_empty()).then_some(passphrase);
+    if given.is_some_and(|p| p.chars().count() < storekey::PASSPHRASE_CHARS) {
+        return tr().text("store-way-passphrase-short", Some(&tr().counted(storekey::PASSPHRASE_CHARS)));
+    }
+    p.set_passphrase(given, if sharing { "sharing" } else { "" }).map_or_else(|e| crate::storegate::said_of(&e), |()| String::new())
+}
+
+/// The prepared sealing let go: nothing was written.
+pub(crate) fn drop_prepared(held: &Held) {
+    *prepared(held) = None;
+}
+
+/// "Seal now": refused while the code is not said kept; else the store made
+/// and every plain file moved in, on a thread, its progress on the page.
+pub(crate) fn seal_now(held: &Held) -> bool {
+    let Some(ready) = prepared(held).take_if(|p| p.ready()) else { return false };
+    if sealed() || !crate::phonestore::begin("sealing") {
+        *prepared(held) = Some(ready);
+        return false;
+    }
+    std::thread::spawn(move || {
+        let said = match storekey::seal_prepared(ready, "window", &crate::phonestore::progress) {
+            Ok(moved) => {
+                let mut said = tr().text("store-sealed-done", None);
+                if !moved.left.is_empty() {
+                    said.push(' ');
+                    said.push_str(&tr().text("store-left-plain", Some(&tr().counted(moved.left.len()))));
+                }
+                said
+            }
+            Err(e) => say("store-not-sealed-now", &[("why", crate::storegate::said_of(&e))]),
+        };
+        crate::phonestore::end(said);
+    });
+    true
+}
+
+/// The proof a change asks first: the passphrase typed, else the keyring's answer.
+fn proof(current: &str) -> Result<Proof<'_>, KeyError> {
+    if !current.is_empty() {
+        return Ok(Proof::Passphrase(current));
+    }
+    storekey::root_key(&Folders::of_profile()).map(Proof::Key)
+}
+
+/// The key a way is added with: the keyring's answer, else the key this window opened the store
+/// with (a way added never weakens what is kept, so it asks nothing more).
+fn key_to_add() -> Option<sioul_core::sealed::RootKey> {
+    storekey::root_key(&Folders::of_profile()).ok().or_else(storekey::remembered)
+}
+
+/// The passphrase changed, or added: on a thread (Argon2id takes a moment), what it said on the page.
+pub(crate) fn change_passphrase(current: String, new: String, sharing: bool) -> bool {
+    let current = zeroize::Zeroizing::new(current);
+    let new = zeroize::Zeroizing::new(new);
+    if new.chars().count() < storekey::PASSPHRASE_CHARS {
+        crate::phonestore::set_result(false, tr().text("store-way-passphrase-short", Some(&tr().counted(storekey::PASSPHRASE_CHARS))));
+        return false;
+    }
+    if !sealed() || !crate::phonestore::begin("passphrase") {
+        return false;
+    }
+    std::thread::spawn(move || {
+        let folders = Folders::of_profile();
+        let had = storekey::ways(&folders).iter().any(|w| w.kind == "passphrase");
+        let done = if had || !current.is_empty() {
+            proof(&current).and_then(|proof| storekey::change_passphrase(&folders, proof, &new, if sharing { "sharing" } else { "" }))
+        } else {
+            // None kept yet: added with the keyring's answer, or the window's key.
+            key_to_add().ok_or(KeyError::Missing).and_then(|key| storekey::change_passphrase(&folders, Proof::Key(key), &new, if sharing { "sharing" } else { "" }))
+        };
+        finish(done.map(|()| tr().text(if had { "store-passphrase-changed" } else { "store-passphrase-added" }, None)));
+    });
+    true
+}
+
+/// A way back taken out (`kind`, a security key by its serial `card`), on a
+/// thread: the proof first; the last one only with `accept_loss`.
+pub(crate) fn remove_way(kind: String, card: String, current: String, accept_loss: bool) -> bool {
+    let current = zeroize::Zeroizing::new(current);
+    if !sealed() || !crate::phonestore::begin("way") {
+        return false;
+    }
+    std::thread::spawn(move || {
+        let folders = Folders::of_profile();
+        let out = WayOut { kind: &kind, card: (!card.is_empty()).then_some(card.as_str()) };
+        let done = proof(&current).and_then(|proof| storekey::remove_way(&folders, proof, &out, accept_loss));
+        finish(done.map(|()| tr().text("store-way-removed", None)));
+    });
+    true
+}
+
+/// A new recovery code, shown once; the one before stops. "" when none could be made (said on the page).
+pub(crate) fn new_code() -> String {
+    if crate::phonestore::busy() {
+        return String::new();
+    }
+    let Some(key) = key_to_add() else {
+        crate::phonestore::set_result(false, say("store-ways-not-open", &[]));
+        return String::new();
+    };
+    match storekey::make_recovery_code(&Folders::of_profile(), &key) {
+        Ok(code) => code,
+        Err(e) => {
+            crate::phonestore::set_result(false, crate::storegate::said_of(&e));
+            String::new()
+        }
+    }
+}
+
+/// The security keys known here kept as ways back: what was done, said on the page.
+pub(crate) fn add_cards() {
+    // One act at a time: `finish` ends the act this one began, never another's.
+    if !crate::phonestore::begin("way") {
+        return;
+    }
+    let said = match key_to_add() {
+        None => Err(KeyError::Missing),
+        Some(key) => storekey::keep_card_ways(&Folders::of_profile(), &key, &sioul_core::pgp::Keys::load()).map(|n| if n == 0 { say("store-way-card-none", &[]) } else { say("store-way-done", &[]) }),
+    };
+    finish(said);
+}
+
+/// What an act said, on the page: done, or why not.
+fn finish(done: Result<String, KeyError>) {
+    match done {
+        Ok(said) => {
+            crate::phonestore::set_result(true, said);
+            crate::phonestore::end(String::new());
+        }
+        Err(e) => {
+            crate::phonestore::set_result(false, crate::storegate::said_of(&e));
+            crate::phonestore::end(String::new());
+        }
+    }
+}
+
+/// A copy in clear into the folder `url` chose, clients' files with `clients`, on a thread:
+/// its progress, then its counts, on the page.
+pub(crate) fn export(url: &str, clients: bool) -> bool {
+    let to = crate::backend::local_path(url);
+    let refused = match sioul_core::sealed::export::check_folder(&Folders::of_profile(), &to) {
+        Err(sioul_core::sealed::export::Refused::Inside) => Some(say("store-copy-inside", &[])),
+        Err(sioul_core::sealed::export::Refused::NotEmpty) => Some(say("store-copy-not-empty", &[("folder", to.display().to_string())])),
+        Ok(()) if to.as_os_str().is_empty() => Some(say("store-copy-inside", &[])),
+        Ok(()) => None,
+    };
+    if let Some(why) = refused {
+        crate::phonestore::set_result(false, why);
+        return false;
+    }
+    let Ok(store) = sioul_core::sealed::opened() else { return false };
+    if !crate::phonestore::begin("exporting") {
+        return false;
+    }
+    std::thread::spawn(move || {
+        let said = match sioul_core::sealed::export::export_profile(&store, &to, clients, &crate::phonestore::progress) {
+            Ok(done) => {
+                let mut lines = vec![say("store-copy-done", &[("count", done.written.to_string()), ("folder", to.display().to_string())])];
+                if done.clients_left > 0 {
+                    lines.push(say("store-copy-clients-left", &[("count", done.clients_left.to_string())]));
+                }
+                if done.passphrases_left > 0 {
+                    lines.push(say("store-copy-passphrases-left", &[("count", done.passphrases_left.to_string())]));
+                }
+                if !done.damaged.is_empty() {
+                    lines.push(say("store-copy-damaged", &[("count", done.damaged.len().to_string())]));
+                }
+                Ok(lines.join("\n"))
+            }
+            Err(why) => Err(KeyError::Other(say("store-copy-failed", &[("why", why)]))),
+        };
+        finish(said);
+    });
+    true
+}
+
+/// The check (`repair`: mended too, behind the page's confirmation), on a thread: its summary on the page.
+pub(crate) fn check(repair: bool) -> bool {
+    let Ok(store) = sioul_core::sealed::opened() else { return false };
+    if !crate::phonestore::begin("checking") {
+        return false;
+    }
+    std::thread::spawn(move || {
+        let said = store.check(repair).map(|report| summary(&report)).map_err(|e| KeyError::Other(e.to_string()));
+        finish(said);
+    });
+    true
+}
+
+/// The check's report in a few sentences: how many files, whole; mended; lost. Never a file's
+/// name (a client's or an account's may be in it): `sioul store check` names them.
+fn summary(report: &sioul_core::sealed::Report) -> String {
+    let files: usize = report.folders.iter().map(|f| f.files).sum();
+    let whole: usize = report.folders.iter().map(|f| f.whole).sum();
+    let mended: usize = report.folders.iter().map(|f| f.mended.len()).sum();
+    let lost: usize = report.folders.iter().map(|f| f.lost.len()).sum();
+    let lists: usize = report.folders.iter().filter(|f| f.list_damaged).count();
+    let mut lines = vec![say("store-check-summary", &[("files", files.to_string()), ("whole", whole.to_string())])];
+    if mended > 0 {
+        lines.push(say("store-check-summary-mended", &[("count", mended.to_string())]));
+    }
+    if lost > 0 || lists > 0 {
+        lines.push(say(if report.repaired { "store-check-summary-lost" } else { "store-check-summary-lost-repair" }, &[("count", (lost + lists).to_string())]));
+    } else if files == whole && mended == 0 {
+        lines.push(say("store-check-summary-fine", &[]));
+    } else if !report.repaired {
+        lines.push(say("store-check-summary-repair", &[]));
+    }
+    lines.join("\n")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The check's summary names no file, and says what to do only when there is something to do.
+    #[test]
+    fn the_check_s_summary_counts_and_names_nothing() {
+        let fine = sioul_core::sealed::Report { folders: vec![sioul_core::sealed::FolderReport { folder: "data/clients/acme".into(), files: 3, whole: 3, ..Default::default() }], ..Default::default() };
+        let said = summary(&fine);
+        assert!(said.contains('3') && !said.contains("acme"), "{said}");
+        assert!(said.contains(&say("store-check-summary-fine", &[])));
+        let lost = sioul_core::sealed::Report { folders: vec![sioul_core::sealed::FolderReport { folder: "data".into(), files: 3, whole: 2, lost: vec!["secret-name.toml".into()], ..Default::default() }], ..Default::default() };
+        let said = summary(&lost);
+        assert!(!said.contains("secret-name"), "{said}");
+        assert!(said.contains(&say("store-check-summary-lost-repair", &[("count", "1".into())])));
+    }
+
+    /// A sealing prepared on the page refuses "Seal now" until its code is said kept, and holds
+    /// nothing once let go.
+    #[test]
+    fn seal_now_waits_for_the_code_said_kept() {
+        let held = Held::default();
+        assert!(!seal_now(&held), "nothing prepared");
+        assert!(!confirm_code(&held), "no code to confirm");
+        if !prepare(&held) {
+            return; // a store already open in this test process: the page offers no sealing then
+        }
+        assert!(!prepared_code(&held).is_empty());
+        assert!(!seal_now(&held), "a code shown, not said kept");
+        assert!(prepared(&held).as_ref().is_some_and(|p| !p.ready()), "still prepared, nothing written");
+        assert_eq!(prepared_passphrase(&held, "short", false), tr().text("store-way-passphrase-short", Some(&tr().counted(storekey::PASSPHRASE_CHARS))));
+        drop_prepared(&held);
+        assert!(prepared(&held).is_none());
+    }
+}

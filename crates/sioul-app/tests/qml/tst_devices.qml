@@ -177,6 +177,12 @@ Item {
     }
 
     SignalSpy {
+        id: storeSpy
+
+        target: tab
+        signalName: "storeAsked"
+    }
+    SignalSpy {
         id: sharingSpy
 
         target: tab
@@ -287,6 +293,7 @@ Item {
                 fold.open = false
             mock.flags = {}
             sharingSpy.clear()
+            storeSpy.clear()
             wait(50)
         }
 
@@ -656,17 +663,17 @@ Item {
             compare(sharingSpy.count, 1)
         }
 
-        // What Sioul keeps here (StoreCard.qml) lives on this device's card alone, in its
-        // Details (it left Settings ▸ Sharing on 6 December 2026); the door "devices.store"
-        // opens those Details and lands on it.
-        function test_what_sioul_keeps_here_is_on_this_device_s_card() {
+        // What Sioul keeps here has its own page (Settings ▸ Sealing, StorePage.qml, since
+        // 9 December 2026): this device's card holds one flat link to it, another device's none.
+        function test_what_sioul_keeps_here_is_one_link_on_this_device_s_card() {
             openDetails("phone")
-            verify(named(card("phone"), "storeCard") === null, "never on another device's card")
-            details("desk").open = false
-            const landed = tab.reveal("store")
-            compare(landed, card("desk"), "the door lands on this device")
-            verify(details("desk").open, "its Details opened")
-            tryVerify(() => named(card("desk"), "storeCard") !== null && showing(named(card("desk"), "storeCard")), 2000, "the card shown there")
+            openDetails("desk")
+            verify(!showing(named(card("phone"), "deviceStoreLink")), "never on another device's card")
+            const link = named(card("desk"), "deviceStoreLink")
+            verify(showing(link), "on this device's card")
+            verify(named(tab, "storeCard") === null, "the page itself is no longer here")
+            link.clicked()
+            compare(storeSpy.count, 1, "the link asks for the page")
         }
 
         // Under the devices, in a wide window: one matrix, devices by times, each

@@ -2460,37 +2460,57 @@ pub mod qobject {
         /// it is sealed with the rest (`sealed::files::would_seal`), or "".
         #[qinvokable]
         fn folder_sealed(self: &Sioul, folder: &QString) -> QString;
-        /// What Sioul keeps here: sealed or not, its ways back, n (`storegate::ways_json`).
+        /// Settings ▸ Sealing (StorePage.qml, `storesettings::page_json`): sealed or
+        /// not, what stays in clear, how it opens, the ways back, n, and the act under way.
         #[qinvokable]
-        fn store_ways(self: &Sioul) -> QString;
-        /// A phone's sealing, the person's choice, and its way back in clear
-        /// (`phonestore::state_json`): {offer, unseal, busy, done, of, said, closing}.
+        fn store_page(self: &Sioul) -> QString;
+        /// A sealing begun on the page, in memory only: whether it began.
         #[qinvokable]
-        fn store_here(self: &Sioul) -> QString;
-        /// The sealing begun on a thread of its own: whether it began.
+        fn seal_prepare(self: &Sioul) -> bool;
+        /// The prepared sealing's recovery code, shown once ("" when none could be made).
         #[qinvokable]
-        fn seal_store_here(self: &Sioul) -> bool;
-        /// Back in clear, begun on a thread of its own: whether it began.
+        fn seal_code(self: &Sioul) -> QString;
+        /// The person said the recovery code is kept: whether one was made.
         #[qinvokable]
-        fn unseal_store_here(self: &Sioul) -> bool;
+        fn seal_confirm_code(self: &Sioul) -> bool;
+        /// The prepared sealing's passphrase ("" for none): "" or why not.
+        #[qinvokable]
+        fn seal_passphrase(self: &Sioul, passphrase: &QString, sharing: bool) -> QString;
+        /// "Seal now": refused until the code is said kept; else begun on a thread.
+        #[qinvokable]
+        fn seal_now(self: &Sioul) -> bool;
+        /// The prepared sealing let go: nothing was written.
+        #[qinvokable]
+        fn seal_drop(self: &Sioul);
         /// A phone whose store's key is gone: what is sealed set aside, Sioul started again in clear.
         #[qinvokable]
         fn start_again_here(self: &Sioul) -> bool;
-        /// A passphrase way back kept: "" or why not.
+        /// Back in clear, begun on a thread of its own: whether it began.
         #[qinvokable]
-        fn keep_passphrase_way(self: &Sioul, passphrase: &QString, sharing: bool) -> QString;
-        /// A new recovery code, shown once.
+        fn unseal_store_here(self: &Sioul) -> bool;
+        /// The passphrase way changed or added, the current one (or, "", the keyring's answer)
+        /// first: begun on a thread, what it said on the page.
         #[qinvokable]
-        fn make_recovery_code(self: &Sioul) -> QString;
+        fn change_store_passphrase(self: &Sioul, current: &QString, passphrase: &QString, sharing: bool) -> bool;
+        /// A way back taken out (a security key by its serial), the proof first; the last one only
+        /// with `accept_loss`: begun on a thread, what it said on the page.
+        #[qinvokable]
+        fn remove_store_way(self: &Sioul, kind: &QString, card: &QString, current: &QString, accept_loss: bool) -> bool;
+        /// A new recovery code, shown once; the one before stops.
+        #[qinvokable]
+        fn new_recovery_code(self: &Sioul) -> QString;
+        /// The security keys known here kept as ways back: what was done, on the page.
+        #[qinvokable]
+        fn add_card_ways(self: &Sioul);
         /// The recovery code written into the file `url` a dialog chose: "" or what was done, said.
         #[qinvokable]
         fn save_recovery_code(self: &Sioul, url: &QString, code: &QString) -> QString;
-        /// The security keys' ways back kept: what was done.
+        /// A copy in clear into the folder `url` chose (clients' files with `clients`): begun on a thread.
         #[qinvokable]
-        fn keep_card_way(self: &Sioul) -> QString;
-        /// A way back taken out: "" or why not.
+        fn export_store_copy(self: &Sioul, url: &QString, clients: bool) -> bool;
+        /// The check (`repair`: mended too): begun on a thread, its summary on the page.
         #[qinvokable]
-        fn forget_way(self: &Sioul, kind: &QString) -> QString;
+        fn check_store(self: &Sioul, repair: bool) -> bool;
         /// What another program opens for a file (a URL or a path): itself, or,
         /// sealed (a paper, a letter, a note's file placed inside Sioul's
         /// folders), a copy in clear in Sioul's cache.
@@ -4072,6 +4092,8 @@ pub struct SioulRust {
 /// What the background threads and the window share.
 #[derive(Default)]
 pub(crate) struct Shared {
+    /// A sealing being prepared on the store's page (storesettings.rs): in memory only, none on the disk.
+    pub(crate) store_sealing: Mutex<Option<sioul_sync::storekey::Prepared>>,
     /// "Show all mail now" (once "Open it anyway"), until "Done for now": a
     /// look on this device at every lane and address, at any hour, which
     /// tells nothing.
@@ -10514,44 +10536,68 @@ impl qobject::Sioul {
         }
     }
 
-    fn store_ways(&self) -> QString {
-        QString::from(&crate::storegate::ways_json())
+    fn store_page(&self) -> QString {
+        QString::from(&crate::storesettings::page_json(&self.shared().store_sealing))
     }
 
-    fn store_here(&self) -> QString {
-        QString::from(&crate::phonestore::state_json().to_string())
+    fn seal_prepare(&self) -> bool {
+        crate::storesettings::prepare(&self.shared().store_sealing)
     }
 
-    fn seal_store_here(&self) -> bool {
-        crate::phonestore::seal()
+    fn seal_code(&self) -> QString {
+        QString::from(&crate::storesettings::prepared_code(&self.shared().store_sealing))
     }
 
-    fn unseal_store_here(&self) -> bool {
-        crate::phonestore::unseal()
+    fn seal_confirm_code(&self) -> bool {
+        crate::storesettings::confirm_code(&self.shared().store_sealing)
+    }
+
+    fn seal_passphrase(&self, passphrase: &QString, sharing: bool) -> QString {
+        QString::from(&crate::storesettings::prepared_passphrase(&self.shared().store_sealing, &passphrase.to_string(), sharing))
+    }
+
+    fn seal_now(&self) -> bool {
+        crate::storesettings::seal_now(&self.shared().store_sealing)
+    }
+
+    fn seal_drop(&self) {
+        crate::storesettings::drop_prepared(&self.shared().store_sealing);
     }
 
     fn start_again_here(&self) -> bool {
         crate::phonestore::start_again()
     }
 
-    fn keep_passphrase_way(&self, passphrase: &QString, sharing: bool) -> QString {
-        QString::from(&crate::storegate::keep_passphrase(&passphrase.to_string(), sharing))
+    fn unseal_store_here(&self) -> bool {
+        crate::phonestore::unseal()
     }
 
-    fn make_recovery_code(&self) -> QString {
-        QString::from(&crate::storegate::new_code())
+    fn change_store_passphrase(&self, current: &QString, passphrase: &QString, sharing: bool) -> bool {
+        crate::storesettings::change_passphrase(current.to_string(), passphrase.to_string(), sharing)
+    }
+
+    fn remove_store_way(&self, kind: &QString, card: &QString, current: &QString, accept_loss: bool) -> bool {
+        crate::storesettings::remove_way(kind.to_string(), card.to_string(), current.to_string(), accept_loss)
+    }
+
+    fn new_recovery_code(&self) -> QString {
+        QString::from(&crate::storesettings::new_code())
+    }
+
+    fn add_card_ways(&self) {
+        crate::storesettings::add_cards();
     }
 
     fn save_recovery_code(&self, url: &QString, code: &QString) -> QString {
         QString::from(&crate::storegate::save_code(&url.to_string(), &code.to_string()))
     }
 
-    fn keep_card_way(&self) -> QString {
-        QString::from(&crate::storegate::keep_cards())
+    fn export_store_copy(&self, url: &QString, clients: bool) -> bool {
+        crate::storesettings::export(&url.to_string(), clients)
     }
 
-    fn forget_way(&self, kind: &QString) -> QString {
-        QString::from(&crate::storegate::forget(&kind.to_string()))
+    fn check_store(&self, repair: bool) -> bool {
+        crate::storesettings::check(repair)
     }
 
     fn set_versions_kept(&self, n: i32) {

@@ -12786,7 +12786,7 @@ store-unseal-left = { $count ->
    *[other] { $count } fichiers de clients, de santé ou de vos propres clés sont laissés de côté : ajoutez --clients ou --any pour les écrire aussi.
 }
 
-## The screen before the window, the ways back and the card "What Sioul keeps here" (storegate.rs, StoreGateWindow.qml, WaysBack.qml, StoreCard.qml; docs/store.md, "Ways back")
+## The screen before the window, the ways back and Settings ▸ Sealing (storegate.rs, StoreGateWindow.qml, WaysBack.qml, StorePage.qml; docs/store.md, "Ways back")
 store-gate-title = Ce que Sioul garde sur cet appareil
 store-gate-missing = Votre trousseau ne garde plus de clé pour ce que Sioul garde ici. Un moyen de retour que vous avez gardé l’ouvre de nouveau ; sans aucun, Sioul peut repartir de vos serveurs et de vos autres appareils.
 store-gate-waiting-help = Ouvrez votre trousseau comme votre système le demande, souvent avec le mot de passe de votre session : Sioul continue de lui-même une fois qu’il est ouvert.
@@ -12857,7 +12857,7 @@ store-first-code-title = Étape 1 sur 2, obligatoire : garder un code de récu
 store-first-code-help = Si votre trousseau perd un jour sa clé (un nouveau système, une réinitialisation), ce code ouvre ce que seul cet appareil détient. Créez-le, puis notez-le, enregistrez-le dans un fichier ou imprimez-le, et gardez-le loin de cet appareil.
 store-first-code-kept = Je l’ai noté, enregistré ou imprimé, loin de cet appareil
 store-first-passphrase-title = Étape 2 sur 2, facultative : une phrase de passe
-store-first-passphrase-help = Un second moyen de retour, à taper si le trousseau a perdu sa clé. Laissez-la si le code de récupération vous suffit ; vous pourrez en ajouter une plus tard dans Réglages ▸ Appareils, sur la fiche de cet appareil.
+store-first-passphrase-help = Un second moyen de retour, à taper si le trousseau a perdu sa clé. Laissez-la si le code de récupération vous suffit ; vous pourrez en ajouter une plus tard dans Paramètres ▸ Scellement.
 store-first-seal = Sceller maintenant
 store-way-card = Votre clé de sécurité
 store-way-card-help = Votre clé de sécurité l’ouvre, avec son code PIN. Elle protège d’un trousseau perdu, tant que la clé et son code PIN restent.
@@ -12868,15 +12868,9 @@ store-way-forget = Retirer
 store-way-done = Un moyen de retour est gardé.
 store-versions = Versions précédentes de chaque fichier
 store-versions-help = Combien de versions précédentes de chaque fichier Sioul garde, pour réparer un fichier abîmé ou revenir en arrière : 2 tant que vous n’y touchez pas, 0 pour aucune.
-store-card-title = Ce que Sioul garde ici
-store-card-sealed = Scellé sur cet appareil : votre session l’ouvre.
-store-card-plain = En clair sur cet appareil : non scellé.
 store-phone-offer = Sur ce téléphone, ce que Sioul garde est en clair dans le stockage propre à l’application, qu’Android chiffre quand le téléphone est éteint. Scellé, chaque fichier l’est sous une clé que le trousseau d’Android garde pour Sioul seul, comme sur un ordinateur : une copie du stockage de l’application ne se lit pas sans elle. Les alarmes des prises, la liste des réveils et la table du filtrage des appels restent à part, sous le seul chiffrement d’Android, pour fonctionner sans attendre la fenêtre de Sioul ni sa clé. Cela prend quelques minutes, Sioul reste ouvert pendant ce temps, et vous pouvez revenir en arrière.
-store-phone-seal = Sceller ce que Sioul garde sur ce téléphone
 store-phone-sealing = Scellement : { $done } fichiers sur { $of }.
 store-phone-sealed = Ce que Sioul garde sur ce téléphone est scellé.
-store-phone-not-sealed = Ce que Sioul garde sur ce téléphone reste en clair ({ $why }). Rien n’est perdu.
-store-phone-unseal = Le remettre en clair
 store-phone-unseal-help = Chaque fichier revient en clair là où il est, dans le stockage propre à l’application, et la clé n’est plus utile. Les alarmes des prises et le filtrage des appels ne changent pas. Sioul se ferme à la fin : rouvrez-le.
 store-phone-unsealing = Retour en clair : { $done } fichiers sur { $of }.
 store-phone-unsealed = Ce que Sioul garde sur ce téléphone est de nouveau en clair. Sioul se ferme maintenant : rouvrez-le.
@@ -12887,13 +12881,155 @@ store-phone-started-again = Ce qui était scellé ici est mis de côté. Sioul s
 store-phone-not-started-again = Rien n’a été mis de côté ({ $why }).
 store-phone-why-waiting = Ce que Sioul garde sur ce téléphone est déjà scellé, mais il ne s’est pas ouvert dans cette fenêtre : Android n’a pas encore donné sa clé. Il n’y a rien à sceller. Fermez Sioul et ouvrez-le de nouveau.
 store-phone-why-starting = Ce qui était scellé ici est mis de côté. Sioul se ferme dans un instant.
-share-store-link = Ce que Sioul garde ici : sur la carte de cet appareil dans Appareils
+share-store-link = Ce que Sioul garde sur cet appareil : Paramètres ▸ Scellement
 store-left-plain = { $count ->
     [one] Un fichier n’a pas pu être scellé et reste en clair là où il est, lu comme avant : le prochain démarrage réessaie.
    *[other] { $count } fichiers n’ont pas pu être scellés et restent en clair là où ils sont, lus comme avant : le prochain démarrage réessaie.
 }
 store-not-sealed = Ce que Sioul garde sur cet ordinateur reste en clair pour l’instant : le trousseau de votre système n’a pas gardé la clé qui le scelle ({ $why }). Rien n’est perdu, et Sioul réessaie à chaque démarrage. Si cela dure, vérifiez que votre trousseau (KWallet, GNOME Keyring) est ouvert et à jour.
 store-lists-clear = Les propres listes de Sioul (projets, budgets, santé, argent) sont encore dans votre dossier de notes, en clair, comme avant : elles sont scellées une fois déplacées dans le propre dossier de Sioul (Réglages ▸ Partage ▸ Où Sioul garde ses listes).
+# Paramètres ▸ Scellement : ce que Sioul garde sur cet appareil (StorePage.qml, storesettings.rs, docs/store.md « Its settings »).
+settings-tab-store = Scellement
+settings-about-store = Ce que Sioul garde sur cet appareil : scellé ou en clair, comment il s’ouvre, ses moyens de retour, une copie en clair.
+devices-store-link = Ce que Sioul garde sur cet appareil : Paramètres ▸ Scellement
+store-now-title = Ce que Sioul garde sur cet appareil
+store-state-sealed = Scellé sur cet appareil.
+store-state-clear = En clair sur cet appareil : non scellé.
+store-what-sealed = Tout ce que Sioul garde dans ses propres dossiers est scellé : vos courriels, agendas, contacts, tâches, brouillons, réglages et les listes de Sioul. Chaque fichier est chiffré, et seule la clé de cet appareil l’ouvre.
+store-what-would-be-sealed = Scellé, tout ce que Sioul garde dans ses propres dossiers serait chiffré : vos courriels, agendas, contacts, tâches, brouillons, réglages et les listes de Sioul. Aujourd’hui, ils sont en clair, sous la seule protection de votre système.
+store-what-clear = Ce qui reste en clair, là où d’autres programmes le lisent : vos notes, papiers et lettres, chacun dans son dossier.
+store-folder-notes = Notes
+store-folder-papers = Papiers
+store-folder-letters = Lettres
+store-folder-sealed-here = dans les dossiers de Sioul, donc scellé avec le reste
+store-ways-kept = Moyens de retour gardés :
+store-sealing-title = Scellé ou en clair
+store-seal-help = Sceller chiffre ce que Sioul garde sur cet appareil avec une clé que garde votre trousseau. Vous gardez d’abord un code de récupération ; rien n’est scellé avant. Cela prend quelques minutes, Sioul reste ouvert pendant ce temps, et s’il s’arrête en chemin, il reprend au démarrage suivant.
+store-unseal-help = Le remettre en clair écrit chaque fichier en clair là où il est, puis retire la clé. S’il s’arrête en chemin, rien n’est perdu : le démarrage suivant le termine ou revient au scellé.
+store-seal-open = Sceller ce que Sioul garde ici…
+store-unseal-open = Le remettre en clair…
+store-opens-title = Comment il s’ouvre
+store-opens-keyring = Votre trousseau, à l’ouverture de votre session
+store-opens-keyring-about = Le trousseau de votre système garde la clé et la donne à Sioul quand votre session s’ouvre : rien à taper.
+store-opens-keyring-details = Le trousseau de votre système (KWallet, GNOME Keyring, le trousseau de macOS, le gestionnaire d’identifiants de Windows) garde la clé qui ouvre ce que Sioul garde ici, comme celle de toute application. Votre session l’ouvre, et Sioul lit la clé sans rien vous demander. Il protège ce qui est gardé ici quand l’appareil est éteint ou que son disque est copié. Il ne protège pas de quelqu’un devant votre session ouverte, ni d’un programme lancé en votre nom : le verrouillage de votre session et le chiffrement de votre disque y veillent.
+store-opens-keystore = Le trousseau d’Android
+store-opens-keystore-about = Android garde la clé pour Sioul seul et la donne une fois le téléphone déverrouillé après son démarrage : rien à taper.
+store-opens-keystore-details = Le trousseau d’Android garde la clé qui ouvre ce que Sioul garde sur ce téléphone, pour Sioul seul ; elle ne quitte jamais ce téléphone. Une copie du stockage de l’application, sur un autre téléphone ou dans une sauvegarde, ne se lit pas sans elle. Il ne protège pas de quelqu’un qui tient ce téléphone déverrouillé : le verrouillage du téléphone y veille.
+store-opens-passphrase = Votre phrase de passe, à chaque démarrage
+store-opens-passphrase-about = Ce système n’a pas de trousseau : votre phrase de passe ouvre ce que Sioul garde ici à chaque démarrage.
+store-opens-passphrase-details = Sans trousseau sur ce système, la clé est gardée chiffrée sous votre phrase de passe, et Sioul la demande à chaque démarrage. Qui connaît la phrase de passe et tient ce disque peut ouvrir ce que Sioul garde ici : gardez-la longue.
+store-opens-how = Ce que c’est
+store-details = Détails…
+store-ways-title = Moyens de retour
+store-way-none-yet = Aucun gardé.
+store-way-passphrase-since = Gardée depuis le { $date }.
+store-way-passphrase-sharing-since = Gardée depuis le { $date } : la phrase de passe de votre partage telle qu’elle était ce jour-là.
+store-passphrase-change = Changer la phrase de passe…
+store-passphrase-add = Ajouter une phrase de passe…
+store-way-take-out = Retirer…
+store-way-code-since = Fait le { $date }. Seul le dernier code fait l’ouvre.
+store-code-new = Faire un nouveau code de récupération…
+store-code-make = Faire un code de récupération
+store-code-again = Faire un autre code
+store-way-card-one = Clé de sécurité { $serial }
+store-way-card-stale-short = réinitialisée ou renouvelée depuis : elle n’ouvre plus rien, ajoutez-la de nouveau
+store-way-card-none-known = Aucune clé de sécurité à vous qui déchiffre n’est connue sur cet appareil : ajoutez-en une dans Comptes ▸ Clé de sécurité, puis revenez ici.
+store-way-card-add = Ajouter ma clé de sécurité comme moyen de retour
+store-way-card-again = Ajouter de nouveau mes clés de sécurité
+store-versions-title = Versions précédentes
+store-copy-title = Une copie en clair
+store-copy-help = Chaque fichier que Sioul garde, écrit en clair dans un dossier que vous choisissez, dans l’organisation et les formats que Sioul a toujours utilisés : Maildir, iCalendar, vCard, TOML, Markdown. Tout autre programme le lit ; Sioul n’est pas nécessaire.
+store-copy-open = Faire une copie en clair…
+store-copy-where = Où elle va
+store-copy-warning = La copie n’est pas scellée : qui atteint ce dossier lit tout ce qu’il contient. Choisissez un dossier vide que vous gardez en sûreté, comme un disque chiffré, et supprimez la copie quand vous n’en avez plus besoin.
+store-copy-no-folder = Aucun dossier choisi pour l’instant. Il doit être vide, hors des dossiers de Sioul.
+store-copy-choose = Choisir un dossier…
+store-copy-clients = Les fichiers des clients aussi
+store-copy-left-out = Laissés de côté sauf si vous les cochez : les fichiers de vos clients. Toujours laissées de côté : les copies des phrases de passe de vos clés, pour qu’une clé et ce qui l’ouvre ne soient jamais en clair côte à côte ; les clés elles-mêmes partent, toujours chiffrées. La commande sioul store export --clients écrit aussi les fiches de chaque client en base de données et en tableaux.
+store-copy-go = Faire la copie
+store-copy-going = Copie en clair : { $done } fichiers sur { $of }.
+store-copy-done = { $count ->
+    [one] 1 fichier écrit en clair dans { $folder }.
+   *[other] { $count } fichiers écrits en clair dans { $folder }.
+}
+store-copy-clients-left = { $count ->
+    [one] 1 fichier d’un client laissé de côté.
+   *[other] { $count } fichiers de clients laissés de côté.
+}
+store-copy-passphrases-left = { $count ->
+    [one] 1 copie de la phrase de passe d’une clé laissée de côté.
+   *[other] { $count } copies de phrases de passe de clés laissées de côté.
+}
+store-copy-damaged = { $count ->
+    [one] 1 fichier ne s’est pas ouvert et a été passé : la vérification ci-dessous en dit plus.
+   *[other] { $count } fichiers ne se sont pas ouverts et ont été passés : la vérification ci-dessous en dit plus.
+}
+store-copy-failed = La copie s’est arrêtée : { $why }
+store-copy-inside = Ce dossier est dans les propres dossiers de Sioul : choisissez-en un en dehors.
+store-copy-not-empty = { $folder } contient déjà des fichiers : choisissez un dossier vide.
+store-check-title = Vérification
+store-check-help = Sioul ouvre chaque morceau de chaque fichier qu’il garde, avec ses versions précédentes, et dit combien sont entiers. Réparer met de côté les copies abîmées et remet une copie entière là où il y en a une.
+store-check-now = Vérifier maintenant
+store-check-repair = Vérifier et réparer…
+store-check-repair-title = Vérifier et réparer
+store-check-repair-sentence = Sioul vérifie chaque fichier et répare ce qu’il peut : une copie abîmée est mise de côté pendant 30 jours, et une copie entière, sa seconde copie ou sa version précédente la plus récente, prend sa place. Les autres écritures de Sioul attendent pendant ce temps.
+store-check-repair-go = Vérifier et réparer
+store-check-going = Vérification de chaque fichier…
+store-check-summary = { $files } fichiers vérifiés, { $whole } entiers dans chaque copie.
+store-check-summary-mended = { $count ->
+    [one] 1 fichier réparé à partir d’une copie entière.
+   *[other] { $count } fichiers réparés à partir d’une copie entière.
+}
+store-check-summary-lost = { $count ->
+    [one] 1 fichier n’a aucune copie qui s’ouvre ici : la commande sioul store check le nomme.
+   *[other] { $count } fichiers n’ont aucune copie qui s’ouvre ici : la commande sioul store check les nomme.
+}
+store-check-summary-lost-repair = { $count ->
+    [one] 1 fichier n’a aucune copie qui s’ouvre ici. Vérifier et réparer reprend ce qui peut l’être ; la commande sioul store check le nomme.
+   *[other] { $count } fichiers n’ont aucune copie qui s’ouvre ici. Vérifier et réparer reprend ce qui peut l’être ; la commande sioul store check les nomme.
+}
+store-check-summary-fine = Tout est entier.
+store-check-summary-repair = Certaines copies ne se sont pas ouvertes, et chaque fichier en a encore une entière : Vérifier et réparer les met de côté.
+store-seal-title = Sceller ce que Sioul garde ici
+store-seal-step-what = Ce qui est scellé
+store-seal-step-code = Obligatoire : un code de récupération
+store-seal-step-passphrase = Facultatif : une phrase de passe
+store-way-passphrase-optional = Une phrase de passe, si vous le souhaitez
+store-seal-now = Sceller maintenant
+store-sealed-done = Ce que Sioul garde sur cet appareil est scellé.
+store-not-sealed-now = Ce que Sioul garde ici reste en clair ({ $why }). Rien n’est perdu.
+store-unseal-title = Le remettre en clair
+store-unseal-what-title = Ce qui se passe
+store-unseal-what = Chaque fichier revient en clair là où il est, dans les propres dossiers de Sioul, puis la clé et les moyens de retour ne servent plus. Sioul reste ouvert et continue en clair ; ses rappels et la connexion de votre assistant d’IA redémarrent d’eux-mêmes. Sioul ne le scellera pas de nouveau de lui-même : vous pouvez le sceller de nouveau ici.
+store-unseal-go = Le remettre en clair
+store-unsealed-done = Ce que Sioul garde sur cet appareil est de nouveau en clair. Sioul ne le scellera pas de nouveau de lui-même.
+store-way-going = Un instant…
+store-passphrase-change-title = Changer la phrase de passe
+store-passphrase-add-title = Ajouter une phrase de passe
+store-proof-title = D’abord, que c’est bien vous
+store-proof-help = Tapez la phrase de passe que vous gardez maintenant. Si vous l’avez oubliée, votre trousseau peut répondre à la place.
+store-proof-keyring-only = Votre trousseau répond pour vous : rien à taper.
+store-proof-use-keyring = Demander plutôt à mon trousseau
+store-passphrase-current = La phrase de passe que vous gardez maintenant
+store-passphrase-new-title = La nouvelle phrase de passe
+store-passphrase-new = La nouvelle phrase de passe
+store-passphrase-again = La nouvelle phrase de passe, une fois encore
+store-passphrase-mismatch = Les deux ne correspondent pas encore.
+store-passphrase-changed = La phrase de passe est changée : la précédente n’ouvre plus rien.
+store-passphrase-added = La phrase de passe est gardée comme moyen de retour.
+store-remove-title = Retirer
+store-remove-what-title = Ce que cela change
+store-remove-passphrase = La phrase de passe n’ouvrira plus rien ici.
+store-remove-code = Le code de récupération n’ouvrira plus rien ici, où qu’il soit écrit.
+store-remove-card = Cette clé de sécurité n’ouvrira plus rien ici.
+store-remove-last = C’est le dernier moyen de retour. Sans lui, si votre trousseau perd un jour la clé de Sioul, ce que seul cet appareil détient est perdu pour de bon ; vos courriels, agendas et contacts reviennent de leurs serveurs, et ce que porte votre partage, de vos autres appareils.
+store-remove-last-alone = C’est le dernier moyen de retour, et cet appareil ne partage rien. Sans lui, si votre trousseau perd un jour la clé de Sioul, ce que Sioul garde ici est perdu pour de bon, sauf vos courriels, agendas et contacts, qui reviennent de leurs serveurs.
+store-remove-last-accept = J’accepte de le perdre si mon trousseau perd la clé
+store-way-removed = Ce moyen de retour est retiré.
+store-last-way = C’est le dernier moyen de retour : il reste, sauf si vous dites accepter de perdre ce que seul cet appareil détient si votre trousseau perd sa clé.
+store-code-new-title = Un nouveau code de récupération
+store-code-make-title = Un code de récupération
+store-code-old-stops = Le code que vous gardiez cesse de marcher dès que le nouveau est fait : gardez le nouveau à sa place.
 # Clients et leurs dossiers (docs/clients.md) : les mots de ce que le cœur garde et dit.
 clients-file-invite = Garder des notes et des fiches sur ce client…
 clients-folder-no-longer = N’est plus dans votre modèle
