@@ -387,7 +387,7 @@ A calendar subscribed by its address is read by each device by itself, and its a
 
 A series pauses by the standard means, dates left out of it, so that every calendar program shows the same pauses; Sioul notes beside them which dates are its own, so that it can put them back when a holiday moves and never puts back one you left out yourself.
 
-Removing a calendar leaves the meetings you organise in it where they are. A server that schedules meetings must cancel each one for every guest when its calendar is deleted (RFC 6638), and moving a meeting by writing a copy elsewhere sends a new invitation and then a cancellation. So Sioul moves your other events and tasks first, each keeping its identity, and lets you decide about the meetings. Removal has no Undo, since a calendar deleted on its server cannot be called back; the copy set aside is the way back.
+A calendar of a server that holds a meeting with others is never removed: it stays, meetings and all. A calendar of this device alone has no server to tell anyone, so its meetings go with it, kept in the copy set aside, which you can save as a calendar file; Sioul never writes them into another calendar, where a server could tell their guests. A server that schedules meetings must cancel each one for every guest when its calendar is deleted (RFC 6638), and moving a meeting by writing a copy elsewhere sends a new invitation and then a cancellation. So Sioul moves your other events and tasks first, each keeping its identity, and lets you decide about the meetings. Removal has no Undo, since a calendar deleted on its server cannot be called back; the copy set aside is the way back.
 
 More in [what the research says](../dev/research.md), findings 46 to 54, 66, 71, 72 and 91.
 

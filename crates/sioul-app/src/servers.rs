@@ -386,14 +386,18 @@ pub(crate) fn remove(qt: &QtThread, shared: &Arc<Shared>, id: &str, how: &str) -
         if let Some(target) = &into {
             let moved = agendamoves::move_all(&collection, target, &own_addresses);
             said.push(say("agenda-moved-into", &[("count", moved.moved.to_string()), ("into", target.name.clone())]));
-            crate::pim::nudge(&shared, &target.account);
             if !moved.stayed.is_empty() && on_server {
                 // On a server, what stayed keeps the calendar: never deleted with it unasked.
                 said.push(say("agenda-move-stayed", &[("count", moved.stayed.len().to_string()), ("name", name.clone())]));
+                crate::pim::nudge(&shared, &target.account);
                 crate::agenda::show_agenda(&qt, &shared);
                 crate::work::show_work(&qt, &shared);
                 tell(&qt, &shared, said.join(" "));
                 return;
+            }
+            if !moved.stayed.is_empty() {
+                // This device's own, or of an account no longer set up: what stayed goes into its copy, said (review S2).
+                said.push(say("agenda-move-stayed-copy", &[("count", moved.stayed.len().to_string())]));
             }
         }
         // Read again: what it holds now (its moved items gone), for the copy.
@@ -405,6 +409,12 @@ pub(crate) fn remove(qt: &QtThread, shared: &Arc<Shared>, id: &str, how: &str) -
         match done {
             Ok(_) => said.push(say(if on_server { "agenda-removed-server" } else { "agenda-removed-here" }, &[("name", name.clone())])),
             Err(e) => said.push(e),
+        }
+        // The sync nudged once the removal is written, never between the moves and it (review S5):
+        // a sync in between would send the moved items one by one and could write back the
+        // calendar's state as it was before its removal.
+        if let Some(target) = into.as_ref().filter(|t| t.account != collection.account) {
+            crate::pim::nudge(&shared, &target.account);
         }
         crate::pim::nudge(&shared, &collection.account);
         crate::agenda::show_agenda(&qt, &shared);

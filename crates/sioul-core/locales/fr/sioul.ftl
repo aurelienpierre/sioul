@@ -5515,24 +5515,31 @@ agenda-forget-confirm = Supprimer de cet appareil
 agenda-remove-meetings = Il contient { $count ->
         [one] une réunion avec d’autres personnes
        *[other] { $count } réunions avec d’autres personnes
-    }. Le supprimer préviendrait leurs invités, il reste donc : déplacez ou supprimez d’abord chaque réunion depuis l’agenda.
+    }. Le supprimer les annulerait pour leurs invités, il reste donc. Déplacer ou supprimer une réunion prévient aussi ses invités : annulez-la, ou demandez à un invité de la reprendre, depuis sa propre fiche d’abord.
 agenda-remove-devices = Il est gardé sur vos appareils : il part de chaque appareil qui partage vos listes, et ne revient pas, même sur un appareil qui était absent.
-agenda-remove-copy = Avant que rien ne parte, une copie de tout ce qu’il contient est mise de côté dans Agenda ⚙ ▸ Copies des agendas supprimés. De là, vous pouvez la remettre dans un agenda ou une liste, ou l’enregistrer comme fichier d’agenda que tout programme d’agenda ouvre.
+agenda-remove-copy = Avant qu’il parte, une copie de tout ce qu’il contient encore, sur cet appareil et sur son serveur, est mise de côté dans Agenda ⚙ ▸ Copies des agendas supprimés, avec ce qui n’a pas pu être déplacé. De là, vous pouvez la remettre dans un agenda ou une liste, ou l’enregistrer comme fichier d’agenda que tout programme d’agenda ouvre.
 agenda-remove-move = Les déplacer d’abord vers :
 agenda-remove-with-it = Les supprimer avec lui
 agenda-remove-no-target = Aucun autre agenda ni aucune autre liste ne peut les recevoir : ils partent avec lui, gardés dans sa copie.
 agenda-remove-move-confirm = Déplacer, puis supprimer
 agenda-move-target-gone = Cet agenda ou cette liste ne peut plus recevoir ces éléments : choisissez-en un autre.
 agenda-moved-into = { $count ->
+        [0] Aucun élément déplacé
         [one] Un élément déplacé
        *[other] { $count } éléments déplacés
     } dans « { $into } ».
 agenda-move-stayed = { $count ->
+        [0] Aucun élément n’est resté
         [one] Un élément n’a pas pu être déplacé
        *[other] { $count } éléments n’ont pas pu être déplacés
     }, « { $name } » reste donc, avec eux.
 agenda-removed-server = « { $name } » supprimé ; son serveur le supprime à la prochaine synchronisation. Une copie est dans Agenda ⚙ ▸ Copies des agendas supprimés.
 agenda-removed-here = « { $name } » supprimé. Une copie est dans Agenda ⚙ ▸ Copies des agendas supprimés.
+agenda-move-stayed-copy = { $count ->
+        [one] Un élément n’a pas pu être déplacé
+       *[other] { $count } éléments n’ont pas pu être déplacés
+    } (des réunions avec d’autres personnes, ou déjà là) : gardés dans sa copie, que vous pouvez enregistrer comme fichier d’agenda.
+agenda-remove-found-meetings = Son serveur y garde une réunion avec d’autres personnes que cet appareil ne connaissait pas, il n’a donc pas été supprimé : le supprimer annulerait la réunion pour ses invités.
 agenda-remove-refused = Son serveur a refusé de le supprimer (code { $status }), il reste donc tel quel, ici et là-bas.
 agenda-unsubscribe-question = Ne plus lire « { $name } » par son adresse ?
 agenda-unsubscribe-note = Seul votre abonnement part : l’agenda reste là où il est publié.
@@ -5542,9 +5549,11 @@ agenda-unsubscribed = « { $name } » n’est plus lu.
 agenda-copies = Copies des agendas supprimés
 agenda-copies-about = Chaque suppression met de côté une copie de ce que l’agenda ou la liste contenait, la dernière seulement. Remettez-la dans un agenda ou une liste, ou enregistrez-la comme fichier d’agenda que tout programme d’agenda ouvre.
 agenda-copy-line = { $events ->
+        [0] aucun événement
         [one] un événement
        *[other] { $events } événements
     }, { $tasks ->
+        [0] aucune tâche
         [one] une tâche
        *[other] { $tasks } tâches
     } · mise de côté le { $when }
@@ -5555,10 +5564,12 @@ agenda-copy-forget = Supprimer cette copie…
 agenda-copy-forget-confirm = La supprimer pour de bon
 agenda-copy-gone = Cette copie n’est plus là.
 agenda-copy-put-back = { $count ->
+        [0] Aucun élément remis
         [one] Un élément remis
        *[other] { $count } éléments remis
     } dans « { $into } ».
 agenda-copy-stayed = { $count ->
+        [0] Aucun n’est resté dehors
         [one] Un est resté dehors
        *[other] { $count } sont restés dehors
     } : des réunions avec d’autres personnes, des éléments déjà là, ou d’un type que ce lieu ne reçoit pas.
