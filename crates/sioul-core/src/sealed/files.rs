@@ -406,6 +406,17 @@ pub fn profile_store() -> Result<Option<Arc<Store>>, Error> {
     open_profile(&profile).map(Some).ok_or(Error::NotOpen)
 }
 
+/// Whether this process keeps a store of the profile's that went back in
+/// clear meanwhile (Settings ▸ the store's page, "Put it back in clear"): it
+/// keeps the store it opened for its life, so it must start again to work
+/// in clear (the agents' server and the reminders' watcher run their program
+/// again in their own place: `sioul-cli`'s `mcp/follow.rs`). False in the
+/// process that put it back, which let the store go.
+pub fn profile_store_went() -> bool {
+    let profile = Folders::of_profile();
+    mounted().iter().any(|store| *store.profile() == profile) && super::went_back_in_clear(&profile)
+}
+
 /// Whether a path is read and written sealed (inside a store, or in the profile's sealed folders).
 pub fn is_sealed(path: &Path) -> bool {
     matches!(route(path), Route::Sealed(..) | Route::Top(..) | Route::Closed)
@@ -2138,8 +2149,16 @@ impl Probe for std::fs::FileType {
 /// files out unless asked). Returns how many files were written, and the
 /// paths that could not be read (damaged), which are said and skipped.
 pub fn export(store: &Store, to: &Path, keep: &dyn Fn(&LogicalPath) -> bool) -> io::Result<(usize, Vec<String>)> {
+    export_told(store, to, keep, &|_, _| {})
+}
+
+/// `export`, `progress` told (files done, files in all) as each file is
+/// looked at: the window's copy in clear shows it (`sealed::export`).
+pub fn export_told(store: &Store, to: &Path, keep: &dyn Fn(&LogicalPath) -> bool, progress: &dyn Fn(usize, usize)) -> io::Result<(usize, Vec<String>)> {
     let mut written = 0;
     let mut damaged = Vec::new();
+    // Every folder's list read first: how many files in all, for the progress.
+    let mut listed = Vec::new();
     for root in Root::ALL {
         let top = LogicalPath::new(root.name()).map_err(io_error)?;
         let Ok(folders) = store.folders(&top) else {
@@ -2147,31 +2166,35 @@ pub fn export(store: &Store, to: &Path, keep: &dyn Fn(&LogicalPath) -> bool) -> 
             continue;
         };
         for folder in folders {
-            let Ok(entries) = store.list(&folder) else {
-                damaged.push(folder.to_string());
-                continue;
-            };
-            for entry in entries {
-                if !keep(&entry.path) {
-                    continue;
-                }
-                let target: PathBuf = std::iter::once(to.to_path_buf()).chain(entry.path.as_str().split('/').map(PathBuf::from)).collect();
-                let bytes = match entry.kind {
-                    super::Kind::File => store.read(&entry.path).map(|o| o.map(|o| o.bytes)),
-                    super::Kind::Lines => store.read_lines(&entry.path).map(|l| l.map(|l| l.lines.into_iter().map(|(_, line)| line + "\n").collect::<String>().into_bytes())),
-                };
-                match bytes {
-                    Ok(Some(bytes)) => {
-                        if let Some(parent) = target.parent() {
-                            super::disk::private_dir(parent)?;
-                        }
-                        super::disk::place(&target, |out| out.write_all(&bytes))?;
-                        written += 1;
-                    }
-                    Ok(None) => {}
-                    Err(_) => damaged.push(entry.path.to_string()),
-                }
+            match store.list(&folder) {
+                Ok(entries) => listed.push(entries),
+                Err(_) => damaged.push(folder.to_string()),
             }
+        }
+    }
+    let all: usize = listed.iter().map(Vec::len).sum();
+    let mut done = 0;
+    for entry in listed.into_iter().flatten() {
+        done += 1;
+        progress(done, all);
+        if !keep(&entry.path) {
+            continue;
+        }
+        let target: PathBuf = std::iter::once(to.to_path_buf()).chain(entry.path.as_str().split('/').map(PathBuf::from)).collect();
+        let bytes = match entry.kind {
+            super::Kind::File => store.read(&entry.path).map(|o| o.map(|o| o.bytes)),
+            super::Kind::Lines => store.read_lines(&entry.path).map(|l| l.map(|l| l.lines.into_iter().map(|(_, line)| line + "\n").collect::<String>().into_bytes())),
+        };
+        match bytes {
+            Ok(Some(bytes)) => {
+                if let Some(parent) = target.parent() {
+                    super::disk::private_dir(parent)?;
+                }
+                super::disk::place(&target, |out| out.write_all(&bytes))?;
+                written += 1;
+            }
+            Ok(None) => {}
+            Err(_) => damaged.push(entry.path.to_string()),
         }
     }
     Ok((written, damaged))

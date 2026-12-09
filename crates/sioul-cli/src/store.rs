@@ -177,6 +177,7 @@ fn key_said(s: &Session, e: &KeyError) -> String {
         KeyError::WrongPassphrase => s.say("store-wrong-passphrase", &[]),
         KeyError::WrongCode => s.say("store-wrong-code", &[]),
         KeyError::NoCard(_) => s.say("store-no-card", &[]),
+        KeyError::LastWay => s.say("store-last-way", &[]),
         KeyError::Other(why) => s.say("store-refused", &[("why", why.clone())]),
     }
 }
@@ -211,33 +212,16 @@ fn private(path: &LogicalPath) -> Option<Private> {
     personal.then_some(Private::Personal)
 }
 
-/// The copy of an OpenPGP key's passphrase that a sealed profile keeps beside
-/// the key (`sioul_core::pgp::keep_passphrase_copy`), in `pgp/own/` or set
-/// aside with its key in `pgp/removed/`: never written out by `export`, which
-/// writes the key itself, still encrypted (review of batch-12-04c, S1).
+/// The copy of an OpenPGP key's passphrase kept beside the key: never written out (`sealed::export`).
+#[cfg(test)]
 fn passphrase_copy(path: &LogicalPath) -> bool {
-    let text = path.as_str();
-    (text.contains("/pgp/own/") || text.contains("/pgp/removed/")) && text.ends_with(".passphrase")
+    sealed::export::passphrase_copy(path)
 }
 
-/// Whether a path holds a client's bytes, wherever they live: the clients'
-/// files (`data/clients/`), this device's notes about them (`state/clients/`),
-/// and anything of the sharing's that keeps a copy of one, its earlier
-/// versions above all (`state/share/history/clients/files/clients/…`): any
-/// part named `clients` below `state/share/`. Each is written out, printed or
-/// listed only with `--clients` (the review of the finish, 1).
-///
-/// A copy set aside keeps its rule: what a start sets aside lies at
-/// `data/set-aside/<day>/<its logical path>` (`sealed::moving`), so the rule
-/// reads what follows the day, as many times as it is nested (the re-review, R4).
+/// Whether a path holds a client's bytes, wherever they live (`sealed::export`):
+/// written out, printed or listed only with `--clients`.
 fn holds_client_bytes(path: &LogicalPath) -> bool {
-    let mut text = path.as_str();
-    while let Some(rest) = text.strip_prefix("data/set-aside/") {
-        let Some((_, below)) = rest.split_once('/') else { return false };
-        text = below;
-    }
-    let within = |folder: &str| text == folder || text.starts_with(&format!("{folder}/"));
-    within("data/clients") || within("state/clients") || (within("state/share") && text.split('/').any(|part| part == "clients"))
+    sealed::export::holds_client_bytes(path)
 }
 
 fn shown(path: &LogicalPath, any: bool, clients: bool) -> bool {
@@ -442,33 +426,20 @@ fn reopen(s: &Session, when: Option<&str>, code: bool, card: bool) -> Result<(),
 /// records then also as a database and as tables (`clientsdb`).
 fn export(s: &Session, to: &Path, clients: bool) -> Result<(), String> {
     let folders = Folders::of_profile();
-    if [&folders.config, &folders.data, &folders.state, &folders.cache].iter().any(|f| to.starts_with(f) || f.starts_with(to)) {
-        return Err(s.say("store-unseal-inside", &[]));
-    }
-    if crate::files::read_dir(to).is_ok_and(|mut d| d.next().is_some()) {
-        return Err(s.say("store-unseal-not-empty", &[("folder", to.display().to_string())]));
+    match sealed::export::check_folder(&folders, to) {
+        Err(sealed::export::Refused::Inside) => return Err(s.say("store-unseal-inside", &[])),
+        Err(sealed::export::Refused::NotEmpty) => return Err(s.say("store-unseal-not-empty", &[("folder", to.display().to_string())])),
+        Ok(()) => {}
     }
     let store = open(s)?;
-    let left = std::cell::Cell::new(0usize);
-    let passphrases = std::cell::Cell::new(0usize);
-    let keep = |path: &LogicalPath| {
-        if passphrase_copy(path) {
-            passphrases.set(passphrases.get() + 1);
-            return false;
-        }
-        let kept = clients || private(path) != Some(Private::Client);
-        if !kept {
-            left.set(left.get() + 1);
-        }
-        kept
-    };
-    let (written, damaged) = sealed::files::export(&store, to, &keep).map_err(|e| format!("{}: {e}", to.display()))?;
-    eprintln!("{}", s.say("store-exported", &[("count", written.to_string()), ("folder", to.display().to_string())]));
-    if left.get() > 0 {
-        eprintln!("{}", s.say("store-export-clients-left", &[("count", left.get().to_string())]));
+    let done = sealed::export::export_profile(&store, to, clients, &|_, _| {})?;
+    let damaged = done.damaged;
+    eprintln!("{}", s.say("store-exported", &[("count", done.written.to_string()), ("folder", to.display().to_string())]));
+    if done.clients_left > 0 {
+        eprintln!("{}", s.say("store-export-clients-left", &[("count", done.clients_left.to_string())]));
     }
-    if passphrases.get() > 0 {
-        eprintln!("{}", s.say("store-export-passphrases-left", &[("count", passphrases.get().to_string())]));
+    if done.passphrases_left > 0 {
+        eprintln!("{}", s.say("store-export-passphrases-left", &[("count", done.passphrases_left.to_string())]));
     }
     if clients {
         // Each client's records as a database (records.sqlite) and as tables (records/*.csv), beside its TOML rows.

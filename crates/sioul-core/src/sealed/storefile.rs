@@ -86,7 +86,7 @@ impl StoreFile {
     /// Both copies as they read: `store.toml`, then its second copy (in the
     /// data folder's `sealed/`, another folder than the first's). It exists
     /// nowhere else, and without its id the store's key cannot be found.
-    pub(crate) fn load_both(folders: &Folders) -> Vec<StoreFile> {
+    pub fn load_both(folders: &Folders) -> Vec<StoreFile> {
         [folders.store_file(), second(folders)].iter().filter_map(|path| read_one(path).ok().flatten()).collect()
     }
 
