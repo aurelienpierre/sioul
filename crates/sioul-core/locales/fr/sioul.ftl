@@ -9942,6 +9942,11 @@ cli-shield = Ce que le bouclier d’une adresse publique fait de ses courriels�
 cli-shield--account = Le compte, par son identifiant ; chaque compte protégé par défaut
 cli-shield--read = Laisse d’abord l’IA lire ce qu’elle n’a pas encore lu, là où l’adresse le permet
 cli-mcp = Sert Sioul aux agents d’IA (Claude Code, Claude Desktop…) en MCP, sur l’entrée et la sortie standard : ils lisent et écrivent les fichiers de cet ordinateur seulement, et n’envoient jamais rien (docs/mcp.md)
+cli-docs = La documentation de Sioul, sans réseau, en Markdown : l’index des pages, une page, une de ses sections, ou les pages qui parlent de quelques mots ; 30 Ko au plus à la fois (docs/mcp.md)
+cli-docs--route = L’adresse d’une page, prise dans l’index (/guide/settings.html, guide/settings, /fr/guide/settings.html), ou son fichier ; sans elle, l’index
+cli-docs--section = Avec une page : une de ses sections, par son titre
+cli-docs--search = Quelques mots : les pages qui les contiennent tous, la meilleure d’abord
+cli-docs--lang = en ou fr : avec --search, seulement les pages de cette langue ; avec une page, sa version dans cette langue
 cli-spam = Le propre filtre à indésirables de Sioul, appris sur cet ordinateur à partir de vos courriels : le corpus d’entraînement, l’entraînement, ses chiffres, et pourquoi il juge un courriel comme il le fait
 cli-spam-fetch = Télécharge le corpus d’entraînement : chaque dossier de chaque compte (ou d’un seul), ce qui est nouveau depuis la dernière fois, chaque courriel vérifié comme Sioul vérifie ceux qu’il garde (ses signatures, son expéditeur), puis les courriels gardés avant sans ces vérifications ; rien ne change sur le serveur
 cli-spam-fetch--verify = Seulement les vérifications des courriels gardés sans elles (chacun relevé en entier une fois, en mémoire seulement) : rien de nouveau n’est téléchargé
@@ -13525,3 +13530,18 @@ rule-act-bookmark-folder = { $wrote ->
         [no] { $Subject } était déjà dans un dossier.
        *[yes] { $Subject } : rangé dans un dossier.
     }
+
+## `sioul docs` : la documentation de Sioul, sans réseau et par sujet (crates/sioul-cli/src/docs.rs, docs/mcp.md « The offline website documentation »).
+docs-cli-title = La documentation de Sioul, sans réseau
+docs-cli-intro = Chaque page : son adresse, son titre et ce qu’elle dit. `sioul docs <adresse>` affiche une page, `sioul docs <adresse> --section "<titre>"` une de ses sections, et `sioul docs --search <mots>` les pages qui parlent de quelques mots (`--lang en` ou `--lang fr` pour une seule langue). Les pages françaises sont les mêmes pages, sous /fr/.
+# Au-delà de la taille de l’index, la dernière ligne, entre crochets.
+docs-cli-more-pages = d’autres pages : trouvez-les avec sioul docs --search et quelques mots
+docs-cli-sections = Sections : { $sections }
+docs-cli-found = Les pages qui parlent le mieux de « { $words } », la meilleure d’abord. Affichez-en une avec `sioul docs <adresse>`, et une de ses sections avec `--section "<titre>"`.
+docs-cli-none-found = Aucune page ne contient tous les mots « { $words } ». Essayez moins de mots ou d’autres, ou lisez l’index : sioul docs
+docs-cli-no-page = La documentation de Sioul n’a pas de page « { $asked } ». Les plus proches : { $closest }. `sioul docs` les liste toutes.
+docs-cli-no-section = La page { $route } n’a pas de section « { $asked } ». Ses sections : { $sections }.
+docs-cli-no-sections = La page { $route } n’a pas de section « { $asked } », ni aucune autre : affichez-la entière avec sioul docs { $route }
+# À la fin d’une page coupée à la limite ($kb), entre crochets : les sections qui ne sont pas affichées.
+docs-cli-cut = Coupé ici, à { $kb } Ko. Les sections qui restent : { $sections }. Affichez-en une avec : sioul docs { $route } --section "<titre>"
+docs-cli-cut-narrower = Coupé ici, à { $kb } Ko. Demandez une seule page ou une seule section, ou cherchez avec d’autres mots.

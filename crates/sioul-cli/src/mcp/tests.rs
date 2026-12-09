@@ -781,17 +781,17 @@ fn the_handshake_is_short_and_the_documentation_comes_by_topic() {
     assert!(resources.contains("sioul:documentation/index") && !resources.contains("llms-full"), "{resources}");
     let index = ask(&mut server, "resources/read", json!({ "uri": "sioul:documentation/index" }));
     let index = index["result"]["contents"][0]["text"].as_str().unwrap();
-    assert!(index.len() <= super::docs::INDEX_CAP && index.contains("/guide/settings.html"), "{}", index.len());
+    assert!(index.len() <= crate::docs::INDEX_CAP && index.contains("/guide/settings.html"), "{}", index.len());
     let page = ask(&mut server, "resources/read", json!({ "uri": "sioul:documentation/guide/settings.html" }));
     let page = page["result"]["contents"][0]["text"].as_str().unwrap_or_default();
-    assert!(!page.is_empty() && page.len() <= super::docs::CAP + 2_000, "{}", page.len());
+    assert!(!page.is_empty() && page.len() <= crate::docs::CAP + 2_000, "{}", page.len());
     let found = call(&mut server, "docs", json!({ "search": "do not disturb" }));
     assert_eq!(found["isError"], false, "{found}");
     assert!(!found["structuredContent"]["pages"].as_array().unwrap().is_empty(), "{found}");
     let section = call(&mut server, "docs", json!({ "page": "/guide/bookmarks.html", "section": "In short" }));
     assert!(text(&section).contains("## In short"), "{}", text(&section));
     for answer in [&found, &section] {
-        assert!(text(answer).len() <= super::docs::CAP + 2_000);
+        assert!(text(answer).len() <= crate::docs::CAP + 2_000);
     }
 }
 

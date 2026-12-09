@@ -35,6 +35,7 @@
 //! - [`mail`]: the mail client: `sioul mail folders | list | act | send`.
 //! - [`pgp`]: OpenPGP keys: `sioul pgp list | make | import | export | lookup`.
 //! - [`dav`]: contacts and calendars: `sioul dav …`, `sioul contacts`, `sioul agenda`, `sioul event`.
+//! - [`docs`]: `sioul docs`, Sioul's own documentation, offline and by topic: the index, a page, a section, a search.
 //! - [`devices`]: `sioul devices`, your devices in one table: what each is, when it last shared, what it is for.
 //! - [`tasks`]: tasks, notes, links and focus: `sioul tasks …`, `sioul focus …`, `sioul notes`, `sioul links`.
 //! - [`remind`]: reminders before dates: `sioul remind`, and `--watch` with the window closed.
@@ -48,6 +49,8 @@ mod accounts;
 mod bookmarks;
 mod dav;
 mod devices;
+// Sioul's documentation, offline and by topic: `sioul docs` and the MCP server's `docs` tool.
+mod docs;
 mod mail;
 mod help;
 mod books;
@@ -315,6 +318,9 @@ enum Command {
     /// Serves Sioul to AI agents (Claude Code, Claude Desktop…) over MCP, on standard input
     /// and output: they read and write this computer's files only, and never send (docs/mcp.md).
     Mcp,
+    /// Sioul's own documentation, offline, in Markdown: the index of pages, one page, one section
+    /// of it, or the pages about a few words; at most 30 KB at a time (docs/mcp.md).
+    Docs(docs::DocsArgs),
     /// Sioul's own spam filter, learned on this computer from your mail: the training
     /// corpus, training, its numbers, and why it judges a message as it does.
     #[command(subcommand)]
@@ -531,6 +537,7 @@ fn main() -> ExitCode {
         Command::Remind { watch: true, session: for_session } => remind::watch(&session, for_session),
         Command::Shield { account, read } => shield_command(&session, account.as_deref(), read),
         Command::Mcp => mcp::run(&session),
+        Command::Docs(args) => docs::run(&session, args),
         Command::Texts(command) => waysout::texts(&session, command),
         Command::Share(command) => waysout::share(&session, command),
         Command::Spam(command) => spam::run(&session, command),
