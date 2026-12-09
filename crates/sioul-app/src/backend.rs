@@ -1077,13 +1077,38 @@ pub mod qobject {
         #[qinvokable]
         fn recolour_agenda(self: Pin<&mut Sioul>, id: &QString, colour: &QString) -> QString;
 
-        /// What removing an agenda would do, asked first: JSON {act, sentence, note}.
+        /// What removing an agenda or a task list would do, asked first (`servers::removal`):
+        /// JSON {act, sentence, note, held, into, blocked, copy, devices}. The window asks it
+        /// off its thread (`ask`'s "agenda-removal"); this is the stand-ins' and the tests'.
         #[qinvokable]
         fn agenda_removal(self: &Sioul, id: &QString) -> QString;
 
-        /// An agenda removed (yours, a dated copy first) or left (someone else's); the line said.
+        /// An agenda removed (yours, a copy first) or left (someone else's), what it holds with it; the line said.
         #[qinvokable]
         fn remove_agenda(self: Pin<&mut Sioul>, id: &QString) -> QString;
+
+        /// An agenda or a task list removed as `how` says (`servers::remove`): "" or
+        /// "delete", with what it holds; "move:<place>", its items moved there first.
+        /// Done in a thread, said on the status line; what went wrong before it started, else "".
+        #[qinvokable]
+        fn remove_agenda_as(self: Pin<&mut Sioul>, id: &QString, how: &QString) -> QString;
+
+        /// The copies set aside by removals, and where each may be put back (`servers::copies`):
+        /// JSON {copies, into}. The window asks it off its thread (`ask`'s "removed-copies").
+        #[qinvokable]
+        fn removed_copies(self: &Sioul) -> QString;
+
+        /// A copy's items put back into a calendar or a list, by its place; said on the status line.
+        #[qinvokable]
+        fn put_back_copy(self: Pin<&mut Sioul>, file: &QString, into: &QString) -> QString;
+
+        /// A copy written in clear where a "Save" dialog answered `url`; what went wrong, else "".
+        #[qinvokable]
+        fn save_removed_copy(self: Pin<&mut Sioul>, file: &QString, url: &QString) -> QString;
+
+        /// A copy taken away; what went wrong, else "".
+        #[qinvokable]
+        fn forget_removed_copy(self: Pin<&mut Sioul>, file: &QString) -> QString;
 
         /// An agenda's sharing read, or changed ("read", "write", "busy" for `access`), the answer `agendaShared`.
         #[qinvokable]
@@ -7407,7 +7432,27 @@ impl qobject::Sioul {
     }
 
     fn remove_agenda(self: Pin<&mut Self>, id: &QString) -> QString {
-        QString::from(&crate::servers::remove(&self.qt_thread(), &self.shared(), &id.to_string()))
+        QString::from(&crate::servers::remove(&self.qt_thread(), &self.shared(), &id.to_string(), ""))
+    }
+
+    fn remove_agenda_as(self: Pin<&mut Self>, id: &QString, how: &QString) -> QString {
+        QString::from(&crate::servers::remove(&self.qt_thread(), &self.shared(), &id.to_string(), &how.to_string()))
+    }
+
+    fn removed_copies(&self) -> QString {
+        QString::from(&crate::servers::copies())
+    }
+
+    fn put_back_copy(self: Pin<&mut Self>, file: &QString, into: &QString) -> QString {
+        QString::from(&crate::servers::put_back(&self.qt_thread(), &self.shared(), &file.to_string(), &into.to_string()))
+    }
+
+    fn save_removed_copy(self: Pin<&mut Self>, file: &QString, url: &QString) -> QString {
+        QString::from(&crate::servers::save_copy(&self.qt_thread(), &self.shared(), &file.to_string(), &url.to_string()))
+    }
+
+    fn forget_removed_copy(self: Pin<&mut Self>, file: &QString) -> QString {
+        QString::from(&crate::servers::forget_copy(&file.to_string()))
     }
 
     fn read_agenda_sharing(self: Pin<&mut Self>, id: &QString) {
@@ -10311,6 +10356,12 @@ impl qobject::Sioul {
                 let shared = self.shared();
                 Arc::new(move || agendas_setup_view(&shared))
             }
+            // Remove…'s card: every item of the agenda read to count it (thousands, sealed).
+            "agenda-removal" => {
+                let place = json.clone();
+                Arc::new(move || crate::servers::removal(&place))
+            }
+            "removed-copies" => Arc::new(crate::servers::copies),
             _ => return QString::default(),
         };
         QString::from(&crate::asked::ask(&self.qt_thread(), &kind, &json, work))

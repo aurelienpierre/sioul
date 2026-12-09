@@ -41,6 +41,8 @@ SafeDialog {
     readonly property bool canShare: card.share !== null && card.share.sharer !== undefined && card.share.sharer !== "none" && !!card.agenda.server && card.agenda.server.own === true
     readonly property bool onServer: !!card.agenda.server && card.agenda.server.server !== "local"
     readonly property bool own: !!card.agenda.server && card.agenda.server.own === true
+    // Of an account no longer set up: removed from this device alone.
+    readonly property bool orphan: !!card.agenda.server && card.agenda.server.orphan === true
     // A subscription's address being changed, or its stop asked.
     property bool changing: false
     property bool stopping: false
@@ -49,7 +51,6 @@ SafeDialog {
         card.agendaId = id
         card.changing = false
         card.stopping = false
-        card.setup.removing = ""
         card.open()
     }
 
@@ -546,59 +547,32 @@ SafeDialog {
                 }
             }
 
-            // Removed (yours) or no longer shown (someone else's), after one sentence; a list of
-            // tasks alone in Tasks ⚙, its one place; a mirror says whom it stops sharing with.
+            // Removed (yours, or of an account no longer set up), or no longer
+            // shown (someone else's; a calendar read by its address is stopped in
+            // its own section above): its card
+            // (RemovalCard.qml) says what it holds and what goes; a list of tasks
+            // alone in Tasks ⚙, its one place; a mirror says whom it stops sharing with.
             Section {
-                readonly property bool can: card.mirror || (!!card.agenda.server && card.agenda.server.server !== undefined && (card.own || card.onServer) && !card.setup.tasksOnly(card.agenda) && card.sub === null)
+                readonly property bool can: card.mirror || (!!card.agenda.server && card.agenda.server.server !== undefined && (card.own || card.onServer || card.orphan) && !card.setup.tasksOnly(card.agenda) && card.sub === null)
 
                 visible: can
                 Layout.fillWidth: true
                 theme: card.setup.theme
                 title: card.setup.sioul.text("agenda-card-remove")
 
+                Label {
+                    objectName: "agendaRefused"
+                    visible: text !== ""
+                    Layout.fillWidth: true
+                    text: card.agenda.server ? (card.agenda.server.refused || "") : ""
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                    color: card.setup.theme.warm
+                }
                 Button {
                     objectName: card.mirror ? "agendaMirrorRemove" : "agendaRemove"
-                    visible: card.setup.removing !== card.agendaId
-                    text: card.setup.sioul.text(card.mirror || card.own ? "agenda-remove" : "agenda-stop-showing")
-                    onClicked: card.setup.askRemoval(card.agendaId)
-                }
-                Label {
-                    objectName: card.mirror ? "agendaMirrorRemoveQuestion" : "agendaRemoveQuestion"
-                    visible: card.setup.removing === card.agendaId
-                    Layout.fillWidth: true
-                    text: card.setup.removal.sentence || ""
-                    textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
-                    color: card.setup.theme.text
-                }
-                Label {
-                    visible: card.setup.removing === card.agendaId && (card.setup.removal.note || "") !== ""
-                    Layout.fillWidth: true
-                    text: card.setup.removal.note || ""
-                    textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
-                    color: card.setup.theme.muted
-                }
-                Flow {
-                    visible: card.setup.removing === card.agendaId
-                    Layout.fillWidth: true
-                    spacing: 8
-
-                    Button {
-                        objectName: card.mirror ? "agendaMirrorRemoveConfirm" : "agendaRemoveConfirm"
-                        visible: ["remove", "leave", "hide", "mirror"].indexOf(card.setup.removal.act) >= 0
-                        text: card.setup.sioul.text(card.setup.removal.act === "mirror" ? "agenda-remove-mirror-confirm" : card.setup.removal.act === "remove" ? "agenda-remove-confirm" : "agenda-leave-confirm")
-                        onClicked: {
-                            card.setup.remove(card.agendaId)
-                            if (card.setup.problem === "")
-                                card.close()
-                        }
-                    }
-                    Button {
-                        flat: true
-                        text: card.setup.sioul.text("agenda-keep")
-                        onClicked: card.setup.removing = ""
-                    }
+                    text: card.setup.sioul.text(card.mirror || card.own || card.orphan ? "agenda-remove" : "agenda-stop-showing")
+                    onClicked: card.setup.askRemoval(card.agendaId, card.agenda.name || "")
                 }
             }
         }

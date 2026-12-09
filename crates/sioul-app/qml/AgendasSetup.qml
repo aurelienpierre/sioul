@@ -22,7 +22,10 @@
 // is the agenda's one switch (`busytime`): its server's own mark where it
 // keeps one (Nextcloud's "transparent"). Below the agendas, where your
 // stand-ins of each kind go and the follow-up tasks (`children`). Your
-// availability is its own block (AvailabilitySetup.qml).
+// availability is its own block (AvailabilitySetup.qml). Remove… opens its
+// own card (RemovalCard.qml: what it holds, its items moved first or removed
+// with it, a copy set aside); those copies are listed below the agendas, to
+// put back or save as a file (RemovedCopies.qml).
 
 pragma ComponentBehavior: Bound
 
@@ -47,9 +50,6 @@ ColumnLayout {
     property var sharing: ({})
     // The agendas whose sharing is being asked of their server now, by place: a quiet mark on their row.
     property var reading: ({})
-    // The removal asked of an agenda: its place, and what it would do (`agendaRemoval`).
-    property string removing: ""
-    property var removal: ({})
     // "New agenda…" open.
     property bool making: false
     // "Subscribe to a calendar…" open (SubscribeForm.qml).
@@ -350,15 +350,15 @@ ColumnLayout {
         dialog.begin("", "", relation, field === "parent_person" && agenda.person_id ? [agenda.person_id] : [])
     }
 
-    // The removal asked first, in one sentence; done on the second press.
-    function askRemoval(id) {
-        setup.removal = JSON.parse(setup.sioul.agendaRemoval(id) || "{}")
-        setup.removing = id
+    // Remove… (or Stop showing…): its card (RemovalCard.qml), over the page; the agenda's card closed first.
+    function askRemoval(id, name) {
+        agendaCard.close()
+        removalCard.now().show(id, name)
     }
-    function remove(id) {
-        setup.problem = setup.sioul.removeAgenda(id)
-        setup.removing = ""
-        setup.read()
+
+    // The removal card open now, or null (the tests).
+    function removalOpen() {
+        return removalCard.item
     }
 
     Connections {
@@ -1024,6 +1024,13 @@ ColumnLayout {
             }
         }
     }
+    // The copies set aside before each removal: put back, saved as a file, removed for good.
+    RemovedCopies {
+        Layout.fillWidth: true
+        sioul: setup.sioul
+        theme: setup.theme
+    }
+
     // Children's events (part 3): where your stand-in of each kind goes, the follow-up tasks.
     ColumnLayout {
         visible: setup.view.children.any === true
@@ -1103,6 +1110,19 @@ ColumnLayout {
         sourceComponent: Component {
             AgendaCard {
                 setup: setup
+            }
+        }
+    }
+
+    // Remove…: what it holds, its items moved first or removed with it, the copy set aside (RemovalCard.qml).
+    Later {
+        id: removalCard
+
+        sourceComponent: Component {
+            RemovalCard {
+                sioul: setup.sioul
+                theme: setup.theme
+                onRemoved: setup.read()
             }
         }
     }

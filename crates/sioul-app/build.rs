@@ -47,6 +47,8 @@ fn main() {
         "qml/AgendaFilter.qml",
         "qml/AgendasSetup.qml",
         "qml/AgendaCard.qml",
+        "qml/RemovalCard.qml",
+        "qml/RemovedCopies.qml",
         "qml/TaskListsSetup.qml",
         "qml/SubscribeForm.qml",
         "qml/VacationsCalendars.qml",

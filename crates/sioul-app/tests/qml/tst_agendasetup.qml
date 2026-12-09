@@ -9,7 +9,8 @@
 // once the page is drawn (its last answer shown meanwhile, a quiet mark while
 // asked), never for one on this computer; its card: an agenda of yours on a
 // server renamed, recoloured, and removed only after the sentence that says
-// what goes, shared with a person or a group, stopped; someone else's offers
+// what goes (its own card, RemovalCard.qml, its events moved first), shared
+// with a person or a group, stopped; someone else's offers
 // "Stop showing…" and nothing to change. "New agenda…" sends its role with
 // it, a Google one events only. Fiction only. Run by tools/qml-test.sh.
 
@@ -68,14 +69,15 @@ Item {
         function agendaRemoval(id) {
             mock.calls = mock.calls.concat([["removal", id]])
             return JSON.stringify(id === "cloud/swimming"
-                ? { act: "remove", sentence: "Remove “Swimming”, 42 events, from cloud.example.org?", note: "Nextcloud keeps it in its trash bin." }
-                : { act: "leave", sentence: "Stop showing “Sam’s week”?", note: "" })
+                ? { act: "remove", sentence: "“Swimming” holds 42 events.", note: "Nextcloud keeps it in its trash bin.", held: { events: 42, tasks: 0, meetings: 0 }, into: [{ id: "local/notes", label: "Here" }], blocked: "", copy: "A copy is set aside first.", devices: "" }
+                : { act: "leave", sentence: "Stop showing “Sam’s week”?", note: "", held: { events: 0, tasks: 0, meetings: 0 }, into: [], blocked: "", copy: "", devices: "" })
         }
-        function removeAgenda(id) { mock.calls = mock.calls.concat([["remove", id]]); return "" }
+        function removeAgendaAs(id, how) { mock.calls = mock.calls.concat([["remove", id, how]]); return "" }
         function shareAgenda(id, who, access) { mock.calls = mock.calls.concat([["share", id, who, access]]) }
         function unshareAgenda(id, who) { mock.calls = mock.calls.concat([["unshare", id, who]]) }
         function agendaLink(id, on) { mock.calls = mock.calls.concat([["link", id, on]]) }
         function newAgenda(text) { mock.calls = mock.calls.concat([["new", JSON.parse(text)]]); return JSON.stringify({ place: "google/abc", problem: "" }) }
+        function removedCopies() { return JSON.stringify({ copies: [], into: [] }) }
     }
 
     readonly property var row: ({ colour: "#4c6b5c", events: true, tasks: false, whose: "yours", person: "", area: "admin+leisure", reaches: "all-day", access: "write", server_read_only: false, for_work: false, said: false, kept_hidden: false, parent: "", parent_address: "", parent_answers: "mail", standing: [], titles: false, busy_time: { counts: true, from: "server", server: true, pending: false, changeable: true, line: "" }, synced: "Synced at 09:12", synced_warn: false, shared_with: null })
@@ -319,17 +321,24 @@ Item {
             rename.editingFinished()
             compare(JSON.stringify(mock.calls[1]), JSON.stringify(["rename", "cloud/swimming", "Swimming club"]))
 
-            // Removed only on the second press, the sentence said first.
+            // Remove… opens its own card, the agenda's closed: what it holds, its events moved
+            // first into another agenda (the first offered), nothing removed before its button.
             const remove = shownIn(swimming, "agendaRemove")[0]
             compare(remove.text, "agenda-remove")
             mouseClick(remove)
+            tryCompare(setup.card(), "visible", false)
+            const removal = setup.removalOpen()
+            tryCompare(removal, "opened", true)
             compare(JSON.stringify(mock.calls[2]), JSON.stringify(["removal", "cloud/swimming"]))
-            compare(shownIn(swimming, "agendaRemoveQuestion")[0].text, "Remove “Swimming”, 42 events, from cloud.example.org?")
-            verify(!remove.visible, "the question in its place")
+            compare(shownIn(removal.contentItem, "removalSentence")[0].text, "“Swimming” holds 42 events.")
+            verify(shownIn(removal.contentItem, "removalMove")[0].checked, "moved first unless said")
             compare(mock.calls.length, 3, "nothing removed yet")
-            test.waitForRendering(swimming)
-            mouseClick(shownIn(swimming, "agendaRemoveConfirm")[0])
-            compare(JSON.stringify(mock.calls[3]), JSON.stringify(["remove", "cloud/swimming"]))
+            const main = root.named(removal.footer, "dialogMain")[0]
+            compare(main.text, "agenda-remove-move-confirm")
+            test.waitForRendering(removal.contentItem)
+            mouseClick(main)
+            compare(JSON.stringify(mock.calls[3]), JSON.stringify(["remove", "cloud/swimming", "move:local/notes"]))
+            tryCompare(removal, "visible", false)
 
             // Its server answers: who sees it, and what may be done.
             setup.openCard("cloud/swimming")
@@ -421,7 +430,12 @@ Item {
             compare(shownIn(sams, "agendaShareWith").length, 0, "its sharing is its owner's")
             compare(shownIn(sams, "agendaUnshare").length, 0)
             mouseClick(leave)
-            compare(shownIn(sams, "agendaRemoveConfirm")[0].text, "agenda-leave-confirm")
+            const removal = setup.removalOpen()
+            tryCompare(removal, "opened", true)
+            compare(root.named(removal.footer, "dialogMain")[0].text, "agenda-leave-confirm")
+            verify(shownIn(removal.contentItem, "removalMove").length === 0, "someone else's: nothing to move")
+            removal.close()
+            tryCompare(removal, "visible", false)
 
             const here = card(setup, "local/notes")
             compare(mock.asked, ["cloud/swimming", "cloud/sam"], "an agenda on this computer asks no server")
