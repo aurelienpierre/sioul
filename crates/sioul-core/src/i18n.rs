@@ -785,6 +785,25 @@ mod tests {
         assert_eq!(Translator::new("de").language(), "en");
     }
 
+    /// Zero said as none: French counts 0 as "one" (CLDR), so a count that
+    /// may be zero carries its own [0] (the review of agenda-crud, S1).
+    #[test]
+    fn zero_is_none_never_one() {
+        for (language, events, tasks) in [("fr", "aucun événement", "36 tâches"), ("en", "no event", "36 tasks")] {
+            let mut args = FluentArgs::new();
+            args.set("events", 0);
+            args.set("tasks", 36);
+            args.set("when", "2026-12-09 10:00");
+            let line = Translator::new(language).text("agenda-copy-line", Some(&args));
+            assert!(line.starts_with(&format!("{events}, {tasks}")), "{language}: {line}");
+        }
+        let mut args = FluentArgs::new();
+        args.set("count", 0);
+        args.set("into", "Chores");
+        let line = Translator::new("fr").text("agenda-moved-into", Some(&args));
+        assert!(!line.contains("Un élément"), "{line}");
+    }
+
     #[test]
     fn money_in_each_language() {
         assert_eq!(Translator::new("en").money(Money(-123456)), "−€1,234.56");

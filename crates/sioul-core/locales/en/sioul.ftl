@@ -5486,24 +5486,31 @@ agenda-forget-confirm = Remove from this device
 agenda-remove-meetings = It holds { $count ->
         [one] one meeting with others
        *[other] { $count } meetings with others
-    }. Removing it would tell their guests, so it stays: move or remove each meeting from the agenda first.
+    }. Removing it would cancel them for their guests, so it stays. Moving or deleting a meeting tells its guests too: cancel it, or ask a guest to take it over, from its own card first.
 agenda-remove-devices = It is kept on your devices: it goes from each device that shares your lists, and stays gone, even on one that was away.
-agenda-remove-copy = Before anything goes, a copy of everything it holds is set aside in Agenda ⚙ ▸ Copies of removed agendas. From there you can put it back into an agenda or a list, or save it as a calendar file that any calendar program opens.
+agenda-remove-copy = Before it goes, a copy of everything it still holds, on this device and on its server, is set aside in Agenda ⚙ ▸ Copies of removed agendas, with what could not move. From there you can put it back into an agenda or a list, or save it as a calendar file that any calendar program opens.
 agenda-remove-move = Move them first to:
 agenda-remove-with-it = Remove them with it
 agenda-remove-no-target = No other agenda or list can take them: they go with it, kept in its copy.
 agenda-remove-move-confirm = Move, then remove
 agenda-move-target-gone = That agenda or list can no longer take these items: choose another.
 agenda-moved-into = Moved { $count ->
+        [0] no item
         [one] one item
        *[other] { $count } items
     } into “{ $into }”.
 agenda-move-stayed = { $count ->
+        [0] No item
         [one] One item
        *[other] { $count } items
     } could not move, so “{ $name }” stays, holding them.
 agenda-removed-server = “{ $name }” removed; its server deletes it at the next sync. A copy is in Agenda ⚙ ▸ Copies of removed agendas.
 agenda-removed-here = “{ $name }” removed. A copy is in Agenda ⚙ ▸ Copies of removed agendas.
+agenda-move-stayed-copy = { $count ->
+        [one] One item
+       *[other] { $count } items
+    } could not move (meetings with others, or already there): kept in its copy, which you can save as a calendar file.
+agenda-remove-found-meetings = Its server holds a meeting with others in it that this device did not know of, so it was not removed: removing it would cancel the meeting for its guests.
 agenda-remove-refused = Its server refused to remove it (code { $status }), so it stays as it was, here and there.
 agenda-unsubscribe-question = Stop reading “{ $name }” by its address?
 agenda-unsubscribe-note = Only your subscription goes: the calendar stays where it is published.
@@ -5513,9 +5520,11 @@ agenda-unsubscribed = “{ $name }” is no longer read.
 agenda-copies = Copies of removed agendas
 agenda-copies-about = Each removal sets aside one copy of what the agenda or list held, the last one only. Put it back into an agenda or a list, or save it as a calendar file that any calendar program opens.
 agenda-copy-line = { $events ->
+        [0] no event
         [one] one event
        *[other] { $events } events
     }, { $tasks ->
+        [0] no task
         [one] one task
        *[other] { $tasks } tasks
     } · set aside on { $when }
@@ -5526,10 +5535,12 @@ agenda-copy-forget = Remove this copy…
 agenda-copy-forget-confirm = Remove it for good
 agenda-copy-gone = This copy is no longer there.
 agenda-copy-put-back = Put back { $count ->
+        [0] no item
         [one] one item
        *[other] { $count } items
     } into “{ $into }”.
 agenda-copy-stayed = { $count ->
+        [0] None stayed out
         [one] One stayed out
        *[other] { $count } stayed out
     }: meetings with others, items already there, or of a kind that place does not take.
