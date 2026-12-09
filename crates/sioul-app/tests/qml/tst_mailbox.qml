@@ -33,8 +33,8 @@ Item {
 
     // Made up: no real address, no real message.
     readonly property string accountsJson: JSON.stringify([
-        { id: "work", title: "noa@work.example.org", unread: false, resting: false, folders: [{ name: "INBOX", title: "Inbox", role: "inbox", icon: "mail-folder-inbox", unread: false, kept: true }, { name: "Archive", title: "Archive", role: "archive", icon: "folder", unread: false, kept: true }], more: [] },
-        { id: "home", title: "noa@home.example.org", unread: false, resting: true, folders: [{ name: "INBOX", title: "Inbox", role: "inbox", icon: "mail-folder-inbox", unread: false, kept: true }], more: [] }
+        { id: "work", title: "noa@work.example.org", tint: 0, unread: false, resting: false, folders: [{ name: "INBOX", title: "Inbox", role: "inbox", icon: "mail-folder-inbox", unread: false, kept: true }, { name: "Archive", title: "Archive", role: "archive", icon: "folder", unread: false, kept: true }], more: [] },
+        { id: "home", title: "noa@home.example.org", tint: 1, unread: false, resting: true, folders: [{ name: "INBOX", title: "Inbox", role: "inbox", icon: "mail-folder-inbox", unread: false, kept: true }], more: [] }
     ])
     readonly property var marks: ({ work: { account: "work", letter: "N", tint: 0, title: "noa@work.example.org" }, home: { account: "home", letter: "H", tint: 1, title: "noa@home.example.org" } })
     readonly property var places: ["work", "home"]
@@ -813,8 +813,10 @@ Item {
             }
             const rows = all(page, i => i.objectName.indexOf("mailboxRow:") === 0)
             verify(rows.length > 5)
+            // Twelve objects a row, and one for the sender's picture (9 December 2026): its
+            // address's edge is the background's gradient, its dot the picture's ring.
             for (const one of rows)
-                verify(count(one) <= 12, one.objectName + ": " + count(one))
+                verify(count(one) <= 13, one.objectName + ": " + count(one))
             verify(count(page) <= 400, "the whole page: " + count(page))
             console.info("sioul-objects: a phone's mailbox page " + count(page) + ", its rows " + rows.length + ", a row at most " + Math.max(...rows.map(count)))
             // A long press: the row's menu, then Select, then a tap chooses another.
@@ -903,6 +905,143 @@ Item {
             rowItem(page, "You have won").pressAndHold()
             tryVerify(() => menuItem(page, "ui-not-spam") !== null)
             verify(menuItem(page, "ui-spam") !== null)
+            fakeWindow.compact = false
+        }
+
+        // A conversation's rows as Rust gives them by conversation (`mailbox::by_conversation`):
+        // its newest first with its size, the rest under it, folded.
+        function conversationPage(page) {
+            const head = root.outOf(root.rowOf(41, "Today", "work", "Re: Plans", { unread: true }))
+            const first = root.outOf(root.rowOf(42, "Today", "work", "Plans"))
+            const mine = root.outOf(root.rowOf(43, "Today", "work", "Re: Plans (yours)", { kinds: ["sent"], who: "To Ana", trust_level: "own", trust: "" }))
+            Object.assign(head, { thread: "mid:m41@example.org", size: 3 })
+            Object.assign(first, { thread: "mid:m41@example.org", member: true })
+            Object.assign(mine, { thread: "mid:m41@example.org", member: true, time: "Monday 26 October 08:00" })
+            const other = root.outOf(root.rowOf(44, "Today", "home", "Alone", { face: "file:///stand-in/faces/ben.png" }))
+            other.face = "file:///stand-in/faces/ben.png"
+            const pages = root.pagesFor({ chip: "all", rows: 60, query: "" })
+            page.applyBoxPage(JSON.stringify(Object.assign({}, pages[0], { start: 0, more: false, rows: [head, first, mine, other] })))
+        }
+
+        // Your answers among the messages, by conversation (9 December
+        // 2026): the switch in the title's menu, kept for this list
+        // and asked of Rust; the conversation's first row says its size, the
+        // rest folded until its arrow opens them, a step to the right.
+        function test_conversations_fold_under_their_first() {
+            const page = made()
+            mock.threadsSwitched = []
+            page.chooseView({ kind: "threads" })
+            compare(mock.threadsSwitched, ["mailbox:true"])
+            verify(lastAsk().threads === true && page.threadsOn)
+            conversationPage(page)
+            tryVerify(() => rowItem(page, "Re: Plans") !== null)
+            verify(rowItem(page, "Plans") === null, "folded")
+            const head = rowItem(page, "Re: Plans")
+            const button = find(head, "conversation")
+            verify(button && button.visible && button.text.indexOf("3") > 0)
+            mouseClick(button)
+            tryVerify(() => rowItem(page, "Plans") !== null && rowItem(page, "Re: Plans (yours)") !== null)
+            verify(rowItem(page, "Plans").leftPadding > head.leftPadding, "a step to the right")
+            mouseClick(button)
+            tryVerify(() => rowItem(page, "Plans") === null)
+            // Off again, flat.
+            page.chooseView({ kind: "threads" })
+            compare(mock.threadsSwitched, ["mailbox:true", "mailbox:false"])
+            verify(lastAsk().threads === false)
+            // On a phone, the size before the time unfolds it.
+            fakeWindow.compact = true
+            const phone = made()
+            phone.width = 412
+            conversationPage(phone)
+            tryVerify(() => rowItem(phone, "Re: Plans") !== null)
+            const time = find(rowItem(phone, "Re: Plans"), "phoneTime")
+            verify(time.text.indexOf("3") >= 0 && time.text.indexOf("09:41") > 0, time.text)
+            phone.threadsOpen = phone.toggle(phone.threadsOpen, "mid:m41@example.org", true)
+            tryVerify(() => rowItem(phone, "Plans") !== null)
+            fakeWindow.compact = false
+        }
+
+        // Each address's accent on its rows' left edge where several mix, its
+        // name said to screen readers; one address alone, none.
+        function test_each_address_marks_its_rows() {
+            const page = made()
+            tryVerify(() => rowItem(page, "Quote for the cooperative") !== null)
+            const edge = find(rowItem(page, "Quote for the cooperative").background, "rowEdge")
+            verify(page.mixed && edge.visible)
+            verify(Qt.colorEqual(edge.color, testTheme.accents[0]), String(edge.color))
+            compare(page.accentOf("home"), testTheme.accents[1])
+            verify(page.boxRowWords(page.listItems[0]).indexOf("noa@work.example.org") === 0, "its address said first")
+            // A folder of one address: no edge.
+            page.openFolder("work", "INBOX")
+            verify(!page.mixed)
+        }
+
+        // Who wrote, by their picture where one is kept, else their initials on
+        // a disc; a phone's row rings it while it waits to be read.
+        function test_pictures_beside_the_rows() {
+            const page = made()
+            conversationPage(page)
+            tryVerify(() => rowItem(page, "Alone") !== null)
+            const kept = find(rowItem(page, "Alone"), "rowFace")
+            compare(kept.source, "file:///stand-in/faces/ben.png")
+            const none = find(rowItem(page, "Re: Plans"), "rowFace")
+            compare(none.source, "")
+            compare(none.initials, "A", "Ana's initial")
+            verify(none.radius >= none.width / 2 - 0.5, "a disc")
+            fakeWindow.compact = true
+            const phone = made()
+            phone.width = 412
+            conversationPage(phone)
+            tryVerify(() => rowItem(phone, "Re: Plans") !== null)
+            const ring = find(rowItem(phone, "Re: Plans"), "rowFace")
+            verify(ring.ring && ring.border.width > 0, "unread: its ring")
+            fakeWindow.compact = false
+        }
+
+        // On a phone, a label never cuts the subject: it goes on a line of its
+        // own under it, the subject as wide as the row allows.
+        function test_a_phone_s_label_has_its_own_line() {
+            fakeWindow.compact = true
+            const page = made()
+            page.width = 412
+            page.height = 891
+            find(page, "chip:spam").clicked()
+            tryVerify(() => rowItem(page, "You have won") !== null)
+            const row = rowItem(page, "You have won")
+            const word = find(row, "phoneRowWord")
+            verify(word && word.visible && word.text !== "", "its label shown")
+            const subject = all(row, i => i.text === "You have won" && i.visible)[0]
+            verify(word.y >= subject.y + subject.height - 1, "under the subject: " + word.y + " / " + subject.y)
+            verify(subject.width > row.width * 0.6, "the subject keeps the row's width: " + subject.width)
+            find(page, "chip:all").clicked()
+            fakeWindow.compact = false
+        }
+
+        // The view chooser (9 December 2026): the title a menu of
+        // the same choices as the computer's column, in its order; an address
+        // opens its inbox; on a phone, a back arrow to the list of views and
+        // "All folders…" last; on a computer, no back arrow.
+        function test_the_title_chooses_what_the_list_shows() {
+            const page = made()
+            verify(!find(page, "mailViewsBack").visible)
+            compare(page.viewLines.map(l => l.kind), ["all", "address", "address", "threads"])
+            mouseClick(find(page, "mailTitleButton"))
+            tryVerify(() => all(page.Overlay.overlay, i => i.objectName === "view:address:work" && i.visible).length === 1)
+            const work = all(page.Overlay.overlay, i => i.objectName === "view:address:work" && i.visible)[0]
+            verify(all(page.Overlay.overlay, i => i.objectName === "view:all:" && i.visible)[0].checked, "All addresses chosen")
+            mock.openedFolders = []
+            work.triggered()
+            compare(mock.openedFolders, ["work/INBOX"])
+            verify(!page.boxShown && page.account === "work")
+            compare(find(page, "mailTitle").text, page.viewTitle)
+            fakeWindow.compact = true
+            const phone = made()
+            phone.width = 412
+            const back = find(phone, "mailViewsBack")
+            verify(back.visible)
+            compare(phone.viewLines[phone.viewLines.length - 2].kind, "folders")
+            mouseClick(back)
+            verify(phone.foldersShown)
             fakeWindow.compact = false
         }
 

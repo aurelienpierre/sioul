@@ -171,6 +171,33 @@ pub fn fetch(url: &str, dir: &Path) -> Result<PathBuf, String> {
     Ok(path)
 }
 
+/// The picture Gravatar keeps for an address's hash (`sioul_core::faces`),
+/// written into `dir` as `<hash>.<kind>`: `Ok(None)` when Gravatar has none
+/// (its 404, asked with `d=404`), `Err` when it could not be asked. Only the
+/// hash leaves this device: no cookie, no referrer, nothing of a message.
+pub fn gravatar(hash: &str, dir: &Path) -> Result<Option<PathBuf>, String> {
+    if hash.len() != 64 || !hash.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Err("not a hash".into());
+    }
+    let url = sioul_core::faces::gravatar_url(hash);
+    let mut answer = agent().get(&url).header("User-Agent", AGENT).header("Accept", "image/*").call().map_err(|e| e.to_string())?;
+    if answer.status().as_u16() == 404 {
+        return Ok(None);
+    }
+    if !answer.status().is_success() {
+        return Err(format!("Gravatar: {}", answer.status()));
+    }
+    let bytes = answer.body_mut().with_config().limit(LARGEST).read_to_vec().map_err(|e| e.to_string())?;
+    let kind = kind_of(&bytes).filter(|k| *k != "svg").ok_or("Gravatar: no picture")?;
+    crate::files::create_dir_all(dir).map_err(|e| e.to_string())?;
+    if let Some(old) = sioul_core::faces::kept(dir, hash) {
+        let _ = crate::files::remove_file(old);
+    }
+    let path = dir.join(format!("{hash}.{kind}"));
+    crate::files::write(&path, bytes).map_err(|e| format!("{}: {e}", path.display()))?;
+    Ok(Some(path))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

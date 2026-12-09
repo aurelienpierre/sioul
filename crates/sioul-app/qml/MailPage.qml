@@ -365,7 +365,7 @@ Item {
     // The mailbox as chosen, asked of Rust (`open_mailbox`): `fresh` when the
     // list holds nothing, every page then new to it.
     function boxAsk(fresh) {
-        return JSON.stringify({ chip: page.boxChip, query: page.query, rows: page.boxWanted, fresh: fresh === true, topic: page.boxTopic })
+        return JSON.stringify({ chip: page.boxChip, query: page.query, rows: page.boxWanted, fresh: fresh === true, topic: page.boxTopic, threads: page.listThreads.mailbox === true })
     }
 
     // Asked anew (another chip, search or filter): the list emptied, its first page asked for.
@@ -2512,11 +2512,15 @@ Item {
             readonly property bool narrow: boxRow.width < 560
 
             objectName: "mailboxRow:" + boxRow.model.subject
+            // Folded inside its conversation: no room taken.
+            visible: page.rowShown(boxRow.model)
+            height: visible ? implicitHeight : 0
             width: boxList.width - 12
             highlighted: page.sameMessage(page.openKey, boxRow.model.key) || boxRow.chosen
             Accessible.name: page.boxRowWords(boxRow.model)
             padding: 6
-            leftPadding: 8
+            // Inside a conversation: a step to the right, under its first.
+            leftPadding: (page.mixed ? 12 : 8) + (boxRow.model.member ? 20 : 0)
             rightPadding: 8
             topInset: 1
             bottomInset: 1
@@ -2590,6 +2594,19 @@ Item {
                     Layout.fillWidth: true
                     spacing: 8
 
+                    ConversationButton {
+                        Layout.preferredHeight: 22
+                        Layout.preferredWidth: implicitContentWidth + 10
+                        thread: boxRow.model.thread
+                        size: boxRow.model.size
+                    }
+                    Face {
+                        objectName: "rowFace"
+                        theme: page.theme
+                        size: 24
+                        source: boxRow.model.face
+                        name: page.faceName(boxRow.model)
+                    }
                     Label {
                         id: boxMarks
 
@@ -2736,11 +2753,15 @@ Item {
             readonly property bool chosen: page.selected[phoneRow.model.key] === true
 
             objectName: "mailboxRow:" + phoneRow.model.subject
+            // Folded inside its conversation: no room taken.
+            visible: page.rowShown(phoneRow.model)
+            height: visible ? implicitHeight : 0
             width: boxList.width
             highlighted: page.sameMessage(page.openKey, phoneRow.model.key) || phoneRow.chosen
             Accessible.name: page.boxRowWords(phoneRow.model)
             padding: 6
-            leftPadding: 8
+            // Inside a conversation: a step to the right, under its first.
+            leftPadding: (page.mixed ? 12 : 8) + (phoneRow.model.member ? 20 : 0)
             rightPadding: 8
             topInset: 1
             bottomInset: 1
@@ -2786,38 +2807,29 @@ Item {
             }
 
             contentItem: Item {
-                implicitHeight: phoneWho.implicitHeight + phoneSubject.implicitHeight + 3 + (phoneWord.text !== "" ? phoneWord.implicitHeight + 2 : 0)
+                implicitHeight: Math.max(phoneFace.height + 4, phoneWho.implicitHeight + phoneSubject.implicitHeight + 3 + (phoneWord.text !== "" ? phoneWord.implicitHeight + 2 : 0))
 
-                Label {
-                    id: phoneMarks
+                // Who wrote, by their picture or initials; its ring, the dot: waits to be
+                // read, and its time has come (a phone's row keeps to its few objects).
+                Face {
+                    id: phoneFace
 
+                    objectName: "rowFace"
                     anchors.left: parent.left
-                    anchors.verticalCenter: phoneWho.verticalCenter
-                    width: text === "" ? 0 : implicitWidth
-                    // rich on purpose: the marks' letters on their tints, each letter one of your own addresses' (`mailbox::letters`), escaped.
-                    text: page.marksText(phoneRow.model.marks)
-                    textFormat: Text.RichText
-                    font.pixelSize: 11
-                    font.weight: Font.DemiBold
-                }
-                // Unread, and its time has come: a small dot, not bold.
-                Rectangle {
-                    id: phoneDot
-
-                    anchors.left: phoneMarks.right
-                    anchors.leftMargin: phoneMarks.width > 0 ? 6 : 0
-                    anchors.verticalCenter: phoneWho.verticalCenter
-                    width: 7
-                    height: 7
-                    radius: 3.5
-                    color: phoneRow.model.unread ? page.theme.accent : "transparent"
+                    anchors.top: parent.top
+                    anchors.topMargin: 2
+                    theme: page.theme
+                    size: 36
+                    ring: phoneRow.model.unread
+                    source: phoneRow.model.face
+                    name: page.faceName(phoneRow.model)
                 }
                 // A message's own words are plain text: a "<" opens no tag, loads nothing.
                 Label {
                     id: phoneWho
 
-                    anchors.left: phoneDot.right
-                    anchors.leftMargin: 6
+                    anchors.left: phoneFace.right
+                    anchors.leftMargin: 8
                     anchors.right: phoneTime.left
                     anchors.rightMargin: 8
                     anchors.top: parent.top

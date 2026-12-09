@@ -1933,6 +1933,7 @@ pub fn mail_item(card: &Card, role: Role, own: bool, flags: &str, trusted_ids: &
         thread: String::new(),
         size: 1,
         member: false,
+        face: String::new(),
         spam: String::new(),
         topic: RowTopic::default(),
     }

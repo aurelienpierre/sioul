@@ -587,6 +587,14 @@ Item {
                         RowLayout {
                             spacing: 8
 
+                            // Their contact's photo, else their initials (a group: its first names').
+                            Face {
+                                objectName: "textsFace"
+                                theme: page.theme
+                                size: 28
+                                source: row.modelData.face || ""
+                                name: row.modelData.title
+                            }
                             // A person's own words are plain text: a "<" opens no tag, loads nothing.
                             Label {
                                 Layout.fillWidth: true

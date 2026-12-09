@@ -219,9 +219,9 @@ pub(crate) fn remove(id: &str) -> String {
     }
 }
 
-/// Where sites' icons are kept.
+/// Where sites' icons are kept: the senders' domains' too (`faces`).
 fn favicons() -> std::path::PathBuf {
-    sioul_core::config::cache_dir().join("favicons")
+    sioul_core::faces::icons_folder()
 }
 
 /// One fetching of icons at a time; the hosts that had none, and when they were asked.

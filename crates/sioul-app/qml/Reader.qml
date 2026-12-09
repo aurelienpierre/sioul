@@ -746,6 +746,14 @@ Panel {
                         RowLayout {
                             spacing: 8
 
+                            // Who wrote, by their picture (`faces`), else their initials.
+                            Face {
+                                objectName: "readerFace"
+                                theme: reader.theme
+                                size: 32
+                                source: reader.reading && reader.reading.face ? reader.reading.face : ""
+                                name: reader.reading ? reader.reading.from_name || reader.reading.from_address.split("@")[0] : ""
+                            }
                             Icon {
                                 visible: reader.item === null || reader.item.trust_level !== "own"
                                 iconName: reader.item ? reader.trustIcon(reader.item.trust_level) : "security-medium"

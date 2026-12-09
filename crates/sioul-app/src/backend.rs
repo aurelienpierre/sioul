@@ -4115,6 +4115,12 @@ pub(crate) struct Shared {
     pub(crate) reachable: AtomicBool,
     /// Per account, the last thing its watcher said, and whether it is a problem.
     pub(crate) statuses: Mutex<BTreeMap<String, (String, bool)>>,
+    /// The people's pictures as known, and when they were read (`faces::faces`).
+    pub(crate) faces: Mutex<Option<(std::time::Instant, Arc<sioul_core::faces::Faces>)>>,
+    /// The addresses whose picture the web is asked for at the next tick (`faces::tick`).
+    pub(crate) faces_wanted: Mutex<BTreeSet<String>>,
+    /// A round of pictures being asked of the web.
+    pub(crate) faces_fetching: AtomicBool,
     /// Accounts whose password is wanted: none here yet, or refused (`SyncError::wants_password`).
     pub(crate) password_wanted: Mutex<BTreeSet<String>>,
     /// Per account, the newest message the window shows: what "Done for now" closes.
@@ -6150,10 +6156,12 @@ impl qobject::Sioul {
     }
 
     fn read_message(self: Pin<&mut Self>, key: &QString) {
-        let (qt, key) = (self.qt_thread(), key.to_string());
+        let (qt, key, shared) = (self.qt_thread(), key.to_string(), self.shared());
         std::thread::spawn(move || {
             // A message that makes the reading fail is one that cannot be read: the pane says so, never waits.
             let reading = std::panic::catch_unwind(|| with_sender_contact(message_json(&key))).unwrap_or_default();
+            // Its sender's picture, as the list's row found it (nothing asked of the web here).
+            let reading = crate::faces::with_face(&reading, &shared);
             let invitation = std::panic::catch_unwind(|| pim::invitation(&key)).unwrap_or_default();
             let _ = qt.queue(move |mut sioul| sioul.as_mut().message_read(QString::from(&key), QString::from(&reading), QString::from(&invitation)));
         });
@@ -9462,6 +9470,8 @@ impl qobject::Sioul {
         crate::sites::gather_tick(&self.qt_thread(), &self.shared());
         // Your sites' own icons, when missing or a week old.
         crate::sites::favicon_tick(&self.qt_thread());
+        // The people's pictures the mail's rows are waiting for.
+        crate::faces::tick(&self.qt_thread(), &self.shared());
         // The calendars subscribed by their address: when Sioul opens, then each at its time.
         crate::subscriptions::tick(&self.qt_thread(), &self.shared());
         // The series that pause: kept up to date when your vacations or holidays change, and each day.
