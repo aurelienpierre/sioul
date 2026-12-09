@@ -295,6 +295,14 @@ pub fn finish_unsealing(folders: &Folders) -> Result<Unsealing, Error> {
     Ok(Unsealing::RolledBack)
 }
 
+/// Whether the profile's store went back in clear, all done: neither copy of
+/// `store.toml` there and no putting back in clear under way. What a process
+/// that keeps the store it opened (the agents' server, the reminders'
+/// watcher) asks to know it must start again, in clear (`files::profile_store_went`).
+pub fn went_back_in_clear(folders: &Folders) -> bool {
+    !folders.store_file().exists() && !folders.sealed(Root::Data).join("store.toml").exists() && !ready(folders).exists() && !Root::ALL.iter().any(|root| stage(folders, *root).exists())
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::disk::CRASH;

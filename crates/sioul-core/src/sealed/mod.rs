@@ -27,6 +27,7 @@ mod check;
 mod contents;
 mod counts;
 mod disk;
+pub mod export;
 pub mod files;
 mod moving;
 mod format;
@@ -61,7 +62,7 @@ pub use moving::Moved;
 pub use store::Store;
 pub use storefile::{StoreFile, Way, Wrapped, new_id};
 pub use synced::synced_roots;
-pub use unsealing::{Unsealing, finish_unsealing};
+pub use unsealing::{Unsealing, finish_unsealing, went_back_in_clear};
 pub use window::{OffWindow, WindowReads, mark_window_thread, on_window_thread, say_window_places, unmark_window_thread, window_reads};
 
 use std::collections::BTreeMap;

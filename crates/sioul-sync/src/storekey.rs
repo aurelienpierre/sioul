@@ -50,6 +50,9 @@ pub enum KeyError {
     WrongCode,
     /// No security key there, or not one a way back was sealed to, or its PIN refused.
     NoCard(String),
+    /// The last way back would go, and the person has not said they accept
+    /// losing what only this device holds if the keyring loses its key.
+    LastWay,
     Other(String),
 }
 
@@ -63,6 +66,7 @@ impl std::fmt::Display for KeyError {
             KeyError::WrongPassphrase => f.write_str("This is not the passphrase Sioul's key was kept with."),
             KeyError::WrongCode => f.write_str("This code opens nothing Sioul keeps here."),
             KeyError::NoCard(why) => write!(f, "No security key opened Sioul's key: {why}"),
+            KeyError::LastWay => f.write_str("This is the last way back: without it, a keyring that loses Sioul's key loses what only this device holds."),
             KeyError::Other(why) => f.write_str(why),
         }
     }
@@ -241,10 +245,14 @@ pub fn begin(origin: &'static str) -> Begin {
         Err(e) => return Begin::NeedsKey(KeyError::Other(e.to_string())),
     };
     if ids.is_empty() {
-        // A phone's sealing is the person's choice, offered in the window (Settings ▸ Sharing,
-        // "What Sioul keeps here"; `seal_here`): never made by itself at a start.
+        // A phone's sealing is the person's choice, offered in the window (Settings ▸ Sealing,
+        // StorePage.qml; `seal_prepared`): never made by itself at a start.
         if cfg!(target_os = "android") || std::env::var_os("SIOUL_SEAL_WHEN_ASKED").is_some() {
             return Begin::Plain("sealed only when the person chooses it".to_string());
+        }
+        // Put back in clear by the person's choice (the store's settings page): left so, until they seal it again there.
+        if kept_in_clear(&folders) {
+            return Begin::Plain("kept in clear by the person's choice".to_string());
         }
         // A profile a sync app carries: never sealed there (each device's store is its own), left as it was.
         if let Some(carried) = sioul_core::sealed::carried_by_sync(&folders, &Options::for_profile(origin)) {
@@ -294,26 +302,145 @@ pub fn first_sealing_pending(store: &Store) -> bool {
     matches!(store.moved(), Ok(moved) if moved.is_empty())
 }
 
-/// The person chose to seal what Sioul keeps here (a phone's offer): the
-/// store made (its key kept in the keyring first, read back), mounted in this
-/// process, then every plain file moved in, `progress` told as it goes. Off
-/// the window's thread, never in the background step (the caller's). A move
-/// stopped half way goes on at the next start, where it stopped (`begin`'s
-/// `Move`): the plain files are the truth until each is sealed.
-pub fn seal_here(origin: &'static str, progress: &dyn Fn(usize, usize)) -> Result<sioul_core::sealed::Moved, KeyError> {
+/// The mark that the person put what Sioul keeps here back in clear and
+/// wants it left so (the store's settings page): `<config>/sealed-in-clear.toml`,
+/// a plain file by rule (its name starts with `sealed-`). While it is there a
+/// computer's start makes no store by itself, as a phone's never does; the
+/// sealing is offered on the page. An older Sioul does not know it and seals
+/// at its next start, with its first sealing's screen.
+fn in_clear_mark(folders: &Folders) -> std::path::PathBuf {
+    folders.config.join("sealed-in-clear.toml")
+}
+
+/// Whether the person chose to keep what Sioul keeps here in clear.
+pub fn kept_in_clear(folders: &Folders) -> bool {
+    crate::files::exists(in_clear_mark(folders))
+}
+
+/// The person's choice to keep what Sioul keeps here in clear, written or taken away.
+pub fn keep_in_clear(folders: &Folders, yes: bool) -> std::io::Result<()> {
+    let mark = in_clear_mark(folders);
+    if yes {
+        crate::files::create_dir_all(&folders.config)?;
+        crate::files::write(&mark, format!("# What Sioul keeps on this device stays in clear, by your choice (docs/store.md, \"Back in clear\").\n# Remove this file, or seal it again in Settings, for Sioul to seal it.\nsince_ms = {}\n", now_ms()))
+    } else if crate::files::exists(&mark) {
+        crate::files::remove_file(&mark)
+    } else {
+        Ok(())
+    }
+}
+
+/// A sealing the person prepares from the store's settings page, held in
+/// memory only: its store's id and key, its recovery code's way and a
+/// passphrase's, made before anything is written. Nothing exists on the disk
+/// nor in the keyring until `seal_prepared`, which refuses while no recovery
+/// code was made and said kept (the first sealing's rule of 0.2.6: nothing
+/// sealed before the code is confirmed). Dropped, it leaves nothing behind.
+pub struct Prepared {
+    id: String,
+    key: RootKey,
+    code: Option<Way>,
+    code_kept: bool,
+    passphrase: Option<Way>,
+}
+
+impl Prepared {
+    /// A new store's id and key, in memory.
+    pub fn new() -> Prepared {
+        // The tests' and the demo's key where it stands in for the keyring's (`test_key`), else a new one.
+        Prepared { id: sioul_core::sealed::new_id(), key: test_key().unwrap_or_else(RootKey::generate), code: None, code_kept: false, passphrase: None }
+    }
+
+    /// A recovery code for it, shown once; one made before stops, and is to be said kept again.
+    pub fn make_code(&mut self) -> Result<String, KeyError> {
+        let mut secret = Zeroizing::new([0u8; 32]);
+        OsRng.fill_bytes(&mut secret[..]);
+        let wrapping = code_key(&secret[..], &self.id);
+        let sealed = seal_with(&wrapping, "code", &self.id, &self.key)?;
+        self.code = Some(Way { kind: "code".into(), made_ms: now_ms(), key: sealed, ..Way::default() });
+        self.code_kept = false;
+        Ok(code_text(&secret[..]))
+    }
+
+    /// The person said the code is kept (copied, saved, printed): whether one was made.
+    pub fn confirm_code(&mut self) -> bool {
+        self.code_kept = self.code.is_some();
+        self.code_kept
+    }
+
+    /// Whether the sealing may go: a code made and said kept.
+    pub fn ready(&self) -> bool {
+        self.code.is_some() && self.code_kept
+    }
+
+    /// A passphrase way too, optional (none: `None`).
+    pub fn set_passphrase(&mut self, passphrase: Option<&str>, said: &str) -> Result<(), KeyError> {
+        let Some(passphrase) = passphrase else {
+            self.passphrase = None;
+            return Ok(());
+        };
+        if passphrase.chars().count() < PASSPHRASE_CHARS {
+            return Err(KeyError::Other(format!("a passphrase of {PASSPHRASE_CHARS} characters at least")));
+        }
+        let mut salt = [0u8; 16];
+        OsRng.fill_bytes(&mut salt);
+        let wrapping = derive(passphrase, &salt, MEMORY_KIB, PASSES)?;
+        let sealed = seal_with(&wrapping, "passphrase", &self.id, &self.key)?;
+        self.passphrase = Some(Way { kind: "passphrase".into(), made_ms: now_ms(), salt: B64.encode(salt), memory_kib: MEMORY_KIB, passes: PASSES, key: sealed, said: said.to_string(), ..Way::default() });
+        Ok(())
+    }
+
+    /// The ways it will keep, by kind.
+    pub fn ways(&self) -> Vec<String> {
+        self.code.iter().chain(self.passphrase.iter()).map(|w| w.kind.clone()).collect()
+    }
+}
+
+impl Default for Prepared {
+    fn default() -> Prepared {
+        Prepared::new()
+    }
+}
+
+/// A prepared sealing carried out (the person pressed "Seal now"): refused
+/// while its recovery code is not said kept; the profile checked as at a
+/// start (not carried by a sync app, its configuration readable); its key
+/// kept in the keyring and read back; the store made with its ways; then
+/// every plain file moved in, in turns (`move_in_turns`), `progress` told.
+/// The person's choice to keep it in clear is taken away once it is sealed.
+/// Stopped half way, the next start goes on where it stopped: the store and
+/// its ways exist from the moment the move began, never before.
+pub fn seal_prepared(prepared: Prepared, origin: &'static str, progress: &dyn Fn(usize, usize)) -> Result<sioul_core::sealed::Moved, KeyError> {
+    if !prepared.ready() {
+        return Err(KeyError::Other("the recovery code is not said kept yet: nothing was sealed".to_string()));
+    }
     let folders = Folders::of_profile();
-    if let Some(carried) = sioul_core::sealed::carried_by_sync(&folders, &Options::for_profile(origin)) {
+    let store = mount(make_prepared(&folders, prepared, origin, &keep_new_key)?);
+    let moved = move_in_turns(&store, progress)?;
+    keep_in_clear(&folders, false).map_err(|e| KeyError::Other(e.to_string()))?;
+    Ok(moved)
+}
+
+/// `seal_prepared`'s store: checked, its key kept (`keep_key`: the keyring, or a test's stand-in), made with its ways.
+fn make_prepared(folders: &Folders, prepared: Prepared, origin: &'static str, keep_key: &dyn Fn(&str, &RootKey) -> Result<(), KeyError>) -> Result<Store, KeyError> {
+    if let Some(carried) = sioul_core::sealed::carried_by_sync(folders, &Options::for_profile(origin)) {
         return Err(KeyError::Other(format!("{} is carried by a sync app", carried.display())));
     }
     let config_path = sioul_core::config::default_path();
     if crate::files::exists(&config_path) && sioul_core::config::Config::load(&config_path).is_err() {
         return Err(KeyError::Other("the configuration does not read: the sealing waits for it".to_string()));
     }
-    let store = match sioul_core::sealed::opened() {
-        Ok(store) => store,
-        Err(_) => mount(create_remembered(&folders, Options::for_profile(origin))?),
-    };
-    move_in_turns(&store, progress)
+    if Store::id(folders).map_err(|e| KeyError::Other(e.to_string()))?.is_some() {
+        return Err(KeyError::Other("what Sioul keeps on this device is sealed already".to_string()));
+    }
+    let Prepared { id, key, code, passphrase, .. } = prepared;
+    keep_key(&id, &key)?;
+    let store = Store::create_with(folders, &id, &key, Options::for_profile(origin)).map_err(|e| KeyError::Other(e.to_string()))?;
+    for way in code.into_iter().chain(passphrase) {
+        keep_way(folders, &key, way)?;
+    }
+    remember(&key);
+    Ok(store)
 }
 
 /// A new store (`create` remembers its key for the ways back).
@@ -430,7 +557,9 @@ fn keep_way(folders: &Folders, key: &RootKey, way: Way) -> Result<(), KeyError> 
     file.save(folders).map_err(|e| KeyError::Other(e.to_string()))
 }
 
-/// The way of `kind` taken out (every one of that kind).
+/// The way of `kind` taken out (every one of that kind), with no proof
+/// asked and no last way kept: the first sealing's screen, where nothing is
+/// sealed yet. The settings page takes `remove_way`.
 pub fn forget_way(folders: &Folders, kind: &str) -> Result<(), KeyError> {
     let mut file = StoreFile::load(folders).map_err(|e| KeyError::Other(e.to_string()))?.ok_or(KeyError::NoStore)?;
     file.ways.retain(|w| w.kind != kind);
@@ -456,6 +585,70 @@ pub fn keep_passphrase_way(folders: &Folders, key: &RootKey, passphrase: &str, s
     keep_way(folders, key, Way { kind: "passphrase".into(), made_ms: now_ms(), salt: B64.encode(salt), memory_kib: MEMORY_KIB, passes: PASSES, key: sealed, said: said.to_string(), ..Way::default() })
 }
 
+/// What proves the person may change the ways back (the store's settings
+/// page asks it first): the passphrase kept now, or the key the keyring
+/// gives now. Either is checked against the store before anything changes.
+pub enum Proof<'a> {
+    Passphrase(&'a str),
+    Key(RootKey),
+}
+
+/// The root key a proof gives, once it opens this profile's store.
+pub fn proven_key(folders: &Folders, proof: Proof) -> Result<RootKey, KeyError> {
+    match proof {
+        Proof::Passphrase(passphrase) => recover_with_passphrase(folders, passphrase),
+        Proof::Key(key) if sioul_core::sealed::key_opens(folders, &key) => Ok(key),
+        Proof::Key(_) => Err(KeyError::Missing),
+    }
+}
+
+/// The passphrase way changed, or added when there is none: the proof first
+/// (the passphrase kept now, or the keyring's key), then the new one kept in
+/// its place. The root key never changes, so nothing sealed is written again:
+/// only `store.toml`, whole, one copy after the other, each beside then
+/// renamed. Stopped between the two, the first copy holds the new passphrase
+/// and the second the old: each opens (`recover_with_passphrase` tries both
+/// copies), never neither.
+pub fn change_passphrase(folders: &Folders, proof: Proof, new: &str, said: &str) -> Result<(), KeyError> {
+    if new.chars().count() < PASSPHRASE_CHARS {
+        return Err(KeyError::Other(format!("a passphrase of {PASSPHRASE_CHARS} characters at least")));
+    }
+    let key = proven_key(folders, proof)?;
+    keep_passphrase_way(folders, &key, new, said)
+}
+
+/// Which way back to take out: every one of a kind, or one security key by its serial.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WayOut<'a> {
+    pub kind: &'a str,
+    /// A security key's serial (`KnownCard::ident`): only its way goes. None: every way of `kind`.
+    pub card: Option<&'a str>,
+}
+
+/// A security key's serial, as its way keeps it.
+pub fn card_of(way: &Way) -> String {
+    toml::from_str::<sioul_core::securitykey::KnownCard>(&way.card).map(|c| c.ident).unwrap_or_default()
+}
+
+/// A way back taken out, the proof first. Never the last one while the
+/// profile is sealed, unless `accept_loss`: the person said, in plain words,
+/// that they accept losing what only this device holds if the keyring loses
+/// Sioul's key (`LastWay` otherwise).
+pub fn remove_way(folders: &Folders, proof: Proof, out: &WayOut, accept_loss: bool) -> Result<(), KeyError> {
+    proven_key(folders, proof)?;
+    let mut file = StoreFile::load(folders).map_err(|e| KeyError::Other(e.to_string()))?.ok_or(KeyError::NoStore)?;
+    let goes = |w: &Way| w.kind == out.kind && out.card.is_none_or(|ident| card_of(w).eq_ignore_ascii_case(ident));
+    let before = file.ways.len();
+    file.ways.retain(|w| !goes(w));
+    if file.ways.len() == before {
+        return Ok(());
+    }
+    if file.ways.is_empty() && !accept_loss {
+        return Err(KeyError::LastWay);
+    }
+    file.save(folders).map_err(|e| KeyError::Other(e.to_string()))
+}
+
 /// The root key from one of `file`'s ways, `opens` telling the key that opens its store.
 fn key_from(file: &StoreFile, given: Given, opens: &dyn Fn(&RootKey) -> bool) -> Result<RootKey, KeyError> {
     match given {
@@ -466,9 +659,24 @@ fn key_from(file: &StoreFile, given: Given, opens: &dyn Fn(&RootKey) -> bool) ->
 }
 
 /// The root key from a passphrase way: `WrongPassphrase` when it opens none, `Missing` when there is none.
+///
+/// Both copies of `store.toml` are tried: a change of passphrase stopped
+/// between them leaves the old passphrase in one and the new in the other,
+/// and either opens (`change_passphrase`).
 pub fn recover_with_passphrase(folders: &Folders, passphrase: &str) -> Result<RootKey, KeyError> {
     let file = StoreFile::load(folders).map_err(|e| KeyError::Other(e.to_string()))?.ok_or(KeyError::NoStore)?;
-    match passphrase_key(&file, passphrase, &|key| sioul_core::sealed::key_opens(folders, key)) {
+    let opens = |key: &RootKey| sioul_core::sealed::key_opens(folders, key);
+    let mut answer = passphrase_key(&file, passphrase, &opens);
+    if answer.is_err() {
+        for other in StoreFile::load_both(folders).into_iter().filter(|other| *other != file) {
+            match passphrase_key(&other, passphrase, &opens) {
+                Ok(key) => return Ok(key),
+                Err(KeyError::WrongPassphrase) => answer = Err(KeyError::WrongPassphrase),
+                Err(_) => {}
+            }
+        }
+    }
+    match answer {
         // The passphrase kept where there is no keyring (`wrapped`) is one too.
         Err(KeyError::WrongPassphrase | KeyError::Missing) if file.wrapped.is_some() => from_passphrase(folders, passphrase),
         done => done,
@@ -666,9 +874,18 @@ fn new_key_kept(id: &str) -> Result<RootKey, KeyError> {
         return Ok(key);
     }
     let key = RootKey::generate();
+    keep_new_key(id, &key)?;
+    Ok(key)
+}
+
+/// A new store's key kept in the keyring and read back (nothing in tests, which never reach a keyring).
+fn keep_new_key(id: &str, key: &RootKey) -> Result<(), KeyError> {
+    if test_key().is_some() {
+        return Ok(());
+    }
     secret::save_named_bytes(&entry_name(id), key.bytes()).map_err(|e| KeyError::Other(e.to_string()))?;
     match secret::named_bytes_quietly(&entry_name(id)) {
-        Quiet::Found(bytes) if bytes.as_slice() == key.bytes() => Ok(key),
+        Quiet::Found(bytes) if bytes.as_slice() == key.bytes() => Ok(()),
         Quiet::NoService => Err(KeyError::NoService),
         _ => Err(KeyError::Other("the keyring did not keep the store's key".to_string())),
     }
@@ -901,6 +1118,142 @@ mod tests {
         }
         let earlier: Earlier = toml::from_str(&std::fs::read_to_string(folders.store_file()).unwrap()).unwrap();
         assert_eq!((earlier.format, earlier.id.is_empty()), (1, false));
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    /// The store's settings page changes the passphrase only on a proof (the
+    /// passphrase kept now, or the keyring's key): the old one then opens
+    /// nothing, the new one opens the store; a wrong proof changes nothing.
+    #[test]
+    fn a_passphrase_changes_only_on_a_proof_and_the_old_one_stops() {
+        let base = scratch("change");
+        let folders = Folders::under(&base);
+        let key = RootKey::from_bytes([11u8; 32]);
+        drop(Store::create(&folders, &key, Options::default()).unwrap());
+        // Added where there is none, on the keyring's key.
+        change_passphrase(&folders, Proof::Key(RootKey::from_bytes(*key.bytes())), "the first long passphrase", "").unwrap();
+        assert_eq!(recover_with_passphrase(&folders, "the first long passphrase").unwrap().bytes(), key.bytes());
+        // A wrong proof: nothing changes.
+        assert_eq!(change_passphrase(&folders, Proof::Passphrase("not the one kept here"), "the second long passphrase", "").unwrap_err(), KeyError::WrongPassphrase);
+        assert_eq!(change_passphrase(&folders, Proof::Key(RootKey::from_bytes([1u8; 32])), "the second long passphrase", "").unwrap_err(), KeyError::Missing);
+        assert!(change_passphrase(&folders, Proof::Passphrase("the first long passphrase"), "too short", "").is_err());
+        assert!(recover_with_passphrase(&folders, "the first long passphrase").is_ok(), "still the first");
+        // Changed on the current one: the old opens nothing, the new opens the store.
+        change_passphrase(&folders, Proof::Passphrase("the first long passphrase"), "the second long passphrase", "").unwrap();
+        assert_eq!(recover_with_passphrase(&folders, "the first long passphrase").unwrap_err(), KeyError::WrongPassphrase);
+        let back = recover_with_passphrase(&folders, "the second long passphrase").unwrap();
+        assert!(Store::open(&folders, &back, Options::default()).is_ok());
+        assert_eq!(ways(&folders).iter().filter(|w| w.kind == "passphrase").count(), 1, "one passphrase way, in place of the other");
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    /// A change of passphrase stopped between the two copies of `store.toml`
+    /// (the first written, the second not): the store opens with the old one
+    /// or the new one, never neither; the same with the first copy lost.
+    #[test]
+    fn a_passphrase_change_stopped_midway_opens_with_the_old_or_the_new() {
+        let base = scratch("midway");
+        let folders = Folders::under(&base);
+        let key = RootKey::from_bytes([12u8; 32]);
+        drop(Store::create(&folders, &key, Options::default()).unwrap());
+        keep_passphrase_way(&folders, &key, "the old long passphrase", "").unwrap();
+        let second = folders.sealed(sioul_core::sealed::Root::Data).join("store.toml");
+        let old_text = std::fs::read_to_string(&second).unwrap();
+        change_passphrase(&folders, Proof::Passphrase("the old long passphrase"), "the new long passphrase", "").unwrap();
+        // Stopped after the first copy: the second still holds the old way.
+        std::fs::write(&second, &old_text).unwrap();
+        let old = recover_with_passphrase(&folders, "the old long passphrase");
+        let new = recover_with_passphrase(&folders, "the new long passphrase");
+        assert!(old.is_ok() || new.is_ok(), "never neither");
+        assert_eq!(new.unwrap().bytes(), key.bytes(), "the first copy, written first, opens with the new");
+        assert_eq!(old.unwrap().bytes(), key.bytes(), "the second, not written yet, with the old");
+        // Stopped before the first copy was renamed into place: both still old.
+        let first_text = std::fs::read_to_string(folders.store_file()).unwrap();
+        std::fs::write(folders.store_file(), &old_text).unwrap();
+        assert!(recover_with_passphrase(&folders, "the old long passphrase").is_ok());
+        // The first copy lost: the second opens alone.
+        std::fs::write(&second, &first_text).unwrap();
+        std::fs::remove_file(folders.store_file()).unwrap();
+        assert!(recover_with_passphrase(&folders, "the new long passphrase").is_ok());
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    /// A new recovery code made from the settings page: the one before opens nothing.
+    #[test]
+    fn a_new_recovery_code_stops_the_one_before() {
+        let base = scratch("newcode");
+        let folders = Folders::under(&base);
+        let key = RootKey::from_bytes([13u8; 32]);
+        drop(Store::create(&folders, &key, Options::default()).unwrap());
+        let first = make_recovery_code(&folders, &key).unwrap();
+        let second = make_recovery_code(&folders, &key).unwrap();
+        assert_ne!(first, second);
+        assert_eq!(recover_with_code(&folders, &first).unwrap_err(), KeyError::WrongCode);
+        assert_eq!(recover_with_code(&folders, &second).unwrap().bytes(), key.bytes());
+        assert_eq!(ways(&folders).iter().filter(|w| w.kind == "code").count(), 1);
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    /// The last way back never goes without the person's plain word that they
+    /// accept the loss; any other goes on a proof; a wrong proof removes nothing.
+    #[test]
+    fn the_last_way_back_is_never_dropped_without_the_person_s_word() {
+        let base = scratch("lastway");
+        let folders = Folders::under(&base);
+        let key = RootKey::from_bytes([14u8; 32]);
+        drop(Store::create(&folders, &key, Options::default()).unwrap());
+        keep_passphrase_way(&folders, &key, "a long passphrase of mine", "").unwrap();
+        let code = make_recovery_code(&folders, &key).unwrap();
+        let passphrase = WayOut { kind: "passphrase", card: None };
+        let code_way = WayOut { kind: "code", card: None };
+        assert_eq!(remove_way(&folders, Proof::Passphrase("a wrong passphrase here"), &passphrase, false).unwrap_err(), KeyError::WrongPassphrase);
+        assert_eq!(ways(&folders).len(), 2, "a wrong proof removes nothing");
+        remove_way(&folders, Proof::Passphrase("a long passphrase of mine"), &passphrase, false).unwrap();
+        assert_eq!(ways(&folders).iter().map(|w| w.kind.as_str()).collect::<Vec<_>>(), ["code"]);
+        assert_eq!(remove_way(&folders, Proof::Key(RootKey::from_bytes(*key.bytes())), &code_way, false).unwrap_err(), KeyError::LastWay);
+        assert!(recover_with_code(&folders, &code).is_ok(), "the last way kept");
+        remove_way(&folders, Proof::Key(RootKey::from_bytes(*key.bytes())), &code_way, true).unwrap();
+        assert!(ways(&folders).is_empty(), "taken out once the loss is accepted");
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    /// A sealing prepared from the settings page writes nothing before "Seal
+    /// now", and refuses while its recovery code is not said kept; then the
+    /// store is made with the code and the passphrase as ways back, which
+    /// open it. The person's choice to keep it in clear is a mark of its own.
+    #[test]
+    fn a_prepared_sealing_writes_nothing_before_the_code_is_said_kept() {
+        let base = scratch("prepared");
+        let folders = Folders::under(&base);
+        let mut prepared = Prepared::new();
+        assert!(!prepared.confirm_code() && !prepared.ready(), "no code made: nothing to confirm");
+        let first = prepared.make_code().unwrap();
+        let code = prepared.make_code().unwrap();
+        assert_ne!(first, code);
+        assert!(!prepared.ready(), "a code shown, not said kept");
+        prepared.set_passphrase(Some("my own long passphrase"), "").unwrap();
+        assert!(prepared.set_passphrase(Some("short"), "").is_err());
+        assert!(!base.exists(), "nothing written while it is prepared");
+        assert!(prepared.confirm_code() && prepared.ready());
+        let kept = std::cell::Cell::new(0);
+        let store = make_prepared(&folders, prepared, "test", &|_, _| {
+            kept.set(kept.get() + 1);
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!(kept.get(), 1, "its key kept before the store is made");
+        drop(store);
+        assert_eq!(ways(&folders).iter().map(|w| w.kind.as_str()).collect::<Vec<_>>(), ["code", "passphrase"]);
+        assert_eq!(recover_with_code(&folders, &first).unwrap_err(), KeyError::WrongCode, "the code made first stopped");
+        let key = recover_with_code(&folders, &code).unwrap();
+        assert_eq!(recover_with_passphrase(&folders, "my own long passphrase").unwrap().bytes(), key.bytes());
+        assert!(Store::open(&folders, &key, Options::default()).is_ok());
+        // The choice to keep it in clear: written, read, taken away.
+        assert!(!kept_in_clear(&folders));
+        keep_in_clear(&folders, true).unwrap();
+        assert!(kept_in_clear(&folders));
+        keep_in_clear(&folders, false).unwrap();
+        assert!(!kept_in_clear(&folders));
         let _ = std::fs::remove_dir_all(&base);
     }
 

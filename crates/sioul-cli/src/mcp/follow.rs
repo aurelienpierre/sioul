@@ -129,6 +129,8 @@ mod unix {
         settle: Duration,
         probe: Probe,
         exec: Exec,
+        /// The store went back in clear and the program could not run again: said once.
+        went_said: bool,
     }
 
     impl Follow {
@@ -136,7 +138,7 @@ mod unix {
         pub fn start() -> Option<Follow> {
             let (resolved, running) = own_program()?;
             let path = started_as(&running).unwrap_or(resolved);
-            Some(Follow { path, arguments: std::env::args_os().collect(), running, own: true, seen: None, failed: None, settle: SETTLE, probe: try_it, exec })
+            Some(Follow { path, arguments: std::env::args_os().collect(), running, own: true, seen: None, failed: None, settle: SETTLE, probe: try_it, exec, went_said: false })
         }
 
         /// A file followed as if it were the program, tried by `probe` and
@@ -144,7 +146,7 @@ mod unix {
         #[cfg(test)]
         pub fn of_file(path: &Path, probe: Probe, exec: Exec) -> Follow {
             let running = Stat::of(path).expect("a file to follow");
-            Follow { path: path.to_path_buf(), arguments: vec!["sioul".into(), "mcp".into()], running, own: false, seen: None, failed: None, settle: Duration::ZERO, probe, exec }
+            Follow { path: path.to_path_buf(), arguments: vec!["sioul".into(), "mcp".into()], running, own: false, seen: None, failed: None, settle: Duration::ZERO, probe, exec, went_said: false }
         }
 
         /// Between two messages, while nothing the client sent waits unread:
@@ -163,6 +165,18 @@ mod unix {
         /// to the new program in its environment when there is one; `kept`
         /// says why a new program could not run, this one going on.
         pub fn step(&mut self, handover: Option<&str>, kept: impl FnOnce(&str)) {
+            // What Sioul keeps here went back in clear (the store's settings page): this
+            // process keeps the store it opened, so the same program runs again in its place,
+            // in clear, rather than write into a store that went (docs/store.md, "Back in clear").
+            if self.own && !self.went_said && sioul_core::sealed::files::profile_store_went() {
+                self.went_said = true;
+                let error = match yours_alone(&self.path) {
+                    Ok(()) => (self.exec)(&self.path, &self.arguments, handover).to_string(),
+                    Err(why) => why,
+                };
+                kept(&format!("what Sioul keeps here went back in clear, but the program could not start again ({error}); close it and start it again"));
+                return;
+            }
             let Some(new) = self.replacement() else {
                 self.seen = None;
                 return;
