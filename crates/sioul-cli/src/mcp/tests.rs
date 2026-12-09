@@ -561,6 +561,12 @@ fn server() -> Server {
     Server::new(&home().config, "en")
 }
 
+/// The rules' file (`store::path`), written by one test at a time.
+fn rules_lock() -> std::sync::MutexGuard<'static, ()> {
+    static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
 /// The spam filter's state, written or watched by one test at a time.
 fn spam_lock() -> std::sync::MutexGuard<'static, ()> {
     static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
@@ -860,6 +866,7 @@ fn the_tools_listed() {
 #[test]
 fn rules_written_by_agents_stay_within_what_is_open_to_them() {
     use sioul_core::wiring::store::{self, Rules};
+    let _rules = rules_lock();
     let home = home();
     let mut server = server();
     let catalogue = ask(&mut server, "resources/read", json!({"uri": "sioul:rules/catalogue.json"}));
@@ -1060,6 +1067,15 @@ fn rules_about_texts_reach_an_agent_only_behind_the_texts_switch() {
     let said = format!("{items:?}");
     assert!(!items.is_empty() && items.iter().all(|item| item.kind == "text"), "{said}");
     assert!(!said.contains("Zeugma") && !said.contains("+33261910000"), "{said}");
+    // The person's own rule about texts: listed to an agent behind the switch alone (review of rules-3-4, B4).
+    let _rules = rules_lock();
+    let saved = super::write::one_rule_shape(&json!({"on": true, "when": {"type": "text", "event": "arrives", "match": "all", "if": []}, "then": {"type": "none", "action": "tell", "with": {"level": "quiet"}}})).unwrap();
+    let id = sioul_core::wiring::store::Rules::change(&sioul_core::wiring::store::path(), |rules| rules.put(saved, 0)).unwrap().unwrap();
+    let off = call(&mut server, "list_rules", json!({"id": id.clone()}));
+    assert!(off["isError"] == true || off["structuredContent"]["rules"].as_array().is_none_or(Vec::is_empty), "{off}");
+    let on = call(&mut Server::new(&texts_on.config_path, "en"), "list_rules", json!({"id": id.clone()}));
+    assert_eq!((on["isError"].clone(), on["structuredContent"]["rules"][0]["id"].clone()), (json!(false), json!(id)), "{on}");
+    let _ = sioul_core::wiring::store::Rules::change(&sioul_core::wiring::store::path(), |rules| rules.rules.retain(|r| r.id != id));
 }
 
 /// A site's news reaches an agent by its address and type alone (review of
