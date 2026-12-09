@@ -110,7 +110,7 @@ fn each_new_field_is_read_and_named() {
     let sms = a_text("phone-a", "+33612345678", "Your parcel waits at the shop", "2026-11-23T09:30");
     let fr = crate::phones::chosen(Some("FR"), "fr_FR");
     let from_card = super::of_text(&sms, "+33612345678", Some(("card-1", "Ilsa Fernwood")), "safe", "Small phone", fr, &zone);
-    let clock = super::of_clock(&mode(crate::areas::Time::Work, crate::quiet::Reason::Working, Some("2026-11-23T17:00")), None, &at_zoned("2026-11-23T09:05"));
+    let clock = super::of_clock(&mode(crate::areas::Time::Work, crate::quiet::Reason::Working, Some("2026-11-23T17:00")), None, &at_zoned("2026-11-23T09:05"), &Default::default());
     let work = clock.iter().find(|i| i.list == "moment").unwrap();
     let mark = crate::bookmarks::Bookmark { format: 1, id: "b1".into(), title: "Hosts list".into(), address: Some("https://list.example/hosts".into()), file: None, folder: "Health".into(), categories: vec!["HDS".into()], note: String::new(), links: vec!["sioul:project/home".into()], made: "2026-11-23T11:00:00+00:00".into(), changed: String::new() };
     let bookmark = super::of_bookmark(&mark);
@@ -254,8 +254,8 @@ fn a_rule_on_the_clock_tells_at_the_moment_s_start_never_in_a_pause_or_a_do_not_
     let tell = rule("r-work", "clock", "moment-begins", vec![condition("moment", "is", &["work"])], ("none", "tell"), vec![("level", text("now")), ("words", text("Start with the first step"))]);
     let morning = at_zoned("2026-11-23T08:55");
     let nine = at_zoned("2026-11-23T09:00");
-    let leisure = super::of_clock(&mode(Time::Leisure, Reason::Evening, Some("2026-11-23T09:00")), None, &morning);
-    let work = super::of_clock(&mode(Time::Work, Reason::Working, Some("2026-11-23T12:00")), None, &nine);
+    let leisure = super::of_clock(&mode(Time::Leisure, Reason::Evening, Some("2026-11-23T09:00")), None, &morning, &Default::default());
+    let work = super::of_clock(&mode(Time::Work, Reason::Working, Some("2026-11-23T12:00")), None, &nine, &std::collections::BTreeMap::from([("work", at("2026-11-23T09:00"))]));
     let mut memory = Memory::load(&dir.join("memory.json"));
     assert!(pass(&engine(&dir, "desk", vec![tell.clone()], &morning, true), &leisure, "clock", &mut memory).done.is_empty(), "the first look");
     // Work begins in a do-not-disturb: refused for the moment, nothing told.
@@ -267,7 +267,7 @@ fn a_rule_on_the_clock_tells_at_the_moment_s_start_never_in_a_pause_or_a_do_not_
     assert!(pass(&engine(&dir, "desk", vec![tell.clone()], &at_zoned("2026-11-23T09:02"), true), &work, "clock", &mut memory).notices.is_empty(), "once");
     // A pause begins: a rule about it never tells while it holds every notice.
     let pause_rule = rule("r-pause", "clock", "moment-begins", vec![condition("moment", "is", &["pause"])], ("none", "tell"), vec![("level", text("now"))]);
-    let paused = super::of_clock(&mode(Time::Sleep, Reason::Paused, None), Some(at("2026-11-23T10:00")), &at_zoned("2026-11-23T10:00"));
+    let paused = super::of_clock(&mode(Time::Sleep, Reason::Paused, None), Some(at("2026-11-23T10:00")), &at_zoned("2026-11-23T10:00"), &Default::default());
     assert_eq!(paused[1].fields["moment"], ["pause"]);
     let mut memory = Memory::load(&dir.join("memory-2.json"));
     assert!(pass(&engine(&dir, "desk", vec![pause_rule.clone()], &morning, true), &leisure, "clock", &mut memory).done.is_empty());
@@ -279,6 +279,42 @@ fn a_rule_on_the_clock_tells_at_the_moment_s_start_never_in_a_pause_or_a_do_not_
     let came = pass(&engine(&dir, "desk", vec![day], &nine, true), &work, "clock", &mut memory);
     assert_eq!(came.notices.len(), 1, "{:?}", came.refused);
     assert_eq!(super::moments_of(&mode(Time::Any, Reason::NoHours, None)), Vec::<&str>::new(), "no hours set: no moment");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// C1 (review of rules-3-4): a moment begins once. "A little longer" (its
+/// end moved), admin hours beginning inside work's, or a time zone that
+/// reads its start an hour off while it lasts never begin it again; work
+/// after lunch does; another device that wakes during it tells nothing more.
+/// Its start is found by the hours (`began_of`), to the minute.
+#[test]
+fn a_moment_begins_once() {
+    use crate::areas::{Area, Time};
+    use crate::quiet::Reason;
+    let dir = scratch("begins-once");
+    let tell = rule("r-work", "clock", "moment-begins", vec![condition("moment", "is", &["work"])], ("none", "tell"), vec![("level", text("now"))]);
+    let morning = at_zoned("2026-11-23T08:55");
+    let leisure = super::of_clock(&mode(Time::Leisure, Reason::Evening, Some("2026-11-23T09:00")), None, &morning, &Default::default());
+    let clock = |now: &str, time: Time, until: &str, began: &str| {
+        let began = std::collections::BTreeMap::from([("work", at(began)), ("admin", at("2026-11-23T14:00"))]);
+        super::of_clock(&mode(time, Reason::Working, Some(until)), None, &at_zoned(now), &began)
+    };
+    let told = |device: &str, now: &str, items: &[Item], memory: &mut Memory| pass(&engine(&dir, device, vec![tell.clone()], &at_zoned(now), true), items, "clock", memory).notices.len();
+    let mut desk = Memory::load(&dir.join("desk.json"));
+    let mut phone = Memory::load(&dir.join("phone.json"));
+    assert_eq!((told("desk", "2026-11-23T08:55", &leisure, &mut desk), told("phone", "2026-11-23T08:55", &leisure, &mut phone)), (0, 0), "the first look");
+    assert_eq!(told("desk", "2026-11-23T09:05", &clock("2026-11-23T09:05", Time::Work, "2026-11-23T12:00", "2026-11-23T09:00"), &mut desk), 1, "work begins");
+    // The phone wakes at eleven: the same moment, told already.
+    assert_eq!(told("phone", "2026-11-23T11:00", &clock("2026-11-23T11:00", Time::Work, "2026-11-23T12:00", "2026-11-23T09:00"), &mut phone), 0, "once on every device");
+    // After lunch: work begins anew.
+    assert_eq!(told("desk", "2026-11-23T13:05", &clock("2026-11-23T13:05", Time::Work, "2026-11-23T17:00", "2026-11-23T13:00"), &mut desk), 1, "work after lunch");
+    // Admin hours begin inside work's; "A little longer"; a time zone that reads its start an hour off.
+    assert_eq!(told("desk", "2026-11-23T14:05", &clock("2026-11-23T14:05", Time::Several(Area::MIXED), "2026-11-23T17:00", "2026-11-23T13:00"), &mut desk), 0, "admin begins, work goes on");
+    assert_eq!(told("desk", "2026-11-23T17:00", &clock("2026-11-23T17:00", Time::Work, "2026-11-23T18:00", "2026-11-23T13:00"), &mut desk), 0, "a little longer");
+    assert_eq!(told("desk", "2026-11-23T17:30", &clock("2026-11-23T17:30", Time::Work, "2026-11-23T18:00", "2026-11-23T12:00"), &mut desk), 0, "a time zone");
+    // Its start, by the hours, to the minute: work from 09:00 to 12:00, read at 11:07.
+    let hours = |z: &jiff::Zoned| if (9..12).contains(&z.hour()) { vec!["work"] } else { vec!["leisure"] };
+    assert_eq!(super::began_of(&at_zoned("2026-11-23T11:07"), hours).get("work"), Some(&at("2026-11-23T09:00")));
     let _ = std::fs::remove_dir_all(&dir);
 }
 
