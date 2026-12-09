@@ -148,9 +148,20 @@ Item {
             compare(JSON.stringify(mock.calls[1]), JSON.stringify(["remove", "local/old", ""]))
         }
 
-        // An account no longer set up: removed from this device alone, its button saying so.
+        // An account no longer set up: removed from this device alone, its button saying so,
+        // its items going with it unless moved by your choice (review S8).
         function test_an_account_no_longer_set_up() {
             const card = open("gone/list", "Synced tasks", 1344)
+            verify(shown(card, "removalWithIt")[0].checked, "with it, by default")
+            compare(main(card).text, "agenda-forget-confirm")
+            mouseClick(main(card))
+            compare(JSON.stringify(mock.calls[1]), JSON.stringify(["remove", "gone/list", ""]))
+        }
+
+        function test_an_account_no_longer_set_up_says_so() {
+            const card = open("gone/list", "Synced tasks", 1344)
+            mouseClick(shown(card, "removalMove")[0])
+            compare(main(card).text, "agenda-remove-move-confirm")
             mouseClick(shown(card, "removalWithIt")[0])
             compare(main(card).text, "agenda-forget-confirm")
             compare(shown(card, "removalNote")[0].text, "Its account is no longer set up: it is removed from this device alone.")
