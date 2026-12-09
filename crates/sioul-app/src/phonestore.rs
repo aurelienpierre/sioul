@@ -55,6 +55,23 @@ pub(crate) fn asked_here() -> bool {
     cfg!(target_os = "android") || std::env::var_os("SIOUL_SEAL_WHEN_ASKED").is_some() || sioul_sync::storekey::kept_in_clear(&sioul_core::sealed::Folders::of_profile())
 }
 
+/// Whether a start goes on with a move by itself, off the window's thread
+/// (`resume`), rather than through the screen before the window: only where
+/// the sealing is the person's choice (`asked`), and on a computer never a
+/// first sealing (`first`: nothing moved in yet) whose recovery code is not
+/// kept: that one goes to the gate's first screen, as since 0.2.6 (review of
+/// store-settings: the in-clear mark had routed it here, sealing without a
+/// code). A phone has no such screen and goes on as before.
+pub(crate) fn resumes(asked: bool, phone: bool, first: bool, code_kept: bool) -> bool {
+    asked && (phone || !first || code_kept)
+}
+
+/// `resumes` for this device and profile.
+pub(crate) fn resumes_here(first: bool) -> bool {
+    let code_kept = sioul_sync::storekey::ways(&sioul_core::sealed::Folders::of_profile()).iter().any(|w| w.kind == "code");
+    resumes(asked_here(), cfg!(target_os = "android"), first, code_kept)
+}
+
 fn sealed() -> bool {
     sioul_core::sealed::opened().is_ok()
 }
@@ -274,8 +291,20 @@ pub(crate) fn unseal() -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::why_not_offered;
+    use super::{resumes, why_not_offered};
     use crate::backend::tr;
+
+    /// A computer whose person put it back in clear (the in-clear mark) never seals at a start
+    /// without the gate's first screen unless a recovery code is kept; a move begun goes on; a
+    /// phone goes on as before; a computer that did not ask always goes to the gate.
+    #[test]
+    fn a_first_sealing_goes_on_alone_only_with_its_code_kept() {
+        assert!(!resumes(true, false, true, false), "a computer's first sealing without a code: the gate");
+        assert!(resumes(true, false, true, true), "the page's sealing cut short, its code kept: goes on");
+        assert!(resumes(true, false, false, false), "a move begun goes on");
+        assert!(resumes(true, true, true, false), "a phone has no gate");
+        assert!(!resumes(false, false, false, true), "not asked here: the gate");
+    }
 
     /// The card never stands empty on a phone: when the sealing is not
     /// offered, a line says why, unless another line of the card says it.

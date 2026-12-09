@@ -110,6 +110,13 @@ impl Store {
     /// A new store under an id made before (`new_id`): its key is kept in the
     /// keyring under that id before anything is written here.
     pub fn create_with(folders: &Folders, id: &str, key: &RootKey, options: Options) -> Result<Store, Error> {
+        Store::create_with_ways(folders, id, key, options, Vec::new())
+    }
+
+    /// A new store as `create_with`, its ways back in its `store.toml` from the
+    /// first write of it: never a store whose ways a cut left out (the sealing
+    /// from the settings, whose recovery code was said kept before).
+    pub fn create_with_ways(folders: &Folders, id: &str, key: &RootKey, options: Options, ways: Vec<super::storefile::Way>) -> Result<Store, Error> {
         refuse_synced(folders, &options)?;
         if id.is_empty() || !id.bytes().all(|b| b.is_ascii_hexdigit()) {
             return Err(Error::Refused("a store's id is hexadecimal".to_string()));
@@ -135,7 +142,8 @@ impl Store {
         for root in Root::ALL {
             disk::private_dir(&folders.sealed(root)).map_err(|e| Error::Io(format!("{}: {e}", folders.sealed(root).display())))?;
         }
-        let file = StoreFile::new(id.clone(), &keys);
+        let mut file = StoreFile::new(id.clone(), &keys);
+        file.ways = ways;
         let store = Store::made(folders, id, keys, options);
         // Each root's list of folders, empty, then `store.toml` last: a list missing beside it is damage.
         // The mark says, until then, that the sealed files there are only a creation's, cut short.
