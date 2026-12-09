@@ -156,7 +156,7 @@ fn each_new_field_is_read() {
     let contract = super::of_contract(&crate::contracts::Contract { id: "c-home".into(), title: "Home insurance".into(), party: "Insure Example".into(), ..Default::default() }, day("2026-11-23"));
     let config: crate::config::Config = toml::from_str(BANK).unwrap();
     let sites = crate::sites::sites(&config);
-    let notice = super::of_site_notice(&sites[0], &crate::sites::Notice { site: "bank".into(), title: "New statement".into(), text: "Your November statement is ready".into(), at: at("2026-11-23T08:00"), told: false });
+    let notice = super::of_site_notice(&sites[0], &crate::sites::Notice { site: "bank".into(), title: "New statement".into(), text: "Your November statement is ready".into(), at: at("2026-11-23T08:00"), told: false, seen: 0 });
     let file = super::of_site_file(&sites[0], Path::new("/held/statement.pdf"), "statement-november.pdf", "application/pdf", "abc");
     let chat = super::of_site(&sites[1]);
     let cases: Vec<(&Item, &str, &str, &[&str], &str)> = vec![
@@ -200,7 +200,7 @@ fn each_new_field_is_read() {
     assert!(holds(&When::default(), &paper) && holds(&When::default(), &contract), "yours: no condition needed");
     assert!(!holds(&When::default(), &letter) && !holds(&When::default(), &notice), "from others: a condition needed");
     assert_eq!(letter.title, "Tax office", "a letter by its sender");
-    assert_ne!(notice.address, super::of_site_notice(&sites[0], &crate::sites::Notice { site: "bank".into(), title: "Another".into(), text: String::new(), at: 1, told: false }).address, "one object for each news");
+    assert_ne!(notice.address, super::of_site_notice(&sites[0], &crate::sites::Notice { site: "bank".into(), title: "Another".into(), text: String::new(), at: 1, told: false, seen: 0 }).address, "one object for each news");
     assert_eq!(crate::wiring::objects::base_of(&notice.address), "sioul:site/bank", "tied to its site");
 }
 
@@ -564,4 +564,21 @@ fn a_renewal_begins_at_one_moment_in_every_zone() {
     };
     assert_eq!(in_zone("Pacific/Kiritimati"), in_zone("America/Los_Angeles"));
     assert_eq!(in_zone("Europe/Paris"), super::lasting_from(day("2026-11-20")));
+}
+
+/// A site's news seen (its site opened) before the rules' pass still reaches
+/// a rule about it for an hour, as the same object; then it is forgotten.
+#[test]
+fn a_site_s_news_seen_at_once_still_reaches_the_rules() {
+    let config: crate::config::Config = toml::from_str(BANK).unwrap();
+    let sites = crate::sites::sites(&config);
+    let mut notices = crate::sites::Notices::default();
+    notices.add(crate::sites::Notice { site: "bank".into(), title: "New statement".into(), text: String::new(), at: 1_000, told: false, seen: 0 });
+    let before = super::site_notices_of(&sites, &notices);
+    notices.seen_at("bank", 2_000);
+    assert!(notices.notices.is_empty(), "the Porch's row gone");
+    let after = super::site_notices_of(&sites, &notices);
+    assert_eq!(before.iter().map(|i| &i.address).collect::<Vec<_>>(), after.iter().map(|i| &i.address).collect::<Vec<_>>(), "the same object for the rules");
+    notices.seen_at("chat", 2_000 + crate::sites::GONE_KEPT + 1);
+    assert!(super::site_notices_of(&sites, &notices).is_empty(), "forgotten after an hour");
 }
