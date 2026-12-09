@@ -435,10 +435,10 @@ fn make_prepared(folders: &Folders, prepared: Prepared, origin: &'static str, ke
     }
     let Prepared { id, key, code, passphrase, .. } = prepared;
     keep_key(&id, &key)?;
-    let store = Store::create_with(folders, &id, &key, Options::for_profile(origin)).map_err(|e| KeyError::Other(e.to_string()))?;
-    for way in code.into_iter().chain(passphrase) {
-        keep_way(folders, &key, way)?;
-    }
+    // The ways in store.toml from its first write: a cut never leaves a store without the code
+    // said kept, which a start would then go on sealing into (review of store-settings).
+    let ways: Vec<Way> = code.into_iter().chain(passphrase).collect();
+    let store = Store::create_with_ways(folders, &id, &key, Options::for_profile(origin), ways).map_err(|e| KeyError::Other(e.to_string()))?;
     remember(&key);
     Ok(store)
 }

@@ -675,6 +675,7 @@ pub fn run() -> i32 {
     // After the hand-over: a window already open takes the request, and nothing
     // is sealed by a start that leaves at once (review-finish F2).
     let begin = sioul_sync::storekey::begin("window");
+    let resumes = matches!(begin, sioul_sync::storekey::Begin::Move { made } if phonestore::resumes_here(made));
     match &begin {
         sioul_sync::storekey::Begin::Plain(why) => eprintln!("Sioul: what Sioul keeps here stays in clear this time: {why}"),
         // A failure, not a choice: the window says it once, with why (`store-not-sealed`).
@@ -684,7 +685,8 @@ pub fn run() -> i32 {
         }
         // A phone's sealing stopped half way: gone on with where it stopped, off the window's
         // thread, its progress on the card; the window opens meanwhile (phonestore.rs).
-        sioul_sync::storekey::Begin::Move { .. } if phonestore::asked_here() => phonestore::resume(),
+        // A first sealing without its recovery code kept goes to the screen before the window instead.
+        sioul_sync::storekey::Begin::Move { .. } if resumes => phonestore::resume(),
         // A phone has no screen before the window: what Sioul keeps stays closed, never read
         // nor written in clear beside it, and the window says why on its card.
         sioul_sync::storekey::Begin::NeedsKey(e) if cfg!(target_os = "android") => eprintln!("Sioul: what Sioul keeps here is not open: {e}"),
@@ -698,7 +700,7 @@ pub fn run() -> i32 {
     // keyring does (G5), and the window opens whatever the move left in clear,
     // said once (G1).
     #[cfg(not(target_os = "android"))]
-    if matches!(begin, sioul_sync::storekey::Begin::NeedsKey(_)) || (matches!(begin, sioul_sync::storekey::Begin::Move { .. }) && !phonestore::asked_here()) {
+    if matches!(begin, sioul_sync::storekey::Begin::NeedsKey(_)) || (matches!(begin, sioul_sync::storekey::Begin::Move { .. }) && !resumes) {
         let made = matches!(begin, sioul_sync::storekey::Begin::Move { made: true });
         if !gate(made) {
             return 1;
