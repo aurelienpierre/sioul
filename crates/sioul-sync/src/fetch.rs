@@ -459,7 +459,7 @@ pub fn watch(account: &Account, password: &str, control: &Control, mut report: i
                     if parked.again(kept.as_deref()) || asked {
                         // Asked by the person: the refused password may go once more (`hostclock`).
                         if asked {
-                            crate::hostclock::forgive_host(&crate::hostclock::of_server(&server.host, server.port));
+                            crate::hostclock::forgive_login(&crate::hostclock::of_server(&server.host, server.port), &server.login);
                         }
                         password = kept.unwrap_or(password);
                         break;

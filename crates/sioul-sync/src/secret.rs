@@ -283,8 +283,8 @@ pub fn save(account: &Account, password: &str) -> Result<(), SyncError> {
     }
     let (entry, password) = (entry(account)?, password.to_string());
     guarded_write(move || entry.set_password(&password).map_err(|e| SyncError::Keyring(e.to_string())))?;
-    // A new password: every one refused before may be tried again (`hostclock`).
-    crate::hostclock::forgive_logins();
+    // A new password: this account's refusals lifted, at each of its servers, and no other account's (`hostclock`).
+    crate::hostclock::forgive_account(account);
     Ok(())
 }
 
