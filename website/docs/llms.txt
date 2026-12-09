@@ -5,8 +5,9 @@
 Use the guide in the language you prefer:
 
 - [French documentation index](https://sioul.aurelienpierre.com/fr/llms.txt)
-- [Complete Markdown site mirror](https://sioul.aurelienpierre.com/ai/llms.txt): plain Markdown copies of all English website pages, including the developer notes, without rendered HTML or site navigation.
-- [Full website text](https://sioul.aurelienpierre.com/llms-full.txt): every Markdown page, concatenated with a language and page heading.
+- [Every English page in Markdown](https://sioul.aurelienpierre.com/ai/llms.txt): one line per page of the guide, the other pages and the developers' notes, with what each says. Each page is also a plain Markdown file of its own, beneath `/ai/` (the guide's settings page is `/ai/guide/settings.md`): read the pages you need, one at a time.
+- [Every French page in Markdown](https://sioul.aurelienpierre.com/fr/ai/llms.txt): the same for the French guide, beneath `/fr/ai/`.
+- On a computer where Sioul is installed, the same documentation is offline: `sioul docs` prints the index, `sioul docs <page>` one page, `--section` one section of it, `--search` the pages about a few words; MCP clients have the `docs` tool.
 
 ## Getting started and AI agents
 

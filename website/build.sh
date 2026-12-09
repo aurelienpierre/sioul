@@ -358,84 +358,94 @@ if [ "$api_only" = no ]; then
     # Zensical skips dot folders: the funding manifest's pointer is copied by hand.
     cp -r "$here/docs/.well-known" "$here/site/.well-known"
 
-    # Give AI agents the whole website's Markdown source: no rendered pages,
-    # sidebar, or hand-maintained duplicate. Keep the directory layout so
-    # relative links between copied pages continue to work. The indexes and
-    # llms-full.txt are generated from the pages present; front matter is metadata.
+    # Give AI agents the website's Markdown source, page by page: no rendered
+    # pages, sidebar, or hand-maintained duplicate. The directory layout is
+    # kept so relative links between copied pages continue to work. Each
+    # language gets an index, ai/llms.txt and fr/ai/llms.txt: one line per
+    # page, its title and the description of its front matter (else its
+    # first sentence), the guide first, then the other pages, then the
+    # developers' notes. No file holds every page at once: the English guide
+    # alone is about 1.7 MB, more than an agent reads (docs/mcp.md, "The
+    # offline website documentation"). /llms.txt and /fr/llms.txt, the site's
+    # own pages, point here.
     python3 - "$here" <<'PY'
 import re
 import sys
 from pathlib import Path
 
 website = Path(sys.argv[1]).resolve()
-lines_full = [
-    "# Sioul — complete website documentation / documentation complète du site",
-    "",
-    "> Complete content pages in Markdown, grouped by language. The page headings identify their published addresses. / Pages de contenu complètes en Markdown, classées par langue. Les titres indiquent leur adresse publiée.",
-]
-target_full = website / "site" / "llms-full.txt"
+front_matter = re.compile(r"\A---\r?\n(.*?)\r?\n---\r?\n", re.S)
+
+
+def field(meta: str, key: str) -> str:
+    """A front matter's value of `key`, unquoted; "" when it has none."""
+    found = re.search(rf"^{key}:\s*(.*)$", meta, re.M)
+    if not found:
+        return ""
+    value = found.group(1).strip()
+    if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+        value = value[1:-1]
+    return value.strip()
+
+
+def first_sentence(body: str) -> str:
+    """The first sentence of the first paragraph of text, at most 200 characters."""
+    for paragraph in body.split("\n\n"):
+        paragraph = paragraph.strip()
+        if paragraph and not paragraph.startswith(("#", "<", "!", "|", "```", "-", "*", ">")):
+            flat = " ".join(paragraph.split())
+            sentence = flat.split(". ")[0].rstrip(".") + "."
+            return sentence if len(sentence) <= 200 else sentence[:199].rstrip() + "…"
+    return ""
+
 
 for source, target, language in (
     (website / "docs", website / "site" / "ai", "en"),
     (website / "fr" / "docs", website / "site" / "fr" / "ai", "fr"),
 ):
-    pages = sorted(source.rglob("*.md"))
     target.mkdir(parents=True, exist_ok=True)
-    entries = []
-    for page in pages:
+    groups = {"guide": [], "other": [], "dev": []}
+    for page in sorted(source.rglob("*.md")):
         relative = page.relative_to(source)
-        content = page.read_text(encoding="utf-8")
-        content = re.sub(r"\A---\r?\n.*?\r?\n---\r?\n", "", content, count=1, flags=re.S)
+        text = page.read_text(encoding="utf-8")
+        found = front_matter.match(text)
+        meta = found.group(1) if found else ""
+        content = text[found.end():] if found else text
         destination = target / relative
         destination.parent.mkdir(parents=True, exist_ok=True)
         destination.write_text(content, encoding="utf-8")
         heading = re.search(r"^#\s+(.+)$", content, re.M)
-        title = heading.group(1).strip() if heading else relative.stem.replace("-", " ").title()
+        title = field(meta, "title") or (heading.group(1).strip() if heading else relative.stem.replace("-", " ").title())
         title = re.sub(r"\s*\{#.+\}$", "", title)
-        entries.append((relative.as_posix(), title))
+        description = field(meta, "description") or first_sentence(content)
+        group = relative.parts[0] if len(relative.parts) > 1 and relative.parts[0] in groups else "other"
+        groups[group].append((relative.as_posix(), title, description))
 
     if language == "fr":
         lines = [
             "# Documentation Sioul en Markdown",
             "",
-            "> Copies en Markdown de toutes les pages du site écrites en Markdown, publiées avec le site. Les pages sont organisées par sujet et leurs liens relatifs sont conservés.",
+            "> Chaque page du site français, en Markdown, une ligne par page : son titre, son adresse et ce qu’elle dit. Chaque page est un fichier Markdown à part, à lire seul ; ses liens relatifs sont conservés. Aucun fichier ne réunit toutes les pages.",
             "",
-            "Pour configurer Sioul, commencez par [Les paramètres](guide/settings.md), puis consultez [Utiliser un agent d’IA](guide/ai-agent.md) et [Installer](guide/install.md).",
-            "",
-            "## Toutes les pages",
-            "",
+            "Pour configurer Sioul, commencez par [Les paramètres](guide/settings.md), puis lisez [Utiliser un agent d’IA](guide/ai-agent.md) et [Installer](guide/install.md). Un agent sur un ordinateur où Sioul est installé lit la même documentation sans réseau : `sioul docs` dans un terminal, ou l’outil `docs` du serveur MCP. Les notes des développeurs sont en anglais : [index anglais](https://sioul.aurelienpierre.com/ai/llms.txt).",
         ]
+        headings = {"guide": "Le guide", "other": "Les autres pages", "dev": "Les notes des développeurs"}
     else:
         lines = [
             "# Sioul documentation in Markdown",
             "",
-            "> Plain Markdown copies of every website page authored in Markdown, published alongside the website. Pages are grouped by subject and relative links are preserved.",
+            "> Every page of the English website in Markdown, one line per page: its title, its address and what it says. Each page is a separate Markdown file, to be read on its own; relative links are preserved. No file holds every page at once.",
             "",
-            "For setup, start with [Settings](guide/settings.md), then read [Using an AI agent](guide/ai-agent.md) and [Install](guide/install.md).",
-            "",
-            "## All pages",
-            "",
+            "For setup, start with [Settings](guide/settings.md), then read [Using an AI agent](guide/ai-agent.md) and [Install](guide/install.md). An agent on a computer where Sioul is installed reads the same documentation offline: `sioul docs` in a terminal, or the MCP server's `docs` tool. French pages: [French index](https://sioul.aurelienpierre.com/fr/ai/llms.txt).",
         ]
-    lines.extend(f"- [{title}]({path})" for path, title in entries)
+        headings = {"guide": "The guide", "other": "Other pages", "dev": "Developers' notes"}
+    for group, entries in groups.items():
+        if not entries:
+            continue
+        lines.extend(["", f"## {headings[group]}", ""])
+        separator = "\u202f: " if language == "fr" else ": "
+        lines.extend(f"- [{title}]({path})" + (f"{separator}{description}" if description else "") for path, title, description in entries)
     (target / "llms.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
-
-    if language == "fr":
-        lines_full.append("\n---\n\n## Français")
-
-    prefix = "/fr" if language == "fr" else ""
-    for path, title in entries:
-        relative = Path(path)
-        route = f"{prefix}/{relative.with_suffix('.html').as_posix()}"
-        if route.endswith("/index.html"):
-            route = route.removesuffix("index.html")
-        content = (target / relative).read_text(encoding="utf-8").strip()
-        source_path = f"website/{'fr/' if language == 'fr' else ''}docs/{path}"
-        if language == "en" and path.startswith("dev/") and path.removeprefix("dev/") not in {"index.md", "api.md", "qml.md"}:
-            source_path = f"docs/{path.removeprefix('dev/')}"
-        label = "Français" if language == "fr" else "English"
-        lines_full.append(f"\n---\n\n### {label} · {route} · {title}\n\nSource: `{source_path}`\n\n{content}\n")
-
-target_full.write_text("\n".join(lines_full) + "\n", encoding="utf-8")
 PY
 fi
 
