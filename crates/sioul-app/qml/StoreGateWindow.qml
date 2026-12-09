@@ -355,6 +355,7 @@ ApplicationWindow {
             // The first sealing done: the ways back offered once, then the window.
             WaysBack {
                 visible: sioul.stage === "offer"
+                addOnly: true
                 Layout.fillWidth: true
                 sioul: window.gateObject
                 theme: theme
