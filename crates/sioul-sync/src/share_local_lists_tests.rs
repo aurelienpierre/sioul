@@ -64,3 +64,37 @@ fn a_local_list_renamed_or_removed_reaches_every_device_and_stays_removed() {
     assert!(!phone.path(&format!("{DIR}/b.ics")).exists(), "what the phone did not change goes there too");
     assert!(!phone.path(&format!("{DIR}/displayname")).exists(), "its name goes with it");
 }
+
+/// A task added on a device that was away while another removed the list
+/// is never lost: on every device it lands in the removed list's copy set
+/// aside, never in a hidden folder (the review of agenda-crud, B2).
+#[test]
+fn a_task_added_while_away_is_not_lost_to_a_removal() {
+    let base = scratch("local-list-review-b2");
+    let folder = base.join("Sync").join("Sioul");
+    let key = quick_key(&folder, "four words make a passphrase").unwrap();
+    let (desk, phone) = (Computer::new(&base, "desk"), Computer::new(&base, "phone"));
+    desk.write(STATE, &toml::to_string(&State { components: vec!["VTODO".into()], ..State::default() }).unwrap());
+    desk.write(&format!("{DIR}/displayname"), "Chores");
+    desk.write(&format!("{DIR}/a.ics"), &task("chores-a", "Water the plants"));
+    desk.exchange(&folder, &key, NOW);
+    phone.exchange(&folder, &key, NOW + MINUTE);
+    // The phone, away, adds a task; meanwhile the desk removes the list.
+    phone.write(&format!("{DIR}/c.ics"), &task("chores-c", "Buy stamps"));
+    let mut removed = state_on(&desk);
+    removed.removed = true;
+    desk.write(STATE, &toml::to_string(&removed).unwrap());
+    std::fs::remove_dir_all(desk.path(DIR)).unwrap();
+    desk.exchange(&folder, &key, NOW + 2 * MINUTE);
+    phone.exchange(&folder, &key, NOW + 3 * MINUTE);
+    desk.exchange(&folder, &key, NOW + 4 * MINUTE);
+    phone.exchange(&folder, &key, NOW + 5 * MINUTE);
+    for (who, c) in [("desk", &desk), ("phone", &phone)] {
+        let held = c.path(&format!("{DIR}/c.ics")).exists();
+        let shown = held && !state_on(c).removed;
+        let copies = c.path("state/removed-agendas");
+        let copied = std::fs::read_dir(&copies).into_iter().flatten().flatten().any(|e| std::fs::read_to_string(e.path()).unwrap_or_default().contains("chores-c"));
+        assert!(shown || copied, "{who}: “Buy stamps” shows in no list and is in no copy (on disk {held}, list removed {})", state_on(c).removed);
+        assert!(!held || shown, "{who}: no item left in a removed list's hidden folder");
+    }
+}

@@ -90,7 +90,11 @@ fn someone_elses(collection: &Collection) -> bool {
 /// alone); `refused`: its server refused its last removal, in words.
 pub(crate) fn line_of(config: &Config, collection: &Collection, agenda: &Agenda) -> serde_json::Value {
     let kept = State::load(&collection.state_path()).kept;
-    let refused = kept.strip_prefix("refused:").map(|status| say("agenda-remove-refused", &[("status", status.to_string())])).unwrap_or_default();
+    let refused = if kept == "meetings" {
+        tr().text("agenda-remove-found-meetings", None)
+    } else {
+        kept.strip_prefix("refused:").map(|status| say("agenda-remove-refused", &[("status", status.to_string())])).unwrap_or_default()
+    };
     serde_json::json!({
         "server": server_of(config, collection),
         "server_name": server_name(config, collection),
