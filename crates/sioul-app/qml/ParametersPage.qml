@@ -63,7 +63,7 @@ Item {
     // No tab for the rules: they have their own place, the last of the menu (RulesPage.qml, the
     // owner's word of 5 December 2026), and a tab holding only a link to it would be a second door
     // that says where they went (the interface's rule 1); SettingDoor.qml sends `rules` there.
-    readonly property var sections: ["look", "hours", "attention", "words", "reminders", "pauses", "files", "calls", "devices", "invoices", "extensions", "ai"]
+    readonly property var sections: ["look", "hours", "attention", "words", "reminders", "pauses", "files", "store", "calls", "devices", "invoices", "extensions", "ai"]
     // On Android. The system's; the layout test of the tabs sets it to
     // measure a phone's row (tst_settingstabs.qml).
     property bool android: Qt.platform.os === "android"
@@ -89,6 +89,8 @@ Item {
             return page.sioul.text("settings-about-pauses")
         case "files":
             return page.sioul.text("settings-about-files")
+        case "store":
+            return page.sioul.text("settings-about-store")
         case "calls":
             return page.sioul.text("settings-about-calls")
         case "devices":
@@ -252,8 +254,9 @@ Item {
         // What the tab "This phone" held is this device's card in Devices ("phone"); who rings
         // when, each phone's section Calls ("calls"); each app by time, a phone's card ("apps").
         // What this device is: that card too, its one place (no tab draws its row: section "device").
-        // What Sioul keeps here ("store", once in Sharing): this device's card, in its Details ("devices.store").
-        const older = { "notify": "attention.own", "dnd": "attention.dnd", "dnd.button": "attention.dnd", "dnd.focus": "attention.dnd", "dnd.pauses": "attention.dnd", "dnd.sleep": "attention.dnd", "dnd.people": "attention.circles", "phone": "devices.here", "calls": "devices.calls", "apps": "devices.apps", "device_kind": "devices.here", "store": "devices.store" }
+        // What Sioul keeps here: its own tab since 9 December 2026 ("store"; "devices.store" led to
+        // this device's card in Devices before).
+        const older = { "notify": "attention.own", "dnd": "attention.dnd", "dnd.button": "attention.dnd", "dnd.focus": "attention.dnd", "dnd.pauses": "attention.dnd", "dnd.sleep": "attention.dnd", "dnd.people": "attention.circles", "phone": "devices.here", "calls": "devices.calls", "apps": "devices.apps", "device_kind": "devices.here", "devices.store": "store" }
         key = older[key] || key
         if (key === "attention" || key.startsWith("attention.")) {
             page.showReaches(key)
@@ -301,7 +304,7 @@ Item {
             // A door into a device's card: its Details opened, its section unfolded, brought into
             // view by the tab once laid out (DevicesTab.reveal, `shown`); else the tab.
             const devices = devicesLoader.item as DevicesTab
-            if (devices && (["devices.here", "devices.calls", "devices.apps", "devices.store"].includes(toSetting.key) || toSetting.key.startsWith("devices.calls/"))) {
+            if (devices && (["devices.here", "devices.calls", "devices.apps"].includes(toSetting.key) || toSetting.key.startsWith("devices.calls/"))) {
                 devices.reveal(toSetting.key.slice("devices.".length))
                 return
             }
@@ -630,7 +633,23 @@ Item {
                         SharePanel {
                             sioul: page.sioul
                             theme: page.theme
-                            onStoreAsked: page.showSetting("devices.store")
+                            onStoreAsked: page.showSetting("store")
+                        }
+                    }
+                }
+
+                // What Sioul keeps on this device: sealed or in clear, how it opens, its ways back,
+                // a copy in clear, the check (StorePage.qml, docs/store.md, "Its settings").
+                Loader {
+                    active: page.section === "store"
+                    visible: active
+                    Layout.fillWidth: true
+                    Layout.bottomMargin: 24
+
+                    sourceComponent: Component {
+                        StorePage {
+                            sioul: page.sioul
+                            theme: page.theme
                         }
                     }
                 }
@@ -666,6 +685,7 @@ Item {
                             kindRow: page.rows.find(r => r.key === "device_kind") || null
                             onSave: (key, value, shown) => page.save(key, value, shown)
                             onSharingAsked: page.showSetting("files")
+                            onStoreAsked: page.showSetting("store")
                             // What a door opened in a card, laid out: at the top of the page.
                             onShown: item => page.bringIntoView(item)
                         }

@@ -33,7 +33,7 @@ fn main() {
         "qml/StorageMove.qml",
         "qml/StoreGateWindow.qml",
         "qml/WaysBack.qml",
-        "qml/StoreCard.qml",
+        "qml/StorePage.qml",
         "qml/Icon.qml",
         "qml/Caret.qml",
         "qml/ActionButton.qml",

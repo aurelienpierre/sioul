@@ -215,6 +215,7 @@ mod pauses;
 mod phonecard;
 mod phonemsgs;
 mod phonestore;
+mod storesettings;
 // texts: SMS phase (b).
 mod texts;
 mod thingsearch;

@@ -452,6 +452,13 @@ fn watching() -> bool {
     crate::files::OpenOptions::new().write(true).open(lock).is_ok_and(|lock| matches!(lock.try_lock(), Err(crate::files::TryLockError::WouldBlock)))
 }
 
+/// The watcher ended (what Sioul keeps here went back in clear: it keeps the
+/// store it opened). A service that runs it starts it again, in clear; else
+/// the window's next start does.
+pub(crate) fn stop_watcher() {
+    stop();
+}
+
 /// Stops the watcher started earlier, by its number: only while a watcher
 /// holds its lock (`sioul remind --watch`), since a number left by one gone
 /// may be another program's by now.

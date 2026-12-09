@@ -2,15 +2,16 @@
 // Copyright © 2026 Aurélien Pierre
 
 //! What Sioul keeps on a phone, sealed when the person chooses it
-//! (docs/store.md, "On a phone"): offered in Settings ▸ Devices, on this
-//! device's own card, under "What Sioul keeps here" (StoreCard.qml), never
-//! made by itself at a start, as a computer's is. The sealing and the way back in clear run on a thread of
+//! (docs/store.md, "On a phone"): offered in Settings ▸ What Sioul keeps
+//! here (StorePage.qml, storesettings.rs), never made by itself at a start,
+//! as a computer's is. The state here is the one every act of that page
+//! shares, on any device: one at a time, its progress, what it said. The sealing and the way back in clear run on a thread of
 //! the window's process, never on the window's thread and never in the
 //! background step; the card shows their progress (`state_json`).
 //!
-//! - **Sealed** (`seal`): the store made, its key kept by Android's KeyStore
+//! - **Sealed** (`storesettings::seal_now`): the store made, its key kept by Android's KeyStore
 //!   (the keyring there), every plain file moved in, as on a computer
-//!   (`storekey::seal_here`). Killed half way, the move goes on at the next
+//!   (`storekey::seal_prepared`), once a recovery code was made and said kept. Killed half way, the move goes on at the next
 //!   start where it stopped (`resume`): the plain files are the truth until
 //!   each is sealed.
 //! - **Back in clear** (`unseal`): Sioul's other processes ended first (they
@@ -36,18 +37,22 @@ struct State {
     said: String,
     /// The phone was put back in clear: Sioul closes.
     closing: bool,
+    /// What the last act of the store's page said (a passphrase changed, a way back taken out,
+    /// a copy in clear, the check): whether it was done, and its words; read by the page.
+    result: Option<(bool, String)>,
 }
 
-static STATE: Mutex<State> = Mutex::new(State { busy: "", done: 0, of: 0, said: String::new(), closing: false });
+static STATE: Mutex<State> = Mutex::new(State { busy: "", done: 0, of: 0, said: String::new(), closing: false, result: None });
 
 fn state() -> std::sync::MutexGuard<'static, State> {
     STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
-/// Whether this device's sealing is the person's choice (a phone, or a
-/// computer run with `SIOUL_SEAL_WHEN_ASKED`).
+/// Whether this device's sealing is the person's choice: a phone, a computer
+/// run with `SIOUL_SEAL_WHEN_ASKED`, or a computer the person put back in
+/// clear from the store's page and wants left so (`storekey::kept_in_clear`).
 pub(crate) fn asked_here() -> bool {
-    cfg!(target_os = "android") || std::env::var_os("SIOUL_SEAL_WHEN_ASKED").is_some()
+    cfg!(target_os = "android") || std::env::var_os("SIOUL_SEAL_WHEN_ASKED").is_some() || sioul_sync::storekey::kept_in_clear(&sioul_core::sealed::Folders::of_profile())
 }
 
 fn sealed() -> bool {
@@ -80,6 +85,9 @@ pub(crate) fn state_json() -> serde_json::Value {
     let line = match state.busy {
         "sealing" => crate::backend::say("store-phone-sealing", &[("done", state.done.to_string()), ("of", state.of.to_string())]),
         "unsealing" => crate::backend::say("store-phone-unsealing", &[("done", state.done.to_string()), ("of", state.of.to_string())]),
+        "exporting" => crate::backend::say("store-copy-going", &[("done", state.done.to_string()), ("of", state.of.to_string())]),
+        "checking" => crate::backend::tr().text("store-check-going", None),
+        "passphrase" | "way" => crate::backend::tr().text("store-way-going", None),
         _ => String::new(),
     };
     serde_json::json!({
@@ -111,7 +119,9 @@ fn why_not_offered(asked: bool, busy: &str, closing: bool, sealed: bool, lost: b
     }
 }
 
-fn begin(busy: &'static str) -> bool {
+/// One act of the store's at a time (`busy`: "sealing", "unsealing", "starting", and the
+/// store's page's "passphrase", "way", "exporting", "checking"): whether this one began.
+pub(crate) fn begin(busy: &'static str) -> bool {
     let mut state = state();
     if !state.busy.is_empty() || state.closing {
         return false;
@@ -120,38 +130,31 @@ fn begin(busy: &'static str) -> bool {
     true
 }
 
-fn progress(done: usize, of: usize) {
+/// Whether an act of the store's runs now.
+pub(crate) fn busy() -> bool {
+    let state = state();
+    !state.busy.is_empty() || state.closing
+}
+
+pub(crate) fn progress(done: usize, of: usize) {
     let mut state = state();
     state.done = done;
     state.of = of;
 }
 
-fn end(said: String) {
+pub(crate) fn end(said: String) {
     let mut state = state();
     state.busy = "";
     state.said = said;
 }
 
-/// The sealing the person chose, on a thread of its own: whether it began.
-pub(crate) fn seal() -> bool {
-    if !asked_here() || sealed() || !begin("sealing") {
-        return false;
-    }
-    std::thread::spawn(|| {
-        let said = match sioul_sync::storekey::seal_here("window", &progress) {
-            Ok(moved) => {
-                let mut said = crate::backend::tr().text("store-phone-sealed", None);
-                if !moved.left.is_empty() {
-                    said.push(' ');
-                    said.push_str(&crate::backend::tr().text("store-left-plain", Some(&crate::backend::tr().counted(moved.left.len()))));
-                }
-                said
-            }
-            Err(e) => crate::backend::say("store-phone-not-sealed", &[("why", e.to_string())]),
-        };
-        end(said);
-    });
-    true
+/// What the store's page's last act said: `{ok, said}`, or null.
+pub(crate) fn result() -> serde_json::Value {
+    state().result.as_ref().map_or(serde_json::Value::Null, |(ok, said)| serde_json::json!({ "ok": ok, "said": said }))
+}
+
+pub(crate) fn set_result(ok: bool, said: String) {
+    state().result = Some((ok, said));
 }
 
 /// A sealing stopped half way (killed, the battery out), gone on with at
@@ -163,7 +166,11 @@ pub(crate) fn resume() {
     std::thread::spawn(|| {
         let said = match sioul_core::sealed::opened() {
             Ok(store) => match sioul_sync::storekey::move_in_turns(&store, &progress) {
-                Ok(_) => crate::backend::tr().text("store-phone-sealed", None),
+                Ok(_) => {
+                    // A computer sealed again from the store's page: its choice to stay in clear goes once it is sealed.
+                    let _ = sioul_sync::storekey::keep_in_clear(store.profile(), false);
+                    crate::backend::tr().text("store-phone-sealed", None)
+                }
                 Err(e) => e.to_string(),
             },
             Err(e) => e.to_string(),
@@ -210,31 +217,56 @@ pub(crate) fn start_again() -> bool {
 }
 
 /// Back in clear, the person's choice, on a thread of its own: whether it began.
+///
+/// On a phone, Sioul's other processes are ended before and after, and Sioul
+/// closes. On a computer, the person's choice is written first
+/// (`storekey::keep_in_clear`: the next start does not seal it again by
+/// itself; taken away again when it stops before its end), the reminders'
+/// watcher is ended once the store went (its service starts it again, in
+/// clear), and the agents' server runs its program again by itself
+/// (`sioul-cli`'s `mcp/follow.rs`); the window goes on, in clear, since this
+/// process let the store go (`Store::unseal_in_place`).
 pub(crate) fn unseal() -> bool {
-    if !asked_here() || !sealed() || !begin("unsealing") {
+    if !sealed() || !begin("unsealing") {
         return false;
     }
     std::thread::spawn(|| {
+        let folders = sioul_core::sealed::Folders::of_profile();
+        let phone = cfg!(target_os = "android");
+        if !phone && let Err(e) = sioul_sync::storekey::keep_in_clear(&folders, true) {
+            return end(crate::backend::say("store-phone-not-unsealed", &[("why", e.to_string())]));
+        }
         // Sioul's other processes keep the store they opened for their life: ended first.
-        let _ = crate::steps::java("end-others", "{}");
+        if phone {
+            let _ = crate::steps::java("end-others", "{}");
+        }
         // Once the store went, the lock still held: the processes Android started again meanwhile
         // (the listener rebound, an alarm) ended too, before any writer of theirs that waited for
-        // the lock writes into the store that went.
+        // the lock writes into the store that went; on a computer, the reminders' watcher.
         let others_ended = || {
-            let _ = crate::steps::java("end-others", "{}");
+            if phone {
+                let _ = crate::steps::java("end-others", "{}");
+            } else {
+                crate::remind::stop_watcher();
+            }
         };
         let result = sioul_core::sealed::opened().map_err(|e| e.to_string()).and_then(|store| store.unseal_in_place(&progress, &others_ended).map_err(|e| e.to_string()));
         match result {
-            Ok(_) => {
+            Ok(_) if phone => {
                 end(crate::backend::tr().text("store-phone-unsealed", None));
                 state().closing = true;
                 // Said on the card a moment, then Sioul closes: no process keeps the store it had.
                 std::thread::sleep(std::time::Duration::from_secs(4));
-                if cfg!(target_os = "android") {
-                    let _ = crate::steps::java("end-all", "{}");
-                }
+                let _ = crate::steps::java("end-all", "{}");
             }
-            Err(e) => end(crate::backend::say("store-phone-not-unsealed", &[("why", e)])),
+            Ok(_) => end(crate::backend::tr().text("store-unsealed-done", None)),
+            Err(e) => {
+                // Rolled back (or to be finished at the next start): still sealed, the choice taken away.
+                if !phone && sealed() {
+                    let _ = sioul_sync::storekey::keep_in_clear(&folders, false);
+                }
+                end(crate::backend::say("store-phone-not-unsealed", &[("why", e)]));
+            }
         }
     });
     true

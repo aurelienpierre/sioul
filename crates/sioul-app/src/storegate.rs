@@ -23,10 +23,10 @@
 //! that it holds no key, never while it is merely locked, and only once the
 //! person confirmed what it sets aside (G4).
 //!
-//! The same ways back, in Settings ▸ Devices, on this device's card: "What
-//! Sioul keeps here" (StoreCard.qml), through the backend's functions of the same names, which
-//! call `ways_json`, `keep_passphrase`, `new_code`, `keep_cards`, `forget`
-//! here.
+//! Once the window is open, the ways back are kept, changed and taken out
+//! in Settings ▸ Sealing (StorePage.qml, storesettings.rs),
+//! where a change asks the passphrase kept now or the keyring's answer
+//! first, and the last way back never goes without the person's word.
 
 use cxx_qt::Threading;
 use cxx_qt_lib::QString;
@@ -298,7 +298,7 @@ fn say(key: &str) -> String {
 }
 
 /// A key error in the person's words.
-fn said_of(e: &KeyError) -> String {
+pub(crate) fn said_of(e: &KeyError) -> String {
     match e {
         KeyError::Locked => say("store-key-locked"),
         KeyError::Missing => say("store-gate-missing"),
@@ -306,6 +306,7 @@ fn said_of(e: &KeyError) -> String {
         KeyError::WrongPassphrase => say("store-wrong-passphrase"),
         KeyError::WrongCode => say("store-wrong-code"),
         KeyError::NoCard(_) => say("store-no-card"),
+        KeyError::LastWay => say("store-last-way"),
         KeyError::NoStore => say("store-not-created"),
         KeyError::Other(why) => why.clone(),
     }

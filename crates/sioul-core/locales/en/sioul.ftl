@@ -12234,7 +12234,7 @@ settings-in-window = { $key } is changed in Sioul's window, which does more than
 settings-not-json = { $value } is not a value in JSON: write true, 3, "text" or [1, 2].
 settings-broke = { $key } was not changed: with it, the configuration no longer reads ({ $why }).
 
-## The screen before the window, the ways back and the card "What Sioul keeps here" (storegate.rs, StoreGateWindow.qml, WaysBack.qml, StoreCard.qml; docs/store.md, "Ways back")
+## The screen before the window, the ways back and Settings ▸ Sealing (storegate.rs, StoreGateWindow.qml, WaysBack.qml, StorePage.qml; docs/store.md, "Ways back")
 store-gate-title = What Sioul keeps on this device
 store-gate-missing = Your keyring holds no key for what Sioul keeps here any more. A way back you kept opens it again; without one, Sioul can start again from your servers and your other devices.
 store-gate-waiting-help = Open your keyring as your system asks, often with your session's password: Sioul goes on by itself once it is open.
@@ -12305,7 +12305,7 @@ store-first-code-title = Step 1 of 2, required: keep a recovery code
 store-first-code-help = If your keyring ever loses its key (a new system, a reset), this code opens what only this device holds. Make it, then write it down, save it as a file or print it, and keep it away from this device.
 store-first-code-kept = I have written it down, saved it or printed it, away from this device
 store-first-passphrase-title = Step 2 of 2, optional: a passphrase
-store-first-passphrase-help = A second way back, typed if the keyring lost its key. Leave it if the recovery code is enough for you; you can add one later in Settings ▸ Devices, on this device's card.
+store-first-passphrase-help = A second way back, typed if the keyring lost its key. Leave it if the recovery code is enough for you; you can add one later in Settings ▸ Sealing.
 store-first-seal = Seal now
 store-way-card = Your security key
 store-way-card-help = Your security key opens it, with its PIN. It protects against a keyring lost, while the key and its PIN remain.
@@ -12316,15 +12316,9 @@ store-way-forget = Take out
 store-way-done = A way back is kept.
 store-versions = Earlier versions of each file
 store-versions-help = How many earlier versions of each file Sioul keeps, to mend a damaged file or to go back: 2 until you change it, 0 for none.
-store-card-title = What Sioul keeps here
-store-card-sealed = Sealed on this device: your session opens it.
-store-card-plain = In clear on this device: not sealed.
 store-phone-offer = On this phone, what Sioul keeps lies in clear in the app's own storage, which Android encrypts while the phone is off. Sealed, each file is sealed under a key that Android's keystore keeps for Sioul alone, as on a computer: a copy of the app's storage reads as nothing without it. The doses' alarms, the wake-up list and the call screening's table stay outside, under Android's encryption alone, so that they work without waiting for Sioul's window or its key. It takes a few minutes, Sioul stays open meanwhile, and you can go back.
-store-phone-seal = Seal what Sioul keeps on this phone
 store-phone-sealing = Sealing: { $done } of { $of } files.
 store-phone-sealed = What Sioul keeps on this phone is sealed.
-store-phone-not-sealed = What Sioul keeps on this phone stays in clear ({ $why }). Nothing is lost.
-store-phone-unseal = Put it back in clear
 store-phone-unseal-help = Every file goes back in clear where it lies, in the app's own storage, and the key is no longer needed. The doses' alarms and the call screening are not touched. Sioul closes at the end: open it again.
 store-phone-unsealing = Back in clear: { $done } of { $of } files.
 store-phone-unsealed = What Sioul keeps on this phone is in clear again. Sioul closes now: open it again.
@@ -12335,13 +12329,155 @@ store-phone-started-again = What was sealed here is set aside. Sioul closes now:
 store-phone-not-started-again = Nothing was set aside ({ $why }).
 store-phone-why-waiting = What Sioul keeps on this phone is sealed already, but it did not open in this window: Android has not given its key yet. Nothing needs sealing. Close Sioul and open it again.
 store-phone-why-starting = Setting aside what was sealed here. Sioul closes in a moment.
-share-store-link = What Sioul keeps here: on this device's card in Devices
+share-store-link = What Sioul keeps on this device: Settings ▸ Sealing
 store-left-plain = { $count ->
     [one] A file could not be sealed and stays in clear where it is, read as before: the next start tries again.
    *[other] { $count } files could not be sealed and stay in clear where they are, read as before: the next start tries again.
 }
 store-not-sealed = What Sioul keeps on this computer stays in clear for now: your system's keyring did not keep the key that seals it ({ $why }). Nothing is lost, and Sioul tries again at each start. If this lasts, check that your keyring (KWallet, GNOME Keyring) is open and up to date.
 store-lists-clear = Sioul's own lists (projects, budgets, health, money) are still in your notes folder, in clear there, as before: they are sealed once they move to Sioul's own folder (Settings ▸ Sharing ▸ Where Sioul keeps its lists).
+# Settings ▸ Sealing: what Sioul keeps on this device (StorePage.qml, storesettings.rs, docs/store.md "Its settings").
+settings-tab-store = Sealing
+settings-about-store = What Sioul keeps on this device: sealed or in clear, how it opens, its ways back, a copy in clear.
+devices-store-link = What Sioul keeps on this device: Settings ▸ Sealing
+store-now-title = What Sioul keeps on this device
+store-state-sealed = Sealed on this device.
+store-state-clear = In clear on this device: not sealed.
+store-what-sealed = Everything Sioul keeps in its own folders is sealed: your mail, agendas, contacts, tasks, drafts, settings and Sioul's own lists. Each file is encrypted, and only this device's key opens it.
+store-what-would-be-sealed = Sealed, everything Sioul keeps in its own folders would be encrypted: your mail, agendas, contacts, tasks, drafts, settings and Sioul's own lists. Today they lie in clear, under your system's own protection alone.
+store-what-clear = What stays in clear, where other programs read it: your notes, papers and letters, each in its folder.
+store-folder-notes = Notes
+store-folder-papers = Papers
+store-folder-letters = Letters
+store-folder-sealed-here = inside Sioul's folders, so sealed with the rest
+store-ways-kept = Ways back kept:
+store-sealing-title = Sealed or in clear
+store-seal-help = Sealing encrypts what Sioul keeps on this device with a key your keyring keeps. You keep a recovery code first; nothing is sealed before. It takes a few minutes, Sioul stays open meanwhile, and if it stops half way it goes on at the next start.
+store-unseal-help = Putting it back in clear writes every file in clear where it lies, then takes the key away. If it stops half way, nothing is lost: the next start finishes it or goes back to sealed.
+store-seal-open = Seal what Sioul keeps here…
+store-unseal-open = Put it back in clear…
+store-opens-title = How it opens
+store-opens-keyring = Your keyring, at the start of your session
+store-opens-keyring-about = Your system's keyring keeps the key and gives it to Sioul when your session opens: nothing to type.
+store-opens-keyring-details = Your system's keyring (KWallet, GNOME Keyring, the macOS Keychain, Windows' Credential Manager) keeps the key that opens what Sioul keeps here, as it keeps any application's. Your session opens it, and Sioul reads the key without asking you anything. It protects what is kept here when the device is off or its disk is copied. It does not protect against someone at your open session, nor a program running as you: your session's lock and your disk's encryption are the guards there.
+store-opens-keystore = Android's keystore
+store-opens-keystore-about = Android keeps the key for Sioul alone and gives it once the phone was unlocked after it started: nothing to type.
+store-opens-keystore-details = Android's keystore keeps the key that opens what Sioul keeps on this phone, for Sioul alone; it never leaves this phone. A copy of the app's storage, on another phone or in a backup, reads as nothing without it. It does not protect against someone holding this phone unlocked: the phone's lock is the guard there.
+store-opens-passphrase = Your passphrase, at each start
+store-opens-passphrase-about = This system has no keyring: your passphrase opens what Sioul keeps here at each start.
+store-opens-passphrase-details = Without a keyring on this system, the key is kept encrypted under your passphrase, and Sioul asks for it at each start. Whoever knows the passphrase and holds this disk can open what Sioul keeps here: keep it long.
+store-opens-how = What it is
+store-details = Details…
+store-ways-title = Ways back
+store-way-none-yet = None kept.
+store-way-passphrase-since = Kept since { $date }.
+store-way-passphrase-sharing-since = Kept since { $date }: your sharing's passphrase as it was that day.
+store-passphrase-change = Change the passphrase…
+store-passphrase-add = Add a passphrase…
+store-way-take-out = Take out…
+store-way-code-since = Made on { $date }. Only the last code made opens it.
+store-code-new = Make a new recovery code…
+store-code-make = Make a recovery code
+store-code-again = Make another code
+store-way-card-one = Security key { $serial }
+store-way-card-stale-short = reset or renewed since: it opens nothing now, add it again
+store-way-card-none-known = No security key of yours that decrypts is known on this device: add one in Accounts ▸ Security key, then come back here.
+store-way-card-add = Add my security key as a way back
+store-way-card-again = Add my security keys again
+store-versions-title = Earlier versions
+store-copy-title = A copy in clear
+store-copy-help = Every file Sioul keeps, written in clear into a folder you choose, in the layout and formats Sioul has always used: Maildir, iCalendar, vCard, TOML, Markdown. Any other program reads it; Sioul is not needed.
+store-copy-open = Make a copy in clear…
+store-copy-where = Where it goes
+store-copy-warning = The copy is not sealed: whoever reaches that folder reads everything in it. Choose an empty folder you keep safe, such as an encrypted disk, and remove the copy once you no longer need it.
+store-copy-no-folder = No folder chosen yet. It must be empty, outside Sioul's own folders.
+store-copy-choose = Choose a folder…
+store-copy-clients = The clients' files too
+store-copy-left-out = Left out unless you tick them: your clients' files. Always left out: the copies of your keys' passphrases, so that a key and what opens it never lie in clear side by side; the keys themselves go, still encrypted. The command sioul store export --clients also writes each client's records as a database and as tables.
+store-copy-go = Make the copy
+store-copy-going = Copying in clear: { $done } of { $of } files.
+store-copy-done = { $count ->
+    [one] 1 file written in clear in { $folder }.
+   *[other] { $count } files written in clear in { $folder }.
+}
+store-copy-clients-left = { $count ->
+    [one] 1 file of a client left out.
+   *[other] { $count } files of clients left out.
+}
+store-copy-passphrases-left = { $count ->
+    [one] 1 copy of a key's passphrase left out.
+   *[other] { $count } copies of keys' passphrases left out.
+}
+store-copy-damaged = { $count ->
+    [one] 1 file did not open and was skipped: the check below says more.
+   *[other] { $count } files did not open and were skipped: the check below says more.
+}
+store-copy-failed = The copy stopped: { $why }
+store-copy-inside = This folder lies inside Sioul's own folders: choose one outside them.
+store-copy-not-empty = { $folder } holds files already: choose an empty folder.
+store-check-title = Check
+store-check-help = Sioul opens every piece of every file it keeps, with its earlier versions, and says how many are whole. Mending sets damaged copies aside and puts back a whole one where there is one.
+store-check-now = Check now
+store-check-repair = Check and mend…
+store-check-repair-title = Check and mend
+store-check-repair-sentence = Sioul checks every file and mends what it can: a damaged copy is set aside for 30 days, and a whole one, its second copy or its newest earlier version, takes its place. Sioul's other writes wait meanwhile.
+store-check-repair-go = Check and mend
+store-check-going = Checking every file…
+store-check-summary = { $files } files checked, { $whole } whole in every copy.
+store-check-summary-mended = { $count ->
+    [one] 1 file mended from a whole copy.
+   *[other] { $count } files mended from a whole copy.
+}
+store-check-summary-lost = { $count ->
+    [one] 1 file has no copy that opens here: the command sioul store check names it.
+   *[other] { $count } files have no copy that opens here: the command sioul store check names them.
+}
+store-check-summary-lost-repair = { $count ->
+    [one] 1 file has no copy that opens here. Check and mend takes what can be taken; the command sioul store check names it.
+   *[other] { $count } files have no copy that opens here. Check and mend takes what can be taken; the command sioul store check names them.
+}
+store-check-summary-fine = Everything is whole.
+store-check-summary-repair = Some copies did not open, and each file still has a whole one: Check and mend sets them aside.
+store-seal-title = Seal what Sioul keeps here
+store-seal-step-what = What is sealed
+store-seal-step-code = Required: a recovery code
+store-seal-step-passphrase = Optional: a passphrase
+store-way-passphrase-optional = A passphrase, if you like
+store-seal-now = Seal now
+store-sealed-done = What Sioul keeps on this device is sealed.
+store-not-sealed-now = What Sioul keeps here stays in clear ({ $why }). Nothing is lost.
+store-unseal-title = Put it back in clear
+store-unseal-what-title = What happens
+store-unseal-what = Every file goes back in clear where it lies, in Sioul's own folders, then the key and the ways back are no longer needed. Sioul stays open and goes on in clear; its reminders and your AI assistant's connection start again by themselves. Sioul will not seal it again by itself: you can seal it again here.
+store-unseal-go = Put it back in clear
+store-unsealed-done = What Sioul keeps on this device is in clear again. Sioul will not seal it again by itself.
+store-way-going = A moment…
+store-passphrase-change-title = Change the passphrase
+store-passphrase-add-title = Add a passphrase
+store-proof-title = First, that it is you
+store-proof-help = Type the passphrase you keep now. If you forgot it, your keyring can answer instead.
+store-proof-keyring-only = Your keyring answers for you: nothing to type.
+store-proof-use-keyring = Ask my keyring instead
+store-passphrase-current = The passphrase you keep now
+store-passphrase-new-title = The new passphrase
+store-passphrase-new = The new passphrase
+store-passphrase-again = The new passphrase, once more
+store-passphrase-mismatch = The two do not match yet.
+store-passphrase-changed = The passphrase is changed: the one before opens nothing now.
+store-passphrase-added = The passphrase is kept as a way back.
+store-remove-title = Take out
+store-remove-what-title = What it changes
+store-remove-passphrase = The passphrase will open nothing here any more.
+store-remove-code = The recovery code will open nothing here any more, wherever it is written.
+store-remove-card = This security key will open nothing here any more.
+store-remove-last = This is the last way back. Without it, if your keyring ever loses Sioul's key, what only this device holds is lost for good; your mail, agendas and contacts come back from their servers, and what your sharing carries from your other devices.
+store-remove-last-alone = This is the last way back, and this device shares nothing. Without it, if your keyring ever loses Sioul's key, what Sioul keeps here is lost for good, but for your mail, agendas and contacts, which come back from their servers.
+store-remove-last-accept = I accept losing it if my keyring loses the key
+store-way-removed = This way back is taken out.
+store-last-way = This is the last way back: it stays, unless you say you accept losing what only this device holds if your keyring loses its key.
+store-code-new-title = A new recovery code
+store-code-make-title = A recovery code
+store-code-old-stops = The code you kept before stops working as soon as the new one is made: keep the new one in its place.
 # Clients and their files (docs/clients.md): the words of what the core keeps and says.
 clients-file-invite = Keep notes and records about this client…
 clients-folder-no-longer = No longer in your template

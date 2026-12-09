@@ -28,7 +28,7 @@ ColumnLayout {
     required property var sioul
     required property var theme
 
-    // "What Sioul keeps here" asked for: this device's card in Settings ▸ Devices.
+    // "What Sioul keeps here" asked for: Settings ▸ Sealing.
     signal storeAsked
 
     property var status: ({ on: false, folder: "", sealed: false, lines: [], problems: [], parts: [], vanished: [], withheld: [], gone_devices: [], backup: {} })
@@ -204,8 +204,8 @@ ColumnLayout {
         font.pixelSize: 13
         color: panel.theme.muted
     }
-    // What Sioul keeps here (StoreCard.qml) is about this device, not about sharing: it lives on
-    // this device's card in Settings ▸ Devices since 6 December 2026; one flat link to it here.
+    // What Sioul keeps here is about this device, not about sharing: it has its own page,
+    // Settings ▸ Sealing (StorePage.qml, 9 December 2026); one flat link to it here.
     Button {
         objectName: "shareStoreLink"
         flat: true

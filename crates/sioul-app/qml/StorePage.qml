@@ -1,0 +1,1332 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright © 2026 Aurélien Pierre
+
+// Settings ▸ Sealing (docs/store.md, "Its settings";
+// storesettings.rs): one page for what Sioul keeps on this device, sealed or
+// in clear, on computers and phones. The calm view first: whether it is
+// sealed, what is sealed and what stays in clear, how it opens, which ways
+// back exist. Then each act, in a headed card of its own that says what
+// happens: seal it or put it back in clear, the passphrase changed, added or
+// taken out, a new recovery code, a security key as a way back, a copy in
+// clear, the check. Every act runs away from the window, its progress on the
+// page, one at a time; stopped half way (Sioul closed, the battery out), the
+// next start goes on or rolls back, never leaves half of it.
+//
+// "How it opens" is a list of ways it opens, each with its card: today the
+// keyring at the start of the session (Android's keystore on a phone), or a
+// passphrase at each start where there is no keyring. A lock opened by a
+// security key alone joins this list later, with a card of its own.
+
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import QtQuick.Controls.Basic
+import QtQuick.Dialogs
+import QtQuick.Layouts
+import com.aurelienpierre.sioul
+
+ColumnLayout {
+    id: store
+
+    objectName: "storePage"
+
+    required property var sioul
+    required property var theme
+    // What the page shows (`storePage`), read again while an act runs and after.
+    property var page: ({})
+    readonly property bool busy: (store.page.busy || "") !== "" || store.page.closing === true
+    readonly property var ways: store.page.ways || []
+    readonly property bool hasPassphrase: store.ways.some(w => w.kind === "passphrase")
+    readonly property bool hasCode: store.ways.some(w => w.kind === "code")
+    readonly property var cards: store.ways.filter(w => w.kind === "card")
+    // What the last act said ({ok, said}), shown in the card that asked it, or on the page.
+    readonly property var result: store.page.result || null
+
+    function look() {
+        store.page = typeof store.sioul.storePage === "function" ? JSON.parse(store.sioul.storePage() || "{}") : ({})
+    }
+    // A way back's name, its words written out so that the messages' check finds each one.
+    function wayName(kind) {
+        switch (kind) {
+        case "passphrase":
+            return store.sioul.text("store-way-passphrase")
+        case "code":
+            return store.sioul.text("store-way-code")
+        case "card":
+            return store.sioul.text("store-way-card")
+        }
+        return kind
+    }
+    // What stays in clear, by name.
+    function folderName(what) {
+        switch (what) {
+        case "notes":
+            return store.sioul.text("store-folder-notes")
+        case "papers":
+            return store.sioul.text("store-folder-papers")
+        case "letters":
+            return store.sioul.text("store-folder-letters")
+        }
+        return what
+    }
+    // A way it opens: its name, its line, its card's paragraphs.
+    function opensName(kind) {
+        switch (kind) {
+        case "keyring":
+            return store.sioul.text("store-opens-keyring")
+        case "keystore":
+            return store.sioul.text("store-opens-keystore")
+        case "passphrase-start":
+            return store.sioul.text("store-opens-passphrase")
+        }
+        return kind
+    }
+    function opensAbout(kind) {
+        switch (kind) {
+        case "keyring":
+            return store.sioul.text("store-opens-keyring-about")
+        case "keystore":
+            return store.sioul.text("store-opens-keystore-about")
+        case "passphrase-start":
+            return store.sioul.text("store-opens-passphrase-about")
+        }
+        return ""
+    }
+    function opensDetails(kind) {
+        switch (kind) {
+        case "keyring":
+            return store.sioul.text("store-opens-keyring-details")
+        case "keystore":
+            return store.sioul.text("store-opens-keystore-details")
+        case "passphrase-start":
+            return store.sioul.text("store-opens-passphrase-details")
+        }
+        return ""
+    }
+
+    spacing: 14
+    Component.onCompleted: store.look()
+
+    Timer {
+        interval: 500
+        repeat: true
+        running: store.busy
+        onTriggered: store.look()
+        // The act ended: read once more, so that what it said shows.
+        onRunningChanged: {
+            if (!running)
+                store.look()
+        }
+    }
+
+    // The calm view: sealed or not, what is sealed, what stays in clear, how it opens, its ways back.
+    Section {
+        objectName: "storeNow"
+        Layout.fillWidth: true
+        theme: store.theme
+        title: store.sioul.text("store-now-title")
+        body.spacing: 10
+
+        Label {
+            objectName: "storeState"
+            Layout.fillWidth: true
+            text: store.sioul.text(store.page.sealed ? "store-state-sealed" : "store-state-clear")
+            textFormat: Text.PlainText
+            wrapMode: Text.WordWrap
+            font.bold: true
+            color: store.theme.text
+        }
+        Label {
+            Layout.fillWidth: true
+            text: store.sioul.text(store.page.sealed ? "store-what-sealed" : "store-what-would-be-sealed")
+            textFormat: Text.PlainText
+            wrapMode: Text.WordWrap
+            color: store.theme.text
+        }
+        Label {
+            Layout.fillWidth: true
+            text: store.sioul.text("store-what-clear")
+            textFormat: Text.PlainText
+            wrapMode: Text.WordWrap
+            color: store.theme.text
+        }
+        Repeater {
+            model: store.page.outside || []
+
+            Label {
+                required property var modelData
+
+                Layout.fillWidth: true
+                Layout.leftMargin: 12
+                text: store.folderName(modelData.what) + " · " + modelData.path + (modelData.sealed ? " · " + store.sioul.text("store-folder-sealed-here") : "")
+                textFormat: Text.PlainText
+                wrapMode: Text.WrapAtWordBoundaryOrAnywhere
+                color: store.theme.muted
+            }
+        }
+        // Sioul's lists still in the notes folder: in clear there until they move to Sioul's own folder.
+        Label {
+            objectName: "storeListsClear"
+            visible: store.page.lists_clear === true
+            Layout.fillWidth: true
+            text: store.sioul.text("store-lists-clear")
+            textFormat: Text.PlainText
+            wrapMode: Text.WordWrap
+            color: store.theme.warm
+        }
+        // How it opens now, in a line; each way's card below.
+        Label {
+            objectName: "storeOpensNow"
+            visible: (store.page.opens || []).length > 0
+            Layout.fillWidth: true
+            text: (store.page.opens || []).map(o => store.opensAbout(o.kind)).join(" ")
+            textFormat: Text.PlainText
+            wrapMode: Text.WordWrap
+            color: store.theme.text
+        }
+        // Its ways back in a line; none, what a lost keyring entry would cost, plainly.
+        Label {
+            objectName: "storeWaysNow"
+            visible: store.page.sealed === true
+            Layout.fillWidth: true
+            text: store.ways.length === 0 ? store.sioul.text(store.page.sharing ? "store-ways-none" : "store-ways-none-alone") : store.sioul.text("store-ways-kept") + " " + store.ways.map(w => store.wayName(w.kind)).join(", ")
+            textFormat: Text.PlainText
+            wrapMode: Text.WordWrap
+            color: store.ways.length === 0 ? store.theme.warm : store.theme.text
+        }
+        // An act under way, and what the last one said.
+        Label {
+            objectName: "storeProgress"
+            visible: (store.page.line || "") !== ""
+            Layout.fillWidth: true
+            text: store.page.line || ""
+            textFormat: Text.PlainText
+            wrapMode: Text.WordWrap
+            color: store.theme.text
+        }
+        ProgressBar {
+            visible: (store.page.line || "") !== ""
+            Layout.fillWidth: true
+            indeterminate: true
+        }
+        Label {
+            objectName: "storeSaid"
+            visible: (store.page.said || "") !== "" && !store.busy
+            Layout.fillWidth: true
+            text: store.page.said || ""
+            textFormat: Text.PlainText
+            wrapMode: Text.WordWrap
+            color: store.theme.text
+        }
+        // A phone: why the sealing is not offered, or its key gone and starting again.
+        Label {
+            objectName: "storeWhy"
+            visible: (store.page.why || "") !== ""
+            Layout.fillWidth: true
+            text: store.page.why || ""
+            textFormat: Text.PlainText
+            wrapMode: Text.WordWrap
+            color: store.theme.text
+        }
+        Label {
+            objectName: "storeLost"
+            visible: store.page.lost === true
+            Layout.fillWidth: true
+            text: store.sioul.text("store-phone-lost")
+            textFormat: Text.PlainText
+            wrapMode: Text.WordWrap
+            color: store.theme.text
+        }
+        Button {
+            objectName: "storeStartAgain"
+            visible: store.page.lost === true
+            text: store.sioul.text("store-phone-start-again")
+            onClicked: {
+                store.sioul.startAgainHere()
+                store.look()
+            }
+        }
+    }
+
+    // Sealed or in clear: the one act that changes it, in its card.
+    Section {
+        objectName: "storeSealing"
+        Layout.fillWidth: true
+        theme: store.theme
+        title: store.sioul.text("store-sealing-title")
+        body.spacing: 10
+
+        Label {
+            Layout.fillWidth: true
+            text: store.sioul.text(store.page.sealed ? "store-unseal-help" : "store-seal-help")
+            textFormat: Text.PlainText
+            wrapMode: Text.WordWrap
+            color: store.theme.text
+        }
+        Button {
+            objectName: "storeSealOpen"
+            visible: store.page.seal === true
+            text: store.sioul.text("store-seal-open")
+            onClicked: sealCard.begin()
+        }
+        Button {
+            objectName: "storeUnsealOpen"
+            visible: store.page.unseal === true
+            text: store.sioul.text("store-unseal-open")
+            onClicked: unsealCard.open()
+        }
+    }
+
+    // How it opens: a list of ways, each with its card.
+    Section {
+        objectName: "storeOpens"
+        visible: (store.page.opens || []).length > 0
+        Layout.fillWidth: true
+        theme: store.theme
+        title: store.sioul.text("store-opens-title")
+        body.spacing: 10
+
+        Repeater {
+            model: store.page.opens || []
+
+            RowLayout {
+                id: opensRow
+
+                required property var modelData
+
+                objectName: "storeOpens:" + opensRow.modelData.kind
+                Layout.fillWidth: true
+                spacing: 8
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 2
+
+                    Label {
+                        Layout.fillWidth: true
+                        text: store.opensName(opensRow.modelData.kind)
+                        textFormat: Text.PlainText
+                        wrapMode: Text.WordWrap
+                        font.bold: true
+                        color: store.theme.text
+                    }
+                    Label {
+                        Layout.fillWidth: true
+                        text: store.opensAbout(opensRow.modelData.kind)
+                        textFormat: Text.PlainText
+                        wrapMode: Text.WordWrap
+                        color: store.theme.muted
+                    }
+                }
+                Button {
+                    objectName: "storeOpensDetails"
+                    text: store.sioul.text("store-details")
+                    onClicked: opensCard.show(opensRow.modelData.kind)
+                }
+            }
+        }
+    }
+
+    // The ways back: each kind, what it is, its acts.
+    Section {
+        objectName: "storeWays"
+        visible: store.page.sealed === true
+        Layout.fillWidth: true
+        theme: store.theme
+        title: store.sioul.text("store-ways-title")
+        body.spacing: 10
+
+        Label {
+            Layout.fillWidth: true
+            text: store.sioul.text("store-ways-help")
+            textFormat: Text.PlainText
+            wrapMode: Text.WordWrap
+            color: store.theme.text
+        }
+
+        // The passphrase.
+        Label {
+            Layout.fillWidth: true
+            Layout.topMargin: 6
+            text: store.sioul.text("store-way-passphrase")
+            font.bold: true
+            color: store.theme.text
+        }
+        Label {
+            objectName: "storePassphraseState"
+            Layout.fillWidth: true
+            text: {
+                const way = store.ways.find(w => w.kind === "passphrase")
+                if (!way)
+                    return store.sioul.text("store-way-none-yet")
+                return store.sioul.textWith(way.sharing ? "store-way-passphrase-sharing-since" : "store-way-passphrase-since", "date", way.made || "")
+            }
+            textFormat: Text.PlainText
+            wrapMode: Text.WordWrap
+            color: store.theme.muted
+        }
+        Flow {
+            Layout.fillWidth: true
+            spacing: 6
+
+            Button {
+                objectName: "storePassphraseChange"
+                enabled: !store.busy
+                text: store.sioul.text(store.hasPassphrase ? "store-passphrase-change" : "store-passphrase-add")
+                onClicked: passphraseCard.begin()
+            }
+            Button {
+                objectName: "storePassphraseRemove"
+                visible: store.hasPassphrase
+                enabled: !store.busy
+                text: store.sioul.text("store-way-take-out")
+                onClicked: removeCard.begin("passphrase", "")
+            }
+        }
+
+        // The recovery code.
+        Label {
+            Layout.fillWidth: true
+            Layout.topMargin: 6
+            text: store.sioul.text("store-way-code")
+            font.bold: true
+            color: store.theme.text
+        }
+        Label {
+            objectName: "storeCodeState"
+            Layout.fillWidth: true
+            text: {
+                const way = store.ways.find(w => w.kind === "code")
+                return way ? store.sioul.textWith("store-way-code-since", "date", way.made || "") : store.sioul.text("store-way-none-yet")
+            }
+            textFormat: Text.PlainText
+            wrapMode: Text.WordWrap
+            color: store.theme.muted
+        }
+        Flow {
+            Layout.fillWidth: true
+            spacing: 6
+
+            Button {
+                objectName: "storeCodeNew"
+                enabled: !store.busy
+                text: store.sioul.text(store.hasCode ? "store-code-new" : "store-code-make")
+                onClicked: codeCard.begin()
+            }
+            Button {
+                objectName: "storeCodeRemove"
+                visible: store.hasCode
+                enabled: !store.busy
+                text: store.sioul.text("store-way-take-out")
+                onClicked: removeCard.begin("code", "")
+            }
+        }
+
+        // Security keys: each kept, said stale once reset or renewed; the ones known here added.
+        Label {
+            Layout.fillWidth: true
+            Layout.topMargin: 6
+            text: store.sioul.text("store-way-card")
+            font.bold: true
+            color: store.theme.text
+        }
+        Label {
+            visible: store.cards.length === 0
+            Layout.fillWidth: true
+            text: store.sioul.text("store-way-none-yet")
+            textFormat: Text.PlainText
+            wrapMode: Text.WordWrap
+            color: store.theme.muted
+        }
+        Repeater {
+            model: store.cards
+
+            RowLayout {
+                id: cardRow
+
+                required property var modelData
+
+                Layout.fillWidth: true
+                spacing: 8
+
+                Label {
+                    Layout.fillWidth: true
+                    text: store.sioul.textWith("store-way-card-one", "serial", cardRow.modelData.card || "") + (cardRow.modelData.stale ? " · " + store.sioul.text("store-way-card-stale-short") : "")
+                    textFormat: Text.PlainText
+                    wrapMode: Text.WordWrap
+                    color: cardRow.modelData.stale ? store.theme.warm : store.theme.muted
+                }
+                Button {
+                    objectName: "storeCardRemove"
+                    enabled: !store.busy
+                    text: store.sioul.text("store-way-take-out")
+                    onClicked: removeCard.begin("card", cardRow.modelData.card || "")
+                }
+            }
+        }
+        Label {
+            Layout.fillWidth: true
+            text: store.sioul.text(store.page.cards_known > 0 ? "store-way-card-help" : "store-way-card-none-known")
+            textFormat: Text.PlainText
+            wrapMode: Text.WordWrap
+            color: store.theme.muted
+        }
+        Button {
+            objectName: "storeCardAdd"
+            visible: store.page.cards_known > 0
+            enabled: !store.busy
+            text: store.sioul.text(store.cards.length > 0 ? "store-way-card-again" : "store-way-card-add")
+            onClicked: {
+                store.sioul.addCardWays()
+                store.look()
+            }
+        }
+        // What the last change of a way said, here where it was asked.
+        Label {
+            objectName: "storeWaysSaid"
+            visible: store.result !== null && !store.busy && !passphraseCard.opened && !removeCard.opened && !exportCard.opened
+            Layout.fillWidth: true
+            text: store.result ? store.result.said : ""
+            textFormat: Text.PlainText
+            wrapMode: Text.WordWrap
+            color: store.result && !store.result.ok ? store.theme.warm : store.theme.text
+        }
+    }
+
+    // How many earlier versions of each file it keeps.
+    Section {
+        visible: store.page.sealed === true
+        Layout.fillWidth: true
+        theme: store.theme
+        title: store.sioul.text("store-versions-title")
+        body.spacing: 8
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 8
+
+            Label {
+                Layout.fillWidth: true
+                text: store.sioul.text("store-versions")
+                wrapMode: Text.WordWrap
+                color: store.theme.text
+            }
+            SpinBox {
+                objectName: "storeVersions"
+                from: 0
+                to: 20
+                value: store.page.versions === undefined ? 2 : store.page.versions
+                onValueModified: store.sioul.setVersionsKept(value)
+            }
+        }
+        Label {
+            Layout.fillWidth: true
+            text: store.sioul.text("store-versions-help")
+            textFormat: Text.PlainText
+            wrapMode: Text.WordWrap
+            font.pixelSize: 13
+            color: store.theme.muted
+        }
+    }
+
+    // A copy in clear, in a folder you choose.
+    Section {
+        objectName: "storeCopy"
+        visible: store.page.sealed === true
+        Layout.fillWidth: true
+        theme: store.theme
+        title: store.sioul.text("store-copy-title")
+        body.spacing: 8
+
+        Label {
+            Layout.fillWidth: true
+            text: store.sioul.text("store-copy-help")
+            textFormat: Text.PlainText
+            wrapMode: Text.WordWrap
+            color: store.theme.text
+        }
+        Button {
+            objectName: "storeCopyOpen"
+            enabled: !store.busy
+            text: store.sioul.text("store-copy-open")
+            onClicked: exportCard.begin()
+        }
+    }
+
+    // The check: every piece of every file opened; mended behind a confirmation.
+    Section {
+        objectName: "storeCheck"
+        visible: store.page.sealed === true
+        Layout.fillWidth: true
+        theme: store.theme
+        title: store.sioul.text("store-check-title")
+        body.spacing: 8
+
+        Label {
+            Layout.fillWidth: true
+            text: store.sioul.text("store-check-help")
+            textFormat: Text.PlainText
+            wrapMode: Text.WordWrap
+            color: store.theme.text
+        }
+        Flow {
+            Layout.fillWidth: true
+            spacing: 6
+
+            Button {
+                objectName: "storeCheckNow"
+                enabled: !store.busy
+                text: store.sioul.text("store-check-now")
+                onClicked: {
+                    store.sioul.checkStore(false)
+                    store.look()
+                }
+            }
+            Button {
+                objectName: "storeCheckRepair"
+                enabled: !store.busy
+                text: store.sioul.text("store-check-repair")
+                onClicked: repairAsk.ask(store.sioul.text("store-check-repair-title"), store.sioul.text("store-check-repair-sentence"), store.sioul.text("store-check-repair-go"))
+            }
+        }
+    }
+
+    ConfirmDialog {
+        id: repairAsk
+
+        sioul: store.sioul
+        theme: store.theme
+        onConfirmed: {
+            store.sioul.checkStore(true)
+            store.look()
+        }
+    }
+
+    // A recovery code, shown once, with Copy, Save as file… and Print… (a PDF where you choose,
+    // opened in your PDF reader, to print from there).
+    component CodeShown: ColumnLayout {
+        id: shown
+
+        required property var sioul
+        required property var theme
+        property string code: ""
+        property string said: ""
+
+        spacing: 6
+        visible: shown.code !== ""
+
+        Label {
+            Layout.fillWidth: true
+            text: shown.sioul.text("store-way-code-shown")
+            textFormat: Text.PlainText
+            wrapMode: Text.WordWrap
+            color: shown.theme.warm
+        }
+        TextArea {
+            id: codeText
+
+            objectName: "storeCodeText"
+            Layout.fillWidth: true
+            readOnly: true
+            selectByMouse: true
+            text: shown.code
+            font.family: "monospace"
+            font.pixelSize: 18
+            wrapMode: TextEdit.WrapAnywhere
+            color: shown.theme.text
+        }
+        Flow {
+            Layout.fillWidth: true
+            spacing: 6
+
+            Button {
+                objectName: "storeCodeCopy"
+                text: shown.sioul.text("store-way-code-copy")
+                onClicked: {
+                    codeText.selectAll()
+                    codeText.copy()
+                    codeText.deselect()
+                    shown.said = shown.sioul.text("ui-copied")
+                }
+            }
+            Button {
+                objectName: "storeCodeSave"
+                text: shown.sioul.text("store-way-code-save")
+                onClicked: saveDialog.open()
+            }
+            Button {
+                objectName: "storeCodePrint"
+                text: shown.sioul.text("store-way-code-print")
+                onClicked: printDialog.open()
+            }
+        }
+        Label {
+            visible: shown.said !== ""
+            Layout.fillWidth: true
+            text: shown.said
+            textFormat: Text.PlainText
+            wrapMode: Text.WordWrap
+            color: shown.theme.text
+        }
+        FileDialog {
+            id: saveDialog
+
+            fileMode: FileDialog.SaveFile
+            defaultSuffix: "txt"
+            nameFilters: ["*.txt"]
+            onAccepted: shown.said = shown.sioul.saveRecoveryCode(saveDialog.selectedFile.toString(), shown.code)
+        }
+        FileDialog {
+            id: printDialog
+
+            fileMode: FileDialog.SaveFile
+            defaultSuffix: "pdf"
+            nameFilters: ["*.pdf"]
+            onAccepted: {
+                const path = shown.theme.localPath(printDialog.selectedFile.toString())
+                const escaped = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+                const html = "<h2>Sioul</h2><p>" + escaped(shown.sioul.text("store-way-code-file")) + "</p><p style=\"font-family: monospace; font-size: 20pt\">" + escaped(shown.code) + "</p>"
+                const failed = pdf.write(html, path)
+                if (failed !== "") {
+                    shown.said = failed
+                    return
+                }
+                shown.said = shown.sioul.text("store-way-code-printed")
+                Qt.openUrlExternally(shown.theme.fileUrl(path))
+            }
+        }
+        PdfWriter {
+            id: pdf
+        }
+    }
+
+    // A card's frame: headed, over the window, its sections one under the other, scrolled when long.
+    component StoreCardFrame: SafeDialog {
+        id: frame
+
+        required property var theme
+        default property alias sections: frameColumn.data
+
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        modal: true
+        width: Math.min(560, frame.roomWidth - 2 * frame.theme.gap)
+        height: Math.min(frameColumn.implicitHeight + 140, frame.roomHeight - 2 * frame.theme.gap)
+
+        contentItem: ScrollView {
+            contentWidth: availableWidth
+            clip: true
+
+            ColumnLayout {
+                id: frameColumn
+
+                width: parent ? parent.width : 0
+                spacing: 14
+            }
+        }
+    }
+
+    // Seal it: what is sealed and what stays in clear, a recovery code made and said kept, a
+    // passphrase if you like; nothing sealed, nothing written, before "Seal now".
+    StoreCardFrame {
+        id: sealCard
+
+        theme: store.theme
+
+        objectName: "storeSealCard"
+        property string code: ""
+        property bool kept: false
+        property string said: ""
+
+        function begin() {
+            sealCard.code = ""
+            sealCard.kept = false
+            sealCard.said = ""
+            sealPassphrase.text = ""
+            if (store.sioul.sealPrepare())
+                sealCard.open()
+        }
+
+        title: store.sioul.text("store-seal-title")
+        onRejected: store.sioul.sealDrop()
+
+        Section {
+            Layout.fillWidth: true
+            theme: store.theme
+            title: store.sioul.text("store-seal-step-what")
+
+            Label {
+                Layout.fillWidth: true
+                // A phone's own paragraph: Android's keystore, and what stays under Android's encryption alone.
+                text: store.page.phone ? store.sioul.text("store-phone-offer") : store.sioul.text("store-first-what") + "\n\n" + store.sioul.text("store-first-plain")
+                textFormat: Text.PlainText
+                wrapMode: Text.WordWrap
+                color: store.theme.text
+            }
+        }
+        Section {
+            Layout.fillWidth: true
+            theme: store.theme
+            title: store.sioul.text("store-seal-step-code")
+
+            Label {
+                Layout.fillWidth: true
+                text: store.sioul.text("store-way-code-help")
+                textFormat: Text.PlainText
+                wrapMode: Text.WordWrap
+                color: store.theme.text
+            }
+            Button {
+                objectName: "storeSealCodeMake"
+                text: store.sioul.text(sealCard.code === "" ? "store-code-make" : "store-code-again")
+                onClicked: {
+                    sealCard.code = store.sioul.sealCode()
+                    sealCard.kept = false
+                }
+            }
+            CodeShown {
+                Layout.fillWidth: true
+                sioul: store.sioul
+                theme: store.theme
+                code: sealCard.code
+            }
+            CheckBox {
+                objectName: "storeSealCodeKept"
+                visible: sealCard.code !== ""
+                checked: sealCard.kept
+                text: store.sioul.text("store-first-code-kept")
+                onToggled: sealCard.kept = checked && store.sioul.sealConfirmCode()
+            }
+        }
+        Section {
+            Layout.fillWidth: true
+            theme: store.theme
+            title: store.sioul.text("store-seal-step-passphrase")
+
+            Label {
+                Layout.fillWidth: true
+                text: store.sioul.text("store-way-passphrase-help")
+                textFormat: Text.PlainText
+                wrapMode: Text.WordWrap
+                color: store.theme.text
+            }
+            PasswordField {
+                id: sealPassphrase
+
+                objectName: "storeSealPassphrase"
+                sioul: store.sioul
+                Layout.fillWidth: true
+                placeholderText: store.sioul.text("store-way-passphrase-optional")
+            }
+        }
+        Label {
+            visible: sealCard.said !== ""
+            Layout.fillWidth: true
+            text: sealCard.said
+            textFormat: Text.PlainText
+            wrapMode: Text.WordWrap
+            color: store.theme.warm
+        }
+
+        footer: DialogFoot {
+            sioul: store.sioul
+            theme: store.theme
+            mainText: store.sioul.text("store-seal-now")
+            mainEnabled: sealCard.kept
+            onRejected: sealCard.reject()
+            onAccepted: {
+                sealCard.said = store.sioul.sealPassphrase(sealPassphrase.text, false)
+                if (sealCard.said !== "")
+                    return
+                sealPassphrase.text = ""
+                if (store.sioul.sealNow()) {
+                    sealCard.code = ""
+                    sealCard.close()
+                    store.look()
+                }
+            }
+        }
+    }
+
+    // Back in clear: what happens, then it runs on its own, its progress on the page.
+    StoreCardFrame {
+        id: unsealCard
+
+        theme: store.theme
+
+        objectName: "storeUnsealCard"
+        title: store.sioul.text("store-unseal-title")
+
+        Section {
+            Layout.fillWidth: true
+            theme: store.theme
+            title: store.sioul.text("store-unseal-what-title")
+
+            Label {
+                Layout.fillWidth: true
+                text: store.sioul.text(store.page.phone ? "store-phone-unseal-help" : "store-unseal-what")
+                textFormat: Text.PlainText
+                wrapMode: Text.WordWrap
+                color: store.theme.text
+            }
+        }
+
+        footer: DialogFoot {
+            sioul: store.sioul
+            theme: store.theme
+            mainText: store.sioul.text("store-unseal-go")
+            onRejected: unsealCard.reject()
+            onAccepted: {
+                store.sioul.unsealStoreHere()
+                unsealCard.close()
+                store.look()
+            }
+        }
+    }
+
+    // The passphrase changed or added: the current one first, or your keyring's answer.
+    StoreCardFrame {
+        id: passphraseCard
+
+        theme: store.theme
+
+        objectName: "storePassphraseCard"
+        // Waiting for what the change said.
+        property bool asked: false
+
+        function begin() {
+            passphraseCurrent.text = ""
+            passphraseNew.text = ""
+            passphraseAgain.text = ""
+            passphraseKeyring.checked = !store.hasPassphrase
+            passphraseCard.asked = false
+            passphraseCard.open()
+        }
+
+        title: store.sioul.text(store.hasPassphrase ? "store-passphrase-change-title" : "store-passphrase-add-title")
+
+        Section {
+            Layout.fillWidth: true
+            theme: store.theme
+            title: store.sioul.text("store-proof-title")
+
+            Label {
+                Layout.fillWidth: true
+                text: store.sioul.text(store.hasPassphrase ? "store-proof-help" : "store-proof-keyring-only")
+                textFormat: Text.PlainText
+                wrapMode: Text.WordWrap
+                color: store.theme.text
+            }
+            PasswordField {
+                id: passphraseCurrent
+
+                objectName: "storePassphraseCurrent"
+                visible: store.hasPassphrase && !passphraseKeyring.checked
+                sioul: store.sioul
+                Layout.fillWidth: true
+                placeholderText: store.sioul.text("store-passphrase-current")
+            }
+            CheckBox {
+                id: passphraseKeyring
+
+                objectName: "storePassphraseKeyring"
+                visible: store.hasPassphrase
+                text: store.sioul.text("store-proof-use-keyring")
+            }
+        }
+        Section {
+            Layout.fillWidth: true
+            theme: store.theme
+            title: store.sioul.text("store-passphrase-new-title")
+
+            Label {
+                Layout.fillWidth: true
+                text: store.sioul.text("store-way-passphrase-help")
+                textFormat: Text.PlainText
+                wrapMode: Text.WordWrap
+                color: store.theme.text
+            }
+            PasswordField {
+                id: passphraseNew
+
+                objectName: "storePassphraseNew"
+                sioul: store.sioul
+                Layout.fillWidth: true
+                placeholderText: store.sioul.text("store-passphrase-new")
+            }
+            PasswordField {
+                id: passphraseAgain
+
+                objectName: "storePassphraseAgain"
+                sioul: store.sioul
+                Layout.fillWidth: true
+                placeholderText: store.sioul.text("store-passphrase-again")
+            }
+            Label {
+                objectName: "storePassphraseMismatch"
+                visible: passphraseAgain.text !== "" && passphraseAgain.text !== passphraseNew.text
+                Layout.fillWidth: true
+                text: store.sioul.text("store-passphrase-mismatch")
+                wrapMode: Text.WordWrap
+                color: store.theme.warm
+            }
+            CheckBox {
+                id: passphraseSharing
+
+                visible: store.page.sharing === true
+                text: store.sioul.text("store-way-passphrase-sharing")
+            }
+        }
+        Label {
+            objectName: "storePassphraseSaid"
+            visible: passphraseCard.asked && (store.busy || store.result !== null)
+            Layout.fillWidth: true
+            text: store.busy ? (store.page.line || "") : (store.result ? store.result.said : "")
+            textFormat: Text.PlainText
+            wrapMode: Text.WordWrap
+            color: store.result && !store.result.ok && !store.busy ? store.theme.warm : store.theme.text
+        }
+
+        footer: DialogFoot {
+            sioul: store.sioul
+            theme: store.theme
+            mainText: store.sioul.text(passphraseCard.asked && store.result && store.result.ok && !store.busy ? "ui-close" : "ui-save")
+            mainEnabled: !store.busy && (passphraseCard.asked && store.result && store.result.ok || passphraseNew.text !== "" && passphraseNew.text === passphraseAgain.text && (!store.hasPassphrase || passphraseKeyring.checked || passphraseCurrent.text !== ""))
+            cancels: !(passphraseCard.asked && store.result && store.result.ok)
+            onRejected: passphraseCard.reject()
+            onAccepted: {
+                if (passphraseCard.asked && store.result && store.result.ok && !store.busy) {
+                    passphraseCard.close()
+                    return
+                }
+                passphraseCard.asked = true
+                store.sioul.changeStorePassphrase(passphraseKeyring.checked ? "" : passphraseCurrent.text, passphraseNew.text, passphraseSharing.checked)
+                passphraseCurrent.text = ""
+                passphraseNew.text = ""
+                passphraseAgain.text = ""
+                store.look()
+            }
+        }
+    }
+
+    // A way back taken out: the proof first; the last one only on your plain word.
+    StoreCardFrame {
+        id: removeCard
+
+        theme: store.theme
+
+        objectName: "storeRemoveCard"
+        property string kind: ""
+        property string card: ""
+        property bool asked: false
+        // Taking this one out leaves none.
+        readonly property bool last: store.ways.filter(w => !(w.kind === removeCard.kind && (removeCard.card === "" || w.card === removeCard.card))).length === 0
+
+        function begin(kind, card) {
+            removeCard.kind = kind
+            removeCard.card = card
+            removeCard.asked = false
+            removeCurrent.text = ""
+            removeKeyring.checked = !store.hasPassphrase
+            removeAccept.checked = false
+            removeCard.open()
+        }
+
+        title: store.sioul.text("store-remove-title") + " · " + store.wayName(removeCard.kind)
+
+        Section {
+            Layout.fillWidth: true
+            theme: store.theme
+            title: store.sioul.text("store-remove-what-title")
+
+            Label {
+                Layout.fillWidth: true
+                text: store.sioul.text(removeCard.kind === "passphrase" ? "store-remove-passphrase" : removeCard.kind === "code" ? "store-remove-code" : "store-remove-card")
+                textFormat: Text.PlainText
+                wrapMode: Text.WordWrap
+                color: store.theme.text
+            }
+            // The last way back: what it costs, plainly, and your word that you accept it.
+            Label {
+                objectName: "storeRemoveLast"
+                visible: removeCard.last
+                Layout.fillWidth: true
+                text: store.sioul.text(store.page.sharing ? "store-remove-last" : "store-remove-last-alone")
+                textFormat: Text.PlainText
+                wrapMode: Text.WordWrap
+                color: store.theme.warm
+            }
+            CheckBox {
+                id: removeAccept
+
+                objectName: "storeRemoveAccept"
+                visible: removeCard.last
+                text: store.sioul.text("store-remove-last-accept")
+            }
+        }
+        Section {
+            Layout.fillWidth: true
+            theme: store.theme
+            title: store.sioul.text("store-proof-title")
+
+            Label {
+                Layout.fillWidth: true
+                text: store.sioul.text(store.hasPassphrase ? "store-proof-help" : "store-proof-keyring-only")
+                textFormat: Text.PlainText
+                wrapMode: Text.WordWrap
+                color: store.theme.text
+            }
+            PasswordField {
+                id: removeCurrent
+
+                objectName: "storeRemoveCurrent"
+                visible: store.hasPassphrase && !removeKeyring.checked
+                sioul: store.sioul
+                Layout.fillWidth: true
+                placeholderText: store.sioul.text("store-passphrase-current")
+            }
+            CheckBox {
+                id: removeKeyring
+
+                visible: store.hasPassphrase
+                text: store.sioul.text("store-proof-use-keyring")
+            }
+        }
+        Label {
+            objectName: "storeRemoveSaid"
+            visible: removeCard.asked && (store.busy || store.result !== null)
+            Layout.fillWidth: true
+            text: store.busy ? (store.page.line || "") : (store.result ? store.result.said : "")
+            textFormat: Text.PlainText
+            wrapMode: Text.WordWrap
+            color: store.result && !store.result.ok && !store.busy ? store.theme.warm : store.theme.text
+        }
+
+        footer: DialogFoot {
+            sioul: store.sioul
+            theme: store.theme
+            mainText: store.sioul.text(removeCard.asked && store.result && store.result.ok && !store.busy ? "ui-close" : "store-way-take-out")
+            mainEnabled: !store.busy && (removeCard.asked && store.result && store.result.ok || (!removeCard.last || removeAccept.checked) && (!store.hasPassphrase || removeKeyring.checked || removeCurrent.text !== ""))
+            cancels: !(removeCard.asked && store.result && store.result.ok)
+            onRejected: removeCard.reject()
+            onAccepted: {
+                if (removeCard.asked && store.result && store.result.ok && !store.busy) {
+                    removeCard.close()
+                    return
+                }
+                removeCard.asked = true
+                store.sioul.removeStoreWay(removeCard.kind, removeCard.card, removeKeyring.checked ? "" : removeCurrent.text, removeCard.last && removeAccept.checked)
+                removeCurrent.text = ""
+                store.look()
+            }
+        }
+    }
+
+    // A new recovery code: the one before stops working, said first; then shown once.
+    StoreCardFrame {
+        id: codeCard
+
+        theme: store.theme
+
+        objectName: "storeCodeCard"
+        property string code: ""
+
+        function begin() {
+            codeCard.code = ""
+            codeCard.open()
+        }
+
+        title: store.sioul.text(store.hasCode ? "store-code-new-title" : "store-code-make-title")
+        onClosed: codeCard.code = ""
+
+        Section {
+            Layout.fillWidth: true
+            theme: store.theme
+            title: store.sioul.text("store-way-code")
+
+            Label {
+                objectName: "storeCodeOldStops"
+                Layout.fillWidth: true
+                text: store.sioul.text("store-way-code-help") + (store.hasCode && codeCard.code === "" ? "\n\n" + store.sioul.text("store-code-old-stops") : "")
+                textFormat: Text.PlainText
+                wrapMode: Text.WordWrap
+                color: store.theme.text
+            }
+            CodeShown {
+                Layout.fillWidth: true
+                sioul: store.sioul
+                theme: store.theme
+                code: codeCard.code
+            }
+            Label {
+                visible: codeCard.code === "" && store.result !== null && store.result.ok === false
+                Layout.fillWidth: true
+                text: store.result ? store.result.said : ""
+                textFormat: Text.PlainText
+                wrapMode: Text.WordWrap
+                color: store.theme.warm
+            }
+        }
+
+        footer: DialogFoot {
+            sioul: store.sioul
+            theme: store.theme
+            mainText: store.sioul.text(codeCard.code === "" ? "store-code-make" : "ui-close")
+            cancels: codeCard.code === ""
+            onRejected: codeCard.reject()
+            onAccepted: {
+                if (codeCard.code !== "") {
+                    codeCard.close()
+                    return
+                }
+                codeCard.code = store.sioul.newRecoveryCode()
+                store.look()
+            }
+        }
+    }
+
+    // A copy in clear: a folder you choose (empty, outside Sioul's own), clients' files if you
+    // tick them; a plain warning that the copy is not sealed; its progress, then its counts.
+    StoreCardFrame {
+        id: exportCard
+
+        theme: store.theme
+
+        objectName: "storeCopyCard"
+        property string folder: ""
+        property bool asked: false
+
+        function begin() {
+            exportCard.folder = ""
+            exportCard.asked = false
+            exportClients.checked = false
+            exportCard.open()
+        }
+
+        title: store.sioul.text("store-copy-title")
+
+        Section {
+            Layout.fillWidth: true
+            theme: store.theme
+            title: store.sioul.text("store-copy-where")
+
+            Label {
+                objectName: "storeCopyWarning"
+                Layout.fillWidth: true
+                text: store.sioul.text("store-copy-warning")
+                textFormat: Text.PlainText
+                wrapMode: Text.WordWrap
+                color: store.theme.warm
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+
+                Label {
+                    objectName: "storeCopyFolder"
+                    Layout.fillWidth: true
+                    text: exportCard.folder === "" ? store.sioul.text("store-copy-no-folder") : store.theme.localPath(exportCard.folder)
+                    textFormat: Text.PlainText
+                    wrapMode: Text.WrapAtWordBoundaryOrAnywhere
+                    color: exportCard.folder === "" ? store.theme.muted : store.theme.text
+                }
+                Button {
+                    objectName: "storeCopyChoose"
+                    text: store.sioul.text("store-copy-choose")
+                    onClicked: folderDialog.open()
+                }
+            }
+            CheckBox {
+                id: exportClients
+
+                objectName: "storeCopyClients"
+                text: store.sioul.text("store-copy-clients")
+            }
+            Label {
+                Layout.fillWidth: true
+                text: store.sioul.text("store-copy-left-out")
+                textFormat: Text.PlainText
+                wrapMode: Text.WordWrap
+                font.pixelSize: 13
+                color: store.theme.muted
+            }
+        }
+        Label {
+            objectName: "storeCopySaid"
+            visible: exportCard.asked && (store.busy || store.result !== null)
+            Layout.fillWidth: true
+            text: store.busy ? (store.page.line || "") : (store.result ? store.result.said : "")
+            textFormat: Text.PlainText
+            wrapMode: Text.WordWrap
+            color: store.result && !store.result.ok && !store.busy ? store.theme.warm : store.theme.text
+        }
+        ProgressBar {
+            visible: exportCard.asked && store.busy && store.page.busy === "exporting"
+            Layout.fillWidth: true
+            indeterminate: true
+        }
+
+        FolderDialog {
+            id: folderDialog
+
+            onAccepted: exportCard.folder = folderDialog.selectedFolder.toString()
+        }
+
+        footer: DialogFoot {
+            sioul: store.sioul
+            theme: store.theme
+            mainText: store.sioul.text(exportCard.asked && !store.busy && store.result && store.result.ok ? "ui-close" : "store-copy-go")
+            mainEnabled: !store.busy && (exportCard.asked && store.result && store.result.ok || exportCard.folder !== "")
+            cancels: !(exportCard.asked && store.result && store.result.ok)
+            onRejected: exportCard.reject()
+            onAccepted: {
+                if (exportCard.asked && store.result && store.result.ok && !store.busy) {
+                    exportCard.close()
+                    return
+                }
+                exportCard.asked = true
+                store.sioul.exportStoreCopy(exportCard.folder, exportClients.checked)
+                store.look()
+            }
+        }
+    }
+
+    // A way it opens, in its card: what it is, what it protects against, what it cannot.
+    StoreCardFrame {
+        id: opensCard
+
+        theme: store.theme
+
+        objectName: "storeOpensCard"
+        property string kind: ""
+
+        function show(kind) {
+            opensCard.kind = kind
+            opensCard.open()
+        }
+
+        title: store.opensName(opensCard.kind)
+
+        Section {
+            Layout.fillWidth: true
+            theme: store.theme
+            title: store.sioul.text("store-opens-how")
+
+            Label {
+                Layout.fillWidth: true
+                text: store.opensDetails(opensCard.kind)
+                textFormat: Text.PlainText
+                wrapMode: Text.WordWrap
+                color: store.theme.text
+            }
+        }
+
+        footer: DialogFoot {
+            sioul: store.sioul
+            theme: store.theme
+            mainText: store.sioul.text("ui-close")
+            cancels: false
+            onAccepted: opensCard.close()
+        }
+    }
+}

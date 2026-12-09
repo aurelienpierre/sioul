@@ -1,0 +1,423 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright © 2026 Aurélien Pierre
+
+// Settings ▸ Sealing (StorePage.qml, storesettings.rs), on a stand-in for
+// Sioul that records each call, at a computer's width and a phone's: the calm
+// view first (sealed or in clear, what stays in clear, how it opens, its ways
+// back); the sealing's card, whose Seal now waits for a recovery code made
+// and said kept; the passphrase changed only with the current one (or the
+// keyring asked instead), its fields emptied once sent and never shown on
+// the page; the last way back taken out only once its loss is accepted in
+// plain words; a new recovery code, the old one said to stop; a copy in
+// clear, its warning, its folder and its counts; the check and the mending
+// behind a confirmation; how it opens, each way with its card; nothing past
+// the page's right edge at either width. Run by tools/qml-test.sh.
+
+import QtQuick
+import QtQuick.Controls.Basic
+import QtTest
+import "../../qml"
+
+Item {
+    id: root
+
+    width: 1000
+    height: 1400
+
+    Theme {
+        id: computerTheme
+    }
+    Theme {
+        id: phoneTheme
+
+        compact: true
+    }
+
+    QtObject {
+        id: mock
+
+        property bool sealed: false
+        property bool phone: false
+        property var ways: []
+        property string busy: ""
+        property var result: null
+        property var calls: []
+        property bool prepared: false
+        property bool kept: false
+
+        function text(key) {
+            return key
+        }
+        function textWith(key, name, value) {
+            return key + ":" + value
+        }
+        function viewFlag(name) {
+            return false
+        }
+        function storePage() {
+            return JSON.stringify({
+                sealed: mock.sealed,
+                phone: mock.phone,
+                store: mock.sealed,
+                seal: !mock.sealed && mock.busy === "",
+                unseal: mock.sealed && mock.busy === "",
+                outside: [{ what: "notes", path: "/home/someone/Notes", sealed: false }, { what: "papers", path: "/home/someone/Papers", sealed: false }],
+                lists_clear: false,
+                opens: mock.sealed ? [{ kind: mock.phone ? "keystore" : "keyring" }] : [],
+                ways: mock.ways,
+                cards_known: 1,
+                sharing: true,
+                versions: 2,
+                prepared: mock.prepared ? { ready: mock.kept, ways: ["code"] } : null,
+                busy: mock.busy,
+                line: mock.busy === "" ? "" : mock.busy + " 3 of 8",
+                said: "",
+                closing: false,
+                lost: false,
+                why: "",
+                result: mock.result
+            })
+        }
+        function note(call) {
+            mock.calls = mock.calls.concat([call])
+        }
+        function sealPrepare() {
+            mock.note("prepare")
+            mock.prepared = true
+            mock.kept = false
+            return true
+        }
+        function sealCode() {
+            mock.note("code")
+            mock.kept = false
+            return "ABCD-EFGH-JKMN-PQRS"
+        }
+        function sealConfirmCode() {
+            mock.note("confirm")
+            mock.kept = true
+            return true
+        }
+        function sealPassphrase(passphrase, sharing) {
+            mock.note("seal-passphrase:" + (passphrase === "" ? "none" : "given"))
+            return ""
+        }
+        function sealNow() {
+            mock.note("seal-now")
+            if (!mock.kept)
+                return false
+            mock.busy = "sealing"
+            return true
+        }
+        function sealDrop() {
+            mock.note("drop")
+            mock.prepared = false
+        }
+        function startAgainHere() {
+            return false
+        }
+        function unsealStoreHere() {
+            mock.note("unseal")
+            return true
+        }
+        function changeStorePassphrase(current, passphrase, sharing) {
+            mock.note("passphrase:" + (current === "" ? "keyring" : current) + ">" + passphrase)
+            mock.result = { ok: true, said: "store-passphrase-changed" }
+            return true
+        }
+        function removeStoreWay(kind, card, current, acceptLoss) {
+            mock.note("remove:" + kind + ":" + (current === "" ? "keyring" : "typed") + ":" + acceptLoss)
+            mock.result = { ok: true, said: "store-way-removed" }
+            return true
+        }
+        function newRecoveryCode() {
+            mock.note("new-code")
+            return "WXYZ-0123-4567-89AB"
+        }
+        function addCardWays() {
+            mock.note("cards")
+        }
+        function saveRecoveryCode(url, code) {
+            return ""
+        }
+        function exportStoreCopy(url, clients) {
+            mock.note("export:" + url + ":" + clients)
+            mock.result = { ok: true, said: "store-copy-done:12" }
+            return true
+        }
+        function checkStore(repair) {
+            mock.note("check:" + repair)
+            return true
+        }
+        function setVersionsKept(n) {
+        }
+    }
+
+    Component {
+        id: computerPage
+
+        StorePage {
+            width: root.width
+            sioul: mock
+            theme: computerTheme
+        }
+    }
+    Component {
+        id: phonePage
+
+        StorePage {
+            width: 412
+            sioul: mock
+            theme: phoneTheme
+        }
+    }
+
+    TestCase {
+        name: "StorePage"
+        when: windowShown
+
+        function walk(item, test, out) {
+            if (!item)
+                return out
+            if (test(item))
+                out.push(item)
+            for (const kid of item.children || [])
+                walk(kid, test, out)
+            // A card (a Popup) is no child item: it sits in its parent's resources.
+            for (const kept of item.resources || [])
+                if (kept && kept.contentItem !== undefined && kept.opened !== undefined)
+                    walk(kept, test, out)
+            if (item.contentItem && item.contentItem !== item && (item.children || []).indexOf(item.contentItem) < 0)
+                walk(item.contentItem, test, out)
+            return out
+        }
+        function named(item, name) {
+            return walk(item, i => i.objectName === name, [])[0] || null
+        }
+        function showing(item) {
+            let at = item
+            while (at) {
+                if (!at.visible)
+                    return false
+                at = at.parent
+            }
+            return true
+        }
+        // A card's part, by its name, inside the card (over the window, in the overlay).
+        function inCard(card, name) {
+            return walk(card.contentItem, i => i.objectName === name, [])[0] || walk(card.footer, i => i.objectName === name, [])[0] || null
+        }
+        function shownText(item, text) {
+            return walk(item, i => showing(i) && i.text !== undefined && String(i.text).indexOf(text) >= 0, []).length > 0
+        }
+
+        function init() {
+            mock.sealed = false
+            mock.phone = false
+            mock.ways = []
+            mock.busy = ""
+            mock.result = null
+            mock.calls = []
+            mock.prepared = false
+            mock.kept = false
+        }
+
+        // In clear: said, what stays in clear named with its folders, the sealing offered,
+        // no ways back nor copy nor check (there is nothing sealed to act on).
+        function test_the_calm_view_in_clear() {
+            const page = createTemporaryObject(computerPage, root)
+            compare(named(page, "storeState").text, "store-state-clear")
+            verify(shownText(page, "/home/someone/Notes"), "the notes' folder, in clear")
+            verify(showing(named(page, "storeSealOpen")), "the sealing offered")
+            verify(!showing(named(page, "storeUnsealOpen")))
+            for (const part of ["storeWays", "storeCopy", "storeCheck", "storeOpens"])
+                verify(!showing(named(page, part)), part + ": nothing sealed, nothing to show")
+        }
+
+        // The sealing: Seal now waits for a code made and said kept; a code made again is to be
+        // said kept again; Cancel lets the prepared sealing go.
+        function test_seal_now_waits_for_the_recovery_code_said_kept() {
+            const page = createTemporaryObject(computerPage, root)
+            named(page, "storeSealOpen").clicked()
+            const card = named(page, "storeSealCard")
+            tryVerify(() => card.opened, 2000)
+            compare(mock.calls, ["prepare"])
+            const main = inCard(card, "dialogMain")
+            verify(!main.enabled, "no code yet: Seal now waits")
+            inCard(card, "storeSealCodeMake").clicked()
+            compare(inCard(card, "storeCodeText").text, "ABCD-EFGH-JKMN-PQRS", "the code shown once, in the card")
+            verify(showing(inCard(card, "storeCodeCopy")) && showing(inCard(card, "storeCodeSave")) && showing(inCard(card, "storeCodePrint")))
+            verify(!main.enabled, "shown, not said kept")
+            const kept = inCard(card, "storeSealCodeKept")
+            kept.toggle()
+            kept.toggled()
+            verify(main.enabled, "said kept: Seal now")
+            inCard(card, "storeSealCodeMake").clicked()
+            verify(!main.enabled, "a new code: to be said kept again")
+            kept.toggle()
+            kept.toggled()
+            main.clicked()
+            compare(mock.calls, ["prepare", "code", "confirm", "code", "confirm", "seal-passphrase:none", "seal-now"])
+            tryVerify(() => !card.opened, 2000, "the card closes; the progress shows on the page")
+            tryVerify(() => showing(named(page, "storeProgress")), 2000)
+        }
+
+        function test_letting_the_sealing_go_writes_nothing() {
+            const page = createTemporaryObject(computerPage, root)
+            named(page, "storeSealOpen").clicked()
+            const card = named(page, "storeSealCard")
+            tryVerify(() => card.opened, 2000)
+            inCard(card, "dialogCancel").clicked()
+            tryVerify(() => !card.opened, 2000)
+            compare(mock.calls, ["prepare", "drop"])
+        }
+
+        // Sealed: how it opens, with its card; the ways back; the passphrase changed only once the
+        // current one is typed (or the keyring asked), the new one twice; its fields emptied once
+        // sent, and the passphrase nowhere on the page.
+        function test_the_passphrase_changes_with_a_proof() {
+            mock.sealed = true
+            mock.ways = [{ kind: "passphrase", made: "1 December 2026", sharing: false, card: "", stale: false }, { kind: "code", made: "1 December 2026", sharing: false, card: "", stale: false }]
+            const page = createTemporaryObject(computerPage, root)
+            compare(named(page, "storeState").text, "store-state-sealed")
+            verify(showing(named(page, "storeOpens:keyring")), "how it opens: the keyring, in a list")
+            named(page, "storeOpensDetails").clicked()
+            const opens = named(page, "storeOpensCard")
+            tryVerify(() => opens.opened, 2000)
+            verify(shownText(opens.contentItem, "store-opens-keyring-details"))
+            opens.close()
+            named(page, "storePassphraseChange").clicked()
+            const card = named(page, "storePassphraseCard")
+            tryVerify(() => card.opened, 2000)
+            const main = inCard(card, "dialogMain")
+            const current = inCard(card, "storePassphraseCurrent")
+            verify(showing(current), "the current one asked first")
+            inCard(card, "storePassphraseNew").text = "a long new passphrase"
+            inCard(card, "storePassphraseAgain").text = "a long new passphrase"
+            verify(!main.enabled, "no proof yet")
+            current.text = "the old long one"
+            verify(main.enabled)
+            inCard(card, "storePassphraseAgain").text = "a long new passphrasf"
+            verify(!main.enabled, "the two differ")
+            verify(showing(inCard(card, "storePassphraseMismatch")))
+            inCard(card, "storePassphraseAgain").text = "a long new passphrase"
+            main.clicked()
+            compare(mock.calls, ["passphrase:the old long one>a long new passphrase"])
+            compare(current.text, "", "emptied once sent")
+            compare(inCard(card, "storePassphraseNew").text, "")
+            compare(inCard(card, "storePassphraseAgain").text, "")
+            tryVerify(() => showing(inCard(card, "storePassphraseSaid")), 2000)
+            verify(!shownText(page, "a long new passphrase") && !shownText(card.contentItem, "a long new passphrase"), "never shown")
+            // Forgotten: the keyring answers instead.
+            card.close()
+            mock.calls = []
+            mock.result = null
+            named(page, "storePassphraseChange").clicked()
+            tryVerify(() => card.opened, 2000)
+            walk(card.contentItem, i => i.objectName === "storePassphraseKeyring", [])[0].checked = true
+            verify(!showing(inCard(card, "storePassphraseCurrent")))
+            inCard(card, "storePassphraseNew").text = "another long passphrase"
+            inCard(card, "storePassphraseAgain").text = "another long passphrase"
+            inCard(card, "dialogMain").clicked()
+            compare(mock.calls, ["passphrase:keyring>another long passphrase"])
+        }
+
+        // The last way back: what it costs said plainly, and Take out waits for your word.
+        function test_the_last_way_back_goes_only_on_your_word() {
+            mock.sealed = true
+            mock.ways = [{ kind: "code", made: "1 December 2026", sharing: false, card: "", stale: false }]
+            const page = createTemporaryObject(computerPage, root)
+            named(page, "storeCodeRemove").clicked()
+            const card = named(page, "storeRemoveCard")
+            tryVerify(() => card.opened, 2000)
+            verify(showing(inCard(card, "storeRemoveLast")), "the last one: what it costs")
+            const main = inCard(card, "dialogMain")
+            verify(!main.enabled, "waits for your word")
+            inCard(card, "storeRemoveAccept").checked = true
+            verify(main.enabled)
+            main.clicked()
+            compare(mock.calls, ["remove:code:keyring:true"])
+        }
+
+        function test_a_way_back_that_is_not_the_last_goes_without_that_word() {
+            mock.sealed = true
+            mock.ways = [{ kind: "code", made: "", sharing: false, card: "", stale: false }, { kind: "card", made: "", sharing: false, card: "0006:00000007", stale: true }]
+            const page = createTemporaryObject(computerPage, root)
+            verify(shownText(page, "store-way-card-stale-short"), "a stale key said")
+            named(page, "storeCardRemove").clicked()
+            const card = named(page, "storeRemoveCard")
+            tryVerify(() => card.opened, 2000)
+            verify(!showing(inCard(card, "storeRemoveLast")))
+            inCard(card, "dialogMain").clicked()
+            compare(mock.calls, ["remove:card:keyring:false"])
+        }
+
+        // A new recovery code: the old one said to stop first, then the new one shown once.
+        function test_a_new_recovery_code_says_the_old_one_stops() {
+            mock.sealed = true
+            mock.ways = [{ kind: "code", made: "1 December 2026", sharing: false, card: "", stale: false }]
+            const page = createTemporaryObject(computerPage, root)
+            named(page, "storeCodeNew").clicked()
+            const card = named(page, "storeCodeCard")
+            tryVerify(() => card.opened, 2000)
+            verify(shownText(card.contentItem, "store-code-old-stops"))
+            inCard(card, "dialogMain").clicked()
+            compare(mock.calls, ["new-code"])
+            compare(inCard(card, "storeCodeText").text, "WXYZ-0123-4567-89AB")
+            card.close()
+            tryVerify(() => !card.opened, 2000)
+            compare(inCard(card, "storeCodeText").text, "", "gone with its card")
+        }
+
+        // A copy in clear: the warning, a folder first, the clients' files when ticked, the counts said.
+        function test_a_copy_in_clear() {
+            mock.sealed = true
+            mock.ways = [{ kind: "code", made: "", sharing: false, card: "", stale: false }]
+            const page = createTemporaryObject(computerPage, root)
+            named(page, "storeCopyOpen").clicked()
+            const card = named(page, "storeCopyCard")
+            tryVerify(() => card.opened, 2000)
+            verify(showing(inCard(card, "storeCopyWarning")), "not sealed, said plainly")
+            const main = inCard(card, "dialogMain")
+            verify(!main.enabled, "a folder first")
+            card.folder = "file:///media/safe/copy"
+            inCard(card, "storeCopyClients").checked = true
+            verify(main.enabled)
+            main.clicked()
+            compare(mock.calls, ["export:file:///media/safe/copy:true"])
+            tryVerify(() => showing(inCard(card, "storeCopySaid")), 2000)
+            compare(inCard(card, "storeCopySaid").text, "store-copy-done:12")
+        }
+
+        // The check at once; the mending behind a confirmation.
+        function test_the_check_and_the_mending() {
+            mock.sealed = true
+            const page = createTemporaryObject(computerPage, root)
+            named(page, "storeCheckNow").clicked()
+            compare(mock.calls, ["check:false"])
+            named(page, "storeCheckRepair").clicked()
+            compare(mock.calls, ["check:false"], "nothing mended before the confirmation")
+            const ask = walk(page, i => i.confirmed !== undefined && i.ask !== undefined, [])[0]
+            tryVerify(() => ask.opened, 2000)
+            ask.accept()
+            compare(mock.calls, ["check:false", "check:true"])
+        }
+
+        // The page at a computer's width and at a phone's, sealed and in clear: nothing shown past
+        // its right edge (words wrap); on a phone, Android's keystore is how it opens.
+        function test_nothing_passes_the_right_edge_data() {
+            return [{ tag: "computer, in clear", phone: false, sealed: false }, { tag: "computer, sealed", phone: false, sealed: true }, { tag: "phone, in clear", phone: true, sealed: false }, { tag: "phone, sealed", phone: true, sealed: true }]
+        }
+        function test_nothing_passes_the_right_edge(data) {
+            mock.phone = data.phone
+            mock.sealed = data.sealed
+            mock.ways = data.sealed ? [{ kind: "passphrase", made: "1 December 2026", sharing: true, card: "", stale: false }, { kind: "card", made: "", sharing: false, card: "0006:00000007", stale: true }] : []
+            const page = createTemporaryObject(data.phone ? phonePage : computerPage, root)
+            wait(50)
+            const edge = page.width
+            const over = walk(page, i => showing(i) && i.width > 0 && i.mapToItem(page, 0, 0).x + i.width > edge + 0.5, [])
+            compare(over.map(i => (i.objectName || i.text || String(i)) + " ends at " + Math.round(i.mapToItem(page, 0, 0).x + i.width)).join("; "), "", "nothing past " + edge)
+            if (data.sealed)
+                verify(showing(named(page, data.phone ? "storeOpens:keystore" : "storeOpens:keyring")))
+        }
+    }
+}

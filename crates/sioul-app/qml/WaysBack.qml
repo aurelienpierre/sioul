@@ -5,9 +5,9 @@
 // back"): a passphrase, a recovery code, the person's security key, each
 // with what it protects against, each an option, none needed. With none
 // kept, what a lost keyring entry would cost, said plainly. Shown once at the
-// first sealing (StoreGateWindow.qml) and on the card "What Sioul keeps here"
-// (StoreCard.qml); `sioul` is the screen's object or the backend, which both
-// answer `storeWays`, `keepPassphraseWay`, `makeRecoveryCode`,
+// first sealing (StoreGateWindow.qml; Settings ▸ Sealing, StorePage.qml, has
+// its own cards for the ways back); `sioul` is the screen's object, which
+// answers `storeWays`, `keepPassphraseWay`, `makeRecoveryCode`,
 // `saveRecoveryCode`, `keepCardWay`, `forgetWay` and `text`. A recovery
 // code made is shown once, with Copy, Save as file… and Print… (a PDF
 // written where you choose and opened in your PDF reader, to print from
