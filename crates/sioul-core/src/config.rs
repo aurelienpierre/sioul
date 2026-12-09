@@ -2083,7 +2083,13 @@ impl Config {
     /// the sites; accounts switched off are set aside.
     pub fn load(path: &Path) -> Result<Config, String> {
         let text = crate::files::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
-        let mut config: Config = toml::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?;
+        Self::from_text(path, &text)
+    }
+
+    /// What `load` makes of the text of the file at `path` once it is read:
+    /// an error here is the text's own, and stays while the text does.
+    pub fn from_text(path: &Path, text: &str) -> Result<Config, String> {
+        let mut config: Config = toml::from_str(text).map_err(|e| format!("{}: {e}", path.display()))?;
         config.settle();
         config.storage = crate::storage::Storage::here();
         Ok(config)

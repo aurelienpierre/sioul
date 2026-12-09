@@ -4240,41 +4240,58 @@ fn config_parsed() -> (Config, bool) {
     // (its size or its time), as the sharing or another window may change it.
     // A time younger than two seconds is not trusted: two writings of one size
     // within a tick of the clock look alike.
-    type Parsed = (PathBuf, u64, std::time::SystemTime, Config, bool);
-    static PARSED: Mutex<Option<Parsed>> = Mutex::new(None);
+    // By file (one, but in tests); `None`: the file read under that stamp but
+    // its text did not parse.
+    type Parsed = (u64, std::time::SystemTime, Option<Config>);
+    static PARSED: Mutex<BTreeMap<PathBuf, Parsed>> = Mutex::new(BTreeMap::new());
     // The settings as their file said when it last read, by file (one, but in tests).
     static LAST_READ: Mutex<BTreeMap<PathBuf, Config>> = Mutex::new(BTreeMap::new());
     let path = config_path();
+    // Meanwhile what the file said when it last read is given, else the
+    // defaults, said not to read (`config_read`): nothing is taken away on
+    // that word.
+    let unread = |path: &PathBuf| {
+        let mut config = LAST_READ.lock().ok().and_then(|last| last.get(path).cloned()).unwrap_or_default();
+        config.storage = sioul_core::storage::Storage::here();
+        (config, false)
+    };
     let settled = |time: &std::time::SystemTime| time.elapsed().is_ok_and(|age| age > std::time::Duration::from_secs(2));
     let stamp = crate::files::metadata(&path).ok().and_then(|m| Some((m.len(), m.modified().ok()?))).filter(|(_, time)| settled(time));
     if let Some((size, time)) = stamp
         && let Ok(parsed) = PARSED.lock()
-        && let Some((p, s, t, config, reads)) = parsed.as_ref()
-        && *p == path
+        && let Some((s, t, config)) = parsed.get(&path)
         && *s == size
         && *t == time
     {
+        let Some(config) = config else { return unread(&path) };
         // Where this device keeps its lists, read each time: the move's switch
         // writes the state folder alone, never the file whose stamp is kept here.
         let mut config = config.clone();
         config.storage = sioul_core::storage::Storage::here();
-        return (config, *reads);
+        return (config, true);
     }
-    // A file there that did not read this time (on Windows, a copy an
+    // A file there that could not be read this time (on Windows, a copy an
     // antivirus held at that moment, Sioul's own start the likeliest; a lock
     // refused on the window's thread) is not a profile without settings, and
-    // is never cached: it is read again at the next ask. Meanwhile what it
-    // said when it last read is given, else the defaults. Its defaults,
-    // cached under the file's stamp, made the Accounts page say "No account
-    // yet" while three accounts synced, until the file changed (issue #6, 8
+    // is never cached: it is read again at the next ask. Its defaults, cached
+    // under the file's stamp, made the Accounts page say "No account yet"
+    // while three accounts synced, until the file changed (issue #6, 8
     // December 2026; review of windows-2, W2: the first read of a start too).
-    // Said not to read (`config_read`): nothing is taken away on that word.
-    let config = match Config::load(&path) {
+    let Ok(text) = crate::files::read_to_string(&path) else {
+        return unread(&path);
+    };
+    // A text that read but does not parse (a hand edit with a mistake, a file
+    // from a newer device) stays so while its stamp does: remembered under
+    // the stamp, never parsed again at each ask (one antivirus scan each on
+    // Windows); what it last said is given meanwhile, never kept as its
+    // own (review of 0.3.0, W3).
+    let config = match Config::from_text(&path, &text) {
         Ok(config) => config,
         Err(_) => {
-            let mut config = LAST_READ.lock().ok().and_then(|last| last.get(&path).cloned()).unwrap_or_default();
-            config.storage = sioul_core::storage::Storage::here();
-            return (config, false);
+            if let (Some((size, time)), Ok(mut parsed)) = (stamp, PARSED.lock()) {
+                parsed.insert(path.clone(), (size, time, None));
+            }
+            return unread(&path);
         }
     };
     // The words this program looks for, said once each time the file is read (`words::current`).
@@ -4283,7 +4300,7 @@ fn config_parsed() -> (Config, bool) {
         last.insert(path.clone(), config.clone());
     }
     if let (Some((size, time)), Ok(mut parsed)) = (stamp, PARSED.lock()) {
-        *parsed = Some((path, size, time, config.clone(), true));
+        parsed.insert(path, (size, time, Some(config.clone())));
     }
     (config, true)
 }
@@ -10973,6 +10990,45 @@ mod tests {
         assert!(config_read().is_none(), "not read: nothing taken away on its word");
         std::fs::write(&path, account("home") + &account("work")).unwrap();
         assert_eq!(ids(), ["home", "work"], "read again at the next ask");
+        assert!(config_read().is_some());
+        TEST_CONFIG.with(|own| *own.borrow_mut() = None);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A settings file whose text does not parse (a hand edit with a
+    /// mistake, a file from a newer device) is remembered so under its stamp:
+    /// not parsed again at each ask, its last good settings given meanwhile,
+    /// and read again once its size or time moves (review of 0.3.0, W3).
+    #[test]
+    fn settings_that_do_not_parse_are_not_parsed_again_until_they_change() {
+        sioul_core::config::stand_ins_only();
+        let dir = sioul_core::config::data_dir().join(format!("settings-broken-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("config.toml");
+        TEST_CONFIG.with(|own| *own.borrow_mut() = Some(path.clone()));
+        let account = |id: &str| format!("[[account]]\nid = \"{id}\"\nkind = \"imap\"\naddress = \"{id}@example.org\"\nhost = \"imap.example.org\"\n\n");
+        let ids = || load_config().accounts.iter().map(|a| a.id.clone()).collect::<Vec<_>>();
+        let now = std::time::SystemTime::now();
+        let write_at = |text: &str, ago: u64| {
+            std::fs::write(&path, text).unwrap();
+            let time = now - std::time::Duration::from_secs(ago);
+            std::fs::File::options().write(true).open(&path).unwrap().set_modified(time).unwrap();
+        };
+        write_at(&account("home"), 30);
+        assert_eq!(ids(), ["home"]);
+        let both = account("home") + &account("work");
+        let broken = both.replacen("[[account]]", "[[account]}", 1);
+        assert_eq!(broken.len(), both.len());
+        write_at(&broken, 20);
+        assert_eq!(ids(), ["home"], "as it last read");
+        assert!(config_read().is_none());
+        // The same size and time, another text: a file parsed again would
+        // now read; one remembered under its stamp does not.
+        write_at(&both, 20);
+        assert_eq!(ids(), ["home"], "not parsed again under the same stamp");
+        assert!(config_read().is_none());
+        write_at(&both, 10);
+        assert_eq!(ids(), ["home", "work"], "read again once its time moved");
         assert!(config_read().is_some());
         TEST_CONFIG.with(|own| *own.borrow_mut() = None);
         let _ = std::fs::remove_dir_all(&dir);
