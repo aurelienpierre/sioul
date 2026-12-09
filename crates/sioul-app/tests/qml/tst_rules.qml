@@ -792,6 +792,55 @@ Item {
             }
         }
 
+        // Phase 5: money movements, invoices and supplies appear by their declarations alone, in the
+        // money group; a planned movement's way offers its own two choices, not the editor's lists;
+        // placing a movement follows a movement alone, the task to buy more a supply running low.
+        function test_money_invoices_and_supplies_by_their_declarations() {
+            const before = JSON.parse(JSON.stringify(mock.catalogue))
+            const added = JSON.parse(JSON.stringify(mock.catalogue))
+            added.groups.push({ id: "money", name: "Money" })
+            added.types[0].actions.forEach(a => a.after = ["message"])
+            const way = { id: "direction", name: "In or out", value: "choice", required: true, fixed: true, from: [], choices: [{ id: "debit", name: "Money out", available: true, phase: 5 }, { id: "credit", name: "Money in", available: true, phase: 5 }] }
+            added.types.push({ id: "movement", group: "money", name: "A money movement", available: true, phase: 5,
+                events: [{ id: "appears", name: "appears", available: true, phase: 5 }],
+                fields: [{ id: "label", name: "its label", tests: [{ id: "contains", name: "contains", value: "text" }], open: false, proof: false, available: true, phase: 5 }],
+                actions: [{ id: "plan", group: "make", name: "plan a money movement", available: true, phase: 5, after: [], params: [way] },
+                          { id: "place", group: "self", name: "place it in a budget", available: true, phase: 5, after: ["movement"], params: [] }] })
+            added.types.push({ id: "invoice", group: "money", name: "An invoice", available: true, phase: 5,
+                events: [{ id: "is-issued", name: "is issued", available: true, phase: 5 }], fields: [], actions: [] })
+            added.types.push({ id: "supply", group: "money", name: "A supply", available: true, phase: 5,
+                events: [{ id: "runs-low", name: "runs low", available: true, phase: 5 }], fields: [],
+                actions: [{ id: "resupply", group: "make", name: "make the task to buy more", available: true, phase: 5, after: ["supply/runs-low"], params: [] }] })
+            mock.catalogue = added
+            try {
+                tab.edit(null)
+                const form = editor()
+                tryVerify(() => form.opened)
+                for (const id of ["movement", "invoice", "supply"]) {
+                    const object = find(form.contentItem, "ruleObject:" + id)
+                    verify(object !== null && object.enabled, id + ", by its declaration alone")
+                }
+                const names = () => find(form.contentItem, "ruleAction").model.map(m => m.text).sort().join(",")
+                form.chooseWhen("invoice", "is-issued")
+                verify(names().indexOf("plan a money movement") >= 0 && names().indexOf("place it in a budget") < 0 && names().indexOf("make the task to buy more") < 0, names())
+                form.chooseWhen("movement", "appears")
+                verify(names().indexOf("place it in a budget") >= 0, names())
+                form.chooseWhen("supply", "runs-low")
+                verify(names().indexOf("make the task to buy more") >= 0 && names().indexOf("place it in a budget") < 0, names())
+                form.chooseWhen("invoice", "is-issued")
+                form.setAction("movement", "plan")
+                compare([form.draft.then.type, form.draft.then.action].join("/"), "movement/plan")
+                const param = find(form.contentItem, "ruleParam:direction")
+                tryVerify(() => param !== null && param.visible)
+                compare(find(param, "ruleValueChoice").model.map(m => m.text).join(","), "Money out,Money in", "its own two ways")
+                compare(past(form.contentItem, []).join("; "), "", "nothing past the window's edge")
+                form.close()
+                tryVerify(() => !form.opened)
+            } finally {
+                mock.catalogue = before
+            }
+        }
+
         // Then: an action across types, a parameter fixed or taken from the message; the
         // preview's count; Save sends the rule as edited, the past unticked.
         function test_an_action_its_parameters_the_preview_and_save() {
