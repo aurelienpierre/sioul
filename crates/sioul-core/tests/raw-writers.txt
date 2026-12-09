@@ -186,6 +186,9 @@ sioul-app/src/share.rs	stop	1	crate::files::remove_file(memory.with_file_name("j
 sioul-app/src/share.rs	begin_on_server	3	crate::files::remove_dir_all(&mirror)
 sioul-app/src/share.rs	begin_on_server	1	share::write_atomically(&mirror.join("seal.toml"), seal)
 
+# sioul-app/src/servers.rs: a removal's copy written into the file the person chose in a dialog, never into Sioul's calendars: no item.
+sioul-app/src/servers.rs	save_copy	1	sioul_core::filelock::replace(path, &bytes)
+
 # sioul-app/src/sites.rs: the password manager's login chosen (state): no item.
 sioul-app/src/sites.rs	login	1	crate::files::write(chosen_path(), text)
 
@@ -341,6 +344,9 @@ sioul-core/src/appnotes.rs	write_whole	1	crate::files::rename(&temporary, path)
 # sioul-core/src/attention.rs: the attention model's state: no item.
 sioul-core/src/attention.rs	save	1	crate::files::write(&fresh, toml::to_string(self).map_err(|e| e.to_string())?)
 sioul-core/src/attention.rs	save	1	crate::files::rename(&fresh, path)
+
+# sioul-core/src/agendamoves.rs: a removal's copy taken away at the person's press (removed-agendas/): no item.
+sioul-core/src/agendamoves.rs	forget_copy	1	crate::files::remove_file(&path)
 
 # sioul-core/src/agentwrites.rs: the time of the newest agent's change the window said, for the next start (state): no item.
 sioul-core/src/agentwrites.rs	mark_seen	1	crate::files::write(seen, at.to_string())
@@ -787,10 +793,14 @@ sioul-core/src/vdir.rs	delete_collection	1	crate::files::remove_file(&path)
 #   recolour_collection: a collection's colour (no item).
 sioul-core/src/vdir.rs	recolour_collection	1	crate::filelock::replace(&collection.dir.join("color"), colour.to_ascii_lowercase().as_bytes())
 sioul-core/src/vdir.rs	recolour_collection	1	crate::files::remove_file(collection.dir.join("color"))
-#   remove_collection: a collection removed by your press, a dated .ics copy of it kept first (copies).
-sioul-core/src/vdir.rs	remove_collection	1	crate::filelock::replace(&copy, copied.as_bytes())
-sioul-core/src/vdir.rs	remove_collection	1	crate::files::remove_dir_all(&collection.dir)
+#   remove_collection: a collection removed by your press, its copy set aside first (set_aside); one of this device's own leaves its state marked removed.
+sioul-core/src/vdir.rs	remove_collection	2	crate::files::remove_dir_all(&collection.dir)
 sioul-core/src/vdir.rs	remove_collection	1	crate::files::remove_file(&path)
+#   set_aside: the copy of a collection a removal writes first (removed-agendas/, removed-address-books/): a file of its own, no item of a calendar.
+sioul-core/src/vdir.rs	set_aside	1	crate::filelock::replace(&copy, copied.as_bytes())
+#   forget_collection: a collection of an account no longer set up removed from this device by your press, its copy set aside first.
+sioul-core/src/vdir.rs	forget_collection	1	crate::files::remove_dir_all(&collection.dir)
+sioul-core/src/vdir.rs	forget_collection	1	crate::files::remove_file(collection.state_path())
 #   prepare: a collection's name and colour (no item).
 sioul-core/src/vdir.rs	prepare	1	crate::filelock::replace(&dir.join("displayname"), name.as_bytes())
 sioul-core/src/vdir.rs	prepare	1	crate::filelock::replace(&dir.join("color"), color.as_bytes())
