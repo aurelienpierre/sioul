@@ -89,7 +89,9 @@ pub(super) fn edit_rule(s: &Session, args: &Args) -> Result<Answer, String> {
     let now = jiff::Timestamp::now().as_second();
     let path = store::path();
     let projects = s.config.places().and_then(|places| sioul_core::projects::ProjectStore::open(&places).ok());
-    let consent = Consent::new(&projects.as_ref().map(|p| p.projects.clone()).unwrap_or_default(), s.config.mcp.outside_projects);
+    let mut consent = Consent::new(&projects.as_ref().map(|p| p.projects.clone()).unwrap_or_default(), s.config.mcp.outside_projects);
+    // The rules about texts follow the texts' switch, as the texts do (review of rules-3-4, B4).
+    consent.calls = s.config.mcp.texts;
     let existing = Rules::load(&path).map_err(|e| format!("The rules cannot be read: {e}"))?;
     // A stored rule an agent may reach; one kept from it, or unknown here, answers as none.
     let stored = |id: &str| existing.get(id).filter(|rule| access::rule_open(rule, &consent)).cloned().ok_or_else(|| format!("Sioul has no rule “{}”.", one_line(id)));

@@ -1424,10 +1424,12 @@ pub fn list_rules(s: &Session, args: &Args) -> Result<Answer, String> {
     let rules = store::Rules::load(&store::path()).map_err(|e| format!("Sioul cannot read the rules: {e}"))?;
     let projects = s.config.places().and_then(|places| ProjectStore::open(&places).ok());
     let names = words::Names::load(&s.config, projects.as_ref(), &rules);
-    let consent = Consent::new(
+    let mut consent = Consent::new(
         &projects.as_ref().map(|p| p.projects.clone()).unwrap_or_default(),
         s.config.mcp.outside_projects,
     );
+    // The rules about texts follow the texts' switch, as the texts do (review of rules-3-4, B4).
+    consent.calls = s.config.mcp.texts;
 
     let mut shown = Vec::new();
     let mut left_out = 0usize;
@@ -1571,10 +1573,12 @@ pub fn preview_rule(s: &Session, args: &Args) -> Result<Answer, String> {
     }
 
     let projects = s.config.places().and_then(|places| ProjectStore::open(&places).ok());
-    let consent = Consent::new(
+    let mut consent = Consent::new(
         &projects.as_ref().map(|p| p.projects.clone()).unwrap_or_default(),
         s.config.mcp.outside_projects,
     );
+    // The rules about texts follow the texts' switch, as the texts do (review of rules-3-4, B4).
+    consent.calls = s.config.mcp.texts;
     let rule = if let Some(id) = id {
         let rules = store::Rules::load(&store::path()).map_err(|e| format!("Sioul cannot read the rules: {e}"))?;
         rules.rules.into_iter().find(|rule| rule.id == id && access::rule_open(rule, &consent)).ok_or_else(|| "No accessible saved rule has that id.".to_string())?
