@@ -20,7 +20,7 @@ use serde::Serialize;
 
 /// The phase of the wiring this Sioul runs: what is declared with a phase
 /// above it is shown as coming.
-pub const PHASE: u8 = 5;
+pub const PHASE: u8 = 6;
 
 /// The longest chain of rules: a rule acting on what another rule made, at
 /// most this many steps from the first object (design, decision 5).
@@ -120,6 +120,8 @@ pub enum Writes {
     Card,
     /// A contract you noted: made from a recurring payment, never ended nor its notice sent.
     Contract,
+    /// A bookmark of your store: a category, a folder; never removed, never captured.
+    Bookmark,
     /// A message sent: no rule may.
     Send,
     /// Money paid or moved: no rule may.
@@ -139,7 +141,7 @@ pub fn forbidden(writes: Writes) -> Option<&'static str> {
         Writes::Pay => Some("rules-refused-pays"),
         Writes::Setting => Some("rules-refused-setting"),
         Writes::Health => Some("rules-refused-health"),
-        Writes::Tie | Writes::Task | Writes::Topic | Writes::Notice | Writes::MailMark | Writes::MailFolder | Writes::Event | Writes::Movement | Writes::Paper | Writes::Supply | Writes::Call | Writes::Letter | Writes::Mode | Writes::Note | Writes::Card | Writes::Contract => None,
+        Writes::Tie | Writes::Task | Writes::Topic | Writes::Notice | Writes::MailMark | Writes::MailFolder | Writes::Event | Writes::Movement | Writes::Paper | Writes::Supply | Writes::Call | Writes::Letter | Writes::Mode | Writes::Note | Writes::Card | Writes::Contract | Writes::Bookmark => None,
     }
 }
 
@@ -777,7 +779,7 @@ const EVENT: TypeDecl = TypeDecl {
             records: &["categorised"],
         },
         // A series paused on the days it pauses for (preset D.6, the clock's).
-        ActionDecl { id: "pause", writes: Writes::Event, refuses: &["rules-refused-meeting"], phase: 6, ..LATER },
+        ActionDecl { id: "pause", writes: Writes::Event, refuses: &["rules-refused-meeting"], phase: 7, ..LATER },
         // A reply a guest sent applied to your meeting (preset D.5): never an invitation answered, which
         // would go to its organizer by mail. Its preset's own module, as today.
         ActionDecl { id: "apply-reply", writes: Writes::Event, refuses: &["rules-refused-meeting"], phase: 3, ..LATER },
@@ -936,12 +938,6 @@ const MOVEMENT: TypeDecl = TypeDecl {
         },
     ],
 };
-
-/// The types the presets name whose events and actions come in a later
-/// batch, with no fields yet: the clock (6).
-const fn later_type(id: &'static str, group: &'static str, phase: u8, events: &'static [EventDecl], actions: &'static [ActionDecl]) -> TypeDecl {
-    TypeDecl { id, feature: None, group, phase, events, fields: &[], actions, read: None, happened: None, yours: false }
-}
 
 /// A supply (`supplies::Supply`, `sioul:supply/<id>`, `wiring::money`): it
 /// runs low, it comes in. A rule takes out what a finished task used, says
@@ -1223,7 +1219,151 @@ const SITE: TypeDecl = TypeDecl {
     ],
     actions: &[],
 };
-const CLOCK: TypeDecl = later_type("clock", "moments", 6, &[event("moment-begins", 6), event("day-comes", 6)], &[]);
+
+/// The moments of a day (`moments::moments_of`): work, admin, leisure, a meal, the night, a pause.
+pub const MOMENTS: &[Choice] = &[
+    Choice { id: "work", phase: 6 },
+    Choice { id: "admin", phase: 6 },
+    Choice { id: "leisure", phase: 6 },
+    Choice { id: "meals", phase: 6 },
+    Choice { id: "sleep", phase: 6 },
+    Choice { id: "pause", phase: 6 },
+];
+
+const DAY_TESTS: &[Test] = &[test("is", Value::Days), test("is-not", Value::Days)];
+const HOUR_TESTS: &[Test] = &[test("after", Value::Time), test("before", Value::Time), test("between", Value::Time)];
+const DATE_TESTS: &[Test] = &[test("after", Value::Date), test("before", Value::Date), test("between", Value::Date)];
+
+/// The clock (`wiring::moments`): a moment of your day begins, a day comes.
+/// What now is for is `reach::Clock`'s, the one place that says it. A rule
+/// on the clock tells; it never makes a task (repeating tasks do), and
+/// do-not-disturb stays the matter of every device at once (preset C.7).
+const CLOCK: TypeDecl = TypeDecl {
+    id: "clock",
+    feature: None,
+    group: "moments",
+    phase: 6,
+    read: Some(super::moments::clock_here),
+    happened: Some(super::moments::clock_happened),
+    yours: true,
+    events: &[event("moment-begins", 6), event("day-comes", 6)],
+    fields: &[
+        FieldDecl { id: "moment", tests: CHOICE_TESTS, choices: MOMENTS, open: false, proof: false, phase: 6 },
+        later("weekday", DAY_TESTS, 6),
+        later("hour", HOUR_TESTS, 6),
+    ],
+    actions: &[],
+};
+
+/// A text of one of your phones (`texts::Text`, `wiring::moments`): it
+/// arrives, it is sent. Who it is with reads as a call's, from a whole
+/// number only: a name or a short code reads as nobody. No action of its
+/// own: sending is the phone's and yours.
+const TEXT: TypeDecl = TypeDecl {
+    id: "text",
+    feature: None,
+    group: "sent",
+    phase: 6,
+    read: Some(super::moments::texts_here),
+    happened: Some(super::moments::text_happened),
+    yours: false,
+    events: &[event("arrives", 6), event("is-sent", 6)],
+    fields: &[
+        later("card", &[test("exists", Value::None), test("missing", Value::None), test("is", Value::Contact)], 6),
+        later("number", SAME_TEXT, 6),
+        FieldDecl { id: "circle", tests: CHOICE_TESTS, choices: CIRCLES, open: false, proof: false, phase: 6 },
+        later("words", BODY_TESTS, 6),
+        later("picture", PRESENT, 6),
+        // The SIM it came by or left from, by its number on the phone.
+        later("sim", SAME_TEXT, 6),
+        later("phone", SAME_TEXT, 6),
+        later("date", DATE_TESTS, 6),
+        later("weekday", DAY_TESTS, 6),
+        later("hour", HOUR_TESTS, 6),
+    ],
+    actions: &[],
+};
+
+/// Which a bookmark is: a page of the web, a file kept.
+pub const BOOKMARK_KINDS: &[Choice] = &[Choice { id: "page", phase: 6 }, Choice { id: "file", phase: 6 }];
+
+/// A bookmark of your store (`bookmarks::Bookmark`, `wiring::moments`):
+/// added, changed, removed. A rule gives it a category, files it in one of
+/// your folders while it is in none, ties it; never removes nor captures it.
+const BOOKMARK: TypeDecl = TypeDecl {
+    id: "bookmark",
+    feature: None,
+    group: "kept",
+    phase: 6,
+    read: Some(super::moments::bookmarks_here),
+    happened: Some(super::moments::bookmark_happened),
+    yours: true,
+    events: &[event("is-made", 6), event("changes", 6), event("is-deleted", 6)],
+    fields: &[
+        later("title", WORDS, 6),
+        later("folder", SAME_TEXT, 6),
+        later("category", SAME_TEXT, 6),
+        // The domain of its address, or its file's name.
+        later("domain", CONTAINS, 6),
+        FieldDecl { id: "kind", tests: CHOICE_TESTS, choices: BOOKMARK_KINDS, open: false, proof: false, phase: 6 },
+        later("project", &[test("is", Value::Project), test("is-not", Value::Project), test("exists", Value::None), test("missing", Value::None)], 6),
+    ],
+    actions: &[
+        ActionDecl {
+            id: "give-category",
+            group: "self",
+            params: &[param("category", Value::Text, true)],
+            writes: Writes::Bookmark,
+            undo: true,
+            once: "rules-once-record",
+            refuses: &["rules-refused-no-bookmarks", "rules-refused-bookmark-gone", "rules-refused-write"],
+            phase: 6,
+            run: Some(super::moments::run_category),
+            back: Some(super::moments::back_category),
+            records: &["bookmark-category"],
+        },
+        ActionDecl {
+            id: "file-in-folder",
+            group: "self",
+            params: &[param("folder", Value::Text, true)],
+            writes: Writes::Bookmark,
+            undo: true,
+            once: "rules-once-record",
+            refuses: &["rules-refused-no-bookmarks", "rules-refused-bookmark-gone", "rules-refused-no-folder", "rules-refused-write"],
+            phase: 6,
+            run: Some(super::moments::run_folder),
+            back: Some(super::moments::back_folder),
+            records: &["bookmark-folder"],
+        },
+    ],
+};
+
+/// What a project is: work for a client, or a matter of your own.
+pub const PROJECT_TYPES: &[Choice] = &[Choice { id: "for-a-client", phase: 6 }, Choice { id: "your-own", phase: 6 }];
+
+/// Where a project stands (`projects::Project::status`).
+pub const PROJECT_STATES: &[Choice] = &[Choice { id: "open", phase: 6 }, Choice { id: "waiting", phase: 6 }, Choice { id: "closed", phase: 6 }];
+
+/// A project (`projects::Project`, `wiring::moments`): made, its state
+/// changes. "Tie it to…" ties anything to one; a rule never removes a
+/// project, nor changes its routes, its models or what agents may read.
+const PROJECT: TypeDecl = TypeDecl {
+    id: "project",
+    feature: None,
+    group: "kept",
+    phase: 6,
+    read: Some(super::moments::projects_here),
+    happened: Some(super::moments::project_happened),
+    yours: true,
+    events: &[event("is-made", 6), event("state-changes", 6)],
+    fields: &[
+        FieldDecl { id: "type", tests: CHOICE_TESTS, choices: PROJECT_TYPES, open: false, proof: false, phase: 6 },
+        later("client", CONTAINS, 6),
+        FieldDecl { id: "area", tests: CHOICE_TESTS, choices: AREAS, open: false, proof: false, phase: 6 },
+        FieldDecl { id: "state", tests: CHOICE_TESTS, choices: PROJECT_STATES, open: false, proof: false, phase: 6 },
+    ],
+    actions: &[],
+};
 
 /// Which way a call went: theirs ("in"), yours ("out").
 pub const WAYS: &[Choice] = &[Choice { id: "in", phase: 1 }, Choice { id: "out", phase: 1 }];
@@ -1273,8 +1413,11 @@ const CALL: TypeDecl = TypeDecl {
 /// action on a note or a card, that note or card; declining a call, the
 /// moment it rings; a paper kept, a letter (its scan) or a file a site
 /// offers; whom a paper is for, that paper; a letter's project, that letter.
-/// A notice, a task from a model, "Tie it to…" and the actions on a task or
-/// an appointment (the object itself, or the ones tied to it) follow anything.
+/// A notice follows anything; a task from a model, "Tie it to…" and the
+/// actions on a task or an appointment (the object itself, or the ones tied
+/// to it) anything but the clock (`NOT_THE_CLOCK`): a rule on the clock
+/// tells, it never makes a task (repeating tasks do), and the clock is
+/// nothing to tie.
 pub fn after(then_kind: &str, action: &str) -> &'static [&'static str] {
     match (then_kind, action) {
         ("task", "call-back") => &["call/is-missed", "call/voicemail"],
@@ -1293,6 +1436,9 @@ pub fn after(then_kind: &str, action: &str) -> &'static [&'static str] {
         // What a finished task used, what a task to resupply brought; the task to resupply.
         ("supply", "take-out" | "came-in") => &["task/is-done"],
         ("supply", "resupply") => &["supply/runs-low"],
+        // A bookmark's category and folder, after the bookmark.
+        ("bookmark", _) => &["bookmark"],
+        ("task" | "event", _) | ("none", "tie") => NOT_THE_CLOCK,
         _ => &[],
     }
 }
@@ -1330,13 +1476,17 @@ pub fn phase_two(when_kind: &str, event: &str, then_kind: &str, action: &str) ->
         || matches!((when_kind, event, then_kind, action), ("message", "is-sent", "task", "mark-done") | ("call", "voicemail", "task", "call-back"))
 }
 
-/// Whether the action `then_kind`/`action` can follow `when_kind`/`event` (`after`).
+/// Every type something happens to but the clock (`after`).
+pub const NOT_THE_CLOCK: &[&str] = &["message", "task", "event", "note", "contact", "movement", "supply", "call", "text", "paper", "letter", "contract", "invoice", "bookmark", "project", "site"];
+
+/// Whether the action `then_kind`/`action` can follow `when_kind`/`event`
+/// (`after`): a type named alone, at any of its events offered as a "when".
 pub fn follows(when_kind: &str, event: &str, then_kind: &str, action: &str) -> bool {
     let list = after(then_kind, action);
     if list.is_empty() {
         return offered(when_kind, event) && of(when_kind).is_some_and(|t| !t.events.is_empty());
     }
-    list.iter().any(|a| *a == when_kind || a.split_once('/').is_some_and(|(k, e)| k == when_kind && e == event))
+    list.iter().any(|a| (*a == when_kind && offered(when_kind, event)) || a.split_once('/').is_some_and(|(k, e)| k == when_kind && e == event))
 }
 
 /// Whether the engine does the action for a rule: declining a call is the
@@ -1398,7 +1548,8 @@ const SIOUL: TypeDecl = TypeDecl {
             back: Some(super::kept::back_tie),
             records: &["tied", "note-tie"],
         },
-        ActionDecl { id: "do-not-disturb", group: "tell", writes: Writes::Mode, phase: 6, ..LATER },
+        // Do-not-disturb is on every device at once, by reasons (`everywhere`): no act of one device, later.
+        ActionDecl { id: "do-not-disturb", group: "tell", writes: Writes::Mode, phase: 7, ..LATER },
     ],
 };
 
@@ -1418,7 +1569,7 @@ pub fn recording(act: &str) -> Option<&'static ActionDecl> {
 }
 
 /// Every type, in the order the editor offers them.
-pub const TYPES: &[TypeDecl] = &[MESSAGE, TASK, EVENT, NOTE, CONTACT, MOVEMENT, SUPPLY, CALL, PAPER, LETTER, CONTRACT, INVOICE, SITE, CLOCK, SIOUL];
+pub const TYPES: &[TypeDecl] = &[MESSAGE, TASK, EVENT, NOTE, CONTACT, MOVEMENT, SUPPLY, CALL, TEXT, PAPER, LETTER, CONTRACT, INVOICE, BOOKMARK, PROJECT, SITE, CLOCK, SIOUL];
 
 /// A type by its id.
 pub fn of(id: &str) -> Option<&'static TypeDecl> {
@@ -1712,11 +1863,12 @@ const PRESETS: &[PresetDecl] = &[
     PresetDecl { with: &[("level", "now")], ..preset("child-event-asked", "D.3", ("event", "is-made"), ("none", "tell"), 7) },
     preset("child-event-follow-up", "D.3", ("event", "is-over"), ("task", "make"), 7),
     PresetDecl { with: &[("level", "now")], ..preset("conflict-said", "D.4", ("event", "moves"), ("none", "tell"), 7) },
-    preset("series-paused", "D.6", ("clock", "day-comes"), ("event", "pause"), 6),
+    preset("series-paused", "D.6", ("clock", "day-comes"), ("event", "pause"), 7),
     preset("availability-mirrored", "D.7", ("event", "is-made"), ("event", "make"), 7),
-    preset("plan-fills-days", "C.1", ("clock", "day-comes"), ("task", "set-date"), 6),
-    preset("do-not-disturb-by-reasons", "C.7", ("clock", "moment-begins"), ("none", "do-not-disturb"), 6),
-    PresetDecl { with: &[("level", "now")], ..preset("work-hours-over", "C.11", ("clock", "moment-begins"), ("none", "tell"), 6) },
+    preset("plan-fills-days", "C.1", ("clock", "day-comes"), ("task", "set-date"), 7),
+    preset("do-not-disturb-by-reasons", "C.7", ("clock", "moment-begins"), ("none", "do-not-disturb"), 7),
+    // "Work hours are over" keeps its own notice (Close the work day, within ten minutes, none in a meeting).
+    PresetDecl { conditions: &[("moment", "is", &["leisure"])], with: &[("level", "now")], ..preset("work-hours-over", "C.11", ("clock", "moment-begins"), ("none", "tell"), 6) },
     PresetDecl { with: &[("level", "now")], ..preset("books-thresholds", "C.12", ("invoice", "is-issued"), ("none", "tell"), 5) },
     // Each phone's screening, in Java, before the phone rings: as today.
     preset("calls-screened", "E.1", ("call", "rings"), ("call", "decline"), 1),
@@ -1747,7 +1899,7 @@ const BESIDE_ITS_OWN: &[&str] = &["codes-told"];
 /// Presets whose own module runs them, which a rule of yours would now do a
 /// second time (what you keep needs no condition since phase 3): never offered
 /// beside their module, until they move into the engine.
-const RUN_ELSEWHERE: &[&str] = &["bigger-task-closes", "wait-over-told", "date-asked-reminded", "event-reminded", "preparation-set-aside", "paired-task-follows", "invitation-replies-read", "letter-read", "money-mail-planned", "money-mail-joined", "bank-line-joined", "budget-presets-counted", "books-thresholds"];
+const RUN_ELSEWHERE: &[&str] = &["bigger-task-closes", "wait-over-told", "date-asked-reminded", "event-reminded", "preparation-set-aside", "paired-task-follows", "invitation-replies-read", "letter-read", "money-mail-planned", "money-mail-joined", "bank-line-joined", "budget-presets-counted", "books-thresholds", "work-hours-over"];
 
 /// Presets the rules' engine runs (`wiring::call` for calls, `engine` for
 /// the others): no module of their own; their switch and choices are theirs
@@ -1984,7 +2136,7 @@ mod tests {
         let by: Vec<(&str, Vec<&str>)> = GROUPS.iter().map(|g| (*g, TYPES.iter().filter(|t| t.group == *g).map(|t| t.id).collect())).collect();
         assert_eq!(
             by,
-            [("sent", vec!["message", "call", "letter"]), ("kept", vec!["task", "event", "note", "contact", "paper"]), ("money", vec!["movement", "supply", "contract", "invoice"]), ("moments", vec!["site", "clock"])]
+            [("sent", vec!["message", "call", "text", "letter"]), ("kept", vec!["task", "event", "note", "contact", "paper", "bookmark", "project"]), ("money", vec!["movement", "supply", "contract", "invoice"]), ("moments", vec!["site", "clock"])]
         );
         let tr = crate::i18n::Translator::new("en");
         let catalogue = catalogue(&tr);
@@ -2034,6 +2186,9 @@ mod tests {
                 ("call", "is-missed"),
                 ("call", "is-answered"),
                 ("call", "voicemail"),
+                ("call", "ends"),
+                ("text", "arrives"),
+                ("text", "is-sent"),
                 ("paper", "is-made"),
                 ("paper", "renewal-nears"),
                 ("paper", "ends"),
@@ -2051,8 +2206,15 @@ mod tests {
                 ("invoice", "is-partly-paid"),
                 ("invoice", "is-paid"),
                 ("invoice", "is-due"),
+                ("bookmark", "is-made"),
+                ("bookmark", "changes"),
+                ("bookmark", "is-deleted"),
+                ("project", "is-made"),
+                ("project", "state-changes"),
                 ("site", "notifies"),
-                ("site", "offers-file")
+                ("site", "offers-file"),
+                ("clock", "moment-begins"),
+                ("clock", "day-comes")
             ]
         );
         assert!(!offered("call", "rings") && offered("call", "is-missed"), "a call's ring is the screening's alone");
@@ -2089,6 +2251,8 @@ mod tests {
                 ("paper", "set-for"),
                 ("letter", "tie-to-project"),
                 ("contract", "make-from-payment"),
+                ("bookmark", "give-category"),
+                ("bookmark", "file-in-folder"),
                 ("none", "tell"),
                 ("none", "tie")
             ]

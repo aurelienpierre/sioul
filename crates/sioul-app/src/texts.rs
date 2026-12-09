@@ -586,10 +586,28 @@ fn read_rows(android: &dyn Android, files: &Files, wanted: &[rules::Row], vault:
     Some(read)
 }
 
-/// Texts added to this phone's log, each line once: how many were written, or why none could be.
+/// Texts added to this phone's log, each line once: how many were written,
+/// or why none could be. A text written raises the rules' signal of texts
+/// (`wiring::signals`), so that a rule about a text arriving runs at the next pass.
 fn write_log(log: &Path, seal: &Seal, texts: &[Text]) -> Result<usize, String> {
     let line = |t: &Text| t.line_id();
-    rules::append(log, texts, seal, Some(&line))
+    let written = rules::append(log, texts, seal, Some(&line))?;
+    if written > 0 {
+        sioul_core::wiring::signals::raise("text");
+    }
+    Ok(written)
+}
+
+/// The texts of the last days as the rules read them (`wiring::moments::of_texts`):
+/// each once, whom each is with by your address books and circles, each
+/// phone by its name. None while the part "texts" is off here, or this
+/// device holds no key to open them.
+pub(crate) fn rule_items() -> Vec<sioul_core::wiring::objects::Item> {
+    let Some((_, seal, _)) = sealed() else { return Vec::new() };
+    let config = load_config();
+    let names: BTreeMap<String, String> = crate::calls::phones_known(&config).into_iter().map(|p| (p.id, p.name)).collect();
+    let now = sioul_core::zone::now();
+    sioul_core::wiring::moments::of_texts(rules::read_logs(&root(), &seal), &Senders::load(&config), &names, now.timestamp().as_millisecond(), now.time_zone())
 }
 
 /// One step of the import (docs/texts.md, "Reading, on the phone: paced").

@@ -183,6 +183,7 @@ fn rules_kinds(kind: Kind) -> &'static [&'static str] {
         Kind::Money => &["movement", "contract"],
         Kind::Invoices | Kind::Issued => &["invoice"],
         Kind::Supplies => &["supply"],
+        Kind::Projects => &["project"],
         _ => &[],
     }
 }

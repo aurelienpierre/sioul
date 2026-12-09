@@ -260,11 +260,11 @@ pub fn supply_uri(id: &str) -> String {
     format!("sioul:supply/{}", encode(id))
 }
 
-/// A text of a phone (`texts::Text`): the phone by its name in the sharing,
-/// when it was sent or received (ms), which way. No number is ever part of
-/// it, as a call's (`call_uri`).
-pub fn text_uri(phone: &str, at_ms: i64, out: bool) -> String {
-    format!("sioul:text/{}:{at_ms}-{}", encode(phone), if out { "out" } else { "in" })
+/// A text of a phone (`texts::Text`), by its fingerprint (`texts::Print::key`,
+/// its first 32 digits): the same on every phone and computer that carries
+/// it, so that a rule acts on it once. No number is ever readable in it.
+pub fn text_uri(print: &str) -> String {
+    format!("sioul:text/{}", print.get(..32).unwrap_or(print))
 }
 
 /// A site of Sioul's Sites, by its id.

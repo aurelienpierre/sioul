@@ -1249,7 +1249,7 @@ mod tests {
     #[test]
     fn every_caller_of_the_rule_is_sorted() {
         // (file, calls of the hours' rule, calls of the device's, times made, of which given the lines, why)
-        let sorted: [(&str, usize, usize, usize, usize, &str); 39] = [
+        let sorted: [(&str, usize, usize, usize, usize, &str); 40] = [
             ("sioul-core/src/areas.rs", 2, 9, 0, 0, "the rule itself: `Here::brings` falls back on the hours with nothing said of the device, or for a thing with no area; `keeps_back` asks both to say which is the reason; `cell`, `anywhere`, `is_for` read the cells"),
             ("sioul-core/src/plan.rs", 3, 0, 0, 0, "the plan gives a task room in the hours of its area: the person's week, the same on every device"),
             ("sioul-core/src/attention.rs", 4, 12, 0, 0, "hours: this row and this address never meet in your week (`meets_at`); what you set or asked for, and what Reachable lets through, held by the hour alone (`own`, `site`); the hour's answer beside the device's, to say which holds a message (`letter`). Device: `Now::brings`, `keeps_back`, step 8 for dates, mail, other apps' messages and sites; `meets_somewhere` and a task reminder's devices (`is_for`)"),
@@ -1281,6 +1281,7 @@ mod tests {
             ("sioul-app/src/calls.rs", 0, 0, 3, 0, "calls keep their own matrix, never a device's: the phone's table (`make`), Your people's row on a phone's card in Settings ▸ Devices (`people_row`), and the moment a call came in under Reachable, for its card's Change (`moment_at`), all by the hours alone as the phone reads them; this device's lines would describe the device showing the card, not the phone"),
             ("sioul-core/src/calls_line.rs", 0, 0, 1, 0, "what a phone whose line says nothing does today, said on its card on any device and where a first change of its line starts (`calls_line::today`, review of `phones`, M5; the window's and an agent's `devices`), by the hours alone as the phone reads them: this device's lines would describe the device showing the card, not the phone"),
             ("sioul-app/src/phonemsgs.rs", 0, 0, 1, 0, "the phone's texts keep their own matrix: never a device's"),
+            ("sioul-core/src/wiring/moments.rs", 0, 0, 1, 0, "the clock's moments for the rules (work, admin, leisure, a meal, sleep, a pause): the person's week by the hours alone; what a rule then tells goes through this device's own moment (`Engine::moment`)"),
             ("sioul-app/src/everywhere.rs", 0, 0, 1, 0, "do-not-disturb's look at the hours: no area"),
             ("sioul-app/src/persons.rs", 0, 0, 1, 0, "whether offices are open now, to call one: the person's week"),
             ("sioul-app/src/sites.rs", 1, 3, 0, 0, "the sites listed, their news on the Porch, the gathered notification; while Reachable, gathered by the hours alone"),

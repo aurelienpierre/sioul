@@ -12323,6 +12323,15 @@ rules-tell-body-item = { $event ->
         [invoice-is-due] Une facture arrive à échéance : { $title }
         [supply-runs-low] Une fourniture vient à manquer : { $title }
         [supply-comes-in] Une fourniture est arrivée : { $title }
+        [text-arrives] Un texto est arrivé : { $title }
+        [text-is-sent] Vous avez envoyé un texto : { $title }
+        [clock-moment-begins] Un moment de votre journée commence : { $title }
+        [clock-day-comes] Un nouveau jour : { $title }
+        [bookmark-is-made] Un signet a été ajouté : { $title }
+        [bookmark-changes] Un signet a changé : { $title }
+        [bookmark-is-deleted] Un signet a été supprimé : { $title }
+        [project-is-made] Un projet a été créé : { $title }
+        [project-state-changes] Un projet a changé d’état : { $title }
        *[event-is-over] Un événement est passé : { $title }
     }
 rules-call-said-comes-in = Appel de { $who }
@@ -13230,4 +13239,73 @@ rule-act-came-in = { $wrote ->
 rule-act-resupplied = { $wrote ->
         [no] { $Subject } : sa tâche de réassort est déjà là.
        *[yes] { $Subject } : une tâche pour en racheter créée.
+    }
+# Règles, phase 6 : textos, horloge, signets, projets (wiring::moments).
+rules-type-text = Un texto
+rules-type-bookmark = Un signet
+rules-type-project = Un projet
+rules-event-text-arrives = arrive
+rules-event-text-is-sent = est envoyé
+rules-event-bookmark-is-made = est ajouté
+rules-event-bookmark-changes = change
+rules-event-bookmark-is-deleted = est supprimé
+rules-event-project-is-made = est créé
+rules-event-project-state-changes = change d’état
+rule-heading-text-arrives = Quand un texto arrive
+rule-heading-text-is-sent = Quand vous envoyez un texto
+rule-heading-bookmark-is-made = Quand un signet est ajouté
+rule-heading-bookmark-changes = Quand un signet change
+rule-heading-bookmark-is-deleted = Quand un signet est supprimé
+rule-heading-project-is-made = Quand un projet est créé
+rule-heading-project-state-changes = Quand un projet change d’état
+rules-field-text-card = sa fiche
+rules-field-text-number = son numéro
+rules-field-text-circle = la personne
+rules-field-text-words = ses mots
+rules-field-text-picture = une image dedans
+rules-field-text-sim = la carte SIM, par son numéro dans le téléphone
+rules-field-text-phone = le téléphone, par son nom
+rules-field-text-date = son jour
+rules-field-text-weekday = son jour de la semaine
+rules-field-text-hour = son heure
+rules-field-clock-moment = quel moment
+rules-field-clock-weekday = le jour de la semaine
+rules-field-clock-hour = l’heure où il commence
+rules-field-bookmark-title = son titre
+rules-field-bookmark-folder = son dossier
+rules-field-bookmark-category = l’une de ses catégories
+rules-field-bookmark-domain = son site, ou le nom de son fichier
+rules-field-bookmark-kind = ce qu’il garde
+rules-field-bookmark-project = son projet
+rules-field-project-type = ce qu’il est
+rules-field-project-client = pour qui il est
+rules-field-project-area = à quoi il sert
+rules-field-project-state = où il en est
+rules-choice-moment-work = le travail
+rules-choice-moment-admin = vos démarches
+rules-choice-moment-leisure = les loisirs
+rules-choice-moment-meals = un repas
+rules-choice-moment-sleep = la nuit ou une sieste
+rules-choice-moment-pause = une pause
+rules-choice-kind-page = une page du web
+rules-choice-kind-file = un fichier
+rules-choice-type-for-a-client = un travail pour un client
+rules-choice-type-your-own = une affaire à vous
+rules-choice-state-open = ouvert
+rules-choice-state-waiting = en attente
+rules-choice-state-closed = clos
+rules-action-bookmark-give-category = lui donner une catégorie
+rules-action-bookmark-file-in-folder = le ranger dans un dossier
+rule-do-bookmark-give-category = lui donner la catégorie { $category }
+rule-do-bookmark-file-in-folder = le ranger dans le dossier { $folder }, tant qu’il n’est dans aucun
+rules-refused-no-bookmarks = Les signets ne sont pas ouverts sur cet appareil.
+rules-refused-bookmark-gone = Le signet n’est plus là.
+rules-refused-no-folder = Ce dossier n’est pas parmi les dossiers de vos signets : une règle n’en crée jamais.
+rule-act-bookmark-category = { $wrote ->
+        [no] { $Subject } avait déjà cette catégorie.
+       *[yes] { $Subject } : une catégorie donnée.
+    }
+rule-act-bookmark-folder = { $wrote ->
+        [no] { $Subject } était déjà dans un dossier.
+       *[yes] { $Subject } : rangé dans un dossier.
     }

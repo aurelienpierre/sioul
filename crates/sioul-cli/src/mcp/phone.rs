@@ -247,6 +247,21 @@ fn sealer() -> Result<sioul_sync::textseal::TextSeal, String> {
     }
 }
 
+/// The texts of the last days as a rule reads them (`wiring::moments::of_texts`),
+/// for a rule's preview: opened with the sharing key, read now and only for this.
+/// A conversation kept from agents (a closed project's client's) is left
+/// out, as the `texts` tool leaves it.
+pub(super) fn rule_items(s: &Session) -> Result<Vec<sioul_core::wiring::objects::Item>, String> {
+    let seal = sealer()?;
+    let now = sioul_core::zone::now();
+    let loaded = Loaded::read(&s.config);
+    let consent = access::of(s, &loaded);
+    let kept_people = Kept::of(s, &loaded, &consent);
+    let open: Vec<sioul_core::texts::Text> = sioul_core::texts::read_logs(&sioul_core::texts::folder(), &seal).into_iter().filter(|t| consent.outside && !t.with.iter().any(|k| kept_people.holds("", k))).collect();
+    let senders = sioul_core::porch::Senders::load(&s.config);
+    Ok(sioul_core::wiring::moments::of_texts(open, &senders, &Default::default(), now.timestamp().as_millisecond(), now.time_zone()))
+}
+
 /// The texts as an agent may read them: each once, a text found in two
 /// phones' logs (a restore onto a new phone) given once (`texts::one_each`);
 /// each one's words with its codes masked (as in mail: never given, never

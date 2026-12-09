@@ -85,7 +85,7 @@ impl Engine<'_> {
         for original in items.iter().filter(|item| item.kind == kind) {
             present.insert(original.address.clone());
             places.insert((original.kind, original.list.clone()));
-            let new_place = original.kind != "note" && !known.contains(&(original.kind.to_string(), original.list.clone()));
+            let new_place = !matches!(original.kind, "note" | "text") && !known.contains(&(original.kind.to_string(), original.list.clone()));
             let first = memory.first.get(&original.address).copied().unwrap_or(if baseline || new_place { 0 } else { now });
             let before = if baseline { None } else { memory.seen.get(&original.address) };
             let changes_known = before.is_some_and(|mark| !mark.digest.is_empty());
@@ -179,7 +179,8 @@ impl Engine<'_> {
             present.insert(item.address.clone());
             places.insert((item.kind, item.list.clone()));
             let first_look = baselines.contains(item.kind);
-            let new_place = item.kind != "note" && !known.contains(&(item.kind.to_string(), item.list.clone()));
+            // A text is one place: one restored onto a new phone is the one already seen (its fingerprint).
+            let new_place = !matches!(item.kind, "note" | "text") && !known.contains(&(item.kind.to_string(), item.list.clone()));
             let first = *memory.first.entry(item.address.clone()).or_insert(if first_look || new_place { 0 } else { now });
             let before = memory.seen.get(&item.address).cloned();
             memory.seen.insert(item.address.clone(), Mark::of(item, whole.contains(item.kind)));

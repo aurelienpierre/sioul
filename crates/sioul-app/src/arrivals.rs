@@ -188,6 +188,7 @@ pub(crate) fn items_tick(qt: &QtThread, shared: &Arc<Shared>) {
         engine.can_scan = can_scan();
         let moment_config = config.clone();
         engine.moment = Box::new(move |notice: &Notice| moment(&moment_config, notice));
+        engine.reread = Box::new(with_texts);
         let uids: BTreeSet<String> = crate::work::loaded_known(&shared).map(|l| l.tasks.iter().map(|t| t.uid.clone()).collect()).unwrap_or_default();
         engine.known = Box::new(move |uid: &str| uids.contains(uid));
         let out = engine.on_items_here(tr());
@@ -251,7 +252,18 @@ fn engine_here(config: &sioul_core::config::Config) -> Option<Engine<'static>> {
     engine.can_scan = can_scan;
     let config = config.clone();
     engine.moment = Box::new(move |notice: &Notice| moment(&config, notice));
+    engine.reread = Box::new(with_texts);
     Some(engine)
+}
+
+/// What a pass reads (`wiring::items::read`), and the texts when a rule
+/// watches them: their lines are sealed, and this program holds the key.
+fn with_texts(kinds: &BTreeSet<&'static str>) -> Vec<sioul_core::wiring::objects::Item> {
+    let mut out = sioul_core::wiring::items::read(kinds);
+    if kinds.contains("text") {
+        out.extend(crate::texts::rule_items());
+    }
+    out
 }
 
 /// A sender let in (the screener's "Let in"): the rules run on what they

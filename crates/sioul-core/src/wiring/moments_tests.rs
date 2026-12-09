@@ -1,0 +1,349 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright © 2026 Aurélien Pierre
+
+//! Texts, the clock, bookmarks and projects as rules read them and act on
+//! them (phase 6): each new field read and named in English and French; a
+//! text acts once whatever device carries it; a text from no whole number
+//! reads as nobody; a rule on the clock tells at the moment's start, never
+//! in a pause or a do-not-disturb; the first look acts on nothing; a
+//! bookmark's category and folder given once, never over a folder you chose,
+//! a rule's own write no change, Undo only while as the rule left it.
+//! Invented names and numbers only.
+
+use crate::i18n::Translator;
+use crate::wiring::acts::Acts;
+use crate::wiring::engine::{Engine, Place};
+use crate::wiring::objects::{Item, Memory, holds};
+use crate::wiring::store::{Condition, Param, Rule, Rules, Then, When};
+use std::path::{Path, PathBuf};
+
+/// 23 November 2026, noon UTC: a Monday.
+fn noon() -> jiff::Zoned {
+    at_zoned("2026-11-23T12:00")
+}
+
+fn at_zoned(day_time: &str) -> jiff::Zoned {
+    day_time.parse::<jiff::civil::DateTime>().unwrap().to_zoned(jiff::tz::TimeZone::UTC).unwrap()
+}
+
+fn at(day_time: &str) -> i64 {
+    at_zoned(day_time).timestamp().as_second()
+}
+
+fn rule(id: &str, kind: &str, event: &str, conditions: Vec<Condition>, then: (&str, &str), with: Vec<(&str, Param)>) -> Rule {
+    Rule {
+        id: id.into(),
+        on: true,
+        since: at("2026-11-20T00:00"),
+        when: When { kind: kind.into(), event: event.into(), conditions, ..When::default() },
+        then: Then { kind: then.0.into(), action: then.1.into(), with: with.into_iter().map(|(k, v)| (k.to_string(), v)).collect() },
+        ..Rule::default()
+    }
+}
+
+fn text(value: &str) -> Param {
+    Param::Text(value.into())
+}
+
+fn condition(field: &str, test: &str, value: &[&str]) -> Condition {
+    Condition { field: field.into(), test: test.into(), value: value.iter().map(|v| (*v).to_string()).collect(), until: String::new() }
+}
+
+fn scratch(name: &str) -> PathBuf {
+    crate::config::stand_ins_only();
+    let dir = std::env::temp_dir().join(format!("sioul-wiring-moments-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+/// An engine of `device` at `now`: the record of acts every device shares
+/// (the sharing carries it), its own ties; told here; the moment as `free`.
+fn engine(dir: &Path, device: &str, rules: Vec<Rule>, now: &jiff::Zoned, free: bool) -> Engine<'static> {
+    let mut all = Rules::default();
+    all.rules = rules;
+    let mut config = crate::config::Config::default();
+    for id in crate::wiring::declare::BY_ENGINE {
+        config.presets.insert((*id).to_string(), crate::config::PresetSettings { on: Some(false), ..Default::default() });
+    }
+    let mut engine = Engine::of(&config, device, now, all, None, crate::porch::Senders::default(), Vec::new());
+    let acts = dir.join("acts");
+    engine.acts = Acts::read(&acts);
+    engine.place = Place { device: device.into(), acts, ties: dir.join(format!("{device}-links.toml")), topics: dir.join("topics") };
+    engine.scratch = dir.join("scratch");
+    engine.presets_since = 0;
+    engine.moved = crate::wiring::engine::Moved::at(0);
+    engine.tells_here = true;
+    engine.moment = Box::new(move |_: &crate::notice::Notice| free);
+    engine
+}
+
+fn no_list(_: &str) -> Option<crate::vdir::Collection> {
+    None
+}
+
+fn no_lists() -> Vec<crate::vdir::Collection> {
+    Vec::new()
+}
+
+fn pass(engine: &Engine, items: &[Item], kind: &'static str, memory: &mut Memory) -> crate::wiring::engine::Outcome {
+    engine.on_items(items, &[kind].into(), memory, &Translator::new("en"))
+}
+
+/// A text of `phone`'s log: `who` writes `words` at `at`.
+fn a_text(phone: &str, who: &str, words: &str, at: &str) -> crate::texts::Text {
+    let mut fields = std::collections::BTreeMap::new();
+    fields.insert("address".to_string(), serde_json::Value::String(who.into()));
+    crate::texts::Text { id: format!("sms-7@{}", at_zoned(at).timestamp().as_millisecond()), at: at_zoned(at).timestamp().as_millisecond(), direction: "in".into(), with: vec![who.into()], body: words.into(), sub: 1, device: phone.into(), fields, ..Default::default() }
+}
+
+fn mode(time: crate::areas::Time, reason: crate::quiet::Reason, until: Option<&str>) -> crate::quiet::Mode {
+    crate::quiet::Mode { quiet: false, time, week: Default::default(), reason, until: until.map(at_zoned), back: None, label: String::new(), here: Default::default() }
+}
+
+/// Each field of the new types holds on an object that has it, its turned
+/// test does not; every new type, event, field, choice and action is named
+/// in English and in French, its heading too.
+#[test]
+fn each_new_field_is_read_and_named() {
+    let zone = jiff::tz::TimeZone::UTC;
+    let sms = a_text("phone-a", "+33612345678", "Your parcel waits at the shop", "2026-11-23T09:30");
+    let fr = crate::phones::chosen(Some("FR"), "fr_FR");
+    let from_card = super::of_text(&sms, "+33612345678", Some(("card-1", "Ilsa Fernwood")), "safe", "Small phone", fr, &zone);
+    let clock = super::of_clock(&mode(crate::areas::Time::Work, crate::quiet::Reason::Working, Some("2026-11-23T17:00")), None, &at_zoned("2026-11-23T09:05"));
+    let work = clock.iter().find(|i| i.list == "moment").unwrap();
+    let mark = crate::bookmarks::Bookmark { format: 1, id: "b1".into(), title: "Hosts list".into(), address: Some("https://list.example/hosts".into()), file: None, folder: "Health".into(), categories: vec!["HDS".into()], note: String::new(), links: vec!["sioul:project/home".into()], made: "2026-11-23T11:00:00+00:00".into(), changed: String::new() };
+    let bookmark = super::of_bookmark(&mark);
+    let project = super::of_project(&crate::projects::Project { id: "shop".into(), title: "Shop".into(), kind: Some("project".into()), client: Some("Fernwood Studio".into()), area: Some("work".into()), status: Some("waiting".into()), ..Default::default() });
+    let cases: Vec<(&Item, &str, &str, &[&str], &str)> = vec![
+        (&from_card, "card", "is", &["card-1"], ""),
+        (&from_card, "card", "exists", &[], "missing"),
+        (&from_card, "number", "is", &["06 12 34 56 78"], "is-not"),
+        (&from_card, "number", "is", &["+33 6 12 34 56 78"], "is-not"),
+        (&from_card, "circle", "is", &["safe"], "is-not"),
+        (&from_card, "words", "has-words", &["parcel"], ""),
+        (&from_card, "sim", "is", &["1"], "is-not"),
+        (&from_card, "phone", "is", &["small phone"], "is-not"),
+        (&from_card, "date", "after", &["2026-11-22"], "before"),
+        (&from_card, "weekday", "is", &["sat,mon"], "is-not"),
+        (&from_card, "hour", "after", &["09:00"], "before"),
+        (work, "moment", "is", &["work"], "is-not"),
+        (work, "weekday", "is", &["mon"], "is-not"),
+        (work, "hour", "before", &["10:00"], "after"),
+        (&bookmark, "title", "has-words", &["hosts"], ""),
+        (&bookmark, "folder", "is", &["health"], "is-not"),
+        (&bookmark, "category", "is", &["hds"], "is-not"),
+        (&bookmark, "domain", "contains", &["list.example"], "not-contains"),
+        (&bookmark, "kind", "is", &["page"], "is-not"),
+        (&bookmark, "project", "is", &["home"], "is-not"),
+        (&project, "type", "is", &["for-a-client"], "is-not"),
+        (&project, "client", "contains", &["fernwood"], "not-contains"),
+        (&project, "area", "is", &["work"], "is-not"),
+        (&project, "state", "is", &["waiting"], "is-not"),
+    ];
+    for (item, field, test, value, turned) in cases {
+        let when = |test: &str| When { conditions: vec![condition(field, test, value)], ..When::default() };
+        assert!(holds(&when(test), item), "{} {field} {test} {value:?}: {:?}", item.kind, item.fields);
+        if !turned.is_empty() {
+            assert!(!holds(&when(turned), item), "{} {field} {turned}", item.kind);
+        }
+    }
+    let between = Condition { until: "10:00".into(), ..condition("hour", "between", &["09:00"]) };
+    assert!(holds(&When { conditions: vec![between], ..When::default() }, &from_card));
+    assert_eq!(from_card.title, "Ilsa Fernwood");
+    // Every field each new type declares has its reader.
+    for (item, kind) in [(&from_card, "text"), (work, "clock"), (&bookmark, "bookmark"), (&project, "project")] {
+        for field in crate::wiring::declare::of(kind).unwrap().fields.iter().filter(|f| f.id != "picture") {
+            assert!(item.fields.contains_key(field.id), "{kind}: {} has no reader", field.id);
+        }
+    }
+    // Others send texts: a condition is needed; the clock, bookmarks and projects are yours.
+    assert!(!holds(&When::default(), &from_card) && [work, &bookmark, &project].iter().all(|i| holds(&When::default(), i)));
+    for language in ["en", "fr"] {
+        let tr = Translator::new(language);
+        let catalogue = crate::wiring::declare::catalogue(&tr);
+        for t in catalogue.types.iter().filter(|t| matches!(t.id, "text" | "clock" | "bookmark" | "project")) {
+            assert!(t.available && !t.name.starts_with("rules-"), "{language} {}", t.id);
+            for e in &t.events {
+                assert!(!e.name.starts_with("rules-"), "{language} {}/{}", t.id, e.id);
+                let heading = format!("rule-heading-{}-{}", t.id, e.id);
+                assert_ne!(tr.text(&heading, None), heading, "{language}");
+            }
+            for f in &t.fields {
+                assert!(!f.name.starts_with("rules-"), "{language} {}.{}", t.id, f.id);
+                assert!(f.choices.iter().all(|c| !c.name.starts_with("rules-")), "{language} {}.{}", t.id, f.id);
+            }
+            for a in &t.actions {
+                assert!(!a.name.starts_with("rules-") && a.params.iter().all(|p| !p.name.starts_with("rules-")), "{language} {}/{}", t.id, a.id);
+            }
+        }
+        let body = |event: &str| {
+            let mut args = crate::i18n::args();
+            args.set("title", "X");
+            args.set("event", event);
+            tr.text("rules-tell-body-item", Some(&args))
+        };
+        for event in ["text-arrives", "text-is-sent", "clock-moment-begins", "clock-day-comes", "bookmark-is-made", "project-state-changes"] {
+            assert_ne!(body(event), body("event-is-over"), "{language} {event}");
+        }
+    }
+}
+
+/// A text a restore put in two phones' logs is one object, named alike on
+/// every device; the device that sees it first tells, the other finds it
+/// told. A rule acts on it once whatever device carries it.
+#[test]
+fn a_text_acts_once_whatever_device_carries_it() {
+    let dir = scratch("text-once");
+    let senders = crate::porch::Senders::default();
+    let names = std::collections::BTreeMap::new();
+    let now = noon();
+    let ms = now.timestamp().as_millisecond();
+    let a = a_text("phone-a", "+33612345678", "Your parcel waits at the shop", "2026-11-23T11:50");
+    let b = crate::texts::Text { device: "phone-b".into(), id: "sms-90@1".into(), ..a.clone() };
+    let on_desk = super::of_texts(vec![a.clone(), b.clone()], &senders, &names, ms, &jiff::tz::TimeZone::UTC);
+    let on_phone = super::of_texts(vec![b], &senders, &names, ms, &jiff::tz::TimeZone::UTC);
+    assert_eq!(on_desk.len(), 1, "one text, whatever the logs that hold it");
+    assert_eq!(on_desk[0].address, on_phone[0].address, "named alike on every device");
+    assert!(on_desk[0].address.starts_with("sioul:text/") && !on_desk[0].address.contains("612345678"), "no number in its address");
+    let tell = rule("r-text", "text", "arrives", vec![condition("words", "has-words", &["parcel"])], ("none", "tell"), vec![("level", text("now"))]);
+    let (mut desk_memory, mut phone_memory) = (Memory::load(&dir.join("desk.json")), Memory::load(&dir.join("phone.json")));
+    // The first look at texts, before it came: nothing.
+    assert!(pass(&engine(&dir, "desk", vec![tell.clone()], &now, true), &[], "text", &mut desk_memory).done.is_empty());
+    assert!(pass(&engine(&dir, "phone", vec![tell.clone()], &now, true), &[], "text", &mut phone_memory).done.is_empty());
+    let desk = pass(&engine(&dir, "desk", vec![tell.clone()], &now, true), &on_desk, "text", &mut desk_memory);
+    assert_eq!(desk.notices.iter().map(|n| n.body.as_str()).collect::<Vec<_>>(), ["A text arrived: +33612345678"], "{:?}", desk.refused);
+    let phone = pass(&engine(&dir, "phone", vec![tell.clone()], &now, true), &on_phone, "text", &mut phone_memory);
+    assert!(phone.done.is_empty() && phone.notices.is_empty(), "told once: {:?}", phone.done);
+    assert!(pass(&engine(&dir, "desk", vec![tell], &now, true), &on_desk, "text", &mut desk_memory).notices.is_empty(), "once");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A sender that is a name or a short code, which anyone can write, reads
+/// as nobody: no card, no number, no circle, as a call from a hidden
+/// number. A whole number reads as a call's: its circle for you.
+#[test]
+fn a_text_from_an_unproven_number_reads_as_nobody() {
+    let senders = crate::porch::Senders::default();
+    let names = std::collections::BTreeMap::new();
+    let ms = noon().timestamp().as_millisecond();
+    let zone = jiff::tz::TimeZone::UTC;
+    let named = super::of_texts(vec![a_text("phone-a", "PARCELS", "Your parcel waits", "2026-11-23T11:00")], &senders, &names, ms, &zone);
+    let short = super::of_texts(vec![a_text("phone-a", "38100", "Your parcel waits", "2026-11-23T11:01")], &senders, &names, ms, &zone);
+    let whole = super::of_texts(vec![a_text("phone-a", "+33612345678", "Your parcel waits", "2026-11-23T11:02")], &senders, &names, ms, &zone);
+    let reads = |items: &[Item], field: &str, test: &str, value: &[&str]| holds(&When { conditions: vec![condition(field, test, value)], ..When::default() }, &items[0]);
+    for nobody in [&named, &short] {
+        assert!(!nobody[0].fields.contains_key("card") && !nobody[0].fields.contains_key("number") && !nobody[0].fields.contains_key("circle"), "{:?}", nobody[0].fields);
+        for circle in ["known", "safe", "neutral", "restricted", "stranger"] {
+            assert!(!reads(nobody, "circle", "is", &[circle]), "{circle}");
+        }
+        assert!(reads(nobody, "card", "missing", &[]) && !reads(nobody, "number", "is", &["38100"]));
+    }
+    assert!(reads(&whole, "circle", "is", &["stranger"]) && reads(&whole, "number", "is", &["+33612345678"]));
+}
+
+/// A rule on the clock: nothing at the first look (a rule made in the
+/// afternoon does not tell that the morning began); told when a moment
+/// begins, once; a notice in a pause or a do-not-disturb waits, never told
+/// then, and is told once the moment lets it.
+#[test]
+fn a_rule_on_the_clock_tells_at_the_moment_s_start_never_in_a_pause_or_a_do_not_disturb() {
+    use crate::areas::Time;
+    use crate::quiet::Reason;
+    let dir = scratch("clock");
+    let tell = rule("r-work", "clock", "moment-begins", vec![condition("moment", "is", &["work"])], ("none", "tell"), vec![("level", text("now")), ("words", text("Start with the first step"))]);
+    let morning = at_zoned("2026-11-23T08:55");
+    let nine = at_zoned("2026-11-23T09:00");
+    let leisure = super::of_clock(&mode(Time::Leisure, Reason::Evening, Some("2026-11-23T09:00")), None, &morning);
+    let work = super::of_clock(&mode(Time::Work, Reason::Working, Some("2026-11-23T12:00")), None, &nine);
+    let mut memory = Memory::load(&dir.join("memory.json"));
+    assert!(pass(&engine(&dir, "desk", vec![tell.clone()], &morning, true), &leisure, "clock", &mut memory).done.is_empty(), "the first look");
+    // Work begins in a do-not-disturb: refused for the moment, nothing told.
+    let held = pass(&engine(&dir, "desk", vec![tell.clone()], &nine, false), &work, "clock", &mut memory);
+    assert!(held.notices.is_empty() && held.refused.iter().any(|r| r.why == "rules-refused-moment"), "{:?}", held.refused);
+    // The moment lets it: told, once.
+    let told = pass(&engine(&dir, "desk", vec![tell.clone()], &at_zoned("2026-11-23T09:01"), true), &work, "clock", &mut memory);
+    assert_eq!(told.notices.len(), 1, "{:?}", told.refused);
+    assert!(pass(&engine(&dir, "desk", vec![tell.clone()], &at_zoned("2026-11-23T09:02"), true), &work, "clock", &mut memory).notices.is_empty(), "once");
+    // A pause begins: a rule about it never tells while it holds every notice.
+    let pause_rule = rule("r-pause", "clock", "moment-begins", vec![condition("moment", "is", &["pause"])], ("none", "tell"), vec![("level", text("now"))]);
+    let paused = super::of_clock(&mode(Time::Sleep, Reason::Paused, None), Some(at("2026-11-23T10:00")), &at_zoned("2026-11-23T10:00"));
+    assert_eq!(paused[1].fields["moment"], ["pause"]);
+    let mut memory = Memory::load(&dir.join("memory-2.json"));
+    assert!(pass(&engine(&dir, "desk", vec![pause_rule.clone()], &morning, true), &leisure, "clock", &mut memory).done.is_empty());
+    let in_pause = pass(&engine(&dir, "desk", vec![pause_rule], &at_zoned("2026-11-23T10:00"), false), &paused, "clock", &mut memory);
+    assert!(in_pause.notices.is_empty(), "never in a pause");
+    // A day comes: its start, after the rule.
+    let day = rule("r-day", "clock", "day-comes", Vec::new(), ("none", "tell"), vec![("level", text("now"))]);
+    let mut memory = Memory::load(&dir.join("memory-3.json"));
+    let came = pass(&engine(&dir, "desk", vec![day], &nine, true), &work, "clock", &mut memory);
+    assert_eq!(came.notices.len(), 1, "{:?}", came.refused);
+    assert_eq!(super::moments_of(&mode(Time::Any, Reason::NoHours, None)), Vec::<&str>::new(), "no hours set: no moment");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A bookmark added: the first look acts on nothing; one added after is
+/// given a category once and filed in an existing folder while it is in
+/// none; one you filed keeps its folder; a folder that does not exist is
+/// never made; the rule's own write is no change; Undo only while the
+/// bookmark is as the rule left it.
+#[test]
+fn a_bookmark_is_given_a_category_and_filed_once() {
+    use crate::bookmarks::{self, New};
+    let dir = scratch("bookmarks");
+    let door: std::sync::Arc<dyn crate::clients::door::Door> = std::sync::Arc::new(crate::clients::door::Memory::new());
+    bookmarks::install(door.clone());
+    bookmarks::add_folder(door.as_ref(), "Health").unwrap();
+    let before = bookmarks::add(door.as_ref(), New { title: "Old".into(), address: Some("https://old.example/".into()), ..New::default() }).unwrap();
+    let read = || bookmarks::list(door.as_ref()).unwrap().bookmarks.iter().map(super::of_bookmark).collect::<Vec<_>>();
+    let category = rule("r-cat", "bookmark", "is-made", vec![condition("domain", "contains", &["list.example"])], ("bookmark", "give-category"), vec![("category", text("HDS"))]);
+    let file = rule("r-file", "bookmark", "is-made", vec![condition("domain", "contains", &["list.example"])], ("bookmark", "file-in-folder"), vec![("folder", text("Health"))]);
+    let nowhere = rule("r-nowhere", "bookmark", "is-made", Vec::new(), ("bookmark", "file-in-folder"), vec![("folder", text("Never made"))]);
+    let rules = vec![category.clone(), file.clone(), nowhere];
+    let mut memory = Memory::load(&dir.join("memory.json"));
+    assert!(pass(&engine(&dir, "desk", rules.clone(), &noon(), true), &read(), "bookmark", &mut memory).done.is_empty(), "the first look");
+    let new = bookmarks::add(door.as_ref(), New { title: "Hosts".into(), address: Some("https://list.example/hosts".into()), ..New::default() }).unwrap();
+    let chosen = bookmarks::add(door.as_ref(), New { title: "Hosts, mine".into(), address: Some("https://list.example/mine".into()), folder: "Health".into(), ..New::default() }).unwrap();
+    let out = pass(&engine(&dir, "desk", rules.clone(), &noon(), true), &read(), "bookmark", &mut memory);
+    let did: Vec<(&str, String, bool)> = out.done.iter().map(|d| (d.act.act.as_str(), d.act.result.clone(), d.act.wrote)).collect();
+    assert!(did.contains(&("bookmark-category", new.uri(), true)) && did.contains(&("bookmark-folder", new.uri(), true)), "{did:?} {:?}", out.refused);
+    assert!(did.contains(&("bookmark-folder", chosen.uri(), false)), "your folder kept: {did:?}");
+    assert!(out.refused.iter().any(|r| r.why == "rules-refused-no-folder"), "{:?}", out.refused);
+    assert!(!did.iter().any(|(_, r, _)| *r == before.uri()));
+    let now = bookmarks::get(door.as_ref(), &new.id).unwrap();
+    assert_eq!((now.folder.as_str(), now.categories.as_slice()), ("Health", &["HDS".to_string()][..]));
+    assert!(bookmarks::list(door.as_ref()).unwrap().folders.iter().all(|f| f != "Never made"), "a rule never makes a folder");
+    // The rule's own write is no change, and nothing acts twice.
+    let changes = rule("r-changes", "bookmark", "changes", Vec::new(), ("none", "tell"), vec![("level", text("now"))]);
+    let again = pass(&engine(&dir, "desk", vec![category, file, changes], &noon(), true), &read(), "bookmark", &mut memory);
+    assert!(again.done.is_empty() && again.notices.is_empty(), "{:?}", again.done);
+    // Undo: the folder back to the top while it is still the rule's; the category off.
+    let place = engine(&dir, "desk", Vec::new(), &noon(), true).place.clone();
+    let undoing = crate::wiring::dispatch::Undoing { place: &place, places: None, find_list: &no_list, all_lists: &no_lists, now_ms: noon().timestamp().as_millisecond() };
+    let folder_act = out.done.iter().find(|d| d.act.act == "bookmark-folder" && d.act.wrote).unwrap().act.clone();
+    let category_act = out.done.iter().find(|d| d.act.act == "bookmark-category" && d.act.wrote).unwrap().act.clone();
+    bookmarks::change(door.as_ref(), &new.id, bookmarks::Edit { folder: Some("Elsewhere".into()), ..bookmarks::Edit::default() }).unwrap();
+    assert!(!crate::wiring::dispatch::put_back(&folder_act, &undoing).unwrap(), "you moved it since: left");
+    bookmarks::change(door.as_ref(), &new.id, bookmarks::Edit { folder: Some("Health".into()), ..bookmarks::Edit::default() }).unwrap();
+    assert!(crate::wiring::dispatch::put_back(&folder_act, &undoing).unwrap() && crate::wiring::dispatch::put_back(&category_act, &undoing).unwrap());
+    let back = bookmarks::get(door.as_ref(), &new.id).unwrap();
+    assert!(back.folder.is_empty() && back.categories.is_empty(), "{back:?}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A project's state changes: told once, on every device that sees the
+/// change, as one object; the first look acts on nothing.
+#[test]
+fn a_project_s_state_change_is_told_once() {
+    let dir = scratch("project");
+    let shop = |status: &str| super::of_project(&crate::projects::Project { id: "shop".into(), title: "Shop".into(), status: Some(status.into()), ..Default::default() });
+    let tell = rule("r-state", "project", "state-changes", vec![condition("state", "is", &["closed"])], ("none", "tell"), vec![("level", text("now"))]);
+    let (mut desk, mut phone) = (Memory::load(&dir.join("desk.json")), Memory::load(&dir.join("phone.json")));
+    for memory in [&mut desk, &mut phone] {
+        assert!(pass(&engine(&dir, "x", vec![tell.clone()], &noon(), true), &[shop("open")], "project", memory).done.is_empty(), "the first look");
+    }
+    let told = pass(&engine(&dir, "desk", vec![tell.clone()], &noon(), true), &[shop("closed")], "project", &mut desk);
+    assert_eq!(told.notices.iter().map(|n| n.body.as_str()).collect::<Vec<_>>(), ["A project changed state: Shop"], "{:?}", told.refused);
+    assert!(pass(&engine(&dir, "phone", vec![tell], &noon(), true), &[shop("closed")], "project", &mut phone).notices.is_empty(), "once, on any device");
+    let _ = std::fs::remove_dir_all(&dir);
+}
