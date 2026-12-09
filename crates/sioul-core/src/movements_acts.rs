@@ -1192,6 +1192,27 @@ fn figures(gross: Option<Money>, net: Option<Money>, fees: &[Fee]) -> Option<(Op
 /// amount, which is what moved the account (`amount = gross − fees`). Any
 /// budget may be chosen, whatever the hour. `origin`: the comment above it.
 pub fn make(root: &Path, tr: &crate::i18n::Translator, new: &New, origin: &str, today: Date) -> Result<Act, String> {
+    make_line(root, tr, new, "", origin, today)?.map_err(|held| {
+        let mut args = crate::i18n::args();
+        args.set("address", crate::links::movement_uri(&format!("line:{held}")));
+        tr.text("movement-message-counted", Some(&args))
+    })
+}
+
+/// A movement made under an id given (a rule's, the same on every device,
+/// `wiring::money::planned_id`), as `make` makes one: none written when the
+/// file holds a line of that id already, or the line of the message it is
+/// tied to (a message is counted once). Two devices that make it at once
+/// write one line, which the sharing merges by its id.
+pub fn make_as(root: &Path, tr: &crate::i18n::Translator, new: &New, id: &str, origin: &str, today: Date) -> Result<Option<Act>, String> {
+    if Ledger::load(root)?.lines.iter().any(|l| l.id == id) {
+        return Ok(None);
+    }
+    Ok(make_line(root, tr, new, id, origin, today)?.ok())
+}
+
+/// `make`'s work: the act, or the id of the line that counts its message already.
+fn make_line(root: &Path, tr: &crate::i18n::Translator, new: &New, given: &str, origin: &str, today: Date) -> Result<Result<Act, String>, String> {
     let path = root.join(crate::budget::LEDGER);
     let ledger = Ledger::load(root)?;
     if !ledger.budgets.iter().any(|b| b.id == new.budget) {
@@ -1205,7 +1226,11 @@ pub fn make(root: &Path, tr: &crate::i18n::Translator, new: &New, origin: &str, 
     let fees: Vec<Fee> = new.fees.iter().map(|f| Fee { from: FeeFrom::Hand, amount: f.amount.abs(), ..*f }).collect();
     let (gross, net, fees) = figures(new.gross, new.net, &fees).ok_or_else(|| tr.text("movement-figures", None))?;
     // Tied to a message: the message's id, as every line recorded from it has (`ids::of_message`).
-    let id = new.ties.iter().map(|t| t.trim()).find(|t| crate::budget::is_message_key(t)).map_or_else(crate::ids::new, |m| crate::ids::of_message(m, net.cents(), &new.day.to_string()));
+    let id = if given.is_empty() {
+        new.ties.iter().map(|t| t.trim()).find(|t| crate::budget::is_message_key(t)).map_or_else(crate::ids::new, |m| crate::ids::of_message(m, net.cents(), &new.day.to_string()))
+    } else {
+        given.to_string()
+    };
     let line = Line {
         id: id.clone(),
         budget: new.budget.clone(),
@@ -1225,13 +1250,11 @@ pub fn make(root: &Path, tr: &crate::i18n::Translator, new: &New, origin: &str, 
     // A message is counted in one line: tied to a message a line holds already, nothing is written.
     let (held, written) = crate::budget::record_line_once(&path, &line, origin)?;
     if !written {
-        let mut args = crate::i18n::args();
-        args.set("address", crate::links::movement_uri(&format!("line:{held}")));
-        return Err(tr.text("movement-message-counted", Some(&args)));
+        return Ok(Err(held));
     }
     super::said();
     // Named by the id it was written under: a new one when the file held this one already.
-    Ok(Act { address: crate::links::movement_uri(&format!("line:{held}")), said: effect(tr, &ledger, &[], &[(new.budget.clone(), net)], new.day) })
+    Ok(Ok(Act { address: crate::links::movement_uri(&format!("line:{held}")), said: effect(tr, &ledger, &[], &[(new.budget.clone(), net)], new.day) }))
 }
 
 /// The movement an address names in the notes folder's books, and the books.

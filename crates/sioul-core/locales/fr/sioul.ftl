@@ -2012,6 +2012,8 @@ chain-kind-client = Client
 chain-kind-site = Site
 chain-kind-call = Appel
 chain-kind-bookmark = Signet
+chain-kind-supply = Fourniture
+chain-kind-text = SMS
 chain-kind-web = Page web
 chain-kind-file = Fichier
 chain-kind-other = Lien
@@ -2078,6 +2080,14 @@ chain-count-client = { $n } { $n ->
 chain-count-bookmark = { $n } { $n ->
         [one] signet
        *[other] signets
+    }
+chain-count-supply = { $n } { $n ->
+        [one] fourniture
+       *[other] fournitures
+    }
+chain-count-text = { $n } { $n ->
+        [one] SMS
+       *[other] SMS
     }
 chain-count-site = { $n } { $n ->
         [one] site
@@ -12133,6 +12143,11 @@ rule-do-movement-plan-plain = { $same ->
        *[no] compter le paiement dont il parle dans son budget
     }
 rule-do-supply-take-out = retirer de vos stocks ce qu’elle a utilisé
+rule-do-movement-same = dire que c’est le même que celui prévu dans le budget { $budget }
+rule-do-movement-place = le placer dans le budget { $budget }
+rule-do-supply-came-in = dire ce que la tâche de réassort a apporté
+rule-do-supply-resupply = créer la tâche pour en racheter
+rule-do-contract-make-from-payment = noter un contrat pour son paiement récurrent
 rule-do-task-set-aside = mettre sa préparation de côté
 rule-do-task-estimate = lui donner une première estimation
 rule-do-task-set-date-plain = { $same ->
@@ -12296,6 +12311,18 @@ rules-tell-body-item = { $event ->
         [contract-notice-nears] Le dernier jour de préavis d’un contrat approche : { $title }
         [site-notifies] Un site a envoyé une notification : { $title }
         [site-offers-file] Un site propose un fichier : { $title }
+        [contract-renews] Un contrat se renouvelle : { $title }
+        [contract-ended] Un contrat a pris fin : { $title }
+        [movement-appears] Un mouvement est arrivé dans les lignes de votre banque : { $title }
+        [movement-is-done] Un mouvement prévu est fait : { $title }
+        [movement-did-not-leave] Un mouvement n’est pas parti à sa date : { $title }
+        [movement-day-comes] La date d’un mouvement est arrivée : { $title }
+        [invoice-is-issued] Une facture a été émise : { $title }
+        [invoice-is-partly-paid] Une facture est payée en partie : { $title }
+        [invoice-is-paid] Une facture est payée : { $title }
+        [invoice-is-due] Une facture arrive à échéance : { $title }
+        [supply-runs-low] Une fourniture vient à manquer : { $title }
+        [supply-comes-in] Une fourniture est arrivée : { $title }
        *[event-is-over] Un événement est passé : { $title }
     }
 rules-call-said-comes-in = Appel de { $who }
@@ -12373,7 +12400,7 @@ rule-preset-call-closes-task = Quand vous vous êtes parlé au téléphone, la t
 rule-preset-bank-line-joined = Quand une ligne de l’export de votre banque arrive, elle est jointe au paiement qu’elle est, et une facture qu’elle règle est marquée payée.
 rule-preset-budget-presets-counted = Quand vient le jour d’un paiement régulier, il est compté dans son budget.
 rule-preset-contract-notice-told = Quand le jour de préavis d’un contrat approche, un rappel vient.
-rule-preset-invoice-due-told = Quand une facture que vous avez émise arrive à échéance sans être payée, un rappel vient autant de jours avant que vous l’avez choisi.
+rule-preset-invoice-due-told = Quand une facture que vous avez émise arrive à échéance sans être encore payée, vous le savez le jour de son échéance.
 rule-preset-letter-read = Quand un scan arrive dans la boîte des lettres, il est lu et montré comme une lettre.
 rule-preset-paper-renewal-told = Quand un papier est bientôt à renouveler, un rappel vient.
 rule-preset-site-file-kept = Quand un site propose un fichier, il est gardé là où vous l’avez demandé, et tout de suite comme papier.
@@ -13123,4 +13150,84 @@ rule-act-paper-for = { $wrote ->
 rule-act-letter-project = { $wrote ->
         [no] { $Subject } était déjà dans le projet { $project }.
        *[yes] { $Subject } : reliée au projet { $project }.
+    }
+
+# Règles, phase 5 : argent, factures, contrats, fournitures (wiring::money).
+rules-event-movement-is-done = est fait (la ligne de la banque est arrivée)
+rules-event-invoice-is-partly-paid = est payée en partie
+rules-event-invoice-is-paid = est payée
+rules-field-movement-direction = dans quel sens
+rules-field-movement-sum = son montant
+rules-field-movement-label = avec qui
+rules-field-movement-payee = le bénéficiaire, comme la banque le nomme
+rules-field-movement-budget = son budget
+rules-field-movement-account = son compte
+rules-field-movement-state = où il en est
+rules-field-movement-area = à quoi il sert
+rules-field-supply-name = son nom
+rules-field-supply-category = sa catégorie
+rules-field-supply-area = à quoi elle sert
+rules-field-supply-project = son projet
+rules-field-invoice-status = où elle en est
+rules-field-invoice-client = son client
+rules-field-invoice-project = son projet
+rules-field-invoice-total = son total
+rules-field-invoice-series = sa série
+rules-field-invoice-document = facture ou avoir
+rules-choice-direction-in = argent qui entre
+rules-choice-direction-out = argent qui sort
+rules-choice-direction-between = entre vos comptes
+rules-choice-state-planned = prévu
+rules-choice-state-announced = annoncé
+rules-choice-state-not-final = pas encore définitif
+rules-choice-state-done = fait
+rules-choice-state-not-seen = pas vu à sa date
+rules-choice-status-issued = émise
+rules-choice-status-sent = envoyée
+rules-choice-status-partly-paid = payée en partie
+rules-choice-status-paid = payée
+rules-choice-status-credited = annulée par un avoir
+rules-choice-status-credit-note = un avoir
+rules-choice-status-to-pay-back = à rembourser
+rules-choice-document-invoice = une facture
+rules-choice-document-credit-note = un avoir
+rules-action-movement-same = dire que c’est le même qu’un mouvement prévu dans un budget
+rules-action-movement-place = le placer dans un budget
+rules-action-supply-came-in = dire ce que la tâche de réassort a apporté
+rules-action-supply-resupply = créer la tâche pour en racheter
+rules-action-contract-make-from-payment = noter un contrat pour son paiement récurrent
+rules-param-quantity = Combien
+rules-refused-no-budget = Le budget qu’elle nomme n’est plus là.
+rules-refused-no-amount = Aucun montant n’est indiqué.
+rules-refused-movement-gone = Le mouvement n’est plus là.
+rules-refused-no-preset = Ce n’est l’échéance d’aucun paiement récurrent.
+rules-refused-no-supplies = Les fournitures n’ont pas encore de liste sur cet appareil.
+budget-origin-rule = Prévu par une de vos règles le { $date }
+rule-act-planned = { $wrote ->
+        [no] { $Subject } était déjà compté.
+       *[yes] { $Subject } : un mouvement prévu.
+    }
+rule-act-same = { $wrote ->
+        [no] { $Subject } : rien de prévu à quoi le joindre.
+       *[yes] { $Subject } : le même que celui qui était prévu.
+    }
+rule-act-placed = { $wrote ->
+        [no] { $Subject } avait déjà son budget.
+       *[yes] { $Subject } : placé dans son budget.
+    }
+rule-act-contract-made = { $wrote ->
+        [no] { $Subject } : son contrat était déjà noté.
+       *[yes] { $Subject } : un contrat noté.
+    }
+rule-act-taken-out = { $wrote ->
+        [no] { $Subject } : ses fournitures étaient déjà sorties.
+       *[yes] { $Subject } : ses fournitures sorties du stock.
+    }
+rule-act-came-in = { $wrote ->
+        [no] { $Subject } : ce qu’elle a apporté était déjà dit.
+       *[yes] { $Subject } : ce qu’elle a apporté est dans le stock.
+    }
+rule-act-resupplied = { $wrote ->
+        [no] { $Subject } : sa tâche de réassort est déjà là.
+       *[yes] { $Subject } : une tâche pour en racheter créée.
     }

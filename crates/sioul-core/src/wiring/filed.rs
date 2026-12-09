@@ -242,6 +242,20 @@ pub fn of_contract(contract: &crate::contracts::Contract, today: Date) -> Item {
         memo.insert("renewal", renewal.to_string());
         memo.insert("by", by.to_string());
     }
+    // Its latest renewal in the week (a week back: a device off that day still meets it), its next, its end.
+    if contract.is_open()
+        && let Some(renewed) = days_before(today, 7).and_then(|from| contract.next_renewal(from)).filter(|d| *d <= today)
+    {
+        memo.insert("renewed", renewed.to_string());
+    }
+    if contract.is_open()
+        && let Some(next) = contract.next_renewal(today)
+    {
+        memo.insert("next", next.to_string());
+    }
+    if let Some(ended) = contract.ended {
+        memo.insert("end", ended.to_string());
+    }
     Item { kind: "contract", address: links::contract_uri(&contract.id), title: contract.title.clone(), fields, memo, ..Item::default() }
 }
 
@@ -253,10 +267,19 @@ pub fn contracts_here() -> Vec<Item> {
 }
 
 /// A contract: its notice nears, two weeks before the last day a notice can
-/// leave until that day, once for each renewal.
+/// leave until that day, once for each renewal; it renews (its day); it
+/// ended (the day after its end, once it is said).
 pub fn contract_happened(item: &Item, _: Option<&Mark>, moment: &Moment) -> Vec<Happening> {
     let day = |key: &str| item.memo.get(key).and_then(|d| d.parse::<Date>().ok());
     let mut out = Vec::new();
+    if let Some(renewed) = day("renewed") {
+        out.push(Happening { event: "renews", at: start_of(renewed, &moment.zone), object: moment_object(&item.address, "renews", &renewed.to_string()) });
+    }
+    if let Some(end) = day("end").filter(|d| *d < moment.today)
+        && let Ok(next) = end.tomorrow()
+    {
+        out.push(Happening { event: "ended", at: start_of(next, &moment.zone), object: moment_object(&item.address, "ended", &end.to_string()) });
+    }
     if let (Some(renewal), Some(by)) = (day("renewal"), day("by"))
         && let Some(from) = days_before(by, NOTICE_DAYS)
         && from <= moment.today

@@ -116,6 +116,7 @@ impl Subject<'_> {
             (Subject::Message(_), "subject") => self.shown_title().into_iter().collect(),
             (Subject::Message(seen), "project") => seen.projects.clone(),
             (Subject::Message(seen), "card") => seen.cards.clone(),
+            (Subject::Message(seen), "amount") => seen.amount.clone().into_iter().collect(),
             (Subject::Message(_), _) => Vec::new(),
             (Subject::Item(_), "title" | "name") => self.shown_title().into_iter().collect(),
             (Subject::Item(item), "project") => item.projects.clone(),

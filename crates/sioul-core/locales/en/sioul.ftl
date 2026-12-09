@@ -1989,6 +1989,8 @@ chain-kind-client = Client
 chain-kind-site = Site
 chain-kind-call = Call
 chain-kind-bookmark = Bookmark
+chain-kind-supply = Supply
+chain-kind-text = Text
 chain-kind-web = Web page
 chain-kind-file = File
 chain-kind-other = Link
@@ -2055,6 +2057,14 @@ chain-count-client = { $n } { $n ->
 chain-count-bookmark = { $n } { $n ->
         [one] bookmark
        *[other] bookmarks
+    }
+chain-count-supply = { $n } { $n ->
+        [one] supply
+       *[other] supplies
+    }
+chain-count-text = { $n } { $n ->
+        [one] text
+       *[other] texts
     }
 chain-count-site = { $n } { $n ->
         [one] site
@@ -11689,6 +11699,11 @@ rule-do-movement-plan-plain = { $same ->
        *[no] count the payment it tells of in its budget
     }
 rule-do-supply-take-out = take what it used out of your supplies
+rule-do-movement-same = say it is the same as the one planned in the budget { $budget }
+rule-do-movement-place = place it in the budget { $budget }
+rule-do-supply-came-in = say what the task to buy more brought
+rule-do-supply-resupply = make the task to buy more
+rule-do-contract-make-from-payment = note a contract for its recurring payment
 rule-do-task-set-aside = set its preparation aside
 rule-do-task-estimate = give it a first estimate
 rule-do-task-set-date-plain = { $same ->
@@ -11852,6 +11867,18 @@ rules-tell-body-item = { $event ->
         [contract-notice-nears] A contract's last day of notice nears: { $title }
         [site-notifies] A site sent a notification: { $title }
         [site-offers-file] A site offers a file: { $title }
+        [contract-renews] A contract renews: { $title }
+        [contract-ended] A contract ended: { $title }
+        [movement-appears] A movement came in your bank's lines: { $title }
+        [movement-is-done] A movement planned is done: { $title }
+        [movement-did-not-leave] A movement did not leave on its day: { $title }
+        [movement-day-comes] A movement's day came: { $title }
+        [invoice-is-issued] An invoice was issued: { $title }
+        [invoice-is-partly-paid] An invoice is paid in part: { $title }
+        [invoice-is-paid] An invoice is paid: { $title }
+        [invoice-is-due] An invoice comes due: { $title }
+        [supply-runs-low] A supply runs low: { $title }
+        [supply-comes-in] A supply came in: { $title }
        *[event-is-over] An event is over: { $title }
     }
 rules-call-said-comes-in = Call from { $who }
@@ -11929,7 +11956,7 @@ rule-preset-call-closes-task = When you spoke with someone on the phone, the tas
 rule-preset-bank-line-joined = When a line of your bank's export comes in, it is joined to the payment it is, and an invoice it pays is marked paid.
 rule-preset-budget-presets-counted = When the day of a regular payment comes, it is counted in its budget.
 rule-preset-contract-notice-told = When a contract's notice day comes near, you are reminded.
-rule-preset-invoice-due-told = When an invoice you issued is due and not paid, you are reminded as many days before as you chose.
+rule-preset-invoice-due-told = When an invoice you issued comes due and is not paid yet, you are told on its due day.
 rule-preset-letter-read = When a scan arrives in your letters' inbox, it is read and shown as a letter.
 rule-preset-paper-renewal-told = When a paper is soon to renew, you are reminded.
 rule-preset-site-file-kept = When a site offers a file, it is kept where you asked, and as a paper at once.
@@ -12683,4 +12710,84 @@ rule-act-paper-for = { $wrote ->
 rule-act-letter-project = { $wrote ->
         [no] { $Subject } was in the project { $project } already.
        *[yes] { $Subject } tied to the project { $project }.
+    }
+
+# Rules, phase 5: money, invoices, contracts, supplies (wiring::money).
+rules-event-movement-is-done = is done (the bank's line came)
+rules-event-invoice-is-partly-paid = is paid in part
+rules-event-invoice-is-paid = is paid
+rules-field-movement-direction = which way
+rules-field-movement-sum = its amount
+rules-field-movement-label = who it is with
+rules-field-movement-payee = the payee, as the bank names it
+rules-field-movement-budget = its budget
+rules-field-movement-account = its account
+rules-field-movement-state = where it stands
+rules-field-movement-area = what it is for
+rules-field-supply-name = its name
+rules-field-supply-category = its category
+rules-field-supply-area = what it is for
+rules-field-supply-project = its project
+rules-field-invoice-status = where it stands
+rules-field-invoice-client = its client
+rules-field-invoice-project = its project
+rules-field-invoice-total = its total
+rules-field-invoice-series = its series
+rules-field-invoice-document = invoice or credit note
+rules-choice-direction-in = money in
+rules-choice-direction-out = money out
+rules-choice-direction-between = between your accounts
+rules-choice-state-planned = planned
+rules-choice-state-announced = announced
+rules-choice-state-not-final = not final yet
+rules-choice-state-done = done
+rules-choice-state-not-seen = not seen on its day
+rules-choice-status-issued = issued
+rules-choice-status-sent = sent
+rules-choice-status-partly-paid = paid in part
+rules-choice-status-paid = paid
+rules-choice-status-credited = credited
+rules-choice-status-credit-note = a credit note
+rules-choice-status-to-pay-back = to pay back
+rules-choice-document-invoice = an invoice
+rules-choice-document-credit-note = a credit note
+rules-action-movement-same = say it is the same as one planned in a budget
+rules-action-movement-place = place it in a budget
+rules-action-supply-came-in = say what the task to resupply brought
+rules-action-supply-resupply = make the task to resupply it
+rules-action-contract-make-from-payment = note a contract for its recurring payment
+rules-param-quantity = How many
+rules-refused-no-budget = The budget it names is no longer there.
+rules-refused-no-amount = It says no amount.
+rules-refused-movement-gone = The movement is no longer there.
+rules-refused-no-preset = It is no occurrence of a recurring payment.
+rules-refused-no-supplies = Supplies have no list on this device yet.
+budget-origin-rule = Planned by one of your rules on { $date }
+rule-act-planned = { $wrote ->
+        [no] { $Subject } was counted already.
+       *[yes] { $Subject }: a movement planned.
+    }
+rule-act-same = { $wrote ->
+        [no] { $Subject }: nothing planned to join it to.
+       *[yes] { $Subject }: the same as the one planned.
+    }
+rule-act-placed = { $wrote ->
+        [no] { $Subject } had its budget already.
+       *[yes] { $Subject }: placed in its budget.
+    }
+rule-act-contract-made = { $wrote ->
+        [no] { $Subject }: its contract was noted already.
+       *[yes] { $Subject }: a contract noted.
+    }
+rule-act-taken-out = { $wrote ->
+        [no] { $Subject }: its supplies were taken out already.
+       *[yes] { $Subject }: its supplies taken out of the stock.
+    }
+rule-act-came-in = { $wrote ->
+        [no] { $Subject }: what it brought was said already.
+       *[yes] { $Subject }: what it brought is in the stock.
+    }
+rule-act-resupplied = { $wrote ->
+        [no] { $Subject }: its task to resupply is there already.
+       *[yes] { $Subject }: a task to resupply it made.
     }

@@ -45,6 +45,7 @@ pub mod filed;
 pub mod items;
 pub mod kept;
 pub mod migrate;
+pub mod money;
 pub mod message;
 pub mod objects;
 pub mod preview_request;

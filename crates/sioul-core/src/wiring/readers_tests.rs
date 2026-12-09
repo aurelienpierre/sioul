@@ -56,7 +56,7 @@ fn a_mail_rule_a_filter_and_a_sender_rule_read_as_rules() {
     assert_eq!(credit.rule.then.with.get("amount"), Some(&Param::From { from: "amount".into() }));
     assert!(credit.source.automatic && credit.source.edited == "budgets");
     assert_eq!(text(debit.rule.then.with.get("amount")), "42.50");
-    assert_eq!(credit.rule.problem(), Some("rules-problem-coming"), "planning a movement comes in phase 3");
+    assert_eq!(credit.rule.problem(), None, "planning a movement runs since phase 5: the budget's own rule, read");
     let filters: crate::config::Config = toml::from_str("[[mail.filter]]\nname = \"Bank\"\naccounts = [\"home\"]\nmatch = \"any\"\nstop = true\nif = [\n  { field = \"from\", test = \"contains\", value = \"@bank.example\" },\n  { field = \"weekday\", test = \"is\", value = \"sat,sun\" },\n]\nthen = [\n  { do = \"move\", folder = \"Banque\" },\n  { do = \"read\" },\n]\n").unwrap();
     let read = of_filters(&filters.mail.filters);
     assert_eq!(read.iter().map(|r| (r.rule.then.action.as_str(), r.source.filter, r.source.stop)).collect::<Vec<_>>(), [("move-to-folder", Some(0), true), ("mark-read", Some(0), true)]);
@@ -96,11 +96,13 @@ fn the_presets_say_what_sioul_does_by_itself() {
     // The engine runs the calls' two; codes told, which it could run, is never offered beside its own notice.
     // Phase 4: a contract's notice, a paper's renewal and a site's file (G.3, off until said); the letters' reading (G.1) stays its own.
     let offered: Vec<&str> = presets.iter().filter(|p| p.offered).map(|p| p.id).collect();
-    assert_eq!(offered, ["missed-call-task", "call-closes-task", "payment-refused-task", "send-closes-task", "sign-in-joins-code", "site-notice-folds", "bounce-said", "contract-notice-told", "paper-renewal-told", "site-file-kept"]);
+    // Phase 5: the supplies' two (B.1, B.2) and an invoice's due day (F.7); the money mail's, the bank's and the books' thresholds stay their modules'.
+    assert_eq!(offered, ["supplies-used", "resupply-task", "missed-call-task", "call-closes-task", "payment-refused-task", "send-closes-task", "sign-in-joins-code", "site-notice-folds", "bounce-said", "contract-notice-told", "invoice-due-told", "paper-renewal-told", "site-file-kept"]);
     assert!(declare::from_preset("letter-read").is_none(), "the OCR, its own module");
     let codes = presets.iter().find(|p| p.id == "codes-told").unwrap();
     assert!(codes.rule.problem().is_none() && codes.phase == 1, "it could run");
-    assert!(declare::from_preset("codes-told").is_none() && declare::from_preset("supplies-used").is_none(), "shown, not offered");
+    assert!(declare::from_preset("codes-told").is_none() && declare::from_preset("money-mail-planned").is_none(), "shown, not offered");
+    assert!(declare::from_preset("supplies-used").is_some() && declare::from_preset("invoice-due-told").is_some(), "phase 5 offers them");
     let money = presets.iter().find(|p| p.id == "money-mail-planned").unwrap();
     assert_eq!((money.rule.then.kind.as_str(), money.rule.then.action.as_str(), money.phase), ("movement", "plan", 5), "money comes with batch 3, phase 5");
     assert_eq!(presets.iter().find(|p| p.id == "new-mail-told").unwrap().setting, Some("reminders.mail"));

@@ -1329,6 +1329,10 @@ pub fn settle(root: &Path, device: &str, tasks: &[Task], now: i64) -> Result<Vec
     }
     let mut out: Vec<Move> = Vec::new();
     let mut seen = BTreeSet::new();
+    // What a task finished used, the rules' engine takes out from when its preset moved there (B.1,
+    // `wiring::money::run_take_out`, the same ids): left to it, never written twice nor taken out again here.
+    let config = std::cell::OnceCell::new();
+    let engine_takes = |stamp: i64| crate::wiring::engine::by_rules(config.get_or_init(|| crate::config::Config::load(&crate::config::default_path()).unwrap_or_default()), "supplies-used", stamp);
     for task in tasks.iter().filter(|t| seen.insert(t.uid.as_str())) {
         if !task.repeat.is_empty() {
             continue;
@@ -1343,9 +1347,13 @@ pub fn settle(root: &Path, device: &str, tasks: &[Task], now: i64) -> Result<Vec
         if task.status == Status::Completed
             && let Some(stamp) = task.completed
         {
+            let left = !used_by(task).is_empty() && engine_takes(stamp);
             for used in used_by(task) {
                 let id = used_id(&task.uid, &used.id, stamp);
                 kept.insert(id.clone());
+                if left {
+                    continue;
+                }
                 let differs = match latest.get(&id) {
                     None => !used.quantity.is_zero(),
                     Some(line) => line.quantity != used.quantity && older(line),
@@ -1520,7 +1528,12 @@ pub fn make_resupplies(root: &Path, device: &str, tasks: &[Task], list: &crate::
     }
     let mut made = Vec::new();
     let mut uids = Vec::new();
-    for resupply in to_resupply(&supplies, &moves, tasks) {
+    // The rules' engine makes it from when its preset moved there (B.2, `wiring::money::run_resupply`,
+    // the same UID), for a supply that ran low after its count or arrival of then: left to it.
+    let config = crate::config::Config::load(&crate::config::default_path()).unwrap_or_default();
+    let latest = latest(&moves.lines);
+    let since = |supply: &str| lines_of(&latest, supply).into_iter().rfind(|m| matches!(m.kind, Kind::Count | Kind::Received)).map_or(0, Move::when);
+    for resupply in to_resupply(&supplies, &moves, tasks).into_iter().filter(|r| !crate::wiring::engine::by_rules(&config, "resupply-task", since(&r.supply.id))) {
         let path = list.dir.join(format!("{}.ics", resupply.uid));
         if !path.present() {
             let text = resupply_text(&resupply, &title(&resupply.supply), zone, now)?;

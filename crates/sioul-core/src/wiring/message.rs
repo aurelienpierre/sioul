@@ -43,6 +43,9 @@ pub struct Seen<'a> {
     /// The tasks it was written for, by address (a message you sent from a
     /// task's draft: `engine::SENT_FOR`), as the engine reads its ties.
     pub tasks: Vec<String>,
+    /// The amount it states, "12.34", when Sioul reads it as about money
+    /// (`payments::detect`): what a planned movement takes.
+    pub amount: Option<String>,
 }
 
 impl Seen<'_> {
@@ -73,7 +76,9 @@ pub fn seen<'a>(judged: &'a Triaged, senders: &Senders, store: Option<&ProjectSt
         let address = judged.card.from_address.as_deref().map(|a| a.trim().to_lowercase()).unwrap_or_default();
         senders.contacts.cards_of_address(&address).iter().filter_map(|&i| senders.contacts.card(i)).map(|c| c.uid.clone()).collect()
     };
-    Seen { judged, facts, projects, topic, kinds, cards, tasks: Vec::new() }
+    let money = kinds.iter().any(|k| matches!(*k, "payment-received" | "payment-made" | "order" | "bill" | "refund"));
+    let amount = money.then(|| crate::payments::detect(words, &judged.card)).flatten().and_then(|p| p.amount).map(|a| format!("{:.2}", a.money.cents() as f64 / 100.0));
+    Seen { judged, facts, projects, topic, kinds, cards, tasks: Vec::new(), amount }
 }
 
 /// Its projects, its home first: the Porch's lane, then every project a
@@ -230,6 +235,10 @@ fn holds_one(c: &Condition, seen: &Seen, message: &Message) -> bool {
         ("kind", _) => among(&|v| seen.kinds.contains(&v)),
         ("for-task", "exists") => !seen.tasks.is_empty(),
         ("for-task", "missing") => seen.tasks.is_empty(),
+        ("amount", test) => {
+            let (Some(amount), Some(limit)) = (seen.amount.as_deref().and_then(|a| a.parse::<f64>().ok()), values.first().and_then(|v| v.replace(',', ".").parse::<f64>().ok())) else { return false };
+            if test == "above" { amount > limit } else { amount < limit }
+        }
         (field, test) => {
             let (Some(field), Some(test)) = (filter_field(field), filters::Test::parse(test)) else { return false };
             let condition = |value: &str| filters::Condition { field, test, value: value.to_string(), until: c.until.trim().to_string() };

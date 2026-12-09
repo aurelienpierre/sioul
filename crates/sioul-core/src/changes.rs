@@ -122,6 +122,11 @@ pub fn listen(listener: impl Fn(Kind) + Send + Sync + 'static) -> bool {
 /// program that leaves stamps, stamped. Called by the one place that writes
 /// that kind, after it wrote.
 pub fn said(kind: Kind) {
+    // The rules' signal of the types this kind of file holds (`wiring::signals`): money's
+    // movements and contracts, invoices issued, supplies, whoever wrote them.
+    for raised in rules_kinds(kind) {
+        crate::wiring::signals::raise(raised);
+    }
     HEARD.with(|heard| {
         if let Some(heard) = heard.borrow_mut().as_mut() {
             heard.push(kind);
@@ -170,6 +175,16 @@ pub fn heard<R>(run: impl FnOnce() -> R) -> (R, Vec<Kind>) {
     let out = run();
     let said = HEARD.with(|heard| std::mem::replace(&mut *heard.borrow_mut(), before)).unwrap_or_default();
     (out, said)
+}
+
+/// The rules' types (`wiring::declare`) a kind of file holds, for their signal.
+fn rules_kinds(kind: Kind) -> &'static [&'static str] {
+    match kind {
+        Kind::Money => &["movement", "contract"],
+        Kind::Invoices | Kind::Issued => &["invoice"],
+        Kind::Supplies => &["supply"],
+        _ => &[],
+    }
 }
 
 #[cfg(test)]
@@ -249,3 +264,4 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
     }
 }
+

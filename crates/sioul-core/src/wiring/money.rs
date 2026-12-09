@@ -1,0 +1,631 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright © 2026 Aurélien Pierre
+
+//! Money, invoices, contracts and supplies in the rules (docs/rules.md,
+//! "Money, invoices, contracts and supplies"), phase 5: each type's reader,
+//! what happened to its objects, and its actions' callbacks with their Undo.
+//!
+//! - **A money movement** (`movements::Movement`), named by its steadiest
+//!   key: it appears (a line of the bank's, taken in), it is done (the bank's
+//!   line came for what was planned or announced), it did not leave on its
+//!   day (`State::NotSeen`), its day comes (planned or announced, its day
+//!   here). Its bank's key names "appears" and "is done", so that a planned
+//!   line the bank's joins later is never "appearing" twice. A rule plans a
+//!   movement (a line of the budget file, `planned`, never a payment), says
+//!   it is the same as one planned, places it in a budget: each through the
+//!   money's own doors (`movements::acts`), each with its Undo there.
+//! - **An invoice you issued** (`invoice::Invoice`): it is issued, paid in
+//!   part, paid, comes due. Triggers only: issuing, sending and saying it
+//!   paid are yours. An invoice for a client whose file holds a health mark
+//!   gives no condition its client nor its lines, and is named by its number.
+//! - **A contract** (`contracts::Contract`): besides its notice (`filed`), it
+//!   renews and it ended; a rule makes one from a recurring payment.
+//! - **A supply** (`supplies::Supply`, `sioul:supply/<id>`): it runs low (what
+//!   is free at or under its threshold, once for each count or arrival), it
+//!   comes in (a line of what came). A rule takes out what a finished task
+//!   used (preset B.1), says what a task to resupply brought, makes the task
+//!   to resupply (preset B.2), each with the module's own ids, so that the
+//!   engine and the module never do it twice.
+
+use crate::links;
+use crate::money::Money;
+use crate::movements::{self, Movement, Place, State, Way};
+use crate::wiring::acts::Act;
+use crate::wiring::dispatch::{Call, Doing, Mode, Undoing};
+use crate::wiring::engine::{Engine, digest};
+use crate::wiring::kept::param;
+use crate::wiring::objects::{Happening, Item, Mark, Moment, base_of, moment_object};
+use jiff::civil::Date;
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+
+#[allow(unused_imports)]
+use crate::files::Probe as _;
+
+fn one(text: &str) -> Vec<String> {
+    let text = text.trim();
+    if text.is_empty() { Vec::new() } else { vec![text.to_string()] }
+}
+
+/// The start of a day in a time zone, Unix seconds.
+fn start_of(day: Date, zone: &jiff::tz::TimeZone) -> i64 {
+    day.to_zoned(zone.clone()).map_or(0, |z| z.timestamp().as_second())
+}
+
+fn config_here() -> Option<crate::config::Config> {
+    crate::config::Config::load(&crate::config::default_path()).ok()
+}
+
+/// Where the money's files are on this device: the records' folder.
+fn records_here() -> Option<PathBuf> {
+    config_here().and_then(|c| c.records_root())
+}
+
+/// The records an Undo acts in: the engine's places, else this profile's.
+fn records_of(u: &Undoing) -> Option<PathBuf> {
+    u.places.map(|p| p.records.clone()).or_else(records_here)
+}
+
+fn memo<'i>(item: &'i Item, key: &str) -> &'i str {
+    item.memo.get(key).map_or("", String::as_str)
+}
+
+fn memo_day(item: &Item, key: &str) -> Option<Date> {
+    memo(item, key).parse().ok()
+}
+
+fn memo_of<'m>(before: Option<&'m Mark>, key: &str) -> Option<&'m str> {
+    before.and_then(|b| b.memo.get(key)).map(String::as_str)
+}
+
+/// An amount as the rules' numbers read it, without its sign: "86.40".
+fn units(cents: i64) -> String {
+    format!("{:.2}", cents.unsigned_abs() as f64 / 100.0)
+}
+
+// ---------------------------------------------------------------- movements
+
+/// Which way a movement goes, as the rules' choices name it.
+fn way_id(way: Way) -> &'static str {
+    match way {
+        Way::In => "in",
+        Way::Out => "out",
+        Way::Between => "between",
+    }
+}
+
+/// A movement as a rule reads it: its way, its sum (without sign), who it is
+/// with (as written, and the payee as the bank's rules name it), its budgets,
+/// its account, where it stands, what it is for; its bank's key, its day,
+/// whether something planned or announced it, and the recurring payment it
+/// is an occurrence of (`memo`).
+pub fn of_movement(m: &Movement, payee: &str) -> Item {
+    let mut fields: BTreeMap<&'static str, Vec<String>> = BTreeMap::new();
+    fields.insert("direction", vec![way_id(m.way).to_string()]);
+    fields.insert("sum", vec![units(m.sum.amount().cents())]);
+    fields.insert("label", one(&m.label));
+    fields.insert("payee", one(payee));
+    fields.insert("budget", m.place.budgets().into_iter().map(str::to_string).collect());
+    fields.insert("account", m.account.iter().cloned().collect());
+    fields.insert("state", vec![m.state.id().to_string()]);
+    fields.insert("area", m.area.id().split('+').filter(|a| !a.is_empty()).map(str::to_string).collect());
+    fields.retain(|_, v| !v.is_empty());
+    let bank = m.sources.iter().find(|s| s.kind == movements::Kind::Bank).map(|s| s.key.clone()).unwrap_or_default();
+    // Planned or announced before the bank's line came: what "is done" tells of.
+    let expected = m.sources.iter().any(|s| !matches!(s.kind, movements::Kind::Bank | movements::Kind::Hold));
+    let preset = m.sources.iter().find(|s| s.kind == movements::Kind::Preset).and_then(|s| s.key.strip_prefix("preset:")).and_then(|k| k.rsplit_once('/')).map(|(p, _)| p.to_string()).unwrap_or_default();
+    let mut memo = BTreeMap::new();
+    memo.insert("state", m.state.id().to_string());
+    memo.insert("day", m.day.to_string());
+    memo.insert("bank", bank);
+    memo.insert("expected", if expected { "yes" } else { "no" }.to_string());
+    memo.insert("preset", preset);
+    Item { kind: "movement", address: m.address(), title: m.label.clone(), fields, memo, ..Item::default() }
+}
+
+/// Every movement of the books this device reads (`movements::books`).
+pub fn movements_here() -> Vec<Item> {
+    let Some(config) = config_here() else { return Vec::new() };
+    let Some(root) = config.records_root() else { return Vec::new() };
+    if crate::budget::Ledger::load(&root).is_err() {
+        return Vec::new();
+    }
+    movements_in(&root, &crate::words::Words::of(&config), crate::zone::now().date())
+}
+
+/// Every movement of the books under `root` on `today`, as rules read them.
+pub fn movements_in(root: &Path, words: &crate::words::Words, today: Date) -> Vec<Item> {
+    let books = movements::books(root, words, today);
+    books.movements.iter().map(|m| of_movement(m, &movements::acts::payee(words, m))).collect()
+}
+
+/// A movement: it appears and it is done (by its bank's line, from when this
+/// device first saw it so named), it did not leave on its day (the day after),
+/// its day comes (planned or announced, from its day's start).
+pub fn movement_happened(item: &Item, _: Option<&Mark>, moment: &Moment) -> Vec<Happening> {
+    let mut out = Vec::new();
+    let bank = memo(item, "bank");
+    let state = memo(item, "state");
+    if !bank.is_empty() && item.created > 0 {
+        out.push(Happening { event: "appears", at: item.created, object: moment_object(&item.address, "appears", bank) });
+        if state == "done" && memo(item, "expected") == "yes" {
+            out.push(Happening { event: "is-done", at: item.created, object: moment_object(&item.address, "is-done", bank) });
+        }
+    }
+    if let Some(day) = memo_day(item, "day") {
+        if state == "not-seen"
+            && let Ok(next) = day.tomorrow()
+        {
+            out.push(Happening { event: "did-not-leave", at: start_of(next, &moment.zone), object: moment_object(&item.address, "did-not-leave", &day.to_string()) });
+        }
+        if matches!(state, "planned" | "announced") && day <= moment.today {
+            out.push(Happening { event: "day-comes", at: start_of(day, &moment.zone), object: moment_object(&item.address, "day-comes", &day.to_string()) });
+        }
+    }
+    out
+}
+
+/// The movement an address names in the books now.
+fn movement_at(root: &Path, words: &crate::words::Words, address: &str, today: Date) -> Option<Movement> {
+    movements::acts::found(root, words, address, today).map(|(books, at)| books.movements[at].clone())
+}
+
+/// The line a rule plans, named from the rule and the object, the same on
+/// every device: two devices that act at once write one line, which the
+/// sharing merges by its id.
+pub fn planned_id(rule: &str, object: &str) -> String {
+    format!("rule-{}", &digest(format!("{rule}\n{object}").as_bytes())[..20])
+}
+
+/// What a planned line holds, for its Undo: taken back only as the rule left it.
+fn line_digest(line: &crate::budget::Line) -> String {
+    digest(format!("{}\n{}\n{}\n{}\n{}", line.budget, line.amount.cents(), line.date, line.label, line.planned).as_bytes())
+}
+
+/// Plan a movement (`movement/plan`): a line of the budget file, planned for
+/// the day of the event, in the budget the rule names, money in or out, of
+/// the amount it names or the object's; tied to what triggered it. A record
+/// of yours, never a payment. From a message, the line a message's payment
+/// is counted in: a message counted already is never counted twice.
+pub fn run_plan(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<Doing>, &'static str> {
+    let root = e.places.as_ref().map(|p| p.records.clone()).ok_or("rules-refused-no-budget")?;
+    let budget = param(c, "budget").ok_or("rules-problem-param")?;
+    let ledger = crate::budget::Ledger::load(&root).map_err(|_| "rules-refused-no-budget")?;
+    if !ledger.budgets.iter().any(|b| b.id == budget) {
+        return Err("rules-refused-no-budget");
+    }
+    let amount = param(c, "amount").and_then(|a| crate::bank::parse_amount(&a)).map(Money::abs).filter(|a| *a != Money::ZERO).ok_or("rules-refused-no-amount")?;
+    // Money in or out, as the budgets' mail rules say it (`PLAN_DIRECTIONS`).
+    let net = if matches!(param(c, "direction").as_deref(), Some("credit" | "in")) { amount } else { Money(-amount.cents()) };
+    let object = base_of(&c.base.object).to_string();
+    let label = param(c, "label").or_else(|| c.subject.shown_title()).unwrap_or_default();
+    let day = e.stamp(c.at).date();
+    let id = planned_id(&c.rule.id, &c.base.object);
+    let address = links::movement_uri(&format!("line:{id}"));
+    let line = crate::budget::Line { id: id.clone(), budget: budget.clone(), date: day, amount: net, label: label.trim().to_string(), planned: true, ..crate::budget::Line::default() };
+    let untouched = Doing { act: Act { act: "planned".into(), result: address.clone(), ..c.base.clone() }, ..Doing::default() };
+    if c.mode != Mode::Preview {
+        let new = movements::acts::New { label: line.label.clone(), net: Some(net), budget, day, planned: true, ties: vec![object], ..movements::acts::New::default() };
+        let mut args = crate::i18n::args();
+        args.set("date", e.now.date().to_string());
+        let origin = c.tr.text("budget-origin-rule", Some(&args));
+        match movements::acts::make_as(&root, c.tr, &new, &id, &origin, e.now.date()) {
+            Ok(Some(_)) => {}
+            // Made already (another device, the same rule), or the message counted already: nothing twice.
+            Ok(None) => return Ok(vec![untouched]),
+            Err(_) => return Err("rules-refused-write"),
+        }
+    }
+    Ok(vec![Doing { act: Act { act: "planned".into(), result: address, wrote: true, digest: line_digest(&line), ..c.base.clone() }, ..Doing::default() }])
+}
+
+/// A planned line taken back through the money's own door
+/// (`movements::acts::remove`) while it is as the rule left it: never once
+/// you changed it, nor once the bank's line joined it.
+pub fn back_plan(act: &Act, u: &Undoing) -> Result<bool, String> {
+    let Some(root) = records_of(u) else { return Ok(false) };
+    let id = links::id_of(&act.result).trim_start_matches("line:").to_string();
+    let Ok(ledger) = crate::budget::Ledger::load(&root) else { return Ok(false) };
+    let Some(line) = ledger.lines.iter().find(|l| l.id == id) else { return Ok(true) };
+    if line_digest(line) != act.digest {
+        return Ok(false);
+    }
+    let config = config_here().unwrap_or_default();
+    let words = crate::words::Words::of(&config);
+    let tr = crate::i18n::Translator::new(config.language.as_deref().unwrap_or(""));
+    Ok(movements::acts::remove(&root, &words, &tr, &act.result, crate::zone::now().date()).is_ok())
+}
+
+/// Say the movement is the same as one planned or announced
+/// (`movement/same`): the nearest by its day within a week, the same way,
+/// in the budget the rule names, that no bank's line joined yet. Through the
+/// money's own door (`movements::acts::same`); none: nothing to do.
+pub fn run_same(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<Doing>, &'static str> {
+    let item = c.subject.item().filter(|i| i.kind == "movement").ok_or("rules-problem-pair")?;
+    let root = e.places.as_ref().map(|p| p.records.clone()).ok_or("rules-refused-no-budget")?;
+    let budget = param(c, "budget").ok_or("rules-problem-param")?;
+    let today = e.now.date();
+    let books = movements::books(&root, &e.words, today);
+    let movement = books.movements.iter().find(|m| m.address() == item.address).ok_or("rules-refused-movement-gone")?;
+    let untouched = Doing { act: Act { act: "same".into(), result: item.address.clone(), ..c.base.clone() }, ..Doing::default() };
+    // Joined to something planned already: the matching said it.
+    if movement.sources.iter().any(|s| !matches!(s.kind, movements::Kind::Bank | movements::Kind::Hold)) {
+        return Ok(vec![untouched]);
+    }
+    let apart = |m: &Movement| (m.day - movement.day).get_days().abs();
+    let other = books
+        .movements
+        .iter()
+        .filter(|m| m.address() != movement.address() && m.way == movement.way && matches!(m.state, State::Planned | State::Announced))
+        .filter(|m| !m.sources.iter().any(|s| s.kind == movements::Kind::Bank) && m.place.budgets().contains(&budget.as_str()))
+        .filter(|m| apart(m) <= 7)
+        .min_by_key(|m| (apart(m), m.steady_key().to_string()));
+    let Some(other) = other else { return Ok(vec![untouched]) };
+    let key = other.steady_key().to_string();
+    if c.mode != Mode::Preview {
+        movements::acts::same(&root, &e.words, movement, other).map_err(|_| "rules-refused-write")?;
+    }
+    Ok(vec![Doing { act: Act { act: "same".into(), result: other.address(), wrote: true, digest: key, ..c.base.clone() }, ..Doing::default() }])
+}
+
+/// "The same" taken back: the planned one no longer joined by your hand.
+pub fn back_same(act: &Act, u: &Undoing) -> Result<bool, String> {
+    let Some(root) = records_of(u) else { return Ok(false) };
+    movements::Store::edit(&root, |edit| edit.unlink(&act.digest)).map(|_| true)
+}
+
+/// Place a movement in a budget (`movement/place`): only one no budget holds
+/// yet, or that its account's first budget holds by default; never over a
+/// place you gave, nor one the bank's rules, its mail or its recurring
+/// payment gave. Through the money's own door (`movements::acts::move_to`).
+pub fn run_place(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<Doing>, &'static str> {
+    let item = c.subject.item().filter(|i| i.kind == "movement").ok_or("rules-problem-pair")?;
+    let root = e.places.as_ref().map(|p| p.records.clone()).ok_or("rules-refused-no-budget")?;
+    let budget = param(c, "budget").ok_or("rules-problem-param")?;
+    let ledger = crate::budget::Ledger::load(&root).map_err(|_| "rules-refused-no-budget")?;
+    if !ledger.budgets.iter().any(|b| b.id == budget) {
+        return Err("rules-refused-no-budget");
+    }
+    let movement = movement_at(&root, &e.words, &item.address, e.now.date()).ok_or("rules-refused-movement-gone")?;
+    let untouched = Doing { act: Act { act: "placed".into(), result: item.address.clone(), ..c.base.clone() }, ..Doing::default() };
+    let by_default = matches!(movement.why_placed(), Some(crate::accounts::Why::First | crate::accounts::Why::Unknown));
+    let free = matches!(movement.place, Place::Unplaced) || (by_default && matches!(movement.place, Place::Budget(_) | Place::Nowhere));
+    if !free || movement.place == Place::Budget(budget.clone()) || movement.way == Way::Between {
+        return Ok(vec![untouched]);
+    }
+    if c.mode != Mode::Preview {
+        movements::acts::move_to(&root, &e.words, &movement, &Place::Budget(budget.clone())).map_err(|_| "rules-refused-write")?;
+    }
+    Ok(vec![Doing { act: Act { act: "placed".into(), result: movement.address(), wrote: true, digest: budget, ..c.base.clone() }, ..Doing::default() }])
+}
+
+/// A movement a rule placed, back where its files place it, while it is still
+/// in the budget the rule gave.
+pub fn back_place(act: &Act, u: &Undoing) -> Result<bool, String> {
+    let Some(root) = records_of(u) else { return Ok(false) };
+    let config = config_here().unwrap_or_default();
+    let words = crate::words::Words::of(&config);
+    let Some(movement) = movement_at(&root, &words, &act.result, crate::zone::now().date()) else { return Ok(true) };
+    if movement.place != Place::Budget(act.digest.clone()) {
+        return Ok(false);
+    }
+    let key = movement.steady_key().to_string();
+    let path = root.join(crate::budget::LEDGER);
+    let ledger = crate::budget::Ledger::load(&root).unwrap_or_default();
+    let line = key.strip_prefix("bank:").and_then(|k| k.rsplit_once('/')).filter(|(account, _)| ledger.bank_accounts.iter().any(|a| a.id == *account));
+    match line {
+        Some((account, id)) => crate::accounts::set_assignment(&path, account, id, "")?,
+        None => {
+            movements::Store::edit(&root, |edit| edit.unplace(&key))?;
+        }
+    }
+    movements::said();
+    Ok(true)
+}
+
+// ---------------------------------------------------------------- invoices
+
+/// An invoice you issued as a rule reads it: where it stands, its project,
+/// its series, invoice or credit note; its client and its total only when
+/// its client's file holds no health mark (`Invoice::health`). Its title: its
+/// number, with its client's name when it may be read.
+pub fn of_invoice(invoice: &crate::invoice::Invoice, all: &[crate::invoice::Invoice]) -> Item {
+    let status = invoice.status(all);
+    let mut fields: BTreeMap<&'static str, Vec<String>> = BTreeMap::new();
+    fields.insert("status", vec![status.id().to_string()]);
+    fields.insert("project", one(&invoice.project));
+    fields.insert("series", one(&invoice.series));
+    fields.insert("document", vec![if invoice.kind == crate::invoice::Kind::CreditNote { "credit-note" } else { "invoice" }.to_string()]);
+    if !invoice.health {
+        fields.insert("client", one(invoice.client.first_line()));
+        fields.insert("total", vec![units(invoice.totals.due)]);
+    }
+    fields.retain(|_, v| !v.is_empty());
+    let mut memo = BTreeMap::new();
+    memo.insert("status", status.id().to_string());
+    memo.insert("issued", invoice.date.get(..10).unwrap_or_default().to_string());
+    memo.insert("due", invoice.due_day().map(|d| d.to_string()).unwrap_or_default());
+    let title = if invoice.health || invoice.client.first_line().trim().is_empty() { invoice.number.clone() } else { format!("{} · {}", invoice.number, invoice.client.first_line().trim()) };
+    Item { kind: "invoice", address: links::invoice_uri(&invoice.number), title, projects: one(&invoice.project), fields, memo, ..Item::default() }
+}
+
+/// Every invoice issued on this device's records (`invoice::all_in`).
+pub fn invoices_here() -> Vec<Item> {
+    let all = crate::invoice::all_in(&crate::invoice::folder());
+    all.iter().filter(|i| !i.number.is_empty() && !i.unreadable).map(|i| of_invoice(i, &all)).collect()
+}
+
+/// Whether an invoice still waits for its money.
+fn open_status(status: &str) -> bool {
+    matches!(status, "issued" | "sent" | "partly-paid")
+}
+
+/// An invoice: issued (its day), paid in part or paid (when this device sees
+/// it so, after it saw it otherwise), comes due (its due day, until it is paid).
+pub fn invoice_happened(item: &Item, before: Option<&Mark>, moment: &Moment) -> Vec<Happening> {
+    let mut out = Vec::new();
+    let number = links::id_of(&item.address);
+    if let Some(issued) = memo_day(item, "issued") {
+        out.push(Happening { event: "is-issued", at: start_of(issued, &moment.zone), object: moment_object(&item.address, "is-issued", &number) });
+    }
+    let status = memo(item, "status");
+    let was = memo_of(before, "status");
+    if let Some(was) = was.filter(|w| *w != status) {
+        if status == "paid" && was != "paid" {
+            out.push(Happening { event: "is-paid", at: moment.now, object: moment_object(&item.address, "is-paid", &number) });
+        } else if status == "partly-paid" && open_status(was) {
+            out.push(Happening { event: "is-partly-paid", at: moment.now, object: moment_object(&item.address, "is-partly-paid", &moment.now.to_string()) });
+        }
+    }
+    if open_status(status)
+        && let Some(due) = memo_day(item, "due").filter(|d| *d <= moment.today)
+    {
+        out.push(Happening { event: "is-due", at: start_of(due, &moment.zone), object: moment_object(&item.address, "is-due", &due.to_string()) });
+    }
+    out
+}
+
+// ---------------------------------------------------------------- contracts
+
+/// Make a contract from a recurring payment (`contract/make-from-payment`):
+/// after a movement that is one of its occurrences, a contract named as the
+/// payment, tied to it; none when a contract names that payment already.
+pub fn run_contract_from_payment(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<Doing>, &'static str> {
+    let item = c.subject.item().filter(|i| i.kind == "movement").ok_or("rules-problem-pair")?;
+    let root = e.places.as_ref().map(|p| p.records.clone()).ok_or("rules-refused-no-budget")?;
+    let key = memo(item, "preset");
+    if key.is_empty() {
+        return Err("rules-refused-no-preset");
+    }
+    let ledger = crate::budget::Ledger::load(&root).map_err(|_| "rules-refused-no-budget")?;
+    let preset = (0..ledger.presets.len()).find(|&i| movements::preset_key(&ledger, i) == key).map(|i| &ledger.presets[i]).ok_or("rules-refused-no-preset")?;
+    let id = preset.id.clone().unwrap_or_default();
+    let untouched = Doing { act: Act { act: "contract-made".into(), result: item.address.clone(), ..c.base.clone() }, ..Doing::default() };
+    let contracts = crate::contracts::Contracts::load(&root).map_err(|_| "rules-refused-write")?;
+    if id.is_empty() || contracts.list.iter().any(|k| k.preset == id) {
+        return Ok(vec![untouched]);
+    }
+    let contract = crate::contracts::Contract { kind: crate::contracts::Kind::guess(&e.words, &preset.label).unwrap_or_default(), title: preset.label.trim().to_string(), preset: id.clone(), ..crate::contracts::Contract::default() };
+    if c.mode == Mode::Preview {
+        return Ok(vec![Doing { act: Act { act: "contract-made".into(), result: links::contract_uri(&id), wrote: true, ..c.base.clone() }, ..Doing::default() }]);
+    }
+    let made = crate::contracts::Contracts::change(&root, |all| {
+        if all.list.iter().any(|k| k.preset == id) {
+            return None;
+        }
+        let id = all.put(contract.clone());
+        all.get(&id).cloned()
+    })
+    .map_err(|_| "rules-refused-write")?;
+    let Some(made) = made else { return Ok(vec![untouched]) };
+    Ok(vec![Doing { act: Act { act: "contract-made".into(), result: links::contract_uri(&made.id), wrote: true, digest: digest(format!("{made:?}").as_bytes()), ..c.base.clone() }, ..Doing::default() }])
+}
+
+/// A contract a rule made, taken out while it is as the rule left it.
+pub fn back_contract(act: &Act, u: &Undoing) -> Result<bool, String> {
+    let Some(root) = records_of(u) else { return Ok(false) };
+    let id = links::id_of(&act.result);
+    crate::contracts::Contracts::change(&root, |all| match all.get(&id) {
+        None => true,
+        Some(k) if digest(format!("{k:?}").as_bytes()) == act.digest => all.remove(&id),
+        Some(_) => false,
+    })
+}
+
+// ---------------------------------------------------------------- supplies
+
+/// A supply as a rule reads it: its name, its category, what it is for, its
+/// project; whether it runs low now, the line it runs low since (its latest
+/// count or arrival, `supplies::resupply_uid`'s), and its latest arrival (`memo`).
+pub fn of_supply(supply: &crate::supplies::Supply, latest: &BTreeMap<String, crate::supplies::Move>, planned: &BTreeMap<String, crate::supplies::Qty>) -> Item {
+    use crate::supplies::Kind;
+    let mut fields: BTreeMap<&'static str, Vec<String>> = BTreeMap::new();
+    fields.insert("name", one(supply.name_shown()));
+    fields.insert("category", one(&supply.category));
+    fields.insert("area", supply.area.split('+').map(str::trim).filter(|a| !a.is_empty()).map(str::to_string).collect());
+    fields.insert("project", one(&supply.project));
+    fields.retain(|_, v| !v.is_empty());
+    let standing = crate::supplies::standing(supply, latest, planned);
+    let lines = crate::supplies::lines_of(latest, &supply.id);
+    let base = lines.iter().rfind(|m| matches!(m.kind, Kind::Count | Kind::Received));
+    let received = lines.iter().filter(|m| m.kind == Kind::Received).max_by_key(|m| (m.when(), m.id.clone()));
+    let mut memo = BTreeMap::new();
+    memo.insert("low", if supply.low_at.is_some() && !supply.archived && (standing.low || standing.none_left) { "yes" } else { "no" }.to_string());
+    memo.insert("base", base.map(|m| m.id.clone()).unwrap_or_default());
+    memo.insert("since", base.map(|m| m.when().to_string()).unwrap_or_default());
+    memo.insert("received", received.map(|m| m.id.clone()).unwrap_or_default());
+    memo.insert("received-at", received.map(|m| m.when().to_string()).unwrap_or_default());
+    Item { kind: "supply", address: links::supply_uri(&supply.id), title: supply.name_shown().to_string(), projects: one(&supply.project), fields, memo, ..Item::default() }
+}
+
+/// Every supply kept on this device (not archived), with what is free of it now.
+pub fn supplies_here() -> Vec<Item> {
+    let Some(root) = records_here() else { return Vec::new() };
+    let Ok(list) = crate::supplies::List::load(&root) else { return Vec::new() };
+    if list.supplies.is_empty() {
+        return Vec::new();
+    }
+    let moves = crate::supplies::read_moves(&root, "");
+    let latest = crate::supplies::latest(&moves.lines);
+    let planned = crate::supplies::planned(&crate::tasks::all(&crate::zone::current()));
+    list.supplies.iter().filter(|s| !s.archived).map(|s| of_supply(s, &latest, &planned)).collect()
+}
+
+/// A supply: it runs low (once for each count or arrival it runs low after:
+/// the moment of that line, while it stays low), it comes in (a line of what
+/// came, after one this device saw).
+pub fn supply_happened(item: &Item, before: Option<&Mark>, _: &Moment) -> Vec<Happening> {
+    let mut out = Vec::new();
+    if memo(item, "low") == "yes" {
+        let base = memo(item, "base");
+        let at = memo(item, "since").parse().unwrap_or(0);
+        out.push(Happening { event: "runs-low", at, object: moment_object(&item.address, "runs-low", if base.is_empty() { "0" } else { base }) });
+    }
+    let received = memo(item, "received");
+    if !received.is_empty() && before.is_some_and(|_| memo_of(before, "received") != Some(received)) {
+        out.push(Happening { event: "comes-in", at: memo(item, "received-at").parse().unwrap_or(0), object: moment_object(&item.address, "comes-in", received) });
+    }
+    out
+}
+
+/// The task an address names, as its list has it now.
+fn task_here(e: &Engine<'_>, address: &str) -> Option<crate::tasks::Task> {
+    let uid = links::id_of(address);
+    (e.all_lists)().into_iter().find_map(|list| {
+        let path = list.dir.join(format!("{uid}.ics"));
+        if path.present() { crate::tasks::read(&path, &list, &e.zone) } else { None }
+    })
+}
+
+/// What lines a write of supplies left, for its Undo: each id with its quantity.
+fn lines_digest(lines: &[crate::supplies::Move]) -> String {
+    let mut said: Vec<String> = lines.iter().map(|m| format!("{}={}", m.id, m.quantity.text())).collect();
+    said.sort();
+    said.join(";")
+}
+
+/// Take out what a finished task used (`supply/take-out`, preset B.1): its
+/// use lines, by the ids the supplies' module gives them (`used_id`), so that
+/// the module and the engine write one line each; only those missing.
+pub fn run_take_out(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<Doing>, &'static str> {
+    use crate::supplies::{Kind, Move};
+    let item = c.subject.item().filter(|i| i.kind == "task").ok_or("rules-problem-pair")?;
+    let root = e.places.as_ref().map(|p| p.records.clone()).ok_or("rules-refused-no-supplies")?;
+    let task = task_here(e, &item.address).ok_or("rules-refused-no-task")?;
+    let untouched = Doing { act: Act { act: "taken-out".into(), result: item.address.clone(), ..c.base.clone() }, ..Doing::default() };
+    let (Some(stamp), crate::tasks::Status::Completed) = (task.completed, task.status) else { return Ok(vec![untouched]) };
+    if !task.repeat.is_empty() {
+        return Ok(vec![untouched]);
+    }
+    let moves = crate::supplies::read_moves(&root, &e.place.device);
+    if moves.own_unreadable {
+        return Err("rules-refused-write");
+    }
+    let latest = crate::supplies::latest(&moves.lines);
+    let now = e.now.timestamp().as_second();
+    let lines: Vec<Move> = crate::supplies::used_by(&task)
+        .iter()
+        .filter(|u| !u.quantity.is_zero())
+        .map(|u| Move { id: crate::supplies::used_id(&task.uid, &u.id, stamp), at: now, on: Some(stamp), supply: u.id.clone(), kind: Kind::Used, quantity: u.quantity, task: task.uid.clone(), ..Move::default() })
+        .filter(|m| !latest.contains_key(&m.id))
+        .collect();
+    if lines.is_empty() {
+        return Ok(vec![untouched]);
+    }
+    if c.mode != Mode::Preview {
+        crate::supplies::record(&root, &e.place.device, &lines, &[]).map_err(|_| "rules-refused-write")?;
+    }
+    Ok(vec![Doing { act: Act { act: "taken-out".into(), result: item.address.clone(), wrote: true, digest: lines_digest(&lines), ..c.base.clone() }, ..Doing::default() }])
+}
+
+/// What a task to resupply brought (`supply/came-in`): its line of what
+/// came, by the id the module gives it (`received_id`), the quantity the
+/// rule names or the supply's usual order; never over a word said already.
+pub fn run_came_in(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<Doing>, &'static str> {
+    use crate::supplies::{Kind, Move, Qty};
+    let item = c.subject.item().filter(|i| i.kind == "task").ok_or("rules-problem-pair")?;
+    let root = e.places.as_ref().map(|p| p.records.clone()).ok_or("rules-refused-no-supplies")?;
+    let task = task_here(e, &item.address).ok_or("rules-refused-no-task")?;
+    let untouched = Doing { act: Act { act: "came-in".into(), result: item.address.clone(), ..c.base.clone() }, ..Doing::default() };
+    let Some(stamp) = task.completed.filter(|_| task.status == crate::tasks::Status::Completed && !task.resupply.is_empty()) else { return Ok(vec![untouched]) };
+    let list = crate::supplies::List::load(&root).map_err(|_| "rules-refused-no-supplies")?;
+    let supply = list.get(&task.resupply).ok_or("rules-refused-no-supplies")?;
+    let quantity = param(c, "quantity").and_then(|q| Qty::parse(&q)).or(supply.bought_by).ok_or("rules-refused-no-amount")?;
+    let moves = crate::supplies::read_moves(&root, &e.place.device);
+    let id = crate::supplies::received_id(&task.uid, &task.resupply, stamp);
+    if moves.own_unreadable || crate::supplies::latest(&moves.lines).contains_key(&id) {
+        return Ok(vec![untouched]);
+    }
+    let line = Move { id, at: e.now.timestamp().as_second(), on: Some(stamp), supply: task.resupply.clone(), kind: Kind::Received, quantity, task: task.uid.clone(), ..Move::default() };
+    if c.mode != Mode::Preview {
+        crate::supplies::record(&root, &e.place.device, std::slice::from_ref(&line), &[]).map_err(|_| "rules-refused-write")?;
+    }
+    Ok(vec![Doing { act: Act { act: "came-in".into(), result: links::supply_uri(&task.resupply), wrote: true, digest: lines_digest(std::slice::from_ref(&line)), ..c.base.clone() }, ..Doing::default() }])
+}
+
+/// Lines a rule wrote of supplies, said again at nothing while each is as
+/// the rule left it (the latest line of its id holds what it wrote): a count
+/// or a correction said since stays.
+pub fn back_supply_lines(act: &Act, u: &Undoing) -> Result<bool, String> {
+    let Some(root) = records_of(u) else { return Ok(false) };
+    let moves = crate::supplies::read_moves(&root, &u.place.device);
+    let latest = crate::supplies::latest(&moves.lines);
+    let mut back = Vec::new();
+    for said in act.digest.split(';').filter(|s| !s.is_empty()) {
+        let Some((id, quantity)) = said.split_once('=') else { continue };
+        let Some(line) = latest.get(id) else { continue };
+        if line.quantity.text() != quantity {
+            return Ok(false);
+        }
+        back.push(crate::supplies::Move { at: u.now_ms / 1000, quantity: crate::supplies::Qty::ZERO, device: String::new(), ..line.clone() });
+    }
+    crate::supplies::record(&root, &u.place.device, &back, &[])?;
+    Ok(true)
+}
+
+/// Make the task to resupply a supply that runs low (`supply/resupply`,
+/// preset B.2): the module's own task, by its UID (`resupply_uid`, from the
+/// supply and its latest count or arrival), in the list the rule names or
+/// the one the Supplies page gives them; none while one is open for it, nor
+/// once one was made for that count (here or on another device, done or
+/// deleted since). Kept as made in this device's file, as the module does.
+pub fn run_resupply(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<Doing>, &'static str> {
+    let item = c.subject.item().filter(|i| i.kind == "supply").ok_or("rules-problem-pair")?;
+    let root = e.places.as_ref().map(|p| p.records.clone()).ok_or("rules-refused-no-supplies")?;
+    let supplies = crate::supplies::List::load(&root).map_err(|_| "rules-refused-no-supplies")?;
+    let supply = supplies.get(&links::id_of(&item.address)).cloned().ok_or("rules-refused-no-supplies")?;
+    let list = match param(c, "list") {
+        Some(id) => (e.find_list)(&id),
+        None => crate::supplies::resupply_list(&e.config),
+    }
+    .ok_or("rules-refused-no-list")?;
+    if list.read_only {
+        return Err("rules-refused-read-only");
+    }
+    let tasks: Vec<crate::tasks::Task> = (e.all_lists)().iter().flat_map(|l| l.items().into_iter().filter_map(|path| crate::tasks::read(&path, l, &e.zone)).collect::<Vec<_>>()).collect();
+    let moves = crate::supplies::read_moves(&root, &e.place.device);
+    let resupply = crate::supplies::to_resupply(&crate::supplies::List { supplies: vec![supply.clone()], skipped: 0 }, &moves, &tasks).into_iter().next();
+    let Some(resupply) = resupply else { return Ok(vec![Doing { act: Act { act: "resupplied".into(), result: item.address.clone(), ..c.base.clone() }, ..Doing::default() }]) };
+    let path = list.dir.join(format!("{}.ics", resupply.uid));
+    let mut args = crate::i18n::args();
+    args.set("name", supply.name_shown().to_string());
+    let title = c.tr.text("supplies-resupply-title", Some(&args));
+    let text = crate::supplies::resupply_text(&resupply, &title, &e.zone, &e.stamp(c.at)).map_err(|_| "rules-refused-write")?;
+    let result = links::task_uri(&resupply.uid);
+    let list_id = format!("{}/{}", list.account, list.id);
+    // Written already (another device, the same count): tied, never written twice.
+    let fresh = !path.present();
+    if c.mode != Mode::Preview {
+        if fresh {
+            crate::vdir::write_item(&path, &text).map_err(|_| "rules-refused-write")?;
+        }
+        let made = crate::supplies::Made { task: resupply.uid.clone(), supply: supply.id.clone(), at: e.now.timestamp().as_second() };
+        crate::supplies::record(&root, &e.place.device, &[], &[made]).map_err(|_| "rules-refused-write")?;
+    }
+    let written = crate::files::read(&path).map(|b| digest(&b)).unwrap_or_else(|_| digest(text.as_bytes()));
+    Ok(vec![Doing { act: Act { act: "resupplied".into(), result, wrote: fresh, digest: written, list: list_id, ..c.base.clone() }, ..Doing::default() }])
+}
+
+#[cfg(test)]
+#[path = "money_tests.rs"]
+mod tests;

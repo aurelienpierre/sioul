@@ -20,7 +20,7 @@ use serde::Serialize;
 
 /// The phase of the wiring this Sioul runs: what is declared with a phase
 /// above it is shown as coming.
-pub const PHASE: u8 = 4;
+pub const PHASE: u8 = 5;
 
 /// The longest chain of rules: a rule acting on what another rule made, at
 /// most this many steps from the first object (design, decision 5).
@@ -118,6 +118,8 @@ pub enum Writes {
     Note,
     /// A card of your address books (a group): never made, merged, renamed nor removed.
     Card,
+    /// A contract you noted: made from a recurring payment, never ended nor its notice sent.
+    Contract,
     /// A message sent: no rule may.
     Send,
     /// Money paid or moved: no rule may.
@@ -137,7 +139,7 @@ pub fn forbidden(writes: Writes) -> Option<&'static str> {
         Writes::Pay => Some("rules-refused-pays"),
         Writes::Setting => Some("rules-refused-setting"),
         Writes::Health => Some("rules-refused-health"),
-        Writes::Tie | Writes::Task | Writes::Topic | Writes::Notice | Writes::MailMark | Writes::MailFolder | Writes::Event | Writes::Movement | Writes::Paper | Writes::Supply | Writes::Call | Writes::Letter | Writes::Mode | Writes::Note | Writes::Card => None,
+        Writes::Tie | Writes::Task | Writes::Topic | Writes::Notice | Writes::MailMark | Writes::MailFolder | Writes::Event | Writes::Movement | Writes::Paper | Writes::Supply | Writes::Call | Writes::Letter | Writes::Mode | Writes::Note | Writes::Card | Writes::Contract => None,
     }
 }
 
@@ -842,46 +844,199 @@ const CONTACT: TypeDecl = TypeDecl {
     }],
 };
 
-/// A money movement: a record of yours, never a payment. Here for the
-/// budgets' mail rules, which `readers` shows (money, batch 3).
+/// Which way money goes (`movements::Way`).
+pub const DIRECTIONS: &[Choice] = &[Choice { id: "in", phase: 5 }, Choice { id: "out", phase: 5 }, Choice { id: "between", phase: 5 }];
+
+/// The way a planned movement goes, as the budgets' mail rules say it
+/// (`budget::MailRule::direction`): money out, money in.
+pub const PLAN_DIRECTIONS: &[Choice] = &[Choice { id: "debit", phase: 5 }, Choice { id: "credit", phase: 5 }];
+
+/// The values a choice parameter takes, named: none for a parameter whose
+/// values are your own things (the editor's lists).
+fn param_choices(tr: &Translator, id: &str) -> Option<Vec<ChoiceOut>> {
+    match id {
+        "direction" => Some(PLAN_DIRECTIONS.iter().map(|c| ChoiceOut { id: c.id, name: tr.text(&format!("bank-rule-direction-{}", c.id), None), available: available(c.phase), phase: c.phase }).collect()),
+        _ => None,
+    }
+}
+
+/// Where a movement stands (`movements::State`).
+pub const MOVEMENT_STATES: &[Choice] = &[Choice { id: "planned", phase: 5 }, Choice { id: "announced", phase: 5 }, Choice { id: "not-final", phase: 5 }, Choice { id: "done", phase: 5 }, Choice { id: "not-seen", phase: 5 }];
+
+/// A money movement (`movements::Movement`, `wiring::money`): a record of
+/// yours, never a payment. It appears (the bank's line taken in), it is
+/// done, it did not leave on its day, its day comes; a rule plans one, says
+/// it is the same as one planned, places it in a budget, each through the
+/// money's own doors and Undo (`movements::acts`).
 const MOVEMENT: TypeDecl = TypeDecl {
     id: "movement",
     feature: None,
     group: "money",
     phase: 5,
-    read: None,
-    happened: None,
-    yours: false,
-    events: &[event("appears", 5), event("did-not-leave", 5), event("day-comes", 5)],
-    fields: &[],
+    read: Some(super::money::movements_here),
+    happened: Some(super::money::movement_happened),
+    yours: true,
+    events: &[event("appears", 5), event("is-done", 5), event("did-not-leave", 5), event("day-comes", 5)],
+    fields: &[
+        FieldDecl { id: "direction", tests: CHOICE_TESTS, choices: DIRECTIONS, open: false, proof: false, phase: 5 },
+        later("sum", NUMBER_TESTS, 5),
+        later("label", CONTAINS, 5),
+        later("payee", TEXT_TESTS, 5),
+        later("budget", SAME_TEXT, 5),
+        later("account", SAME_TEXT, 5),
+        FieldDecl { id: "state", tests: CHOICE_TESTS, choices: MOVEMENT_STATES, open: false, proof: false, phase: 5 },
+        FieldDecl { id: "area", tests: CHOICE_TESTS, choices: AREAS, open: false, proof: false, phase: 5 },
+    ],
     actions: &[
-        ActionDecl { id: "join", writes: Writes::Movement, phase: 5, ..LATER },
+        // Mail about a payment joins it at each view (`movements::acts::join_mails`): a derivation, never an act (preset F.2, F.3).
+        ActionDecl { id: "join", writes: Writes::Movement, ..LATER },
         ActionDecl {
             id: "plan",
             params: &[
                 param("budget", Value::Text, true),
                 ParamDecl { id: "direction", value: Value::Choice, required: true, fixed: true, from: &[] },
-                ParamDecl { id: "amount", value: Value::Text, required: false, fixed: true, from: &["amount"] },
-                param("label", Value::Text, false),
-                param("preset", Value::Text, false),
+                ParamDecl { id: "amount", value: Value::Text, required: true, fixed: true, from: &["amount", "sum", "total"] },
+                ParamDecl { id: "label", value: Value::Text, required: false, fixed: true, from: &["subject", "title", "label", "name"] },
             ],
             group: "make",
             writes: Writes::Movement,
+            undo: true,
             once: "rules-once-made",
+            refuses: &["rules-refused-no-budget", "rules-refused-no-amount", "rules-refused-write"],
             phase: 5,
-            ..LATER
+            run: Some(super::money::run_plan),
+            back: Some(super::money::back_plan),
+            records: &["planned"],
+        },
+        ActionDecl {
+            id: "same",
+            group: "self",
+            params: &[param("budget", Value::Text, true)],
+            writes: Writes::Movement,
+            undo: true,
+            once: "rules-once-record",
+            refuses: &["rules-refused-no-budget", "rules-refused-movement-gone", "rules-refused-write"],
+            phase: 5,
+            run: Some(super::money::run_same),
+            back: Some(super::money::back_same),
+            records: &["same"],
+        },
+        ActionDecl {
+            id: "place",
+            group: "self",
+            params: &[param("budget", Value::Text, true)],
+            writes: Writes::Movement,
+            undo: true,
+            once: "rules-once-record",
+            refuses: &["rules-refused-no-budget", "rules-refused-movement-gone", "rules-refused-write"],
+            phase: 5,
+            run: Some(super::money::run_place),
+            back: Some(super::money::back_place),
+            records: &["placed"],
         },
     ],
 };
 
 /// The types the presets name whose events and actions come in a later
-/// batch, with no fields yet: money (5), the clock (6).
+/// batch, with no fields yet: the clock (6).
 const fn later_type(id: &'static str, group: &'static str, phase: u8, events: &'static [EventDecl], actions: &'static [ActionDecl]) -> TypeDecl {
     TypeDecl { id, feature: None, group, phase, events, fields: &[], actions, read: None, happened: None, yours: false }
 }
 
-const SUPPLY: TypeDecl = later_type("supply", "money", 5, &[event("runs-low", 5), event("comes-in", 5)], &[ActionDecl { id: "take-out", writes: Writes::Supply, phase: 5, ..LATER }]);
-const INVOICE: TypeDecl = later_type("invoice", "money", 5, &[event("is-issued", 5), event("is-due", 5)], &[]);
+/// A supply (`supplies::Supply`, `sioul:supply/<id>`, `wiring::money`): it
+/// runs low, it comes in. A rule takes out what a finished task used, says
+/// what a task to resupply brought, makes the task to resupply, with the
+/// supplies' module's own ids (presets B.1, B.2). Its count is yours: never a rule's.
+const SUPPLY: TypeDecl = TypeDecl {
+    id: "supply",
+    feature: None,
+    group: "money",
+    phase: 5,
+    read: Some(super::money::supplies_here),
+    happened: Some(super::money::supply_happened),
+    yours: true,
+    events: &[event("runs-low", 5), event("comes-in", 5)],
+    fields: &[later("name", TEXT_TESTS, 5), later("category", SAME_TEXT, 5), FieldDecl { id: "area", tests: CHOICE_TESTS, choices: AREAS, open: false, proof: false, phase: 5 }, later("project", &[test("is", Value::Project), test("is-not", Value::Project)], 5)],
+    actions: &[
+        ActionDecl {
+            id: "take-out",
+            group: "make",
+            params: &[],
+            writes: Writes::Supply,
+            undo: true,
+            once: "rules-once-record",
+            refuses: &["rules-refused-no-supplies", "rules-refused-no-task", "rules-refused-write"],
+            phase: 5,
+            run: Some(super::money::run_take_out),
+            back: Some(super::money::back_supply_lines),
+            records: &["taken-out"],
+        },
+        ActionDecl {
+            id: "came-in",
+            group: "make",
+            params: &[param("quantity", Value::Number, false)],
+            writes: Writes::Supply,
+            undo: true,
+            once: "rules-once-record",
+            refuses: &["rules-refused-no-supplies", "rules-refused-no-task", "rules-refused-no-amount", "rules-refused-write"],
+            phase: 5,
+            run: Some(super::money::run_came_in),
+            back: Some(super::money::back_supply_lines),
+            records: &["came-in"],
+        },
+        ActionDecl {
+            id: "resupply",
+            group: "make",
+            params: &[ParamDecl { id: "list", value: Value::List, required: false, fixed: true, from: &[] }],
+            writes: Writes::Task,
+            undo: true,
+            once: "rules-once-made",
+            refuses: &["rules-refused-no-supplies", "rules-refused-no-list", "rules-refused-read-only", "rules-refused-write"],
+            phase: 5,
+            run: Some(super::money::run_resupply),
+            back: Some(super::dispatch::back_made_task),
+            records: &["resupplied"],
+        },
+    ],
+};
+
+/// Where an invoice stands (`invoice::Status`), a draft aside: drafts are no rule's.
+pub const INVOICE_STATES: &[Choice] = &[
+    Choice { id: "issued", phase: 5 },
+    Choice { id: "sent", phase: 5 },
+    Choice { id: "partly-paid", phase: 5 },
+    Choice { id: "paid", phase: 5 },
+    Choice { id: "credited", phase: 5 },
+    Choice { id: "credit-note", phase: 5 },
+    Choice { id: "to-pay-back", phase: 5 },
+];
+
+/// An invoice or a credit note.
+pub const DOCUMENTS: &[Choice] = &[Choice { id: "invoice", phase: 5 }, Choice { id: "credit-note", phase: 5 }];
+
+/// An invoice you issued (`invoice::Invoice`, `wiring::money`): issued, paid
+/// in part, paid, comes due. Triggers only: issuing, numbering, sending and
+/// saying it paid stay yours. A health-marked one's client and total are
+/// never read (`money::of_invoice`), its notice names its number alone.
+const INVOICE: TypeDecl = TypeDecl {
+    id: "invoice",
+    feature: None,
+    group: "money",
+    phase: 5,
+    read: Some(super::money::invoices_here),
+    happened: Some(super::money::invoice_happened),
+    yours: true,
+    events: &[event("is-issued", 5), event("is-partly-paid", 5), event("is-paid", 5), event("is-due", 5)],
+    fields: &[
+        FieldDecl { id: "status", tests: CHOICE_TESTS, choices: INVOICE_STATES, open: false, proof: false, phase: 5 },
+        later("client", CONTAINS, 5),
+        later("project", &[test("is", Value::Project), test("is-not", Value::Project), test("exists", Value::None), test("missing", Value::None)], 5),
+        later("total", NUMBER_TESTS, 5),
+        later("series", SAME_TEXT, 5),
+        FieldDecl { id: "document", tests: CHOICE_TESTS, choices: DOCUMENTS, open: false, proof: false, phase: 5 },
+    ],
+    actions: &[],
+};
 
 /// The families of papers (`papers::Kind::family`).
 pub const PAPER_FAMILIES: &[Choice] = &[
@@ -1001,8 +1156,9 @@ const LETTER: TypeDecl = TypeDecl {
     ],
 };
 
-/// A contract you noted (`contracts::Contract`): its notice day nears now
-/// (preset F.6); its renewal, its end and the rest with money (batch 3).
+/// A contract you noted (`contracts::Contract`): its notice day nears
+/// (preset F.6), it renews, it ended; a rule makes one from a recurring
+/// payment (`wiring::money`).
 const CONTRACT: TypeDecl = TypeDecl {
     id: "contract",
     feature: None,
@@ -1013,7 +1169,22 @@ const CONTRACT: TypeDecl = TypeDecl {
     yours: true,
     events: &[event("notice-nears", 4), event("renews", 5), event("ended", 5)],
     fields: &[later("title", WORDS, 4), later("party", CONTAINS, 4)],
-    actions: &[],
+    actions: &[
+        // After a movement that is a recurring payment's occurrence: a contract named as the payment.
+        ActionDecl {
+            id: "make-from-payment",
+            group: "make",
+            params: &[],
+            writes: Writes::Contract,
+            undo: true,
+            once: "rules-once-made",
+            refuses: &["rules-refused-no-preset", "rules-refused-no-budget", "rules-refused-write"],
+            phase: 5,
+            run: Some(super::money::run_contract_from_payment),
+            back: Some(super::money::back_contract),
+            records: &["contract-made"],
+        },
+    ],
 };
 
 /// What a site is (`sites::TYPES`).
@@ -1117,6 +1288,11 @@ pub fn after(then_kind: &str, action: &str) -> &'static [&'static str] {
         ("paper", "keep") => &["letter", "site/offers-file"],
         ("paper", _) => &["paper"],
         ("letter", _) => &["letter"],
+        // A movement said the same as one planned, placed in a budget; a contract from a recurring payment.
+        ("movement", "same" | "place") | ("contract", "make-from-payment") => &["movement"],
+        // What a finished task used, what a task to resupply brought; the task to resupply.
+        ("supply", "take-out" | "came-in") => &["task/is-done"],
+        ("supply", "resupply") => &["supply/runs-low"],
         _ => &[],
     }
 }
@@ -1170,7 +1346,7 @@ pub fn follows(when_kind: &str, event: &str, then_kind: &str, action: &str) -> b
 /// their presets' own modules': declared, read in the presets, never one of
 /// your rules'.
 pub fn by_engine(then_kind: &str, action: &str) -> bool {
-    !matches!((then_kind, action), ("call", "decline") | ("event", "apply-reply") | ("letter", "read"))
+    !matches!((then_kind, action), ("call", "decline") | ("event", "apply-reply") | ("letter", "read") | ("movement", "join"))
 }
 
 /// Whether a rule about `kind` needs a condition: for what others send you
@@ -1339,6 +1515,9 @@ pub struct ParamOut {
     pub fixed: bool,
     /// The fields of the triggering object it may be taken from, with their names.
     pub from: Vec<Named>,
+    /// The values a choice takes, when it is one of its own (a planned movement's way).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub choices: Option<Vec<ChoiceOut>>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -1418,6 +1597,7 @@ pub fn catalogue(tr: &Translator) -> Catalogue {
                             required: p.required,
                             fixed: p.fixed,
                             from: p.from.iter().map(|f| Named { id: f, name: field_name(tr, TYPES.iter().find(|t| t.field(f).is_some()).map_or("message", |t| t.id), f), available: true, phase: 1 }).collect(),
+                            choices: param_choices(tr, p.id),
                         })
                         .collect(),
                     writes: a.writes,
@@ -1518,8 +1698,8 @@ const PRESETS: &[PresetDecl] = &[
     PresetDecl { conditions: &[("kind", "is", MONEY)], with: &[("amount", "from:amount")], ..preset("money-mail-planned", "F.1", ("message", "arrives"), ("movement", "plan"), 5) },
     PresetDecl { conditions: &[("kind", "is", MONEY)], ..preset("money-mail-joined", "F.2", ("message", "arrives"), ("movement", "join"), 5) },
     preset("site-announced", "I.4", ("message", "arrives"), ("message", "tie-to-site"), 7),
-    preset("supplies-used", "B.1", ("task", "is-done"), ("supply", "take-out"), 5),
-    PresetDecl { params: &[("list", "supplies.list")], ..preset("resupply-task", "B.2", ("supply", "runs-low"), ("task", "make"), 5) },
+    PresetDecl { conditions: &[("supplies", "exists", &[])], ..preset("supplies-used", "B.1", ("task", "is-done"), ("supply", "take-out"), 5) },
+    PresetDecl { params: &[("list", "supplies.list")], ..preset("resupply-task", "B.2", ("supply", "runs-low"), ("supply", "resupply"), 5) },
     preset("repeating-task-next-turn", "B.3", ("task", "is-done"), ("task", "set-date"), 7),
     preset("bigger-task-closes", "B.4", ("task", "is-done"), ("task", "mark-done"), 2),
     PresetDecl { with: &[("level", "now")], setting: Some("reminders.waits"), ..preset("wait-over-told", "B.5", ("task", "is-done"), ("none", "tell"), 2) },
@@ -1552,7 +1732,8 @@ const PRESETS: &[PresetDecl] = &[
     preset("bank-line-joined", "F.3", ("movement", "appears"), ("movement", "join"), 5),
     preset("budget-presets-counted", "F.4", ("movement", "day-comes"), ("movement", "plan"), 5),
     PresetDecl { with: &[("level", "now")], ..preset("contract-notice-told", "F.6", ("contract", "notice-nears"), ("none", "tell"), 4) },
-    PresetDecl { with: &[("level", "now")], params: &[("days", "reminders.payment_days")], ..preset("invoice-due-told", "F.7", ("invoice", "is-due"), ("none", "tell"), 5) },
+    // Told on its due day, while unpaid: the reminders' days before (`reminders.payment_days`) are for payments you make.
+    PresetDecl { with: &[("level", "now")], ..preset("invoice-due-told", "F.7", ("invoice", "is-due"), ("none", "tell"), 5) },
     preset("letter-read", "G.1", ("letter", "scan-arrives"), ("letter", "read"), 4),
     PresetDecl { with: &[("level", "now")], ..preset("paper-renewal-told", "G.2", ("paper", "renewal-nears"), ("none", "tell"), 4) },
     // A file a secure mailbox offers (a bank's statement, the tax office's notice) kept as a paper, without its card: off until you turn it on.
@@ -1566,12 +1747,12 @@ const BESIDE_ITS_OWN: &[&str] = &["codes-told"];
 /// Presets whose own module runs them, which a rule of yours would now do a
 /// second time (what you keep needs no condition since phase 3): never offered
 /// beside their module, until they move into the engine.
-const RUN_ELSEWHERE: &[&str] = &["bigger-task-closes", "wait-over-told", "date-asked-reminded", "event-reminded", "preparation-set-aside", "paired-task-follows", "invitation-replies-read", "letter-read"];
+const RUN_ELSEWHERE: &[&str] = &["bigger-task-closes", "wait-over-told", "date-asked-reminded", "event-reminded", "preparation-set-aside", "paired-task-follows", "invitation-replies-read", "letter-read", "money-mail-planned", "money-mail-joined", "bank-line-joined", "budget-presets-counted", "books-thresholds"];
 
 /// Presets the rules' engine runs (`wiring::call` for calls, `engine` for
 /// the others): no module of their own; their switch and choices are theirs
 /// (`[presets.<id>]`), each on until you turn it off.
-pub const BY_ENGINE: &[&str] = &["missed-call-task", "call-closes-task", "payment-refused-task", "send-closes-task", "sign-in-joins-code", "site-notice-folds", "bounce-said", "paper-renewal-told", "contract-notice-told", "site-file-kept"];
+pub const BY_ENGINE: &[&str] = &["missed-call-task", "call-closes-task", "payment-refused-task", "send-closes-task", "sign-in-joins-code", "site-notice-folds", "bounce-said", "paper-renewal-told", "contract-notice-told", "site-file-kept", "invoice-due-told", "supplies-used", "resupply-task"];
 
 /// Presets the engine runs that stay off until you turn them on (phase 4):
 /// a site's file kept as a paper skips the card that asks where it goes.
@@ -1582,13 +1763,26 @@ pub const OFF_UNTIL_SAID: &[&str] = &["site-file-kept"];
 /// module told before is never told a second time.
 pub const SINCE_PHASE_FOUR: &[&str] = &["paper-renewal-told", "contract-notice-told", "site-file-kept"];
 
+/// Presets that moved into the engine in phase 5, acting from the moment
+/// this device first ran phase 5: an invoice's due day told (F.7), what a
+/// finished task used taken out (B.1), the task to resupply made (B.2). The
+/// supplies' module leaves to the engine what it takes from then
+/// (`supplies::settle`, `supplies::make_resupplies`), with the same ids.
+pub const SINCE_PHASE_FIVE: &[&str] = &["invoice-due-told", "supplies-used", "resupply-task"];
+
 /// The phases in which presets moved into the engine from a module of their own (`moved_in`).
-pub const MOVED_PHASES: &[u8] = &[4];
+pub const MOVED_PHASES: &[u8] = &[4, 5];
 
 /// The phase in which a preset moved into the engine from a module of its
 /// own, which keeps what began before (`engine::Moved`); none for the others.
 pub fn moved_in(preset: &str) -> Option<u8> {
-    SINCE_PHASE_FOUR.contains(&preset).then_some(4)
+    if SINCE_PHASE_FOUR.contains(&preset) {
+        Some(4)
+    } else if SINCE_PHASE_FIVE.contains(&preset) {
+        Some(5)
+    } else {
+        None
+    }
 }
 
 /// Moments that last: raised only while their window is open (`filed`:
@@ -1598,8 +1792,10 @@ pub fn moved_in(preset: &str) -> Option<u8> {
 /// typed in late, a contract noted with its window already open, a device
 /// off for weeks: each is told once, while there is still time. The
 /// reminders leave these to the engine from the same moment (`reminders`,
-/// `by_rules`), so that every one is told exactly once.
-pub const LASTING: &[(&str, &str)] = &[("paper", "renewal-nears"), ("contract", "notice-nears")];
+/// `by_rules`), so that every one is told exactly once. Phase 5 adds an
+/// invoice due and not paid, a supply that stays low, a movement planned
+/// whose day came and that is not done yet: each while it lasts.
+pub const LASTING: &[(&str, &str)] = &[("paper", "renewal-nears"), ("contract", "notice-nears"), ("invoice", "is-due"), ("supply", "runs-low"), ("movement", "day-comes")];
 
 /// Whether `event` of `kind` is a moment that lasts (`LASTING`).
 pub fn lasting(kind: &str, event: &str) -> bool {
@@ -1827,6 +2023,12 @@ mod tests {
                 ("contact", "changes"),
                 ("contact", "birthday-nears"),
                 ("contact", "is-deleted"),
+                ("movement", "appears"),
+                ("movement", "is-done"),
+                ("movement", "did-not-leave"),
+                ("movement", "day-comes"),
+                ("supply", "runs-low"),
+                ("supply", "comes-in"),
                 ("call", "rings"),
                 ("call", "comes-in"),
                 ("call", "is-missed"),
@@ -1843,6 +2045,12 @@ mod tests {
                 ("letter", "changes"),
                 ("letter", "is-deleted"),
                 ("contract", "notice-nears"),
+                ("contract", "renews"),
+                ("contract", "ended"),
+                ("invoice", "is-issued"),
+                ("invoice", "is-partly-paid"),
+                ("invoice", "is-paid"),
+                ("invoice", "is-due"),
                 ("site", "notifies"),
                 ("site", "offers-file")
             ]
@@ -1871,9 +2079,16 @@ mod tests {
                 ("event", "give-category"),
                 ("note", "tag"),
                 ("contact", "add-to-group"),
+                ("movement", "plan"),
+                ("movement", "same"),
+                ("movement", "place"),
+                ("supply", "take-out"),
+                ("supply", "came-in"),
+                ("supply", "resupply"),
                 ("paper", "keep"),
                 ("paper", "set-for"),
                 ("letter", "tie-to-project"),
+                ("contract", "make-from-payment"),
                 ("none", "tell"),
                 ("none", "tie")
             ]
