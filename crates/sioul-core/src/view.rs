@@ -2235,7 +2235,7 @@ url = "https://dav.example.org/"
 [[account]]
 id = "gmail"
 kind = "imap"
-address = "noa@gmail.com"
+address = "noa.gmail@example.org"
 host = "imap.gmail.com"
 auth = "google"
 
