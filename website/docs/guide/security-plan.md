@@ -82,17 +82,17 @@ What goes into the kit:
 
 ### The sealed store on a computer {#the-sealed-store-on-a-computer}
 
-On a computer, what Sioul keeps is sealed on the disk under a key that your system's keyring holds, and your session opens it ([Your data stays yours](privacy-security.md#what-stays-on-your-computer)). The keyring belongs to layer 1: your session's password opens it. If the keyring ever loses that key (a reinstalled system, a keyring reset), a **way back** opens what Sioul keeps again. In **Settings ▸ Devices**, this device's card, under its **Details**, the card **What Sioul keeps here** lets you keep any of three, each optional:
+On a computer, what Sioul keeps is sealed on the disk under a key that your system's keyring holds, and your session opens it ([Your data stays yours](privacy-security.md#what-stays-on-your-computer)). The keyring belongs to layer 1: your session's password opens it. If the keyring ever loses that key (a reinstalled system, a keyring reset), a **way back** opens what Sioul keeps again. **Settings ▸ Sealing** lets you keep any of three, each optional, and change or take them out later:
 
 - **A passphrase**, at least 12 characters, your sharing's if you like. It stays the passphrase of the day you kept it, even if your sharing's changes later.
 - **A recovery code**, 52 letters and digits in groups of four, shown once. It goes into the kit. A new code replaces the one before: write the new one in the kit, and strike out the old one.
-- **Your security key**, with its PIN: each security key Sioul knows on that computer that can decrypt. A key that was reset or given a new encryption key no longer opens it, and the card says so.
+- **Your security key**, with its PIN: each security key Sioul knows on that computer that can decrypt. A key that was reset or given a new encryption key no longer opens it, and the page says so.
 
 Whoever holds the computer's disk and one of these ways back can open what Sioul keeps there, which is why the kit stays away from the computer.
 
 With no way back at all, Sioul can still **Start again from your servers and your other devices**: your mail, agendas and contacts come back from their servers, and what your sharing carries comes back from your other devices. What was sealed is set aside whole, never removed, so that a way back found later still opens it.
 
-On phones and tablets, Sioul seals its files only when you choose it ([On a phone](privacy-security.md#on-a-phone)). A way back can be kept on a sealed phone's card, but a phone does not ask for one at its start yet: if Android ever lost the key (the app's data moved to another phone, which never takes Android's keys along), what was sealed there stays closed. The card What Sioul keeps here (Settings ▸ Devices, this phone's card, under its Details) then says so and offers **Start again from your servers and your other devices**: what was sealed is set aside, never removed, Sioul opens again empty, and your mail, agendas, contacts and what your sharing carries come back once the phone joins your sharing again with its passphrase.
+On phones and tablets, Sioul seals its files only when you choose it ([On a phone](privacy-security.md#on-a-phone)). A way back can be kept in a sealed phone's Settings ▸ Sealing, but a phone does not ask for one at its start yet: if Android ever lost the key (the app's data moved to another phone, which never takes Android's keys along), what was sealed there stays closed. Settings ▸ Sealing then says so and offers **Start again from your servers and your other devices**: what was sealed is set aside, never removed, Sioul opens again empty, and your mail, agendas, contacts and what your sharing carries come back once the phone joins your sharing again with its passphrase.
 
 ### The sharing's passphrase {#the-sharing-s-passphrase}
 
