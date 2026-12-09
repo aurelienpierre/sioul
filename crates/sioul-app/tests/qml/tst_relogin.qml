@@ -1,0 +1,195 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright © 2026 Aurélien Pierre
+
+// An account that signs in with a password can always be given it again
+// (Accounts ▸ Your accounts, AccountsPage.qml's ServiceBlock), whatever its
+// status says: none yet, synced, its password refused, the server out of
+// reach, a wait asked. Found on 9 December 2026: a Yahoo account said its
+// password was refused, and its card offered no Password…, the button
+// living in the status row and only while the window remembered the refusal.
+// Wanted (refused, or none kept here), the button is prominent and, at a
+// provider that takes app passwords only (Yahoo's, Google's), names the app
+// password and opens the provider's page beside it; refused while the inbox
+// still syncs (the sending server refused), a line says so. Google's and
+// Microsoft's sign-ins are offered their own "Sign in again", never a
+// password. Made-up accounts; nothing asks a server. Run by tools/qml-test.sh.
+
+import QtQuick
+import QtQuick.Controls.Basic
+import QtTest
+import "../../qml"
+
+Item {
+    id: root
+
+    width: 900
+    height: 2400
+
+    Theme {
+        id: testTheme
+    }
+
+    QtObject {
+        id: mock
+
+        property string accounts: "[]"
+        readonly property string found: ""
+        readonly property string scouted: ""
+        readonly property bool scouting: false
+        readonly property bool formBusy: false
+        readonly property string formError: ""
+        property string status: ""
+        property var asked: []
+
+        signal bitwardenAnswered(int ticket, string answer)
+        signal bitwardenLocked
+        signal keysChanged
+        signal securityKeyChanged(string context, string state)
+        signal accountAdded
+        signal phoneAccountChosen(string name, string kind)
+        signal accountPasswordDone(string id, string problem)
+
+        function text(key) {
+            return key
+        }
+        function textWith(key, name, value) {
+            return key + " " + value
+        }
+        function viewFlag(name) {
+            return false
+        }
+        function googleBuiltIn() {
+            return false
+        }
+        function phoneAccounts() {
+            return false
+        }
+        function historyWeeks() {
+            return 2
+        }
+        // As the backend's app_password_for: Yahoo's servers take app passwords only.
+        function appPasswordFor(host) {
+            if (host === "imap.mail.yahoo.com")
+                return JSON.stringify({ guide: "ui-yahoo-app-password-guide", field: "ui-yahoo-app-password-field", url: "https://login.yahoo.com/account/security" })
+            return "{}"
+        }
+        function bitwardenState() {
+            return "missing"
+        }
+        function settings(view) {
+            return "[]"
+        }
+        function setAccountPassword(id, password) {
+            mock.asked = mock.asked.concat([id])
+        }
+    }
+
+    AccountsPage {
+        id: page
+
+        anchors.fill: parent
+        sioul: mock
+        theme: testTheme
+    }
+
+    TestCase {
+        name: "Relogin"
+        when: windowShown
+
+        // An account as `view::accounts` gives it.
+        function account(id, host, auth, status, error, wanted) {
+            return {
+                id: id, kind: "imap", address: id + "@example.org", url: null,
+                rows: [{ label: "account-row-server", value: host }],
+                status: status, status_error: error, priority: "average",
+                google: auth === "google", microsoft: auth === "microsoft", microsoft_personal: auth === "microsoft",
+                at_microsoft: host === "outlook.office365.com",
+                host: host, login: id + "@example.org",
+                password_based: auth === "" && host !== "outlook.office365.com",
+                password_wanted: wanted && auth === "" && host !== "outlook.office365.com",
+                sign_in_refused: wanted,
+                name: "", signature: "", enabled: true, identity: id + "@example.org", service: "mail", tint: 0, colour: -1
+            }
+        }
+        function walk(item, test, found) {
+            if (!item)
+                return found
+            if (test(item))
+                found.push(item)
+            const children = item.children || []
+            for (let i = 0; i < children.length; ++i)
+                walk(children[i], test, found)
+            if (item.contentItem && item.contentItem !== item && children.indexOf(item.contentItem) < 0)
+                walk(item.contentItem, test, found)
+            return found
+        }
+        function named(within, name) {
+            return walk(within, i => i.objectName === name, [])
+        }
+        // The visible items of a name, the cards' order.
+        function shown(name) {
+            return named(page, name).filter(i => i.visible)
+        }
+
+        // Every status the card may say, the password wanted or not.
+        readonly property var statuses: [
+            ["", false],
+            ["Synced at 14:05", false],
+            ["sync-error-app-password-yahoo", true],
+            ["sync-error-login", true],
+            ["sync-error-network", true],
+            ["sync-error-wait", false]
+        ]
+
+        function show(list) {
+            mock.accounts = JSON.stringify(list)
+            page.openSettings(false, "")
+            wait(50)
+        }
+
+        function test_a_password_account_offers_its_password_in_every_status() {
+            for (const [status, error] of statuses) {
+                for (const wanted of [false, true]) {
+                    show([account("yahoo", "imap.mail.yahoo.com", "", status, error, wanted), account("home", "imap.example.org", "", status, error, wanted)])
+                    const buttons = shown("passwordButton")
+                    compare(buttons.length, 2, "one each, " + status + (wanted ? ", wanted" : ""))
+                    for (const button of buttons) {
+                        verify(button.enabled)
+                        compare(button.highlighted, wanted, "prominent when wanted: " + status)
+                    }
+                    // Yahoo's, wanted: its app password, and Yahoo's page beside it.
+                    compare(buttons[0].text, wanted ? "account-app-password" : "account-password")
+                    compare(buttons[1].text, "account-password")
+                    compare(shown("appPasswordPage").length, wanted ? 1 : 0, "Yahoo's page alone, when wanted")
+                    // Refused though its line says nothing wrong: a line says so.
+                    compare(shown("passwordRefusedLine").length, wanted && !error ? 2 : 0, status)
+                }
+            }
+        }
+
+        function test_the_button_asks_the_password_of_its_account() {
+            show([account("yahoo", "imap.mail.yahoo.com", "", "sync-error-login", true, true)])
+            const button = shown("passwordButton")[0]
+            button.clicked()
+            // Made by the page's loader, shown over the window.
+            const loader = walk(page, i => i instanceof Loader && i.item instanceof AccountPassword, [])[0]
+            verify(loader !== undefined, "the password's dialog")
+            const dialog = loader.item
+            tryCompare(dialog, "opened", true, 2000)
+            compare(dialog.account.id, "yahoo")
+            verify(dialog.appPassword, "Yahoo's guide and page in it")
+            dialog.close()
+            tryCompare(dialog, "visible", false, 2000)
+        }
+
+        function test_google_and_microsoft_are_never_offered_a_password() {
+            for (const [status, error] of statuses) {
+                show([account("gmail", "imap.gmail.com", "google", status, error, true), account("outlook", "outlook.office365.com", "microsoft", status, error, true), account("old", "outlook.office365.com", "", status, error, true)])
+                compare(shown("passwordButton").length, 0, status)
+                // Their own sign-in, refused: offered again, whatever their line says now.
+                const again = walk(page, i => typeof i.clicked === "function" && i.visible && (i.text === "ui-google-again" || i.text === "ui-microsoft-again" || i.text === "ui-microsoft-sign-in"), [])
+                compare(again.length, 3, "Google's, Microsoft's, and Microsoft's for a password it refuses: " + status)
+            }
+        }
+    }
+}

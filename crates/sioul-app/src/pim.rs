@@ -323,7 +323,12 @@ fn reported(qt: &QtThread, shared: &Arc<Shared>, account: &Account, result: Resu
     if let Ok(mut statuses) = shared.statuses.lock() {
         statuses.insert(account.id.clone(), (line.clone(), problem));
     }
-    crate::backend::want_password(shared, &account.id, result.as_ref().err());
+    // A password refused by one collection, while the others went through: wanted all the same.
+    let refusal = match &result {
+        Err(e) => Some(e),
+        Ok(report) => report.problems.iter().find(|e| e.wants_password()),
+    };
+    crate::backend::want_password(shared, &account.id, refusal);
     // The pages again only when something came, went or clashed: a sync that
     // changed nothing every quarter of an hour costs nothing (a phone's battery).
     let registered = result.as_ref().is_ok_and(|report| report.registered > 0);
