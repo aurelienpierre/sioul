@@ -122,6 +122,22 @@ Item {
             verify(find(ways, "storeWaysNone").visible)
         }
 
+        // After the first sealing (the gate's stage "offer"), only what is not kept yet is added: no
+        // way taken out, no code made over the one just kept (review of store-settings).
+        function test_after_the_first_sealing_only_adding() {
+            mock.ways = ["code", "passphrase"]
+            ways.reread()
+            verify(find(ways, "storeWaysForget").visible, "the first sealing's own steps may take a way out")
+            ways.addOnly = true
+            verify(!find(ways, "storeWaysForget").visible, "no way taken out there")
+            verify(!find(ways, "storeWayCodeMake").visible, "no code made over the one kept")
+            verify(!find(ways, "storeWayPassphraseKeep").parent.visible, "no passphrase over the one kept")
+            mock.ways = []
+            ways.reread()
+            verify(find(ways, "storeWayCodeMake").visible && find(ways, "storeWayPassphraseKeep").parent.visible, "what is not kept is offered")
+            ways.addOnly = false
+        }
+
         function test_no_security_key_known_is_said() {
             find(ways, "storeWayCardKeep").clicked()
             compare(ways.said, "store-way-card-none")

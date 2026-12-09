@@ -658,6 +658,12 @@ pub(crate) fn keep_passphrase(passphrase: &str, sharing: bool) -> String {
 pub(crate) fn new_code() -> String {
     let folders = sioul_core::sealed::Folders::of_profile();
     let Some(key) = storekey::remembered() else { return String::new() };
+    // Once sealed, a code kept is replaced only in Settings ▸ Sealing, where the new one is kept
+    // once said kept (the review of store-settings): here, only a first one.
+    if !first_pending() && storekey::ways(&folders).iter().any(|w| w.kind == "code") {
+        eprintln!("Sioul: a recovery code is kept already: a new one is made in Settings ▸ Sealing");
+        return String::new();
+    }
     storekey::make_recovery_code(&folders, &key).unwrap_or_else(|e| {
         eprintln!("Sioul: a recovery code could not be made: {e}");
         String::new()
@@ -687,8 +693,19 @@ pub(crate) fn keep_cards() -> String {
     })
 }
 
-/// A way taken out: "" when done.
+/// Whether the first sealing still waits (nothing moved in yet): the gate's own changes of the
+/// ways back are its steps' alone, before anything is sealed.
+fn first_pending() -> bool {
+    sioul_core::sealed::opened().is_ok_and(|store| storekey::first_sealing_pending(&store))
+}
+
+/// A way taken out, only while the first sealing waits: "" when done.
 pub(crate) fn forget(kind: &str) -> String {
+    // After the first sealing, a way back goes only in Settings ▸ Sealing, with a proof and never
+    // the last one unasked (`storekey::remove_way`; the review of store-settings).
+    if !first_pending() {
+        return say("store-way-in-settings");
+    }
     let folders = sioul_core::sealed::Folders::of_profile();
     storekey::forget_way(&folders, kind).map_or_else(|e| said_of(&e), |()| String::new())
 }

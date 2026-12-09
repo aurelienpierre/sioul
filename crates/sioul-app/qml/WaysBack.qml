@@ -37,6 +37,9 @@ ColumnLayout {
     property bool codeOnly: false
     // Only the passphrase's part: the first sealing's step 2.
     property bool passphraseOnly: false
+    // Only adding what is not kept yet: after the first sealing (its stage "offer"), a way kept
+    // is changed or taken out in Settings ▸ Sealing, with a proof (review of store-settings).
+    property bool addOnly: false
 
     // The code on the clipboard, by its own field.
     function copyCode() {
@@ -119,7 +122,7 @@ ColumnLayout {
         color: ways.theme.text
     }
     RowLayout {
-        visible: !ways.codeOnly
+        visible: !ways.codeOnly && !(ways.addOnly && ways.has("passphrase"))
         Layout.fillWidth: true
         spacing: 6
 
@@ -169,7 +172,7 @@ ColumnLayout {
     }
     Button {
         objectName: "storeWayCodeMake"
-        visible: !ways.passphraseOnly
+        visible: !ways.passphraseOnly && !(ways.addOnly && ways.has("code") && ways.code === "")
         text: ways.sioul.text("store-way-code-make")
         onClicked: {
             ways.code = ways.sioul.makeRecoveryCode()
@@ -278,7 +281,8 @@ ColumnLayout {
 
     // Each kept: taken out again, on its own.
     Flow {
-        visible: (ways.kept.ways || []).length > 0 && !ways.codeOnly && !ways.passphraseOnly
+        objectName: "storeWaysForget"
+        visible: (ways.kept.ways || []).length > 0 && !ways.codeOnly && !ways.passphraseOnly && !ways.addOnly
         Layout.fillWidth: true
         spacing: 6
 
