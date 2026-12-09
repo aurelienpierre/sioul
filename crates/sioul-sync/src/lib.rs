@@ -464,11 +464,25 @@ pub(crate) fn certificate_refused(error: &rustls::Error, host: &str) -> SyncErro
 pub(crate) fn password_refused(host: &str, said: &str) -> SyncError {
     let detail = said.trim().to_string();
     let lower = detail.to_ascii_lowercase();
+    // Too many attempts: no sign the password is wrong, so no advice to make
+    // another app password (which Yahoo may then offer no more, issue #7).
+    if too_many(&detail) {
+        return SyncError::Login(detail);
+    }
     match AppPasswords::only_at(host) {
         Some(whose) => SyncError::AppPassword(whose, detail),
         None if lower.contains("application-specific password") || lower.contains("app password") => SyncError::AppPassword(AppPasswords::Elsewhere, detail),
         None => SyncError::Login(detail),
     }
+}
+
+/// Whether a refused sign-in says there were too many attempts ("Too many
+/// bad auth attempts", "too many login failures"), not that the password is
+/// wrong: its own sentence, with the server's words. Too many connections is
+/// a busy server instead (`imap::busy`).
+pub(crate) fn too_many(said: &str) -> bool {
+    let said = said.to_ascii_lowercase();
+    said.contains("too many") && ["auth", "attempt", "login", "fail"].iter().any(|word| said.contains(word)) && !said.contains("connections")
 }
 
 impl SyncError {
@@ -494,6 +508,7 @@ impl SyncError {
             SyncError::Login(d) if d == google::IN_TESTING => "sync-error-google-testing",
             // Microsoft's refusals, each with what to do (microsoft.rs).
             SyncError::Login(d) if microsoft::message_of(d).is_some() => microsoft::message_of(d).unwrap_or("sync-error-login"),
+            SyncError::Login(d) if too_many(d) => "sync-error-too-many",
             SyncError::Login(_) => "sync-error-login",
             SyncError::AppPassword(AppPasswords::Google, _) => "sync-error-app-password-google",
             SyncError::AppPassword(AppPasswords::Yahoo, _) => "sync-error-app-password-yahoo",
@@ -599,6 +614,33 @@ mod tests {
         assert_eq!(AppPasswords::Yahoo.words().map(|(_, _, page)| page), Some(YAHOO_APP_PASSWORDS));
         assert_eq!(AppPasswords::Elsewhere.words(), None);
         assert!(is_gmail("Someone@GMail.com") && !is_gmail("someone@example.org"));
+    }
+
+    /// A refusal that says too many attempts is no wrong password: at Yahoo's
+    /// servers too, it is said in the server's words, without the advice to
+    /// make another app password (which Yahoo may then offer no more, issue
+    /// #7), in English and in French. It still stops what sends the password
+    /// by itself, until it is given again.
+    #[test]
+    fn too_many_attempts_are_said_in_the_server_s_words() {
+        let (en, fr) = (Translator::new("en"), Translator::new("fr"));
+        for (host, said) in [("smtp.mail.yahoo.com", "(#AUTH005) Too many bad auth attempts."), ("imap.mail.yahoo.com", "[AUTHENTICATIONFAILED] Too many login failures"), ("mail.example.org", "Too many authentication attempts")] {
+            let refused = password_refused(host, said);
+            assert_eq!(refused, SyncError::Login(said.into()), "{host}");
+            assert_eq!(refused.code(), "sync-error-too-many");
+            assert!(refused.wants_password() && refused.is_lasting());
+            for (tr, account) in [(&en, "jane"), (&fr, "jeanne")] {
+                let sentence = refused.sentence(tr, account);
+                assert!(sentence.starts_with(account) && sentence.contains(said), "{sentence}");
+                assert!(!sentence.contains(YAHOO_APP_PASSWORDS.trim_start_matches("https://")) && !sentence.to_lowercase().contains("sync-error"), "{sentence}");
+            }
+        }
+        // Too many connections is a busy server, not this.
+        assert!(!too_many("[UNAVAILABLE] Too many connections from your address"));
+        // A plain refusal at Yahoo's stays Yahoo's, its words said too.
+        let yahoo = password_refused("imap.mail.yahoo.com", "[AUTHENTICATIONFAILED] LOGIN Invalid credentials");
+        assert_eq!(yahoo.code(), "sync-error-app-password-yahoo");
+        assert!(yahoo.sentence(&en, "jane").contains("LOGIN Invalid credentials") && yahoo.sentence(&fr, "jeanne").contains("LOGIN Invalid credentials"));
     }
 
     /// A password refused where only an app password gets in: the sentence
