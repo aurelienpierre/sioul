@@ -134,7 +134,7 @@ Yahoo demande un mot de passe d’application aux logiciels de courriel qui ne s
 2. Là, sous « Connexions externes », choisissez « Créer un mot de passe d’application », nommez-le Sioul, puis « Générer le mot de passe ». Yahoo ne le propose que dans un navigateur déjà utilisé plusieurs jours de suite pour vous connecter à Yahoo, et pas en navigation privée ; sinon, il dit d’utiliser sa messagerie web ou sa propre application.
 3. Collez le mot de passe d’application sous **Mot de passe**, puis choisissez **Se connecter et ajouter**.
 
-Si Yahoo refuse un mot de passe plus tard, Sioul le dit et nomme la même page ; la fenêtre qui redemande le mot de passe a le même bouton **Créer un mot de passe d’application**. Pas encore essayé avec un vrai compte Yahoo. Source : l’aide de Yahoo, « Générer et gérer des mots de passe d’application tierce », <https://fr.aide.yahoo.com/kb/SLN15241.html>, lue le 17 novembre 2026.
+Si Yahoo refuse un mot de passe plus tard, Sioul le dit et nomme la même page, après un redémarrage aussi. La fiche du compte dans Comptes montre alors **Mot de passe d’application…** et **Créer un mot de passe d’application** : créez un nouveau mot de passe d’application chez Yahoo, puis donnez-le avec **Mot de passe d’application…** ; Sioul l’essaie, le garde, et se synchronise de nouveau aussitôt. La fiche propose **Mot de passe…** à tout moment, quoi qu’elle dise. Pas encore essayé avec un vrai compte Yahoo. Source : l’aide de Yahoo, « Générer et gérer des mots de passe d’application tierce », <https://fr.aide.yahoo.com/kb/SLN15241.html>, lue le 17 novembre 2026.
 
 ### Outlook.com, Hotmail et Microsoft 365 {#outlook-and-microsoft-365}
 
