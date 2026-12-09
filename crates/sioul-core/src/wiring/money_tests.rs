@@ -376,3 +376,31 @@ fn a_part_payment_plans_once_from_two_devices() {
     let _ = std::fs::remove_dir_all(&dir);
     assert_eq!((desk.done.len(), lines), (1, 1), "two lines: desk {:?}, phone {:?}", desk.done, phone.done);
 }
+
+/// B1, again: two equal installments (40 and 40 of 120) are two part
+/// payments, each acted on once across the desk and the phone, by what is
+/// paid in all after each (40, then 80).
+#[test]
+fn two_equal_installments_act_twice_once_each_across_devices() {
+    let dir = scratch("installments");
+    std::fs::write(records(&dir).join(crate::budget::LEDGER), BUDGETS).unwrap();
+    let bill = invoice("2026-021", "2026-11-21", "Fernwood Studio", false);
+    let pay = |id: &str, date: &str| crate::invoice::Payment { id: id.into(), date: date.into(), amount: 4_000, ..Default::default() };
+    let first = Invoice { payments: vec![pay("hand:1", "2026-11-22")], ..bill.clone() };
+    let second = Invoice { payments: vec![pay("hand:1", "2026-11-22"), pay("hand:2", "2026-11-23")], ..bill.clone() };
+    let plan = rule("r-part", "invoice", "is-partly-paid", Vec::new(), ("movement", "plan"), vec![("budget", text("work")), ("direction", text("credit")), ("amount", text("40"))]);
+    let mut memories = [Memory::load(&dir.join("desk-memory.json")), Memory::load(&dir.join("phone-memory.json"))];
+    let mut acted = Vec::new();
+    for (step, state) in [&bill, &bill, &first, &second].into_iter().enumerate() {
+        for (device, memory) in ["desk", "phone"].into_iter().zip(memories.iter_mut()) {
+            let mut engine = engine(&dir, device, vec![plan.clone()]);
+            engine.now = noon().checked_add(jiff::Span::new().minutes(i64::try_from(step * 10).unwrap() + i64::from(device == "phone"))).unwrap();
+            let out = pass(&engine, &[super::of_invoice(state, &[])], "invoice", memory);
+            acted.extend(out.done.iter().filter(|d| d.act.wrote).map(|d| (step, device)));
+        }
+    }
+    let lines = crate::budget::Ledger::load(&records(&dir)).unwrap().lines.len();
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!((acted, lines), (vec![(2, "desk"), (3, "desk")], 2), "one line per installment, written once");
+}
+

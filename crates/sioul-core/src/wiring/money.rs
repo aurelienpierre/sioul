@@ -378,9 +378,10 @@ fn open_status(status: &str) -> bool {
 
 /// An invoice: issued (its day), paid in part or paid (when this device sees
 /// it so, after it saw it otherwise), comes due (its due day, until it is paid).
-/// A part payment is named by what is paid of the invoice then, which every
-/// device reads alike (the invoices travel): one object, acted on once, and
-/// a second part payment is another.
+/// A part payment is named by what is paid of the invoice then, all its
+/// payments summed (`Invoice::paid`), which every device reads alike (the
+/// invoices travel): one object, acted on once; a second part payment, of
+/// the same amount or not, raises the sum and is another.
 pub fn invoice_happened(item: &Item, before: Option<&Mark>, moment: &Moment) -> Vec<Happening> {
     let mut out = Vec::new();
     let number = links::id_of(&item.address);
