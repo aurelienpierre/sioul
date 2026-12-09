@@ -1593,7 +1593,9 @@ pub(crate) fn keep_named(wallet: &crate::papers::Wallet, file: &Path, name: &str
     if crate::files::read(&there).is_ok_and(|bytes| digest(&bytes) == sum) {
         return Ok(wallet.docs.named(&there));
     }
-    wallet.keep_file(file, &named)
+    // Always a copy: a source that lies in the papers' folder already (a letter's scan kept there, a
+    // download placed there) stays its own, and Undo of the paper never takes it away.
+    wallet.copy_file(file, &named)
 }
 
 /// The messages of the last `days` days in the mail index, one copy each,

@@ -414,6 +414,16 @@ impl Wallet {
         if source.starts_with(&folder) {
             return Ok(self.docs.named(source));
         }
+        self.copy_file(source, name)
+    }
+
+    /// A file copied into the papers' folder under a free name, even when it
+    /// lies in that folder already: what a rule keeps is always its own copy,
+    /// so that its Undo never takes away a file it did not write (a letter's
+    /// scan, a download placed there by hand). Its path as the list names it.
+    pub fn copy_file(&self, source: &Path, name: &str) -> Result<String, String> {
+        let folder = self.docs.folder.clone();
+        crate::files::create_dir_all(&folder).map_err(|e| format!("{}: {e}", folder.display()))?;
         let name = portable_name(name);
         let (stem, extension) = match name.rsplit_once('.') {
             Some((stem, extension)) => (stem.to_string(), format!(".{extension}")),

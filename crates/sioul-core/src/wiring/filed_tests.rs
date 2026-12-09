@@ -550,6 +550,30 @@ fn a_large_file_is_never_read_whole() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// S3: a letter whose scan lies in the papers' folder, kept as a paper by a
+/// rule: the paper has its own copy, and Undo takes that copy away, never
+/// the scan.
+#[test]
+fn undo_of_a_kept_paper_never_takes_a_file_it_did_not_write() {
+    let dir = scratch("own-copy");
+    let papers = dir.join("shared").join("papers");
+    std::fs::create_dir_all(&papers).unwrap();
+    std::fs::write(papers.join("l-in.pdf"), b"%PDF scan in the papers' folder").unwrap();
+    let letter = Letter { id: "l-in".into(), file: "papers/l-in.pdf".into(), source: "l-in.pdf:1:1".into(), received: Some(day("2026-11-23")), reading: Reading { sender: "Tax office".into(), ..Reading::default() }, status: "new".into(), ..Letter::default() };
+    Letters::change_at(&places(&dir), |l| l.put(letter.clone())).unwrap();
+    let keep = rule("r-keep", "letter", "scan-arrives", vec![condition("sender", "contains", &["tax"])], ("paper", "keep"), &[]);
+    let desk = engine(&dir, "desk", vec![keep]);
+    let out = pass(&desk, &dir, &mut Memory::load(&dir.join("memory.json")));
+    assert_eq!(out.done.len(), 1, "{:?}", out.refused);
+    let wallet = Wallet::load_at(&places(&dir)).unwrap();
+    assert_ne!(wallet.papers[0].file, "papers/l-in.pdf", "its own copy");
+    let all = places(&dir);
+    assert!(crate::wiring::dispatch::put_back(&out.done[0].act, &undoing(&desk.place, &all)).unwrap());
+    assert_eq!(std::fs::read(papers.join("l-in.pdf")).unwrap(), b"%PDF scan in the papers' folder", "the scan stays");
+    assert!(Wallet::load_at(&all).unwrap().papers.is_empty());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// S4: a moved preset turned off and on again acts from the moment it was
 /// turned on again: what the module showed meanwhile is never told twice.
 /// Never named before (the upgrade), it acts from its phase's first moment.
