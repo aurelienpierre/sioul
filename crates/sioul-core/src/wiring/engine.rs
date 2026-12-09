@@ -329,26 +329,112 @@ pub fn has_work(rules: &Rules, record: &Acts, device: &str, more: impl FnOnce() 
 /// the calls' run on their phone, `wiring::call`) that your settings leave on
 /// (`[presets.<id>]`, on unless said), each as its rule.
 pub fn presets_on(config: &Config) -> Vec<Rule> {
-    presets_from(config, presets_since(), moved_since(4))
+    presets_from(config, presets_since(), &Moved::here(config))
+}
+
+/// When the presets that moved into the engine from a module of their own
+/// act from on this device (`declare::moved_in`): from the first time this
+/// device ran their phase (`moved_since`), and from the last time each was
+/// turned on (`turned_on`): what their module told or did while the preset
+/// was off is never told or done a second time once it is on again
+/// (review of 0.3.0, S4). Read once when an engine is made.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Moved {
+    /// The moment this device first ran each phase whose presets moved.
+    pub phases: std::collections::BTreeMap<u8, i64>,
+    /// The moment each moved preset was last turned on; absent while off.
+    pub on: std::collections::BTreeMap<String, i64>,
+}
+
+impl Moved {
+    /// As this device keeps them, brought up to date with the presets' switches now.
+    pub fn here(config: &Config) -> Moved {
+        let phases: std::collections::BTreeMap<u8, i64> = declare::MOVED_PHASES.iter().map(|p| (*p, moved_since(*p))).collect();
+        let on = turned_on(&turned_on_path(), config, &phases, crate::zone::now().timestamp().as_second());
+        Moved { phases, on }
+    }
+
+    /// Every moved preset on, each acting from `at` (tests).
+    #[cfg(test)]
+    pub fn at(at: i64) -> Moved {
+        let phases = declare::MOVED_PHASES.iter().map(|p| (*p, at)).collect();
+        let on = declare::presets().iter().filter(|p| declare::moved_in(p.id).is_some()).map(|p| (p.id.to_string(), at)).collect();
+        Moved { phases, on }
+    }
+
+    /// From when a moved preset acts: none while it is off.
+    pub fn since(&self, preset: &str) -> Option<i64> {
+        let phase = declare::moved_in(preset)?;
+        let first = self.phases.get(&phase).copied().unwrap_or(0);
+        self.on.get(preset).map(|on| first.max(*on))
+    }
+}
+
+/// The file of the moments the moved presets were turned on, in the rules' state.
+pub fn turned_on_path() -> PathBuf {
+    crate::config::state_dir().join("rules").join("presets-on.toml")
+}
+
+/// The moment each moved preset was last turned on, as the file at `path`
+/// keeps it (one line `<id> = <Unix seconds>`, 0 while it is off), brought up
+/// to date with the switches: a preset on that the file names off (or never
+/// names, its phase run after `now`) is on from `now`; one never named that
+/// is on is on from its phase's first moment (the upgrade keeps what it had);
+/// one off is written 0. Written only when it changed. Those on.
+pub fn turned_on(path: &Path, config: &Config, phases: &std::collections::BTreeMap<u8, i64>, now: i64) -> std::collections::BTreeMap<String, i64> {
+    let kept: std::collections::BTreeMap<String, i64> = crate::files::read_to_string(path).ok().and_then(|t| toml::from_str(&t).ok()).unwrap_or_default();
+    let mut next = kept.clone();
+    for preset in declare::presets().iter().filter(|p| declare::moved_in(p.id).is_some()) {
+        let on = crate::wiring::call::preset_on(config, preset.id);
+        let first = declare::moved_in(preset.id).and_then(|phase| phases.get(&phase)).copied().unwrap_or(now);
+        let at = match (on, kept.get(preset.id)) {
+            (false, _) => 0,
+            (true, Some(at)) if *at > 0 => *at,
+            (true, Some(_)) => now,
+            (true, None) => first,
+        };
+        next.insert(preset.id.to_string(), at);
+    }
+    if next != kept {
+        let text = toml::to_string(&next).unwrap_or_default();
+        let temporary = path.with_file_name(format!(".presets-on.{}.tmp", std::process::id()));
+        let _ = crate::files::create_dir_all(path.parent().unwrap_or(path)).and_then(|()| crate::files::write_whole(path, &temporary, text));
+    }
+    next.into_iter().filter(|(_, at)| *at > 0).collect()
+}
+
+/// Whether a moved preset's moment that begins at `from` (Unix seconds) is
+/// the engine's on this device, as the module it left asks before telling
+/// or doing it itself: the preset on, this device's rules not a newer
+/// Sioul's (it then runs nothing), its phase run here, and the moment no
+/// earlier than the preset acts from (`Moved::since`).
+pub fn by_rules(config: &Config, preset: &str, from: i64) -> bool {
+    let Some(phase) = declare::moved_in(preset) else { return false };
+    if moved_at(phase).is_none() || Rules::load(&store::path()).is_ok_and(|r| r.read_only()) {
+        return false;
+    }
+    let phases: std::collections::BTreeMap<u8, i64> = declare::MOVED_PHASES.iter().filter_map(|p| moved_at(*p).map(|at| (*p, at))).collect();
+    let moved = Moved { on: turned_on(&turned_on_path(), config, &phases, crate::zone::now().timestamp().as_second()), phases };
+    moved.since(preset).is_some_and(|since| from >= since)
 }
 
 /// The same, acting from `since` (an engine's `presets_since`, read once when
-/// it was made); those that moved into the engine in phase 4 from `moved`
-/// too (an engine's `moved_since`): what their module told before (a paper's
-/// renewal, a contract's notice) is never told again.
-pub fn presets_from(config: &Config, since: i64, moved: i64) -> Vec<Rule> {
+/// it was made); those that moved into the engine from a module of their own
+/// from when they act (`moved`, an engine's `Moved`): what their module told
+/// before (a paper's renewal, a contract's notice) is never told again.
+pub fn presets_from(config: &Config, since: i64, moved: &Moved) -> Vec<Rule> {
     declare::presets()
         .into_iter()
         .filter(|p| p.runs == "engine" && p.rule.when.kind != "call" && crate::wiring::call::preset_on(config, p.id))
         .map(|p| {
-            let since = if declare::SINCE_PHASE_FOUR.contains(&p.id) { since.max(moved) } else { since };
+            let since = if declare::moved_in(p.id).is_some() { since.max(moved.since(p.id).unwrap_or(i64::MAX)) } else { since };
             Rule { since, ..preset_with_params(config, &p) }
         })
         .collect()
 }
 
 /// The moment this device first ran the presets that moved into the engine
-/// in `phase` (`declare::SINCE_PHASE_FOUR`), kept in its own state as
+/// in `phase` (`declare::moved_in`), kept in its own state as
 /// `presets_since` keeps phase 2's; written the first time it is asked.
 pub fn moved_since(phase: u8) -> i64 {
     since_in(&crate::config::state_dir().join("rules").join(format!("presets-since-{phase}")))
@@ -508,9 +594,9 @@ pub struct Engine<'a> {
     /// When the presets of phase 2 act from on this device (`presets_since`),
     /// read once when the engine is made.
     pub presets_since: i64,
-    /// When the presets that moved into the engine in phase 4 act from on
-    /// this device (`moved_since`), read once when the engine is made.
-    pub moved_since: i64,
+    /// When the presets that moved into the engine from a module of their
+    /// own act from on this device (`Moved`), read once when the engine is made.
+    pub moved: Moved,
     pub workdays: Workdays,
     /// The person's own addresses: what they send is never acted on.
     pub own: Vec<String>,
@@ -591,7 +677,7 @@ impl<'a> Engine<'a> {
             acts: Acts::read(&acts::folder()),
             place: Place::here(device),
             presets_since: presets_since(),
-            moved_since: moved_since(4),
+            moved: Moved::here(config),
             workdays: Workdays::of(config),
             own,
             tells_here: false,
@@ -751,7 +837,7 @@ impl<'a> Engine<'a> {
 
     /// The presets this engine runs (`presets_from`), from its own moments.
     pub(crate) fn presets(&self) -> Vec<Rule> {
-        presets_from(&self.config, self.presets_since, self.moved_since)
+        presets_from(&self.config, self.presets_since, &self.moved)
     }
 
     /// The instant a message's arrival stamps what a rule makes of it with,

@@ -132,7 +132,7 @@ impl Device {
         // of these tests: said to this engine alone, never through the shared
         // state folder, which tests running at the same time read and write.
         engine.presets_since = 0;
-        engine.moved_since = 0;
+        engine.moved = crate::wiring::engine::Moved::at(0);
         engine.workdays = crate::routetasks::Workdays::new(&[], crate::vacations::DaysOff::default());
         let list = self.list.clone();
         engine.lists = Box::new(move |_: &Model| Some(list.clone()));

@@ -789,10 +789,9 @@ pub fn all(config: &Config, tr: &Translator, now: &Zoned, events: &[Occurrence],
     }
     // Told by the rules' engine from when this device first ran its phase 4 (presets G.2 and F.6, while
     // they are on): what began before that stays told here, once, as it was.
-    let moved = crate::wiring::engine::moved_at(4);
-    let by_rules = |preset: &str, from: jiff::civil::Date| {
-        crate::wiring::call::preset_on(config, preset) && moved.is_some_and(|m| from.to_zoned(zone.clone()).is_ok_and(|z| z.timestamp().as_second() >= m))
-    };
+    // The engine's real state decides (review of 0.3.0, S4): the preset on since when, the rules not a newer
+    // Sioul's; the day's start the engine's own (`filed::lasting_from`), whatever the zone (M3).
+    let by_rules = |preset: &str, from: jiff::civil::Date| crate::wiring::engine::by_rules(config, preset, crate::wiring::filed::lasting_from(from));
     // Papers to renew, when renewing starts; not once a renewal task is made (it has its own date).
     for paper in papers.iter().filter(|p| p.renewal.is_empty()) {
         let (Some(from), Some(until)) = (paper.renew_from(), paper.until) else { continue };

@@ -102,7 +102,7 @@ fn engine_with(dir: &Path, device: &str, acts: &str, rules: Vec<Rule>, on: &[&st
     engine.places = Some(places(dir));
     engine.scratch = dir.join("scratch");
     engine.presets_since = 0;
-    engine.moved_since = 0;
+    engine.moved = crate::wiring::engine::Moved::at(0);
     engine.workdays = crate::routetasks::Workdays::new(&[], crate::vacations::DaysOff::default());
     engine.tells_here = true;
     engine.can_scan = scan != Scanned::NoAntivirus;
@@ -447,7 +447,7 @@ fn renewals_and_notices_told_once_from_when_they_moved() {
     all.push(super::of_contract(&contract, day("2026-11-23")));
     let run = |memory: &mut Memory| {
         let mut engine = engine_with(&dir, "desk", "acts", Vec::new(), &["paper-renewal-told", "contract-notice-told"], Scanned::Clean, Default::default());
-        engine.moved_since = at("2026-11-19T00:00");
+        engine.moved = crate::wiring::engine::Moved::at(at("2026-11-19T00:00"));
         engine.on_items(&all, &["paper", "contract"].into(), memory, &Translator::new("en"))
     };
     let mut memory = Memory::load(&dir.join("memory.json"));
@@ -493,7 +493,7 @@ fn review_a_renewal_whose_end_is_filled_in_late_is_told() {
     let card = |until: Option<&str>| super::of_paper(&Paper { id: "p-late".into(), kind: crate::papers::Kind::Identity, title: "Card".into(), until: until.map(day), added: Some(day("2026-01-01")), ..Paper::default() }, &[], &zone);
     let run = |items: &[Item], memory: &mut Memory| {
         let mut engine = engine_with(&dir, "desk", "acts", Vec::new(), &["paper-renewal-told"], Scanned::Clean, Default::default());
-        engine.moved_since = at("2026-11-01T00:00");
+        engine.moved = crate::wiring::engine::Moved::at(at("2026-11-01T00:00"));
         engine.on_items(items, &["paper"].into(), memory, &Translator::new("en"))
     };
     let mut memory = Memory::load(&dir.join("memory.json"));
@@ -522,4 +522,46 @@ fn review_a_preset_s_parameters_leave_its_switch_as_it_was() {
     let on = crate::wiring::call::preset_on(&crate::config::Config::load(&path).unwrap(), "site-file-kept");
     let _ = std::fs::remove_dir_all(&dir);
     assert!(!on, "its parameters changed, its switch turned on");
+}
+
+// ---------------------------------------------------------------- batch 2's leftovers (rules batches 3 and 4, part A)
+
+/// S4: a moved preset turned off and on again acts from the moment it was
+/// turned on again: what the module showed meanwhile is never told twice.
+/// Never named before (the upgrade), it acts from its phase's first moment.
+#[test]
+fn a_preset_turned_on_again_acts_from_then() {
+    let dir = scratch("on-again");
+    let path = dir.join("presets-on.toml");
+    let phases = std::collections::BTreeMap::from([(4u8, 100)]);
+    let with = |on: bool| {
+        let mut config = crate::config::Config::default();
+        config.presets.insert("paper-renewal-told".into(), crate::config::PresetSettings { on: Some(on), ..Default::default() });
+        config
+    };
+    let first = crate::wiring::engine::turned_on(&path, &with(true), &phases, 500);
+    assert_eq!(first.get("paper-renewal-told"), Some(&100), "on from the move");
+    assert_eq!(crate::wiring::engine::turned_on(&path, &with(true), &phases, 600).get("paper-renewal-told"), Some(&100), "kept");
+    assert!(!crate::wiring::engine::turned_on(&path, &with(false), &phases, 700).contains_key("paper-renewal-told"), "off");
+    let again = crate::wiring::engine::turned_on(&path, &with(true), &phases, 800);
+    assert_eq!(again.get("paper-renewal-told"), Some(&800), "on again: from then");
+    let moved = crate::wiring::engine::Moved { phases: phases.clone(), on: again };
+    assert_eq!(moved.since("paper-renewal-told"), Some(800));
+    assert_eq!(moved.since("contract-notice-told"), Some(100), "on, never touched: from the move");
+    assert_eq!(crate::wiring::engine::Moved { phases, on: Default::default() }.since("paper-renewal-told"), None, "off: the engine never tells it");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// M3: a renewal begins at the same moment whatever the device's zone, the
+/// moment the reminders compare too (`lasting_from`).
+#[test]
+fn a_renewal_begins_at_one_moment_in_every_zone() {
+    let paper = super::of_paper(&Paper { id: "p".into(), kind: crate::papers::Kind::Identity, until: Some(day("2027-02-18")), added: Some(day("2026-01-01")), ..Paper::default() }, &[], &jiff::tz::TimeZone::UTC);
+    let in_zone = |zone: &str| {
+        let zone = jiff::tz::TimeZone::get(zone).unwrap();
+        let moment = crate::wiring::objects::Moment { now: at("2026-11-23T12:00"), today: day("2026-11-23"), zone };
+        super::paper_happened(&paper, None, &moment).into_iter().find(|h| h.event == "renewal-nears").unwrap().at
+    };
+    assert_eq!(in_zone("Pacific/Kiritimati"), in_zone("America/Los_Angeles"));
+    assert_eq!(in_zone("Europe/Paris"), super::lasting_from(day("2026-11-20")));
 }
