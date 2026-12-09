@@ -1312,6 +1312,15 @@ pub fn with_used(text: &str, uses: &[Use], now: &jiff::Zoned) -> Result<String, 
 /// (another device's correction, read before the task it was made on).
 /// Returns the lines written.
 pub fn settle(root: &Path, device: &str, tasks: &[Task], now: i64) -> Result<Vec<Move>, String> {
+    // What a task finished used, the rules' engine takes out from when its preset moved there (B.1).
+    let config = std::cell::OnceCell::new();
+    let engine_takes = |stamp: i64| crate::wiring::engine::by_rules(config.get_or_init(|| crate::config::Config::load(&crate::config::default_path()).unwrap_or_default()), "supplies-used", stamp);
+    settle_with(root, device, tasks, now, engine_takes)
+}
+
+/// `settle`, `engine_takes` saying whether the engine takes out what a task
+/// finished at that moment used.
+pub fn settle_with(root: &Path, device: &str, tasks: &[Task], now: i64, engine_takes: impl Fn(i64) -> bool) -> Result<Vec<Move>, String> {
     // Nothing of supplies anywhere: nothing read, nothing written.
     let concerned = tasks.iter().any(|t| !t.supplies.is_empty() || t.used_said || !t.resupply.is_empty());
     if !concerned && !moves_dir(root).present_dir() {
@@ -1330,9 +1339,9 @@ pub fn settle(root: &Path, device: &str, tasks: &[Task], now: i64) -> Result<Vec
     let mut out: Vec<Move> = Vec::new();
     let mut seen = BTreeSet::new();
     // What a task finished used, the rules' engine takes out from when its preset moved there (B.1,
-    // `wiring::money::run_take_out`, the same ids): left to it, never written twice nor taken out again here.
-    let config = std::cell::OnceCell::new();
-    let engine_takes = |stamp: i64| crate::wiring::engine::by_rules(config.get_or_init(|| crate::config::Config::load(&crate::config::default_path()).unwrap_or_default()), "supplies-used", stamp);
+    // `wiring::money::run_take_out`, the same ids): its first line left to it, never written twice here; a
+    // quantity you correct on the finished task afterwards still followed here, under the same id (review of
+    // rules-3-4, B2).
     for task in tasks.iter().filter(|t| seen.insert(t.uid.as_str())) {
         if !task.repeat.is_empty() {
             continue;
@@ -1351,11 +1360,8 @@ pub fn settle(root: &Path, device: &str, tasks: &[Task], now: i64) -> Result<Vec
             for used in used_by(task) {
                 let id = used_id(&task.uid, &used.id, stamp);
                 kept.insert(id.clone());
-                if left {
-                    continue;
-                }
                 let differs = match latest.get(&id) {
-                    None => !used.quantity.is_zero(),
+                    None => !left && !used.quantity.is_zero(),
                     Some(line) => line.quantity != used.quantity && older(line),
                 };
                 if differs {

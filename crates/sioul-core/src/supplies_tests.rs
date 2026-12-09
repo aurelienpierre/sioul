@@ -167,6 +167,25 @@ fn a_finished_task_is_applied_once_on_every_device() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
+/// B2 (review of rules-3-4): once the rules' engine takes out what a task
+/// finished used (preset B.1), its first line is the engine's; a quantity you
+/// correct on the finished task afterwards is still written, under its id.
+#[test]
+fn a_correction_after_the_engine_took_out_is_followed() {
+    let root = folder("settle-engine");
+    three(&root);
+    record(&root, "desk", &[line("c1", 100, "stamps", Kind::Count, "12")], &[]).unwrap();
+    let forms = done("forms", 1000, &[("stamps", "3")]);
+    assert!(settle_with(&root, "desk", std::slice::from_ref(&forms), 1100, |_| true).unwrap().is_empty(), "the engine's first line");
+    // The engine's pass takes the three out, under the module's id.
+    record(&root, "desk", &[Move { id: used_id("forms", "stamps", 1000), on: Some(1000), task: "forms".into(), ..line("x", 1200, "stamps", Kind::Used, "3") }], &[]).unwrap();
+    // Five, said on the finished task afterwards.
+    let five = Task { used_said: true, supplies_used: vec![Use { id: "stamps".into(), quantity: q("5") }], modified: 2000, ..forms.clone() };
+    assert_eq!(settle_with(&root, "desk", std::slice::from_ref(&five), 2100, |_| true).unwrap().len(), 1);
+    assert_eq!(stock(&root, "desk", "stamps").text(), "7");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 /// Nothing of supplies anywhere: nothing read, nothing written.
 #[test]
 fn no_supplies_writes_nothing() {
