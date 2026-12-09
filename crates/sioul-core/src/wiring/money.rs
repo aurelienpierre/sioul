@@ -345,6 +345,8 @@ pub fn of_invoice(invoice: &crate::invoice::Invoice, all: &[crate::invoice::Invo
     memo.insert("status", status.id().to_string());
     memo.insert("issued", invoice.date.get(..10).unwrap_or_default().to_string());
     memo.insert("due", invoice.due_day().map(|d| d.to_string()).unwrap_or_default());
+    // What is paid of it, in cents: names a part payment the same on every device (review of rules-3-4, B1).
+    memo.insert("paid", invoice.paid().to_string());
     let title = if invoice.health || invoice.client.first_line().trim().is_empty() { invoice.number.clone() } else { format!("{} · {}", invoice.number, invoice.client.first_line().trim()) };
     Item { kind: "invoice", address: links::invoice_uri(&invoice.number), title, projects: one(&invoice.project), fields, memo, ..Item::default() }
 }
@@ -362,6 +364,9 @@ fn open_status(status: &str) -> bool {
 
 /// An invoice: issued (its day), paid in part or paid (when this device sees
 /// it so, after it saw it otherwise), comes due (its due day, until it is paid).
+/// A part payment is named by what is paid of the invoice then, which every
+/// device reads alike (the invoices travel): one object, acted on once, and
+/// a second part payment is another.
 pub fn invoice_happened(item: &Item, before: Option<&Mark>, moment: &Moment) -> Vec<Happening> {
     let mut out = Vec::new();
     let number = links::id_of(&item.address);
@@ -370,11 +375,12 @@ pub fn invoice_happened(item: &Item, before: Option<&Mark>, moment: &Moment) -> 
     }
     let status = memo(item, "status");
     let was = memo_of(before, "status");
-    if let Some(was) = was.filter(|w| *w != status) {
+    let paid = memo(item, "paid");
+    if let Some(was) = was {
         if status == "paid" && was != "paid" {
             out.push(Happening { event: "is-paid", at: moment.now, object: moment_object(&item.address, "is-paid", &number) });
-        } else if status == "partly-paid" && open_status(was) {
-            out.push(Happening { event: "is-partly-paid", at: moment.now, object: moment_object(&item.address, "is-partly-paid", &moment.now.to_string()) });
+        } else if status == "partly-paid" && open_status(was) && ((was != status && !paid.is_empty()) || memo_of(before, "paid").is_some_and(|p| p != paid)) {
+            out.push(Happening { event: "is-partly-paid", at: moment.now, object: moment_object(&item.address, "is-partly-paid", paid) });
         }
     }
     if open_status(status)
