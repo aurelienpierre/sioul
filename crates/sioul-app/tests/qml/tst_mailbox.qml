@@ -56,6 +56,8 @@ Item {
         const out = { key: root.keyOf(row.n, row.accounts[0]).slice(root.prefix.length), uri: row.uri, account: row.accounts[0], folder: row.folder, role: row.role, who: row.who, address: row.address, subject: row.subject, day: row.day, time: row.time, trust_level: row.trust_level, trust: row.trust, marks: row.accounts.map(a => String(root.places.indexOf(a))).join(",") }
         if (row.accounts.length > 1)
             out.keys = root.keysOf(row).map(k => k.slice(root.prefix.length)).join("\n")
+        if (row.undelivered)
+            out.undelivered = row.undelivered
         for (const flag of ["unread", "read", "flagged", "answered", "attachments", "hostile"])
             if (row[flag] === true)
                 out[flag] = true
@@ -79,8 +81,8 @@ Item {
         rowOf(3, "Yesterday", "work", "Sent to Iris", { kinds: ["received", "sent"], who: "You, to Iris" }),
         rowOf(4, "Yesterday", "home", "Dinner on Friday"),
         rowOf(5, "Monday 26 October", "work", "You have won", { kinds: ["spam"], spam: "your provider: spam" }),
-        // Sent alone: under Sent, never in All (8 November 2026).
-        rowOf(6, "Monday 26 October", "work", "Sent to Paul", { kinds: ["sent"], who: "To Paul" })
+        // Sent alone: under Sent, never in All (8 November 2026); a delivery report says it never arrived.
+        rowOf(6, "Monday 26 October", "work", "Sent to Paul", { kinds: ["sent"], who: "To Paul", undelivered: "mid:dsn-6@mx.example.net" })
     ]
     // What each stand-in address is for, as its card says.
     readonly property var areasOf: ({ work: ["work"], home: ["admin", "leisure"] })
@@ -284,7 +286,9 @@ Item {
         function mailBack() {
             opener.back()
         }
+        property var things: []
         function openThing(item) {
+            fakeWindow.things = fakeWindow.things.concat([item])
         }
         function compose(kind, key) {
         }
@@ -1014,6 +1018,48 @@ Item {
             verify(word.y >= subject.y + subject.height - 1, "under the subject: " + word.y + " / " + subject.y)
             verify(subject.width > row.width * 0.6, "the subject keeps the row's width: " + subject.width)
             find(page, "chip:all").clicked()
+            fakeWindow.compact = false
+        }
+
+        // Sent and not delivered (9 December 2026): its row says so, on a computer
+        // and on a phone, and a click on those words opens the delivery report.
+        function test_a_message_not_delivered_says_so() {
+            const page = made()
+            find(page, "chip:sent").clicked()
+            tryVerify(() => rowItem(page, "Sent to Paul") !== null)
+            const row = rowItem(page, "Sent to Paul")
+            const word = find(row, "rowWord")
+            verify(word && word.visible, "its word shown")
+            compare(word.text, "mail-undelivered")
+            verify(rowItem(page, "Sent to Iris") === null || find(rowItem(page, "Sent to Iris"), "rowWord").text !== "mail-undelivered", "a message delivered: no mark")
+            fakeWindow.things = []
+            mouseClick(word, 2, word.height / 2)
+            compare(fakeWindow.things.length, 1, "the report opened")
+            compare(fakeWindow.things[0].kind, "mail")
+            compare(fakeWindow.things[0].uri, "mid:dsn-6@mx.example.net")
+            // Anywhere else on the row: the message, whose reading pane says it too, the report one tap away.
+            const before = mock.reading
+            mock.reading = JSON.stringify({ subject: "Sent to Paul", from_name: "Noa", from_address: "noa@work.example.org", to: ["Paul"], cc: [], others: false, text: "Hello", html: null, attachments: [], uri: "mid:m6@example.org", flagged: false, undelivered: "mid:dsn-6@mx.example.net" })
+            mouseClick(row, 120, row.height / 2)
+            tryVerify(() => { const mark = find(page, "readerUndelivered"); return mark !== null && mark.visible })
+            mouseClick(find(page, "readerUndeliveredOpen"))
+            compare(fakeWindow.things.length, 2, "the report opened from the message")
+            compare(fakeWindow.things[1].uri, "mid:dsn-6@mx.example.net")
+            page.back()
+            mock.reading = before
+            fakeWindow.compact = true
+            const phone = made()
+            phone.width = 412
+            phone.height = 891
+            find(phone, "chip:sent").clicked()
+            tryVerify(() => rowItem(phone, "Sent to Paul") !== null)
+            const phoneWord = find(rowItem(phone, "Sent to Paul"), "phoneRowWord")
+            verify(phoneWord.visible)
+            compare(phoneWord.text, "mail-undelivered")
+            mouseClick(phoneWord, 2, phoneWord.height / 2)
+            compare(fakeWindow.things.length, 3, "on a phone too")
+            compare(fakeWindow.things[2].uri, "mid:dsn-6@mx.example.net")
+            find(phone, "chip:all").clicked()
             fakeWindow.compact = false
         }
 

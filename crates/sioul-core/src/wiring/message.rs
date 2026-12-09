@@ -148,10 +148,13 @@ pub fn kinds_of(judged: &Triaged, words: &Words) -> Vec<&'static str> {
     if near(&kinds.parcel) {
         out.push("parcel");
     }
-    // A delivery report that says delivery failed (never "delayed" nor "delivered"), or a daemon's subject.
-    let report = card.shape.parts.iter().any(|(_, mime)| mime.eq_ignore_ascii_case("message/delivery-status")) && failed_report(card);
-    let daemon = card.from_address.as_deref().is_some_and(|a| a.to_ascii_lowercase().starts_with("mailer-daemon@") || a.to_ascii_lowercase().starts_with("postmaster@"));
-    if report || (daemon && kinds.bounce.iter().any(|w| contains_word(&card.subject, w))) {
+    // A delivery report (RFC 3464) says itself whether delivery failed: "failed" only, never
+    // "delayed" (it may still arrive) nor "delivered", whatever its subject. A report without
+    // that part (a server's own wording): a daemon's subject, in any language of the words.
+    let status = card.shape.parts.iter().any(|(_, mime)| mime.eq_ignore_ascii_case("message/delivery-status"));
+    let daemon = from_daemon(card);
+    let failed = if status { failed_report(card) } else { daemon && kinds.bounce.iter().any(|w| contains_word(&card.subject, w)) };
+    if failed {
         out.push("bounce");
     }
     if near(&kinds.renewal) {
@@ -253,6 +256,16 @@ fn holds_one(c: &Condition, seen: &Seen, message: &Message) -> bool {
             }
         }
     }
+}
+
+/// The mailboxes servers send their delivery reports from: the daemon,
+/// the postmaster, and Exchange's own system mailbox (the same name on
+/// every Exchange server).
+const DAEMONS: &[&str] = &["mailer-daemon@", "postmaster@", "microsoftexchange329e71ec88ae4615bbc36ab6ce41109e@"];
+
+/// Whether a message comes from a server's daemon (`DAEMONS`), by its address.
+pub(crate) fn from_daemon(card: &crate::card::Card) -> bool {
+    card.from_address.as_deref().is_some_and(|a| DAEMONS.iter().any(|d| a.trim().to_ascii_lowercase().starts_with(d)))
 }
 
 /// Whether a delivery report says a delivery failed: its status part's

@@ -190,3 +190,9 @@ common = [
     "stato", "ho", "hai", "abbiamo", "cordiali", "saluti", "buongiorno", "ciao", "sei", "siamo", "molto", "dal",
     "dalla",
 ]
+
+
+# What a message is recognised as (the rules' kinds, wiring/message.rs): whole words or phrases of its subject.
+# A delivery report without its standard part, from a server's daemon or postmaster: the subjects servers write.
+[kinds]
+bounce = ["non recapitabile", "mancato recapito", "messaggio non recapitato", "consegna non riuscita", "impossibile recapitare", "errore di consegna", "restituito al mittente"]

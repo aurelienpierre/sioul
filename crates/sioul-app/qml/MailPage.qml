@@ -389,7 +389,8 @@ Item {
             attachments: row.attachments === true, hostile: row.hostile === true, trust_level: row.trust_level || "",
             trust: row.trust || "", spam: row.spam || "", flag: row.flag || "", marks: row.marks || "", server: false,
             topic: row.topic || "", topic_id: row.topic_id || "", topic_why: row.topic_why || "", topic_from: row.topic_from || "",
-            thread: row.thread || "", size: row.size || 1, member: row.member === true, face: row.face || ""
+            thread: row.thread || "", size: row.size || 1, member: row.member === true, face: row.face || "",
+            undelivered: row.undelivered || ""
         }
     }
 
@@ -679,6 +680,28 @@ Item {
                 return found
         }
         return null
+    }
+
+    // Sent and not delivered (9 December 2026): whether a click at (x, y) of
+    // `from` fell on the row's word ("Not delivered", one of `names`), which
+    // opens the delivery report; anywhere else, the message itself.
+    function onUndelivered(row, from, x, y, names) {
+        if (!row || !row.undelivered)
+            return false
+        for (const name of names) {
+            const word = page.findNamed(from, name)
+            if (!word || word.text === "")
+                continue
+            const at = word.mapFromItem(from, x, y)
+            if (at.x >= 0 && at.y >= 0 && at.x <= Math.min(word.width, word.contentWidth + 8) && at.y <= word.height)
+                return true
+        }
+        return false
+    }
+
+    // The delivery report a sent message's mark opens.
+    function openUndelivered(row) {
+        page.window.openThing({ kind: "mail", uri: row.undelivered })
     }
 
     // For the window's pictures: the filter unfolded where it is (the chips'
@@ -1860,6 +1883,26 @@ Item {
                                 font.pixelSize: 12
                                 color: page.theme.muted
                             }
+                            // Sent and not delivered (9 December 2026): its mark, which opens the
+                            // delivery report; made only for such a row.
+                            Loader {
+                                active: !!row.modelData.undelivered
+                                visible: active
+                                sourceComponent: Component {
+                                    ToolButton {
+                                        objectName: "folderRowUndelivered"
+                                        padding: 2
+                                        text: page.sioul.text("mail-undelivered")
+                                        font.pixelSize: 12
+                                        palette.buttonText: page.theme.forged
+                                        Accessible.name: page.sioul.text("mail-undelivered") + ", " + page.sioul.text("mail-undelivered-open")
+                                        ToolTip.visible: hovered
+                                        ToolTip.text: page.sioul.text("mail-undelivered-tip")
+                                        ToolTip.delay: 400
+                                        onClicked: page.openUndelivered(row.modelData)
+                                    }
+                                }
+                            }
                             // Flagged, or in the junk: your word, Spam or Not spam (on a phone, its
                             // menu); made only for such a row.
                             Loader {
@@ -2491,6 +2534,9 @@ Item {
     // Its quiet word: spam's, else "forged", else your filter's flag where it lies
     // ("probably not spam", "maybe spam"; decided 3 November 2026).
     function quietWord(row) {
+        // Sent and not delivered: said before all (9 December 2026).
+        if (row.undelivered)
+            return page.sioul.text("mail-undelivered")
         const loud = row.spam ? row.spam : row.trust_level === "forged" ? row.trust : row.flag || ""
         // A doubt of Sioul's ("maybe") shows only under its topic's filter, as "Perhaps".
         const topic = row.topic_why === "maybe" ? (page.boxTopic !== "" ? page.sioul.textWith("topic-perhaps", "topic", row.topic || "") : "") : row.topic || ""
@@ -2549,7 +2595,12 @@ Item {
 
             TapHandler {
                 acceptedButtons: Qt.LeftButton
-                onTapped: page.clickRow(boxRow.index, boxRow.model.key, point.modifiers)
+                onTapped: {
+                    if (point.modifiers === Qt.NoModifier && !page.choosing && page.onUndelivered(boxRow.model, boxRow, point.position.x, point.position.y, ["rowWord"]))
+                        page.openUndelivered(boxRow.model)
+                    else
+                        page.clickRow(boxRow.index, boxRow.model.key, point.modifiers)
+                }
             }
             onPressAndHold: {
                 boxRow.Window.window.menuAt = boxRow.mapToItem(null, boxRow.pressX, boxRow.pressY)
@@ -2660,11 +2711,12 @@ Item {
                         size: 14
                     }
                     Label {
+                        objectName: "rowWord"
                         visible: text !== "" && !boxRow.narrow
                         text: page.quietWord(boxRow.model)
                         textFormat: Text.PlainText
                         font.pixelSize: 12
-                        color: boxRow.model.trust_level === "forged" ? page.theme.forged : page.theme.muted
+                        color: boxRow.model.trust_level === "forged" || boxRow.model.undelivered ? page.theme.forged : page.theme.muted
                     }
                     // Flagged, or in the junk: your word, Spam or Not spam, the row changing
                     // at once; made only for such a row.
@@ -2713,13 +2765,14 @@ Item {
                                 Label {
                                     id: narrowWord
 
+                                    objectName: "rowWordNarrow"
                                     Layout.fillWidth: true
                                     Layout.preferredWidth: 0
                                     text: page.quietWord(boxRow.model)
                                     textFormat: Text.PlainText
                                     elide: Text.ElideRight
                                     font.pixelSize: 12
-                                    color: boxRow.model.trust_level === "forged" ? page.theme.forged : page.theme.muted
+                                    color: boxRow.model.trust_level === "forged" || boxRow.model.undelivered ? page.theme.forged : page.theme.muted
                                 }
                                 Loader {
                                     active: page.settles(boxRow.model)
@@ -2765,7 +2818,12 @@ Item {
             rightPadding: 8
             topInset: 1
             bottomInset: 1
-            onClicked: page.clickRow(phoneRow.index, phoneRow.model.key, 0)
+            onClicked: {
+                if (!page.choosing && page.onUndelivered(phoneRow.model, phoneRow, phoneRow.pressX, phoneRow.pressY, ["phoneRowWord"]))
+                    page.openUndelivered(phoneRow.model)
+                else
+                    page.clickRow(phoneRow.index, phoneRow.model.key, 0)
+            }
             onPressAndHold: {
                 phoneRow.Window.window.menuAt = phoneRow.mapToItem(null, phoneRow.pressX, phoneRow.pressY)
                 rowMenu.now().show(page.boxRows[phoneRow.index], phoneRow.index)
@@ -2927,7 +2985,7 @@ Item {
                     textFormat: Text.PlainText
                     elide: Text.ElideRight
                     font.pixelSize: 12
-                    color: phoneRow.model.trust_level === "forged" ? page.theme.forged : page.theme.muted
+                    color: phoneRow.model.trust_level === "forged" || phoneRow.model.undelivered ? page.theme.forged : page.theme.muted
                 }
             }
         }

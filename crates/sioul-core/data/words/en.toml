@@ -340,7 +340,7 @@ payment_refused = ["payment refused", "payment failed", "payment declined", "pay
 sign_in_notice = ["new sign-in", "new sign in", "new login", "new device signed in", "sign-in attempt", "login attempt", "someone signed in", "security alert", "new connection to your account"]
 site_waits = ["new message in your space", "a new message is waiting", "you have a new message", "a new document is available", "new document available", "your statement is available", "your statement is ready", "a document is waiting", "log in to read it"]
 parcel = ["your parcel", "your package", "has shipped", "has been shipped", "out for delivery", "has been delivered", "tracking number", "ready for pickup", "ready for collection", "delivery attempt"]
-bounce = ["undelivered mail returned to sender", "delivery status notification", "mail delivery failed", "undeliverable", "delivery has failed", "returned mail", "could not be delivered", "message not delivered"]
+bounce = ["undelivered mail returned to sender", "delivery status notification", "mail delivery failed", "undeliverable", "delivery has failed", "returned mail", "could not be delivered", "message not delivered", "failure notice", "delivery failure", "returned to sender"]
 renewal = ["renewal", "renew your", "is up for renewal", "expires soon", "will expire", "auto-renewal", "subscription will renew", "time to renew"]
 
 # Voicemail an operator sends by mail (voicemail.rs).

@@ -1415,6 +1415,10 @@ pub struct MessageView {
     pub protection: Option<ProtectionView>,
     /// Leaving its list in one click, when it names a way out (`unsubscribe::view`); the window fills it.
     pub unsubscribe: Option<crate::unsubscribe::UnsubscribeView>,
+    /// A message you sent that a delivery report says was not delivered: the
+    /// report's address (`undelivered`), which its mark opens; the window fills it.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub undelivered: String,
 }
 
 /// A part of a message's text (see `reading::Part`), with its rich text.
@@ -1518,6 +1522,7 @@ pub fn message_from(raw: &[u8], path: &std::path::Path, triaged: &Triaged, own: 
         role: None,
         protection: pgp.map(|p| protection_line(&p, tr)),
         unsubscribe: None,
+        undelivered: String::new(),
     })
 }
 
@@ -1709,6 +1714,12 @@ pub struct MailItem {
     /// The picture beside it (`faces`), as a file URL: the window's to fill; none for its initials.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub face: String,
+    /// Its address (`mid:<Message-ID>`), empty without one: what `mark_undelivered` looks for.
+    #[serde(skip)]
+    pub uri: String,
+    /// Sent and not delivered: the delivery report's address (`undelivered`), which its mark opens.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub undelivered: String,
     /// Your filter's quiet word on a message it flagged where it lies ("maybe
     /// spam"; the matrix's "Flag only"), as the Porch and the mailbox say it;
     /// "" for any other, and once you said it is not spam (`labels::Flags`).
@@ -1934,8 +1945,30 @@ pub fn mail_item(card: &Card, role: Role, own: bool, flags: &str, trusted_ids: &
         size: 1,
         member: false,
         face: String::new(),
+        uri: card.message_id.as_deref().map(crate::links::mail_uri).unwrap_or_default(),
+        undelivered: String::new(),
         spam: String::new(),
         topic: RowTopic::default(),
+    }
+}
+
+/// The messages you sent that a delivery report says were not delivered, by
+/// their address (`mid:…`), each with the report's: the tie the preset
+/// "bounce-said" makes (`tie-to-sent`, `wiring::engine::BOUNCE_TIE` from the
+/// report to the message sent), read as it is kept; nothing matched again
+/// here. A tie taken apart (its Undo) takes the mark away with it.
+pub fn undelivered(ties: &crate::links::LocalLinks) -> BTreeMap<String, String> {
+    ties.links
+        .iter()
+        .filter(|e| e.how == crate::wiring::engine::BOUNCE_TIE && e.from.starts_with("mid:") && e.to.starts_with("mid:"))
+        .map(|e| (e.to.clone(), e.from.clone()))
+        .collect()
+}
+
+/// Rows of a list marked "Not delivered" where a delivery report was tied to them (`undelivered`).
+pub fn mark_undelivered(items: &mut [MailItem], undelivered: &BTreeMap<String, String>) {
+    for item in items {
+        item.undelivered = undelivered.get(&item.uri).cloned().unwrap_or_default();
     }
 }
 
@@ -2177,7 +2210,7 @@ mod tests {
         let row = |key: &str, unread: bool| MailItem {
             key: key.into(), who: String::new(), address: String::new(), subject: key.into(), date: String::new(),
             unread, flagged: false, answered: false, attachments: false, trust_level: "own", trust: String::new(),
-            checks: String::new(), thread: String::new(), size: 1, member: false, face: String::new(), spam: String::new(), topic: RowTopic::default(),
+            checks: String::new(), thread: String::new(), size: 1, member: false, face: String::new(), uri: String::new(), undelivered: String::new(), spam: String::new(), topic: RowTopic::default(),
         };
         let ids = |own: &str, parent: &str| {
             let mut v = vec![own.to_string()];

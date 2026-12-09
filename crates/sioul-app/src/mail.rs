@@ -362,6 +362,9 @@ struct RowOut<'a> {
     /// Its picture (`faces`), as a file URL; none for its initials.
     #[serde(skip_serializing_if = "str::is_empty")]
     face: &'a str,
+    /// Sent and not delivered: the delivery report's address, which its mark opens.
+    #[serde(skip_serializing_if = "str::is_empty")]
+    undelivered: &'a str,
 }
 
 fn is_one(n: &usize) -> bool {
@@ -479,6 +482,7 @@ fn page_texts(page: &sioul_core::mailbox::Page, ask: &sioul_core::mailbox::Ask, 
                     topic_why: r.topic_why,
                     topic_from: &r.topic_from,
                     face: &r.face,
+                    undelivered: &r.undelivered,
                     thread: &r.thread,
                     size: r.size,
                     member: r.member,
@@ -842,6 +846,8 @@ pub(crate) fn views(shared: &Shared) -> MailViews {
         for item in &mut listed.items {
             item.face = if item.spam.is_empty() && item.trust_level != "forged" { crate::faces::picture(shared, &faces, &item.address) } else { faces.picture(&item.address) };
         }
+        // Sent and not delivered: the report tied to it (`view::undelivered`).
+        view::mark_undelivered(&mut listed.items, &view::undelivered(&sioul_core::links::LocalLinks::load(&sioul_core::links::LocalLinks::default_path())));
         Some(json(&listed))
     });
     let rows: Vec<DraftRow> = Draft::all().iter().filter(|d| !drafts.contains(&d.id)).map(draft_row).collect();
@@ -2672,6 +2678,7 @@ mod tests {
             size: 1,
             member: false,
             face: String::new(),
+            undelivered: String::new(),
         };
         let marks = vec![Mark { account: "work".into(), letter: "N".into(), tint: 0, title: "noa@work.example.org".into() }, Mark { account: "home".into(), letter: "H".into(), tint: 1, title: "noa@home.example.org".into() }];
         let (ask, shown) = (sioul_core::mailbox::Ask::default(), sioul_core::areafilter::Shown { work: true, admin: false, leisure: false, label: "Work".into(), own: false, device: String::new() });
