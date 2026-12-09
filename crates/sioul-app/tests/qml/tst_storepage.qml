@@ -133,6 +133,13 @@ Item {
             mock.note("new-code")
             return "WXYZ-0123-4567-89AB"
         }
+        function keepNewRecoveryCode() {
+            mock.note("keep-code")
+            return true
+        }
+        function dropNewRecoveryCode() {
+            mock.note("drop-code")
+        }
         function addCardWays() {
             mock.note("cards")
         }
@@ -363,9 +370,23 @@ Item {
             inCard(card, "dialogMain").clicked()
             compare(mock.calls, ["new-code"])
             compare(inCard(card, "storeCodeText").text, "WXYZ-0123-4567-89AB")
+            // Closed before it is said kept: let go, the old one still opens.
             card.close()
             tryVerify(() => !card.opened, 2000)
+            compare(mock.calls, ["new-code", "drop-code"], "never kept unseen")
             compare(inCard(card, "storeCodeText").text, "", "gone with its card")
+            // Made again, said kept, then kept: only then does the old one stop.
+            named(page, "storeCodeNew").clicked()
+            tryVerify(() => card.opened, 2000)
+            inCard(card, "dialogMain").clicked()
+            const main = inCard(card, "dialogMain")
+            verify(!main.enabled, "kept only once said kept")
+            const kept = inCard(card, "storeCodeKept")
+            kept.toggle()
+            verify(main.enabled)
+            main.clicked()
+            tryVerify(() => !card.opened, 2000)
+            compare(mock.calls, ["new-code", "drop-code", "new-code", "keep-code"], "kept, and not let go after")
         }
 
         // A copy in clear: the warning, a folder first, the clients' files when ticked, the counts said.

@@ -707,13 +707,32 @@ const CODE_ALPHABET: &[u8; 32] = b"0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 /// it alone (HKDF-SHA-256): it holds 256 bits, no stretching needed. A new
 /// code replaces the one before.
 pub fn make_recovery_code(folders: &Folders, key: &RootKey) -> Result<String, KeyError> {
+    let (made, code) = new_recovery_code(folders, key)?;
+    keep_recovery_code(folders, key, made)?;
+    Ok(code)
+}
+
+/// A recovery code made and not kept yet (`new_recovery_code`): held in
+/// memory until the person says it is kept, then `keep_recovery_code`.
+/// Dropped, nothing changed: the code kept before still opens.
+pub struct NewCode(Way);
+
+/// A new recovery code, shown once, kept nowhere yet: the one before still
+/// opens until `keep_recovery_code` (the settings page, once the person ticked
+/// that the new one is kept: never a moment where the only working code is
+/// one nobody has seen).
+pub fn new_recovery_code(folders: &Folders, key: &RootKey) -> Result<(NewCode, String), KeyError> {
     let id = Store::id(folders).map_err(|e| KeyError::Other(e.to_string()))?.ok_or(KeyError::NoStore)?;
     let mut secret = Zeroizing::new([0u8; 32]);
     OsRng.fill_bytes(&mut secret[..]);
     let wrapping = code_key(&secret[..], &id);
     let sealed = seal_with(&wrapping, "code", &id, key)?;
-    keep_way(folders, key, Way { kind: "code".into(), made_ms: now_ms(), key: sealed, ..Way::default() })?;
-    Ok(code_text(&secret[..]))
+    Ok((NewCode(Way { kind: "code".into(), made_ms: now_ms(), key: sealed, ..Way::default() }), code_text(&secret[..])))
+}
+
+/// The new recovery code kept, in place of the one before, which opens nothing from now on.
+pub fn keep_recovery_code(folders: &Folders, key: &RootKey, made: NewCode) -> Result<(), KeyError> {
+    keep_way(folders, key, made.0)
 }
 
 fn code_key(secret: &[u8], id: &str) -> Zeroizing<[u8; 32]> {
@@ -1214,6 +1233,28 @@ mod tests {
         assert!(recover_with_code(&folders, &code).is_ok(), "the last way kept");
         remove_way(&folders, Proof::Key(RootKey::from_bytes(*key.bytes())), &code_way, true).unwrap();
         assert!(ways(&folders).is_empty(), "taken out once the loss is accepted");
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    /// A new recovery code is kept only once said kept: until then the one before still opens and
+    /// the new one opens nothing; dropped, nothing changed (review of store-settings, blocking).
+    #[test]
+    fn a_new_recovery_code_waits_to_be_said_kept() {
+        let base = scratch("newcodewait");
+        let folders = Folders::under(&base);
+        let key = RootKey::from_bytes([16u8; 32]);
+        drop(Store::create(&folders, &key, Options::default()).unwrap());
+        let old = make_recovery_code(&folders, &key).unwrap();
+        let (dropped, unseen) = new_recovery_code(&folders, &key).unwrap();
+        drop(dropped);
+        assert!(recover_with_code(&folders, &old).is_ok(), "the old code still opens");
+        assert_eq!(recover_with_code(&folders, &unseen).unwrap_err(), KeyError::WrongCode, "a code let go opens nothing");
+        let (made, new) = new_recovery_code(&folders, &key).unwrap();
+        assert!(recover_with_code(&folders, &old).is_ok(), "shown, not said kept: the old one still opens");
+        keep_recovery_code(&folders, &key, made).unwrap();
+        assert_eq!(recover_with_code(&folders, &old).unwrap_err(), KeyError::WrongCode, "said kept: the old one stops");
+        assert_eq!(recover_with_code(&folders, &new).unwrap().bytes(), key.bytes());
+        assert_eq!(ways(&folders).iter().filter(|w| w.kind == "code").count(), 1);
         let _ = std::fs::remove_dir_all(&base);
     }
 

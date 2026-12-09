@@ -2475,9 +2475,15 @@ pub mod qobject {
         /// with `accept_loss`: begun on a thread, what it said on the page.
         #[qinvokable]
         fn remove_store_way(self: &Sioul, kind: &QString, card: &QString, current: &QString, accept_loss: bool) -> bool;
-        /// A new recovery code, shown once; the one before stops.
+        /// A new recovery code, shown once and kept nowhere yet: the one before still opens.
         #[qinvokable]
         fn new_recovery_code(self: &Sioul) -> QString;
+        /// The new recovery code said kept: kept in place of the one before, which stops.
+        #[qinvokable]
+        fn keep_new_recovery_code(self: &Sioul) -> bool;
+        /// The new recovery code let go, unkept: the one before still opens.
+        #[qinvokable]
+        fn drop_new_recovery_code(self: &Sioul);
         /// The security keys known here kept as ways back: what was done, on the page.
         #[qinvokable]
         fn add_card_ways(self: &Sioul);
@@ -4073,6 +4079,8 @@ pub struct SioulRust {
 pub(crate) struct Shared {
     /// A sealing being prepared on the store's page (storesettings.rs): in memory only, none on the disk.
     pub(crate) store_sealing: Mutex<Option<sioul_sync::storekey::Prepared>>,
+    /// A new recovery code shown on the store's page, kept only once said kept (storesettings.rs).
+    pub(crate) store_new_code: Mutex<Option<sioul_sync::storekey::NewCode>>,
     /// "Show all mail now" (once "Open it anyway"), until "Done for now": a
     /// look on this device at every lane and address, at any hour, which
     /// tells nothing.
@@ -10521,7 +10529,15 @@ impl qobject::Sioul {
     }
 
     fn new_recovery_code(&self) -> QString {
-        QString::from(&crate::storesettings::new_code())
+        QString::from(&crate::storesettings::new_code(&self.shared().store_new_code))
+    }
+
+    fn keep_new_recovery_code(&self) -> bool {
+        crate::storesettings::keep_code(&self.shared().store_new_code)
+    }
+
+    fn drop_new_recovery_code(&self) {
+        crate::storesettings::drop_code(&self.shared().store_new_code);
     }
 
     fn add_card_ways(&self) {

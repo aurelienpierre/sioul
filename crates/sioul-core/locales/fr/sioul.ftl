@@ -12917,7 +12917,11 @@ store-way-removed = Ce moyen de retour est retiré.
 store-last-way = C’est le dernier moyen de retour : il reste, sauf si vous dites accepter de perdre ce que seul cet appareil détient si votre trousseau perd sa clé.
 store-code-new-title = Un nouveau code de récupération
 store-code-make-title = Un code de récupération
-store-code-old-stops = Le code que vous gardiez cesse de marcher dès que le nouveau est fait : gardez le nouveau à sa place.
+store-code-old-stops = Le code que vous gardiez marche encore jusqu’à ce que vous cochiez avoir gardé le nouveau ; dès lors, seul le nouveau ouvre.
+store-code-new-kept = J’ai gardé ce nouveau code en lieu sûr, loin de cet appareil
+store-code-keep = Garder ce code
+store-code-kept = Le nouveau code de récupération est gardé : l’ancien n’ouvre plus rien.
+store-way-in-settings = Après le premier scellement, les moyens de retour se changent ou se retirent dans Paramètres ▸ Scellement, après la phrase de passe ou le trousseau.
 # Clients et leurs dossiers (docs/clients.md) : les mots de ce que le cœur garde et dit.
 clients-file-invite = Garder des notes et des fiches sur ce client…
 clients-folder-no-longer = N’est plus dans votre modèle

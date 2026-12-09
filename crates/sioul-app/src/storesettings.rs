@@ -237,8 +237,18 @@ pub(crate) fn remove_way(kind: String, card: String, current: String, accept_los
     true
 }
 
-/// A new recovery code, shown once; the one before stops. "" when none could be made (said on the page).
-pub(crate) fn new_code() -> String {
+/// A new recovery code held on the page until it is said kept (`Shared::store_new_code`).
+type HeldCode = Mutex<Option<storekey::NewCode>>;
+
+fn held_code(held: &HeldCode) -> std::sync::MutexGuard<'_, Option<storekey::NewCode>> {
+    held.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+/// A new recovery code, shown once and kept nowhere yet: the one before still opens until the
+/// person says the new one is kept (`keep_code`); one made before and not kept is let go. ""
+/// when none could be made (said on the page).
+pub(crate) fn new_code(held: &HeldCode) -> String {
+    *held_code(held) = None;
     if crate::phonestore::busy() {
         return String::new();
     }
@@ -246,13 +256,38 @@ pub(crate) fn new_code() -> String {
         crate::phonestore::set_result(false, say("store-ways-not-open", &[]));
         return String::new();
     };
-    match storekey::make_recovery_code(&Folders::of_profile(), &key) {
-        Ok(code) => code,
+    match storekey::new_recovery_code(&Folders::of_profile(), &key) {
+        Ok((made, code)) => {
+            *held_code(held) = Some(made);
+            code
+        }
         Err(e) => {
             crate::phonestore::set_result(false, crate::storegate::said_of(&e));
             String::new()
         }
     }
+}
+
+/// The new code said kept: kept in place of the one before, which opens nothing from now on.
+/// False (and why, on the page) when there was none, or it could not be kept: the old one still opens.
+pub(crate) fn keep_code(held: &HeldCode) -> bool {
+    let Some(made) = held_code(held).take() else { return false };
+    let done = key_to_add().ok_or(KeyError::Missing).and_then(|key| storekey::keep_recovery_code(&Folders::of_profile(), &key, made));
+    match done {
+        Ok(()) => {
+            crate::phonestore::set_result(true, say("store-code-kept", &[]));
+            true
+        }
+        Err(e) => {
+            crate::phonestore::set_result(false, crate::storegate::said_of(&e));
+            false
+        }
+    }
+}
+
+/// The new code let go, unkept: the one before still opens.
+pub(crate) fn drop_code(held: &HeldCode) {
+    *held_code(held) = None;
 }
 
 /// The security keys known here kept as ways back: what was done, said on the page.
@@ -372,6 +407,16 @@ mod tests {
         let said = summary(&lost);
         assert!(!said.contains("secret-name"), "{said}");
         assert!(said.contains(&say("store-check-summary-lost-repair", &[("count", "1".into())])));
+    }
+
+    /// A new code is kept only from the one shown and said kept: with none held, nothing is kept
+    /// and the code kept before stays the one that opens (review of store-settings, blocking).
+    #[test]
+    fn no_new_code_is_kept_unless_one_was_shown() {
+        let held = HeldCode::default();
+        assert!(!keep_code(&held), "no code shown: nothing kept");
+        drop_code(&held);
+        assert!(held_code(&held).is_none());
     }
 
     /// A sealing prepared on the page refuses "Seal now" until its code is said kept, and holds

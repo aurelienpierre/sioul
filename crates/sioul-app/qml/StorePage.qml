@@ -1122,7 +1122,9 @@ ColumnLayout {
         }
     }
 
-    // A new recovery code: the one before stops working, said first; then shown once.
+    // A new recovery code: shown once, kept nowhere until you tick that you kept it; only then
+    // does the one before stop. Closed any other way (Cancel, Escape, Back), the new one is let go
+    // and the one before still opens: never a moment where the only working code is one nobody saw.
     StoreCardFrame {
         id: codeCard
 
@@ -1130,14 +1132,23 @@ ColumnLayout {
 
         objectName: "storeCodeCard"
         property string code: ""
+        property bool kept: false
 
         function begin() {
             codeCard.code = ""
+            codeCard.kept = false
+            codeKept.checked = false
             codeCard.open()
         }
 
         title: store.sioul.text(store.hasCode ? "store-code-new-title" : "store-code-make-title")
-        onClosed: codeCard.code = ""
+        onClosed: {
+            if (!codeCard.kept)
+                store.sioul.dropNewRecoveryCode()
+            codeCard.code = ""
+            codeKept.checked = false
+            store.look()
+        }
 
         Section {
             Layout.fillWidth: true
@@ -1147,7 +1158,7 @@ ColumnLayout {
             Label {
                 objectName: "storeCodeOldStops"
                 Layout.fillWidth: true
-                text: store.sioul.text("store-way-code-help") + (store.hasCode && codeCard.code === "" ? "\n\n" + store.sioul.text("store-code-old-stops") : "")
+                text: store.sioul.text("store-way-code-help") + (store.hasCode ? "\n\n" + store.sioul.text("store-code-old-stops") : "")
                 textFormat: Text.PlainText
                 wrapMode: Text.WordWrap
                 color: store.theme.text
@@ -1158,8 +1169,16 @@ ColumnLayout {
                 theme: store.theme
                 code: codeCard.code
             }
+            CheckBox {
+                id: codeKept
+
+                objectName: "storeCodeKept"
+                visible: codeCard.code !== ""
+                Layout.fillWidth: true
+                text: store.sioul.text("store-code-new-kept")
+            }
             Label {
-                visible: codeCard.code === "" && store.result !== null && store.result.ok === false
+                visible: store.result !== null && store.result.ok === false
                 Layout.fillWidth: true
                 text: store.result ? store.result.said : ""
                 textFormat: Text.PlainText
@@ -1171,15 +1190,19 @@ ColumnLayout {
         footer: DialogFoot {
             sioul: store.sioul
             theme: store.theme
-            mainText: store.sioul.text(codeCard.code === "" ? "store-code-make" : "ui-close")
-            cancels: codeCard.code === ""
+            mainText: store.sioul.text(codeCard.code === "" ? "store-code-make" : "store-code-keep")
+            mainEnabled: codeCard.code === "" || codeKept.checked
             onRejected: codeCard.reject()
             onAccepted: {
-                if (codeCard.code !== "") {
-                    codeCard.close()
+                if (codeCard.code === "") {
+                    codeCard.code = store.sioul.newRecoveryCode()
+                    store.look()
                     return
                 }
-                codeCard.code = store.sioul.newRecoveryCode()
+                if (store.sioul.keepNewRecoveryCode()) {
+                    codeCard.kept = true
+                    codeCard.close()
+                }
                 store.look()
             }
         }
