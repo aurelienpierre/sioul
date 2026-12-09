@@ -18,6 +18,18 @@
 //!   number of folders is waited for at once.
 //! - Elsewhere (macOS): nothing told, and the watchers look every second or
 //!   two, as before.
+//!
+//! On Windows a folder cannot be renamed or moved while a handle is open on
+//! a folder below it, whatever its share mode ("a file in it is open"):
+//! while Sioul runs, the sharing folder and the folders holding it stay where
+//! they are. Every way Windows tells of a folder's changes needs a
+//! handle open on it (`ReadDirectoryChangesW`, `FindFirstChangeNotificationW`);
+//! watching a parent moves the block one level up; the change journal (USN)
+//! needs an administrator; a handle-caching oplock on each folder, broken by
+//! the rename, is not documented for a parent's rename and could not be tried
+//! (review of 0.3.0, W4). So the guide says to quit Sioul before moving the
+//! sharing folder, and the watchers let every watch go while they look at
+//! nothing (`let_go`: a phone's Sioul put away, no sharing set up).
 
 /// Linux's and Android's: inotify, one watch per folder.
 #[cfg(any(target_os = "linux", target_os = "android"))]

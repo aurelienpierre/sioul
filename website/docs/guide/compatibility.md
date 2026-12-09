@@ -240,6 +240,10 @@ How to connect one, and what it may see: [Using an AI agent](ai-agent.md).
 
 On Ubuntu 24.04 and later, the AppImage runs sites without Chromium's sandbox: prefer the Flatpak there ([Install](install.md#download)). **Not supported**: iPhone and iPad.
 
+### Moving the sharing folder on Windows {#windows-move}
+
+While Sioul runs, in its window or in the notification area, Windows refuses to rename or move the sharing folder, or a folder that holds it, and says that a file in it is open: Sioul watches its folders to see their changes at once, and Windows allows no rename above a folder being watched. Quit Sioul first (its icon in the notification area ▸ Quit Sioul), move the folder, then start Sioul again.
+
 ### When Sioul hangs or stops on Windows {#windows-log}
 
 Sioul writes what it says about its own working to a plain text file: `%LOCALAPPDATA%\state\sioul\log\sioul.log` (paste that line into the File Explorer's address bar). It holds what Sioul could not do, the locks it waited for, the graphics it draws with, and when it started; never a message's text, a password or a key. Past a megabyte, the older lines move to `sioul.old.log` at the next start. It is written in UTF-8, marked as such: Notepad shows its accents as written; in PowerShell, read it with `Get-Content -Encoding UTF8`, or a folder named "Messages envoyés" shows as "Messages envoyÃ©s". When you report a problem, attach that file.
