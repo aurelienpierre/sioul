@@ -12381,18 +12381,18 @@ rules-tell-body-item = { $event ->
         [contract-notice-nears] Le dernier jour de préavis d’un contrat approche : { $title }
         [site-notifies] Un site a envoyé une notification : { $title }
         [site-offers-file] Un site propose un fichier : { $title }
-        [contract-renews] Un contrat se renouvelle : { $title }
-        [contract-ended] Un contrat a pris fin : { $title }
-        [movement-appears] Un mouvement est arrivé dans les lignes de votre banque : { $title }
-        [movement-is-done] Un mouvement prévu est fait : { $title }
-        [movement-did-not-leave] Un mouvement n’est pas parti à sa date : { $title }
-        [movement-day-comes] La date d’un mouvement est arrivée : { $title }
-        [invoice-is-issued] Une facture a été émise : { $title }
-        [invoice-is-partly-paid] Une facture est payée en partie : { $title }
-        [invoice-is-paid] Une facture est payée : { $title }
-        [invoice-is-due] Une facture arrive à échéance : { $title }
-        [supply-runs-low] Une fourniture vient à manquer : { $title }
-        [supply-comes-in] Une fourniture est arrivée : { $title }
+        [contract-renews] Un contrat se renouvelle : { $title }
+        [contract-ended] Un contrat a pris fin : { $title }
+        [movement-appears] Un mouvement est arrivé dans les lignes de votre banque : { $title }
+        [movement-is-done] Un mouvement prévu est fait : { $title }
+        [movement-did-not-leave] Un mouvement n’est pas parti à sa date : { $title }
+        [movement-day-comes] La date d’un mouvement est arrivée : { $title }
+        [invoice-is-issued] Une facture a été émise : { $title }
+        [invoice-is-partly-paid] Une facture est payée en partie : { $title }
+        [invoice-is-paid] Une facture est payée : { $title }
+        [invoice-is-due] Une facture arrive à échéance : { $title }
+        [supply-runs-low] Une fourniture vient à manquer : { $title }
+        [supply-comes-in] Une fourniture est arrivée : { $title }
        *[event-is-over] Un événement est passé : { $title }
     }
 rules-call-said-comes-in = Appel de { $who }
