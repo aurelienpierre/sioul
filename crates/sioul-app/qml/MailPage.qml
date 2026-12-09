@@ -96,6 +96,7 @@ Item {
         // The chip chosen last, on this device; the filter is Rust's to keep.
         const kept = JSON.parse(page.sioul.mailboxView() || "{}")
         page.boxChip = kept.chip || "all"
+        page.listThreads = kept.threads || {}
         page.topicsCount = JSON.parse(page.sioul.topics() || "[]").length
         // The topic chosen last, on this device, while it is still a topic.
         page.boxTopic = kept.topic && JSON.parse(page.sioul.topics() || "[]").some(t => t.id === kept.topic) ? kept.topic : ""
@@ -387,7 +388,8 @@ Item {
             unread: row.unread === true, read: row.read === true, flagged: row.flagged === true, answered: row.answered === true,
             attachments: row.attachments === true, hostile: row.hostile === true, trust_level: row.trust_level || "",
             trust: row.trust || "", spam: row.spam || "", flag: row.flag || "", marks: row.marks || "", server: false,
-            topic: row.topic || "", topic_id: row.topic_id || "", topic_why: row.topic_why || "", topic_from: row.topic_from || ""
+            topic: row.topic || "", topic_id: row.topic_id || "", topic_why: row.topic_why || "", topic_from: row.topic_from || "",
+            thread: row.thread || "", size: row.size || 1, member: row.member === true, face: row.face || ""
         }
     }
 
@@ -793,7 +795,7 @@ Item {
     function runSearch(now) {
         if (now) {
             searchWait.stop()
-            page.sioul.searchMail(searchLoader.item.json(), true)
+            page.sioul.searchMail(searchLoader.item.json(page.listThreads.search === true), true)
         } else {
             searchWait.restart()
         }
@@ -973,7 +975,7 @@ Item {
         id: searchWait
 
         interval: 300
-        onTriggered: page.sioul.searchMail(searchLoader.item.json(), false)
+        onTriggered: page.sioul.searchMail(searchLoader.item.json(page.listThreads.search === true), false)
     }
 
     RowLayout {
@@ -1779,6 +1781,13 @@ Item {
                                 ToolTip.text: page.theme.plain(page.sioul.textWith("ui-conversation", "n", String(row.modelData.size)))
                                 ToolTip.delay: 400
                                 onClicked: page.threadsOpen = page.toggle(page.threadsOpen, row.modelData.thread, !row.threadOpen)
+                            }
+                            Face {
+                                objectName: "rowFace"
+                                theme: page.theme
+                                size: 24
+                                source: row.modelData.face || ""
+                                name: page.faceName(row.modelData)
                             }
                             // Unread: a small dot, not bold.
                             Rectangle {
@@ -2812,20 +2821,35 @@ Item {
                     anchors.right: phoneTime.left
                     anchors.rightMargin: 8
                     anchors.top: parent.top
-                    text: phoneRow.model.who
-                    textFormat: Text.PlainText
+                    // Held by several of your addresses: their marks before the name, in
+                    // the same line (rich then, the name escaped); else plain text.
+                    text: phoneRow.model.marks ? page.marksText(phoneRow.model.marks) + "&#8201;" + page.theme.escaped(phoneRow.model.who) : phoneRow.model.who
+                    textFormat: phoneRow.model.marks ? Text.RichText : Text.PlainText
+                    // Rich text is never elided: cut at the time's edge instead.
+                    clip: !!phoneRow.model.marks
                     elide: Text.ElideRight
                     color: phoneRow.model.hostile ? page.theme.muted : page.theme.text
                 }
                 Label {
                     id: phoneTime
 
+                    readonly property bool conversation: phoneRow.model.size > 1
+                    readonly property bool open: page.threadsOpen[phoneRow.model.thread] === true
+
+                    objectName: "phoneTime"
                     anchors.right: parent.right
                     anchors.verticalCenter: phoneWho.verticalCenter
-                    text: phoneRow.model.time
+                    // A conversation's first row: how many it holds before the time; a tap on them unfolds it.
+                    text: (phoneTime.conversation ? (phoneTime.open ? "▾ " : "▸ ") + phoneRow.model.size + "  ·  " : "") + phoneRow.model.time
                     textFormat: Text.PlainText
                     font.pixelSize: 13
-                    color: page.theme.muted
+                    color: phoneTime.conversation ? page.theme.accent : page.theme.muted
+
+                    TapHandler {
+                        enabled: phoneTime.conversation
+                        margin: 14
+                        onTapped: page.threadsOpen = page.toggle(page.threadsOpen, phoneRow.model.thread, !phoneTime.open)
+                    }
                 }
                 Label {
                     id: phoneSubject

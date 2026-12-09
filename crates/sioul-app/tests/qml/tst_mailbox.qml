@@ -146,6 +146,8 @@ Item {
         // The filter as kept: your ticks (null: as the hours say), the addresses switched off.
         property var ticked: null
         property var off: []
+        // Each list's "By conversation", as switched here.
+        property var threadsSwitched: []
 
         signal messageRead(string key, string reading, string invitation)
         signal mailboxPage(string text)
@@ -177,6 +179,11 @@ Item {
         }
         function mailAreasAsHours() {
             mock.ticked = null
+        }
+        function switchMailThreads(list, on) {
+            mock.threadsSwitched = mock.threadsSwitched.concat([list + ":" + on])
+        }
+        function searchMail(json, now) {
         }
         function switchMailAddress(id, on) {
             mock.off = on ? mock.off.filter(a => a !== id) : mock.off.concat([id])

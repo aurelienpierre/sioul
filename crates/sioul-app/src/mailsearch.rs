@@ -53,6 +53,8 @@ struct Hit {
     role: Role,
     origin: Option<ImapOrigin>,
     message_id: Option<String>,
+    /// The ids that tie it to its conversation (`threads::ids_of`), for the results by conversation.
+    ids: Vec<String>,
     row: Row,
 }
 
@@ -244,6 +246,7 @@ fn scan(search: &Search, generation: u64, hidden: &BTreeSet<PathBuf>) -> Option<
             role: place.1.role,
             origin: maildir::origin_of(&path),
             message_id,
+            ids: Vec::new(),
             row: Row { item: empty_item(&path), place: String::new(), account: place.0.clone(), folder: place.1.name.clone(), role: place.1.role, server: false },
         })
         .collect();
@@ -259,6 +262,7 @@ fn scan(search: &Search, generation: u64, hidden: &BTreeSet<PathBuf>) -> Option<
             let folder = folders.iter().find(|f| f.name == hit.folder)?;
             let ids = trusted.get(&hit.account).map(Vec::as_slice).unwrap_or_default();
             hit.row.item = view::mail_item(&card, folder.role, false, &maildir::flags_of(&path), ids, &own, &looked, tr());
+            hit.ids = sioul_core::threads::ids_of(&card);
             hit.row.place = say("search-place", &[("folder", folder_title(folder, folders)), ("account", account.clone())]);
             Some(hit)
         })
@@ -300,6 +304,7 @@ fn server_hit(found: &Found, account: &Account, folders: &[Folder], trusted: &[S
         role: found.folder.role,
         origin: Some(found.origin),
         message_id: found.message_id(),
+        ids: sioul_core::threads::ids_of(&found.card),
         row: Row {
             item,
             place: format!("{} · {}", say("search-place", &[("folder", folder_title(&found.folder, folders)), ("account", account_title(account))]), tr().text("search-on-server", None)),
@@ -612,6 +617,7 @@ pub(crate) fn bring(qt: &QtThread, shared: &Arc<Shared>, key: &str) {
                         role: folder.role,
                         origin: maildir::origin_of(&path),
                         message_id: card.message_id.as_deref().map(|id| id.trim_matches(['<', '>']).to_string()),
+                        ids: sioul_core::threads::ids_of(&card),
                         row: Row { item, place: say("search-place", &[("folder", folder_title(folder, &folders)), ("account", account_title(&account))]), account: account.id.clone(), folder: folder.name.clone(), role: folder.role, server: false },
                     })
                 });
@@ -694,6 +700,7 @@ mod tests {
             role,
             origin: None,
             message_id: id.map(str::to_string),
+            ids: Vec::new(),
             row: Row { item: empty_item(&path), place: String::new(), account: account.into(), folder: folder.into(), role, server: false },
         }
     }

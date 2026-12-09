@@ -561,6 +561,9 @@ pub mod qobject {
         /// An address switched on or off in Mail's filter, by its id.
         #[qinvokable]
         fn switch_mail_address(self: Pin<&mut Sioul>, id: &QString, on: bool);
+        /// A list's "By conversation" switch ("mailbox", "folder", "search"), kept on this device.
+        #[qinvokable]
+        fn switch_mail_threads(self: Pin<&mut Sioul>, list: &QString, on: bool);
 
         /// The mailbox shows on a phone: the other folders' round asked at once,
         /// as "Sync now" asks it, said nowhere (decision 19); once a minute at most.
@@ -6872,6 +6875,10 @@ impl qobject::Sioul {
 
     fn switch_mail_address(self: Pin<&mut Self>, id: &QString, on: bool) {
         mail::switch_mailbox_address(&id.to_string(), on);
+    }
+
+    fn switch_mail_threads(self: Pin<&mut Self>, list: &QString, on: bool) {
+        mail::switch_mail_threads(&list.to_string(), on);
     }
 
     fn bring_folders(self: Pin<&mut Self>) {

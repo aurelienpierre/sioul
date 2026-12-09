@@ -35,13 +35,14 @@ ScrollView {
     signal filterRequested(string conditions)
 
     // The conditions as JSON, as the filters write them: {conditions, match}.
-    function json() {
+    // `threads`: its results by conversation (the list's own switch, MailPage.qml).
+    function json(threads) {
         const conditions = []
         for (let i = 0; i < conditionsModel.count; i++) {
             const c = conditionsModel.get(i)
             conditions.push({ field: c.field, test: c.test, value: c.value, until: c.until })
         }
-        return JSON.stringify({ conditions: conditions, match: column.any ? "any" : "all" })
+        return JSON.stringify({ conditions: conditions, match: column.any ? "any" : "all", threads: threads === true })
     }
 
     // Opened: one condition, anywhere, with what the quick search held.

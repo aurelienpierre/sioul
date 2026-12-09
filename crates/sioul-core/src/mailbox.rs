@@ -162,11 +162,16 @@ pub struct Ask {
     /// One topic's mail alone, by its id; empty: every message.
     #[serde(default)]
     pub topic: String,
+    /// By conversation (9 December 2026): each conversation once, under its
+    /// newest message the chip shows, your own messages interleaved by date
+    /// whatever folder or address holds them; `rows` counts conversations.
+    #[serde(default)]
+    pub threads: bool,
 }
 
 impl Default for Ask {
     fn default() -> Ask {
-        Ask { chip: Chip::All, account: String::new(), windows: 1, query: String::new(), shown_resting: Vec::new(), rows: PAGE, fresh: false, filter: None, topic: String::new() }
+        Ask { chip: Chip::All, account: String::new(), windows: 1, query: String::new(), shown_resting: Vec::new(), rows: PAGE, fresh: false, filter: None, topic: String::new(), threads: false }
     }
 }
 
@@ -420,6 +425,15 @@ pub struct Row {
     /// When it was sent (Unix seconds): the order.
     #[serde(skip)]
     pub sent: i64,
+    /// By conversation (`Ask::threads`): its conversation, the same for all
+    /// its rows (its head's address); empty otherwise.
+    pub thread: String,
+    /// On a conversation's head: how many messages it holds; 1 alone.
+    pub size: usize,
+    /// A row inside a conversation, under its head: folded until opened.
+    pub member: bool,
+    /// The picture beside it (`faces`), as a file URL: the window's to fill; "" for its initials.
+    pub face: String,
 }
 
 /// An address's mark: its first letter in its tint.
@@ -490,6 +504,9 @@ struct Listed<'a> {
     topic: Option<crate::topics::rules::Tagged>,
     /// Ranked: the first opens.
     copies: Vec<Copy<'a>>,
+    /// The chip shows it: it may head a conversation. Not so: one of your own
+    /// messages, listed by conversation to sit among the others (`Ask::threads`).
+    head: bool,
 }
 
 /// One copy of a message, as a folder's index gives it.
@@ -560,6 +577,50 @@ fn topic_of(world: &World, card: &Card, copies: &[Copy], address: &Address, from
     let facts = crate::topics::rules::Facts { id: id.as_deref(), sender: sender.as_deref(), conversation: &conversation, folders: &folders, categories: &categories, verified_domain: verified, list_id: None, is_list: card.is_list, subject: Some(&card.subject) };
     let judged = id.as_deref().and_then(|id| world.topic_judged.of(id));
     crate::topics::rules::with_model(&world.topics, &world.topics_said, &facts, Some(&world.topic_presets), judged)
+}
+
+/// Messages by conversation (`Ask::threads`), newest first in: each
+/// conversation that holds a message the chip shows (`Listed::head`), under
+/// the newest such message, then the rest of it oldest first, your own among
+/// them; the conversations by their last message, yours included. `rows`
+/// conversations at most, and whether more follow. Each comes with its
+/// conversation's key (its head's address), its size on the head, and
+/// whether it is a member under the head.
+fn by_conversation(listed: Vec<Listed>, rows: usize) -> (Vec<(Listed, String, usize, bool)>, bool) {
+    let groups = crate::threads::group_ids(&listed.iter().map(|l| crate::threads::ids_of_line(l.copies[0].line)).collect::<Vec<_>>());
+    let mut by_group: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
+    for (i, g) in groups.iter().enumerate() {
+        by_group.entry(*g).or_default().push(i);
+    }
+    // Newest first already: a conversation's first head is its newest; its first member its last activity.
+    let mut ordered: Vec<(usize, usize, Vec<usize>)> = by_group.into_values().filter_map(|members| Some((members[0], *members.iter().find(|&&i| listed[i].head)?, members))).collect();
+    ordered.sort_unstable_by_key(|(last, head, _)| (*last, *head));
+    let more = ordered.len() > rows;
+    ordered.truncate(rows);
+    let mut place: Vec<Option<(usize, usize)>> = vec![None; listed.len()];
+    for (n, (_, head, members)) in ordered.iter().enumerate() {
+        place[*head] = Some((n, 0));
+        let mut rest: Vec<usize> = members.iter().copied().filter(|i| i != head).collect();
+        rest.reverse();
+        for (k, i) in rest.into_iter().enumerate() {
+            place[i] = Some((n, k + 1));
+        }
+    }
+    let sizes: Vec<usize> = ordered.iter().map(|(_, _, m)| m.len()).collect();
+    let mut out: Vec<(usize, usize, Listed)> = listed.into_iter().zip(place).filter_map(|(l, p)| p.map(|(n, k)| (n, k, l))).collect();
+    out.sort_unstable_by_key(|(n, k, _)| (*n, *k));
+    let mut threads: Vec<String> = Vec::new();
+    let result = out
+        .into_iter()
+        .map(|(n, k, l)| {
+            if k == 0 {
+                threads.push(l.uri.clone());
+            }
+            let thread = threads.get(n).cloned().unwrap_or_default();
+            (l, thread, if k == 0 { sizes[n] } else { 1 }, k > 0)
+        })
+        .collect();
+    (result, more)
 }
 
 /// Whether Sioul's checks find a message's sender forged, as its row would say it.
@@ -877,23 +938,35 @@ fn page_of_windows(addresses: &[Address], world: &World, ask: &Ask, hidden: &BTr
             Chip::Sent => sent_kind,
             Chip::Spam => spam.is_some(),
         };
-        if !shown {
+        // By conversation, your own mail sits among the rest, whatever the chip (but spam's).
+        let own_member = ask.threads && !shown && sent_kind && spam.is_none() && ask.chip != Chip::Spam;
+        if !shown && !own_member {
             continue;
         }
         // Its topic: spam has none.
         let topic = if world.topics.is_empty() || spam.is_some() { None } else { topic_of(world, &card, &copies, &addresses[first.address], from_own, addresses) };
-        if !ask.topic.is_empty() && topic.as_ref().map(|t| world.topics[t.topic].id.as_str()) != Some(ask.topic.as_str()) {
+        // A topic's filter keeps its mail alone; by conversation, your own stays to sit among it.
+        let topic_kept = ask.topic.is_empty() || topic.as_ref().map(|t| world.topics[t.topic].id.as_str()) == Some(ask.topic.as_str());
+        if !topic_kept && !(ask.threads && sent_kind) {
             continue;
         }
+        let head = shown && topic_kept;
         let sent = copies.iter().map(|c| c.sent).min().unwrap_or(first.sent);
-        listed.push(Listed { uri, card, held, kinds, spam, flag: flag_word, sent_kind, received_kind, unread_here, read, acting, from_own, stranger, sent, topic, copies });
+        listed.push(Listed { uri, card, held, kinds, spam, flag: flag_word, sent_kind, received_kind, unread_here, read, acting, from_own, stranger, sent, topic, copies, head });
     }
     // Newest first; a page of rows a window at most, "Earlier messages" showing more.
     listed.sort_by(|a, b| b.sent.cmp(&a.sent).then_with(|| a.copies[0].path.as_os_str().cmp(b.copies[0].path.as_os_str())));
-    let more = listed.len() > ask.rows.max(1);
-    listed.truncate(ask.rows.max(1));
+    // By conversation: each one under its newest message the chip shows, the
+    // rest oldest first; `rows` counts conversations. Else each message alone.
+    let (listed, more) = if ask.threads {
+        by_conversation(listed, ask.rows.max(1))
+    } else {
+        let more = listed.len() > ask.rows.max(1);
+        listed.truncate(ask.rows.max(1));
+        (listed.into_iter().map(|l| (l, String::new(), 1, false)).collect(), more)
+    };
     let mut rows = Vec::with_capacity(listed.len());
-    for Listed { uri, card, held, kinds, spam, flag, sent_kind, received_kind, unread_here, read, acting, from_own, stranger, sent, topic, copies } in listed {
+    for (Listed { uri, card, held, kinds, spam, flag, sent_kind, received_kind, unread_here, read, acting, from_own, stranger, sent, topic, copies, head: _ }, thread, size, member) in listed {
         let first = &copies[0];
         let address = &addresses[first.address];
         let outgoing = !received_kind && sent_kind;
@@ -965,7 +1038,30 @@ fn page_of_windows(addresses: &[Address], world: &World, ask: &Ask, hidden: &BTr
                 _ => String::new(),
             },
             sent,
+            thread,
+            size,
+            member,
+            face: String::new(),
         });
+    }
+    // A conversation's head carries the dot when any message of it waits to be read.
+    let mut at = 0;
+    while at < rows.len() {
+        let end = at + rows[at].size.max(1);
+        if rows[at].size > 1 && end <= rows.len() {
+            let any = rows[at..end].iter().any(|r| r.unread);
+            rows[at].unread = any;
+            // Its answers stay under its day (the list's sections are days), each
+            // saying its own day when it is another.
+            let day = rows[at].day.clone();
+            for member in &mut rows[at + 1..end] {
+                if member.day != day {
+                    member.time = format!("{} {}", member.day, member.time);
+                    member.day = day.clone();
+                }
+            }
+        }
+        at = end;
     }
     // The filter shows no address: its own state says so, nothing more.
     let none_shown = ask.filter.is_some() && !passes.contains(&true);
@@ -1447,6 +1543,37 @@ mod tests {
         let every = stand.page(&world, &Ask { chip: Chip::Every, ..Ask::default() }, &BTreeSet::new());
         assert!(every.rows.iter().filter(|r| r.subject != "Received").all(|r| r.kinds == ["sent"] && !r.unread), "{:?}", every.rows.iter().map(|r| (&r.subject, &r.kinds)).collect::<Vec<_>>());
         assert_eq!(Chip::parse("every"), Chip::Every);
+    }
+
+    /// By conversation (9 December 2026): each conversation once, under its
+    /// newest message the chip shows, the rest of it oldest first with your
+    /// answers from Sent among them; your own mail outside any such
+    /// conversation stays out of All; `rows` counts conversations.
+    #[test]
+    fn conversations_interleave_your_answers() {
+        let stand = Stand::new("threads");
+        let hour = 3600;
+        stand.put(0, "INBOX", 1, "first@example.org", "Ana <ana@example.org>", "noa@work.example.org", "Plans", NOW - 5 * hour, NOW - 5 * hour, "S", "", "…");
+        stand.put(0, "Sent", 2, "reply@example.org", "Noa <noa@work.example.org>", "Ana <ana@example.org>", "Re: Plans", NOW - 4 * hour, NOW - 4 * hour, "S", "In-Reply-To: <first@example.org>\r\n", "…");
+        stand.put(1, "INBOX", 3, "again@example.org", "Ana <ana@example.org>", "noa@home.example.org", "Re: Plans", NOW - 3 * hour, NOW - 3 * hour, "", "References: <first@example.org> <reply@example.org>\r\n", "…");
+        stand.put(0, "INBOX", 4, "other@example.org", "Ben <ben@example.org>", "noa@work.example.org", "Other", NOW - hour, NOW - hour, "S", "", "…");
+        stand.put(0, "Sent", 5, "lone@example.org", "Noa <noa@work.example.org>", "Iris <iris@example.org>", "Lone sent", NOW - hour / 2, NOW - hour / 2, "S", "", "…");
+        let world = world_at(crate::areas::Time::Any, "", "ana@example.org");
+        let flat = stand.page(&world, &Ask::default(), &BTreeSet::new());
+        assert_eq!(subjects(&flat), ["Other", "Re: Plans", "Plans"]);
+        assert!(flat.rows.iter().all(|r| r.thread.is_empty() && r.size == 1 && !r.member));
+        let threaded = stand.page(&world, &Ask { threads: true, ..Ask::default() }, &BTreeSet::new());
+        let shape: Vec<(&str, usize, bool, &[&str])> = threaded.rows.iter().map(|r| (r.subject.as_str(), r.size, r.member, r.kinds.as_slice())).collect();
+        assert_eq!(shape, [("Other", 1, false, &["received"][..]), ("Re: Plans", 3, false, &["received"][..]), ("Plans", 1, true, &["received"][..]), ("Re: Plans", 1, true, &["sent"][..])]);
+        assert!(threaded.rows[1..].iter().all(|r| r.thread == threaded.rows[1].uri), "one key for the conversation");
+        assert!(threaded.rows[1].unread, "the head says something in it waits to be read");
+        assert!(threaded.rows[2..].iter().all(|r| r.day == threaded.rows[1].day), "its answers stay under its day");
+        // A page of one conversation: the newest alone, more to come.
+        let one = stand.page(&world, &Ask { threads: true, rows: 1, ..Ask::default() }, &BTreeSet::new());
+        assert_eq!((subjects(&one), one.more), (vec!["Other"], true));
+        // Under Sent, your own messages head their conversations.
+        let sent = stand.page(&world, &Ask { chip: Chip::Sent, threads: true, ..Ask::default() }, &BTreeSet::new());
+        assert_eq!(subjects(&sent).first(), Some(&"Lone sent"));
     }
 
     /// The window's list has no horizon (`windows` at 0, 8 November 2026):
