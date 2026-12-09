@@ -841,6 +841,67 @@ Item {
             }
         }
 
+        // Phase 6: texts, bookmarks, projects and the clock appear by their declarations alone, under
+        // their groups, on a phone where the list gives way to a type's events; the clock's first field
+        // offers its moments; its hour is typed as a time; a bookmark's own actions follow a bookmark
+        // alone; after the clock, a notice and nothing that makes a task.
+        function test_texts_bookmarks_projects_and_the_clock_by_their_declarations() {
+            const before = JSON.parse(JSON.stringify(mock.catalogue))
+            const added = JSON.parse(JSON.stringify(mock.catalogue))
+            added.groups.push({ id: "moments", name: "Moments" })
+            added.types[0].actions.forEach(a => a.after = ["message"])
+            // A task from a model follows anything but the clock, as the declarations say.
+            added.types.forEach(t => t.actions.filter(a => a.id === "make").forEach(a => a.after = ["message", "text", "bookmark", "project"]))
+            added.types.push({ id: "text", group: "sent", name: "A text", available: true, phase: 6,
+                events: [{ id: "arrives", name: "arrives", available: true, phase: 6 }],
+                fields: [{ id: "words", name: "its words", tests: [{ id: "has-words", name: "has the words", value: "words" }], open: false, proof: false, available: true, phase: 6 }],
+                actions: [] })
+            added.types.push({ id: "bookmark", group: "kept", name: "A bookmark", available: true, phase: 6,
+                events: [{ id: "is-made", name: "is added", available: true, phase: 6 }],
+                fields: [{ id: "domain", name: "its site", tests: [{ id: "contains", name: "contains", value: "text" }], open: false, proof: false, available: true, phase: 6 }],
+                actions: [{ id: "give-category", group: "self", name: "give it a category", available: true, phase: 6, after: ["bookmark"], params: [{ id: "category", name: "The category", value: "text", required: true, fixed: true, from: [] }] }] })
+            added.types.push({ id: "project", group: "kept", name: "A project", available: true, phase: 6,
+                events: [{ id: "state-changes", name: "changes state", available: true, phase: 6 }],
+                fields: [{ id: "state", name: "where it stands", tests: [{ id: "is", name: "is", value: "choice" }], choices: [{ id: "open", name: "open", available: true, phase: 6 }, { id: "closed", name: "closed", available: true, phase: 6 }], open: false, proof: false, available: true, phase: 6 }],
+                actions: [] })
+            added.types.push({ id: "clock", group: "moments", name: "The clock", available: true, phase: 6,
+                events: [{ id: "moment-begins", name: "a moment of your day begins", available: true, phase: 6 }],
+                fields: [{ id: "moment", name: "which moment", tests: [{ id: "is", name: "is", value: "choice" }], choices: [{ id: "work", name: "work", available: true, phase: 6 }, { id: "pause", name: "a pause", available: true, phase: 6 }], open: false, proof: false, available: true, phase: 6 },
+                         { id: "hour", name: "the time it begins", tests: [{ id: "after", name: "after", value: "time" }], open: false, proof: false, available: true, phase: 6 }],
+                actions: [] })
+            mock.catalogue = added
+            try {
+                tab.edit(null)
+                const form = editor()
+                tryVerify(() => form.opened)
+                verify(form.narrow, "this file's window is a phone's")
+                for (const id of ["text", "bookmark", "project", "clock"]) {
+                    const object = find(form.contentItem, "ruleObject:" + id)
+                    verify(object !== null && object.enabled, id + ", by its declaration alone")
+                }
+                form.pickType("clock")
+                verify(!find(form.contentItem, "ruleObjects").visible, "a phone: the clock's events alone")
+                form.chooseWhen("clock", "moment-begins")
+                compare(form.draft.when.if[0].field, "moment", "the clock's first field, offered at once")
+                compare(find(find(form.contentItem, "ruleValue"), "ruleValueChoice").model.map(m => m.text).join(","), "work,a pause", "its moments")
+                form.setField(0, "hour")
+                tryVerify(() => find(find(form.contentItem, "ruleValue"), "ruleValueText") !== null && find(find(form.contentItem, "ruleValue"), "ruleValueText").visible, 2000, "a time, typed")
+                const names = () => find(form.contentItem, "ruleAction").model.map(m => m.text).sort().join(",")
+                compare(names(), "tell you", "after the clock, a notice alone")
+                form.chooseWhen("bookmark", "is-made")
+                verify(names().indexOf("give it a category") >= 0 && names().indexOf("make a task from a model") >= 0, names())
+                form.chooseWhen("text", "arrives")
+                verify(names().indexOf("give it a category") < 0 && names().indexOf("make a task from a model") >= 0, names())
+                form.chooseWhen("project", "state-changes")
+                compare(find(find(form.contentItem, "ruleValue"), "ruleValueChoice").model.map(m => m.text).join(","), "open,closed")
+                compare(past(form.contentItem, []).join("; "), "", "nothing past the window's edge")
+                form.close()
+                tryVerify(() => !form.opened)
+            } finally {
+                mock.catalogue = before
+            }
+        }
+
         // Then: an action across types, a parameter fixed or taken from the message; the
         // preview's count; Save sends the rule as edited, the past unticked.
         function test_an_action_its_parameters_the_preview_and_save() {
