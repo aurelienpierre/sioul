@@ -576,6 +576,10 @@ pub(crate) fn switch_many(qt: &QtThread, shared: &Arc<Shared>, rules: Vec<String
 fn preset_switched(id: &str, on: bool) -> Result<(), String> {
     let config = load_config();
     let mut set = sioul_core::wiring::call::preset_settings(&config, id);
+    // Turned on again: from now on every device, as the settings travel (`wiring::engine::turned_on`).
+    if on && !sioul_core::wiring::call::preset_on(&config, id) {
+        set.since = Some(jiff::Timestamp::now().as_second());
+    }
     set.on = Some(on);
     if set.ways.as_ref().is_some_and(Vec::is_empty) {
         set.ways = None;

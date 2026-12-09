@@ -600,6 +600,25 @@ fn a_preset_turned_on_again_acts_from_then() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// A2 (review of rules-3-4): a phone that did not run while a moved preset
+/// was off (its own record still says on from the move) acts from the moment
+/// the switch was turned on again elsewhere, which the settings carry.
+#[test]
+fn a_preset_turned_on_again_elsewhere_acts_from_then_here_too() {
+    let dir = scratch("on-again-elsewhere");
+    let path = dir.join("presets-on.toml");
+    let phases = std::collections::BTreeMap::from([(4u8, 100)]);
+    let with = |since: Option<i64>| {
+        let mut config = crate::config::Config::default();
+        config.presets.insert("paper-renewal-told".into(), crate::config::PresetSettings { on: Some(true), since, ..Default::default() });
+        config
+    };
+    assert_eq!(crate::wiring::engine::turned_on(&path, &with(None), &phases, 500).get("paper-renewal-told"), Some(&100), "the phone: on from the move");
+    // Off and on again on the computer, the phone asleep meanwhile: the settings say when.
+    assert_eq!(crate::wiring::engine::turned_on(&path, &with(Some(900)), &phases, 1000).get("paper-renewal-told"), Some(&900), "from the switch's moment");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// M1: a letter's project tried again (the rule's project missing at first)
 /// is set only where the letter has none: one chosen meanwhile stays.
 #[test]
