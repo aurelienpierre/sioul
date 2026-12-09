@@ -5973,6 +5973,10 @@ fn message_json(key: &str) -> String {
         let mut shown = view::message_from(opened.as_deref().unwrap_or(&raw), &path, &triaged, &own, tr(), protection)?;
         shown.role = mail::locate(key).and_then(|(account, file)| sioul_sync::mailbox::folder_of(&account, &file)).map(|f| f.role);
         shown.unsubscribe = mail::unsubscribe_view(&world.config, &world.senders, &triaged);
+        // Sent and not delivered: the delivery report tied to it, which the mark opens (`view::undelivered`).
+        if !shown.uri.is_empty() {
+            shown.undelivered = view::undelivered(&sioul_core::links::LocalLinks::load(&sioul_core::links::LocalLinks::default_path())).remove(&shown.uri).unwrap_or_default();
+        }
         Some(shown)
     });
     shown.map_or_else(String::new, |m| json(&m))

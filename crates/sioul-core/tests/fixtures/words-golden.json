@@ -3286,6 +3286,9 @@
    "impossible de remettre",
    "rapport de non-remise",
    "retour à l'expéditeur",
+   "non délivré",
+   "échec de remise",
+   "échec de la distribution",
    "undelivered mail returned to sender",
    "delivery status notification",
    "mail delivery failed",
@@ -3293,7 +3296,10 @@
    "delivery has failed",
    "returned mail",
    "could not be delivered",
-   "message not delivered"
+   "message not delivered",
+   "failure notice",
+   "delivery failure",
+   "returned to sender"
   ],
   "kinds.renewal": [
    "renouvellement",

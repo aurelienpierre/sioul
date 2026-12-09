@@ -783,6 +783,39 @@ Panel {
                             color: reader.item ? reader.trustColor(reader.item.trust_level) : reader.theme.muted
                             elide: Text.ElideRight
                         }
+                        // Sent and not delivered (9 December 2026): the delivery report tied to it
+                        // (the preset "A delivery report is said on the message sent"), one tap away.
+                        RowLayout {
+                            objectName: "readerUndelivered"
+                            visible: reader.reading !== null && !!reader.reading.undelivered
+                            Layout.fillWidth: true
+                            spacing: 6
+
+                            Label {
+                                text: reader.sioul.text("mail-undelivered")
+                                textFormat: Text.PlainText
+                                font.weight: Font.DemiBold
+                                color: reader.theme.forged
+                                ToolTip.visible: undeliveredHover.hovered
+                                ToolTip.text: reader.sioul.text("mail-undelivered-tip")
+                                ToolTip.delay: 400
+
+                                HoverHandler {
+                                    id: undeliveredHover
+                                }
+                            }
+                            Button {
+                                objectName: "readerUndeliveredOpen"
+                                flat: true
+                                font.pixelSize: 13
+                                text: reader.sioul.text("mail-undelivered-open")
+                                Accessible.description: reader.sioul.text("mail-undelivered-tip")
+                                onClicked: reader.window.openThing({ kind: "mail", uri: reader.reading.undelivered })
+                            }
+                            Item {
+                                Layout.fillWidth: true
+                            }
+                        }
                         // Its topic, quietly, and why; "Topic…" to give one, change it or take it off.
                         RowLayout {
                             objectName: "readerTopic"

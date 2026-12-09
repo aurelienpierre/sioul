@@ -1119,3 +1119,131 @@ fn each_account_its_index_and_a_route_reads_its_first_lines() {
     assert!(!before, "past the first lines");
     let _ = std::fs::remove_dir_all(&base);
 }
+
+/// A delivery report of one kind, arrived after the message it reports
+/// (`sale-5@shop.example.org`, in Sent), on a blank profile: what Sioul
+/// recognises in it, and the report the sent message's "Not delivered"
+/// opens (`view::undelivered`: the tie "bounce-said" made), none unmarked.
+/// The words read: `languages`' packs, else the first ones.
+fn report_on_sent(name: &str, languages: &[&str], report: &str) -> (Vec<&'static str>, Option<String>) {
+    crate::config::stand_ins_only();
+    let base = scratch(name);
+    let desk = Device::new(&base, "desk");
+    let tr = Translator::new("en");
+    desk.store_in(".Sent", 5, "You <you@you.example.org>", "", "About my order", "2026-11-22", &[]);
+    let bounce = raw_in(&desk, "", 8, "10:05", report);
+    let mut engine = desk.engine(&[], Scanned::Clean);
+    engine.mail_roots = vec![crate::mailindex::Root { account: "home".into(), path: desk.mail.clone(), folders: Vec::new() }];
+    if !languages.is_empty() {
+        let mut config = Config::default();
+        config.words.insert("languages".into(), toml::Value::Array(languages.iter().map(|l| toml::Value::String((*l).to_string())).collect()));
+        engine.words = crate::words::Words::of(&config);
+    }
+    let judged = engine.judge(std::slice::from_ref(&bounce));
+    let kinds = super::message::kinds_of(&judged[0], &engine.words);
+    engine.on_arrival(&judged, false, &tr);
+    let marked = crate::view::undelivered(&desk.ties()).get("mid:sale-5@shop.example.org").cloned();
+    let _ = std::fs::remove_dir_all(&base);
+    (kinds, marked)
+}
+
+/// A report's head, from `from` at `domain`, proven by its domain's signature.
+fn report_head(from: &str, domain: &str, subject: &str, content_type: &str) -> String {
+    format!("From: {from}\r\nTo: you@you.example.org\r\nSubject: {subject}\r\nMessage-ID: <dsn-1@{domain}>\r\nAuthentication-Results: mx.provider.example; spf=pass smtp.mailfrom={domain}; dkim=pass header.d={domain}\r\nDate: Sun, 22 Nov 2026 10:05:00 +0000\r\nMIME-Version: 1.0\r\nContent-Type: {content_type}\r\n\r\n")
+}
+
+/// The message sent, as a report returns it: its headers, its text.
+const RETURNED: &str = "Message-ID: <sale-5@shop.example.org>\r\nFrom: You <you@you.example.org>\r\nTo: friend@elsewhere.example\r\nSubject: About my order\r\nDate: Sun, 22 Nov 2026 10:00:00 +0000\r\n\r\nPrint: To Ann, 50 EUR.\r\n";
+
+/// A standard report (RFC 3464: multipart/report, its message/delivery-status
+/// saying "failed"), the whole message returned as message/rfc822 and no
+/// In-Reply-To: the Message-ID inside the returned message finds it.
+#[test]
+fn a_standard_report_marks_the_message_it_returns() {
+    let report = report_head("Mail Delivery System <MAILER-DAEMON@mx.example.net>", "mx.example.net", "Undelivered Mail Returned to Sender", "multipart/report; report-type=delivery-status; boundary=\"r\"")
+        + "--r\r\nContent-Type: text/plain\r\n\r\nYour message could not be delivered to one or more recipients.\r\n--r\r\nContent-Type: message/delivery-status\r\n\r\nReporting-MTA: dns; mx.example.net\r\n\r\nFinal-Recipient: rfc822; friend@elsewhere.example\r\nAction: failed\r\nStatus: 5.1.1\r\n--r\r\nContent-Type: message/rfc822\r\n\r\n"
+        + RETURNED
+        + "--r--\r\n";
+    let (kinds, marked) = report_on_sent("dsn-standard", &[], &report);
+    assert!(kinds.contains(&"bounce"), "{kinds:?}");
+    assert_eq!(marked.as_deref(), Some("mid:dsn-1@mx.example.net"));
+}
+
+/// A server's own wording, no standard part (Exim's): its daemon and its
+/// subject, the message returned in the text.
+#[test]
+fn a_daemon_s_plain_notice_marks_the_message_it_returns() {
+    let report = report_head("Mail Delivery System <Mailer-Daemon@mx.example.net>", "mx.example.net", "Mail delivery failed: returning message to sender", "text/plain; charset=us-ascii")
+        + "This message was created automatically by mail delivery software.\r\n\r\nA message that you sent could not be delivered to one or more of its recipients.\r\n\r\n  friend@elsewhere.example\r\n    mailbox unavailable\r\n\r\n------ This is a copy of the message, including all the headers. ------\r\n\r\n"
+        + RETURNED;
+    let (kinds, marked) = report_on_sent("dsn-plain", &[], &report);
+    assert!(kinds.contains(&"bounce"), "{kinds:?}");
+    assert_eq!(marked.as_deref(), Some("mid:dsn-1@mx.example.net"));
+}
+
+/// A postmaster's notice in each language of the words' packs: its subject
+/// as servers write it in that language.
+#[test]
+fn a_postmaster_s_notice_in_each_language_marks_the_message() {
+    for (language, subject) in [("fr", "Non remis : About my order"), ("de", "Unzustellbar: About my order"), ("es", "No se puede entregar: About my order"), ("it", "Non recapitabile: About my order"), ("en", "Returned mail: see transcript for details")] {
+        let report = report_head("postmaster@mx.example.net", "mx.example.net", subject, "text/plain; charset=utf-8") + "Delivery has failed.\r\n\r\n" + RETURNED;
+        let (kinds, marked) = report_on_sent(&format!("dsn-{language}"), &[language, "en"], &report);
+        assert!(kinds.contains(&"bounce"), "{language}: {kinds:?}");
+        assert_eq!(marked.as_deref(), Some("mid:dsn-1@mx.example.net"), "{language}");
+    }
+    // The same subject from anyone but a server's daemon is no report.
+    let shop = report_head("Shop <news@mx.example.net>", "mx.example.net", "Unzustellbar: About my order", "text/plain; charset=utf-8") + "Hello.\r\n" + RETURNED;
+    let (kinds, marked) = report_on_sent("dsn-not-daemon", &["de", "en"], &shop);
+    assert!(!kinds.contains(&"bounce") && marked.is_none(), "{kinds:?}");
+}
+
+/// Gmail's report: "Mail Delivery Subsystem", "Delivery Status Notification (Failure)".
+#[test]
+fn gmail_s_report_marks_the_message_it_returns() {
+    let report = report_head("Mail Delivery Subsystem <mailer-daemon@googlemail.com>", "googlemail.com", "Delivery Status Notification (Failure)", "multipart/report; report-type=delivery-status; boundary=\"g\"")
+        + "--g\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\nAddress not found\r\nYour message wasn't delivered to friend@elsewhere.example because the address couldn't be found.\r\n--g\r\nContent-Type: message/delivery-status\r\n\r\nReporting-MTA: dns; googlemail.com\r\n\r\nFinal-Recipient: rfc822; friend@elsewhere.example\r\nAction: failed\r\nStatus: 5.1.1\r\nDiagnostic-Code: smtp; 550 5.1.1 The email account that you tried to reach does not exist.\r\n--g\r\nContent-Type: message/rfc822\r\n\r\n"
+        + RETURNED
+        + "--g--\r\n";
+    let (kinds, marked) = report_on_sent("dsn-gmail", &[], &report);
+    assert!(kinds.contains(&"bounce"), "{kinds:?}");
+    assert_eq!(marked.as_deref(), Some("mid:dsn-1@googlemail.com"));
+}
+
+/// Exchange's report: "Undeliverable:", signed "Microsoft Outlook" from your
+/// server's own system mailbox (set aside for that borrowed name, said all
+/// the same), the returned headers alone (text/rfc822-headers); and the same
+/// notice without its standard part, known by its sender and its subject. A
+/// "Microsoft Outlook" that is no server's daemon is never said.
+#[test]
+fn exchange_s_report_marks_the_message_it_returns() {
+    let from = "Microsoft Outlook <MicrosoftExchange329e71ec88ae4615bbc36ab6ce41109e@corp.example.net>";
+    let headers = RETURNED.split("\r\n\r\n").next().unwrap().to_string() + "\r\n";
+    let report = report_head(from, "corp.example.net", "Undeliverable: About my order", "multipart/report; report-type=delivery-status; boundary=\"x\"")
+        + "--x\r\nContent-Type: text/plain; charset=us-ascii\r\n\r\nYour message to friend@elsewhere.example couldn't be delivered.\r\n--x\r\nContent-Type: message/delivery-status\r\n\r\nReporting-MTA: dns;corp.example.net\r\n\r\nFinal-recipient: RFC822; friend@elsewhere.example\r\nAction: failed\r\nStatus: 5.4.1\r\n--x\r\nContent-Type: text/rfc822-headers\r\n\r\n"
+        + &headers
+        + "--x--\r\n";
+    let (kinds, marked) = report_on_sent("dsn-exchange", &[], &report);
+    assert!(kinds.contains(&"bounce"), "{kinds:?}");
+    assert_eq!(marked.as_deref(), Some("mid:dsn-1@corp.example.net"));
+    let plain = report_head(from, "corp.example.net", "Undeliverable: About my order", "text/plain; charset=us-ascii") + "Your message couldn't be delivered.\r\n\r\n" + &headers;
+    let (kinds, marked) = report_on_sent("dsn-exchange-plain", &[], &plain);
+    assert!(kinds.contains(&"bounce"), "{kinds:?}");
+    assert_eq!(marked.as_deref(), Some("mid:dsn-1@corp.example.net"));
+    let o365 = report.replace("MicrosoftExchange329e71ec88ae4615bbc36ab6ce41109e@", "postmaster@");
+    assert_eq!(report_on_sent("dsn-exchange-o365", &[], &o365).1.as_deref(), Some("mid:dsn-1@corp.example.net"), "Microsoft 365's: from your domain's postmaster");
+    let posing = report.replace("MicrosoftExchange329e71ec88ae4615bbc36ab6ce41109e@", "support@");
+    assert_eq!(report_on_sent("dsn-exchange-posing", &[], &posing).1, None, "a borrowed name from no daemon: never said");
+}
+
+/// A report that says delivery is only delayed (`Action: delayed`) is no
+/// failure, whatever its subject: the message may still arrive, and stays unmarked.
+#[test]
+fn a_delayed_report_leaves_the_message_unmarked() {
+    let report = report_head("Mail Delivery Subsystem <mailer-daemon@googlemail.com>", "googlemail.com", "Delivery Status Notification (Delay)", "multipart/report; report-type=delivery-status; boundary=\"d\"")
+        + "--d\r\nContent-Type: text/plain\r\n\r\nYour message to friend@elsewhere.example has been delayed. We'll retry for 46 more hours.\r\n--d\r\nContent-Type: message/delivery-status\r\n\r\nFinal-Recipient: rfc822; friend@elsewhere.example\r\nAction: delayed\r\nStatus: 4.4.1\r\n--d\r\nContent-Type: message/rfc822\r\n\r\n"
+        + RETURNED
+        + "--d--\r\n";
+    let (kinds, marked) = report_on_sent("dsn-delayed", &[], &report);
+    assert!(!kinds.contains(&"bounce"), "{kinds:?}");
+    assert_eq!(marked, None);
+}

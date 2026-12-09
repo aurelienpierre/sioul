@@ -382,7 +382,7 @@ payment_refused = ["paiement refusé", "paiement rejeté", "échec de paiement",
 sign_in_notice = ["nouvelle connexion", "connexion à votre compte", "nouvel appareil connecté", "tentative de connexion", "alerte de sécurité", "connexion depuis un nouvel appareil"]
 site_waits = ["nouveau message dans votre espace", "un nouveau message vous attend", "vous avez reçu un nouveau message", "un nouveau document est disponible", "nouveau document disponible", "votre relevé est disponible", "un document vous attend", "consultez votre espace", "connectez-vous à votre espace"]
 parcel = ["votre colis", "a été expédié", "a été expédiée", "en cours de livraison", "a été livré", "a été livrée", "numéro de suivi", "disponible en point relais", "prêt à être retiré", "tentative de livraison"]
-bounce = ["non remis", "échec de la remise", "message non distribué", "impossible de remettre", "rapport de non-remise", "retour à l'expéditeur"]
+bounce = ["non remis", "échec de la remise", "message non distribué", "impossible de remettre", "rapport de non-remise", "retour à l'expéditeur", "non délivré", "échec de remise", "échec de la distribution"]
 renewal = ["renouvellement", "renouveler votre", "arrive à échéance", "expire bientôt", "va expirer", "reconduction", "sera renouvelé", "sera renouvelée"]
 
 # Voicemail an operator sends by mail (voicemail.rs).

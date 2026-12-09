@@ -183,3 +183,9 @@ common = [
     "sind", "haben", "hat", "bitte", "oder", "aber", "noch", "nur", "wie", "uns", "unser", "unsere", "vielen",
     "dank", "sehr", "geehrte", "geehrter", "freundlichen", "grüßen", "hallo", "können", "wenn",
 ]
+
+
+# What a message is recognised as (the rules' kinds, wiring/message.rs): whole words or phrases of its subject.
+# A delivery report without its standard part, from a server's daemon or postmaster: the subjects servers write.
+[kinds]
+bounce = ["unzustellbar", "nicht zustellbar", "unzustellbare nachricht", "zustellung fehlgeschlagen", "nachricht konnte nicht zugestellt werden", "zustellungsfehler", "unzustellbare e-mail"]

@@ -275,10 +275,20 @@ pub fn held(judged: &Triaged) -> bool {
 /// in the screener, something proving who sent it, in no junk or trash
 /// folder: the one held mail a rule may act on, and only to say a delivery
 /// report on the message you sent (`tie-to-sent`), which needs that message
-/// here and writes nothing but a tie.
+/// here and writes nothing but a tie. Also one set aside for the brand its
+/// name borrows and nothing else, from a server's daemon: Exchange signs its
+/// reports "Microsoft Outlook" from your own server's postmaster, which the
+/// Porch sets aside as a borrowed name, rightly, and which stays set aside;
+/// only the tie is said. Its domain's own signature proves it, as any
+/// daemon's report: the brand adds nothing another daemon's name could not.
 fn report_in_screener(judged: &Triaged) -> bool {
-    let unproven = judged.trust == crate::trust::Trust::Forged || judged.reasons.contains(&crate::porch::Reason::NotAuthenticated);
-    judged.lane == Lane::Screener && !unproven && !in_junk_or_trash(&judged.card)
+    use crate::porch::Reason;
+    let unproven = judged.trust == crate::trust::Trust::Forged || judged.reasons.contains(&Reason::NotAuthenticated);
+    let borrowed_name_only = judged.lane == Lane::SetAside
+        && judged.reasons.iter().any(|r| matches!(r, Reason::Impersonation { .. }))
+        && judged.reasons.iter().all(|r| matches!(r, Reason::Trust(_) | Reason::Impersonation { .. }))
+        && message::from_daemon(&judged.card);
+    (judged.lane == Lane::Screener || borrowed_name_only) && !unproven && !in_junk_or_trash(&judged.card)
 }
 
 /// Whether a message's file lies in its account's junk or trash folder.

@@ -1015,6 +1015,10 @@ ui-more-folders = More folders
 ui-no-mail-accounts = No mail account yet: add one in Accounts.
 ui-folders = Back to the folders
 mail-views = Addresses and folders
+# A message you sent that a delivery report says did not arrive (its mark in the lists and on the message).
+mail-undelivered = Not delivered
+mail-undelivered-tip = A delivery report says this message did not reach someone. The report says who, and why.
+mail-undelivered-open = Open the report
 mail-views-all = All folders…
 mail-view-choose = { $view }: choose what the list shows
 mail-view-choose-tip = Choose what the list shows: every address, the drafts, or one address

@@ -273,9 +273,12 @@ fn scan(search: &Search, generation: u64, hidden: &BTreeSet<PathBuf>) -> Option<
 /// Each row's picture (`faces`); asked of the web only for mail neither spam nor forged.
 fn with_faces(shared: &Shared, mut rows: Vec<Row>) -> Vec<Row> {
     let faces = crate::faces::faces(shared);
+    // Sent and not delivered: the report tied to it (`view::undelivered`).
+    let undelivered = view::undelivered(&sioul_core::links::LocalLinks::load(&sioul_core::links::LocalLinks::default_path()));
     for row in &mut rows {
         let item = &mut row.item;
         item.face = if item.spam.is_empty() && item.trust_level != "forged" { crate::faces::picture(shared, &faces, &item.address) } else { faces.picture(&item.address) };
+        item.undelivered = undelivered.get(&item.uri).cloned().unwrap_or_default();
     }
     rows
 }
@@ -308,6 +311,8 @@ fn empty_item(path: &Path) -> view::MailItem {
         size: 1,
         member: false,
         face: String::new(),
+        uri: String::new(),
+        undelivered: String::new(),
         spam: String::new(),
         topic: view::RowTopic::default(),
     }

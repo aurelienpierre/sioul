@@ -333,6 +333,9 @@ pub struct World {
     pub topic_presets: std::sync::Arc<crate::topics::presets::Matcher>,
     /// What the topics' table judged of the mail kept here (`topics::judging`): the last word.
     pub topic_judged: crate::topics::judging::Judgments,
+    /// The messages you sent that a delivery report says were not delivered,
+    /// each with the report's address (`view::undelivered`).
+    pub undelivered: BTreeMap<String, String>,
 }
 
 impl World {
@@ -359,6 +362,7 @@ impl World {
             topics_said: crate::topics::labels::Said::load(),
             topic_presets: crate::topics::presets::Matcher::current(),
             topic_judged: crate::topics::judging::Judgments::load(&crate::topics::judging::table_path()),
+            undelivered: crate::view::undelivered(&crate::links::LocalLinks::load(&crate::links::LocalLinks::default_path())),
         }
     }
 }
@@ -434,6 +438,8 @@ pub struct Row {
     pub member: bool,
     /// The picture beside it (`faces`), as a file URL: the window's to fill; "" for its initials.
     pub face: String,
+    /// Sent and not delivered: the delivery report's address (`World::undelivered`), which its mark opens; "" for most.
+    pub undelivered: String,
 }
 
 /// An address's mark: its first letter in its tint.
@@ -1003,6 +1009,8 @@ fn page_of_windows(addresses: &[Address], world: &World, ask: &Ask, hidden: &BTr
             );
             subject = tr.text("hostile-subject", None);
         }
+        // Sent and not delivered: the report tied to it (`World::undelivered`).
+        let undelivered = world.undelivered.get(&uri).cloned().unwrap_or_default();
         rows.push(Row {
             key: first.path.display().to_string(),
             keys: acting.iter().map(|&k| copies[k].path.display().to_string()).collect(),
@@ -1042,6 +1050,7 @@ fn page_of_windows(addresses: &[Address], world: &World, ask: &Ask, hidden: &BTr
             size,
             member,
             face: String::new(),
+            undelivered,
         });
     }
     // A conversation's head carries the dot when any message of it waits to be read.
@@ -1205,6 +1214,7 @@ mod tests {
             topics_said: crate::topics::labels::Said::default(),
             topic_presets: std::sync::Arc::default(),
             topic_judged: crate::topics::judging::Judgments::default(),
+            undelivered: BTreeMap::new(),
         }
     }
 
@@ -1253,6 +1263,12 @@ mod tests {
         let sent = stand.page(&world_at(crate::areas::Time::Work, "", ""), &Ask { chip: Chip::Sent, ..Ask::default() }, &BTreeSet::new());
         assert_eq!(subjects(&sent), ["A note to myself"]);
         assert_eq!(row(&sent, "A note to myself").kinds, vec!["sent"], "its two copies one row, your own");
+        // Sent and not delivered: the report tied to it marks its row (`World::undelivered`); none, no mark.
+        assert!(row(&sent, "A note to myself").undelivered.is_empty());
+        let mut told = world_at(crate::areas::Time::Work, "", "");
+        told.undelivered.insert(crate::links::mail_uri("self@example.org"), "mid:dsn-1@mx.example.net".into());
+        let marked = stand.page(&told, &Ask { chip: Chip::Sent, ..Ask::default() }, &BTreeSet::new());
+        assert_eq!(row(&marked, "A note to myself").undelivered, "mid:dsn-1@mx.example.net");
         // One address alone: what it holds, the list to both included.
         let work = stand.page(&world_at(crate::areas::Time::Work, "", ""), &Ask { account: stand.addresses[0].account.id.clone(), ..Ask::default() }, &BTreeSet::new());
         assert_eq!(subjects(&work), ["Dated ahead", "On both lists", "From yesterday"]);

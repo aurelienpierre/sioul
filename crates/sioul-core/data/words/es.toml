@@ -193,3 +193,9 @@ common = [
     "atentamente", "nuestro", "nuestra", "ya", "más", "sobre", "tiene", "tienes", "aquí", "está", "qué", "porque",
     "desde",
 ]
+
+
+# What a message is recognised as (the rules' kinds, wiring/message.rs): whole words or phrases of its subject.
+# A delivery report without its standard part, from a server's daemon or postmaster: the subjects servers write.
+[kinds]
+bounce = ["no se puede entregar", "no entregado", "mensaje no entregado", "error de entrega", "entrega fallida", "no se pudo entregar", "devuelto al remitente"]
