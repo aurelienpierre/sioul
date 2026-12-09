@@ -331,6 +331,11 @@ mod tests {
             let yahoo = async_imap::error::Error::No(" [AUTHENTICATIONFAILED] Authentication failed. ".into());
             assert_eq!(login_error(yahoo, host), SyncError::AppPassword(AppPasswords::Yahoo, "[AUTHENTICATIONFAILED] Authentication failed.".into()), "{host}");
         }
+        // Yahoo's own words for a password it refuses (9 December 2026, "Invalid credentials").
+        let yahoo = async_imap::error::Error::No("[AUTHENTICATIONFAILED] LOGIN Invalid credentials".into());
+        let refused = login_error(yahoo, "imap.mail.yahoo.com");
+        assert_eq!(refused, SyncError::AppPassword(AppPasswords::Yahoo, "[AUTHENTICATIONFAILED] LOGIN Invalid credentials".into()));
+        assert!(refused.wants_password() && refused.is_lasting());
         // A name that only looks like Yahoo's is any other server.
         let lookalike = async_imap::error::Error::No("[AUTHENTICATIONFAILED] Authentication failed.".into());
         assert!(matches!(login_error(lookalike, "imap.mail.yahoo.com.evil.example"), SyncError::Login(_)));

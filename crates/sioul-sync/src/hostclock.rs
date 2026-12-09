@@ -172,12 +172,75 @@ fn may_ask_at(host: &str, login: Option<&str>, now: i64) -> Result<(), SyncError
     };
     let Some(known) = hosts.host.get(host) else { return Ok(()) };
     if let Some(refused) = login.and_then(|login| known.refused.iter().find(|r| r.login == login)) {
-        return Err(SyncError::Login(if refused.said.is_empty() { "401".into() } else { refused.said.clone() }));
+        return Err(replayed(host, &refused.said));
     }
     if known.until > now {
         return Err(SyncError::Wait { host: host.to_string(), until: known.until });
     }
     Ok(())
+}
+
+/// A refusal kept, said again without the network, as the server's refusal
+/// was said: Google's and Yahoo's servers, which take app passwords only,
+/// with the page where each makes one (`crate::password_refused`), even
+/// after a restart. Until 9 December 2026 every refusal kept came back as a
+/// bare "refused the password", in the server's words ("Invalid
+/// credentials"), Yahoo's page lost. Microsoft's own words stay its own.
+fn replayed(host: &str, said: &str) -> SyncError {
+    if said.is_empty() {
+        return SyncError::Login("401".into());
+    }
+    if crate::microsoft::message_of(said).is_some() {
+        return SyncError::Login(said.to_string());
+    }
+    // `name:port`, the port taken off ("[::1]:993" keeps its brackets).
+    let name = host.rsplit_once(':').map_or(host, |(name, _)| name);
+    crate::password_refused(name, said)
+}
+
+/// The logins refused on this device, each with its host (`name:port`),
+/// whichever request met the refusal: the mail's watcher, sending, a search,
+/// a move, the calendars' sync, another process. Kept across restarts.
+pub fn logins_refused() -> Vec<(String, String)> {
+    let hosts = {
+        let _held = LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        load()
+    };
+    hosts.host.into_iter().flat_map(|(host, known)| known.refused.into_iter().map(move |r| (host.clone(), r.login))).collect()
+}
+
+/// The hosts `account` sends its password to, as the clock names them: its
+/// mail's receiving and sending servers, or its calendars' and contacts'
+/// servers (where discovery found them, else the address given). None for
+/// an account signed in with Google or Microsoft: no password goes anywhere.
+pub fn password_hosts(account: &sioul_core::config::Account) -> Vec<String> {
+    if account.auth.is_some() {
+        return Vec::new();
+    }
+    let mut hosts = Vec::new();
+    if account.is_dav() {
+        let homes = crate::dav::Homes::load(&account.id);
+        hosts.extend([homes.calendars, homes.contacts].into_iter().flatten().map(|url| of_url(&url)));
+        hosts.extend(account.url.as_deref().map(of_url));
+    } else {
+        hosts.extend(account.host.as_deref().map(|host| of_server(host, account.port_or_default())));
+        hosts.extend(account.smtp_host.as_deref().map(|host| of_server(host, account.smtp_port_or_default())));
+    }
+    hosts.sort();
+    hosts.dedup();
+    hosts
+}
+
+/// Whether one of `account`'s servers refused its password on this device
+/// (`refused`: `logins_refused`): nothing is sent there with it until it is
+/// given again or the person asks, so it must be offered to give again,
+/// whatever its last sync said.
+pub fn refuses(account: &sioul_core::config::Account, refused: &[(String, String)]) -> bool {
+    let Some(login) = account.login() else { return false };
+    if refused.is_empty() {
+        return false;
+    }
+    password_hosts(account).iter().any(|host| refused.iter().any(|(h, l)| h == host && l == login))
 }
 
 /// The host asked to wait (429, 503, an IMAP server's `[UNAVAILABLE]`):
@@ -393,5 +456,54 @@ mod tests {
         refused(host, "jane", "401");
         answered(host, Some("jane"));
         assert!(may_ask(host, Some("jane")).is_ok());
+    }
+
+    /// Yahoo's refusals as Yahoo says them, kept, then said again after a
+    /// restart or by another request (the issue of 9 December 2026: a Yahoo
+    /// account said "Invalid credentials", its card offered no Password…):
+    /// still Yahoo's sentence with its page, still a password to give, and
+    /// the account still refused whichever of its servers refused, the
+    /// sending one alone too, until it is given or asked again.
+    #[test]
+    fn a_refusal_kept_is_said_as_its_server_said_it_and_marks_the_account() {
+        use crate::AppPasswords;
+        let mut account = sioul_core::config::Account::imap("yahoo-relogin", "relogin@yahoo.example", "imap.mail.yahoo.com", 9931, sioul_core::config::Security::Tls, None);
+        account.smtp_host = Some("smtp.mail.yahoo.com".into());
+        account.smtp_port = Some(4651);
+        let (imap, smtp) = (of_server("imap.mail.yahoo.com", 9931), of_server("smtp.mail.yahoo.com", 4651));
+        assert_eq!(password_hosts(&account), vec![imap.clone(), smtp.clone()]);
+        let login = "relogin@yahoo.example";
+        assert!(!refuses(&account, &logins_refused()));
+        // Receiving: Yahoo's IMAP words.
+        refused(&imap, login, "[AUTHENTICATIONFAILED] LOGIN Invalid credentials");
+        let again = may_ask(&imap, Some(login)).unwrap_err();
+        assert_eq!(again, SyncError::AppPassword(AppPasswords::Yahoo, "[AUTHENTICATIONFAILED] LOGIN Invalid credentials".into()));
+        assert!(again.wants_password() && again.is_lasting());
+        assert!(refuses(&account, &logins_refused()));
+        // "Sync now" forgives the receiving server: the account is free again.
+        forgive_host(&imap);
+        assert!(!refuses(&account, &logins_refused()));
+        // Sending alone: Yahoo's 535, the same.
+        refused(&smtp, login, "Authentication failed");
+        assert!(matches!(may_ask(&smtp, Some(login)), Err(SyncError::AppPassword(AppPasswords::Yahoo, _))));
+        assert!(refuses(&account, &logins_refused()), "a refusal at the sending server marks the account too");
+        // Another login on the same servers is not this account's.
+        let mut other = account.clone();
+        other.username = Some("someone-else".into());
+        assert!(!refuses(&other, &logins_refused()));
+        // Signed in with Google or Microsoft: no password, never marked.
+        let mut google = account.clone();
+        google.auth = Some("google".into());
+        assert!(password_hosts(&google).is_empty() && !refuses(&google, &logins_refused()));
+        // Another server's words, kept: its own, a bare 401 too.
+        refused("relogin.example.org:993", login, "[AUTHENTICATIONFAILED] Authentication failed.");
+        assert_eq!(may_ask("relogin.example.org:993", Some(login)), Err(SyncError::Login("[AUTHENTICATIONFAILED] Authentication failed.".into())));
+        refused("relogin.example.org:443", login, "");
+        assert_eq!(may_ask("relogin.example.org:443", Some(login)), Err(SyncError::Login("401".into())));
+        // The sending server's refusal lifted (a password given lifts them all, `forgive_logins`,
+        // not called here: the other tests of this process keep theirs).
+        forgive_host(&smtp);
+        assert!(!refuses(&account, &logins_refused()));
+        assert!(may_ask(&smtp, Some(login)).is_ok());
     }
 }
