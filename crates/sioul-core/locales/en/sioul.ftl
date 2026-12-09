@@ -11949,6 +11949,15 @@ rules-tell-body-item = { $event ->
         [invoice-is-due] An invoice comes due: { $title }
         [supply-runs-low] A supply runs low: { $title }
         [supply-comes-in] A supply came in: { $title }
+        [text-arrives] A text arrived: { $title }
+        [text-is-sent] You sent a text: { $title }
+        [clock-moment-begins] A moment of your day begins: { $title }
+        [clock-day-comes] A new day: { $title }
+        [bookmark-is-made] A bookmark was added: { $title }
+        [bookmark-changes] A bookmark changed: { $title }
+        [bookmark-is-deleted] A bookmark was removed: { $title }
+        [project-is-made] A project was made: { $title }
+        [project-state-changes] A project changed state: { $title }
        *[event-is-over] An event is over: { $title }
     }
 rules-call-said-comes-in = Call from { $who }
@@ -12860,4 +12869,73 @@ rule-act-came-in = { $wrote ->
 rule-act-resupplied = { $wrote ->
         [no] { $Subject }: its task to resupply is there already.
        *[yes] { $Subject }: a task to resupply it made.
+    }
+# Rules, phase 6: texts, the clock, bookmarks, projects (wiring::moments).
+rules-type-text = A text
+rules-type-bookmark = A bookmark
+rules-type-project = A project
+rules-event-text-arrives = arrives
+rules-event-text-is-sent = is sent
+rules-event-bookmark-is-made = is added
+rules-event-bookmark-changes = changes
+rules-event-bookmark-is-deleted = is removed
+rules-event-project-is-made = is made
+rules-event-project-state-changes = changes state
+rule-heading-text-arrives = When a text arrives
+rule-heading-text-is-sent = When you send a text
+rule-heading-bookmark-is-made = When a bookmark is added
+rule-heading-bookmark-changes = When a bookmark changes
+rule-heading-bookmark-is-deleted = When a bookmark is removed
+rule-heading-project-is-made = When a project is made
+rule-heading-project-state-changes = When a project changes state
+rules-field-text-card = their card
+rules-field-text-number = their number
+rules-field-text-circle = whom it is with
+rules-field-text-words = its words
+rules-field-text-picture = a picture in it
+rules-field-text-sim = the SIM, by its number on the phone
+rules-field-text-phone = the phone, by its name
+rules-field-text-date = its day
+rules-field-text-weekday = its day of the week
+rules-field-text-hour = its time
+rules-field-clock-moment = which moment
+rules-field-clock-weekday = the day of the week
+rules-field-clock-hour = the time it begins
+rules-field-bookmark-title = its title
+rules-field-bookmark-folder = its folder
+rules-field-bookmark-category = one of its categories
+rules-field-bookmark-domain = its site, or its file's name
+rules-field-bookmark-kind = what it keeps
+rules-field-bookmark-project = its project
+rules-field-project-type = what it is
+rules-field-project-client = whom it is for
+rules-field-project-area = what it is for
+rules-field-project-state = where it stands
+rules-choice-moment-work = work
+rules-choice-moment-admin = your own admin
+rules-choice-moment-leisure = leisure
+rules-choice-moment-meals = a meal
+rules-choice-moment-sleep = the night or a nap
+rules-choice-moment-pause = a pause
+rules-choice-kind-page = a page of the web
+rules-choice-kind-file = a file
+rules-choice-type-for-a-client = work for a client
+rules-choice-type-your-own = a matter of your own
+rules-choice-state-open = open
+rules-choice-state-waiting = waiting
+rules-choice-state-closed = closed
+rules-action-bookmark-give-category = give it a category
+rules-action-bookmark-file-in-folder = file it in a folder
+rule-do-bookmark-give-category = give it the category { $category }
+rule-do-bookmark-file-in-folder = file it in the folder { $folder }, while it is in none
+rules-refused-no-bookmarks = The bookmarks are not open on this device.
+rules-refused-bookmark-gone = The bookmark is no longer there.
+rules-refused-no-folder = That folder is not among your bookmarks' folders: a rule never makes one.
+rule-act-bookmark-category = { $wrote ->
+        [no] { $Subject } had that category already.
+       *[yes] { $Subject }: a category given.
+    }
+rule-act-bookmark-folder = { $wrote ->
+        [no] { $Subject } was in a folder already.
+       *[yes] { $Subject }: filed in a folder.
     }

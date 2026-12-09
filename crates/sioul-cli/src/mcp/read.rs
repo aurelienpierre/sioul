@@ -1556,7 +1556,8 @@ fn own_tool(s: &Session, consent: &Consent, kind: &str) -> Box<dyn Fn(&sioul_cor
 }
 
 /// Simulate a rule about what you keep (tasks, events, notes, contacts,
-/// movements, supplies, papers, letters, contracts, invoices, sites' news)
+/// movements, supplies, papers, letters, contracts, invoices, sites' news,
+/// texts while the person allows them, bookmarks, projects, the clock)
 /// for accessible objects, and
 /// queue only the rule for the app's separate user-only report.
 pub fn preview_rule(s: &Session, args: &Args) -> Result<Answer, String> {
@@ -1586,7 +1587,7 @@ pub fn preview_rule(s: &Session, args: &Args) -> Result<Answer, String> {
         return Err("Give exactly one of “id” (a saved rule) or “rule” (a draft).".into());
     };
     if !sioul_core::wiring::items::kept_kinds().contains(&rule.when.kind.as_str()) {
-        return Err("preview_rule supports rules about tasks, events, notes, contacts, money movements, supplies, papers, letters, contracts, invoices and sites' news only.".into());
+        return Err("preview_rule supports rules about tasks, events, notes, contacts, money movements, supplies, papers, letters, contracts, invoices, sites' news, texts, bookmarks, projects and the clock only.".into());
     }
     if rule.problem().is_some() || !rule.unknown.is_empty() {
         return Err("That rule is not available for preview in this Sioul.".into());
@@ -1599,7 +1600,8 @@ pub fn preview_rule(s: &Session, args: &Args) -> Result<Answer, String> {
     let full_consent = access::of(s, &loaded);
     let world = loaded.world();
     let kind = sioul_core::wiring::items::kept_kinds().into_iter().find(|kind| *kind == rule.when.kind).expect("kind checked above");
-    let all_items = sioul_core::wiring::items::read(&std::collections::BTreeSet::from([kind]));
+    // Texts are sealed at rest: read with the sharing key, behind the texts' switch (`rule_open`).
+    let all_items = if kind == "text" { super::phone::rule_items(s)? } else { sioul_core::wiring::items::read(&std::collections::BTreeSet::from([kind])) };
     let own = own_tool(s, &full_consent, kind);
     let items: Vec<_> = all_items.into_iter().filter(|item| access::allows(&full_consent, &world, &item.address) && own(item)).collect();
     let addresses: std::collections::BTreeSet<String> = items.iter().map(|item| item.address.clone()).collect();

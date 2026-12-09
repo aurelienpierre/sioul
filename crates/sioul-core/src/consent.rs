@@ -74,14 +74,15 @@ pub struct Consent {
     /// What is a person's kept from agents, by address (`keep_persons`): a
     /// closed person's papers and address, others' health papers.
     persons: BTreeSet<String>,
-    /// The calls of the person's phones (`sioul:call/…`): open to agents
+    /// The calls and texts of the person's phones (`sioul:call/…`,
+    /// `sioul:text/…`, what rules read of texts): open to agents
     /// only with the texts' switch (`[mcp] texts`, decided 27 November
     /// 2026), as they tell whom the person speaks with, when and how long;
     /// closed otherwise, ties to them left out and counted. A missed call's
     /// task stays a task, as its project and the switch for things in no
     /// project say.
     pub calls: bool,
-    /// What a rule made of a call (a task from a model, `how = "made"`):
+    /// What a rule made of a call or a text (a task from a model, `how = "made"`):
     /// kept from agents with the calls, since its tie tells of the call
     /// (docs/rules.md, "Calls": a rule never makes calls reach agents).
     made_of_calls: BTreeSet<String>,
@@ -388,7 +389,7 @@ impl Consent {
             let (made, mail) = match (links::kind_of(&edge.from), links::kind_of(&edge.to)) {
                 (_, Kind::Mail) => (&edge.from, &edge.to),
                 (Kind::Mail, _) => (&edge.to, &edge.from),
-                (_, Kind::Call) => {
+                (_, Kind::Call | Kind::Text) => {
                     consent.made_of_calls.insert(edge.from.clone());
                     continue;
                 }
@@ -402,7 +403,7 @@ impl Consent {
         // What a rule made of a call, known from the task itself (its origin names the call),
         // and what a rule made of such a task, however far: kept with the calls even before the tie
         // arrives by the sharing (the task may come first, by its server).
-        let mut of_calls: BTreeSet<String> = loaded.tasks.iter().filter(|t| t.origin.trim().starts_with("sioul:call/")).map(|t| links::task_uri(&t.uid)).collect();
+        let mut of_calls: BTreeSet<String> = loaded.tasks.iter().filter(|t| matches!(links::kind_of(t.origin.trim()), Kind::Call | Kind::Text)).map(|t| links::task_uri(&t.uid)).collect();
         loop {
             let more: Vec<String> = loaded.tasks.iter().filter(|t| of_calls.contains(t.origin.trim()) && !of_calls.contains(&links::task_uri(&t.uid))).map(|t| links::task_uri(&t.uid)).collect();
             if more.is_empty() {
@@ -525,7 +526,7 @@ impl Consent {
         if links::kind_of(uri.trim()) == Kind::Mail && self.kept_by_account(Some(uri), None) {
             return false;
         }
-        if (links::kind_of(uri.trim()) == Kind::Call || self.made_of_calls.contains(uri.trim())) && !self.calls {
+        if (matches!(links::kind_of(uri.trim()), Kind::Call | Kind::Text) || self.made_of_calls.contains(uri.trim())) && !self.calls {
             return false;
         }
         if self.private.contains(uri.trim()) || self.persons.contains(uri.trim()) {

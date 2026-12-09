@@ -399,9 +399,40 @@ pub fn holds_one(c: &Condition, item: &Item) -> bool {
         "contains" | "not-contains" => among(&|v| has.iter().any(|t| folded(t).contains(&folded(v)))),
         "above" => values.iter().filter_map(|v| number(v)).any(|limit| has.iter().filter_map(|t| number(t)).any(|n| n > limit)),
         "below" => values.iter().filter_map(|v| number(v)).any(|limit| has.iter().filter_map(|t| number(t)).any(|n| n < limit)),
-        // A list, a project, a card, one of a list's choices: the same id; words: the same words, case and accents aside.
+        // A time of day ("18:00") or a day ("2026-10-01"): after, before, between the first and `until`
+        // (a span of hours may cross midnight).
+        "after" | "before" | "between" => {
+            let first = values.first().copied().unwrap_or_default();
+            match value {
+                Some(Value::Time) => {
+                    let (from, until) = (crate::rules::time(first), crate::rules::time(&c.until));
+                    has.iter().filter_map(|t| crate::rules::time(t)).any(|at| match c.test.as_str() {
+                        "after" => from.is_some_and(|f| at >= f),
+                        "before" => from.is_some_and(|f| at < f),
+                        _ => from.zip(until).is_some_and(|(f, u)| if f <= u { f <= at && at < u } else { at >= f || at < u }),
+                    })
+                }
+                Some(Value::Date) => {
+                    let (from, until) = (crate::rules::day(first), crate::rules::day(&c.until));
+                    has.iter().filter_map(|t| crate::rules::day(t)).any(|at| match c.test.as_str() {
+                        "after" => from.is_some_and(|f| at > f),
+                        "before" => from.is_some_and(|f| at < f),
+                        _ => from.zip(until).is_some_and(|(f, u)| f <= at && at <= u),
+                    })
+                }
+                _ => false,
+            }
+        }
+        // A list, a project, a card, one of a list's choices: the same id; days of the week, any of
+        // them ("sat,sun"); a phone number, as Sioul keys numbers; words: the same words, case and accents aside.
         "is" | "is-not" => match value {
             Some(Value::List | Value::Project | Value::Contact | Value::Account) => among(&|v| has.iter().any(|t| t == v)),
+            Some(Value::Days) => {
+                let days: Vec<String> = values.iter().flat_map(|v| v.split(',')).map(|d| d.trim().to_ascii_lowercase()).filter(|d| !d.is_empty()).collect();
+                let any = days.iter().any(|d| has.iter().any(|t| t == d));
+                if turned(&c.test) { !any } else { any }
+            }
+            _ if c.field == "number" => among(&|v| has.iter().any(|t| *t == crate::phones::key(v, None))),
             _ => among(&|v| has.iter().any(|t| folded(t) == folded(v))),
         },
         _ => false,
@@ -731,6 +762,8 @@ impl Memory {
                 // A movement's day; an invoice's due day (`money`).
                 "movement" => day(m, "day", 0),
                 "invoice" => day(m, "due", 0),
+                // The clock: the moment's end, the next day's start (`moments`).
+                "clock" => m.memo.get("until").and_then(|u| u.parse::<i64>().ok()),
                 _ => None,
             })
             .filter(|at| *at > now)

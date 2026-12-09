@@ -1036,6 +1036,32 @@ fn rules_about_money_reach_an_agent_as_their_tools_do() {
     assert!(!preview.to_string().contains("Zeugma"), "{preview}");
 }
 
+/// A rule about texts reaches an agent only while the person allows texts
+/// and calls (`[mcp] texts`): refused before, as a rule that does not
+/// exist; read then over the texts the `texts` tool gives, a closed
+/// project's client's conversation left out. The preview itself runs only
+/// in the default profile, so the texts' side is read through what it reads.
+#[test]
+fn rules_about_texts_reach_an_agent_only_behind_the_texts_switch() {
+    let home = home();
+    let rule = json!({"rule": {"on": true, "when": {"type": "text", "event": "arrives", "match": "all", "if": [{"field": "words", "test": "contains", "value": ["e"]}]}, "then": {"type": "none", "action": "tell", "with": {"level": "quiet"}}}});
+    let mut server = server();
+    let refused = call(&mut server, "preview_rule", rule.clone());
+    assert_eq!(refused["isError"], true, "{refused}");
+    let path = home.root.join("config/sioul/texts-rules-on.toml");
+    write_config_with(&path, &std::fs::read_to_string(&home.config).unwrap(), "mcp.texts", "true");
+    let config = sioul_core::config::Config::load(&path).unwrap();
+    let texts_on = crate::Session { config, config_path: path, tr: sioul_core::i18n::Translator::new("en") };
+    let rule: sioul_core::wiring::store::Rule = serde_json::from_value(rule["rule"].clone()).unwrap();
+    let loaded = sioul_core::links::Loaded::read(&texts_on.config);
+    assert!(super::access::rule_open(&rule, &super::access::of(&texts_on, &loaded)), "the switch on lets the rule through");
+    assert!(!super::access::rule_open(&rule, &super::access::of(&session(), &loaded)), "the switch off keeps it");
+    let items = super::phone::rule_items(&texts_on).unwrap();
+    let said = format!("{items:?}");
+    assert!(!items.is_empty() && items.iter().all(|item| item.kind == "text"), "{said}");
+    assert!(!said.contains("Zeugma") && !said.contains("+33261910000"), "{said}");
+}
+
 /// A site's news reaches an agent by its address and type alone (review of
 /// 0.3.0, R1): `preview_rule` over sites never gives what a page put in its
 /// notification, neither as a title nor in what the rule would do.

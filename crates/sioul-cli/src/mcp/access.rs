@@ -254,9 +254,14 @@ pub fn rule_projects(rule: &sioul_core::wiring::store::Rule) -> Vec<String> {
 /// Whether an agent may see a stored rule, preview it, turn it or change
 /// it (review of 8 December 2026, B5, B6): every project it names, in a
 /// condition or in what it does, open to agents, and every budget's; one naming none, while
-/// things outside projects are open; never one this Sioul does not know.
+/// things outside projects are open; never one this Sioul does not know; one about texts,
+/// only while the person allows texts and calls.
 /// A rule kept from agents is answered as a rule that does not exist.
 pub fn rule_open(rule: &sioul_core::wiring::store::Rule, consent: &Consent) -> bool {
+    // A rule about texts names whom the person texts with and what: behind the texts' switch, as the texts are.
+    if rule.when.kind == "text" && !consent.calls {
+        return false;
+    }
     let mut projects = rule_projects(rule);
     // A budget it names ("budget is …", a planned movement's budget): its projects, as `movements` keeps it.
     let budgets = rule.when.conditions.iter().filter(|c| c.field == "budget").flat_map(|c| c.value.clone()).chain(rule.then.with.get("budget").and_then(|p| p.text()));
