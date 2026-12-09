@@ -240,6 +240,10 @@ Comment en connecter un, et ce qu’il peut voir : [Avec un agent d’IA](ai-a
 
 Sur Ubuntu 24.04 et suivants, l’AppImage fait tourner les sites sans le bac à sable de Chromium : préférez-y le Flatpak ([Installer](install.md#download)). **Non pris en charge** : iPhone et iPad.
 
+### Déplacer le dossier de partage sous Windows {#windows-move}
+
+Tant que Sioul tourne, dans sa fenêtre ou dans la zone de notification, Windows refuse de renommer ou de déplacer le dossier de partage, ou un dossier qui le contient, et dit qu’un fichier y est ouvert : Sioul surveille ses dossiers pour voir leurs changements aussitôt, et Windows ne permet aucun renommage au-dessus d’un dossier surveillé. Quittez d’abord Sioul (son icône dans la zone de notification ▸ Quitter Sioul), déplacez le dossier, puis relancez Sioul.
+
 ### Quand Sioul se fige ou s’arrête sous Windows {#windows-log}
 
 Sioul écrit ce qu’il dit de son propre fonctionnement dans un fichier texte simple : `%LOCALAPPDATA%\state\sioul\log\sioul.log` (collez cette ligne dans la barre d’adresse de l’Explorateur de fichiers). On y trouve ce que Sioul n’a pas pu faire, les verrous qu’il a attendus, l’affichage graphique qu’il utilise et l’heure de son démarrage ; jamais le texte d’un message, un mot de passe ou une clé. Au-delà d’un mégaoctet, les lignes les plus anciennes passent dans `sioul.old.log` au démarrage suivant. Il est écrit en UTF-8, et marqué comme tel : le Bloc-notes montre ses accents comme ils sont écrits ; dans PowerShell, lisez-le avec `Get-Content -Encoding UTF8`, sinon un dossier nommé « Messages envoyés » s’affiche « Messages envoyÃ©s ». Quand vous signalez un problème, joignez ce fichier.
