@@ -166,6 +166,7 @@
 //! - [`titles`]: titles at the start of a name (Mr, Mme…), as data.
 //! - [`agenda`]: calendars: events from iCalendar files, repeating ones expanded.
 //! - [`agendas`]: several agendas: whose each one is, when it reaches you, what you may do with it, which warn of overlaps.
+//! - [`agendamoves`]: a calendar or a task list emptied before it goes: what it holds, where its items may move, the copy a removal sets aside, put back.
 //! - [`agentwrites`]: what an AI agent changed, said in the window with Undo.
 //! - [`appointments`]: a task made an appointment, an appointment made a task, as the person says.
 //! - [`vdir`]: address books and calendars on disk: one folder per collection, one file per item.
@@ -198,6 +199,7 @@
 pub mod accounts;
 pub mod agenda;
 pub mod agendas;
+pub mod agendamoves;
 pub mod anchors;
 #[cfg(test)]
 mod test_marks_tests;

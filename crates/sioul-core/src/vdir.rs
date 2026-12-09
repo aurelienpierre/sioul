@@ -722,10 +722,18 @@ pub fn recolour_collection(collection: &Collection, colour: &str) -> Result<(), 
     Ok(())
 }
 
-/// Where a collection removed here is copied first: one dated `.ics` file
-/// per removal, in the state folder (`removed-agendas/`), never shared.
+/// Where a calendar or a task list removed here is copied first, in the
+/// state folder (`removed-agendas/`), never shared: one `.ics` file per
+/// calendar (`removed_copy`), the last removal's alone (one generation, the
+/// owner's rule of 24 November 2026 on copies kept "before").
 pub fn removed_copies() -> PathBuf {
     crate::config::state_dir().join("removed-agendas")
+}
+
+/// The copy a calendar's removal sets aside: `<account>-<id>.ics` in
+/// `removed_copies`, written over by a later removal of the same one.
+pub fn removed_copy(collection: &Collection) -> PathBuf {
+    removed_copies().join(format!("{}-{}.ics", collection.account, collection.id))
 }
 
 /// Where an address book removed here with its cards is copied first: one
@@ -808,12 +816,18 @@ pub fn collection_as_ics(collection: &Collection) -> String {
     out
 }
 
-/// A collection removed with everything it holds: a dated copy first
-/// (`removed_copies`, whose path is returned), then hidden here, and deleted
-/// on its server by the next sync, whatever it holds there; one never sent,
-/// or this computer's own, at once. Never one you only read, nor one its
-/// server does not say is yours (`State::owned`): someone else's is left
-/// (`stop_showing`), never removed.
+/// A collection removed with everything it holds: a copy first (a
+/// calendar's: `removed_copy`; an address book's: dated, `removed_books`),
+/// whose path is returned, then hidden here, and deleted on its server by
+/// the next sync, whatever it holds there; one never sent, at once. One of
+/// this device's own calendars or lists (`LOCAL`) goes at once too, but
+/// leaves its state behind, marked removed: the sharing carries it to your
+/// other devices, where it hides the list and keeps its name taken, so that
+/// a device that was away, changing one of its items late, never brings it
+/// back (`collections` leaves it out; `create_as` gives a new one another
+/// name). Never one you only read, nor one its server does not say is
+/// yours (`State::owned`): someone else's is left (`stop_showing`), never
+/// removed.
 pub fn remove_collection(collection: &Collection) -> Result<PathBuf, String> {
     if collection.read_only {
         return Err(format!("{}: read only", collection.name));
@@ -822,17 +836,17 @@ pub fn remove_collection(collection: &Collection) -> Result<PathBuf, String> {
     if collection.account != LOCAL && !known.pending && known.owned != Some(true) {
         return Err(format!("{}: its server does not say it is yours", collection.name));
     }
-    // A calendar's events and tasks in one calendar file; an address book's cards in one vCard file.
-    let (folder, extension, copied) = match collection.kind {
-        Kind::Calendars => (removed_copies(), "ics", collection_as_ics(collection)),
-        Kind::Contacts => (removed_books(), "vcf", collection_as_vcf(collection)),
-    };
-    crate::files::create_dir_all(&folder).map_err(|e| format!("{}: {e}", folder.display()))?;
-    let stamp = crate::zone::now().strftime("%Y-%m-%d-%H%M%S").to_string();
-    let copy = folder.join(format!("{}-{}-{stamp}.{extension}", collection.account, collection.id));
-    crate::filelock::replace(&copy, copied.as_bytes()).map_err(|e| format!("{}: {e}", copy.display()))?;
+    let copy = set_aside(collection)?;
     let path = collection.state_path();
     let mut state = State::load(&path);
+    if collection.account == LOCAL && collection.kind == Kind::Calendars {
+        state.removed = true;
+        state.items.clear();
+        state.save(&path)?;
+        let _ = crate::files::remove_dir_all(&collection.dir);
+        collection_said(collection.kind);
+        return Ok(copy);
+    }
     if collection.account == LOCAL || state.pending {
         let _ = crate::files::remove_dir_all(&collection.dir);
         let _ = crate::files::remove_file(&path);
@@ -844,6 +858,46 @@ pub fn remove_collection(collection: &Collection) -> Result<PathBuf, String> {
     state.save(&path)?;
     collection_said(collection.kind);
     Ok(copy)
+}
+
+/// A copy of everything a collection holds, set aside before it goes: a
+/// calendar's events and tasks in one calendar file (`removed_copy`), an
+/// address book's cards in one dated vCard file (`removed_books`).
+fn set_aside(collection: &Collection) -> Result<PathBuf, String> {
+    let (copy, copied) = match collection.kind {
+        Kind::Calendars => (removed_copy(collection), collection_as_ics(collection)),
+        Kind::Contacts => {
+            let stamp = crate::zone::now().strftime("%Y-%m-%d-%H%M%S").to_string();
+            (removed_books().join(format!("{}-{}-{stamp}.vcf", collection.account, collection.id)), collection_as_vcf(collection))
+        }
+    };
+    if let Some(folder) = copy.parent() {
+        crate::files::create_dir_all(folder).map_err(|e| format!("{}: {e}", folder.display()))?;
+    }
+    crate::filelock::replace(&copy, copied.as_bytes()).map_err(|e| format!("{}: {e}", copy.display()))?;
+    Ok(copy)
+}
+
+/// A calendar or a list of an account no longer set up (`config`): no
+/// server Sioul knows to tell, so it goes from this device alone, at once,
+/// a copy set aside first (`removed_copy`; a test's leftover in a real
+/// profile, 25 October 2026). Never one of an account still set up, nor of
+/// this device's own, nor a calendar read by its address.
+pub fn forget_collection(collection: &Collection, config: &crate::config::Config) -> Result<PathBuf, String> {
+    if is_orphan(collection, config) {
+        let copy = set_aside(collection)?;
+        let _ = crate::files::remove_dir_all(&collection.dir);
+        let _ = crate::files::remove_file(collection.state_path());
+        collection_said(collection.kind);
+        Ok(copy)
+    } else {
+        Err(format!("{}: its account is set up", collection.name))
+    }
+}
+
+/// Whether a collection's account is no longer set up here (`forget_collection`).
+pub fn is_orphan(collection: &Collection, config: &crate::config::Config) -> bool {
+    collection.account != LOCAL && collection.account != SUBSCRIBED && !config.every_account().any(|a| a.id == collection.account)
 }
 
 /// A calendar shared with you no longer shown: hidden here, and the next
@@ -1739,6 +1793,40 @@ mod tests {
             let _ = std::fs::remove_dir_all(&from);
             let _ = std::fs::remove_dir_all(Kind::Calendars.root().join(&account));
         }
+    }
+
+    /// A list of this device's own removed (9 December 2026): its copy set
+    /// aside first, its folder gone, its state kept, marked removed; an item
+    /// written late into its folder (a device that was away, its change
+    /// carried by the sharing) never brings it back; a new list of the same
+    /// name takes another folder.
+    #[test]
+    fn a_local_list_removed_stays_removed() {
+        crate::config::stand_ins_only();
+        let list = create_fresh(Kind::Calendars, LOCAL, "Tombstone list", None, &["VTODO"]).unwrap();
+        let task = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VTODO\r\nUID:tomb-1\r\nSUMMARY:Water the plants\r\nEND:VTODO\r\nEND:VCALENDAR\r\n";
+        std::fs::write(list.dir.join("tomb-1.ics"), task).unwrap();
+        let copy = remove_collection(&list).unwrap();
+        assert_eq!(copy, removed_copy(&list));
+        assert!(std::fs::read_to_string(&copy).unwrap().contains("UID:tomb-1"), "its tasks in the copy");
+        assert!(!list.dir.exists(), "its folder gone");
+        let state = State::load(&list.state_path());
+        assert!(state.removed && state.items.is_empty(), "its state kept, marked removed");
+        assert_eq!(state.components, vec!["VTODO".to_string()]);
+        assert!(!collections(Kind::Calendars).iter().any(|c| c.account == LOCAL && c.id == list.id));
+
+        // A late change, carried in from a device that was away.
+        prepare(Kind::Calendars, LOCAL, &list.id, "Tombstone list", None).unwrap();
+        std::fs::write(list.dir.join("tomb-1.ics"), task).unwrap();
+        assert!(!collections(Kind::Calendars).iter().any(|c| c.account == LOCAL && c.id == list.id), "never back");
+
+        let again = create_as(Kind::Calendars, LOCAL, &list.id, "Tombstone list", None, &["VTODO"]).unwrap();
+        assert_eq!(again.id, format!("{}-2", list.id), "its name stays taken");
+        for id in [list.id.clone(), again.id.clone()] {
+            let _ = std::fs::remove_dir_all(Kind::Calendars.root().join(LOCAL).join(&id));
+            let _ = std::fs::remove_file(state_path(LOCAL, Kind::Calendars, &id));
+        }
+        let _ = std::fs::remove_file(&copy);
     }
 
     /// Whether the journal still notes a move from `path` (another test's own may be under way).
