@@ -2478,9 +2478,10 @@ Item {
                     Layout.fillWidth: true
                     Layout.leftMargin: boxMarks.width + (boxMarks.visible ? 8 : 0) + 7 + 8
 
+                    // The subject whole on its line; its label and Spam or Not spam under it, never cutting it.
                     sourceComponent: Component {
-                        RowLayout {
-                            spacing: 8
+                        ColumnLayout {
+                            spacing: 2
 
                             Label {
                                 Layout.fillWidth: true
@@ -2490,19 +2491,29 @@ Item {
                                 elide: Text.ElideRight
                                 color: boxRow.model.hostile ? page.theme.muted : page.theme.text
                             }
-                            Label {
-                                visible: text !== ""
-                                text: page.quietWord(boxRow.model)
-                                textFormat: Text.PlainText
-                                font.pixelSize: 12
-                                color: boxRow.model.trust_level === "forged" ? page.theme.forged : page.theme.muted
-                            }
-                            Loader {
-                                active: page.settles(boxRow.model)
-                                visible: active
-                                sourceComponent: Component {
-                                    SettleButtons {
-                                        item: page.boxRows[boxRow.index]
+                            RowLayout {
+                                visible: narrowWord.text !== "" || page.settles(boxRow.model)
+                                Layout.fillWidth: true
+                                spacing: 8
+
+                                Label {
+                                    id: narrowWord
+
+                                    Layout.fillWidth: true
+                                    Layout.preferredWidth: 0
+                                    text: page.quietWord(boxRow.model)
+                                    textFormat: Text.PlainText
+                                    elide: Text.ElideRight
+                                    font.pixelSize: 12
+                                    color: boxRow.model.trust_level === "forged" ? page.theme.forged : page.theme.muted
+                                }
+                                Loader {
+                                    active: page.settles(boxRow.model)
+                                    visible: active
+                                    sourceComponent: Component {
+                                        SettleButtons {
+                                            item: page.boxRows[boxRow.index]
+                                        }
                                     }
                                 }
                             }
@@ -2549,7 +2560,7 @@ Item {
             }
 
             contentItem: Item {
-                implicitHeight: phoneWho.implicitHeight + phoneSubject.implicitHeight + 3
+                implicitHeight: phoneWho.implicitHeight + phoneSubject.implicitHeight + 3 + (phoneWord.text !== "" ? phoneWord.implicitHeight + 2 : 0)
 
                 Label {
                     id: phoneMarks
@@ -2613,7 +2624,7 @@ Item {
                     font.pixelSize: 14
                     color: page.theme.muted
                 }
-                // Quiet marks, right to left: spam's word or "forged", flagged, an attachment, answered.
+                // Quiet marks, right to left: flagged, an attachment, answered.
                 Icon {
                     id: phoneAnswered
 
@@ -2639,20 +2650,25 @@ Item {
                 Icon {
                     id: phoneFlag
 
-                    anchors.right: phoneWord.left
-                    anchors.rightMargin: visible ? 4 : 0
+                    anchors.right: parent.right
+                    anchors.rightMargin: 0
                     anchors.verticalCenter: phoneSubject.verticalCenter
                     width: visible ? 14 : 0
                     visible: phoneRow.model.flagged
                     iconName: "mail-flag"
                     size: 14
                 }
+                // Its label (spam's word, "forged", its topic) on a line of its own, under the
+                // subject, which it never cuts (9 December 2026); no line when it has none.
                 Label {
                     id: phoneWord
 
+                    objectName: "phoneRowWord"
+                    visible: text !== ""
+                    anchors.left: phoneSubject.left
                     anchors.right: parent.right
-                    anchors.verticalCenter: phoneSubject.verticalCenter
-                    width: text === "" ? 0 : Math.min(implicitWidth, parent.width * 0.4)
+                    anchors.top: phoneSubject.bottom
+                    anchors.topMargin: 2
                     text: page.quietWord(phoneRow.model)
                     textFormat: Text.PlainText
                     elide: Text.ElideRight
