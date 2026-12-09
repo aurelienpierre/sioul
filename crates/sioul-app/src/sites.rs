@@ -416,7 +416,7 @@ pub(crate) fn notified(qt: &QtThread, shared: &Arc<Shared>, id: &str, key: &str,
     // Kept for the Porch and the next gathering, told or not.
     let path = Notices::default_path();
     let mut notices = Notices::load(&path);
-    notices.add(Notice { site: site.id.clone(), title: title.trim().to_string(), text: text.trim().chars().take(300).collect(), at: jiff::Timestamp::now().as_second(), told: false });
+    notices.add(Notice { site: site.id.clone(), title: title.trim().to_string(), text: text.trim().chars().take(300).collect(), at: jiff::Timestamp::now().as_second(), told: false, seen: 0 });
     if let Err(e) = notices.save(&path) {
         crate::backend::tell(qt, shared, e);
     }

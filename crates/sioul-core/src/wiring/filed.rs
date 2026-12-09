@@ -321,9 +321,22 @@ pub fn of_site_file(site: &crate::sites::Site, file: &Path, name: &str, mime: &s
 /// of its site (`of_site_notice`).
 pub fn site_notices_here() -> Vec<Item> {
     let Some(config) = config_here() else { return Vec::new() };
-    let sites = crate::sites::sites(&config);
-    let notices = crate::sites::Notices::load(&crate::sites::Notices::default_path());
-    notices.notices.iter().filter_map(|n| sites.iter().find(|s| s.id == n.site).map(|s| of_site_notice(s, n))).collect()
+    site_notices_of(&crate::sites::sites(&config), &crate::sites::Notices::load(&crate::sites::Notices::default_path()))
+}
+
+/// The news of `notices` of these sites, each as one object of its site,
+/// those seen lately included (`sites::Notices::gone`).
+pub fn site_notices_of(sites: &[crate::sites::Site], notices: &crate::sites::Notices) -> Vec<Item> {
+    // The news seen lately too: a site opened before the pass leaves its news for the rules an hour.
+    let mut out: Vec<Item> = Vec::new();
+    for n in notices.notices.iter().chain(&notices.gone) {
+        if let Some(item) = sites.iter().find(|s| s.id == n.site).map(|s| of_site_notice(s, n))
+            && !out.iter().any(|i| i.address == item.address)
+        {
+            out.push(item);
+        }
+    }
+    out
 }
 
 /// A site's news: it notifies, when it came, one object for each news.

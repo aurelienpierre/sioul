@@ -178,13 +178,29 @@ pub struct Notice {
     /// an older Sioul reads the file as before, the key passed over.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub told: bool,
+    /// When it was seen (its site opened), Unix seconds: in `Notices::gone` alone.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub seen: i64,
+}
+
+fn is_zero(n: &i64) -> bool {
+    *n == 0
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Notices {
     #[serde(default, rename = "notice")]
     pub notices: Vec<Notice>,
+    /// What was seen lately (the site opened): kept an hour beside, read by
+    /// the rules alone, so that news seen before their next pass still
+    /// reaches a rule about it (`wiring::filed::site_notices_here`). An older
+    /// Sioul passes the key over and drops it when it writes the file.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub gone: Vec<Notice>,
 }
+
+/// How long news seen stays for the rules' pass (`Notices::gone`), seconds.
+pub const GONE_KEPT: i64 = 3600;
 
 impl Notices {
     pub fn default_path() -> PathBuf {
@@ -219,7 +235,20 @@ impl Notices {
 
     /// A site visited: what it notified is seen.
     pub fn seen(&mut self, site: &str) {
-        self.notices.retain(|n| n.site != site);
+        self.seen_at(site, jiff::Timestamp::now().as_second());
+    }
+
+    /// `seen` at `now` (Unix seconds): its news kept beside for the rules
+    /// for `GONE_KEPT`, the older ones forgotten.
+    pub fn seen_at(&mut self, site: &str, now: i64) {
+        let (gone, kept): (Vec<Notice>, Vec<Notice>) = std::mem::take(&mut self.notices).into_iter().partition(|n| n.site == site);
+        self.notices = kept;
+        self.gone.retain(|n| n.seen >= now - GONE_KEPT);
+        for notice in gone {
+            if !self.gone.iter().any(|g| g.site == notice.site && g.title == notice.title && g.text == notice.text && g.at == notice.at) {
+                self.gone.push(Notice { seen: now, ..notice });
+            }
+        }
     }
 
     pub fn of(&self, site: &str) -> Vec<&Notice> {
@@ -254,7 +283,7 @@ mod tests {
         assert!(!toml::to_string(&notices).unwrap().contains("told"));
         notices.mark_told(&["chat"]);
         assert!(notices.untold("chat").is_empty() && notices.of("chat").len() == 1, "named once, kept for the Porch");
-        notices.add(Notice { site: "chat".into(), title: "Noa".into(), text: String::new(), at: 2, told: false });
+        notices.add(Notice { site: "chat".into(), title: "Noa".into(), text: String::new(), at: 2, told: false, seen: 0 });
         assert_eq!(notices.untold("chat").iter().map(|n| n.title.as_str()).collect::<Vec<_>>(), ["Noa"]);
         let written = toml::to_string(&notices).unwrap();
         assert!(written.contains("told = true"), "{written}");
@@ -329,9 +358,9 @@ mod tests {
         assert_eq!(host_of("https://bank.example.org\\@evil.example/"), "bank.example.org");
         assert_eq!(host_of("ameli.fr/compte"), "ameli.fr");
         let mut notices = Notices::default();
-        notices.add(Notice { site: "element".into(), title: "Jane".into(), text: "Lunch?".into(), at: 1, told: false });
-        notices.add(Notice { site: "element".into(), title: "Jane".into(), text: "Lunch?".into(), at: 2, told: false });
-        notices.add(Notice { site: "proton".into(), title: "New message".into(), text: String::new(), at: 3, told: false });
+        notices.add(Notice { site: "element".into(), title: "Jane".into(), text: "Lunch?".into(), at: 1, told: false, seen: 0 });
+        notices.add(Notice { site: "element".into(), title: "Jane".into(), text: "Lunch?".into(), at: 2, told: false, seen: 0 });
+        notices.add(Notice { site: "proton".into(), title: "New message".into(), text: String::new(), at: 3, told: false, seen: 0 });
         assert_eq!(notices.of("element").len(), 1, "told twice, kept once");
         notices.seen("element");
         assert_eq!(notices.notices.len(), 1);

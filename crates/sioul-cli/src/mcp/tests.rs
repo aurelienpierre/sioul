@@ -1005,7 +1005,7 @@ fn rule_preview_gives_a_site_s_news_by_its_address_alone() {
     let notices = sioul_core::sites::Notices::default_path();
     let words = ["Mira Quellbrook wrote", "see you at the Vantree gate"];
     let mut kept = sioul_core::sites::Notices::default();
-    kept.notices.push(sioul_core::sites::Notice { site: "chatter".into(), title: words[0].into(), text: words[1].into(), at: jiff::Timestamp::now().as_second() - 60, told: false });
+    kept.notices.push(sioul_core::sites::Notice { site: "chatter".into(), title: words[0].into(), text: words[1].into(), at: jiff::Timestamp::now().as_second() - 60, told: false, seen: 0 });
     kept.save(&notices).unwrap();
     let mut server = server();
     let preview = call(&mut server, "preview_rule", json!({
