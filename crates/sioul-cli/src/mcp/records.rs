@@ -321,7 +321,8 @@ pub fn invoices(s: &Session, _args: &Args) -> Result<Answer, String> {
     let drafts = invoice::drafts_in(&folder);
     // Drafts first, then invoices, newest first; each project's as the person opened it.
     let every: Vec<&invoice::Invoice> = drafts.iter().chain(all.iter().rev()).filter(|i| !i.unreadable).collect();
-    let shown: Vec<&&invoice::Invoice> = every.iter().filter(|i| consent.allows_projects([i.project.as_str()])).collect();
+    // One naming a client whose file holds a health mark never reaches an agent (`Invoice::health`), whatever its project.
+    let shown: Vec<&&invoice::Invoice> = every.iter().filter(|i| !i.health && consent.allows_projects([i.project.as_str()])).collect();
     let closed = every.len() - shown.len();
     let mut lines = Vec::new();
     let mut out = Vec::new();

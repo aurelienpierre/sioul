@@ -1531,8 +1531,33 @@ fn preview_entry(item: &sioul_core::wiring::items::Item, said: &str, act: Option
     entry
 }
 
+/// What a previewed rule may meet of a kind its own tool gates further, as
+/// that tool gives it: a movement while each of its budgets is open and none
+/// of its lines kept (`movements`); an invoice by its project (`invoices`),
+/// one naming a client with a health mark never; a supply by its project, as
+/// a task's supplies are. The other kinds: `access::allows` alone.
+fn own_tool(s: &Session, consent: &Consent, kind: &str) -> Box<dyn Fn(&sioul_core::wiring::items::Item) -> bool> {
+    match kind {
+        "movement" => {
+            let shown = super::money::shown_addresses(s);
+            Box::new(move |item| shown.contains(&item.address))
+        }
+        "invoice" => {
+            let health: std::collections::BTreeSet<String> = invoice::all_in(&invoice::folder()).iter().filter(|i| i.health || i.unreadable).map(|i| links::invoice_uri(&i.number)).collect();
+            let consent = consent.clone();
+            Box::new(move |item| !health.contains(&item.address) && consent.allows_projects(item.projects.iter().map(String::as_str)))
+        }
+        "supply" => {
+            let consent = consent.clone();
+            Box::new(move |item| consent.allows_projects(item.projects.iter().map(String::as_str)))
+        }
+        _ => Box::new(|_| true),
+    }
+}
+
 /// Simulate a rule about what you keep (tasks, events, notes, contacts,
-/// papers, letters, contracts, sites' news) for accessible objects, and
+/// movements, supplies, papers, letters, contracts, invoices, sites' news)
+/// for accessible objects, and
 /// queue only the rule for the app's separate user-only report.
 pub fn preview_rule(s: &Session, args: &Args) -> Result<Answer, String> {
     let id = args.text("id")?;
@@ -1561,7 +1586,7 @@ pub fn preview_rule(s: &Session, args: &Args) -> Result<Answer, String> {
         return Err("Give exactly one of “id” (a saved rule) or “rule” (a draft).".into());
     };
     if !sioul_core::wiring::items::kept_kinds().contains(&rule.when.kind.as_str()) {
-        return Err("preview_rule supports rules about tasks, events, notes, contacts, papers, letters, contracts and sites' news only.".into());
+        return Err("preview_rule supports rules about tasks, events, notes, contacts, money movements, supplies, papers, letters, contracts, invoices and sites' news only.".into());
     }
     if rule.problem().is_some() || !rule.unknown.is_empty() {
         return Err("That rule is not available for preview in this Sioul.".into());
@@ -1575,7 +1600,8 @@ pub fn preview_rule(s: &Session, args: &Args) -> Result<Answer, String> {
     let world = loaded.world();
     let kind = sioul_core::wiring::items::kept_kinds().into_iter().find(|kind| *kind == rule.when.kind).expect("kind checked above");
     let all_items = sioul_core::wiring::items::read(&std::collections::BTreeSet::from([kind]));
-    let items: Vec<_> = all_items.into_iter().filter(|item| access::allows(&full_consent, &world, &item.address)).collect();
+    let own = own_tool(s, &full_consent, kind);
+    let items: Vec<_> = all_items.into_iter().filter(|item| access::allows(&full_consent, &world, &item.address) && own(item)).collect();
     let addresses: std::collections::BTreeSet<String> = items.iter().map(|item| item.address.clone()).collect();
     let mut memory = sioul_core::wiring::items::Memory::load(&sioul_core::wiring::items::Memory::path());
     memory.seen.retain(|address, _| addresses.contains(address));
