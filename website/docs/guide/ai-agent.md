@@ -163,6 +163,8 @@ An agent can also look after your own spam filter, as you would from the termina
 
 Agents and scripts can also use the command line, as you can: `sioul tasks now`, `sioul tasks list`, `sioul links`, `sioul notes`, and more (`sioul --help`, in your session's language when Sioul has it, or with `--language fr`).
 
+An agent without MCP reads Sioul's documentation with `sioul docs`, offline, a piece at a time: `sioul docs` prints the index of pages, `sioul docs guide/settings` one page, `sioul docs guide/settings --section "In short"` one section of it, and `sioul docs --search do not disturb` the pages about a few words (`--lang fr` for the French pages). Each answer is plain Markdown of at most 30 KB; a longer page says which sections are left to ask for. An address that does not exist is said, with the closest ones. The same pages are on the website as Markdown files, listed in [/ai/llms.txt](https://sioul.aurelienpierre.com/ai/llms.txt).
+
 `sioul tasks import plan.toml` takes a plan written as a file: tasks with their steps and what they wait for, the contacts of the offices involved, and drafts, which stay in Sioul and are never sent. Importing again updates what the file made, instead of adding it twice; `--dry-run` says what would change. The file's format: [Tasks, "Importing"](../dev/tasks.md#importing).
 
 ## The other AI in Sioul {#the-other-ai-in-sioul}

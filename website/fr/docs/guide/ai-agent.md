@@ -160,6 +160,8 @@ Un agent peut aussi s’occuper de votre propre filtre à indésirables, comme v
 
 Les agents et les scripts peuvent aussi se servir de la ligne de commande, comme vous : `sioul tasks now`, `sioul tasks list`, `sioul links`, `sioul notes`, et d’autres (`sioul --help`, en français quand votre session l’est, ou avec `--language fr`).
 
+Un agent sans MCP lit la documentation de Sioul avec `sioul docs`, sans réseau, un morceau à la fois : `sioul docs` affiche l’index des pages, `sioul docs fr/guide/settings` une page, `sioul docs fr/guide/settings --section "En bref"` une de ses sections, et `sioul docs --search ne pas déranger --lang fr` les pages françaises qui parlent de quelques mots. Chaque réponse est du Markdown simple de 30 Ko au plus ; une page plus longue dit quelles sections restent à demander. Une adresse qui n’existe pas est signalée, avec les plus proches. Les mêmes pages sont sur le site en fichiers Markdown, listées dans [/fr/ai/llms.txt](https://sioul.aurelienpierre.com/fr/ai/llms.txt).
+
 `sioul tasks import plan.toml` prend un plan écrit dans un fichier : des tâches avec leurs étapes et ce qu’elles attendent, les contacts des organismes concernés, et des brouillons, qui restent dans Sioul et ne sont jamais envoyés. Importer à nouveau met à jour ce que le fichier a créé, au lieu de l’ajouter deux fois ; `--dry-run` dit ce qui changerait. Le format du fichier : [notes sur les tâches, « Importing » (en anglais)](https://sioul.aurelienpierre.com/dev/tasks.html#importing).
 
 ## L’autre IA dans Sioul {#the-other-ai-in-sioul}
