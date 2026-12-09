@@ -291,8 +291,8 @@ mod win {
     pub(super) struct Watch {
         pub(super) key: usize,
         dir: OwnedHandle,
-        /// Where the system said the folder was when it was watched.
-        place: Vec<u16>,
+        /// Where the system said the folder was when it was watched (empty when it did not say).
+        pub(super) place: Vec<u16>,
         pending: *mut Pending,
     }
 
@@ -333,8 +333,7 @@ mod win {
 
         /// Whether the folder watched is still where it was (not moved away).
         pub(super) fn still_there(&self) -> bool {
-            let now = place_of(&self.dir);
-            !now.is_empty() && now == self.place
+            super::same_place(&self.place, &place_of(&self.dir))
         }
     }
 
@@ -358,14 +357,39 @@ mod win {
         }
     }
 
-    /// Where the system says the folder behind `dir` is now (empty when it does not say).
+    /// Where the system says the folder behind `dir` is now (empty when it
+    /// does not say). A path longer than the buffer is asked again at the
+    /// length the system says it needs (up to Windows' 32,767 characters).
     fn place_of(dir: &OwnedHandle) -> Vec<u16> {
         let mut place = vec![0u16; 1024];
-        // SAFETY: a buffer of `place.len()` UTF-16 characters, the handle alive for the call.
-        let length = unsafe { GetFinalPathNameByHandleW(dir.as_raw_handle(), place.as_mut_ptr(), place.len() as u32, 0) } as usize;
-        place.truncate(if length < place.len() { length } else { 0 });
-        place
+        // The path may grow between two asks (the folder moved meanwhile): three asks at most.
+        for _ in 0..3 {
+            // SAFETY: a buffer of `place.len()` UTF-16 characters, the handle alive for the call.
+            let length = unsafe { GetFinalPathNameByHandleW(dir.as_raw_handle(), place.as_mut_ptr(), place.len() as u32, 0) } as usize;
+            if length == 0 {
+                break;
+            }
+            if length < place.len() {
+                place.truncate(length);
+                return place;
+            }
+            // Too short: `length` is what it needs, its ending zero counted.
+            if length > 32_768 {
+                break;
+            }
+            place.resize(length, 0);
+        }
+        Vec::new()
     }
+}
+
+/// Whether a folder watched is still where the system said it was: a place
+/// it did not say (a path it would not give) counts as unchanged, so that a
+/// watch is never cancelled and made again at each look for want of an
+/// answer (review of 0.3.0, W6). Windows' places, as UTF-16.
+#[cfg(any(windows, test))]
+fn same_place(was: &[u16], now: &[u16]) -> bool {
+    was.is_empty() || now.is_empty() || was == now
 }
 
 /// Nothing told elsewhere: the files looked at every second or two, as before.
@@ -392,6 +416,18 @@ impl Told {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A folder whose place the system did not say, when it was watched or
+    /// now, counts as still there: its watch is kept, not made again at each
+    /// look; one the system says moved is let go (review of 0.3.0, W6).
+    #[test]
+    fn a_place_not_said_is_taken_as_unchanged() {
+        let (here, there): (Vec<u16>, Vec<u16>) = ("C:\\Sync\\a".encode_utf16().collect(), "C:\\Trash\\a".encode_utf16().collect());
+        assert!(same_place(&here, &here));
+        assert!(!same_place(&here, &there), "moved away");
+        assert!(same_place(&here, &[]), "not said now");
+        assert!(same_place(&[], &there), "not said when watched");
+    }
 
     /// The system tells of each change in a folder watched (a file made,
     /// written in place, renamed in, removed; a folder made below, watched
@@ -567,6 +603,35 @@ mod tests {
         }
         renamed.expect("no handle of Sioul's left below the folder");
         at("dropped");
+        drop(told);
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    /// A folder whose path is longer than 1024 characters keeps its watch
+    /// from one look to the next: its place is asked at the length the
+    /// system needs, and the watch is not made again (review of 0.3.0, W6).
+    #[cfg(windows)]
+    #[test]
+    fn windows_keeps_the_watch_of_a_folder_with_a_long_path() {
+        let base = std::env::temp_dir().join(format!("sioul-told-long-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let mut deep = base.clone();
+        while deep.as_os_str().len() < 1100 {
+            deep.push("a-folder-with-a-name-of-forty-characters");
+        }
+        std::fs::create_dir_all(&deep).unwrap();
+        // Past 260 characters, a path reaches Windows' calls with its `\\?\` prefix alone.
+        let dir = std::path::PathBuf::from(format!(r"\\?\{}", deep.display()));
+        let dirs: std::collections::BTreeSet<_> = [dir.clone()].into();
+        let mut told = Told::new().expect("a completion port");
+        assert!(told.watch(&dirs));
+        let watch = &told.watched[&dir];
+        assert!(watch.place.len() > 1024, "its place said, {} characters", watch.place.len());
+        let key = watch.key;
+        assert!(told.watch(&dirs));
+        assert_eq!(told.watched[&dir].key, key, "the same watch, not made again");
+        std::fs::write(deep.join("event.ics"), "one").unwrap();
+        assert!(told.wait(std::time::Duration::from_secs(5)), "told of a change there");
         drop(told);
         let _ = std::fs::remove_dir_all(&base);
     }
