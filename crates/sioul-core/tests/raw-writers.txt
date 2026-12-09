@@ -632,6 +632,7 @@ sioul-core/src/overlaps.rs	save	1	crate::filelock::replace(path, text.as_bytes()
 
 # sioul-core/src/papers.rs: papers in their folder: no item.
 sioul-core/src/papers.rs	keep_file	1	crate::filelock::place_new(source, &folder, &names, false)
+sioul-core/src/papers.rs	copy_file	1	crate::filelock::place_new(source, &folder, &names, false)
 sioul-core/src/papers.rs	write	1	crate::files::write_whole(&path, &temporary, doc.to_string())
 
 # sioul-core/src/persons.rs: the persons your admin is done for (data), written whole beside their place: no item.
@@ -1270,6 +1271,10 @@ sioul-core/src/wiring/items.rs	on_items	1	crate::files::remove_file(&memory.next
 
 # sioul-core/src/wiring/engine.rs: the moment this device first ran the presets of phase 2, and those that moved into the engine in phase 4 (state, its own), written whole: no item.
 sioul-core/src/wiring/engine.rs	since_in	1	crate::files::write_whole(path, &temporary, now.to_string())
+# sioul-core/src/wiring/engine.rs: the moment each moved preset was last turned on (state, its own), written whole: no item.
+sioul-core/src/wiring/engine.rs	turned_on	1	crate::files::write_whole(path, &temporary, text)
+# sioul-core/src/wiring/filed.rs: a paper's copy this act made, taken out again when another paper took its id meanwhile (files of Papers): no item.
+sioul-core/src/wiring/filed.rs	run_keep	1	crate::files::remove_file(&copy)
 
 # sioul-sync/src/plain.rs: notes, papers and letters kept in step with a WebDAV folder as plain files: its journal, Sioul's acts and the holds (state), a file fetched aside put in place or let go, a note moved aside as a conflicted copy or into the notes' trash (the notes folder): no item.
 sioul-sync/src/plain.rs	write_whole	1	crate::files::write_whole(path, &crate::share::temporary(path), bytes)
