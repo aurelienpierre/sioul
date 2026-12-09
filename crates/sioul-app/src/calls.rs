@@ -54,7 +54,7 @@ use sioul_core::voicemail::{self, Voicemail};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
-use std::time::{Duration, SystemTime};
+use std::time::{Duration, Instant, SystemTime};
 
 /// The table is made again at least this often while something runs (seconds), nothing changed.
 const REMAKE_EVERY: i64 = 10 * 60;
@@ -1268,13 +1268,15 @@ fn moment_at(config: &Config, at: i64) -> Option<sioul_core::calls_line::When> {
 /// The voicemails your operators mailed lately (`[words.voicemail]`: their
 /// domains, none until you name yours), from every account's inbox: each
 /// folder listed again only when it changed (a letter came, or was read),
-/// each letter read once (by its file's name) while the words stay the same;
-/// never the sound itself, kept in memory.
+/// each letter read once (by its file's name) while the words stay the same,
+/// one whose file did not read again a few times (`Memo`); never the sound
+/// itself, kept in memory.
 fn voicemails(config: &Config, region: Option<&'static sioul_core::phones::Region>) -> Vec<Voicemail> {
-    // A folder's time when listed, its voicemails, and every letter listed (their memos kept).
-    type Folder = (Option<SystemTime>, Vec<Voicemail>, Vec<String>);
+    // A folder's time when listed, its voicemails, every letter listed (their
+    // memos kept), and when one of its letters that did not read is read again.
+    type Folder = (Option<SystemTime>, Vec<Voicemail>, Vec<String>, Option<Instant>);
     static FOLDERS: Mutex<BTreeMap<PathBuf, Folder>> = Mutex::new(BTreeMap::new());
-    static LETTERS: Mutex<BTreeMap<String, Option<Voicemail>>> = Mutex::new(BTreeMap::new());
+    static LETTERS: Mutex<BTreeMap<String, Memo>> = Mutex::new(BTreeMap::new());
     static READ_WITH: Mutex<Option<sioul_core::words::VoicemailWords>> = Mutex::new(None);
     let words = sioul_core::words::Words::of(config).voicemail.clone();
     if words.operators.iter().all(|d| d.trim().is_empty()) {
@@ -1295,14 +1297,16 @@ fn voicemails(config: &Config, region: Option<&'static sioul_core::phones::Regio
     for source in config.mail_sources() {
         for folder in [source.folder.join("new"), source.folder.join("cur")] {
             let stamp = changed(&folder);
-            if let Some((known, kept, _)) = folders.get(&folder)
+            let now = Instant::now();
+            if let Some((known, kept, _, again)) = folders.get(&folder)
                 && *known == stamp
                 && stamp.is_some()
+                && again.is_none_or(|at| now < at)
             {
                 found.extend(kept.iter().cloned());
                 continue;
             }
-            let (mut here, mut listed) = (Vec::new(), Vec::new());
+            let (mut here, mut listed, mut again) = (Vec::new(), Vec::new(), None::<Instant>);
             if let Ok(entries) = crate::files::read_dir(&folder) {
                 for entry in entries.flatten() {
                     let name = entry.file_name().to_string_lossy().to_string();
@@ -1312,18 +1316,22 @@ fn voicemails(config: &Config, region: Option<&'static sioul_core::phones::Regio
                     let file = entry.path();
                     let unique = format!("{}/{}", source.account.as_deref().unwrap_or(""), sioul_core::maildir::unique_part(&name));
                     listed.push(unique.clone());
-                    let read = letters.entry(unique).or_insert_with(|| read_voicemail(&words, &file, &source.trusted_ids, region, &zone));
-                    if let Some(v) = read {
+                    let memo = looked(letters.remove(&unique), now, || read_voicemail(&words, &file, &source.trusted_ids, region, &zone));
+                    if let Memo::Is(v) = &memo {
                         here.push(Voicemail { path: file.clone(), ..v.clone() });
                     }
+                    if let Some(at) = memo.again_at() {
+                        again = Some(again.map_or(at, |soonest| soonest.min(at)));
+                    }
+                    letters.insert(unique, memo);
                 }
             }
             found.extend(here.iter().cloned());
-            folders.insert(folder, (stamp, here, listed));
+            folders.insert(folder, (stamp, here, listed, again));
         }
     }
     if letters.len() > 4096 {
-        forget_unlisted(&mut letters, folders.values().flat_map(|(_, _, listed)| listed));
+        forget_unlisted(&mut letters, folders.values().flat_map(|(_, _, listed, _)| listed));
     }
     found
 }
@@ -1332,19 +1340,61 @@ fn voicemails(config: &Config, region: Option<&'static sioul_core::phones::Regio
 /// listed kept, voicemail or not, so that a folder that changes reads its
 /// new letters alone. Dropping every "not a voicemail" past 4096 read every
 /// letter's head again at each change of a large inbox.
-fn forget_unlisted<'a>(letters: &mut BTreeMap<String, Option<Voicemail>>, listed: impl Iterator<Item = &'a String>) {
+fn forget_unlisted<'a>(letters: &mut BTreeMap<String, Memo>, listed: impl Iterator<Item = &'a String>) {
     let listed: std::collections::BTreeSet<&String> = listed.collect();
     letters.retain(|unique, _| listed.contains(unique));
 }
 
-fn read_voicemail(words: &sioul_core::words::VoicemailWords, file: &Path, trusted: &[String], region: Option<&'static sioul_core::phones::Region>, zone: &jiff::tz::TimeZone) -> Option<Voicemail> {
-    // The head first: most letters are not an operator's, and some are large (sealed, its first pieces alone).
-    let head = crate::files::read_head(file, 16 * 1024).ok()?;
-    if !voicemail::may_be(&words.operators, &head) {
-        return None;
+/// What a letter read as: a voicemail, not one, or nothing yet, its file
+/// not read (on Windows, a copy an antivirus held at that moment): read
+/// again later, `READ_TRIES` times at most, `READ_AGAIN` apart (review of
+/// 0.3.0, W7: memoized "not one" for good, a voicemail never showed).
+#[derive(Debug, Clone, PartialEq)]
+enum Memo {
+    Is(Voicemail),
+    Not,
+    Unread { tries: u32, at: Instant },
+}
+
+/// How many times a letter whose file does not read is tried.
+const READ_TRIES: u32 = 5;
+/// How long after a try that failed a letter is read again.
+const READ_AGAIN: Duration = Duration::from_secs(60);
+
+impl Memo {
+    /// When it is read again: a letter that did not read, after a pause, while tries are left.
+    fn again_at(&self) -> Option<Instant> {
+        match self {
+            Memo::Unread { tries, at } if *tries < READ_TRIES => Some(*at + READ_AGAIN),
+            _ => None,
+        }
     }
-    let raw = crate::files::read(file).ok()?;
-    voicemail::read(words, &raw, file, region, zone, trusted)
+}
+
+/// A letter's memo after a look at `now`: read (`read`) when new, or when it
+/// did not read and its next try is due; else as it was.
+fn looked(memo: Option<Memo>, now: Instant, read: impl FnOnce() -> Result<Option<Voicemail>, ()>) -> Memo {
+    let tries = match memo {
+        Some(memo) if memo.again_at().is_none_or(|at| now < at) => return memo,
+        Some(Memo::Unread { tries, .. }) => tries + 1,
+        _ => 1,
+    };
+    match read() {
+        Ok(Some(voicemail)) => Memo::Is(voicemail),
+        Ok(None) => Memo::Not,
+        Err(()) => Memo::Unread { tries, at: now },
+    }
+}
+
+/// A letter's voicemail, None when it is not one; an error when its file did not read.
+fn read_voicemail(words: &sioul_core::words::VoicemailWords, file: &Path, trusted: &[String], region: Option<&'static sioul_core::phones::Region>, zone: &jiff::tz::TimeZone) -> Result<Option<Voicemail>, ()> {
+    // The head first: most letters are not an operator's, and some are large (sealed, its first pieces alone).
+    let head = crate::files::read_head(file, 16 * 1024).map_err(|_| ())?;
+    if !voicemail::may_be(&words.operators, &head) {
+        return Ok(None);
+    }
+    let raw = crate::files::read(file).map_err(|_| ())?;
+    Ok(voicemail::read(words, &raw, file, region, zone, trusted))
 }
 
 /// A voicemail's sound written where the player reads it: its address
@@ -1675,11 +1725,37 @@ mod tests {
     /// that changes reads its new letters alone, never every head again.
     #[test]
     fn letters_still_listed_keep_their_memo() {
-        let mut letters: BTreeMap<String, Option<Voicemail>> = (0..5000).map(|n| (format!("acc/{n}"), None)).collect();
+        let mut letters: BTreeMap<String, Memo> = (0..5000).map(|n| (format!("acc/{n}"), Memo::Not)).collect();
         let listed: Vec<String> = (100..5000).map(|n| format!("acc/{n}")).collect();
         forget_unlisted(&mut letters, listed.iter());
         assert_eq!(letters.len(), 4900, "the letters listed kept, not a voicemail as they are");
         assert!(!letters.contains_key("acc/0") && letters.contains_key("acc/100"));
+    }
+
+    /// A letter whose file did not read (an antivirus holding it a moment)
+    /// is not taken for "not a voicemail" for good: read again a minute
+    /// later, five tries at most; one that read, voicemail or not, is never
+    /// read again (review of 0.3.0, W7).
+    #[test]
+    fn a_letter_that_did_not_read_is_read_again_a_few_times() {
+        let start = Instant::now();
+        let never = || -> Result<Option<Voicemail>, ()> { panic!("read again too soon") };
+        let mut memo = looked(None, start, || Err(()));
+        assert_eq!(memo, Memo::Unread { tries: 1, at: start });
+        memo = looked(Some(memo), start + Duration::from_secs(30), never);
+        assert_eq!(memo.again_at(), Some(start + READ_AGAIN), "not read again within the pause");
+        let mut at = start;
+        for _ in 1..READ_TRIES {
+            at += READ_AGAIN;
+            memo = looked(Some(memo), at, || Err(()));
+        }
+        assert_eq!(memo, Memo::Unread { tries: READ_TRIES, at });
+        assert_eq!(memo.again_at(), None, "five tries, then left");
+        assert_eq!(looked(Some(memo), at + READ_AGAIN * 10, never), Memo::Unread { tries: READ_TRIES, at });
+        // A second try that reads: what the letter is, kept for good.
+        let failed = looked(None, start, || Err(()));
+        assert_eq!(looked(Some(failed), start + READ_AGAIN, || Ok(None)), Memo::Not);
+        assert_eq!(looked(Some(Memo::Not), start + READ_AGAIN * 100, never), Memo::Not);
     }
 
     /// The owner's word of 4 December 2026 (calls, one place): once a phone has its
