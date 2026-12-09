@@ -1013,6 +1013,10 @@ ui-drafts-here = Drafts
 ui-more-folders = More folders
 ui-no-mail-accounts = No mail account yet: add one in Accounts.
 ui-folders = Back to the folders
+mail-views = Addresses and folders
+mail-views-all = All folders…
+mail-view-choose = { $view }: choose what the list shows
+mail-view-choose-tip = Choose what the list shows: every address, the drafts, or one address
 ui-search = Search
 ui-discard = Delete the draft
 

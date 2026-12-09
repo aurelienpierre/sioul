@@ -178,6 +178,79 @@ Item {
             page.closeSearch()
     }
     readonly property var opened: findItem(page.openKey)
+    // What the list shows, in words: its title, and the dropdown's name.
+    // A search's list: "Results", the column beside it being "Search".
+    readonly property string viewTitle: page.draftsShown ? page.sioul.text("ui-drafts-here") : page.searchOpen ? page.sioul.text("search-results") : page.boxShown ? page.sioul.text("mailbox-title") : page.shown ? page.shown.title : ""
+
+    // An address's inbox, by its folder of that purpose (its server's name for it).
+    function openInbox(account) {
+        const found = page.accounts.find(a => a.id === account)
+        const inbox = found ? found.folders.find(f => f.role === "inbox") : null
+        page.openFolder(account, inbox ? inbox.name : "INBOX")
+    }
+
+    // The title's dropdown, as lines: All addresses, Drafts when there are some,
+    // each address (its inbox); on a phone, "All folders…" last.
+    readonly property var viewLines: {
+        const out = [{ kind: "all", text: page.sioul.text("mailbox-title") }]
+        if (page.drafts.length > 0)
+            out.push({ kind: "drafts", text: page.sioul.text("ui-drafts-here") })
+        for (const a of page.accounts)
+            out.push({ kind: "address", id: a.id, text: a.title })
+        if (page.window.compact)
+            out.push({ kind: "folders", text: page.sioul.text("mail-views-all") })
+        // How the list shows its messages: the list's own switch, under a line.
+        if (!page.draftsShown)
+            out.push({ kind: "threads", text: page.sioul.text("set-mail-threads") })
+        return out
+    }
+    // Each list's "By conversation" (`mail::MailboxView::threads`), as this device keeps it.
+    property var listThreads: ({})
+    readonly property string threadList: page.searchOpen ? "search" : page.boxShown ? "mailbox" : "folder"
+    readonly property bool threadsOn: page.listThreads[page.threadList] === true
+    // The list's switch turned: kept, then the list asked again by conversation or not.
+    function switchThreads(on) {
+        const list = page.threadList
+        page.listThreads = Object.assign({}, page.listThreads, { [list]: on })
+        page.threadsOpen = ({})
+        page.sioul.switchMailThreads(list, on)
+        if (list === "mailbox")
+            page.askBoxAgain()
+        else if (list === "search")
+            page.runSearch(true)
+        else if (page.account && page.folder)
+            page.sioul.openFolder(page.account, page.folder, page.folderRows, page.query)
+    }
+    function viewChosen(line) {
+        if (line.kind === "all")
+            return page.boxShown && !page.draftsShown && !page.searchOpen
+        if (line.kind === "drafts")
+            return page.draftsShown
+        if (line.kind === "address")
+            return !page.boxShown && !page.draftsShown && !page.searchOpen && page.account === line.id
+        if (line.kind === "threads")
+            return page.threadsOn
+        return false
+    }
+    function chooseView(line) {
+        if (line.kind === "all")
+            page.openBox(false)
+        else if (line.kind === "drafts")
+            page.openDrafts()
+        else if (line.kind === "address")
+            page.openInbox(line.id)
+        else if (line.kind === "threads")
+            page.switchThreads(!page.threadsOn)
+        else
+            page.foldersShown = true
+    }
+
+    // The column's Drafts: Sioul's own, kept until sent.
+    function openDrafts() {
+        page.draftsShown = true
+        page.openKey = ""
+        page.foldersShown = false
+    }
     // Accounts unfolded by hand; the first one is unfolded at first.
     property var unfolded: ({})
     property var moreShown: ({})
@@ -1023,11 +1096,7 @@ Item {
                     Layout.fillWidth: true
                     Layout.bottomMargin: 8
                     highlighted: page.draftsShown
-                    onClicked: {
-                        page.draftsShown = true
-                        page.openKey = ""
-                        page.foldersShown = false
-                    }
+                    onClicked: page.openDrafts()
 
                     contentItem: RowLayout {
                         spacing: 8
@@ -1275,13 +1344,16 @@ Item {
                     label: page.sioul.text(page.searchOpen ? "search-back" : "ui-folders")
                     onClicked: page.leaveMessage()
                 }
-                // A phone shows the folders on their own, when asked; the search's fields, while searching.
+                // A phone: a standard back arrow to the list of views (every address
+                // and its folders, the filter: `foldersShown`); while searching, the
+                // search's fields (the view chooser, 9 December 2026).
                 ActionButton {
+                    objectName: "mailViewsBack"
                     visible: page.window.compact && !page.reading
                     theme: page.theme
                     compact: true
-                    iconName: page.searchOpen ? "system-search" : "folder-mail"
-                    label: page.sioul.text(page.searchOpen ? "search-change" : "ui-folders")
+                    iconName: page.searchOpen ? "system-search" : "go-previous"
+                    label: page.sioul.text(page.searchOpen ? "search-change" : "mail-views")
                     onClicked: {
                         if (page.searchOpen)
                             page.searchFormShown = true
@@ -1289,30 +1361,56 @@ Item {
                             page.foldersShown = true
                     }
                 }
-                ColumnLayout {
+                // What the list shows, its name a dropdown on every device: the same
+                // choices as the computer's column, in its order and with its words.
+                BareButton {
+                    id: viewTitle
+
+                    objectName: "mailTitleButton"
                     Layout.fillWidth: true
                     // On a phone, the room left, its words cut: the title never widens the row.
                     Layout.preferredWidth: page.window.compact ? 0 : -1
-                    spacing: 0
+                    flat: true
+                    leftPadding: 4
+                    rightPadding: 4
+                    Accessible.name: page.sioul.textWith("mail-view-choose", "view", page.viewTitle)
+                    ToolTip.visible: hovered
+                    ToolTip.text: page.sioul.text("mail-view-choose-tip")
+                    ToolTip.delay: 600
+                    onClicked: viewMenu.now().show(viewTitle)
 
-                    Label {
-                        objectName: "mailTitle"
-                        Layout.fillWidth: true
-                        // A search's list: "Results", the column beside it being "Search".
-                        text: page.draftsShown ? page.sioul.text("ui-drafts-here") : page.searchOpen ? page.sioul.text("search-results") : page.boxShown ? page.sioul.text("mailbox-title") : page.shown ? page.shown.title : ""
-                        textFormat: Text.PlainText
-                        font.pixelSize: 19
-                        elide: Text.ElideRight
-                        color: page.theme.text
-                    }
-                    Label {
-                        visible: !page.draftsShown && !page.searchOpen && !page.boxShown
-                        Layout.fillWidth: true
-                        text: page.account
-                        textFormat: Text.PlainText
-                        font.pixelSize: 12
-                        elide: Text.ElideRight
-                        color: page.theme.muted
+                    contentItem: RowLayout {
+                        spacing: 6
+
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            Layout.preferredWidth: page.window.compact ? 0 : -1
+                            spacing: 0
+
+                            Label {
+                                objectName: "mailTitle"
+                                Layout.fillWidth: true
+                                text: page.viewTitle
+                                textFormat: Text.PlainText
+                                font.pixelSize: 19
+                                elide: Text.ElideRight
+                                color: page.theme.text
+                            }
+                            Label {
+                                visible: !page.draftsShown && !page.searchOpen && !page.boxShown
+                                Layout.fillWidth: true
+                                text: page.accountTitle(page.account) || page.account
+                                textFormat: Text.PlainText
+                                font.pixelSize: 12
+                                elide: Text.ElideRight
+                                color: page.theme.muted
+                            }
+                        }
+                        Caret {
+                            Layout.alignment: Qt.AlignVCenter
+                            text: "▾"
+                            color: page.theme.muted
+                        }
                     }
                 }
                 SearchField {
@@ -2167,6 +2265,63 @@ Item {
                 }
 
                 onAccepted: page.sioul.deleteFolder(deleteDialogForm.account, deleteDialogForm.folder.name)
+            }
+        }
+    }
+
+    // The title's dropdown: the views in the column's order and words (All
+    // addresses, Drafts, each address's inbox); on a phone, "All folders…" last,
+    // the list of views whole, as the back arrow opens it.
+    Later {
+        id: viewMenu
+
+        sourceComponent: Component {
+            SioulMenu {
+                id: viewMenuForm
+
+                // Under the title.
+                function show(under) {
+                    viewMenuForm.popup(under, 0, under.height)
+                }
+
+                // One list of lines: a Repeater's lines land out of order in a menu once
+                // their model changes (SitesList.qml).
+                Repeater {
+                    model: page.viewLines
+
+                    delegate: MenuItem {
+                        id: viewLine
+
+                        required property var modelData
+
+                        objectName: "view:" + viewLine.modelData.kind + ":" + (viewLine.modelData.id || "")
+                        text: page.theme.plain(viewLine.modelData.text)
+                        checkable: viewLine.modelData.kind !== "folders"
+                        checked: page.viewChosen(viewLine.modelData)
+                        leftPadding: viewLine.modelData.kind === "address" ? 18 : 10
+                        onTriggered: page.chooseView(viewLine.modelData)
+                        ToolTip.visible: hovered && viewLine.modelData.kind === "threads"
+                        ToolTip.text: page.sioul.text("set-mail-threads-help")
+                        ToolTip.delay: 600
+
+                        // An address's accent, as its rows show it; above "All folders…", a line.
+                        Rectangle {
+                            visible: viewLine.modelData.kind === "address" && page.accounts.length > 1
+                            x: 6
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 4
+                            height: parent.height - 12
+                            radius: 2
+                            color: page.accentOf(viewLine.modelData.id || "")
+                        }
+                        Rectangle {
+                            visible: viewLine.modelData.kind === "folders" || viewLine.modelData.kind === "threads"
+                            width: parent.width
+                            height: 1
+                            color: page.theme.line
+                        }
+                    }
+                }
             }
         }
     }
