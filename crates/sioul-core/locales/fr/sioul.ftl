@@ -5484,27 +5484,86 @@ subscribe-not-calendar = La réponse n’est pas un agenda.
 subscribe-gone = Le serveur ne connaît plus cette adresse.
 subscribe-status = Le serveur a répondu par le code { $status }.
 subscribe-network = Le serveur n’a pas pu être joint.
-agenda-remove-question = Supprimer « { $name } », { $count ->
-        [one] { $what ->
-            [tasks] une tâche
-           *[events] un événement
-        }
-       *[other] { $count } { $what ->
-            [tasks] tâches
-           *[events] événements
-        }
-    }, de { $server } ?
 agenda-remove-google-final = Google ne garde aucune copie d’un agenda supprimé : c’est définitif.
 agenda-remove-google-primary = Google garde votre agenda principal : il ne peut pas être supprimé, seulement renommé et recoloré.
 agenda-remove-nextcloud-trash = Nextcloud le garde dans sa corbeille 30 jours, sauf si son administrateur a choisi une autre durée.
 agenda-remove-server-may-keep = Son serveur peut le garder un temps, ou pas du tout. Sioul en garde d’abord une copie.
-agenda-removed = « { $name } » supprimé. Une copie est dans { $copy }.
 agenda-leave-question = Ne plus afficher « { $name } » ? Il reste à la personne à qui il est, qui peut le partager de nouveau.
 agenda-leave-note = Sioul quitte le partage là où son serveur le permet ; ailleurs, il n’est plus affiché ici.
 agenda-left = « { $name } » n’est plus affiché.
 agenda-hide-question = Ne plus afficher « { $name } » sur cet appareil ?
 agenda-hide-note = Son serveur ne dit pas qu’il est à quelqu’un d’autre, donc rien n’est envoyé : il y reste tel quel, et Montrer de nouveau, sur sa ligne, le ramène ici.
 agenda-hidden-here = « { $name } » est caché sur cet appareil ; il reste tel quel sur son serveur.
+# Supprimer… pour un agenda ou une liste de tâches (9 décembre 2026) : ce qu’il contient, ses éléments déplacés d’abord, la copie mise de côté.
+agenda-remove-title = Supprimer « { $name } »
+agenda-remove-card-holds = Ce qu’il contient
+agenda-remove-card-where = Où il s’en va
+agenda-remove-card-copy = Le chemin du retour
+agenda-remove-holds = « { $name } » contient { $events ->
+        [0] aucun événement
+        [one] un événement
+       *[other] { $events } événements
+    } et { $tasks ->
+        [0] aucune tâche
+        [one] une tâche
+       *[other] { $tasks } tâches
+    }, sur { $server }.
+agenda-remove-empty = « { $name } » est vide, sur { $server }.
+agenda-server-gone = un compte qui n’est plus dans Sioul
+agenda-forget-note = Son compte n’est plus dans Sioul, aucun serveur n’est donc prévenu : il part de cet appareil seulement.
+agenda-forget-confirm = Supprimer de cet appareil
+agenda-remove-meetings = Il contient { $count ->
+        [one] une réunion avec d’autres personnes
+       *[other] { $count } réunions avec d’autres personnes
+    }. Le supprimer préviendrait leurs invités, il reste donc : déplacez ou supprimez d’abord chaque réunion depuis l’agenda.
+agenda-remove-devices = Il est gardé sur vos appareils : il part de chaque appareil qui partage vos listes, et ne revient pas, même sur un appareil qui était absent.
+agenda-remove-copy = Avant que rien ne parte, une copie de tout ce qu’il contient est mise de côté dans Agenda ⚙ ▸ Copies des agendas supprimés. De là, vous pouvez la remettre dans un agenda ou une liste, ou l’enregistrer comme fichier d’agenda que tout programme d’agenda ouvre.
+agenda-remove-move = Les déplacer d’abord vers :
+agenda-remove-with-it = Les supprimer avec lui
+agenda-remove-no-target = Aucun autre agenda ni aucune autre liste ne peut les recevoir : ils partent avec lui, gardés dans sa copie.
+agenda-remove-move-confirm = Déplacer, puis supprimer
+agenda-move-target-gone = Cet agenda ou cette liste ne peut plus recevoir ces éléments : choisissez-en un autre.
+agenda-moved-into = { $count ->
+        [one] Un élément déplacé
+       *[other] { $count } éléments déplacés
+    } dans « { $into } ».
+agenda-move-stayed = { $count ->
+        [one] Un élément n’a pas pu être déplacé
+       *[other] { $count } éléments n’ont pas pu être déplacés
+    }, « { $name } » reste donc, avec eux.
+agenda-removed-server = « { $name } » supprimé ; son serveur le supprime à la prochaine synchronisation. Une copie est dans Agenda ⚙ ▸ Copies des agendas supprimés.
+agenda-removed-here = « { $name } » supprimé. Une copie est dans Agenda ⚙ ▸ Copies des agendas supprimés.
+agenda-remove-refused = Son serveur a refusé de le supprimer (code { $status }), il reste donc tel quel, ici et là-bas.
+agenda-unsubscribe-question = Ne plus lire « { $name } » par son adresse ?
+agenda-unsubscribe-note = Seul votre abonnement part : l’agenda reste là où il est publié.
+agenda-unsubscribe-confirm = Ne plus le lire
+agenda-unsubscribed = « { $name } » n’est plus lu.
+# Agenda ⚙ ▸ Copies des agendas supprimés : la copie de chaque suppression, remise ou enregistrée comme fichier.
+agenda-copies = Copies des agendas supprimés
+agenda-copies-about = Chaque suppression met de côté une copie de ce que l’agenda ou la liste contenait, la dernière seulement. Remettez-la dans un agenda ou une liste, ou enregistrez-la comme fichier d’agenda que tout programme d’agenda ouvre.
+agenda-copy-line = { $events ->
+        [one] un événement
+       *[other] { $events } événements
+    }, { $tasks ->
+        [one] une tâche
+       *[other] { $tasks } tâches
+    } · mise de côté le { $when }
+agenda-copy-put-back-into = Remettre dans
+agenda-copy-put-back-button = Remettre
+agenda-copy-save = Enregistrer comme fichier…
+agenda-copy-forget = Supprimer cette copie…
+agenda-copy-forget-confirm = La supprimer pour de bon
+agenda-copy-gone = Cette copie n’est plus là.
+agenda-copy-put-back = { $count ->
+        [one] Un élément remis
+       *[other] { $count } éléments remis
+    } dans « { $into } ».
+agenda-copy-stayed = { $count ->
+        [one] Un est resté dehors
+       *[other] { $count } sont restés dehors
+    } : des réunions avec d’autres personnes, des éléments déjà là, ou d’un type que ce lieu ne reçoit pas.
+agenda-copy-save-failed = La copie n’a pas pu être enregistrée là : choisissez un autre endroit.
+agenda-copy-saved = La copie est enregistrée sous { $path }.
 agenda-sharing = Qui le voit
 agenda-sharing-reading = Question posée à son serveur…
 agenda-sharing-here = Cet agenda est sur cet ordinateur seulement : le partage de Sioul le porte à vos appareils.

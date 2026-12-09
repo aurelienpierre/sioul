@@ -12,6 +12,7 @@
 
 use crate::backend::{QtThread, Shared, json, load_config, say, tell, tr};
 use serde::Deserialize;
+use sioul_core::agendamoves;
 use sioul_core::agendas::{self, Agenda, Whose};
 use sioul_core::availability::{Audience, Availability, Mirror, ServerKind, Share, Way};
 use sioul_core::config::{Account, Config};
@@ -84,12 +85,18 @@ fn someone_elses(collection: &Collection) -> bool {
 }
 
 /// What Agenda ⚙ shows of an agenda's server: where it lives, whether it is
-/// yours to rename and remove, or someone else's to stop showing.
+/// yours to rename and remove, or someone else's to stop showing;
+/// `orphan`: its account is no longer set up (removed from this device
+/// alone); `refused`: its server refused its last removal, in words.
 pub(crate) fn line_of(config: &Config, collection: &Collection, agenda: &Agenda) -> serde_json::Value {
+    let kept = State::load(&collection.state_path()).kept;
+    let refused = kept.strip_prefix("refused:").map(|status| say("agenda-remove-refused", &[("status", status.to_string())])).unwrap_or_default();
     serde_json::json!({
         "server": server_of(config, collection),
         "server_name": server_name(config, collection),
         "own": own(agenda, collection),
+        "orphan": vdir::is_orphan(collection, config),
+        "refused": refused,
     })
 }
 
@@ -239,87 +246,234 @@ pub(crate) fn recolour(qt: &QtThread, shared: &Arc<Shared>, id: &str, colour: &s
     String::new()
 }
 
-/// What removing an agenda would do, asked before (JSON): `act` "remove"
-/// (yours: "Remove “Swimming”, 42 events, from cloud.example.org?"), "leave"
-/// (someone else's: "Stop showing “Swimming”? It stays its owner's."), or
-/// "none"; `note`, what the server keeps of it (Nextcloud's trash bin, 30
-/// days by default; Google keeps nothing).
+/// What removing an agenda or a task list would do, asked before (JSON,
+/// read off the window's thread: it reads every item; `ask`'s
+/// "agenda-removal"): `act` says the door, "remove" (yours: on its server,
+/// or this device's own), "forget" (an account no longer set up: from this
+/// device alone), "leave" (someone else's), "hide" (whose it is not known,
+/// or read only: hidden here), "unsubscribe" (a calendar read by its
+/// address), "mirror" (a calendar of busy blocks Sioul keeps), "none"; its
+/// `sentence` and `note`; `held` (events, tasks, meetings with others);
+/// `into`, where its items may move first ({id, label}); `blocked`, why it
+/// cannot go now (meetings with others on a server); `copy`, where the copy
+/// set aside goes; `devices`, for one of this device's own.
 pub(crate) fn removal(id: &str) -> String {
-    let Some((collection, agenda, config)) = find(id) else { return json(&serde_json::json!({ "act": "none", "sentence": tr().text("agenda-gone", None) })) };
+    let none = |sentence: String| json(&serde_json::json!({ "act": "none", "sentence": sentence, "note": "", "held": agendamoves::Held::default(), "into": [], "blocked": "", "copy": "", "devices": "" }));
+    let Some((collection, agenda, config)) = find(id) else { return none(tr().text("agenda-gone", None)) };
+    let answer = |act: &str, sentence: String, note: String| json(&serde_json::json!({ "act": act, "sentence": sentence, "note": note, "held": agendamoves::Held::default(), "into": [], "blocked": "", "copy": "", "devices": "" }));
     // A calendar of busy blocks Sioul keeps, shared: removing it stops sharing, asked first.
     let carried = mirror_shares(&config, &collection);
     if !carried.is_empty() {
-        return json(&serde_json::json!({ "act": "mirror", "sentence": say("agenda-remove-mirror-question", &[("who", audiences(&carried))]), "note": "" }));
+        return answer("mirror", say("agenda-remove-mirror-question", &[("who", audiences(&carried))]), String::new());
     }
+    if collection.account == vdir::SUBSCRIBED {
+        return answer("unsubscribe", say("agenda-unsubscribe-question", &[("name", collection.name.clone())]), tr().text("agenda-unsubscribe-note", None));
+    }
+    let orphan = vdir::is_orphan(&collection, &config);
     let server = server_of(&config, &collection);
-    if !own(&agenda, &collection) {
+    if !orphan && !own(&agenda, &collection) {
         if server == "local" {
-            return json(&serde_json::json!({ "act": "none", "sentence": tr().text("agenda-not-yours-to-change", None) }));
+            return none(tr().text("agenda-not-yours-to-change", None));
         }
         if someone_elses(&collection) {
-            return json(&serde_json::json!({ "act": "leave", "sentence": say("agenda-leave-question", &[("name", collection.name.clone())]), "note": tr().text("agenda-leave-note", None) }));
+            return answer("leave", say("agenda-leave-question", &[("name", collection.name.clone())]), tr().text("agenda-leave-note", None));
         }
         // Yours but read only, or whose it is unknown: hidden on this device, nothing sent.
-        return json(&serde_json::json!({ "act": "hide", "sentence": say("agenda-hide-question", &[("name", collection.name.clone())]), "note": tr().text("agenda-hide-note", None) }));
+        return answer("hide", say("agenda-hide-question", &[("name", collection.name.clone())]), tr().text("agenda-hide-note", None));
     }
-    if google_primary(&config, &collection) {
-        return json(&serde_json::json!({ "act": "none", "sentence": tr().text("agenda-remove-google-primary", None) }));
+    if !orphan && google_primary(&config, &collection) {
+        return none(tr().text("agenda-remove-google-primary", None));
     }
-    let items = collection.items().len();
-    let what = if collection.components.iter().all(|c| c.eq_ignore_ascii_case("VTODO")) { "tasks" } else { "events" };
+    let own_addresses = sioul_core::agenda::own_addresses();
+    let held = agendamoves::held(&collection, &own_addresses);
     let mut args = sioul_core::i18n::args();
     args.set("name", collection.name.clone());
-    args.set("count", items as i64);
-    args.set("what", what);
-    args.set("server", server_name(&config, &collection));
-    let sentence = tr().text("agenda-remove-question", Some(&args));
+    args.set("events", held.events as i64);
+    args.set("tasks", held.tasks as i64);
+    args.set("server", if orphan { tr().text("agenda-server-gone", None) } else { server_name(&config, &collection) });
+    let sentence = tr().text(if held.any() { "agenda-remove-holds" } else { "agenda-remove-empty" }, Some(&args));
     let known = SHARERS.lock().ok().and_then(|s| s.get(&collection.account).copied());
-    let note = match (server, known) {
-        ("local", _) => String::new(),
-        ("google", _) => tr().text("agenda-remove-google-final", None),
-        (_, Some(Sharer::Nextcloud)) => tr().text("agenda-remove-nextcloud-trash", None),
+    let note = match (orphan, server, known) {
+        (true, _, _) => tr().text("agenda-forget-note", None),
+        (_, "local", _) => String::new(),
+        (_, "google", _) => tr().text("agenda-remove-google-final", None),
+        (_, _, Some(Sharer::Nextcloud)) => tr().text("agenda-remove-nextcloud-trash", None),
         _ => tr().text("agenda-remove-server-may-keep", None),
     };
-    json(&serde_json::json!({ "act": "remove", "sentence": sentence, "note": note }))
+    // Meetings with others on a server: its DELETE would tell every guest (RFC 6638 §3.2.3.2).
+    let on_server = !orphan && server != "local";
+    let blocked = if on_server && held.meetings > 0 { say("agenda-remove-meetings", &[("count", held.meetings.to_string())]) } else { String::new() };
+    let into: Vec<serde_json::Value> = if held.any() { agendamoves::targets(&collection, &held, &config).iter().map(|c| serde_json::json!({ "id": agendas::place(c), "label": c.label(&config, tr()) })).collect() } else { Vec::new() };
+    let devices = if server == "local" { tr().text("agenda-remove-devices", None) } else { String::new() };
+    let copy = if held.any() { tr().text("agenda-remove-copy", None) } else { String::new() };
+    json(&serde_json::json!({ "act": if orphan { "forget" } else { "remove" }, "sentence": sentence, "note": note, "held": held, "into": into, "blocked": blocked, "copy": copy, "devices": devices }))
 }
 
-/// An agenda removed (yours: a dated copy first, then deleted on its server
-/// by the next sync) or left (someone else's: no longer shown, the share left
-/// where the server lets you). No Undo: the copy is the way back. Returns what
-/// the status line says.
-pub(crate) fn remove(qt: &QtThread, shared: &Arc<Shared>, id: &str) -> String {
+/// An agenda or a task list removed as `how` says, in a thread of its own
+/// (it may move or copy thousands of items), what was done said on the
+/// status line: "" or "delete", with what it holds (a copy set aside first;
+/// yours deleted on its server by the next sync, this device's own at once
+/// and on your other devices through the sharing; one of an account no
+/// longer set up, from this device alone), or left (someone else's), hidden
+/// (whose it is not known), unsubscribed (read by its address);
+/// `"move:<place>"`, its items moved there first (`agendamoves::move_all`),
+/// then removed when nothing stayed (on a server) or with what stayed (this
+/// device's own: the copy keeps it). No Undo: the copy is the way back
+/// (Agenda ⚙ ▸ Copies of removed agendas). Returns what went wrong before
+/// it started, else "".
+pub(crate) fn remove(qt: &QtThread, shared: &Arc<Shared>, id: &str, how: &str) -> String {
     let Some((collection, agenda, config)) = find(id) else { return tr().text("agenda-gone", None) };
     if sioul_core::agendas::is_mirror(&config, &collection.account, &collection.id) {
         return remove_mirror(qt, shared, &collection);
     }
-    let said = if own(&agenda, &collection) {
-        if google_primary(&config, &collection) {
-            return tr().text("agenda-remove-google-primary", None);
+    if collection.account == vdir::SUBSCRIBED {
+        let problem = crate::subscriptions::stop(qt, shared, &collection.id);
+        if problem.is_empty() {
+            crate::agenda::show_agenda(qt, shared);
+            tell(qt, shared, say("agenda-unsubscribed", &[("name", collection.name.clone())]));
         }
-        match vdir::remove_collection(&collection) {
-            Ok(copy) => say("agenda-removed", &[("name", collection.name.clone()), ("copy", copy.display().to_string())]),
-            Err(e) => return e,
+        return problem;
+    }
+    let orphan = vdir::is_orphan(&collection, &config);
+    if !orphan && !own(&agenda, &collection) {
+        let said = if server_of(&config, &collection) == "local" {
+            return tr().text("agenda-not-yours-to-change", None);
+        } else if someone_elses(&collection) {
+            match vdir::stop_showing(&collection) {
+                Ok(()) => say("agenda-left", &[("name", collection.name.clone())]),
+                Err(e) => return e,
+            }
+        } else {
+            // Its server does not say it is someone else's: kept hidden here, as "Keep hidden" does.
+            let problem = crate::agenda::keep_hidden(&agendas::place(&collection), true);
+            if !problem.is_empty() {
+                return problem;
+            }
+            say("agenda-hidden-here", &[("name", collection.name.clone())])
+        };
+        crate::pim::nudge(shared, &collection.account);
+        crate::agenda::show_agenda(qt, shared);
+        crate::work::show_work(qt, shared);
+        tell(qt, shared, said);
+        return String::new();
+    }
+    if !orphan && google_primary(&config, &collection) {
+        return tr().text("agenda-remove-google-primary", None);
+    }
+    let on_server = !orphan && server_of(&config, &collection) != "local";
+    let own_addresses = sioul_core::agenda::own_addresses();
+    if on_server && agendamoves::held(&collection, &own_addresses).meetings > 0 {
+        return say("agenda-remove-meetings", &[("count", agendamoves::held(&collection, &own_addresses).meetings.to_string())]);
+    }
+    let into = match how.strip_prefix("move:") {
+        Some(place) => {
+            let held = agendamoves::held(&collection, &own_addresses);
+            match agendamoves::targets(&collection, &held, &config).into_iter().find(|c| agendas::place(c) == place) {
+                Some(target) => Some(target),
+                None => return tr().text("agenda-move-target-gone", None),
+            }
         }
-    } else if server_of(&config, &collection) == "local" {
-        return tr().text("agenda-not-yours-to-change", None);
-    } else if someone_elses(&collection) {
-        match vdir::stop_showing(&collection) {
-            Ok(()) => say("agenda-left", &[("name", collection.name.clone())]),
-            Err(e) => return e,
-        }
-    } else {
-        // Its server does not say it is someone else's: kept hidden here, as "Keep hidden" does.
-        let problem = crate::agenda::keep_hidden(&agendas::place(&collection), true);
-        if !problem.is_empty() {
-            return problem;
-        }
-        say("agenda-hidden-here", &[("name", collection.name.clone())])
+        None => None,
     };
-    crate::pim::nudge(shared, &collection.account);
-    crate::agenda::show_agenda(qt, shared);
-    crate::work::show_work(qt, shared);
-    tell(qt, shared, said.clone());
-    said
+    let (qt, shared) = (qt.clone(), Arc::clone(shared));
+    std::thread::spawn(move || {
+        let name = collection.name.clone();
+        let mut said = Vec::new();
+        if let Some(target) = &into {
+            let moved = agendamoves::move_all(&collection, target, &own_addresses);
+            said.push(say("agenda-moved-into", &[("count", moved.moved.to_string()), ("into", target.name.clone())]));
+            crate::pim::nudge(&shared, &target.account);
+            if !moved.stayed.is_empty() && on_server {
+                // On a server, what stayed keeps the calendar: never deleted with it unasked.
+                said.push(say("agenda-move-stayed", &[("count", moved.stayed.len().to_string()), ("name", name.clone())]));
+                crate::agenda::show_agenda(&qt, &shared);
+                crate::work::show_work(&qt, &shared);
+                tell(&qt, &shared, said.join(" "));
+                return;
+            }
+        }
+        // Read again: what it holds now (its moved items gone), for the copy.
+        let Some((now, _, config)) = find(&agendas::place(&collection)) else {
+            tell(&qt, &shared, tr().text("agenda-gone", None));
+            return;
+        };
+        let done = if orphan { vdir::forget_collection(&now, &config) } else { vdir::remove_collection(&now) };
+        match done {
+            Ok(_) => said.push(say(if on_server { "agenda-removed-server" } else { "agenda-removed-here" }, &[("name", name.clone())])),
+            Err(e) => said.push(e),
+        }
+        crate::pim::nudge(&shared, &collection.account);
+        crate::agenda::show_agenda(&qt, &shared);
+        crate::work::show_work(&qt, &shared);
+        tell(&qt, &shared, said.join(" "));
+    });
+    String::new()
+}
+
+/// The copies set aside by removals (Agenda ⚙ ▸ Copies of removed agendas),
+/// JSON [{file, name, when, line}], read off the window's thread (`ask`'s
+/// "removed-copies"), and where each may be put back ({id, label}).
+pub(crate) fn copies() -> String {
+    let config = load_config();
+    let copies: Vec<serde_json::Value> = agendamoves::copies()
+        .into_iter()
+        .map(|c| {
+            let when = jiff::Timestamp::from_second(c.written).ok().map(|t| t.to_zoned(sioul_core::zone::now().time_zone().clone()).strftime("%Y-%m-%d %H:%M").to_string()).unwrap_or_default();
+            let line = say("agenda-copy-line", &[("events", c.events.to_string()), ("tasks", c.tasks.to_string()), ("when", when.clone())]);
+            serde_json::json!({ "file": c.file, "name": c.name, "when": when, "line": line, "events": c.events, "tasks": c.tasks })
+        })
+        .collect();
+    let any = agendamoves::Held { events: 0, tasks: 0, meetings: 0 };
+    let nowhere = vdir::Collection { kind: Kind::Calendars, account: String::new(), id: String::new(), dir: std::path::PathBuf::new(), name: String::new(), color: None, read_only: true, components: Vec::new() };
+    let into: Vec<serde_json::Value> = agendamoves::targets(&nowhere, &any, &config).iter().map(|c| serde_json::json!({ "id": agendas::place(c), "label": c.label(&config, tr()), "events": c.holds("VEVENT"), "tasks": c.holds("VTODO") })).collect();
+    json(&serde_json::json!({ "copies": copies, "into": into }))
+}
+
+/// A copy's items put back into a calendar or a list (`agendamoves::put_back`),
+/// in a thread of its own, what was done said. "" once started, else why not.
+pub(crate) fn put_back(qt: &QtThread, shared: &Arc<Shared>, file: &str, into: &str) -> String {
+    let Some(copy) = agendamoves::copy_path(file) else { return tr().text("agenda-copy-gone", None) };
+    let Some((target, _, _)) = find(into) else { return tr().text("agenda-move-target-gone", None) };
+    let (qt, shared) = (qt.clone(), Arc::clone(shared));
+    std::thread::spawn(move || {
+        let said = match agendamoves::put_back(&copy, &target, &sioul_core::agenda::own_addresses()) {
+            Ok(done) if done.stayed.is_empty() => say("agenda-copy-put-back", &[("count", done.moved.to_string()), ("into", target.name.clone())]),
+            Ok(done) => [say("agenda-copy-put-back", &[("count", done.moved.to_string()), ("into", target.name.clone())]), say("agenda-copy-stayed", &[("count", done.stayed.len().to_string())])].join(" "),
+            Err(e) => e,
+        };
+        crate::pim::nudge(&shared, &target.account);
+        crate::agenda::show_agenda(&qt, &shared);
+        crate::work::show_work(&qt, &shared);
+        tell(&qt, &shared, said);
+    });
+    String::new()
+}
+
+/// A copy written as a calendar file where you chose (a "Save" dialog's
+/// answer, `chosen::save`), in clear: for another program, or to keep.
+/// Never into Sioul's own calendars, where it would be read as an event.
+/// "" done, else why not.
+pub(crate) fn save_copy(qt: &QtThread, shared: &Arc<Shared>, file: &str, url: &str) -> String {
+    let Some(copy) = agendamoves::copy_path(file) else { return tr().text("agenda-copy-gone", None) };
+    let Ok(bytes) = crate::files::read(&copy) else { return tr().text("agenda-copy-gone", None) };
+    let written = crate::chosen::save(url, file, &bytes, |path| {
+        if path.as_os_str().is_empty() || path.starts_with(Kind::Calendars.root()) {
+            return Err(tr().text("agenda-copy-save-failed", None));
+        }
+        sioul_core::filelock::replace(path, &bytes).map_err(|e| format!("{}: {e}", path.display()))
+    });
+    match written {
+        Ok(place) => {
+            tell(qt, shared, say("agenda-copy-saved", &[("path", place)]));
+            String::new()
+        }
+        Err(e) => e,
+    }
+}
+
+/// A copy taken away, at your word: one generation, never a pile.
+pub(crate) fn forget_copy(file: &str) -> String {
+    agendamoves::forget_copy(file).err().map(|_| tr().text("agenda-copy-gone", None)).unwrap_or_default()
 }
 
 /// The shares a calendar of busy blocks carries: of each availability whose
@@ -969,8 +1123,13 @@ mod tests {
     #[test]
     fn a_list_of_tasks_alone_is_removed_as_an_agenda_is() {
         sioul_core::config::stand_ins_only();
-        let make = |name: &str, owned: Option<bool>| {
-            let made = vdir::create(Kind::Calendars, "p5-tasks", name, None, &["VTODO"]).unwrap();
+        let dir = sioul_core::config::data_dir().join(format!("p5-tasks-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let config = dir.join("config.toml");
+        std::fs::write(&config, "[[account]]\nid = \"p5-tasks\"\nkind = \"dav\"\naddress = \"jane@example.invalid\"\nhost = \"cloud.example.invalid\"\n").unwrap();
+        crate::backend::TEST_CONFIG.with(|own| *own.borrow_mut() = Some(config.clone()));
+        let make_in = |name: &str, owned: Option<bool>, components: &[&str]| {
+            let made = vdir::create(Kind::Calendars, "p5-tasks", name, None, components).unwrap();
             let mut state = State::load(&made.state_path());
             state.pending = false;
             state.url = format!("https://cloud.example.invalid/remote.php/dav/calendars/jane/{}/", made.id);
@@ -978,7 +1137,10 @@ mod tests {
             state.save(&made.state_path()).unwrap();
             made
         };
+        let make = |name: &str, owned: Option<bool>| make_in(name, owned, &["VTODO"]);
         let chores = make("Chores", Some(true));
+        let other = make("Other chores", Some(true));
+        let shared_events = make_in("Swimming", Some(true), &["VEVENT"]);
         std::fs::write(chores.dir.join("chore-1.ics"), "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Sioul//tests//EN\r\nBEGIN:VTODO\r\nUID:chore-1\r\nDTSTAMP:20261124T090000Z\r\nSUMMARY:Water the plants\r\nEND:VTODO\r\nEND:VCALENDAR\r\n").unwrap();
         let shared = make("Shared chores", Some(false));
         // Renamed as `rename` does it, then its Undo: the name it had comes back; someone else's never.
@@ -992,23 +1154,43 @@ mod tests {
         assert_eq!(asked["act"], "remove", "{asked}");
         let mut args = sioul_core::i18n::args();
         args.set("name", "Chores");
-        args.set("count", 1);
-        args.set("what", "tasks");
+        args.set("events", 0);
+        args.set("tasks", 1);
         args.set("server", "cloud.example.invalid");
-        assert_eq!(asked["sentence"].as_str().unwrap_or_default(), tr().text("agenda-remove-question", Some(&args)), "its tasks counted, its server named");
+        assert_eq!(asked["sentence"].as_str().unwrap_or_default(), tr().text("agenda-remove-holds", Some(&args)), "its tasks counted, its server named");
+        assert_eq!((asked["held"]["events"].as_u64(), asked["held"]["tasks"].as_u64()), (Some(0), Some(1)), "{asked}");
+        assert!(asked["copy"].as_str().is_some_and(|c| !c.is_empty()) && asked["devices"] == "", "the copy said; not one of your devices' own: {asked}");
+        let into: Vec<String> = asked["into"].as_array().unwrap().iter().map(|i| i["id"].as_str().unwrap().to_string()).collect();
+        assert!(into.contains(&agendas::place(&other)) && !into.contains(&place) && !into.contains(&agendas::place(&shared_events)), "a list of yours that takes tasks, never itself nor one of events alone: {into:?}");
+        // An account no longer set up: removed from this device alone, at once, its copy first.
+        let orphan = vdir::create(Kind::Calendars, "p5-tasks-gone", "Synced tasks", None, &["VTODO"]).unwrap();
+        let mut state = State::load(&orphan.state_path());
+        state.pending = false;
+        state.url = "https://dav.example.invalid/calendars/tasks/".into();
+        state.save(&orphan.state_path()).unwrap();
+        std::fs::write(orphan.dir.join("prep.ics"), "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VTODO\r\nUID:prep\r\nSUMMARY:Prepare\r\nEND:VTODO\r\nEND:VCALENDAR\r\n").unwrap();
+        let forgotten: serde_json::Value = serde_json::from_str(&removal(&agendas::place(&orphan))).unwrap();
+        assert_eq!(forgotten["act"], "forget", "{forgotten}");
+        let (orphan, _, config) = find(&agendas::place(&orphan)).unwrap();
+        let copy = vdir::forget_collection(&orphan, &config).unwrap();
+        assert!(std::fs::read_to_string(&copy).unwrap().contains("UID:prep") && !orphan.dir.exists() && !orphan.state_path().exists(), "its copy first, then gone here");
+        assert!(vdir::forget_collection(&find(&agendas::place(&other)).unwrap().0, &config).is_err(), "never one of an account set up");
+        let _ = std::fs::remove_file(&copy);
         let left: serde_json::Value = serde_json::from_str(&removal(&agendas::place(&shared))).unwrap();
         assert_eq!(left["act"], "leave", "someone else's: left on its server");
         // `remove` removes it with `vdir::remove_collection`: a list holding tasks passes, its copy first.
         let (collection, agenda, _) = find(&agendas::place(&chores)).unwrap();
         assert!(own(&agenda, &collection));
         let copy = vdir::remove_collection(&collection).unwrap();
-        assert!(std::fs::read_to_string(&copy).unwrap().contains("Water the plants"), "the dated copy holds its tasks");
+        assert!(std::fs::read_to_string(&copy).unwrap().contains("Water the plants"), "the copy holds its tasks");
         assert!(State::load(&collection.state_path()).removed, "gone from its server at the next sync");
         let _ = std::fs::remove_file(&copy);
         for c in vdir::every_collection(Kind::Calendars).into_iter().filter(|c| c.account == "p5-tasks") {
             let _ = std::fs::remove_dir_all(&c.dir);
             let _ = std::fs::remove_file(c.state_path());
         }
+        crate::backend::TEST_CONFIG.with(|own| *own.borrow_mut() = None);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// An availability shared by a link names its mirror (Agenda ⚙ opens

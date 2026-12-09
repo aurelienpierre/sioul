@@ -2,16 +2,17 @@
 // Copyright © 2026 Aurélien Pierre
 
 // Tasks ⚙ ▸ Task lists (one canonical place per setting, 24 November 2026):
-// each list that holds only tasks, with what Agenda ⚙ ▸ Your agendas offered
-// for it before, by the same calls: yours renamed here and on its server at
-// the next sync (`renameAgenda`, `servers::rename`, with Undo); removed only
-// on a second press, after one sentence says what goes and what its server
-// keeps (`agendaRemoval`), a dated copy of the whole list written first
-// (`removeAgenda`, `servers::remove`: the same guard and the same copy as
-// for a calendar); someone else's stopped showing, or hidden on this device
-// when its server does not say whose it is. A calendar that takes events
-// too is renamed and removed on its line in Your agendas; whose a list is,
-// what it is for and who sees it stay there with the other agendas.
+// each list that holds only tasks, with what Agenda ⚙ ▸ Your agendas offers
+// for a calendar, by the same calls: yours renamed here and on its server at
+// the next sync (`renameAgenda`, `servers::rename`, with Undo); Remove…
+// opens its card (RemovalCard.qml, 9 December 2026): what it holds, its
+// tasks moved first into another list or removed with it, a copy set aside
+// first; someone else's stopped showing, or hidden on this device when its
+// server does not say whose it is; one of an account no longer set up
+// removed from this device alone. New task list… makes one, on an account
+// you choose, under the name you type (never by Sioul alone). A calendar
+// that takes events too is renamed and removed in Your agendas; whose a
+// list is, what it is for and who sees it stay there with the other agendas.
 
 pragma ComponentBehavior: Bound
 
@@ -29,9 +30,8 @@ ColumnLayout {
     // The agendas as Your agendas reads them (`agendasSetup`): {agendas: [{id, name, place, colour, events, tasks, server}]}.
     property var view: ({ agendas: [] })
     property string problem: ""
-    // The list whose removal is asked, by its place; and what removing it would do ({act, sentence, note}).
-    property string removing: ""
-    property var removal: ({})
+    // "New task list…" open.
+    property bool making: false
     // The lists that hold only tasks; a calendar of busy blocks Sioul keeps is never one.
     readonly property var shown: (lists.view.agendas || []).filter(a => a.tasks === true && a.events !== true && a.mirror !== true)
 
@@ -54,15 +54,14 @@ ColumnLayout {
         }
     }
 
-    // The removal asked first, in one sentence; done on the second press (as in Your agendas).
-    function askRemoval(id) {
-        lists.removal = JSON.parse(lists.sioul.agendaRemoval(id) || "{}")
-        lists.removing = id
+    // Remove…: its card (RemovalCard.qml), made the first time it is asked.
+    function askRemoval(agenda) {
+        removalCard.now().show(agenda.id, agenda.name)
     }
-    function remove(id) {
-        lists.problem = lists.sioul.removeAgenda(id)
-        lists.removing = ""
-        lists.read()
+
+    // The card open now, or null (the tests).
+    function card() {
+        return removalCard.item
     }
 
     objectName: "taskListsSetup"
@@ -86,6 +85,7 @@ ColumnLayout {
 
             required property var modelData
             readonly property bool own: one.modelData.server !== undefined && one.modelData.server !== null && one.modelData.server.own === true
+            readonly property bool orphan: one.modelData.server !== undefined && one.modelData.server !== null && one.modelData.server.orphan === true
 
             objectName: "taskListLine"
             Layout.fillWidth: true
@@ -145,50 +145,24 @@ ColumnLayout {
                     color: lists.theme.muted
                 }
             }
-            Button {
-                objectName: "taskListRemove"
-                visible: one.modelData.server && one.modelData.server.server !== undefined && (one.own || one.modelData.server.server !== "local") && lists.removing !== one.modelData.id
-                Layout.leftMargin: lists.theme.indent
-                text: lists.sioul.text(one.own ? "agenda-remove" : "agenda-stop-showing")
-                onClicked: lists.askRemoval(one.modelData.id)
-            }
-            ColumnLayout {
-                visible: lists.removing === one.modelData.id
+            // Its server refused its last removal: it stays as it was, said.
+            Label {
+                objectName: "taskListRefused"
+                visible: one.modelData.server && (one.modelData.server.refused || "") !== ""
                 Layout.fillWidth: true
                 Layout.leftMargin: lists.theme.indent
-                spacing: 4
-
-                Label {
-                    objectName: "taskListRemoveQuestion"
-                    Layout.fillWidth: true
-                    text: lists.removal.sentence || ""
-                    textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
-                    color: lists.theme.text
-                }
-                Label {
-                    visible: (lists.removal.note || "") !== ""
-                    Layout.fillWidth: true
-                    text: lists.removal.note || ""
-                    textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
-                    color: lists.theme.muted
-                }
-                RowLayout {
-                    spacing: lists.theme.labelGap
-
-                    Button {
-                        objectName: "taskListRemoveConfirm"
-                        visible: lists.removal.act === "remove" || lists.removal.act === "leave" || lists.removal.act === "hide"
-                        text: lists.sioul.text(lists.removal.act === "remove" ? "agenda-remove-confirm" : "agenda-leave-confirm")
-                        onClicked: lists.remove(one.modelData.id)
-                    }
-                    Button {
-                        flat: true
-                        text: lists.sioul.text("agenda-keep")
-                        onClicked: lists.removing = ""
-                    }
-                }
+                text: one.modelData.server ? (one.modelData.server.refused || "") : ""
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: lists.theme.warm
+            }
+            Button {
+                objectName: "taskListRemove"
+                visible: !!one.modelData.server && one.modelData.server.server !== undefined && (one.own || one.orphan || one.modelData.server.server !== "local")
+                Layout.leftMargin: lists.theme.indent
+                text: lists.sioul.text(one.own || one.orphan ? "agenda-remove" : "agenda-stop-showing")
+                Accessible.name: text + " " + one.modelData.name
+                onClicked: lists.askRemoval(one.modelData)
             }
         }
     }
@@ -199,5 +173,46 @@ ColumnLayout {
         textFormat: Text.PlainText
         wrapMode: Text.Wrap
         color: lists.theme.warm
+    }
+
+    // A new list, on an account you choose, under the name you type.
+    Button {
+        objectName: "taskListNew"
+        visible: !lists.making && (lists.view.accounts || []).length > 0
+        text: lists.sioul.text("task-list-new")
+        onClicked: {
+            newList.begin("", "")
+            lists.making = true
+        }
+    }
+    NewAgendaForm {
+        id: newList
+
+        objectName: "taskListNewForm"
+        visible: lists.making
+        Layout.fillWidth: true
+        Layout.maximumWidth: lists.theme.readable
+        sioul: lists.sioul
+        theme: lists.theme
+        tasksOnly: true
+        accounts: lists.view.accounts || []
+        persons: lists.view.persons || ({})
+        onMade: place => {
+            lists.making = false
+            lists.read()
+        }
+        onKept: lists.making = false
+    }
+
+    Later {
+        id: removalCard
+
+        sourceComponent: Component {
+            RemovalCard {
+                sioul: lists.sioul
+                theme: lists.theme
+                onRemoved: lists.read()
+            }
+        }
     }
 }

@@ -5455,27 +5455,86 @@ subscribe-not-calendar = The answer is not a calendar.
 subscribe-gone = The server no longer knows this address.
 subscribe-status = The server answered with code { $status }.
 subscribe-network = The server could not be reached.
-agenda-remove-question = Remove “{ $name }”, { $count ->
-        [one] one { $what ->
-            [tasks] task
-           *[events] event
-        }
-       *[other] { $count } { $what ->
-            [tasks] tasks
-           *[events] events
-        }
-    }, from { $server }?
 agenda-remove-google-final = Google keeps no copy of a removed calendar: it is final.
 agenda-remove-google-primary = Google keeps your main calendar: it cannot be removed, only renamed and recoloured.
 agenda-remove-nextcloud-trash = Nextcloud keeps it in its trash bin for 30 days, unless its administrator chose another time.
 agenda-remove-server-may-keep = Its server may keep it for a while, or not at all. Sioul keeps a copy first.
-agenda-removed = “{ $name }” removed. A copy of it is in { $copy }.
 agenda-leave-question = Stop showing “{ $name }”? It stays its owner's, who may share it again.
 agenda-leave-note = Sioul leaves the share where its server lets you; elsewhere it is no longer shown here.
 agenda-left = “{ $name }” is no longer shown.
 agenda-hide-question = Stop showing “{ $name }” on this device?
 agenda-hide-note = Its server does not say it is someone else's, so nothing is sent: it stays there as it is, and Show again, on its line, brings it back here.
 agenda-hidden-here = “{ $name }” is hidden on this device; it stays on its server as it is.
+# Remove… for an agenda or a task list (9 December 2026): what it holds, its items moved first, the copy set aside.
+agenda-remove-title = Remove “{ $name }”
+agenda-remove-card-holds = What it holds
+agenda-remove-card-where = Where it goes
+agenda-remove-card-copy = The way back
+agenda-remove-holds = “{ $name }” holds { $events ->
+        [0] no event
+        [one] one event
+       *[other] { $events } events
+    } and { $tasks ->
+        [0] no task
+        [one] one task
+       *[other] { $tasks } tasks
+    }, on { $server }.
+agenda-remove-empty = “{ $name }” is empty, on { $server }.
+agenda-server-gone = an account no longer set up in Sioul
+agenda-forget-note = Its account is no longer set up in Sioul, so no server is told: it goes from this device alone.
+agenda-forget-confirm = Remove from this device
+agenda-remove-meetings = It holds { $count ->
+        [one] one meeting with others
+       *[other] { $count } meetings with others
+    }. Removing it would tell their guests, so it stays: move or remove each meeting from the agenda first.
+agenda-remove-devices = It is kept on your devices: it goes from each device that shares your lists, and stays gone, even on one that was away.
+agenda-remove-copy = Before anything goes, a copy of everything it holds is set aside in Agenda ⚙ ▸ Copies of removed agendas. From there you can put it back into an agenda or a list, or save it as a calendar file that any calendar program opens.
+agenda-remove-move = Move them first to:
+agenda-remove-with-it = Remove them with it
+agenda-remove-no-target = No other agenda or list can take them: they go with it, kept in its copy.
+agenda-remove-move-confirm = Move, then remove
+agenda-move-target-gone = That agenda or list can no longer take these items: choose another.
+agenda-moved-into = Moved { $count ->
+        [one] one item
+       *[other] { $count } items
+    } into “{ $into }”.
+agenda-move-stayed = { $count ->
+        [one] One item
+       *[other] { $count } items
+    } could not move, so “{ $name }” stays, holding them.
+agenda-removed-server = “{ $name }” removed; its server deletes it at the next sync. A copy is in Agenda ⚙ ▸ Copies of removed agendas.
+agenda-removed-here = “{ $name }” removed. A copy is in Agenda ⚙ ▸ Copies of removed agendas.
+agenda-remove-refused = Its server refused to remove it (code { $status }), so it stays as it was, here and there.
+agenda-unsubscribe-question = Stop reading “{ $name }” by its address?
+agenda-unsubscribe-note = Only your subscription goes: the calendar stays where it is published.
+agenda-unsubscribe-confirm = Stop reading it
+agenda-unsubscribed = “{ $name }” is no longer read.
+# Agenda ⚙ ▸ Copies of removed agendas: each removal's copy, put back or saved as a file.
+agenda-copies = Copies of removed agendas
+agenda-copies-about = Each removal sets aside one copy of what the agenda or list held, the last one only. Put it back into an agenda or a list, or save it as a calendar file that any calendar program opens.
+agenda-copy-line = { $events ->
+        [one] one event
+       *[other] { $events } events
+    }, { $tasks ->
+        [one] one task
+       *[other] { $tasks } tasks
+    } · set aside on { $when }
+agenda-copy-put-back-into = Put back into
+agenda-copy-put-back-button = Put back
+agenda-copy-save = Save as a file…
+agenda-copy-forget = Remove this copy…
+agenda-copy-forget-confirm = Remove it for good
+agenda-copy-gone = This copy is no longer there.
+agenda-copy-put-back = Put back { $count ->
+        [one] one item
+       *[other] { $count } items
+    } into “{ $into }”.
+agenda-copy-stayed = { $count ->
+        [one] One stayed out
+       *[other] { $count } stayed out
+    }: meetings with others, items already there, or of a kind that place does not take.
+agenda-copy-save-failed = The copy could not be saved there: choose another place.
+agenda-copy-saved = The copy is saved as { $path }.
 agenda-sharing = Who sees it
 agenda-sharing-reading = Asking its server…
 agenda-sharing-here = This agenda is on this computer alone: Sioul's own sharing carries it to your devices.
