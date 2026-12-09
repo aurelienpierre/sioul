@@ -194,6 +194,17 @@ A rule never pays, never moves money and never changes what your bank's lines sa
 
 Three presets come with them, each on until you turn it off: **an invoice that comes due is told** on its due day while unpaid; **a finished task's supplies are taken out** of your stock; **a task to buy more is made** when a supply runs low, once. The supplies' two use the same marks as the Supplies page did, so that a device still on a version before this one and this one never take out a supply twice nor make two tasks. Reading mail about money into your budgets, joining it to your bank's lines and the books' thresholds stay with the money's own pages.
 
+## Texts, the clock, bookmarks and projects {#phones-and-moments}
+
+A rule can also start from your phones' texts, from the moments of your day, from your bookmarks and from your projects.
+
+- **A text** arrives, or you send one. Its conditions read who it is with (their card, their number, whom they are for you, as a call's), its words, whether it carries a picture, the SIM it came by, the phone, its day, its day of the week, its time. Texts come from others: a rule about them asks at least one condition. A sender written as a name or a short code can be written by anyone, so it reads as nobody: no card, no number, no circle. A text kept by two phones (after moving to a new phone) is one text: a rule acts on it once, whatever device reads it first. Nothing sends a text: a rule tells you, or makes a task from a model.
+- **The clock**: a moment of your day begins (work, your own admin, leisure, a meal, the night or a nap, a pause), or a new day comes. Its conditions read which moment, the day of the week, the time it begins. What each moment is comes from your hours and Health's meals and nights, as everywhere in Sioul. A rule on the clock tells you; nothing it says reaches you during a pause or a do-not-disturb: it waits, and comes once the moment lets it. It never makes a task: repeating tasks do that.
+- **A bookmark** is added, changes, or is removed. Its conditions read its title, its folder, its categories, its site or its file's name, whether it is a page or a file, its project. A rule can **give it a category**, or **file it in a folder** of yours while it is in none: never over a folder you chose, and never a folder that does not exist yet.
+- **A project** is made, or changes state (open, waiting, closed). Its conditions read what it is (work for a client, or your own), whom it is for, what it is for, where it stands. **Tie it to…** ties anything to a project, as before.
+
+Do-not-disturb keeps its own place, in What reaches you: it is the state of all your devices at once, by the reasons you left on, not something one device does once.
+
 ## From a message {#from-a-message}
 
 On any message, in the reader's ⋮ menu or the Porch's row menu: **Make a rule from this…**. The editor opens with its "when" filled in from that message: its sender's domain, or its address when the domain is a webmail many people share or the sender is in your contacts (only when something proves the sender), what Sioul recognises in it (a code, a bill, an order…), its project if it has one. Choose what it does, look at what it would have done, and save. Mail the Porch holds (a stranger's, set aside, unproven, in spam or the trash) has no such entry, since rules never see it. **Make a task of mail like this…**, **Make it a filter…** and **Always this topic for this sender** stay where they are.
@@ -242,4 +253,9 @@ What is not on record yet: no trial with assistive technologies (a screen reader
 - **A rule keeps your accounts, it never pays.** Planning a movement, saying two are the same, placing one in a budget are records of yours, each with its Undo; paying, sending an invoice or saying it paid stay yours, and your bank's lines are read, never written, so the amount the bank gave is the amount you see.
 - **A planned line is written once.** Its mark comes from the rule and what triggered it, so your phone and your computer, acting at the same moment, write one line, and the second finds it.
 - **An invoice for a client with a health mark is named by its number.** Its client and its lines are health: no rule reads them, no notice quotes them, no AI agent sees the invoice.
+- **A text is the same text on every device.** It is named by what it is (its people, its words, its second), never by the phone that holds it, so moving to a new phone or reading it on a computer never makes a rule act twice.
+- **A sender's name proves nothing.** Anyone can send a text under a name or a short code; only a whole phone number is read as someone, as a hidden number is no one for a call.
+- **A moment's rule waits for the moment.** A pause and a do-not-disturb hold every notice of the rules, so a rule about the clock cannot be a way around them.
+- **Do-not-disturb is not a rule's act.** It holds on every device at once, by the reasons you chose; a rule acts once, on one device, with an Undo that would fight a press of yours made since. It stays where you set it.
+- **A rule never makes a folder.** Filing a bookmark goes into a folder you made; one you chose for a bookmark is never changed.
 - **What Sioul decides counts until you correct it.** No queue of suggestions to approve: a rule acts, and its Undo and **Not for this one** are always one press away.
