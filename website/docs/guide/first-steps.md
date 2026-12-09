@@ -134,7 +134,7 @@ Yahoo wants an app password from mail programs that do not sign in on Yahoo's ow
 2. There, under "External connections", choose "Create app password", name it Sioul, then "Generate password". Yahoo offers this only in a browser you have already used to sign in to Yahoo for several days in a row, and not in a private window; otherwise it says to use its webmail or its own app.
 3. Paste the app password under **Password**, then choose **Connect and add**.
 
-If Yahoo refuses a password later, Sioul says so and names the same page; the dialog that asks for the password again has the same **Make an app password** button. Not yet tried with a real Yahoo account. Source: Yahoo's help, "Generate and manage 3rd-party app passwords", <https://help.yahoo.com/kb/SLN15241.html>, read 17 November 2026.
+If Yahoo refuses a password later, Sioul says so and names the same page, after a restart too. The account's card in Accounts then shows **App password…** and **Make an app password**: make a new app password at Yahoo, then give it with **App password…**; Sioul tries it, keeps it, and syncs again at once. The card offers **Password…** at any time, whatever it says. Not yet tried with a real Yahoo account. Source: Yahoo's help, "Generate and manage 3rd-party app passwords", <https://help.yahoo.com/kb/SLN15241.html>, read 17 November 2026.
 
 ### Outlook.com, Hotmail and Microsoft 365 {#outlook-and-microsoft-365}
 
