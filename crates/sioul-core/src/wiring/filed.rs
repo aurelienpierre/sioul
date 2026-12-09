@@ -348,6 +348,19 @@ pub fn site_happened(item: &Item, _: Option<&Mark>, _: &Moment) -> Vec<Happening
     }
 }
 
+/// A file's digest for the rules, its bytes read only when it is no larger
+/// than a rule keeps (`engine::LARGEST_FILE`); a larger one is named by its
+/// size and time, so that a notice or a task may still follow it once, and
+/// keeping it is refused without reading it. Empty when it is not there.
+pub fn file_sum(file: &Path) -> String {
+    let Ok(meta) = crate::files::metadata(file) else { return String::new() };
+    if meta.len() > engine::LARGEST_FILE as u64 {
+        let time = meta.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_secs());
+        return digest(format!("large\n{}\n{time}", meta.len()).as_bytes());
+    }
+    crate::files::read(file).map(|bytes| digest(&bytes)).unwrap_or_default()
+}
+
 /// The object a file a site offers is: the site's, with the file's digest.
 pub fn site_file_object(item: &Item) -> String {
     moment_object(&item.address, "offers-file", item.memo.get("sum").map_or("", |s| s.get(..16).unwrap_or(s)))
@@ -363,13 +376,17 @@ impl Engine<'_> {
         if self.rules.read_only() {
             return empty;
         }
-        let sum = crate::files::read(file).map(|bytes| digest(&bytes)).unwrap_or_default();
-        let item = of_site_file(site, file, name, mime, &sum);
+        // The rules first: a file no rule wants is never read (a site's download may be a gigabyte, on a phone too).
         let presets = self.presets();
         let rules: Vec<(&Rule, String)> = self.rules.running().chain(&presets).filter(|r| r.when.kind == "site" && r.when.event == "offers-file").map(|r| (r, engine::same(r))).collect();
-        if rules.is_empty() || sum.is_empty() {
+        if rules.is_empty() {
             return empty;
         }
+        let sum = file_sum(file);
+        if sum.is_empty() {
+            return empty;
+        }
+        let item = of_site_file(site, file, name, mime, &sum);
         let signal = Signal { kind: "site", event: "offers-file", object: site_file_object(&item), at: Some(self.now.timestamp().as_second()), only: None };
         let mut pass = Pass::new(&self.place);
         let hooked = self.hooked(&signal, &rules, Mode::Arrival, &pass.work);
@@ -430,6 +447,11 @@ pub fn run_keep(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<Doing>, &'st
     let item = c.subject.item().ok_or("rules-problem-pair")?;
     let places = e.places.as_ref().ok_or("rules-refused-no-papers")?;
     let (path, name) = file_of(e, item)?;
+    // Its size first: a file larger than a rule keeps is never read whole.
+    let size = crate::files::metadata(&path).map_err(|_| "rules-refused-no-file")?.len();
+    if size > engine::LARGEST_FILE as u64 {
+        return Err("rules-refused-too-large");
+    }
     let bytes = crate::files::read(&path).map_err(|_| "rules-refused-no-file")?;
     if bytes.len() > engine::LARGEST_FILE {
         return Err("rules-refused-too-large");

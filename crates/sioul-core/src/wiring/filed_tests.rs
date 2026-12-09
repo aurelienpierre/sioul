@@ -526,6 +526,30 @@ fn review_a_preset_s_parameters_leave_its_switch_as_it_was() {
 
 // ---------------------------------------------------------------- batch 2's leftovers (rules batches 3 and 4, part A)
 
+/// S2: a file larger than a rule keeps is never read whole: it is named by
+/// its size and time, and keeping it is refused before any byte is read.
+#[test]
+fn a_large_file_is_never_read_whole() {
+    let dir = scratch("large");
+    let big = dir.join("big.pdf");
+    // A sparse file: its length said, no byte written.
+    std::fs::File::create(&big).unwrap().set_len(crate::wiring::engine::LARGEST_FILE as u64 + 1).unwrap();
+    let sum = super::file_sum(&big);
+    assert_eq!(sum.len(), 64);
+    let small = dir.join("small.pdf");
+    std::fs::write(&small, b"%PDF small").unwrap();
+    assert_eq!(super::file_sum(&small), crate::wiring::engine::digest(b"%PDF small"), "a small one by its bytes");
+    assert_eq!(super::file_sum(&dir.join("gone.pdf")), "", "none: no object");
+    let config: crate::config::Config = toml::from_str(BANK).unwrap();
+    let sites = crate::sites::sites(&config);
+    let keep = rule("r-site", "site", "offers-file", vec![condition("type", "is", &["mailbox"])], ("paper", "keep"), &[]);
+    let out = engine_with(&dir, "desk", "acts", vec![keep], &[], Scanned::Clean, config.clone()).on_site_file(&sites[0], &big, "big.pdf", "application/pdf", &Translator::new("en"));
+    assert!(out.done.is_empty() && out.refused.iter().any(|r| r.why == "rules-refused-too-large"), "{out:?}");
+    // No rule about a site's file: nothing read, nothing done.
+    assert!(engine_with(&dir, "desk", "acts", Vec::new(), &[], Scanned::Clean, config).on_site_file(&sites[0], &big, "big.pdf", "application/pdf", &Translator::new("en")).is_empty());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// S4: a moved preset turned off and on again acts from the moment it was
 /// turned on again: what the module showed meanwhile is never told twice.
 /// Never named before (the upgrade), it acts from its phase's first moment.
