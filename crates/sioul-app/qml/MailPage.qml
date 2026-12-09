@@ -2835,6 +2835,7 @@ Item {
                     anchors.top: parent.top
                     // Held by several of your addresses: their marks before the name, in
                     // the same line (rich then, the name escaped); else plain text.
+                    // rich on purpose: the marks' coloured letters, the name escaped; plain text without marks.
                     text: phoneRow.model.marks ? page.marksText(phoneRow.model.marks) + "&#8201;" + page.theme.escaped(phoneRow.model.who) : phoneRow.model.who
                     textFormat: phoneRow.model.marks ? Text.RichText : Text.PlainText
                     // Rich text is never elided: cut at the time's edge instead.
