@@ -970,12 +970,18 @@ fn sync_with(client: &Client, account: &Account) -> Result<Report, SyncError> {
             if let Err(e) = create_pending(client, &account.id, kind, home) {
                 report.problems.push(e);
             }
-            // Cards moved here between two of its address books: moved there by its own MOVE where it has one.
-            if kind == Kind::Contacts {
-                match move_on_server(client, &account.id) {
-                    Ok(moved) => report.sent += moved,
-                    Err(e) => report.problems.push(e),
-                }
+            // Cards moved here between two of its address books, events and tasks between two of
+            // its calendars: moved there by its own MOVE where it has one.
+            match move_on_server(client, &account.id, kind) {
+                Ok(moved) => report.sent += moved,
+                Err(e) => report.problems.push(e),
+            }
+            // A calendar emptied by those moves before it goes: deleted now that they are done.
+            if kind == Kind::Calendars
+                && vdir::every_collection(kind).iter().any(|c| c.account == account.id && State::load(&c.state_path()).removed)
+                && let Err(e) = send_changes(client, &account.id, kind)
+            {
+                report.problems.push(e);
             }
         } else if kind == Kind::Calendars
             && google_changes_due(&account.id)
@@ -1531,10 +1537,27 @@ fn send_changes(client: &Client, account: &str, kind: Kind) -> Result<(), SyncEr
             if !State::load(&path).removed {
                 continue;
             }
+            // A calendar emptied into another before it goes (Remove…, "Move them to"):
+            // deleted only once each item moved out is on its new server, never before
+            // (its old copy is the item's only one there until then).
+            if kind == Kind::Calendars && !state.leave && items_leaving(&collection.dir) {
+                continue;
+            }
             let answer = client.send("DELETE", &state.url, &[], None)?;
             if (200..300).contains(&answer.status) || answer.status == 404 {
                 let _ = crate::files::remove_dir_all(&collection.dir);
                 let _ = crate::files::remove_file(&path);
+                // What moved out of it waits for no deletion any more: it went with it.
+                for (old, _) in vdir::moves_waiting().into_iter().filter(|(old, _)| old.parent() == Some(collection.dir.as_path())) {
+                    vdir::deletion_done(&old);
+                }
+            } else if !state.leave && kind == Kind::Calendars && refuses_for_good(answer.status) {
+                // Its server refuses (its default calendar, RFC 6638 §4.3; no right to;
+                // locked): shown again as it was, nothing lost here, and its line says why.
+                state.removed = false;
+                state.kept = format!("refused:{}", answer.status);
+                go_on(&mut refused, state.save(&path).map_err(SyncError::Disk))?;
+                refused.get_or_insert(SyncError::Server(format!("DELETE {}: {}", state.url, answer.status)));
             } else if !state.leave {
                 refused.get_or_insert(SyncError::Server(format!("DELETE {}: {}", state.url, answer.status)));
             }
@@ -1595,6 +1618,20 @@ fn send_changes(client: &Client, account: &str, kind: Kind) -> Result<(), SyncEr
         }
     }
     refused.map_or(Ok(()), Err)
+}
+
+/// Whether a server's answer to a calendar's DELETE says no for good (403
+/// forbidden, 405 not allowed, 409 conflict, 412, 423 locked, and the other
+/// refusals of the 4xx), rather than "not now" (408, 425, 429) or a fault
+/// of the server (5xx), after which it is asked again at the next sync.
+fn refuses_for_good(status: u16) -> bool {
+    (400..500).contains(&status) && !matches!(status, 401 | 404 | 407 | 408 | 425 | 429)
+}
+
+/// Whether items moved out of the calendar at `dir` still wait for their
+/// new copies on their servers (`vdir::deletion_waits_for`).
+fn items_leaving(dir: &Path) -> bool {
+    vdir::moves_waiting().iter().any(|(old, _)| old.parent() == Some(dir) && vdir::deletion_waits_for(old).is_some())
 }
 
 /// A collection's listing as its deletion needs it (review V4): the
@@ -1843,10 +1880,10 @@ fn create_pending(client: &Client, account: &str, kind: Kind, home: &str) -> Res
     refused.map_or(Ok(()), Err)
 }
 
-/// A file of an account's address books, as (book's folder id, file name);
-/// none elsewhere.
-fn card_place(account: &str, path: &Path) -> Option<(String, String)> {
-    let rest = path.strip_prefix(Kind::Contacts.root().join(account)).ok()?;
+/// A file of an account's address books or calendars (`kind`), as (its
+/// folder id, file name); none elsewhere.
+fn card_place(account: &str, kind: Kind, path: &Path) -> Option<(String, String)> {
+    let rest = path.strip_prefix(kind.root().join(account)).ok()?;
     let parts: Vec<String> = rest.components().map(|c| c.as_os_str().to_string_lossy().to_string()).collect();
     match parts.as_slice() {
         [id, file] => Some((id.clone(), file.clone())),
@@ -1855,9 +1892,14 @@ fn card_place(account: &str, path: &Path) -> Option<(String, String)> {
 }
 
 /// Cards moved here from one address book of the account to another (a
-/// batch, a merge, a card's own chooser: `vdir::move_item`), moved on their
-/// server by WebDAV's own MOVE (RFC 4918 §9.9; RFC 6352 §6.3.2.1 holds a
-/// move into an address book to the rules of a PUT, the UID's among them),
+/// batch, a merge, a card's own chooser: `vdir::move_item`), and events and
+/// tasks out of one of its calendars being removed into another (since 9
+/// December 2026: a calendar emptied before it goes), moved on
+/// their server by WebDAV's own MOVE (RFC 4918 §9.9; RFC 6352 §6.3.2.1 and
+/// RFC 4791 §5.3.2.1 hold a move into an address book or a calendar to the
+/// rules of a PUT, the UID's among them; sabre/dav, Nextcloud's, schedules
+/// nothing for a MOVE, where a new copy sent and the old one deleted would
+/// invite and cancel a meeting's guests: docs/research.md),
 /// so that the card is never in two books there, nor in none: its old copy
 /// conditional on its ETag (a change made there meanwhile refuses it), the
 /// new name never written over (`Overwrite: F`). Done, both books' states
@@ -1867,20 +1909,28 @@ fn card_place(account: &str, path: &Path) -> Option<(String, String)> {
 /// (Google says so; 405, 501 elsewhere, after which no other is tried in
 /// this sync), the copy's way goes on as before: the new copy sent, then the
 /// old one deleted once it is there (`deletion_waits_for`). How many moved.
-fn move_on_server(client: &Client, account: &str) -> Result<usize, SyncError> {
+fn move_on_server(client: &Client, account: &str, kind: Kind) -> Result<usize, SyncError> {
     if client.is_google() {
         return Ok(0);
     }
     let mut moved = 0;
     for (old, new) in vdir::moves_waiting() {
-        let (Some((from_id, old_file)), Some((to_id, new_file))) = (card_place(account, &old), card_place(account, &new)) else { continue };
+        let (Some((from_id, old_file)), Some((to_id, new_file))) = (card_place(account, kind, &old), card_place(account, kind, &new)) else { continue };
         if from_id == to_id || old.present() || !new.present() {
             continue;
         }
-        let (from_path, to_path) = (vdir::state_path(account, Kind::Contacts, &from_id), vdir::state_path(account, Kind::Contacts, &to_id));
+        let (from_path, to_path) = (vdir::state_path(account, kind, &from_id), vdir::state_path(account, kind, &to_id));
         let (mut from, mut to) = (State::load(&from_path), State::load(&to_path));
         // Both on the server, both written: else the copy's way (a book made here waits for its MKCOL).
-        if from.url.is_empty() || to.url.is_empty() || from.pending || to.pending || from.read_only || to.read_only || from.removed || to.removed {
+        // A calendar being removed is a source still (its items moved out of it before it goes),
+        // never a target.
+        // Events and tasks by MOVE only out of a calendar being removed (emptied before it goes):
+        // an event's calendar changed one at a time keeps the copy's way, as reviewed (R4-F).
+        let leaving = kind == Kind::Calendars && from.removed && !from.leave;
+        if kind == Kind::Calendars && !leaving {
+            continue;
+        }
+        if from.url.is_empty() || to.url.is_empty() || from.pending || to.pending || from.read_only || to.read_only || (from.removed && !leaving) || to.removed {
             continue;
         }
         // Never on the server (made here since its last sync): its PUT makes it in its new book,
@@ -1902,7 +1952,7 @@ fn move_on_server(client: &Client, account: &str) -> Result<usize, SyncError> {
         // Changed here and not sent yet (review F15): sent first, at its old place, then moved;
         // its server's word on it (an ETag) needed, else the copy's way, which sends it too.
         if vdir::content_hash(text.as_bytes()) != agreed {
-            let put = client.send("PUT", &source, &[("If-Match", etag.as_str()), ("Content-Type", Kind::Contacts.media_type())], Some(&text))?;
+            let put = client.send("PUT", &source, &[("If-Match", etag.as_str()), ("Content-Type", kind.media_type())], Some(&text))?;
             match put.etag.filter(|e| !e.is_empty()) {
                 Some(new_etag) if (200..300).contains(&put.status) => {
                     etag = new_etag;
@@ -3462,6 +3512,11 @@ pub(crate) mod stand_in {
             self.held().delete(calendar, item);
         }
 
+        /// Whether it holds this calendar now.
+        pub(crate) fn has(&self, calendar: &str) -> bool {
+            self.held().calendars.contains_key(calendar)
+        }
+
         /// A calendar's items: name → text.
         pub(crate) fn items(&self, calendar: &str) -> BTreeMap<String, String> {
             self.held().calendars[calendar].iter().map(|(name, (_, text))| (name.clone(), text.clone())).collect()
@@ -3725,7 +3780,7 @@ pub(crate) mod stand_in {
                     }
                     multistatus(&found(&format!("/cal/{book}/"), "<d:displayname/>"))
                 }
-                ("DELETE", ["cal", book]) if self.books => {
+                ("DELETE", ["cal", book]) => {
                     let items: Vec<String> = self.calendars[*book].keys().cloned().collect();
                     for item in items {
                         self.delete(book, &item);
@@ -3751,7 +3806,7 @@ pub(crate) mod stand_in {
                     }
                     Reply::new(200, "")
                 }
-                ("MOVE", ["cal", book, item]) if self.books => {
+                ("MOVE", ["cal", book, item]) => {
                     if self.no_move {
                         return Reply::new(405, "");
                     }
@@ -3766,7 +3821,7 @@ pub(crate) mod stand_in {
                     if there.contains_key(*name) && request.header("Overwrite") == Some("F") {
                         return Reply::new(412, "");
                     }
-                    // RFC 6352 §6.3.2.1: one UID per address book.
+                    // RFC 6352 §6.3.2.1, RFC 4791 §5.3.2.1: one UID per address book, per calendar.
                     if uid_line(&text).is_some() && there.values().any(|(_, t)| uid_line(t) == uid_line(&text)) {
                         return Reply::new(409, r#"<?xml version="1.0" encoding="utf-8"?><d:error xmlns:d="DAV:" xmlns:card="urn:ietf:params:xml:ns:carddav"><card:no-uid-conflict/></d:error>"#);
                     }
@@ -4945,6 +5000,101 @@ mod tests {
         }
         assert_eq!(said, [("event".to_string(), "Dentist at 10".to_string())]);
         assert!(!from.exists() && to.exists() && dav.items("z").is_empty() && dav.items("b").len() == 1, "{:?} {:?}", dav.items("z"), dav.items("b"));
+    }
+
+    /// A calendar removed after its events moved into another of the same
+    /// account (Remove…, "Move them to"): each moved by the server's own MOVE,
+    /// its UID kept, no copy sent anew nor deleted one by one (a meeting's
+    /// guests would be invited and told of a cancellation), then the emptied
+    /// calendar deleted; a second sync makes nothing twice.
+    #[test]
+    fn a_calendar_emptied_by_move_is_deleted_once_its_items_are_there() {
+        let account = account("crud-move");
+        let (dav, home) = Dav::start(&["old", "new"]);
+        Homes { calendars: Some(home.clone()), contacts: None }.save(&account.id).unwrap();
+        dav.put("old", "a.ics", &event("crud-a", "Swim"));
+        dav.put("old", "b.ics", &event("crud-b", "Piano"));
+        sync_with(&client(), &account).unwrap();
+        let find = |id: &str| vdir::every_collection(Kind::Calendars).into_iter().find(|c| c.account == "crud-move" && c.id == id).unwrap();
+        let (old, new) = (find("old"), find("new"));
+        let mut state = State::load(&old.state_path());
+        state.owned = Some(true);
+        state.save(&old.state_path()).unwrap();
+        let moved = sioul_core::agendamoves::move_all(&old, &new, &[]);
+        assert_eq!(moved.moved, 2, "{moved:?}");
+        vdir::remove_collection(&find("old")).unwrap();
+        sync_with(&client(), &account).unwrap();
+        let seen = dav.seen();
+        assert_eq!(seen.iter().filter(|r| r.starts_with("MOVE /cal/old/")).count(), 2, "{seen:?}");
+        assert!(!seen.iter().any(|r| r.starts_with("PUT /cal/new/") || r.starts_with("DELETE /cal/old/a") || r.starts_with("DELETE /cal/old/b")), "never sent anew nor deleted one by one: {seen:?}");
+        assert!(seen.iter().any(|r| r.starts_with("DELETE /cal/old/ ")), "{seen:?}");
+        assert!(!dav.has("old"), "gone there");
+        let uids: BTreeSet<String> = dav.items("new").values().filter_map(|t| t.lines().find(|l| l.starts_with("UID:")).map(str::to_string)).collect();
+        assert_eq!(uids, ["UID:crud-a".to_string(), "UID:crud-b".to_string()].into());
+        sync_with(&client(), &account).unwrap();
+        assert_eq!(dav.items("new").len(), 2, "nothing twice");
+        assert_eq!(new.items().len(), 2, "nothing twice here");
+        assert!(!old.dir.exists() && vdir::moves_waiting().iter().all(|(o, _)| o.parent() != Some(old.dir.as_path())), "nothing waits for it");
+    }
+
+    /// The same, the server moving nothing (405) and refusing the new copies
+    /// for a while (503): the emptied calendar is deleted only once each new
+    /// copy is there, never before; nothing is lost meanwhile.
+    #[test]
+    fn a_calendar_emptied_waits_for_its_items_new_copies() {
+        let account = account("crud-wait");
+        let (dav, home) = Dav::start(&["old", "new"]);
+        Homes { calendars: Some(home.clone()), contacts: None }.save(&account.id).unwrap();
+        dav.put("old", "a.ics", &event("crud-wait-a", "Swim"));
+        sync_with(&client(), &account).unwrap();
+        let find = |id: &str| vdir::every_collection(Kind::Calendars).into_iter().find(|c| c.account == "crud-wait" && c.id == id).unwrap();
+        let mut state = State::load(&find("old").state_path());
+        state.owned = Some(true);
+        state.save(&find("old").state_path()).unwrap();
+        dav.refuse_moves();
+        let refusing = Arc::new(std::sync::atomic::AtomicBool::new(true));
+        let refuse = Arc::clone(&refusing);
+        dav.fault(move |r: &stand_in::Request| (r.method == "PUT" && r.path.starts_with("/cal/new/") && refuse.load(std::sync::atomic::Ordering::Relaxed)).then_some(Fault::Status(503)));
+        assert_eq!(sioul_core::agendamoves::move_all(&find("old"), &find("new"), &[]).moved, 1);
+        vdir::remove_collection(&find("old")).unwrap();
+        let _ = sync_with(&client(), &account);
+        assert!(dav.has("old") && dav.items("old").len() == 1, "kept there while its new copy is refused");
+        refusing.store(false, std::sync::atomic::Ordering::Relaxed);
+        let _ = sync_with(&client(), &account);
+        let _ = sync_with(&client(), &account);
+        assert_eq!(dav.items("new").len(), 1, "the new copy there");
+        assert!(!dav.has("old"), "then the old calendar gone");
+    }
+
+    /// A calendar its server refuses to delete (its default calendar, RFC
+    /// 6638 §4.3; no right to): shown again as it was, every item still
+    /// here, its line saying why; never asked again by itself.
+    #[test]
+    fn a_calendar_its_server_will_not_delete_comes_back_as_it_was() {
+        let account = account("crud-refused");
+        let (dav, home) = Dav::start(&["main"]);
+        Homes { calendars: Some(home.clone()), contacts: None }.save(&account.id).unwrap();
+        dav.put("main", "a.ics", &event("crud-refused-a", "Swim"));
+        sync_with(&client(), &account).unwrap();
+        let main = vdir::every_collection(Kind::Calendars).into_iter().find(|c| c.account == "crud-refused" && c.id == "main").unwrap();
+        let mut state = State::load(&main.state_path());
+        state.owned = Some(true);
+        state.save(&main.state_path()).unwrap();
+        dav.fault(|r: &stand_in::Request| (r.method == "DELETE" && r.path == "/cal/main/").then_some(Fault::Status(403)));
+        let copy = vdir::remove_collection(&main).unwrap();
+        assert!(!vdir::collections(Kind::Calendars).iter().any(|c| c.dir == main.dir), "hidden while asked");
+        let report = sync_with(&client(), &account).unwrap();
+        assert!(!report.problems.is_empty(), "said: {report:?}");
+        assert!(vdir::collections(Kind::Calendars).iter().any(|c| c.dir == main.dir), "shown again");
+        let state = State::load(&main.state_path());
+        assert!(!state.removed && state.kept == "refused:403", "{state:?}");
+        assert_eq!(main.items().len(), 1, "nothing lost here");
+        assert_eq!(dav.items("main").len(), 1, "nor there");
+        let deletes = |seen: &[String]| seen.iter().filter(|r| r.starts_with("DELETE /cal/main/ ")).count();
+        let before = deletes(&dav.seen());
+        sync_with(&client(), &account).unwrap();
+        assert_eq!(deletes(&dav.seen()), before, "never asked again by itself");
+        let _ = std::fs::remove_file(copy);
     }
 
     /// R4-F's other edge: the old copy became a meeting with others on its
