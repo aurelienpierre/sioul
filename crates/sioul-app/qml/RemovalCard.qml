@@ -66,7 +66,10 @@ SafeDialog {
         } catch (e) {
             card.removal = ({})
         }
-        card.moving = card.into.length > 0
+        // An account no longer set up (its items most likely a test's or an old
+        // import's): "Remove them with it" first, never its items poured unasked
+        // into the default list (review S8).
+        card.moving = card.into.length > 0 && card.removal.act !== "forget"
         intoChoice.currentIndex = card.into.length > 0 ? 0 : -1
     }
 
