@@ -191,6 +191,12 @@ pub(crate) fn start(qt: &QtThread, shared: &Arc<Shared>) {
     crate::spawn_named("outbox", move || {
         loop {
             let lines = run(now(), &send_mail, &|account| crate::pim::nudge(&shared, account), &|_| true);
+            // Something said (a send refused, its password among the reasons): Accounts' cards
+            // again, so that a refused password stands out at once (`backend::passwords_wanted`).
+            if !lines.is_empty() {
+                let accounts = crate::backend::accounts_view(&shared);
+                let _ = qt.queue(move |mut sioul| sioul.as_mut().set_accounts(cxx_qt_lib::QString::from(&accounts)));
+            }
             for line in lines {
                 crate::backend::tell(&qt, &shared, line);
             }

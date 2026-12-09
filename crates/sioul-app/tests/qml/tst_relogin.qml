@@ -40,6 +40,8 @@ Item {
         readonly property string formError: ""
         property string status: ""
         property var asked: []
+        // What the backend's `accounts_view` says now, when another process changed it ("" none).
+        property string fresh: ""
 
         signal bitwardenAnswered(int ticket, string answer)
         signal bitwardenLocked
@@ -78,6 +80,9 @@ Item {
         }
         function settings(view) {
             return "[]"
+        }
+        function accountsNow() {
+            return mock.fresh
         }
         function setAccountPassword(id, password) {
             mock.asked = mock.asked.concat([id])
@@ -165,6 +170,23 @@ Item {
                     compare(shown("passwordRefusedLine").length, wanted && !error ? 2 : 0, status)
                 }
             }
+        }
+
+        // A password refused by another process (the command line, a phone's background
+        // service) or a send: the card shows it once the page shows again, without waiting
+        // for the window's next views (the review of 9 December 2026).
+        function test_a_refusal_met_elsewhere_shows_when_the_page_shows() {
+            mock.fresh = ""
+            show([account("yahoo", "imap.mail.yahoo.com", "", "Synced at 14:05", false, false)])
+            compare(shown("passwordButton").length, 1)
+            verify(!shown("passwordButton")[0].highlighted)
+            mock.fresh = JSON.stringify([account("yahoo", "imap.mail.yahoo.com", "", "Synced at 14:05", false, true)])
+            page.visible = false
+            page.visible = true
+            tryVerify(() => shown("passwordButton").length === 1 && shown("passwordButton")[0].highlighted, 2000, "prominent once the page shows again")
+            compare(shown("passwordRefusedLine").length, 1, "and said, its line saying nothing wrong")
+            compare(shown("appPasswordPage").length, 1)
+            mock.fresh = ""
         }
 
         function test_the_button_asks_the_password_of_its_account() {

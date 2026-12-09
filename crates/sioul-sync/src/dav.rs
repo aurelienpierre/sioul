@@ -1396,15 +1396,17 @@ fn register(account: &str, listed: &[Listed]) -> Result<usize, SyncError> {
 /// [`Control::retry`], never by itself).
 pub fn watch(account: &Account, control: &Control, every: Duration, report: impl FnMut(Result<Report, SyncError>)) {
     let mut report = report;
-    watch_forgiving(control, every, &mut || sync(account), || crate::secret::password(account).ok(), &mut report, || forgive(&account.id));
+    watch_forgiving(control, every, &mut || sync(account), || crate::secret::password(account).ok(), &mut report, || forgive(account));
 }
 
-/// The person asked ("Refresh everything"): the passwords the account's
-/// servers refused may be tried again, once (`hostclock`).
-fn forgive(account: &str) {
-    let homes = Homes::load(account);
+/// The person asked ("Refresh everything"): the account's password, refused
+/// by its servers, may be tried again, once (`hostclock`); another
+/// account's refusal there stays.
+fn forgive(account: &Account) {
+    let Some(login) = account.login() else { return };
+    let homes = Homes::load(&account.id);
     for url in [&homes.calendars, &homes.contacts].into_iter().flatten() {
-        crate::hostclock::forgive_host(&crate::hostclock::of_url(url));
+        crate::hostclock::forgive_login(&crate::hostclock::of_url(url), login);
     }
 }
 

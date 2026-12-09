@@ -296,9 +296,9 @@ pub fn refused(host: &str, login: &str, said: &str) {
     eprintln!("sioul: {host} refused the password; nothing is sent there with it again until it changes");
 }
 
-/// The person asked (a new password saved, "Sync now", an account tried):
-/// every password refused may be tried again, once. The waits a server
-/// asked for stay.
+/// Every password refused, of every account, may be tried again, once.
+/// The waits a server asked for stay. A password given lifts its own
+/// account's alone (`forgive_account`).
 pub fn forgive_logins() {
     change(|hosts| {
         for known in hosts.host.values_mut() {
@@ -315,8 +315,37 @@ pub fn left(error: &SyncError) -> std::time::Duration {
     }
 }
 
-/// The person asked about one account ("Refresh everything"): the
-/// passwords `host` refused may be tried again, once.
+/// The person asked about one account ("Refresh everything"): `login`'s
+/// password, refused by `host`, may be tried again, once. Another
+/// account's refusal there stays (review of 9 December 2026: lifting every
+/// login of a host sent another account's refused password again by itself).
+pub fn forgive_login(host: &str, login: &str) {
+    change(|hosts| {
+        if let Some(known) = hosts.host.get_mut(host) {
+            known.refused.retain(|r| r.login != login);
+        }
+    });
+}
+
+/// A password given for `account`: its refusals at each of its servers
+/// (`password_hosts`) are lifted, and nobody else's.
+pub fn forgive_account(account: &sioul_core::config::Account) {
+    let Some(login) = account.login() else { return };
+    let hosts = password_hosts(account);
+    if hosts.is_empty() {
+        return;
+    }
+    change(|kept| {
+        for host in &hosts {
+            if let Some(known) = kept.host.get_mut(host) {
+                known.refused.retain(|r| r.login != login);
+            }
+        }
+    });
+}
+
+/// Every login `host` refused may be tried again, once: a server's own
+/// sign-in given again (the sharing's), which no other login shares.
 pub fn forgive_host(host: &str) {
     change(|hosts| {
         if let Some(known) = hosts.host.get_mut(host) {
@@ -488,9 +517,9 @@ mod tests {
         assert!(matches!(may_ask(&smtp, Some(login)), Err(SyncError::AppPassword(AppPasswords::Yahoo, _))));
         assert!(refuses(&account, &logins_refused()), "a refusal at the sending server marks the account too");
         // Another login on the same servers is not this account's.
-        let mut other = account.clone();
-        other.username = Some("someone-else".into());
-        assert!(!refuses(&other, &logins_refused()));
+        let mut someone = account.clone();
+        someone.username = Some("someone-else".into());
+        assert!(!refuses(&someone, &logins_refused()));
         // Signed in with Google or Microsoft: no password, never marked.
         let mut google = account.clone();
         google.auth = Some("google".into());
@@ -500,10 +529,21 @@ mod tests {
         assert_eq!(may_ask("relogin.example.org:993", Some(login)), Err(SyncError::Login("[AUTHENTICATIONFAILED] Authentication failed.".into())));
         refused("relogin.example.org:443", login, "");
         assert_eq!(may_ask("relogin.example.org:443", Some(login)), Err(SyncError::Login("401".into())));
-        // The sending server's refusal lifted (a password given lifts them all, `forgive_logins`,
-        // not called here: the other tests of this process keep theirs).
-        forgive_host(&smtp);
+        // Another account on the same servers, refused too: a password given for one, or a
+        // refresh of one, lifts its own refusals alone (the review of 9 December 2026).
+        let mut other = account.clone();
+        other.username = Some("relogin-other@yahoo.example".into());
+        refused(&smtp, "relogin-other@yahoo.example", "Authentication failed");
+        forgive_account(&account);
         assert!(!refuses(&account, &logins_refused()));
+        assert!(refuses(&other, &logins_refused()), "the other account stays refused");
+        assert!(may_ask(&smtp, Some(login)).is_ok() && may_ask(&smtp, Some("relogin-other@yahoo.example")).is_err());
+        refused(&imap, login, "[AUTHENTICATIONFAILED] LOGIN Invalid credentials");
+        forgive_login(&imap, "relogin-other@yahoo.example");
+        assert!(refuses(&account, &logins_refused()), "a refresh of another login lifts nothing of this one");
+        forgive_login(&imap, login);
+        forgive_account(&other);
+        assert!(!refuses(&account, &logins_refused()) && !refuses(&other, &logins_refused()));
         assert!(may_ask(&smtp, Some(login)).is_ok());
     }
 }

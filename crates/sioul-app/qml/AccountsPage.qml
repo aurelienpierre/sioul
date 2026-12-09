@@ -115,16 +115,31 @@ Item {
     // Your accounts: the window's list once the Porch was made; before it, the page's
     // own, read from the configuration alone (`accounts_view`). Neither yet: "Reading your
     // accounts…", never "No account yet" (issue #6: said while three accounts synced).
-    readonly property string accountsText: page.sioul.accounts ? page.sioul.accounts : accountsAsked.text
+    // Asked again each time the page shows: a password refused meanwhile by another
+    // process (the command line, a phone's background service) stands out on its card
+    // without waiting for the window's next views. The newer of the two answers is shown.
+    property string accountsLatest: ""
+    readonly property string accountsText: page.accountsLatest !== "" ? page.accountsLatest : (page.sioul.accounts ? page.sioul.accounts : accountsAsked.text)
     readonly property bool accountsKnown: page.accountsText !== ""
     readonly property var accounts: page.accountsKnown ? JSON.parse(page.accountsText) : []
     readonly property Asked accountsAsked: Asked {
         sioul: page.sioul
         kind: "accounts"
+        // A stand-in for Sioul without `ask` (the window's tests) gives its own.
+        direct: () => typeof page.sioul.accountsNow === "function" ? page.sioul.accountsNow() : ""
+        onArrived: text => page.accountsLatest = text
+    }
+    readonly property Connections accountsHeard: Connections {
+        target: page.sioul
+        ignoreUnknownSignals: true
+
+        function onAccountsChanged() {
+            if (page.sioul.accounts)
+                page.accountsLatest = page.sioul.accounts
+        }
     }
     function readAccounts() {
-        if (!page.sioul.accounts)
-            accountsAsked.again()
+        accountsAsked.again()
     }
     readonly property var found: page.sioul.found ? JSON.parse(page.sioul.found) : null
     // Google's or Microsoft's mail: never its password, its own sign-in (or Google's app password).

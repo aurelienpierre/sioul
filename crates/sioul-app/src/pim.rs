@@ -312,6 +312,15 @@ fn moved_both_line(kind: &str, title: &str) -> String {
     if title.trim().is_empty() { say("dav-moved-both-untitled", &[("kind", kind.to_string())]) } else { say("dav-moved-both", &[("summary", title.to_string())]) }
 }
 
+/// What a sync's report says of the account's password (`backend::want_password`):
+/// the account's own error alone. A collection that answers 401 while the
+/// account's homes took the password (a calendar someone stopped sharing)
+/// is that collection's problem, not a password to give (`dav::go_on`): a
+/// report that went through ends a refusal (the review of 9 December 2026).
+fn refusal(result: &Result<dav::Report, SyncError>) -> Option<&SyncError> {
+    result.as_ref().err()
+}
+
 /// What a sync said: the account's status, conflicts in the status line, the pages again.
 fn reported(qt: &QtThread, shared: &Arc<Shared>, account: &Account, result: Result<dav::Report, SyncError>) {
     eprintln!("{}", sync_line(&result));
@@ -323,12 +332,7 @@ fn reported(qt: &QtThread, shared: &Arc<Shared>, account: &Account, result: Resu
     if let Ok(mut statuses) = shared.statuses.lock() {
         statuses.insert(account.id.clone(), (line.clone(), problem));
     }
-    // A password refused by one collection, while the others went through: wanted all the same.
-    let refusal = match &result {
-        Err(e) => Some(e),
-        Ok(report) => report.problems.iter().find(|e| e.wants_password()),
-    };
-    crate::backend::want_password(shared, &account.id, refusal);
+    crate::backend::want_password(shared, &account.id, refusal(&result));
     // The pages again only when something came, went or clashed: a sync that
     // changed nothing every quarter of an hour costs nothing (a phone's battery).
     let registered = result.as_ref().is_ok_and(|report| report.registered > 0);
@@ -2241,6 +2245,25 @@ pub(crate) fn add_account(qt: &QtThread, shared: &Arc<Shared>, address: String, 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// One calendar answering 401 while the account's homes took the password
+    /// (`dav::tests::a_lasting_error_on_one_calendar_keeps_the_others`) asks
+    /// for no password, and a sync that went through so ends a refusal; the
+    /// account's own refusal asks for one (the review of 9 December 2026: the
+    /// branch first marked the account at every round, for good).
+    #[test]
+    fn a_calendar_s_401_asks_for_no_password_but_the_account_s_own_refusal_does() {
+        let mut wanted = std::collections::BTreeSet::new();
+        let refused = SyncError::Login("PROPFIND https://dav.example.org/calendars/jane/: 401".into());
+        crate::backend::note_wanted(&mut wanted, "home", refusal(&Err(refused.clone())));
+        assert!(wanted.contains("home"), "the homes refused: the password is wanted");
+        let one_calendar = Ok(dav::Report { problems: vec![SyncError::Login("REPORT https://dav.example.org/cal/b/: 401".into())], ..Default::default() });
+        assert!(refusal(&one_calendar).is_none());
+        crate::backend::note_wanted(&mut wanted, "home", refusal(&one_calendar));
+        assert!(!wanted.contains("home"), "the round went through: no password asked, the refusal ended");
+        crate::backend::note_wanted(&mut wanted, "home", refusal(&one_calendar));
+        assert!(!wanted.contains("home"), "and never asked again by that calendar");
+    }
 
     /// The lists asked again at most once in five minutes, however often a page shows.
     #[test]
