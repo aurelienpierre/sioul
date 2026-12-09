@@ -270,6 +270,25 @@ fn scan(search: &Search, generation: u64, hidden: &BTreeSet<PathBuf>) -> Option<
     Some((hits, total))
 }
 
+/// Each row's picture (`faces`); asked of the web only for mail neither spam nor forged.
+fn with_faces(shared: &Shared, mut rows: Vec<Row>) -> Vec<Row> {
+    let faces = crate::faces::faces(shared);
+    for row in &mut rows {
+        let item = &mut row.item;
+        item.face = if item.spam.is_empty() && item.trust_level != "forged" { crate::faces::picture(shared, &faces, &item.address) } else { faces.picture(&item.address) };
+    }
+    rows
+}
+
+/// The results by conversation (`view::rows_by_conversation`), each row keeping where it is.
+fn by_conversation(hits: Vec<Hit>) -> Vec<Row> {
+    let places: BTreeMap<String, Row> = hits.iter().map(|h| (h.row.item.key.clone(), h.row.clone())).collect();
+    view::rows_by_conversation(hits.into_iter().map(|h| (h.row.item, h.ids)).collect())
+        .into_iter()
+        .filter_map(|item| places.get(&item.key).map(|row| Row { item, ..row.clone() }))
+        .collect()
+}
+
 /// A row's place holder while the merge runs: its key alone.
 fn empty_item(path: &Path) -> view::MailItem {
     view::MailItem {
@@ -288,6 +307,7 @@ fn empty_item(path: &Path) -> view::MailItem {
         thread: String::new(),
         size: 1,
         member: false,
+        face: String::new(),
         spam: String::new(),
         topic: view::RowTopic::default(),
     }
@@ -464,7 +484,7 @@ fn view_now(shared: &Shared) -> SearchView {
             sentence: names_sentence(&s.search),
             status: status.join(" "),
             busy: s.scanning || looking,
-            items: hits.into_iter().map(|h| h.row).collect(),
+            items: with_faces(shared, if s.search.threads { by_conversation(hits) } else { hits.into_iter().map(|h| h.row).collect() }),
             brought: s.brought.clone().map(|(from, to)| Brought { from, to }),
         }
     })

@@ -676,6 +676,15 @@ pub struct MailSettings {
     /// (docs/client.md, "Unsubscribing"); unset, it is: `leave_on_spam`.
     #[serde(default)]
     pub leave_on_spam: Option<bool>,
+    /// Pictures from Gravatar beside the people who write (`faces`), asked by
+    /// their address's hash: on when unsaid.
+    #[serde(default)]
+    pub gravatar: Option<bool>,
+    /// The networks pictures from the web come over (Gravatar's, a site's
+    /// icon): "unmetered" (unsaid: Wi-Fi or another network the system does
+    /// not call metered) or "any".
+    #[serde(default)]
+    pub pictures_network: Option<String>,
 }
 
 impl TaskSettings {
@@ -689,6 +698,16 @@ impl MailSettings {
     /// Whether saying Spam also leaves the message's list: on unless you said otherwise.
     pub fn leave_on_spam(&self) -> bool {
         self.leave_on_spam.unwrap_or(true)
+    }
+
+    /// Whether Gravatar is asked for people's pictures: on unless you said otherwise.
+    pub fn gravatar(&self) -> bool {
+        self.gravatar.unwrap_or(true)
+    }
+
+    /// Whether pictures from the web may come now, the network metered or not.
+    pub fn pictures_on(&self, metered: bool) -> bool {
+        !metered || self.pictures_network.as_deref().is_some_and(|n| n.trim().eq_ignore_ascii_case("any"))
     }
 }
 

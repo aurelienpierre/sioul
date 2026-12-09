@@ -198,6 +198,7 @@ fn main() {
         "qml/NewMenu.qml",
         "qml/ParametersPage.qml",
         "qml/Avatar.qml",
+        "qml/Face.qml",
         "qml/LineDialog.qml",
         "qml/TimeExport.qml",
         "qml/SharePanel.qml",

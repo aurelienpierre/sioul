@@ -2368,10 +2368,16 @@ fn view(query: &str, archived: bool) -> Value {
     // Unread until opened here (23 October 2026).
     let (marks, _) = marked(&here, &seal);
     let unread = rules::unread(&texts, &marks, now.timestamp().as_millisecond());
+    // Each one-person conversation's picture: their contact's photo; a group, and anyone else, their initials.
+    let region = sioul_core::reach::region(&config);
+    let faces = sioul_core::faces::Faces::new(&sioul_core::contacts::all(), false, Vec::new(), region);
     if let Value::Array(list) = &mut rows {
         for row in list.iter_mut() {
             let id = row["id"].as_str().unwrap_or_default().to_string();
             row["unread"] = json!(unread.get(&id).map_or(0, Vec::len));
+            if !id.contains(',') {
+                row["face"] = json!(faces.picture_of_number(&id, region));
+            }
         }
         // Archived ones in their own view, out of the list until a newer text comes (25 October 2026).
         list.retain(|row| marks.archived(row["id"].as_str().unwrap_or_default(), row["at"].as_i64().unwrap_or(0)) == archived);

@@ -253,6 +253,7 @@ pub mod draftcopies;
 pub mod draftserver;
 pub mod dose_backs;
 pub mod dose_reminders;
+pub mod faces;
 pub mod filelock;
 pub mod contacts;
 pub mod addressbooks;

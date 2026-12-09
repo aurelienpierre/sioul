@@ -1,0 +1,124 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright © 2026 Aurélien Pierre
+
+//! The people's pictures in the window (`sioul_core::faces`): each row asks
+//! for its sender's picture as kept here; what is missing waits in a short
+//! list, and the minute's tick asks the web for it, off the window's thread,
+//! on the networks Mail's settings allow (`[mail] pictures_network`), then
+//! shows the mail again.
+
+use crate::backend::{QtThread, Shared, load_config, offline};
+use sioul_core::faces::{Faces, Wanted};
+use std::sync::Arc;
+use std::sync::atomic::Ordering;
+use std::time::{Duration, Instant};
+
+/// The contacts' photos are read again after this long.
+const FRESH: Duration = Duration::from_secs(120);
+/// At most this many addresses wait for their picture; at most this many asked a tick.
+const WAITING: usize = 300;
+const A_TICK: usize = 40;
+
+/// What is known now of the people's pictures, read again every two minutes.
+pub(crate) fn faces(shared: &Shared) -> Arc<Faces> {
+    let mut kept = shared.faces.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    if let Some((at, faces)) = kept.as_ref()
+        && at.elapsed() < FRESH
+    {
+        return faces.clone();
+    }
+    let config = load_config();
+    let faces = Arc::new(Faces::new(&sioul_core::contacts::all(), config.mail.gravatar(), sioul_core::words::Words::of(&config).brands.shared.clone(), sioul_core::reach::region(&config)));
+    *kept = Some((Instant::now(), faces.clone()));
+    faces
+}
+
+/// The picture beside `address`, as a file URL, "" for its initials; what is
+/// missing noted, for the next tick.
+pub(crate) fn picture(shared: &Shared, faces: &Faces, address: &str) -> String {
+    if faces.wanted(address).is_some()
+        && let Ok(mut waiting) = shared.faces_wanted.lock()
+        && waiting.len() < WAITING
+    {
+        waiting.insert(sioul_core::faces::normal(address));
+    }
+    faces.picture(address)
+}
+
+/// Whether pictures from the web may come on the network this device is on.
+fn network_allows(config: &sioul_core::config::Config) -> bool {
+    let metered = if cfg!(target_os = "android") { crate::spam::phone_power().metered } else { sioul_sync::power::kept_power().and_then(|p| p.metered) };
+    config.mail.pictures_on(metered == Some(true))
+}
+
+/// The pictures waiting, asked of the web: one round at a time; the mail
+/// shown again when one came.
+pub(crate) fn tick(qt: &QtThread, shared: &Arc<Shared>) {
+    if offline() || shared.faces_wanted.lock().map(|w| w.is_empty()).unwrap_or(true) || !network_allows(&load_config()) {
+        return;
+    }
+    if shared.faces_fetching.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    let (qt, shared) = (qt.clone(), shared.clone());
+    std::thread::spawn(move || {
+        let addresses: Vec<String> = match shared.faces_wanted.lock() {
+            Ok(mut waiting) => {
+                let taken: Vec<String> = waiting.iter().take(A_TICK).cloned().collect();
+                for a in &taken {
+                    waiting.remove(a);
+                }
+                taken
+            }
+            Err(_) => Vec::new(),
+        };
+        let faces = faces(&shared);
+        let mut came = false;
+        for address in addresses {
+            // Gravatar first; when it has none, the domain's icon at the next look.
+            for _ in 0..2 {
+                match faces.wanted(&address) {
+                    Some(Wanted::Gravatar(hash)) => match sioul_sync::favicon::gravatar(&hash, &faces.folder) {
+                        Ok(Some(_)) => came = true,
+                        Ok(None) => said_none(&faces.folder, &hash),
+                        Err(_) => break,
+                    },
+                    Some(Wanted::Icon(domain)) => {
+                        match sioul_sync::favicon::fetch(&format!("https://{domain}/"), &faces.icons) {
+                            Ok(_) => came = true,
+                            Err(_) => said_none(&faces.folder, &domain),
+                        }
+                        break;
+                    }
+                    None => break,
+                }
+            }
+        }
+        shared.faces_fetching.store(false, Ordering::SeqCst);
+        if came {
+            // The rows ask again, the pictures kept now among what they find.
+            crate::mail::show_mail(&qt, &shared);
+        }
+    });
+}
+
+/// The web said `name` has no picture: believed a week (`faces::NONE_FRESH`).
+fn said_none(folder: &std::path::Path, name: &str) {
+    let _ = crate::files::create_dir_all(folder);
+    let _ = crate::files::write(sioul_core::faces::none_mark(folder, name), b"");
+}
+
+/// A message laid out for reading with its sender's picture as kept
+/// (`face`, a file URL, "" for their initials): what the list's row found;
+/// nothing is asked of the web for an open message.
+pub(crate) fn with_face(reading: &str, shared: &Shared) -> String {
+    let Ok(mut value) = serde_json::from_str::<serde_json::Value>(reading) else { return reading.to_string() };
+    let address = value.get("from_address").and_then(|a| a.as_str()).unwrap_or_default().to_string();
+    match value.as_object_mut() {
+        Some(fields) if !address.is_empty() => {
+            fields.insert("face".into(), serde_json::Value::String(faces(shared).picture(&address)));
+            value.to_string()
+        }
+        _ => reading.to_string(),
+    }
+}

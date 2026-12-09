@@ -275,14 +275,20 @@ pub(crate) struct MailboxPages {
 /// filter (`mailbox_filter`): the addresses that sync, ranked as Mail's
 /// column ranks them, their colours, the world read once, what you said
 /// waiting for its Undo (`waiting`) as said; cut into the pages the window takes.
-pub(crate) fn mailbox_pages(config: &Config, ask: &sioul_core::mailbox::Ask, hidden: &BTreeSet<PathBuf>, waiting: &BTreeMap<PathBuf, sioul_core::spam::labels::Label>) -> MailboxPages {
+pub(crate) fn mailbox_pages(config: &Config, ask: &sioul_core::mailbox::Ask, hidden: &BTreeSet<PathBuf>, waiting: &BTreeMap<PathBuf, sioul_core::spam::labels::Label>, shared: &Shared) -> MailboxPages {
     let started = std::time::Instant::now();
     let now = sioul_core::zone::now();
     let mode = crate::hours::mode_at(&now);
     let (filter, shown) = mailbox_filter(&mode, now.timestamp().as_second());
     // No horizon in the window's list: everything kept, read back as far as the rows asked for need.
     let ask = sioul_core::mailbox::Ask { filter: Some(filter), windows: 0, ..ask.clone() };
-    let page = mailbox_page(config, &ask, hidden, waiting, &mode, &now);
+    let mut page = mailbox_page(config, &ask, hidden, waiting, &mode, &now);
+    // Each row's picture; asked of the web only for mail neither spam, forged nor hostile.
+    let faces = crate::faces::faces(shared);
+    for row in &mut page.rows {
+        let asks = row.spam.is_empty() && row.trust_level != "forged" && !row.hostile;
+        row.face = if asks { crate::faces::picture(shared, &faces, &row.address) } else { faces.picture(&row.address) };
+    }
     let hidden = hidden_parts(config, &ask);
     MailboxPages { texts: page_texts(&page, &ask, &shown, &hidden), indexing: page.indexing, made: started.elapsed() }
 }
@@ -830,14 +836,20 @@ pub(crate) fn views(shared: &Shared) -> MailViews {
         let trusted = config.mail_sources().into_iter().find(|s| s.account.as_deref() == Some(account.id.as_str())).map(|s| s.trusted_ids).unwrap_or_default();
         // Each row's topic, as the mailbox's rows say it: read once a look, when there are topics.
         let topics = (!config.topics.is_empty()).then(|| sioul_core::topics::rules::Lookup::load(&config));
-        Some(json(&view::folder(account, folder, cards, &trusted, &config.own_domains(), &sioul_core::words::Words::of(&config), open.rows, &open.query, tr(), sent, &flags, topics.as_ref())))
+        let mut listed = view::folder(account, folder, cards, &trusted, &config.own_domains(), &sioul_core::words::Words::of(&config), open.rows, &open.query, tr(), sent, &flags, topics.as_ref());
+        // Each row's picture; asked of the web only for mail neither spam nor forged.
+        let faces = crate::faces::faces(shared);
+        for item in &mut listed.items {
+            item.face = if item.spam.is_empty() && item.trust_level != "forged" { crate::faces::picture(shared, &faces, &item.address) } else { faces.picture(&item.address) };
+        }
+        Some(json(&listed))
     });
     let rows: Vec<DraftRow> = Draft::all().iter().filter(|d| !drafts.contains(&d.id)).map(draft_row).collect();
     let mode = crate::backend::mode_now();
     let asked = shared.open_mailbox.lock().ok().and_then(|o| o.clone());
     let mailbox = asked.map(|ask| {
         let (files, said) = mailbox_waiting(&files, &waiting);
-        mailbox_pages(&config, &ask, &files, &said)
+        mailbox_pages(&config, &ask, &files, &said, shared)
     });
     MailViews { accounts: json(&view::mail_accounts(&accounts, tr(), &mode)), folder: folder.unwrap_or_default(), mailbox, drafts: json(&rows) }
 }
