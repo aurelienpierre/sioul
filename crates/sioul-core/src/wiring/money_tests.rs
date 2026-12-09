@@ -277,6 +277,34 @@ fn a_bank_line_placed_by_a_rule_keeps_its_amount() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// B3 (review of rules-3-4): "the same" joins a planned movement of the
+/// bank line's amount, never a nearer one of another amount; its join is the
+/// rule's (`how = "rule"`), and its Undo leaves a join you made since.
+#[test]
+fn the_same_joins_by_amount_and_its_undo_leaves_your_join() {
+    let dir = scratch("same");
+    let ledger = format!("{BUDGETS}[[line]]\nid = 'p-rent'\nbudget = 'home'\ndate = 2026-11-04\namount = -620\nlabel = 'Rent'\nplanned = true\n\n[[line]]\nid = 'p-shop'\nbudget = 'home'\ndate = 2026-11-06\namount = -4.5\nlabel = 'Groceries'\nplanned = true\n\n[[bank_account]]\nid = 'main'\ntitle = 'Main'\nfills = ['home']\nexports = ['FR7600000000000000000000000']\n");
+    std::fs::write(records(&dir).join(crate::budget::LEDGER), ledger).unwrap();
+    let same = rule("r-same", "movement", "appears", vec![condition("label", "contains", &["bakery"])], ("movement", "same"), vec![("budget", text("home"))]);
+    let mut memory = Memory::load(&dir.join("memory.json"));
+    let _ = pass(&engine(&dir, "desk", vec![same.clone()]), &movements(&dir), "movement", &mut memory);
+    take_in(&dir);
+    let out = pass(&engine(&dir, "desk", vec![same]), &movements(&dir), "movement", &mut memory);
+    assert_eq!(out.done.iter().map(|d| (d.act.act.as_str(), d.act.wrote)).collect::<Vec<_>>(), [("same", true)], "{:?}", out.refused);
+    let act = out.done[0].act.clone();
+    let (yours, key) = act.digest.split_once('\n').expect("both movements named");
+    assert!(key.ends_with("p-shop"), "the amount's, not the nearer rent: {key}");
+    let link = |how: &str| crate::movements::Store::load(&records(&dir)).unwrap().links.iter().any(|l| l.source == key && l.movement == yours && l.how == how);
+    assert!(link("rule"), "the rule's join, never yours");
+    // Joined again by your hand since: Undo leaves it.
+    crate::movements::Store::edit(&records(&dir), |e| e.link(yours, key, "hand", None)).unwrap();
+    let all = places(&dir);
+    let desk = engine(&dir, "desk", Vec::new()).place.clone();
+    assert!(!crate::wiring::dispatch::put_back(&act, &undoing(&desk, &all)).unwrap());
+    assert!(link("hand"), "your join stays");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// An invoice for a client whose file holds a health mark: a rule about it
 /// tells its number alone, never its client.
 #[test]
