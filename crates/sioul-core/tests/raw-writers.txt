@@ -27,6 +27,9 @@ sioul-app/src/alarms.rs	write_zone	1	sioul_core::health::write_synced(path, form
 # sioul-app/src/appnotes.rs: the window's own notes of what it said (state): no item.
 sioul-app/src/appnotes.rs	release_talk	1	sioul_core::filelock::replace(&path, text.as_bytes())
 
+# sioul-app/src/faces.rs: the mark that the web has no picture for an address, in the pictures' cache (cache): no item.
+sioul-app/src/faces.rs	said_none	1	crate::files::write(sioul_core::faces::none_mark(folder, name), b"")
+
 # sioul-app/src/phonemsgs.rs: the codes that came to a phone and that this computer already said, kept a day (state, its own): no item.
 sioul-app/src/phonemsgs.rs	tell_codes_in	1	sioul_core::filelock::replace(path, text.as_bytes())
 
@@ -925,6 +928,9 @@ sioul-sync/src/photo.rs	keep	1	crate::files::rename(&part, &path)
 # sioul-sync/src/favicon.rs: sites' icons: no item.
 sioul-sync/src/favicon.rs	fetch	1	crate::files::remove_file(old)
 sioul-sync/src/favicon.rs	fetch	1	crate::files::write(&path, bytes)
+# sioul-sync/src/favicon.rs: a sender's picture from Gravatar, in the pictures' cache (cache): no item.
+sioul-sync/src/favicon.rs	gravatar	1	crate::files::remove_file(old)
+sioul-sync/src/favicon.rs	gravatar	1	crate::files::write(&path, bytes)
 
 # sioul-sync/src/fetch.rs: mail fetched, and its lock: no item.
 sioul-sync/src/fetch.rs	save	1	crate::files::write(&temporary, text)
