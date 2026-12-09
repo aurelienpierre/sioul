@@ -625,7 +625,6 @@ sioul-core/src/overlaps.rs	save	1	crate::files::write(path, toml::to_string(self
 sioul-core/src/overlaps.rs	save	1	crate::filelock::replace(path, text.as_bytes())
 
 # sioul-core/src/papers.rs: papers in their folder: no item.
-sioul-core/src/papers.rs	keep_file	1	crate::filelock::place_new(source, &folder, &names, false)
 sioul-core/src/papers.rs	copy_file	1	crate::filelock::place_new(source, &folder, &names, false)
 sioul-core/src/papers.rs	write	1	crate::files::write_whole(&path, &temporary, doc.to_string())
 
