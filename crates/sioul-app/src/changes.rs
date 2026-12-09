@@ -232,7 +232,7 @@ pub(crate) fn stamps_changed(before: &Stamps, now: &Stamps) -> BTreeSet<Kind> {
 /// changes in their folder (`share::Told`: inotify, `ReadDirectoryChangesW` on Windows; a sealed folder where
 /// its changes are written, `files::change_places`), looked at when told,
 /// and once a minute whatever; elsewhere, or while their folder is not made
-/// yet, every second as before. Hidden, a second's wait and nothing read, so
+/// yet, every second as before. Hidden, every watch let go, a second's wait and nothing read, so
 /// that the window shown again looks within a second. A phone has no other
 /// program writing Sioul's files.
 pub(crate) fn watch(qt: &QtThread, shared: &Arc<Shared>) {
@@ -254,6 +254,10 @@ pub(crate) fn watch(qt: &QtThread, shared: &Arc<Shared>) {
             std::thread::sleep(std::time::Duration::from_secs(1).saturating_sub(looked.elapsed()));
             looked = std::time::Instant::now();
             if !crate::share::window_shown() {
+                // Nothing held open nor left unanswered while hidden (review of 0.3.0, W5).
+                if let Some(told) = told.as_mut() {
+                    told.let_go();
+                }
                 watched = false;
                 continue;
             }
@@ -273,6 +277,22 @@ pub(crate) fn watch(qt: &QtThread, shared: &Arc<Shared>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// While they look at nothing (a phone's Sioul put away, no sharing set
+    /// up), both watchers let every watch go: no folder held open nor a
+    /// watch's answer left on Windows' port (a folder removed meanwhile left
+    /// "delete pending"): review of 0.3.0, W5. The loops run for the window's
+    /// life; their branches that look at nothing are read here.
+    #[test]
+    fn hidden_the_watchers_hold_no_folder() {
+        let source = |file: &str| std::fs::read_to_string(std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src").join(file)).unwrap();
+        for (file, hidden) in [("share.rs", "if !shown || here.folder_path().is_none()"), ("changes.rs", "if !crate::share::window_shown() {")] {
+            let text = source(file);
+            let at = text.find(hidden).unwrap_or_else(|| panic!("{file}: {hidden}"));
+            let end = text[at..].find("continue;").unwrap_or_else(|| panic!("{file}: the hidden branch ends"));
+            assert!(text[at..at + end].contains("told.let_go()"), "{file}: every watch let go while hidden");
+        }
+    }
 
     /// The sharing's stores say their kinds, each once whatever came with
     /// it; another device's settings say the agendas, the accounts and the sites.

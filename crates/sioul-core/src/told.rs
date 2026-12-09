@@ -72,6 +72,12 @@ impl Told {
         all
     }
 
+    /// Every watch let go: nothing held while nothing waits to be told
+    /// (review of 0.3.0, W5).
+    pub fn let_go(&mut self) {
+        self.watch(&std::collections::BTreeSet::new());
+    }
+
     /// Waits for a change in a folder watched, `most` at most: whether one
     /// came (or the wait was cut short: a look then costs nothing wrong).
     /// What came is read whole, so that many changes make one look; a folder
@@ -153,6 +159,15 @@ impl Told {
             }
         }
         all
+    }
+
+    /// Every watch let go: no folder held open while nothing waits to be told
+    /// (a phone's Sioul put away, no sharing set up), so that the folders can
+    /// be renamed or moved, and one removed meanwhile is gone at once, never
+    /// left "delete pending" with no one taking its answer from the port
+    /// (review of 0.3.0, W4 and W5).
+    pub fn let_go(&mut self) {
+        self.watch(&std::collections::BTreeSet::new());
     }
 
     /// Waits for a change in a folder watched, `most` at most: whether one
@@ -367,6 +382,8 @@ impl Told {
         false
     }
 
+    pub fn let_go(&mut self) {}
+
     pub fn wait(&mut self, _: std::time::Duration) -> bool {
         true
     }
@@ -432,7 +449,8 @@ mod tests {
         let _ = told.wait(quiet);
         std::fs::write(below.join("contact.vcf"), "six").unwrap();
         assert!(told.wait(soon), "the folder made again under the name");
-        assert!(told.watch(&std::collections::BTreeSet::new()));
+        told.let_go();
+        assert!(told.watched.is_empty(), "every watch let go");
         // Letting a watch go says so once (IN_IGNORED); then nothing more from it.
         let _ = told.wait(quiet);
         std::fs::write(a.join("event.ics"), "seven").unwrap();
@@ -529,12 +547,25 @@ mod tests {
         std::fs::write(below.join("contact.vcf"), "four").unwrap();
         assert!(told.wait(soon), "the folder made again under the name");
         settle(&mut told);
-        // Let go: nothing told of it.
+        // Let go: nothing told of it, nothing held, so that the folder
+        // holding the watched one can be renamed (review of 0.3.0, W4).
         at("let go");
-        assert!(told.watch(&std::collections::BTreeSet::new()));
+        told.let_go();
+        assert!(told.watched.is_empty());
         settle(&mut told);
         std::fs::write(a.join("event.ics"), "five").unwrap();
         assert!(!told.wait(quiet), "let go: nothing told");
+        at("a parent renamed once let go");
+        // A few tries: an antivirus or the indexer may hold a file there a moment, never for good.
+        let mut renamed = std::fs::rename(&a, base.join("a-moved"));
+        for _ in 0..20 {
+            if renamed.is_ok() {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(250));
+            renamed = std::fs::rename(&a, base.join("a-moved"));
+        }
+        renamed.expect("no handle of Sioul's left below the folder");
         at("dropped");
         drop(told);
         let _ = std::fs::remove_dir_all(&base);

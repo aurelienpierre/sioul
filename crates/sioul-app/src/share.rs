@@ -3010,7 +3010,8 @@ fn give_back_memory() {
 /// The shared files looked at (their size and time, the notes and papers
 /// folders left out): one changed since, by whatever wrote it, wants an
 /// exchange after a pause. Where the system tells of changes in their
-/// folders (`Told`), when one of them changed and once a minute whatever;
+/// folders (`Told`), when one of them changed and once a minute whatever,
+/// every watch let go while nothing is looked at;
 /// elsewhere, or a folder it could not watch, every two seconds; never two
 /// looks within two seconds. Not while an exchange runs (what it writes is
 /// taken in after it, `exchange_now`): looked again two seconds later; on a
@@ -3034,6 +3035,11 @@ fn watcher() {
         let shown = SHOWN.load(std::sync::atomic::Ordering::Relaxed);
         let here = share::Here::load(&state_dir());
         if !shown || here.folder_path().is_none() || key().is_none() {
+            // Nothing waits to be told: no folder held open, nor its answers left
+            // on Windows' port unread (review of 0.3.0, W5).
+            if let Some(told) = told.as_mut() {
+                told.let_go();
+            }
             if let Ok(mut watched) = WATCHED.lock() {
                 *watched = None;
             }
