@@ -600,6 +600,19 @@ fn a_preset_turned_on_again_acts_from_then() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// M2: a paper of the same id written meanwhile is never replaced.
+#[test]
+fn a_paper_written_meanwhile_is_never_replaced() {
+    let dir = scratch("put-once");
+    let all = places(&dir);
+    Wallet::change_at(&all, |w| w.put(Paper { id: "p-same".into(), title: "Kept by the phone".into(), file: "papers/phone.pdf".into(), ..Paper::default() })).unwrap();
+    let there = super::put_once(&all, Paper { id: "p-same".into(), title: "Kept by the desk".into(), file: "papers/desk.pdf".into(), ..Paper::default() }).unwrap();
+    assert_eq!(there, Err("papers/phone.pdf".to_string()));
+    assert_eq!(Wallet::load_at(&all).unwrap().get("p-same").unwrap().title, "Kept by the phone");
+    assert_eq!(super::put_once(&all, Paper { id: "p-new".into(), ..Paper::default() }).unwrap(), Ok(()));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// M3: a renewal begins at the same moment whatever the device's zone, the
 /// moment the reminders compare too (`lasting_from`).
 #[test]

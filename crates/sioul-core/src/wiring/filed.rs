@@ -507,16 +507,43 @@ pub fn run_keep(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<Doing>, &'st
         c.work.problems.push(problem);
         "rules-refused-write"
     })?;
-    let paper = Paper { id: id.clone(), kind, title, file, holder, added: Some(e.stamp(c.at).date()), unchecked, ..Paper::default() };
-    Wallet::change_at(places, |w| w.put(paper)).map_err(|problem| {
+    let paper = Paper { id: id.clone(), kind, title, file: file.clone(), holder, added: Some(e.stamp(c.at).date()), unchecked, ..Paper::default() };
+    let written = put_once(places, paper).map_err(|problem| {
         c.work.problems.push(problem);
         "rules-refused-write"
     })?;
     c.work.papers = None;
+    if let Err(there) = written {
+        // The copy this act made, when it is not the file that paper names, goes again.
+        if there != file
+            && let Ok(wallet) = Wallet::load_at(places)
+            && let Some(copy) = wallet.file_path(&Paper { file: file.clone(), ..Paper::default() })
+            && !wallet.papers.iter().any(|p| p.file == file)
+        {
+            let _ = crate::files::remove_file(&copy);
+        }
+        let tie = made(&id);
+        let tied = c.work.ties.links.contains(&tie) || c.work.new_ties.contains(&tie);
+        return Ok(vec![Doing { act: Act { act: "paper-kept".into(), result: links::paper_uri(&id), wrote: false, digest: sum, ..c.base.clone() }, ties: if tied { Vec::new() } else { vec![tie] }, ..Doing::default() }]);
+    }
     if !persons.is_empty() {
         let _ = crate::links::LocalLinks::change(&e.place.ties, |local| crate::persons::tie_paper(local, &id, &persons));
     }
     Ok(vec![Doing { act: Act { act: "paper-kept".into(), result: links::paper_uri(&id), wrote: true, digest: sum, unchecked, ..c.base.clone() }, ties: vec![made(&id)], ..Doing::default() }])
+}
+
+/// A paper put in the wallet unless one of its id is there: looked for again
+/// under the wallet's lock, so that a paper of this id written meanwhile
+/// (another device, the scan taking seconds) is kept as it is, never
+/// replaced (review of 0.3.0, M2). `Err` with the file that paper names.
+pub fn put_once(places: &crate::storage::Places, paper: Paper) -> Result<Result<(), String>, String> {
+    Wallet::change_at(places, |w| match w.get(&paper.id) {
+        Some(there) => Err(there.file.clone()),
+        None => {
+            w.put(paper);
+            Ok(())
+        }
+    })
 }
 
 // ---------------------------------------------------------------- whom a paper is for
