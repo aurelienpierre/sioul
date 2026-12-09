@@ -1082,7 +1082,12 @@ mod tests {
     #[test]
     fn ownership_is_the_servers_word_never_the_role() {
         sioul_core::config::stand_ins_only();
-        let config = crate::backend::config_path();
+        // Its account set up (review B3): a calendar of an account no longer set up is removed from this device alone.
+        let dir = sioul_core::config::data_dir().join(format!("p5-own-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let config = dir.join("config.toml");
+        std::fs::write(&config, "[[account]]\nid = \"p5-own\"\nkind = \"dav\"\naddress = \"jane@example.invalid\"\nhost = \"cloud.example.invalid\"\n").unwrap();
+        crate::backend::TEST_CONFIG.with(|own| *own.borrow_mut() = Some(config.clone()));
         let make = |name: &str, owned: Option<bool>| {
             let made = vdir::create(Kind::Calendars, "p5-own", name, None, &["VEVENT"]).unwrap();
             let mut state = State::load(&made.state_path());
@@ -1111,6 +1116,8 @@ mod tests {
             let _ = std::fs::remove_dir_all(&c.dir);
             let _ = std::fs::remove_file(c.state_path());
         }
+        crate::backend::TEST_CONFIG.with(|own| *own.borrow_mut() = None);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// A list that holds only tasks, renamed and removed in Tasks ⚙ ▸ Task
