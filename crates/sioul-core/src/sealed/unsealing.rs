@@ -70,6 +70,12 @@ fn ready(folders: &Folders) -> PathBuf {
     folders.config.join(READY)
 }
 
+/// Whether a putting back in clear stopped past its mark: the next start
+/// finishes it (`finish_unsealing`), rather than rolling it back.
+pub fn unsealing_goes_on(folders: &Folders) -> bool {
+    ready(folders).exists()
+}
+
 fn stage(folders: &Folders, root: Root) -> PathBuf {
     folders.of(root).join(STAGE)
 }
