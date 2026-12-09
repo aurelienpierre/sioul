@@ -41,6 +41,10 @@ pub struct Search {
     pub conditions: Vec<Condition>,
     #[serde(default, rename = "match")]
     pub join: Join,
+    /// Its results by conversation (Mail's switch for the search's list,
+    /// 9 December 2026): a way to show them, never a condition.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub threads: bool,
 }
 
 /// Whether a condition reads the whole message (its text, its attachments),
@@ -771,7 +775,7 @@ mod tests {
     }
 
     fn all(conditions: Vec<Condition>) -> Search {
-        Search { conditions, join: Join::All }
+        Search { conditions, join: Join::All, threads: false }
     }
 
     fn inbox() -> Folder {
@@ -842,7 +846,7 @@ mod tests {
         no(condition(Field::Date, Test::After, "2026-06-03"));
         yes(Condition { field: Field::Date, test: Test::Between, value: "2026-06-03".into(), until: "2026-06-03".into() });
         // Any of them: one is enough.
-        let either = Search { conditions: vec![condition(Field::From, Test::Contains, "absent"), condition(Field::Subject, Test::Contains, "relevé")], join: Join::Any };
+        let either = Search { conditions: vec![condition(Field::From, Test::Contains, "absent"), condition(Field::Subject, Test::Contains, "relevé")], join: Join::Any, threads: false };
         assert!(message.matches(&either, None));
         assert!(!message.matches(&all(either.conditions.clone()), None));
         // The headers alone answer what they can: the whole message is not read for them.
@@ -880,7 +884,7 @@ mod tests {
         // Gmail knows attachments.
         assert_eq!(imap_key(&search, "work", &inbox(), true).unwrap().text(), r#"FROM "@bank.example" SINCE 2-Jun-2026 NOT SEEN X-GM-RAW "has:attachment""#);
         // Any of them: OR, nested two by two.
-        let any = Search { conditions: vec![condition(Field::To, Test::Contains, "paul"), condition(Field::Subject, Test::NotContains, "news"), condition(Field::Size, Test::Above, "2 MB")], join: Join::Any };
+        let any = Search { conditions: vec![condition(Field::To, Test::Contains, "paul"), condition(Field::Subject, Test::NotContains, "news"), condition(Field::Size, Test::Above, "2 MB")], join: Join::Any, threads: false };
         assert_eq!(imap_key(&any, "work", &inbox(), false).unwrap().text(), r#"OR TO "paul" OR NOT SUBJECT "news" LARGER 2097152"#);
         // What a server cannot say: with all of them, left to the check here; with any, everything is asked.
         let who = all(vec![condition(Field::Sender, Test::Is, "stranger"), condition(Field::List, Test::Exists, "")]);
@@ -905,7 +909,7 @@ mod tests {
         let between = all(vec![Condition { field: Field::Date, test: Test::Between, value: "2026-06-01".into(), until: "2026-06-30".into() }]);
         assert_eq!(imap_key(&between, "work", &inbox(), false).unwrap().text(), "SINCE 31-May-2026 OR SENTBEFORE 2-Jul-2026 BEFORE 2-Jul-2026");
         // Grouped where IMAP needs it.
-        let grouped = Search { conditions: vec![between.conditions[0].clone(), condition(Field::Body, Test::Contains, "x")], join: Join::Any };
+        let grouped = Search { conditions: vec![between.conditions[0].clone(), condition(Field::Body, Test::Contains, "x")], join: Join::Any, threads: false };
         assert_eq!(imap_key(&grouped, "work", &inbox(), false).unwrap().text(), r#"OR (SINCE 31-May-2026 OR SENTBEFORE 2-Jul-2026 BEFORE 2-Jul-2026) BODY "x""#);
         // Folders: all of them, a folder not named is not asked; any of them, a folder named is asked everything.
         let in_bank = all(vec![condition(Field::Folder, Test::Is, "Bank"), condition(Field::Subject, Test::Contains, "x")]);
@@ -982,7 +986,7 @@ mod tests {
         assert_eq!(sentence(&search, &en, &names, today), "Mail from …@bank.example…, arrived after 3 June, with an attachment.");
         let fr = Translator::new("fr");
         assert_eq!(sentence(&search, &fr, &names, today), "Les courriels de …@bank.example…, arrivés après le 3 juin, avec une pièce jointe.");
-        let any = Search { conditions: vec![condition(Field::Account, Test::Is, "work"), condition(Field::AttachmentType, Test::Is, "pdf"), condition(Field::Mark, Test::IsNot, "read")], join: Join::Any };
+        let any = Search { conditions: vec![condition(Field::Account, Test::Is, "work"), condition(Field::AttachmentType, Test::Is, "pdf"), condition(Field::Mark, Test::IsNot, "read")], join: Join::Any, threads: false };
         assert_eq!(sentence(&any, &en, &names, today), "Mail in noa@example.com, or with a PDF attached, or not read yet.");
         assert_eq!(sentence(&Search::default(), &en, &names, today), "Say what to look for.");
         // Every field and test the search offers has its words, in both languages.

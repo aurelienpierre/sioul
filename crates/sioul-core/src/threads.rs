@@ -24,8 +24,26 @@ pub fn ids_of(card: &Card) -> Vec<String> {
 
 /// The conversation of each card, as a number: equal for messages of the same conversation.
 pub fn group(cards: &[&Card]) -> Vec<usize> {
-    // Union-find over the cards, joined through the ids they share.
-    let mut parent: Vec<usize> = (0..cards.len()).collect();
+    group_ids(&cards.iter().map(|card| ids_of(card)).collect::<Vec<_>>())
+}
+
+/// The ids a folder's index line ties a message by (`mailcache::Line`): its
+/// own first, then those it answers or cites, bare.
+pub fn ids_of_line(line: &crate::mailcache::Line) -> Vec<String> {
+    let mut ids: Vec<String> = line.message_id.iter().map(|id| bare_id(id)).filter(|id| !id.is_empty()).collect();
+    for id in crate::topics::rules::conversation(&line.references, &line.in_reply_to) {
+        if !ids.contains(&id) {
+            ids.push(id);
+        }
+    }
+    ids
+}
+
+/// The conversation of each message given by its ids (`ids_of`,
+/// `ids_of_line`), as a number: equal for messages of the same conversation.
+pub fn group_ids(all: &[Vec<String>]) -> Vec<usize> {
+    // Union-find over the messages, joined through the ids they share.
+    let mut parent: Vec<usize> = (0..all.len()).collect();
     fn root(parent: &mut [usize], mut i: usize) -> usize {
         while parent[i] != i {
             parent[i] = parent[parent[i]];
@@ -34,8 +52,8 @@ pub fn group(cards: &[&Card]) -> Vec<usize> {
         i
     }
     let mut first_with: HashMap<String, usize> = HashMap::new();
-    for (i, card) in cards.iter().enumerate() {
-        for id in ids_of(card) {
+    for (i, ids) in all.iter().enumerate() {
+        for id in ids.iter().cloned() {
             match first_with.get(&id) {
                 Some(&j) => {
                     let (a, b) = (root(&mut parent, i), root(&mut parent, j));
@@ -47,7 +65,7 @@ pub fn group(cards: &[&Card]) -> Vec<usize> {
             }
         }
     }
-    (0..cards.len()).map(|i| root(&mut parent, i)).collect()
+    (0..all.len()).map(|i| root(&mut parent, i)).collect()
 }
 
 #[cfg(test)]

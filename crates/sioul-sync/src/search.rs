@@ -467,17 +467,17 @@ mod tests {
             // finds parts of them, and refuses a part of one ("BAD Search command
             // not supported"): the folder is then asked again without the words,
             // and the sender checked here.
-            let bank = Search { conditions: vec![condition(Field::From, Test::Contains, "@banque.example")], join: Join::All };
+            let bank = Search { conditions: vec![condition(Field::From, Test::Contains, "@banque.example")], join: Join::All, threads: false };
             let found = find(&bank);
             assert_eq!(found.found.len(), 2, "{found:?}");
-            assert_eq!(find(&Search { conditions: vec![condition(Field::From, Test::Is, "no-reply@banque.example")], join: Join::All }).found.len(), 2);
+            assert_eq!(find(&Search { conditions: vec![condition(Field::From, Test::Is, "no-reply@banque.example")], join: Join::All, threads: false }).found.len(), 2);
             // An attachment: the usual headers asked, its part checked here.
-            let with_pdf = Search { conditions: vec![condition(Field::From, Test::Contains, "no-reply@banque.example"), condition(Field::AttachmentType, Test::Is, "pdf")], join: Join::All };
+            let with_pdf = Search { conditions: vec![condition(Field::From, Test::Contains, "no-reply@banque.example"), condition(Field::AttachmentType, Test::Is, "pdf")], join: Join::All, threads: false };
             let found = find(&with_pdf);
             assert_eq!(found.found.len(), 1, "{found:?}");
             assert_eq!(found.found[0].card.shape.parts, vec![("releve-juin.pdf".to_string(), "application/pdf".to_string())]);
             // Words with accents, as a literal: non-synchronizing (GreenMail offers LITERAL+)…
-            let accents = Search { conditions: vec![condition(Field::Subject, Test::Contains, "relevé")], join: Join::All };
+            let accents = Search { conditions: vec![condition(Field::Subject, Test::Contains, "relevé")], join: Join::All, threads: false };
             assert_eq!(find(&accents).found.len(), 1);
             // …and waiting for the server's go-ahead, as where it does not.
             let tokens = imap_key(&accents, &account.id, &inbox, false).unwrap().tokens();
@@ -491,7 +491,7 @@ mod tests {
             .unwrap();
             assert_eq!(waited.len(), 1, "{waited:?}");
             // Any of them.
-            let either = Search { conditions: vec![condition(Field::From, Test::Contains, "paul@example.org"), condition(Field::Subject, Test::Contains, "Rappel")], join: Join::Any };
+            let either = Search { conditions: vec![condition(Field::From, Test::Contains, "paul@example.org"), condition(Field::Subject, Test::Contains, "Rappel")], join: Join::Any, threads: false };
             assert_eq!(find(&either).found.len(), 2);
             // Brought here, then left out of the next search: it is kept here now.
             let first = &find(&with_pdf).found[0];
@@ -501,7 +501,7 @@ mod tests {
             here.insert("INBOX".to_string(), kept_uids(&account, &inbox));
             assert!(super::search(&account, "x", &with_pdf, std::slice::from_ref(&inbox), &here, 50, None).unwrap().found.is_empty());
             // Two moved at once: the one kept here and one on the server only, in one connection.
-            let rappel = find(&Search { conditions: vec![condition(Field::Subject, Test::Is, "Rappel")], join: Join::All }).found.remove(0);
+            let rappel = find(&Search { conditions: vec![condition(Field::Subject, Test::Is, "Rappel")], join: Join::All, threads: false }).found.remove(0);
             mailbox::act_many(&account, "x", std::slice::from_ref(&file), &[("INBOX".to_string(), rappel.origin)], &mailbox::Action::Move("Banque".into())).unwrap();
             assert!(!file.exists(), "the copy here leaves with it");
             let banque = sioul_core::folders::folder("Banque", None, None);

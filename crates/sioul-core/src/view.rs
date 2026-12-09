@@ -1778,6 +1778,43 @@ pub fn provider_mark(card: &Card, role: Role, trust: Trust, tr: &Translator) -> 
     if flagged && crate::spam::vouched::vouched_now(card, trust) { tr.text("mail-provider-marked", None) } else { String::new() }
 }
 
+/// Rows already made, newest first, each with the ids that tie it
+/// (`threads::ids_of`), by conversation: each conversation under its newest
+/// row, the rest of it oldest first (a search's results; 9 December 2026).
+pub fn rows_by_conversation(rows: Vec<(MailItem, Vec<String>)>) -> Vec<MailItem> {
+    let groups = crate::threads::group_ids(&rows.iter().map(|(_, ids)| ids.clone()).collect::<Vec<_>>());
+    let mut order: Vec<usize> = Vec::new();
+    let mut by_group: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
+    for (i, g) in groups.iter().enumerate() {
+        let members = by_group.entry(*g).or_default();
+        if members.is_empty() {
+            order.push(*g);
+        }
+        members.push(i);
+    }
+    let mut slots: Vec<Option<MailItem>> = rows.into_iter().map(|(item, _)| Some(item)).collect();
+    let mut out = Vec::with_capacity(slots.len());
+    for g in order {
+        let members = &by_group[&g];
+        let Some(mut head) = slots[members[0]].take() else { continue };
+        let thread = head.key.clone();
+        if members.len() > 1 {
+            head.thread = thread.clone();
+            head.size = members.len();
+            head.unread = head.unread || members[1..].iter().any(|&i| slots[i].as_ref().is_some_and(|m| m.unread));
+        }
+        out.push(head);
+        for &i in members[1..].iter().rev() {
+            if let Some(mut row) = slots[i].take() {
+                row.thread = thread.clone();
+                row.member = true;
+                out.push(row);
+            }
+        }
+    }
+    out
+}
+
 /// Messages by conversation: each one's newest message of the folder first, the
 /// conversations by their last message (yours included), then the rest of each,
 /// oldest first, your answers from Sent among them. `rows` conversations at
@@ -2130,6 +2167,36 @@ pub fn contacts_filtered(all: &[crate::contacts::Contact], filter: &crate::conta
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A search's results by conversation: each under its newest result, the
+    /// rest oldest first, an unread answer making the whole one unread;
+    /// alone, a result stays as it was.
+    #[test]
+    fn results_gather_by_conversation() {
+        let row = |key: &str, unread: bool| MailItem {
+            key: key.into(), who: String::new(), address: String::new(), subject: key.into(), date: String::new(),
+            unread, flagged: false, answered: false, attachments: false, trust_level: "own", trust: String::new(),
+            checks: String::new(), thread: String::new(), size: 1, member: false, face: String::new(), spam: String::new(), topic: RowTopic::default(),
+        };
+        let ids = |own: &str, parent: &str| {
+            let mut v = vec![own.to_string()];
+            if !parent.is_empty() {
+                v.push(parent.to_string());
+            }
+            v
+        };
+        // Newest first, as a search gives them.
+        let rows = vec![
+            (row("re2", false), ids("c@x", "b@x")),
+            (row("other", false), ids("o@x", "")),
+            (row("re1", true), ids("b@x", "a@x")),
+            (row("first", false), ids("a@x", "")),
+        ];
+        let out = rows_by_conversation(rows);
+        let shape: Vec<(&str, usize, bool, &str)> = out.iter().map(|m| (m.key.as_str(), m.size, m.member, m.thread.as_str())).collect();
+        assert_eq!(shape, vec![("re2", 3, false, "re2"), ("first", 1, true, "re2"), ("re1", 1, true, "re2"), ("other", 1, false, "")]);
+        assert!(out[0].unread, "an unread answer inside makes the conversation unread");
+    }
 
     /// Mail signed in with Google is mail (its settings, its server), signed
     /// in again rather than given a password; Google's calendars stay Google's.

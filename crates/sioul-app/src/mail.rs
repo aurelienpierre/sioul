@@ -123,6 +123,12 @@ struct MailboxView {
     /// The topic shown (TopicFilter.qml), by id; empty for all.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     topic: String,
+    /// Each list's "By conversation" switch, by list: "mailbox" (every
+    /// address), "folder" (a folder of one address), "search" (9 December
+    /// 2026). A list never switched: the mailbox and the search flat, a
+    /// folder as Mail's older shared setting says (`config.mail.threads`).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    threads: BTreeMap<String, bool>,
 }
 
 fn is_as_the_hours_say(filter: &sioul_core::areafilter::AreaFilter) -> bool {
@@ -135,7 +141,10 @@ fn mailbox_view_path() -> PathBuf {
 
 /// The chip last chosen, as JSON {chip, …}.
 pub(crate) fn mailbox_view() -> String {
-    mailbox_view_in(&mailbox_view_path())
+    // A folder never switched here: as Mail's older shared setting says.
+    let mut view = kept_view(&mailbox_view_path());
+    view.threads.entry("folder".to_string()).or_insert_with(|| load_config().mail.threads);
+    json(&view)
 }
 
 fn mailbox_view_in(path: &Path) -> String {
@@ -204,6 +213,25 @@ pub(crate) fn mailbox_areas_as_hours() {
     let mut view = kept_view(&path);
     view.areas.as_hours();
     write_view(&path, &view);
+}
+
+/// A list's "By conversation" switch, as this device keeps it; none when never switched.
+pub(crate) fn mail_threads(list: &str) -> Option<bool> {
+    kept_view(&mailbox_view_path()).threads.get(list).copied()
+}
+
+/// A list's "By conversation" switch turned, kept on this device.
+pub(crate) fn switch_mail_threads(list: &str, on: bool) {
+    switch_mail_threads_in(&mailbox_view_path(), list, on);
+}
+
+fn switch_mail_threads_in(path: &Path, list: &str, on: bool) {
+    if !matches!(list, "mailbox" | "folder" | "search") {
+        return;
+    }
+    let mut view = kept_view(path);
+    view.threads.insert(list.to_string(), on);
+    write_view(path, &view);
 }
 
 /// An address switched on or off in Mail's filter.
@@ -317,6 +345,21 @@ struct RowOut<'a> {
     topic_why: &'a str,
     #[serde(skip_serializing_if = "str::is_empty")]
     topic_from: &'a str,
+    /// By conversation (`mailbox::Row::thread`): its conversation's key, the
+    /// head's size, and whether it sits folded under the head.
+    #[serde(skip_serializing_if = "str::is_empty")]
+    thread: &'a str,
+    #[serde(skip_serializing_if = "is_one")]
+    size: usize,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    member: bool,
+    /// Its picture (`faces`), as a file URL; none for its initials.
+    #[serde(skip_serializing_if = "str::is_empty")]
+    face: &'a str,
+}
+
+fn is_one(n: &usize) -> bool {
+    *n <= 1
 }
 
 /// One page of the mailbox as it crosses: its rows from `start`, whether
@@ -429,6 +472,10 @@ fn page_texts(page: &sioul_core::mailbox::Page, ask: &sioul_core::mailbox::Ask, 
                     topic_id: &r.topic_id,
                     topic_why: r.topic_why,
                     topic_from: &r.topic_from,
+                    face: &r.face,
+                    thread: &r.thread,
+                    size: r.size,
+                    member: r.member,
                 })
                 .collect();
             json(&PageOut {
@@ -779,7 +826,7 @@ pub(crate) fn views(shared: &Shared) -> MailViews {
         let folder = folders.iter().find(|f| f.name == open.folder)?;
         let mut flags = sioul_core::spam::labels::Flags::load();
         let files = folder_waiting(&files, &waiting, &mut flags);
-        let (cards, sent) = folder_cards(account, folders, folder, &files, config.mail.threads);
+        let (cards, sent) = folder_cards(account, folders, folder, &files, mail_threads("folder").unwrap_or(config.mail.threads));
         let trusted = config.mail_sources().into_iter().find(|s| s.account.as_deref() == Some(account.id.as_str())).map(|s| s.trusted_ids).unwrap_or_default();
         // Each row's topic, as the mailbox's rows say it: read once a look, when there are topics.
         let topics = (!config.topics.is_empty()).then(|| sioul_core::topics::rules::Lookup::load(&config));
@@ -2609,6 +2656,10 @@ mod tests {
             topic_why: "",
             topic_from: String::new(),
             sent: 0,
+            thread: String::new(),
+            size: 1,
+            member: false,
+            face: String::new(),
         };
         let marks = vec![Mark { account: "work".into(), letter: "N".into(), tint: 0, title: "noa@work.example.org".into() }, Mark { account: "home".into(), letter: "H".into(), tint: 1, title: "noa@home.example.org".into() }];
         let (ask, shown) = (sioul_core::mailbox::Ask::default(), sioul_core::areafilter::Shown { work: true, admin: false, leisure: false, label: "Work".into(), own: false, device: String::new() });
@@ -2677,6 +2728,13 @@ mod tests {
         assert_eq!(mailbox_view_in(&path), r#"{"chip":"all","account":""}"#);
         keep_mailbox_view_in(&path, &sioul_core::mailbox::Ask { chip: sioul_core::mailbox::Chip::Spam, account: "work".into(), windows: 3, query: "x".into(), shown_resting: vec!["home".into()], ..sioul_core::mailbox::Ask::default() });
         assert_eq!(mailbox_view_in(&path), r#"{"chip":"spam","account":"work"}"#);
+        // Each list's "By conversation", its own; a list Mail has not got, never kept.
+        switch_mail_threads_in(&path, "mailbox", true);
+        switch_mail_threads_in(&path, "folder", false);
+        switch_mail_threads_in(&path, "elsewhere", true);
+        assert_eq!(mailbox_view_in(&path), r#"{"chip":"spam","account":"work","threads":{"folder":false,"mailbox":true}}"#);
+        keep_mailbox_view_in(&path, &sioul_core::mailbox::Ask::default());
+        assert!(mailbox_view_in(&path).contains(r#""threads":{"folder":false,"mailbox":true}"#), "a chip chosen keeps them");
         let _ = std::fs::remove_dir_all(&fresh);
     }
 
