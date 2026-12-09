@@ -65,6 +65,15 @@ fn start_of(day: Date, zone: &jiff::tz::TimeZone) -> i64 {
     day.to_zoned(zone.clone()).map_or(0, |z| z.timestamp().as_second())
 }
 
+/// When a moment that lasts begins (`declare::LASTING`: a paper's renewal,
+/// a contract's notice), Unix seconds: the start of its first day in UTC,
+/// whatever the device's zone, so that the engine and the reminders put a
+/// renewal that begins on the day the presets moved on the same side of
+/// that moment, a time-zone change between them or not (`reminders`).
+pub fn lasting_from(day: Date) -> i64 {
+    start_of(day, &jiff::tz::TimeZone::UTC)
+}
+
 fn days_before(day: Date, days: i64) -> Option<Date> {
     day.checked_sub(jiff::Span::new().days(days)).ok()
 }
@@ -124,7 +133,7 @@ pub fn paper_happened(item: &Item, before: Option<&Mark>, moment: &Moment) -> Ve
         && item.memo.get("planned").is_some_and(|p| p == "no")
         && added.is_none_or(|a| a <= from)
     {
-        out.push(Happening { event: "renewal-nears", at: start_of(from, &moment.zone), object: moment_object(&item.address, "renewal-nears", &until.to_string()) });
+        out.push(Happening { event: "renewal-nears", at: lasting_from(from), object: moment_object(&item.address, "renewal-nears", &until.to_string()) });
     }
     if let Some(until) = until.filter(|u| *u < moment.today)
         && let Ok(next) = until.tomorrow()
@@ -253,7 +262,7 @@ pub fn contract_happened(item: &Item, _: Option<&Mark>, moment: &Moment) -> Vec<
         && from <= moment.today
         && moment.today <= by
     {
-        out.push(Happening { event: "notice-nears", at: start_of(from, &moment.zone), object: moment_object(&item.address, "notice-nears", &renewal.to_string()) });
+        out.push(Happening { event: "notice-nears", at: lasting_from(from), object: moment_object(&item.address, "notice-nears", &renewal.to_string()) });
     }
     out
 }

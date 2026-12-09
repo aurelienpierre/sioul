@@ -1582,6 +1582,15 @@ pub const OFF_UNTIL_SAID: &[&str] = &["site-file-kept"];
 /// module told before is never told a second time.
 pub const SINCE_PHASE_FOUR: &[&str] = &["paper-renewal-told", "contract-notice-told", "site-file-kept"];
 
+/// The phases in which presets moved into the engine from a module of their own (`moved_in`).
+pub const MOVED_PHASES: &[u8] = &[4];
+
+/// The phase in which a preset moved into the engine from a module of its
+/// own, which keeps what began before (`engine::Moved`); none for the others.
+pub fn moved_in(preset: &str) -> Option<u8> {
+    SINCE_PHASE_FOUR.contains(&preset).then_some(4)
+}
+
 /// Moments that last: raised only while their window is open (`filed`:
 /// a paper's renewal until it ends, a contract's notice until its last
 /// day), so acted on whenever a pass meets them open after the rule's
