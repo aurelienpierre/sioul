@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright © 2026 Aurélien Pierre
 
-//! Bundle the website's Markdown pages into the offline MCP documentation
-//! (`mcp::docs`): one entry per page, its route, language, title, one-line
+//! Bundle the website's Markdown pages into the offline documentation
+//! (`docs`, read by `sioul docs` and the MCP server): one entry per page, its route, language, title, one-line
 //! description and section headings computed here, its text included from
 //! the source file. The developers' research notes (`docs/research/`) are
 //! left out: they are sources, not instructions, and alone weighed about
-//! 2 MB (review of 8 December 2026, S5). The website builds its own
-//! `llms-full.txt` for publication.
+//! 2 MB (review of 8 December 2026, S5). The website publishes the same
+//! pages one Markdown file each, beneath `/ai/` and `/fr/ai/`, with an index
+//! per language (`website/build.sh`).
 
 use std::env;
 use std::fs;
@@ -128,7 +129,7 @@ fn main() {
     add_tree(&mut pages, &website.join("fr/docs"), "Français", "/fr", "website/fr/docs", "");
     pages.sort_by(|a, b| a.language.cmp(b.language).then_with(|| a.route.cmp(&b.route)));
 
-    // One entry per page (`mcp::docs::Page`), its text included from its file.
+    // One entry per page (`docs::Page`), its text included from its file.
     let mut code = String::from("&[\n");
     for page in &pages {
         let body = content_without_front_matter(page.content.clone());

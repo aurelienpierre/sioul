@@ -13088,3 +13088,18 @@ rule-act-bookmark-folder = { $wrote ->
         [no] { $Subject } was in a folder already.
        *[yes] { $Subject }: filed in a folder.
     }
+
+## `sioul docs`: Sioul's own documentation, offline and by topic (crates/sioul-cli/src/docs.rs, docs/mcp.md "The offline website documentation").
+docs-cli-title = Sioul's documentation, offline
+docs-cli-intro = Each page: its address, its title and what it says. `sioul docs <address>` prints one page, `sioul docs <address> --section "<heading>"` one section of it, and `sioul docs --search <words>` the pages about a few words (`--lang en` or `--lang fr` for one language). The French pages are the same pages under /fr/.
+# Past the index's size, the last line, in brackets.
+docs-cli-more-pages = more pages: find them with sioul docs --search and a few words
+docs-cli-sections = Sections: { $sections }
+docs-cli-found = The best pages for “{ $words }”, best first. Print one with `sioul docs <address>`, and one of its sections with `--section "<heading>"`.
+docs-cli-none-found = No page holds all of “{ $words }”. Try fewer or other words, or read the index: sioul docs
+docs-cli-no-page = Sioul's documentation has no page “{ $asked }”. The closest: { $closest }. `sioul docs` lists every page.
+docs-cli-no-section = The page { $route } has no section “{ $asked }”. Its sections: { $sections }.
+docs-cli-no-sections = The page { $route } has no section “{ $asked }”, nor any other: print it whole with sioul docs { $route }
+# At the end of a page cut at the cap ($kb), in brackets: the sections not shown.
+docs-cli-cut = Cut here, at { $kb } KB. The sections left: { $sections }. Print one with: sioul docs { $route } --section "<heading>"
+docs-cli-cut-narrower = Cut here, at { $kb } KB. Ask for one page or one section, or search with other words.
