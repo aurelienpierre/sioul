@@ -231,7 +231,9 @@ pub(crate) fn remove_way(kind: String, card: String, current: String, accept_los
     std::thread::spawn(move || {
         let folders = Folders::of_profile();
         let out = WayOut { kind: &kind, card: (!card.is_empty()).then_some(card.as_str()) };
-        let done = proof(&current).and_then(|proof| storekey::remove_way(&folders, proof, &out, accept_loss));
+        // A security key that opens nothing any more is no way left (`stale_cards`).
+        let stale = storekey::stale_cards(&folders, &sioul_core::pgp::Keys::load());
+        let done = proof(&current).and_then(|proof| storekey::remove_way(&folders, proof, &out, accept_loss, &stale));
         finish(done.map(|()| tr().text("store-way-removed", None)));
     });
     true

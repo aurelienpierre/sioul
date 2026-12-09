@@ -630,11 +630,16 @@ pub fn card_of(way: &Way) -> String {
     toml::from_str::<sioul_core::securitykey::KnownCard>(&way.card).map(|c| c.ident).unwrap_or_default()
 }
 
-/// A way back taken out, the proof first. Never the last one while the
-/// profile is sealed, unless `accept_loss`: the person said, in plain words,
-/// that they accept losing what only this device holds if the keyring loses
-/// Sioul's key (`LastWay` otherwise).
-pub fn remove_way(folders: &Folders, proof: Proof, out: &WayOut, accept_loss: bool) -> Result<(), KeyError> {
+/// A way back taken out, the proof first. Never the last working one while
+/// the profile is sealed, unless `accept_loss`: the person said, in plain
+/// words, that they accept losing what only this device holds if the keyring
+/// loses Sioul's key (`LastWay` otherwise). A security key's way that opens
+/// nothing any more (`stale`, its serials: `stale_cards`) does not count as
+/// one left. A security key's way goes by its serial alone.
+pub fn remove_way(folders: &Folders, proof: Proof, out: &WayOut, accept_loss: bool, stale: &[String]) -> Result<(), KeyError> {
+    if out.kind == "card" && out.card.is_none_or(str::is_empty) {
+        return Err(KeyError::Other("which security key: its serial is not known".to_string()));
+    }
     proven_key(folders, proof)?;
     let mut file = StoreFile::load(folders).map_err(|e| KeyError::Other(e.to_string()))?.ok_or(KeyError::NoStore)?;
     let goes = |w: &Way| w.kind == out.kind && out.card.is_none_or(|ident| card_of(w).eq_ignore_ascii_case(ident));
@@ -643,7 +648,8 @@ pub fn remove_way(folders: &Folders, proof: Proof, out: &WayOut, accept_loss: bo
     if file.ways.len() == before {
         return Ok(());
     }
-    if file.ways.is_empty() && !accept_loss {
+    let working = file.ways.iter().filter(|w| !(w.kind == "card" && stale.iter().any(|s| s.eq_ignore_ascii_case(&card_of(w))))).count();
+    if working == 0 && !accept_loss {
         return Err(KeyError::LastWay);
     }
     file.save(folders).map_err(|e| KeyError::Other(e.to_string()))
@@ -1225,14 +1231,39 @@ mod tests {
         let code = make_recovery_code(&folders, &key).unwrap();
         let passphrase = WayOut { kind: "passphrase", card: None };
         let code_way = WayOut { kind: "code", card: None };
-        assert_eq!(remove_way(&folders, Proof::Passphrase("a wrong passphrase here"), &passphrase, false).unwrap_err(), KeyError::WrongPassphrase);
+        assert_eq!(remove_way(&folders, Proof::Passphrase("a wrong passphrase here"), &passphrase, false, &[]).unwrap_err(), KeyError::WrongPassphrase);
         assert_eq!(ways(&folders).len(), 2, "a wrong proof removes nothing");
-        remove_way(&folders, Proof::Passphrase("a long passphrase of mine"), &passphrase, false).unwrap();
+        remove_way(&folders, Proof::Passphrase("a long passphrase of mine"), &passphrase, false, &[]).unwrap();
         assert_eq!(ways(&folders).iter().map(|w| w.kind.as_str()).collect::<Vec<_>>(), ["code"]);
-        assert_eq!(remove_way(&folders, Proof::Key(RootKey::from_bytes(*key.bytes())), &code_way, false).unwrap_err(), KeyError::LastWay);
+        assert_eq!(remove_way(&folders, Proof::Key(RootKey::from_bytes(*key.bytes())), &code_way, false, &[]).unwrap_err(), KeyError::LastWay);
         assert!(recover_with_code(&folders, &code).is_ok(), "the last way kept");
-        remove_way(&folders, Proof::Key(RootKey::from_bytes(*key.bytes())), &code_way, true).unwrap();
+        remove_way(&folders, Proof::Key(RootKey::from_bytes(*key.bytes())), &code_way, true, &[]).unwrap();
         assert!(ways(&folders).is_empty(), "taken out once the loss is accepted");
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    /// A security key whose way opens nothing any more (reset, or given a new encryption key) is no
+    /// way back: taking out the last working one asks the person's word all the same; and a
+    /// security key's way goes by its serial alone, never every one at once (review of store-settings).
+    #[test]
+    fn a_stale_security_key_is_no_way_back() {
+        let base = scratch("staleway");
+        let folders = Folders::under(&base);
+        let key = RootKey::from_bytes([15u8; 32]);
+        drop(Store::create(&folders, &key, Options::default()).unwrap());
+        make_recovery_code(&folders, &key).unwrap();
+        let mut file = StoreFile::load(&folders).unwrap().unwrap();
+        let card = sioul_core::securitykey::KnownCard { ident: "0006:00000007".into(), ..Default::default() };
+        file.ways.push(Way { kind: "card".into(), card: toml::to_string(&card).unwrap(), ..Way::default() });
+        file.save(&folders).unwrap();
+        let code_way = WayOut { kind: "code", card: None };
+        let stale = ["0006:00000007".to_string()];
+        let proof = || Proof::Key(RootKey::from_bytes(*key.bytes()));
+        assert!(remove_way(&folders, proof(), &WayOut { kind: "card", card: None }, true, &stale).is_err(), "a security key's way without its serial: refused");
+        assert_eq!(remove_way(&folders, proof(), &code_way, false, &stale).unwrap_err(), KeyError::LastWay, "the stale key does not count");
+        assert_eq!(ways(&folders).len(), 2, "nothing taken out");
+        remove_way(&folders, proof(), &code_way, false, &[]).unwrap();
+        assert_eq!(ways(&folders).iter().map(|w| w.kind.as_str()).collect::<Vec<_>>(), ["card"], "a key that still opens counts");
         let _ = std::fs::remove_dir_all(&base);
     }
 

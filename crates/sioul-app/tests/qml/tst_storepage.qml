@@ -389,6 +389,20 @@ Item {
             compare(mock.calls, ["new-code", "drop-code", "new-code", "keep-code"], "kept, and not let go after")
         }
 
+        // A security key that opens nothing (stale) is no way back: taking out the last working one
+        // asks your word (review of store-settings).
+        function test_a_stale_key_leaves_the_last_working_way() {
+            mock.sealed = true
+            mock.ways = [{ kind: "code", made: "", sharing: false, card: "", stale: false }, { kind: "card", made: "", sharing: false, card: "0006:00000007", stale: true }]
+            const page = createTemporaryObject(computerPage, root)
+            named(page, "storeCodeRemove").clicked()
+            const card = named(page, "storeRemoveCard")
+            tryVerify(() => card.opened, 2000)
+            verify(showing(inCard(card, "storeRemoveLast")), "what it costs, said")
+            verify(!inCard(card, "dialogMain").enabled, "not before your word")
+            card.close()
+        }
+
         // A copy in clear: the warning, a folder first, the clients' files when ticked, the counts said.
         function test_a_copy_in_clear() {
             mock.sealed = true
