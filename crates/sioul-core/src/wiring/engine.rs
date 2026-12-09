@@ -380,7 +380,10 @@ pub fn turned_on_path() -> PathBuf {
 /// to date with the switches: a preset on that the file names off (or never
 /// names, its phase run after `now`) is on from `now`; one never named that
 /// is on is on from its phase's first moment (the upgrade keeps what it had);
-/// one off is written 0. Written only when it changed. Those on.
+/// one off is written 0. Written only when it changed. Those on. A moment
+/// the switch wrote in the settings (`[presets.<id>] since`, which travel)
+/// that is later wins: turned off and on again on another device while this
+/// one did not run, it acts only from then (review of rules-3-4, A2).
 pub fn turned_on(path: &Path, config: &Config, phases: &std::collections::BTreeMap<u8, i64>, now: i64) -> std::collections::BTreeMap<String, i64> {
     let kept: std::collections::BTreeMap<String, i64> = crate::files::read_to_string(path).ok().and_then(|t| toml::from_str(&t).ok()).unwrap_or_default();
     let mut next = kept.clone();
@@ -393,7 +396,8 @@ pub fn turned_on(path: &Path, config: &Config, phases: &std::collections::BTreeM
             (true, Some(_)) => now,
             (true, None) => first,
         };
-        next.insert(preset.id.to_string(), at);
+        let said = crate::wiring::call::preset_settings(config, preset.id).since.filter(|_| on).unwrap_or(0);
+        next.insert(preset.id.to_string(), at.max(said));
     }
     if next != kept {
         let text = toml::to_string(&next).unwrap_or_default();

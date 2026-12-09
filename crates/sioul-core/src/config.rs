@@ -288,6 +288,12 @@ pub struct PresetSettings {
     /// parameter's id (`wiring::declare`); unsaid, as Sioul ships it.
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub params: std::collections::BTreeMap<String, String>,
+    /// When it was last turned on (Unix seconds), written by the switch: it
+    /// travels with the settings, so a device that did not run while it was
+    /// off still acts only from then (`wiring::engine::turned_on`, review of
+    /// rules-3-4, A2). Unsaid: as each device saw it. An older Sioul passes over it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub since: Option<i64>,
 }
 
 /// The devices of calls in sites, by the names the system gives them; unsaid, the system's own.
@@ -2683,6 +2689,9 @@ pub fn set_preset(path: &Path, id: &str, preset: &PresetSettings) -> Result<(), 
                     }
                     if let Some(ways) = &preset.ways {
                         entry["ways"] = value(ways.iter().map(String::as_str).collect::<Array>());
+                    }
+                    if let Some(since) = preset.since {
+                        entry["since"] = value(since);
                     }
                     if preset.params.is_empty() {
                         entry.remove("params");
