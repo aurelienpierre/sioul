@@ -321,3 +321,30 @@ fn a_task_to_resupply_is_made_once_from_two_devices() {
     assert!(pass(&engine(&dir, "desk", vec![resupply]), &read(), "supply", &mut desk_memory).done.is_empty(), "once");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// B1 (review of rules-3-4): a part payment is one object on every device,
+/// named by what is paid, never by a device's own clock: the desk and the
+/// phone, each seeing it at its own pass, plan one line between them.
+#[test]
+fn a_part_payment_plans_once_from_two_devices() {
+    let dir = scratch("partly");
+    std::fs::write(records(&dir).join(crate::budget::LEDGER), BUDGETS).unwrap();
+    let bill = invoice("2026-020", "2026-11-21", "Fernwood Studio", false);
+    let part = Invoice { payments: vec![crate::invoice::Payment { id: "hand:1".into(), date: "2026-11-23".into(), amount: 4_000, ..Default::default() }], ..bill.clone() };
+    let plan = rule("r-part", "invoice", "is-partly-paid", Vec::new(), ("movement", "plan"), vec![("budget", text("work")), ("direction", text("credit")), ("amount", text("40"))]);
+    let mut desk_memory = Memory::load(&dir.join("desk-memory.json"));
+    let mut phone_memory = Memory::load(&dir.join("phone-memory.json"));
+    // Both devices saw it issued (the first look, then a pass).
+    for (device, memory) in [("desk", &mut desk_memory), ("phone", &mut phone_memory)] {
+        let _ = pass(&engine(&dir, device, vec![plan.clone()]), &[super::of_invoice(&bill, &[])], "invoice", memory);
+        let _ = pass(&engine(&dir, device, vec![plan.clone()]), &[super::of_invoice(&bill, &[])], "invoice", memory);
+    }
+    // The payment reaches the desk at noon and the phone ten minutes later (the sharing).
+    let desk = pass(&engine(&dir, "desk", vec![plan.clone()]), &[super::of_invoice(&part, &[])], "invoice", &mut desk_memory);
+    let mut phone_engine = engine(&dir, "phone", vec![plan.clone()]);
+    phone_engine.now = noon().checked_add(jiff::Span::new().minutes(10)).unwrap();
+    let phone = pass(&phone_engine, &[super::of_invoice(&part, &[])], "invoice", &mut phone_memory);
+    let lines = crate::budget::Ledger::load(&records(&dir)).unwrap().lines.len();
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!((desk.done.len(), lines), (1, 1), "two lines: desk {:?}, phone {:?}", desk.done, phone.done);
+}
