@@ -619,7 +619,9 @@ pub fn run_letter_project(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<Do
     let project = e.store.as_ref().and_then(|s| s.get(&project)).map(|p| p.id.clone()).ok_or("rules-refused-no-project")?;
     let places = e.places.as_ref().ok_or("rules-refused-no-papers")?;
     let id = links::id_of(&item.address);
-    let fresh = matches!(c.event, "scan-arrives" | "is-read");
+    // Tried again later (a project missing then: a pending line waits), the letter's project may be one you
+    // chose meanwhile: set only when it has none (review of 0.3.0, M1).
+    let fresh = matches!(c.event, "scan-arrives" | "is-read") && c.mode != Mode::Retry && !e.acts.is_pending(&c.rule.id, &c.base.object);
     let result = item.address.clone();
     let preview = c.mode == Mode::Preview;
     let decide = |letter: &crate::letters::Letter| -> Option<String> { (letter.project != project && (letter.project.is_empty() || fresh)).then(|| letter.project.clone()) };

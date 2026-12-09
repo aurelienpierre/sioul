@@ -183,7 +183,10 @@ fn read_inbox(places: &Places, scans: &[PathBuf], looked: &sioul_core::words::Wo
         match read(path, &id) {
             Ok(text) => {
                 letter.reading = sioul_core::letters::read(looked, &text, received);
-                letter.project = sioul_core::letters::project_of(&text, &letter.reading.sender, projects).unwrap_or_default();
+                // The reading's guess only where no project is chosen: one you chose on a linked scan stays.
+                if letter.project.trim().is_empty() {
+                    letter.project = sioul_core::letters::project_of(&text, &letter.reading.sender, projects).unwrap_or_default();
+                }
                 let _ = letters.save_text(&id, &text);
                 if let Ok(mut missing) = MISSING.lock() {
                     missing.clear();
@@ -244,7 +247,10 @@ fn read_linked(places: &Places, looked: &sioul_core::words::Words, projects: &[s
             Ok(text) => {
                 let received = letter.received.unwrap_or_else(|| sioul_core::zone::now().date());
                 letter.reading = sioul_core::letters::read(looked, &text, received);
-                letter.project = sioul_core::letters::project_of(&text, &letter.reading.sender, projects).unwrap_or_default();
+                // The reading's guess only where no project is chosen: one you chose on a linked scan stays.
+                if letter.project.trim().is_empty() {
+                    letter.project = sioul_core::letters::project_of(&text, &letter.reading.sender, projects).unwrap_or_default();
+                }
                 let _ = letters.save_text(&letter.id, &text);
                 if let Ok(mut missing) = MISSING.lock() {
                     missing.clear();
@@ -264,11 +270,14 @@ fn read_linked(places: &Places, looked: &sioul_core::words::Words, projects: &[s
     let n = done.len();
     if n > 0 {
         let written = Letters::change_at(places, |letters| {
-            for letter in done {
+            for mut letter in done {
                 // Still linked and unread there (not filed or taken out meanwhile).
-                if letters.get(&letter.id).is_some_and(|l| l.linked && l.source.is_empty()) {
-                    letters.put(letter);
+                let Some(now) = letters.get(&letter.id).filter(|l| l.linked && l.source.is_empty()) else { continue };
+                // A project chosen while it was read stays.
+                if !now.project.trim().is_empty() {
+                    letter.project = now.project.clone();
                 }
+                letters.put(letter);
             }
         });
         if written.is_err() {
@@ -839,6 +848,58 @@ mod tests {
         let mut shown = super::View::default();
         super::fill(&mut shown, &Places::under(&root), None);
         assert!(shown.filed[0].letters[0].gone);
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    /// A project chosen on a linked scan, before its reading or while it is
+    /// read, stays: the reading's guess goes only where none is chosen.
+    #[test]
+    fn a_linked_scan_s_project_chosen_by_hand_stays() {
+        use sioul_core::letters::Letters;
+        use sioul_core::projects::Project;
+        sioul_core::config::stand_ins_only();
+        let base = sioul_core::config::data_dir().join(format!("letters-chosen-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let (root, elsewhere) = (base.join("Notes"), base.join("Documents"));
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::create_dir_all(&elsewhere).unwrap();
+        let projects = vec![Project { id: "caf".into(), title: "Caisse allocations familiales".into(), ..Project::default() }];
+        let words = sioul_core::words::Words::builtin_ref();
+        let text = "Caisse d'allocations familiales\nFacture\nMontant à payer : 86,40 €";
+        let choose = |root: &std::path::Path| {
+            Letters::change(root, |letters| {
+                let mut letter = letters.list[0].clone();
+                letter.project = "mine".into();
+                letters.put(letter);
+            })
+            .unwrap();
+        };
+        for (name, before) in [("before.pdf", true), ("while.pdf", false)] {
+            let scan = elsewhere.join(name);
+            std::fs::write(&scan, format!("%PDF stand-in {name}")).unwrap();
+            std::fs::File::options().write(true).open(&scan).unwrap().set_modified(std::time::SystemTime::now() - std::time::Duration::from_secs(3600)).unwrap();
+            let _ = std::fs::remove_dir_all(Letters::folder(&root));
+            super::link_in(&Places::under(&root), std::slice::from_ref(&scan));
+            if before {
+                choose(&root);
+            }
+            let read = |_: &std::path::Path, _: &str| -> Result<String, sioul_sync::ocr::Unread> {
+                if !before {
+                    choose(&root);
+                }
+                Ok(text.into())
+            };
+            assert_eq!(super::read_linked(&Places::under(&root), words, &projects, &read), 1);
+            assert_eq!(Letters::load(&root).unwrap().list[0].project, "mine", "chosen {name}");
+        }
+        // None chosen: the reading's guess.
+        let _ = std::fs::remove_dir_all(Letters::folder(&root));
+        let scan = elsewhere.join("guess.pdf");
+        std::fs::write(&scan, b"%PDF stand-in guess").unwrap();
+        std::fs::File::options().write(true).open(&scan).unwrap().set_modified(std::time::SystemTime::now() - std::time::Duration::from_secs(3600)).unwrap();
+        super::link_in(&Places::under(&root), std::slice::from_ref(&scan));
+        assert_eq!(super::read_linked(&Places::under(&root), words, &projects, &|_, _| Ok(text.into())), 1);
+        assert_eq!(Letters::load(&root).unwrap().list[0].project, "caf");
         let _ = std::fs::remove_dir_all(&base);
     }
 
