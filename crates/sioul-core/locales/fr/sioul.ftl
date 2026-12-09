@@ -97,6 +97,7 @@ reason-not-authenticated = son expéditeur n’a pas pu être vérifié (SPF et 
 reason-first-message = le premier courriel de cet expéditeur
 reason-known = de quelqu’un que vous connaissez
 reason-from-yourself = envoyé depuis l’une de vos adresses
+reason-own-address = envoyé depuis l’une de vos adresses, sans signature que Sioul ait pu vérifier : jamais annoncé comme un nouveau courriel
 route-sender-domain = domaine de l’expéditeur : { $value }
 route-sender = expéditeur : { $value }
 route-subject = objet : { $value }

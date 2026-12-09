@@ -562,6 +562,13 @@ fn topic_of(world: &World, card: &Card, copies: &[Copy], address: &Address, from
     crate::topics::rules::with_model(&world.topics, &world.topics_said, &facts, Some(&world.topic_presets), judged)
 }
 
+/// Whether Sioul's checks find a message's sender forged, as its row would say it.
+fn forged_sender(card: &Card, address: &Address, world: &World) -> bool {
+    let results = trust::read_auth_results(&card.headers, &address.trusted);
+    let excused = card.is_list.then(|| trust::list_excused(results.as_ref(), &card.headers, &trust::sealers(&address.trusted, &world.own_domains))).flatten();
+    trust::judge_sender(results.as_ref(), excused.as_ref(), card.sender_domain()).0 == Trust::Forged
+}
+
 /// Why a row has its topic, as a word the window reads.
 pub(crate) fn why_word(why: &crate::topics::rules::Why) -> &'static str {
     use crate::topics::rules::Why;
@@ -720,7 +727,8 @@ fn page_of_windows(addresses: &[Address], world: &World, ask: &Ask, hidden: &BTr
         // copy waiting, in the trash or in the junk is where the message is: that
         // address's other copies are its labels' old copies until their next round.
         let moved_off: BTreeSet<usize> = copies.iter().filter(|c| labelled[c.address] && (c.hidden || matches!(c.role, Role::Trash | Role::Junk))).map(|c| c.address).collect();
-        copies.retain(|c| !c.hidden && c.role != Role::Trash && (c.role == Role::Junk || !moved_off.contains(&c.address)));
+        // A draft (Maildir's `D`), wherever a client left it, is never a row: yours, not sent yet.
+        copies.retain(|c| !c.hidden && c.role != Role::Trash && (c.role == Role::Junk || !moved_off.contains(&c.address)) && !c.flags.contains('D'));
         if copies.is_empty() || (!ask.account.is_empty() && !copies.iter().any(|c| addresses[c.address].account.id == ask.account)) {
             continue;
         }
@@ -740,8 +748,11 @@ fn page_of_windows(addresses: &[Address], world: &World, ask: &Ask, hidden: &BTr
             blocked += 1;
             continue;
         }
-        let from_own = card.from_address.as_deref().is_some_and(|f| own.contains(&f.trim().to_ascii_lowercase()));
-        let sent_copy = |c: &Copy| c.role == Role::Sent || (c.role == Role::All && from_own);
+        // From one of your addresses (9 December 2026): what you sent, wherever its copies lie
+        // (another of your inboxes, an archive), never received mail; a forged one borrowing
+        // your address stays a stranger's, said forged.
+        let from_own = card.from_address.as_deref().is_some_and(|f| own.contains(&f.trim().to_ascii_lowercase())) && !forged_sender(&card, address, world);
+        let sent_copy = |c: &Copy| c.role == Role::Sent || from_own;
         // What you just said, waiting for its Undo, is newer than anything kept: said already.
         let waiting = copies.iter().find_map(|c| world.waiting.get(c.path).copied());
         let said_spam = waiting == Some(labels::Label::Spam);
@@ -1113,7 +1124,8 @@ mod tests {
     /// dated ahead takes its arrival's place); the copies of one message one
     /// row with every kind and address (a list to both addresses, a message
     /// sent to yourself, Gmail's All Mail), the inbox's copy opening; drafts
-    /// and the trash never; days as headers.
+    /// and the trash never; days as headers. A note to yourself is your own
+    /// mail: under Sent, one row, never in All (9 December 2026).
     #[test]
     fn one_row_per_message_by_when_it_was_sent() {
         let stand = Stand::new("rows");
@@ -1129,13 +1141,11 @@ mod tests {
         stand.put(0, "Trash", 7, "trash@example.org", "Cat <cat@example.org>", "noa@work.example.org", "Thrown away", NOW - hour, NOW - hour, "S", "", "…");
         stand.put(0, "INBOX", 8, "yesterday@example.org", "Cat <cat@example.org>", "noa@work.example.org", "From yesterday", NOW - 26 * hour, NOW - 26 * hour, "S", "", "…");
         let page = stand.page(&world_at(crate::areas::Time::Work, "", ""), &Ask::default(), &BTreeSet::new());
-        assert_eq!(subjects(&page), ["Kept by Gmail twice", "A note to myself", "Dated ahead", "On both lists", "From yesterday"]);
+        assert_eq!(subjects(&page), ["Kept by Gmail twice", "Dated ahead", "On both lists", "From yesterday"]);
         let list = row(&page, "On both lists");
         assert_eq!(list.marks.iter().map(|m| m.account.as_str()).collect::<Vec<_>>(), [stand.addresses[0].account.id.as_str(), stand.addresses[1].account.id.as_str()]);
         assert_eq!((list.marks[0].letter.as_str(), list.marks[1].letter.as_str(), list.marks[1].tint), ("N", "H", 1), "two noa@ addresses: two letters");
         assert!(page.rows.iter().all(|r| !r.trust.is_empty()), "the reader's sender line: its trust in words");
-        let own = row(&page, "A note to myself");
-        assert_eq!((own.kinds.clone(), own.who.as_str()), (vec!["received", "sent"], "You, to Noa"));
         let gmail = row(&page, "Kept by Gmail twice");
         assert_eq!((gmail.key.as_str(), gmail.role, gmail.marks.len()), (inbox.to_str().unwrap(), Role::Inbox, 1));
         assert_eq!((row(&page, "Dated ahead").day.as_str(), row(&page, "Dated ahead").time.as_str()), ("Today", "10:00"));
@@ -1146,9 +1156,10 @@ mod tests {
         // Sent alone, under its chip.
         let sent = stand.page(&world_at(crate::areas::Time::Work, "", ""), &Ask { chip: Chip::Sent, ..Ask::default() }, &BTreeSet::new());
         assert_eq!(subjects(&sent), ["A note to myself"]);
+        assert_eq!(row(&sent, "A note to myself").kinds, vec!["sent"], "its two copies one row, your own");
         // One address alone: what it holds, the list to both included.
         let work = stand.page(&world_at(crate::areas::Time::Work, "", ""), &Ask { account: stand.addresses[0].account.id.clone(), ..Ask::default() }, &BTreeSet::new());
-        assert_eq!(subjects(&work), ["A note to myself", "Dated ahead", "On both lists", "From yesterday"]);
+        assert_eq!(subjects(&work), ["Dated ahead", "On both lists", "From yesterday"]);
     }
 
     /// Each row's topic and why: a folder's seed, your word, its
@@ -1408,9 +1419,11 @@ mod tests {
         assert!(one.rows.iter().all(|r| r.marks.iter().any(|m| m.account == stand.addresses[1].account.id)));
     }
 
-    /// All is what you received (8 November 2026): what you sent alone is
-    /// under Sent, never mixed in; a message you sent yourself and also
-    /// received stays; an agent's Every has both.
+    /// All is what you received (8 November 2026): what you sent is under
+    /// Sent, never mixed in. Since 9 December 2026 that holds for a message
+    /// you sent yourself and also received, at the same address or another
+    /// of yours, in an inbox or an archive; a draft a client left anywhere is
+    /// no row at all. An agent's Every has every message once.
     #[test]
     fn sent_mail_is_not_mixed_into_all() {
         let stand = Stand::new("sentout");
@@ -1419,11 +1432,20 @@ mod tests {
         stand.put(0, "Sent", 2, "out@example.org", "Noa <noa@work.example.org>", "Iris <iris@example.org>", "Sent to Iris", NOW - 2 * hour, NOW - 2 * hour, "S", "", "…");
         stand.put(0, "Sent", 3, "self@example.org", "Noa <noa@work.example.org>", "Noa <noa@work.example.org>", "To myself", NOW - 3 * hour, NOW - 3 * hour, "S", "", "…");
         stand.put(0, "INBOX", 4, "self@example.org", "Noa <noa@work.example.org>", "Noa <noa@work.example.org>", "To myself", NOW - 3 * hour, NOW - 3 * hour + 5, "S", "", "…");
-        let world = world_at(crate::areas::Time::Work, "", "");
+        // From one of your addresses to the other: its copy in the other's inbox, unread.
+        stand.put(0, "Sent", 5, "across@example.org", "Noa <noa@work.example.org>", "Noa <noa@home.example.org>", "To my other address", NOW - 4 * hour, NOW - 4 * hour, "S", "", "…");
+        stand.put(1, "INBOX", 6, "across@example.org", "Noa <noa@work.example.org>", "Noa <noa@home.example.org>", "To my other address", NOW - 4 * hour, NOW - 4 * hour + 5, "", "", "…");
+        // Your sent copy filed into an archive, and a draft a client left in an inbox.
+        stand.put(0, "Archive", 7, "filed@example.org", "Noa <noa@work.example.org>", "Iris <iris@example.org>", "Filed after sending", NOW - 5 * hour, NOW - 5 * hour, "S", "", "…");
+        stand.put(1, "INBOX", 8, "draft@example.org", "Noa <noa@home.example.org>", "Iris <iris@example.org>", "Not sent yet", NOW - 6 * hour, NOW - 6 * hour, "DS", "", "…");
+        let world = world_at(crate::areas::Time::Any, "", "");
         let chip = |chip: Chip| subjects(&stand.page(&world, &Ask { chip, ..Ask::default() }, &BTreeSet::new())).into_iter().map(str::to_string).collect::<Vec<_>>();
-        assert_eq!(chip(Chip::All), ["Received", "To myself"]);
-        assert_eq!(chip(Chip::Sent), ["Sent to Iris", "To myself"]);
-        assert_eq!(chip(Chip::Every), ["Received", "Sent to Iris", "To myself"]);
+        assert_eq!(chip(Chip::All), ["Received"]);
+        assert_eq!(chip(Chip::Unread), Vec::<String>::new(), "your own mail is never news: no dot, not unread");
+        assert_eq!(chip(Chip::Sent), ["Sent to Iris", "To myself", "To my other address", "Filed after sending"]);
+        assert_eq!(chip(Chip::Every), ["Received", "Sent to Iris", "To myself", "To my other address", "Filed after sending"]);
+        let every = stand.page(&world, &Ask { chip: Chip::Every, ..Ask::default() }, &BTreeSet::new());
+        assert!(every.rows.iter().filter(|r| r.subject != "Received").all(|r| r.kinds == ["sent"] && !r.unread), "{:?}", every.rows.iter().map(|r| (&r.subject, &r.kinds)).collect::<Vec<_>>());
         assert_eq!(Chip::parse("every"), Chip::Every);
     }
 

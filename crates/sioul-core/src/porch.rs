@@ -78,7 +78,13 @@ pub enum Reason {
     /// It looks like a code, but its sender is not verified: shown at once, with a warning.
     UnverifiedCode(CodeKind),
     /// Verified, from one of your own addresses to another: always let in.
+    /// Said too of your verified mail a project took (its lane the
+    /// project's): never told as new mail (`mailnote::never`).
     FromYourself,
+    /// From one of your own addresses, not verified (no signature, or one a
+    /// provider's Subject tag broke) and not forged: never told as new mail,
+    /// its lane what a stranger's would be.
+    OwnAddress,
     Project { project_id: String, matched: Vec<RouteMatch> },
     Newsletter,
     Automatic,
@@ -1514,7 +1520,12 @@ impl Context<'_> {
     /// one device to another. A forged "from yourself" is a phishing trick,
     /// hence the proof asked.
     fn from_yourself(&self, card: &Card, trust: Trust) -> bool {
-        trust == Trust::Verified && card.from_address.as_deref().is_some_and(|from| self.own_addresses.iter().any(|own| own.eq_ignore_ascii_case(from.trim())))
+        trust == Trust::Verified && self.own_address(card)
+    }
+
+    /// Its sender's address is one of your own, proven or not.
+    fn own_address(&self, card: &Card) -> bool {
+        card.from_address.as_deref().is_some_and(|from| self.own_addresses.iter().any(|own| own.eq_ignore_ascii_case(from.trim())))
     }
 }
 
@@ -1657,6 +1668,12 @@ pub fn triage(card: Card, ctx: &Context) -> Triaged {
             Some(first) => *first = Reason::NotAuthenticated,
             None => reasons.push(Reason::NotAuthenticated),
         }
+    }
+    // Your own mail, whatever lane took it (a project's comes first): said, so
+    // that it is never told as new mail (`mailnote::never`). Forged mail
+    // borrowing your address is set aside, and says so.
+    if trust != Trust::Forged && !reasons.contains(&Reason::FromYourself) && ctx.own_address(&card) {
+        reasons.push(if trust == Trust::Verified { Reason::FromYourself } else { Reason::OwnAddress });
     }
     // The warning goes with a code shown at once, not with one set aside or folded.
     if let Some(c) = &code
@@ -3162,6 +3179,34 @@ mod tests {
         let t = triage(maildir::read_one(&path).unwrap(), &ctx);
         assert!(t.code.is_none() && t.lane != Lane::RightNow, "{:?}", t.lane);
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// Your own mail says it is yours whatever lane takes it (9 December
+    /// 2026): verified and taken by a project, `FromYourself` beside the
+    /// project; unverified (no signature, or one a provider's Subject tag
+    /// broke), `OwnAddress`; forged, set aside and nothing more.
+    #[test]
+    fn own_mail_says_so_in_every_lane() {
+        use crate::projects::{Project, ProjectStore, Route};
+        let card = |headers: &str, subject: &str| Card::from_bytes(format!("From: Me <me@example.net>\r\n{headers}Subject: {subject}\r\nTo: me@example.net\r\n\r\nText.\r\n").as_bytes()).unwrap();
+        let none = SenderList::default();
+        let senders = Senders::default();
+        let trusted = ["mx.example.net".to_string()];
+        let own = ["me@example.net".to_string()];
+        let mine = Project { id: "mine".into(), title: "Mine".into(), routes: vec![Route { subject_contains: vec!["invoice".into()], ..Route::default() }], ..Project::default() };
+        let store = ProjectStore { root: PathBuf::from("."), notes: PathBuf::from("."), projects: vec![mine], ties: Default::default() };
+        let ctx = Context { projects: Some(&store), known: &none, senders: &senders, trusted_ids: &trusted, now: None, priority: Priority::Average, own_domains: &[], shielded: false, assessments: None, words: None, own_addresses: &own, spam: None };
+        let pass = "Authentication-Results: mx.example.net; dmarc=pass header.from=example.net\r\n";
+        let in_project = triage(card(pass, "The invoice"), &ctx);
+        assert_eq!(in_project.lane, Lane::Project("mine".into()));
+        assert!(in_project.reasons.contains(&Reason::FromYourself), "{:?}", in_project.reasons);
+        let plain = triage(card(pass, "A file"), &ctx);
+        assert_eq!((plain.lane.clone(), plain.reasons.iter().filter(|r| **r == Reason::FromYourself).count()), (Lane::People, 1), "said once");
+        let unsigned = triage(card("", "Sent from my other address"), &ctx);
+        assert!(unsigned.reasons.contains(&Reason::OwnAddress) && !unsigned.reasons.contains(&Reason::FromYourself), "{:?}", unsigned.reasons);
+        let forged = triage(card("Authentication-Results: mx.example.net; dmarc=fail (p=reject) header.from=example.net\r\n", "Pay now"), &ctx);
+        assert_eq!(forged.lane, Lane::SetAside);
+        assert!(!forged.reasons.iter().any(|r| matches!(r, Reason::OwnAddress | Reason::FromYourself)), "{:?}", forged.reasons);
     }
 
     /// Spam, your provider's word or Sioul's filter's, never reaches someone you

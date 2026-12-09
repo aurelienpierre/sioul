@@ -253,6 +253,7 @@ impl Translator {
             Reason::NotAuthenticated => self.text("reason-not-authenticated", None),
             Reason::KnownPerson => self.text("reason-known", None),
             Reason::FromYourself => self.text("reason-from-yourself", None),
+            Reason::OwnAddress => self.text("reason-own-address", None),
             Reason::LowPriority => self.text("reason-low-priority", None),
         }
     }
