@@ -647,6 +647,8 @@ mod tests {
         runtime.block_on(async {
             for (named, answer, tries, expected) in [
                 ("smtp.mail.yahoo.com", refused, 1, SyncError::AppPassword(AppPasswords::Yahoo, "Authentication failed".into())),
+                // Yahoo's own words when it has refused too many: still a password to give.
+                ("smtp.mail.yahoo.com", "535 5.7.0 (#AUTH005) Too many bad auth attempts.", 1, SyncError::AppPassword(AppPasswords::Yahoo, "(#AUTH005) Too many bad auth attempts.".into())),
                 ("SMTP.Mail.Yahoo.com", refused, 1, SyncError::AppPassword(AppPasswords::Yahoo, "Authentication failed".into())),
                 ("smtp.gmail.com", refused, 1, SyncError::AppPassword(AppPasswords::Google, "Authentication failed".into())),
                 ("smtp.example.org", refused, 1, SyncError::Login("Authentication failed".into())),
