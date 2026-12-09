@@ -730,10 +730,16 @@ pub fn removed_copies() -> PathBuf {
     crate::config::state_dir().join("removed-agendas")
 }
 
-/// The copy a calendar's removal sets aside: `<account>-<id>.ics` in
-/// `removed_copies`, written over by a later removal of the same one.
+/// The copy a calendar's removal sets aside: `<id>@<account>.ics` in
+/// `removed_copies`, written over by a later removal of the same one. A
+/// folder's id never holds `@` (`folder_id`), so two collections never
+/// share a copy, whatever their accounts are called.
 pub fn removed_copy(collection: &Collection) -> PathBuf {
-    removed_copies().join(format!("{}-{}.ics", collection.account, collection.id))
+    removed_copies().join(copy_name(&collection.account, &collection.id))
+}
+
+fn copy_name(account: &str, id: &str) -> String {
+    format!("{id}@{account}.ics")
 }
 
 /// Where an address book removed here with its cards is copied first: one
@@ -768,10 +774,31 @@ pub fn cards_as_vcf(paths: &[PathBuf]) -> String {
 /// Every item of a collection in one calendar file: its zones once each,
 /// then each event and task as its file holds it. What a removal keeps.
 pub fn collection_as_ics(collection: &Collection) -> String {
+    as_calendar(&collection.name, collection.items().iter().filter_map(|path| crate::files::read_to_string(path).ok()))
+}
+
+/// Calendar texts in one calendar file named `name`: every zone once, then
+/// every event, task and journal entry as each text holds it.
+fn as_calendar(name: &str, texts: impl Iterator<Item = String>) -> String {
+    let (zones, parts) = components_of(texts);
+    let mut out = String::from("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Sioul//Sioul//EN\r\n");
+    out.push_str(&crate::lines::fold(&[format!("X-WR-CALNAME:{}", crate::lines::escape(name))]));
+    for (_, block) in &zones {
+        out.push_str(&crate::lines::fold(block));
+    }
+    for part in &parts {
+        out.push_str(part);
+    }
+    out.push_str("END:VCALENDAR\r\n");
+    out
+}
+
+/// The zones (each once, by its TZID) and the other components of calendar
+/// texts, each component folded as its text holds it.
+fn components_of(texts: impl Iterator<Item = String>) -> (Vec<(String, Vec<String>)>, Vec<String>) {
     let mut zones: Vec<(String, Vec<String>)> = Vec::new();
     let mut parts: Vec<String> = Vec::new();
-    for path in collection.items() {
-        let Ok(text) = crate::files::read_to_string(&path) else { continue };
+    for text in texts {
         let mut block: Vec<String> = Vec::new();
         let mut depth = 0usize;
         let mut zone: Option<String> = None;
@@ -804,16 +831,77 @@ pub fn collection_as_ics(collection: &Collection) -> String {
             }
         }
     }
-    let mut out = String::from("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Sioul//Sioul//EN\r\n");
-    out.push_str(&crate::lines::fold(&[format!("X-WR-CALNAME:{}", crate::lines::escape(&collection.name))]));
-    for (_, block) in &zones {
-        out.push_str(&crate::lines::fold(block));
+    (zones, parts)
+}
+
+/// Items added to the copy a removal set aside at `copy` (`removed_copy`),
+/// on the disk before anything goes: what the server held that this device
+/// did not (`dav`), what another device wrote into a local list removed
+/// meanwhile (`keep_late_items`). An item the copy holds already as it is
+/// is not added twice; another version of it is added beside (both kept:
+/// the copy is the way back, never a choice made for you). How many were
+/// added.
+pub fn add_to_copy(copy: &Path, name: &str, texts: &[String]) -> Result<usize, String> {
+    let before = crate::files::read_to_string(copy).unwrap_or_default();
+    let (_, held) = components_of(std::iter::once(before.clone()));
+    // Already there as it is: never twice. Another version of an item there: kept beside.
+    let kept: Vec<String> = texts.iter().filter(|t| !components_of(std::iter::once(t.to_string())).1.iter().all(|part| held.contains(part))).cloned().collect();
+    if kept.is_empty() {
+        return Ok(0);
     }
-    for part in &parts {
-        out.push_str(part);
+    let name = crate::lines::unfold(&before).iter().find(|l| crate::lines::name(l) == "X-WR-CALNAME").map(|l| crate::lines::unescape(crate::lines::value(l).trim())).unwrap_or_else(|| name.to_string());
+    let joined = as_calendar(&name, std::iter::once(before).chain(kept.iter().cloned()));
+    write_copy(copy, &joined)?;
+    Ok(kept.len())
+}
+
+/// A copy written, on the disk before the items it keeps leave theirs
+/// (`filelock::replace_wiping`: written beside, flushed, renamed, the folder
+/// flushed): a power cut never leaves an empty copy and no items.
+fn write_copy(copy: &Path, text: &str) -> Result<(), String> {
+    if let Some(folder) = copy.parent() {
+        crate::files::create_dir_all(folder).map_err(|e| format!("{}: {e}", folder.display()))?;
     }
-    out.push_str("END:VCALENDAR\r\n");
-    out
+    crate::filelock::replace_wiping(copy, text.as_bytes()).map_err(|e| format!("{}: {e}", copy.display()))
+}
+
+/// Items that reached a list of this device's own after it was removed: a
+/// device that was away wrote or changed them, and the sharing carried them
+/// into its folder, which no page shows (`collections`). Each is added to
+/// that list's copy on this device (`removed_copy`, listed in Agenda ⚙ ▸
+/// Copies of removed agendas), then its folder is taken out; every device
+/// does the same when the items reach it, so none is lost anywhere. Run at
+/// the end of each exchange of the sharing, `calendars` being
+/// `data/calendars/local/`, `states` `state/dav/local/`, `copies`
+/// `state/removed-agendas/`. How many items were kept.
+pub fn keep_late_items(calendars: &Path, states: &Path, copies: &Path) -> usize {
+    let Ok(entries) = crate::files::read_dir(states.join(Kind::Calendars.folder())) else { return 0 };
+    let mut kept = 0;
+    for path in entries.filter_map(Result::ok).map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "toml")) {
+        let Some(id) = path.file_stem().map(|s| s.to_string_lossy().to_string()) else { continue };
+        let dir = calendars.join(&id);
+        if !one_folder(&id) || !dir.present_dir() || !State::load(&path).removed {
+            continue;
+        }
+        let items: Vec<PathBuf> = crate::files::read_dir(&dir).into_iter().flatten().filter_map(Result::ok).map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == Kind::Calendars.extension())).collect();
+        let texts: Vec<String> = items.iter().filter_map(|p| crate::files::read_to_string(p).ok()).collect();
+        if texts.len() != items.len() {
+            // One not readable now: nothing taken out, tried again at the next exchange.
+            continue;
+        }
+        let name = crate::files::read_to_string(dir.join("displayname")).ok().map(|n| n.trim().to_string()).filter(|n| !n.is_empty()).unwrap_or_else(|| id.clone());
+        if !texts.is_empty() {
+            match add_to_copy(&copies.join(copy_name(LOCAL, &id)), &name, &texts) {
+                Ok(added) => kept += added,
+                Err(e) => {
+                    eprintln!("sioul: a removed list's late items: {e}");
+                    continue;
+                }
+            }
+        }
+        let _ = crate::files::remove_dir_all(&dir);
+    }
+    kept
 }
 
 /// A collection removed with everything it holds: a copy first (a
@@ -871,10 +959,7 @@ fn set_aside(collection: &Collection) -> Result<PathBuf, String> {
             (removed_books().join(format!("{}-{}-{stamp}.vcf", collection.account, collection.id)), collection_as_vcf(collection))
         }
     };
-    if let Some(folder) = copy.parent() {
-        crate::files::create_dir_all(folder).map_err(|e| format!("{}: {e}", folder.display()))?;
-    }
-    crate::filelock::replace(&copy, copied.as_bytes()).map_err(|e| format!("{}: {e}", copy.display()))?;
+    write_copy(&copy, &copied)?;
     Ok(copy)
 }
 
@@ -1800,6 +1885,30 @@ mod tests {
     /// written late into its folder (a device that was away, its change
     /// carried by the sharing) never brings it back; a new list of the same
     /// name takes another folder.
+    /// Two collections never share one copy's name: an account's id and a
+    /// calendar's may both hold a dash (the review of agenda-crud, S4).
+    #[test]
+    fn two_removals_never_share_a_copy() {
+        let of = |account: &str, id: &str| Collection { kind: Kind::Calendars, account: account.into(), id: id.into(), dir: PathBuf::new(), name: String::new(), color: None, read_only: false, components: Vec::new() };
+        assert_ne!(removed_copy(&of("perso-cloud", "work")), removed_copy(&of("perso", "cloud-work")));
+    }
+
+    /// Items added to a copy already set aside: the new ones appended, the
+    /// ones it holds never twice, its name and its zones kept (B1, B2).
+    #[test]
+    fn a_copy_takes_late_items_once() {
+        crate::config::stand_ins_only();
+        let copy = removed_copies().join("late-items@test.ics");
+        let item = |uid: &str| format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VTODO\r\nUID:{uid}\r\nSUMMARY:Task {uid}\r\nEND:VTODO\r\nEND:VCALENDAR\r\n");
+        let _ = std::fs::remove_file(&copy);
+        assert_eq!(add_to_copy(&copy, "Late", &[item("late-a")]).unwrap(), 1);
+        assert_eq!(add_to_copy(&copy, "Other name", &[item("late-a"), item("late-b")]).unwrap(), 1);
+        let text = std::fs::read_to_string(&copy).unwrap();
+        assert_eq!(text.matches("UID:late-a").count(), 1, "{text}");
+        assert!(text.contains("UID:late-b") && text.contains("X-WR-CALNAME:Late"), "{text}");
+        let _ = std::fs::remove_file(&copy);
+    }
+
     #[test]
     fn a_local_list_removed_stays_removed() {
         crate::config::stand_ins_only();

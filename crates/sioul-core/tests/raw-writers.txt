@@ -796,8 +796,10 @@ sioul-core/src/vdir.rs	recolour_collection	1	crate::files::remove_file(collectio
 #   remove_collection: a collection removed by your press, its copy set aside first (set_aside); one of this device's own leaves its state marked removed.
 sioul-core/src/vdir.rs	remove_collection	2	crate::files::remove_dir_all(&collection.dir)
 sioul-core/src/vdir.rs	remove_collection	1	crate::files::remove_file(&path)
-#   set_aside: the copy of a collection a removal writes first (removed-agendas/, removed-address-books/): a file of its own, no item of a calendar.
-sioul-core/src/vdir.rs	set_aside	1	crate::filelock::replace(&copy, copied.as_bytes())
+#   write_copy: the copy of a collection a removal writes first, on the disk before anything goes (removed-agendas/, removed-address-books/): a file of its own, no item of a calendar.
+sioul-core/src/vdir.rs	write_copy	1	crate::filelock::replace_wiping(copy, text.as_bytes())
+#   keep_late_items: a list of this device removed on another, whose folder an exchange brought back with items added while away: they go into its copy, then the folder goes again.
+sioul-core/src/vdir.rs	keep_late_items	1	crate::files::remove_dir_all(&dir)
 #   forget_collection: a collection of an account no longer set up removed from this device by your press, its copy set aside first.
 sioul-core/src/vdir.rs	forget_collection	1	crate::files::remove_dir_all(&collection.dir)
 sioul-core/src/vdir.rs	forget_collection	1	crate::files::remove_file(collection.state_path())

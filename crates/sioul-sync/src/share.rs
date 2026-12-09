@@ -6849,6 +6849,17 @@ fn notes_key(folder: &Path) -> Option<[u8; 32]> {
     NOTES_KEYS.lock().ok().and_then(|keys| keys.get(folder).copied())
 }
 
+/// The lists of this device's own (`data/calendars/local/`, their states in
+/// `state/dav/local/`) as the stores place them, and the copies' folder
+/// beside the states (`state/removed-agendas/`): items written into a list
+/// removed meanwhile are kept in its copy (`vdir::keep_late_items`).
+fn keep_late_items(stores: &[Store]) {
+    let place = |name: &str| stores.iter().find(|s| s.name == name).map(|s| s.path.clone());
+    let (Some(calendars), Some(states)) = (place("data/calendars/local/"), place("state/dav/local/")) else { return };
+    let Some(state_root) = states.parent().and_then(Path::parent) else { return };
+    sioul_core::vdir::keep_late_items(&calendars, &states, &state_root.join("removed-agendas"));
+}
+
 /// One exchange: the changes found here go out, the others' come in. One at a
 /// time on this computer, whatever runs it (`exchange_lock`): another running,
 /// a quick one waits for it; a whole one does nothing, and says so (`share-busy`).
@@ -8796,6 +8807,10 @@ pub fn exchange(sharing: &Sharing, stores: &[Store], now_ms: i64) -> Result<Outc
         }
     }
     memory.keep(sharing.memory);
+    // Tasks and events that reached a list of this device's own removed
+    // meanwhile (a device that was away wrote them): kept in its copy here,
+    // never left in a folder no page shows (`vdir::keep_late_items`).
+    keep_late_items(stores);
     drop(_running);
     if tidy {
         crate::history::prune(&history, now_ms, crate::history::cap(&history), &|_, file| locate(stores, file).is_some_and(|(_, path)| path.present()));
