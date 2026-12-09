@@ -189,7 +189,7 @@ Une règle peut aussi partir de votre argent, de vos factures et de vos fournitu
 Ce qui peut suivre :
 
 - **Prévoir un mouvement**, après n’importe quoi (une facture émise, un courriel qui parle d’argent) : une ligne prévue dans le budget que vous nommez, entrée ou sortie, du montant que vous dites ou de celui qu’il indique, à son jour. Une trace à vous, jamais un paiement.
-- **Dire que c’est le même qu’un mouvement prévu**, après un mouvement : joint au mouvement prévu le plus proche dans le budget que vous nommez, dans la semaine.
+- **Dire que c’est le même qu’un mouvement prévu**, après un mouvement : joint au mouvement prévu le plus proche dans le budget que vous nommez, dans la semaine, du même montant. Celui dont vous avez dit « Pas le même » n’est jamais joint, et Annuler laisse une jonction faite par vous depuis.
 - **Le placer dans un budget**, après un mouvement : seulement un mouvement qu’aucun budget ne tient encore, ou que le budget de son compte tient par défaut ; jamais par-dessus une place que vous avez choisie.
 - **Noter un contrat** pour un paiement récurrent, après l’un de ses mouvements.
 - **Sortir ce qu’une tâche a utilisé**, **dire ce qu’une tâche de réassort a apporté** et **créer la tâche pour en racheter**, autour d’une fourniture.

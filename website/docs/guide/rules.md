@@ -185,7 +185,7 @@ A rule can also start from your money, your invoices and your supplies. Each is 
 What can follow:
 
 - **Plan a movement**, after anything (an invoice issued, a message about money): a planned line in the budget you name, money in or out, of the amount you say or the one it states, on its day. A record of yours, never a payment.
-- **Say it is the same as one planned**, after a movement: joined to the nearest movement planned in the budget you name, within a week.
+- **Say it is the same as one planned**, after a movement: joined to the nearest movement planned in the budget you name, within a week, of the same amount. One you said is "Not the same" is never joined, and Undo leaves a join you made since.
 - **Place it in a budget**, after a movement: only one no budget holds yet, or that its account's budget holds by default; never over a place you chose.
 - **Note a contract** for a recurring payment, after one of its movements.
 - **Take out what a task used**, **say what a task to buy more brought**, and **make the task to buy more**, around a supply.
