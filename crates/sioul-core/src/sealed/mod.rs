@@ -62,7 +62,7 @@ pub use moving::Moved;
 pub use store::Store;
 pub use storefile::{StoreFile, Way, Wrapped, new_id};
 pub use synced::synced_roots;
-pub use unsealing::{Unsealing, finish_unsealing, went_back_in_clear};
+pub use unsealing::{Unsealing, finish_unsealing, unsealing_goes_on, went_back_in_clear};
 pub use window::{OffWindow, WindowReads, mark_window_thread, on_window_thread, say_window_places, unmark_window_thread, window_reads};
 
 use std::collections::BTreeMap;

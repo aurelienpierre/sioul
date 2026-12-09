@@ -749,6 +749,11 @@ ColumnLayout {
 
         title: store.sioul.text("store-seal-title")
         onRejected: store.sioul.sealDrop()
+        // Nothing of a code or a passphrase stays in a closed card.
+        onClosed: {
+            sealCard.code = ""
+            sealPassphrase.text = ""
+        }
 
         Section {
             Layout.fillWidth: true
@@ -902,6 +907,11 @@ ColumnLayout {
             passphraseCard.asked = false
             passphraseCard.open()
         }
+        onClosed: {
+            passphraseCurrent.text = ""
+            passphraseNew.text = ""
+            passphraseAgain.text = ""
+        }
 
         title: store.sioul.text(store.hasPassphrase ? "store-passphrase-change-title" : "store-passphrase-add-title")
 
@@ -1031,6 +1041,7 @@ ColumnLayout {
             removeAccept.checked = false
             removeCard.open()
         }
+        onClosed: removeCurrent.text = ""
 
         title: store.sioul.text("store-remove-title") + " · " + store.wayName(removeCard.kind)
 

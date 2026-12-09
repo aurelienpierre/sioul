@@ -278,8 +278,9 @@ pub(crate) fn unseal() -> bool {
             }
             Ok(_) => end(crate::backend::tr().text("store-unsealed-done", None)),
             Err(e) => {
-                // Rolled back (or to be finished at the next start): still sealed, the choice taken away.
-                if !phone && sealed() {
+                // Rolled back: still sealed, the choice taken away. Past its mark, the next start
+                // finishes it: the choice stays, so that start makes no new store.
+                if !phone && sealed() && !sioul_core::sealed::unsealing_goes_on(&folders) {
                     let _ = sioul_sync::storekey::keep_in_clear(&folders, false);
                 }
                 end(crate::backend::say("store-phone-not-unsealed", &[("why", e)]));
