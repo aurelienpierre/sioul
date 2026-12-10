@@ -93,6 +93,7 @@
 //! - [`peers`]: what this device saw of the others, kept here: read for the table of your devices.
 //! - [`device_table`]: every device of yours in one table, for the window and the command line.
 //! - [`lease`]: one computer at a time for a part of the work: reminding doses, numbering invoices.
+//! - [`claims`]: one device at a time for an act on one object: the logbook of what each device intends to act on.
 //! - [`remote`]: the shared folder read from its server too, when the sync app is late.
 //! - [`plain`]: notes, papers and letters kept in step with a folder of a WebDAV server as plain files, where no sync app carries them.
 //! - [`loginflow`]: signing in to a Nextcloud through its own page in the browser, for a device joining the others.
@@ -117,6 +118,7 @@ pub mod blobs;
 #[cfg(all(unix, not(any(target_os = "macos", target_os = "android"))))]
 pub mod bus;
 pub mod calendars;
+pub mod claims;
 #[cfg(all(unix, not(any(target_os = "macos", target_os = "android"))))]
 pub mod colord;
 pub mod dav;
