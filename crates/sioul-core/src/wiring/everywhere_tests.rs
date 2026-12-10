@@ -48,7 +48,9 @@ fn a_new_install_has_every_preset_that_replaces_what_ran_by_itself_on() {
 
 /// An upgrade keeps what ran: each reason of do-not-disturb is on exactly when
 /// its switch was, and off when you had turned it off there; the series' pauses,
-/// which always ran, are on.
+/// which always ran, are on. Here every `[dnd]` key is written; an upgrade
+/// from a settings file with no `[dnd]` at all reads as a new install does
+/// (`settings("")`, the test above).
 #[test]
 fn an_upgrade_keeps_what_ran_and_what_you_turned_off() {
     let before = settings("[dnd]\nsleep = true\npauses = false\nfocus = true\n");
@@ -83,25 +85,47 @@ fn an_older_device_reads_and_writes_the_same_switch() {
 }
 
 /// Do-not-disturb, a preset then a press, on two devices: sleep begins and
-/// the preset holds it on every device; you turn it off on the phone; the
-/// computer, reading the same switch, keeps it off until you wake; the
-/// rule's Undo does nothing (nothing recorded to take back); the next night
-/// holds again.
+/// the preset holds it on every device; you turn it off on the phone, which
+/// writes the shared switch; the computer, reading that file with its clock
+/// five minutes behind, keeps it off until you wake. A busy stretch that
+/// begins after the press, by the computer's clock, holds again on both; a
+/// press on the computer then holds it off on both. The rule's Undo does
+/// nothing (nothing recorded to take back); the next night holds again.
 #[test]
 fn do_not_disturb_a_preset_then_a_press_on_two_devices() {
-    let config = settings("[dnd]\nsleep = true\n");
-    assert!(call::preset_on(&config, "dnd-sleep"));
+    let config = settings("[dnd]\nsleep = true\nfocus = true\n");
+    assert!(call::preset_on(&config, "dnd-sleep") && call::preset_on(&config, "dnd-busy"));
     let reasons = config.dnd.clone();
     let night = Sources { sleep: Some((1_000, 30_000)), ..Sources::default() };
     assert!(now(&reasons, &night, None, 2_000).has(Why::Sleep), "the preset holds on every device");
-    // The phone's press, at 5 000 s: As usual. The switch's file holds a table per device.
-    let mut switch = Switch::default();
-    switch.press_state("phone", State::Usual, 0, false, 5_000_000, "");
-    let press = switch.latest();
-    for device in ["phone", "desk"] {
-        assert!(!now(&reasons, &night, press.as_ref(), 6_000).on(), "{device}: your press stands");
-        assert!(!now(&reasons, &night, press.as_ref(), 29_000).on(), "{device}: until the night ends");
+    // The phone's press, at 5 000 s by its clock, written into the switch's file (a table per device).
+    let shared = scratch("dnd-two-devices");
+    let file = shared.join("do-not-disturb.toml");
+    let mut phone = Switch::load(&file);
+    phone.press_state("phone", State::Usual, 0, false, 5_000_000, "");
+    phone.save(&file).unwrap();
+    // The computer reads the same file, as the sharing brings it; its clock is five minutes behind.
+    const SKEW: i64 = 300;
+    let desk = Switch::load(&file);
+    assert_eq!(desk.latest(), phone.latest(), "one press, read alike");
+    for (device, table, behind) in [("phone", &phone, 0), ("desk", &desk, SKEW)] {
+        assert!(!now(&reasons, &night, table.latest().as_ref(), 6_000 - behind).on(), "{device}: your press stands");
+        assert!(!now(&reasons, &night, table.latest().as_ref(), 29_000 - behind).on(), "{device}: until the night ends");
     }
+    // A busy stretch begins 60 s after the press by the computer's clock: a reason that begins after a press holds again.
+    let busy = Sources { sleep: night.sleep, busy: Some((5_060, 9_000)), ..Sources::default() };
+    for (device, table, behind) in [("phone", &phone, 0), ("desk", &desk, SKEW)] {
+        assert!(now(&reasons, &busy, table.latest().as_ref(), 5_400 - behind).has(Why::Busy), "{device}: the busy stretch holds");
+    }
+    // You turn it off on the computer at 5 200 s by its clock; the phone reads the file and agrees.
+    let mut desk = desk;
+    desk.press_state("desk", State::Usual, 0, false, 5_200_000, "");
+    desk.save(&file).unwrap();
+    let phone_reads = Switch::load(&file);
+    for (device, table, behind) in [("phone", &phone_reads, 0), ("desk", &desk, SKEW)] {
+        assert!(!now(&reasons, &busy, table.latest().as_ref(), 5_600 - behind).on(), "{device}: the latest press stands");
+    }
+    let press = phone_reads.latest();
     // The rule's Undo: a state kept on every device records no act, so an act named after it puts nothing back.
     let dir = scratch("dnd-undo");
     let place = Place { device: "desk".into(), acts: dir.join("acts"), ties: dir.join("links.toml"), topics: dir.join("topics") };
@@ -110,8 +134,8 @@ fn do_not_disturb_a_preset_then_a_press_on_two_devices() {
     let undoing = dispatch::Undoing { place: &place, places: None, find_list: &no_list, all_lists: &no_lists, now_ms: 7_000_000 };
     let act = Act { at: 1_000, rule: "preset:dnd-sleep".into(), object: "sioul:clock/sleep#moment-begins-1000".into(), act: "do-not-disturb".into(), wrote: true, ..Act::default() };
     assert_eq!(dispatch::put_back(&act, &undoing), Err("rules-act-no-undo".to_string()));
-    assert_eq!(switch.latest(), press, "the switch untouched");
-    assert!(!now(&reasons, &night, switch.latest().as_ref(), 8_000).on());
+    assert_eq!(Switch::load(&file).latest(), press, "the switch untouched");
+    assert!(!now(&reasons, &busy, Switch::load(&file).latest().as_ref(), 8_000).on());
     // Its next trigger: the next night holds again, your press of yesterday notwithstanding.
     let next = Sources { sleep: Some((90_000, 120_000)), ..Sources::default() };
     assert!(now(&reasons, &next, press.as_ref(), 91_000).has(Why::Sleep));
@@ -119,6 +143,7 @@ fn do_not_disturb_a_preset_then_a_press_on_two_devices() {
     let off = settings("[dnd]\nsleep = false\n");
     assert!(!call::preset_on(&off, "dnd-sleep") && !now(&off.dnd, &night, None, 2_000).on());
     let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_dir_all(&shared);
 }
 
 /// A series' pauses, the rule's Undo: nothing recorded, nothing taken back
