@@ -543,6 +543,29 @@ jobs:
             echo "XDG_$(echo $folder | tr a-z A-Z)_HOME=$temp/xdg/$folder" >> "$GITHUB_ENV"
           done
 
+      # Cut, copy and paste from the keyboard in the window's fields, its
+      # cards and its popovers (crates/sioul-app/tests/qml/tst_clipboard.qml),
+      # with each system's own Qt and no build: offscreen everywhere, then on
+      # Windows and macOS again with the system's own clipboard and keys.
+      - name: Cut, copy and paste
+        shell: bash
+        run: |
+          root="$QT_ROOT_DIR"
+          [ "$RUNNER_OS" = Windows ] && root=$(cygpath -u "$QT_ROOT_DIR")
+          runner="$root/bin/qmltestrunner"
+          [ "$RUNNER_OS" = Windows ] && runner="$runner.exe"
+          failed=0
+          echo "== offscreen"
+          QMLTESTRUNNER="$runner" bash tools/qml-test.sh tst_clipboard.qml || failed=1
+          native=""
+          [ "$RUNNER_OS" = Windows ] && native=windows
+          [ "$RUNNER_OS" = macOS ] && native=cocoa
+          if [ -n "$native" ]; then
+            echo "== $native"
+            QML_TEST_PLATFORM=$native QMLTESTRUNNER="$runner" bash tools/qml-test.sh tst_clipboard.qml || failed=1
+          fi
+          exit $failed
+
       - name: Icons and attachments
         shell: bash
         env:

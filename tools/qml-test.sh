@@ -67,6 +67,11 @@ if [[ -z "$runner" ]]; then
     exit 1
 fi
 
+# Offscreen, unless QML_TEST_PLATFORM names the system's own (windows, cocoa,
+# xcb, wayland): its clipboard, its key events and its focus, as the window
+# has them, where offscreen has a clipboard of its own inside the runner.
+platform=${QML_TEST_PLATFORM:-offscreen}
+
 names=()
 while [[ $# -gt 0 && "$1" != "--" ]]; do
     names+=("$(basename "$1")")
@@ -187,7 +192,7 @@ for name in "${names[@]}"; do
         with_accessibility "$tests/$name" "$@" || failed+=("$name")
     elif grep -q "qml-test: android" "$tests/$name"; then
         on_phone_set "$tests/$name" "$@" || failed+=("$name")
-    elif ! env -u DISPLAY -u WAYLAND_DISPLAY QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software QT_FORCE_STDERR_LOGGING=1 \
+    elif ! env -u DISPLAY -u WAYLAND_DISPLAY QT_QPA_PLATFORM="$platform" QT_QUICK_BACKEND=software QT_FORCE_STDERR_LOGGING=1 \
             TZ=Europe/Paris "$runner" -import "$tests/stand-ins" -input "$tests/$name" "$@"; then
         failed+=("$name")
     fi
