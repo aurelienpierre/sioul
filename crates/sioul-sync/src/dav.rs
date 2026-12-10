@@ -262,7 +262,14 @@ impl Client {
                 return Err(SyncError::Login(format!("{method} {url}: 401")));
             }
             // Throttled or unavailable: every request to that host waits now, this round's too.
-            429 | 503 => return Err(crate::hostclock::asked_to_wait(&host, retry_after.as_deref())),
+            // Its status kept, so that the item it refused is noted as refused (`sioul_core::refused`).
+            429 | 503 => {
+                let mut wait = crate::hostclock::asked_to_wait(&host, retry_after.as_deref());
+                if let SyncError::Wait { status: asked, .. } = &mut wait {
+                    *asked = status;
+                }
+                return Err(wait);
+            }
             _ => crate::hostclock::answered(&host, self.login.as_deref()),
         }
         Ok(Answer { status, etag, location, dav, body })
@@ -2351,12 +2358,23 @@ fn local_files(dir: &Path, kind: Kind) -> BTreeSet<String> {
 /// others sent all the same; a lost connection stops it.
 #[allow(clippy::too_many_arguments)]
 fn push(client: &Client, kind: Kind, dir: &Path, listed: &Listed, state: &mut State, state_path: &Path, refetch: &mut BTreeSet<String>, report: &mut Report) -> Result<Option<SyncError>, SyncError> {
-    let mut refused = None;
     // What did not reach its server, item by item (`sioul_core::refused`): read once, its
-    // changes written once at the end; an item kept here only, or waiting after the same
-    // refusal several times, is not sent now (its refusal said all the same).
+    // changes written once at the end, also when the push stops short (a server that asked
+    // to wait: the item it refused so is noted, never lost); an item kept here only, or
+    // waiting after the same refusal several times, is not sent now (its refusal said all the same).
     let log = Logged::read(dir, listed);
     let mut met = Met::default();
+    let pushed = push_items(client, kind, dir, listed, state, state_path, refetch, report, &log, &mut met);
+    // An entry whose item is no longer here, nor known to its server, leaves by itself.
+    let present: BTreeSet<String> = local_files(dir, kind).into_iter().chain(state.items.iter().map(|i| i.file.clone())).collect();
+    log.write(met, &present);
+    pushed
+}
+
+/// `push`'s items, one by one; what the log should keep of them in `met`.
+#[allow(clippy::too_many_arguments)]
+fn push_items(client: &Client, kind: Kind, dir: &Path, listed: &Listed, state: &mut State, state_path: &Path, refetch: &mut BTreeSet<String>, report: &mut Report, log: &Logged, met: &mut Met) -> Result<Option<SyncError>, SyncError> {
+    let mut refused = None;
     let mut i = 0;
     while i < state.items.len() {
         let sent = report.sent;
@@ -2396,6 +2414,11 @@ fn push(client: &Client, kind: Kind, dir: &Path, listed: &Listed, state: &mut St
                 refused.get_or_insert(e);
                 i += 1;
                 continue;
+            }
+            // Its server asked to wait: noted, and the rest of this push waits with it.
+            Sent::Waited(e, refusal) => {
+                met.refused.push(refusal);
+                return Err(e);
             }
         }
         // As its server last agreed now (sent, or the server's version taken): its entry goes.
@@ -2442,7 +2465,15 @@ fn push(client: &Client, kind: Kind, dir: &Path, listed: &Listed, state: &mut St
             }
             continue;
         }
-        let answer = client.send("PUT", &href, &[("If-None-Match", "*"), ("Content-Type", kind.media_type())], Some(&text))?;
+        let answer = match client.send("PUT", &href, &[("If-None-Match", "*"), ("Content-Type", kind.media_type())], Some(&text)) {
+            Ok(answer) => answer,
+            // Its server asked to wait (429, 503): noted, and the rest of this push waits with it.
+            Err(SyncError::Wait { host, until, status }) if status > 0 => {
+                met.refused.push(logged(kind, dir, listed, &file, &text, Tried::Send, status, "", &format!("PUT {href}")));
+                return Err(SyncError::Wait { host, until, status });
+            }
+            Err(e) => return Err(e),
+        };
         // Refused because another item there holds its UID: an invitation
         // answered on another device first. That item takes this one's place.
         if matches!(answer.status, 400 | 403 | 409 | 412)
@@ -2494,9 +2525,6 @@ fn push(client: &Client, kind: Kind, dir: &Path, listed: &Listed, state: &mut St
             }
         }
     }
-    // An entry whose item is no longer here, nor known to its server, leaves by itself.
-    let present: BTreeSet<String> = here.into_iter().chain(state.items.iter().map(|i| i.file.clone())).collect();
-    log.write(met, &present);
     Ok(refused)
 }
 
@@ -2747,6 +2775,18 @@ enum Sent {
     Refused(SyncError),
     /// Refused by its server: said, and kept in the log (`sioul_core::refused`).
     Answered(SyncError, refused::Refusal),
+    /// Its server asked to wait (429, 503): kept in the log, the push stopped.
+    Waited(SyncError, refused::Refusal),
+}
+
+/// A server's answer that asked to wait (`SyncError::Wait` with its status),
+/// as the item's refusal for the log; any other error as it was.
+#[allow(clippy::too_many_arguments)]
+fn waited(error: SyncError, kind: Kind, dir: &Path, listed: &Listed, file: &str, text: &str, tried: Tried, request: &str) -> Result<Sent, SyncError> {
+    match error {
+        SyncError::Wait { status, .. } if status > 0 => Ok(Sent::Waited(error, logged(kind, dir, listed, file, text, tried, status, "", request))),
+        error => Err(error),
+    }
 }
 
 /// One item known to the server, sent if it changed here, deleted there if
@@ -2773,7 +2813,10 @@ fn send_known(client: &Client, kind: Kind, dir: &Path, listed: &Listed, item: &I
                 refetch.insert(path_key(&url));
                 return Ok(Sent::Kept);
             }
-            let answer = client.send("DELETE", &url, &[("If-Match", &item.etag)], None)?;
+            let answer = match client.send("DELETE", &url, &[("If-Match", &item.etag)], None) {
+                Ok(answer) => answer,
+                Err(e) => return waited(e, kind, dir, listed, &item.file, "", Tried::Remove, &format!("DELETE {url}")),
+            };
             return Ok(match answer.status {
                 200..=299 | 404 => {
                     report.sent += 1;
@@ -2826,7 +2869,10 @@ fn send_known(client: &Client, kind: Kind, dir: &Path, listed: &Listed, item: &I
     let hash = vdir::content_hash(text.as_bytes());
     // "Keep mine": over the version its server holds now, its ETag read first; none read, as last agreed.
     let etag = if mine { fetch(client, kind, &listed.url, std::slice::from_ref(&item.href))?.into_iter().map(|(_, etag, _)| etag).find(|e| !e.is_empty()).unwrap_or_else(|| item.etag.clone()) } else { item.etag.clone() };
-    let answer = client.send("PUT", &url, &[("If-Match", &etag), ("Content-Type", kind.media_type())], Some(&text))?;
+    let answer = match client.send("PUT", &url, &[("If-Match", &etag), ("Content-Type", kind.media_type())], Some(&text)) {
+        Ok(answer) => answer,
+        Err(e) => return waited(e, kind, dir, listed, &item.file, &text, Tried::Change, &format!("PUT {url}")),
+    };
     Ok(match answer.status {
         200..=299 => {
             report.sent += 1;
@@ -4356,7 +4402,7 @@ mod tests {
             for name in &names {
                 let item = ItemState { href: format!("/cal/home/{name}"), file: name.clone(), etag: "\"e1\"".into(), hash: vdir::content_hash(event(name, "Lesson").as_bytes()), ..ItemState::default() };
                 let sent = send_known(&client(), Kind::Calendars, &home, &listed, &item, false, &mut refetch, &mut report).unwrap();
-                assert!(!matches!(sent, Sent::Deleted | Sent::Refused(_) | Sent::Answered(..)), "{name}");
+                assert!(!matches!(sent, Sent::Deleted | Sent::Refused(_) | Sent::Answered(..) | Sent::Waited(..)), "{name}");
             }
         };
         push();

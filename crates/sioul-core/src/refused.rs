@@ -311,8 +311,11 @@ pub enum Cause {
     /// A server error at a new item: the server may still hold its address
     /// or its UID (Nextcloud keeps a deleted item in its trash bin for 30 days).
     ServerErrorNew,
-    /// A server error (5xx), or a wait it asked for (429).
+    /// A server error (5xx).
     ServerError,
+    /// 429 or 503: its server is busy and asked Sioul to wait; every request
+    /// to it waits until the time it gave (`sioul_sync::hostclock`).
+    Busy,
     /// No answer: the network.
     Network,
     /// Any other refusal: what the item holds (the server's words say why).
@@ -333,8 +336,9 @@ pub fn cause(entry: &Entry) -> Cause {
         409 | 412 => Cause::OtherVersion,
         413 => Cause::TooLarge,
         404 | 410 => Cause::Gone,
-        500..=599 | 429 if entry.new_item() => Cause::ServerErrorNew,
-        500..=599 | 429 => Cause::ServerError,
+        429 | 503 => Cause::Busy,
+        500..=599 if entry.new_item() => Cause::ServerErrorNew,
+        500..=599 => Cause::ServerError,
         _ => Cause::Refused,
     }
 }
@@ -516,6 +520,29 @@ mod tests {
         assert_eq!(log.of("").len(), 1);
     }
 
+    /// Two writers at once (two accounts' syncs, a sync and the window's
+    /// card): each change goes under the log's lock, read, changed and
+    /// written whole, so that neither loses the other's entries.
+    #[test]
+    fn two_writers_at_once_lose_nothing() {
+        let path = scratch("two-writers");
+        std::thread::scope(|scope| {
+            for account in ["one", "two"] {
+                let path = &path;
+                scope.spawn(move || {
+                    for n in 0..25 {
+                        change(path, |log| {
+                            log.refused(Refusal { account: account.into(), file: format!("{n}.ics"), ..task(500) }, n);
+                        })
+                        .unwrap();
+                    }
+                });
+            }
+        });
+        let log = Log::load(&path);
+        assert_eq!((log.of("one").len(), log.of("two").len()), (25, 25));
+    }
+
     /// Each status maps to its cause and its ways out.
     #[test]
     fn each_status_maps_to_its_cause_and_its_ways_out() {
@@ -531,6 +558,8 @@ mod tests {
             (500, Tried::Send, Cause::ServerErrorNew, &[Retry, AsNew, Move, KeepHere, Open, RemoveHere]),
             (502, Tried::Change, Cause::ServerError, &[Retry, Move, KeepHere, Open]),
             (0, Tried::Change, Cause::Network, &[Retry, KeepHere, Open]),
+            (503, Tried::Send, Cause::Busy, &[Retry, KeepHere, Open, RemoveHere]),
+            (429, Tried::Change, Cause::Busy, &[Retry, KeepHere, Open]),
             (404, Tried::Change, Cause::Gone, &[Retry, Move, KeepHere, Open]),
             (422, Tried::Send, Cause::Refused, &[Retry, AsNew, Move, KeepHere, Open, RemoveHere]),
             (403, Tried::Remove, Cause::ReadOnly, &[Retry, TakeTheirs]),

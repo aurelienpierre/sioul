@@ -11258,7 +11258,7 @@ mod tests {
         assert!(wanted.contains("yahoo"));
         for later in [
             SyncError::Network("connection reset".into()),
-            SyncError::Wait { host: "imap.mail.yahoo.com:993".into(), until: 0 },
+            SyncError::Wait { host: "imap.mail.yahoo.com:993".into(), until: 0, status: 0 },
             SyncError::Server("[UNAVAILABLE] try later".into()),
             SyncError::Keyring("no answer".into()),
             SyncError::Disk("full".into()),

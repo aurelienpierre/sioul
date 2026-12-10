@@ -387,7 +387,9 @@ pub enum SyncError {
     /// The server asked Sioul to wait (429, 503, an IMAP server's
     /// `[UNAVAILABLE]` or `[LIMIT]`): nothing goes to `host` before `until`
     /// (Unix seconds), whatever asks (`hostclock`). Said calmly, with the time.
-    Wait { host: String, until: i64 },
+    /// `status`: the HTTP answer that asked (429, 503); 0 when nothing was
+    /// sent (a wait already running) or the server is no HTTP one.
+    Wait { host: String, until: i64, status: u16 },
 }
 
 /// Whose server wants an app password: the sentence that says so names the

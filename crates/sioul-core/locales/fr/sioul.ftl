@@ -13707,6 +13707,7 @@ refused-cause-full = Le compte est plein : son serveur n’a plus de place.
 refused-cause-gone = Son agenda, sa liste ou son carnet n’est plus sur son serveur.
 refused-cause-server-error-new = Le serveur a répondu par une erreur qui lui est propre. Un cas connu : Nextcloud garde un élément supprimé dans sa corbeille pendant 30 jours, et peut encore tenir cette adresse ou cette identité.
 refused-cause-server-error = Le serveur a répondu par une erreur qui lui est propre : elle passe souvent d’elle-même.
+refused-cause-busy = Son serveur est occupé et a demandé à Sioul de patienter : Sioul attend l’heure qu’il a donnée, puis le renvoie de lui-même.
 refused-cause-network = Aucune réponse n’est venue : le réseau ou le serveur n’a pas pu être joint.
 refused-cause-refused = Son serveur l’a refusé tel quel : les petits caractères donnent ses propres mots, quand il en donne.
 refused-when = Refusé la première fois { $first }, dernier essai { $last } : { $tries ->

@@ -128,6 +128,7 @@ fn cause_of(entry: &Entry) -> (&'static str, String) {
         Cause::Gone => "gone",
         Cause::ServerErrorNew => "server-error-new",
         Cause::ServerError => "server-error",
+        Cause::Busy => "busy",
         Cause::Network => "network",
         Cause::Refused => "refused",
     };

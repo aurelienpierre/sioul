@@ -2341,7 +2341,7 @@ mod tests {
         assert!(each["plan"].contains("Laundry") && each["plan"].contains("me@cloud.example.org") && !each["plan"].contains("sync-said"), "{}", each["plan"]);
         assert_eq!(dav_said(&Ok(dav::Report::default()), "me"), None);
         assert!(matches!(dav_said(&Err(SyncError::Login("refused".into())), "me"), Some(crate::busytime::DavSaid::Account(_))));
-        assert_eq!(dav_said(&Err(SyncError::Wait { host: "cloud.example.org".into(), until: 0 }), "me"), None);
+        assert_eq!(dav_said(&Err(SyncError::Wait { host: "cloud.example.org".into(), until: 0, status: 0 }), "me"), None);
     }
 
     /// One calendar answering 401 while the account's homes took the password

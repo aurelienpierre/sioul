@@ -175,7 +175,7 @@ fn may_ask_at(host: &str, login: Option<&str>, now: i64) -> Result<(), SyncError
         return Err(replayed(host, &refused.said));
     }
     if known.until > now {
-        return Err(SyncError::Wait { host: host.to_string(), until: known.until });
+        return Err(SyncError::Wait { host: host.to_string(), until: known.until, status: 0 });
     }
     Ok(())
 }
@@ -258,7 +258,7 @@ pub fn asked_to_wait(host: &str, retry_after: Option<&str>) -> SyncError {
         known.until
     });
     eprintln!("sioul: {host} asked to wait, until {until} (Unix seconds)");
-    SyncError::Wait { host: host.to_string(), until }
+    SyncError::Wait { host: host.to_string(), until, status: 0 }
 }
 
 /// A request to `host` with `login` went through: its waits and its

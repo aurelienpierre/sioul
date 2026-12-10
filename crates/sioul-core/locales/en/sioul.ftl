@@ -13263,6 +13263,7 @@ refused-cause-full = The account is full: its server has no room left.
 refused-cause-gone = Its calendar, list or address book is no longer on its server.
 refused-cause-server-error-new = The server answered with an error of its own. A known case: Nextcloud keeps a deleted item in its trash bin for 30 days, and may still hold this address or this identity.
 refused-cause-server-error = The server answered with an error of its own: it often passes by itself.
+refused-cause-busy = Its server is busy and asked Sioul to wait: Sioul waits until the time it gave, then sends it again by itself.
 refused-cause-network = No answer came: the network or the server could not be reached.
 refused-cause-refused = Its server refused it as it is: the small print gives its own words, when it gives any.
 refused-when = First refused { $first }, last tried { $last }: { $tries ->
