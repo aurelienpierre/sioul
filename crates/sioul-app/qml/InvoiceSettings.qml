@@ -155,8 +155,12 @@ ColumnLayout {
         color: block.theme.text
     }
     PlainComboBox {
+        id: presetBox
+
         objectName: "invoicePreset"
         Layout.fillWidth: true
+        // Said as what it chooses, then what it holds (Qt names a combo box by its text alone).
+        Accessible.name: block.sioul.textArgs("ui-chooser-named", JSON.stringify({ label: block.sioul.text("invoices-settings-preset"), value: presetBox.displayText }))
         model: block.view ? block.view.presets.map(p => block.theme.plain(p.supported ? p.name : block.sioul.textWith("invoices-settings-unsupported", "country", p.name))) : []
         currentIndex: block.view ? Math.max(0, block.view.presets.findIndex(p => p.id === block.view.preset)) : 0
         onActivated: index => block.save("preset", block.view.presets[index].id)
@@ -178,9 +182,12 @@ ColumnLayout {
         color: block.theme.text
     }
     PlainComboBox {
+        id: formBox
+
         objectName: "invoiceLegalForm"
         visible: block.view !== null && block.view.forms.length > 0
         Layout.fillWidth: true
+        Accessible.name: block.sioul.textArgs("ui-chooser-named", JSON.stringify({ label: block.sioul.text("set-invoice-legal-form"), value: formBox.displayText }))
         model: block.view ? [block.sioul.text("set-invoice-legal-form-unsaid")].concat(block.view.forms.map(f => block.theme.plain(f.name))) : []
         currentIndex: block.view ? block.view.forms.findIndex(f => f.id === block.view.form) + 1 : 0
         onActivated: index => block.save("legal_form", index === 0 ? "" : block.view.forms[index - 1].id)
@@ -231,6 +238,7 @@ ColumnLayout {
             PlainComboBox {
                 id: idKind
 
+                Accessible.name: block.sioul.textArgs("ui-chooser-named", JSON.stringify({ label: block.sioul.text("invoices-settings-ids"), value: idKind.displayText }))
                 model: block.view ? block.view.id_kinds.map(k => block.theme.plain(k.name)).concat([block.sioul.text("invoices-id-other")]) : []
                 currentIndex: block.view ? (block.view.id_kinds.findIndex(k => k.kind === block.ids[idRow.index].kind) + 1 || block.view.id_kinds.length + 1) - 1 : 0
                 onActivated: index => {

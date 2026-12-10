@@ -979,6 +979,7 @@ compose-from = De
 compose-date = Date
 compose-subject = Objet
 compose-body = Votre message
+ui-chooser-named = { $label } : { $value }
 mail-body-name = Le texte du courriel
 mail-quote-name = Texte cité
 compose-to = À

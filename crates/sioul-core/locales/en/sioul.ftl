@@ -955,6 +955,7 @@ compose-from = From
 compose-date = Date
 compose-subject = Subject
 compose-body = Your message
+ui-chooser-named = { $label }: { $value }
 mail-body-name = The message's text
 mail-quote-name = Quoted text
 compose-to = To

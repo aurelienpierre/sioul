@@ -321,6 +321,8 @@ Item {
                     model: compose.draft ? compose.draft.accounts.map(a => Object.assign({}, a, { label: compose.theme.plain(a.label) })) : []
                     textRole: "label"
                     valueRole: "id"
+                    // Said as what it chooses, then what it holds (Qt names a combo box by its text alone).
+                    Accessible.name: compose.sioul.textArgs("ui-chooser-named", JSON.stringify({ label: compose.sioul.text("compose-from"), value: from.displayText }))
                     Component.onCompleted: from.currentIndex = compose.draft ? from.indexOfValue(compose.draft.account) : 0
                     onActivated: autosave.restart()
                 }
