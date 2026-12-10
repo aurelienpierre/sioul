@@ -221,7 +221,7 @@ The field at the top of a folder finds a sender, a recipient or a subject in tha
 - **Everywhere**: every folder of every address, but the junk and the trash, unless you name them in a Folder condition.
 - **On the servers too**: Sioul keeps your recent mail here, and brings older mail as the disk has room; folders you keep on the server only are not here at all. A moment after you stop typing (at once with ++enter++), Sioul asks your servers for the rest, and says so: "Looking on the servers for the mail kept only there…", then "3 more on the servers.", or why a server could not be searched. Those messages say "on the server"; opening one brings it here first. Asking a server marks nothing read. A server minds accents more than Sioul does: write them as the messages do.
 - **Clear** goes back to the folder.
-- **Make it a filter…**, beside it, turns the search into a mail filter: its editor opens in the Mail page's ⚙, to choose what it does with such mail as it arrives.
+- **Make it a filter…**, beside it, turns the search into a mail filter: its editor opens in the Mail page's ⚙, to choose what it does with such mail as it arrives. Once your filters have become rules, it opens the rule editor instead, filled with the search; the rule is saved last in the Rules table.
 
 The conditions are the ones [mail filters](#filters) use, in the same words.
 

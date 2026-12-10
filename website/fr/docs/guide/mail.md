@@ -221,7 +221,7 @@ Le champ en haut d’un dossier trouve un expéditeur, un destinataire ou un obj
 - **Partout** : chaque dossier de chaque adresse, sauf les indésirables et la corbeille, à moins de les nommer dans une condition Dossier.
 - **Sur les serveurs aussi** : Sioul garde ici vos courriels récents, et fait venir les plus anciens selon la place sur le disque ; les dossiers gardés sur le serveur seulement ne sont pas ici du tout. Un instant après que vous avez fini de taper (tout de suite avec ++"Entrée"++), Sioul demande le reste à vos serveurs, et le dit : « Recherche sur les serveurs des courriels qui ne sont gardés que là-bas… », puis « 3 de plus sur les serveurs. », ou pourquoi un serveur n’a pas pu être interrogé. Ces courriels disent « sur le serveur » ; en ouvrir un le fait d’abord venir ici. Interroger un serveur ne marque rien comme lu. Un serveur tient plus aux accents que Sioul : écrivez-les comme les courriels les écrivent.
 - **Effacer** revient au dossier.
-- **En faire un filtre…**, à côté, fait de la recherche un filtre de courriels : son éditeur s’ouvre dans le ⚙ de la page Courriels, pour choisir ce qu’il fait de ces courriels à leur arrivée.
+- **En faire un filtre…**, à côté, fait de la recherche un filtre de courriels : son éditeur s’ouvre dans le ⚙ de la page Courriels, pour choisir ce qu’il fait de ces courriels à leur arrivée. Une fois vos filtres devenus des règles, il ouvre plutôt l’éditeur de règles, rempli avec la recherche ; la règle est enregistrée en dernier dans le tableau des règles.
 
 Les conditions sont celles des [filtres des courriels](#filters), avec les mêmes mots.
 

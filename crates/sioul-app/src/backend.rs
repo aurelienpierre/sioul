@@ -2735,6 +2735,10 @@ pub mod qobject {
         /// in the editor the next time Mail ▸ ⚙ shows it; returns what went wrong, else "".
         #[qinvokable]
         fn new_mail_filter(self: Pin<&mut Sioul>, given: &QString) -> QString;
+        /// "Make it a filter…" once mail's filters are rules: a new rule's
+        /// draft from the search (JSON {rule, note}); "" before the fold.
+        #[qinvokable]
+        fn rule_from_search(self: &Sioul, given: &QString) -> QString;
 
         /// What a rule can be made of: the core's declarations, in your words (JSON).
         #[qinvokable]
@@ -10958,6 +10962,10 @@ impl qobject::Sioul {
 
     fn new_mail_filter(self: Pin<&mut Self>, given: &QString) -> QString {
         QString::from(&crate::filters::new_from(&given.to_string()))
+    }
+
+    fn rule_from_search(&self, given: &QString) -> QString {
+        QString::from(&crate::filters::rule_from_search(&given.to_string()))
     }
 
     fn rules_catalogue(&self) -> QString {
