@@ -403,6 +403,26 @@ pub(crate) fn loaded_known(shared: &Shared) -> Option<Arc<Loaded>> {
         .or_else(|| shared.loaded_last.lock().ok().and_then(|l| l.clone()))
 }
 
+/// The tags of one type in use (docs/looks.md), each once, sorted: what its
+/// ⚙ gives looks to, beside those given one already. Notes' and contacts'
+/// from the last read; bookmarks', supplies', papers' and letters' from
+/// their files, small, read when the ⚙ opens. Each type its own set.
+pub(crate) fn tags_in_use(shared: &Shared, kind: &str) -> String {
+    use sioul_core::looks;
+    let config = load_config();
+    let loaded = || loaded_known(shared);
+    let names: Vec<String> = match kind {
+        looks::NOTE => loaded().and_then(|l| l.vault.as_ref().map(|v| v.notes.iter().flat_map(|n| n.tags.iter().cloned()).collect())).unwrap_or_default(),
+        looks::GROUP => loaded().map(|l| l.contacts.iter().flat_map(|c| c.categories.iter().cloned()).collect()).unwrap_or_default(),
+        looks::BOOKMARK => sioul_core::bookmarks::opened().ok().and_then(|door| sioul_core::bookmarks::list(door.as_ref()).ok()).map(|listed| listed.bookmarks.into_iter().flat_map(|b| b.categories).collect()).unwrap_or_default(),
+        looks::SUPPLY => config.records_root().and_then(|r| sioul_core::supplies::List::load(&r).ok()).map(|list| list.supplies.into_iter().map(|s| s.category).collect()).unwrap_or_default(),
+        looks::PAPER => config.places().and_then(|p| sioul_core::papers::Wallet::load_at(&p).ok()).map(|w| w.papers.into_iter().flat_map(|p| p.tags).collect()).unwrap_or_default(),
+        looks::LETTER => config.places().and_then(|p| sioul_core::letters::Letters::load_at(&p).ok()).map(|l| l.list.into_iter().flat_map(|l| l.tags).collect()).unwrap_or_default(),
+        _ => Vec::new(),
+    };
+    crate::backend::json(&looks::tags_in_use(names))
+}
+
 /// What a task's card offers to choose from, wherever it opens (the card
 /// host, the unified agenda, part 3): `{projects, kinds, categories}`, as the
 /// Tasks page's JSON gives them, from the plan as last made or the last read;

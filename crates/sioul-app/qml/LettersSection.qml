@@ -49,6 +49,16 @@ ColumnLayout {
         section.changed()
     }
 
+    // A letter's tags changed on their own (TagsDialog.qml): its card has no form.
+    function editTags(letter) {
+        tagsDialog.now().edit(letter.sender, "letter", letter.tags || [], text => {
+            const problem = section.sioul.setLetterTags(letter.id, text)
+            if (problem === "")
+                section.reload()
+            return problem
+        })
+    }
+
     spacing: 8
 
     Label {
@@ -126,6 +136,35 @@ ColumnLayout {
                     wrapMode: Text.Wrap
                     color: section.theme.muted
                 }
+                // Its tags, each with its icon and colour if given (TagChip.qml, docs/looks.md).
+                Loader {
+                    active: (card.modelData.tags || []).length > 0
+                    visible: active
+                    Layout.fillWidth: true
+
+                    sourceComponent: Component {
+                        Flow {
+                            objectName: "letterTags"
+                            spacing: 6
+
+                            Repeater {
+                                model: card.modelData.tags
+
+                                delegate: TagChip {
+                                    required property string modelData
+
+                                    theme: section.theme
+                                    kind: "letter"
+                                    name: modelData
+                                    prefix: "#"
+                                    framed: false
+                                    quiet: true
+                                    pixelSize: 12
+                                }
+                            }
+                        }
+                    }
+                }
                 // Linked where it is, not read yet, or no longer there: said calmly, once.
                 Label {
                     visible: card.modelData.gone === true || card.modelData.waiting === true || card.modelData.linked === true
@@ -171,6 +210,12 @@ ColumnLayout {
                         text: section.sioul.text("payment-from")
                         onClicked: section.window.askPayment("letter", card.modelData.id, "")
                     }
+                    Button {
+                        objectName: "letterTagsEdit"
+                        flat: true
+                        text: section.sioul.text("letters-tags")
+                        onClicked: section.editTags(card.modelData)
+                    }
                     // Whom it is for (docs/persons.md): its address block read, or chosen here.
                     Button {
                         objectName: "letterFor"
@@ -214,6 +259,18 @@ ColumnLayout {
             const asking = addInstead.now()
             asking.files = done.add
             asking.ask(section.sioul.text("letters-link-add-title"), section.sioul.textCounted("letters-link-add-ask", done.add.length), section.sioul.textCounted("letters-link-add", done.add.length))
+        }
+    }
+
+    // A letter's tags, made the first time.
+    Later {
+        id: tagsDialog
+
+        sourceComponent: Component {
+            TagsDialog {
+                sioul: section.sioul
+                theme: section.theme
+            }
         }
     }
 

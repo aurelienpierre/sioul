@@ -2,11 +2,13 @@
 // Copyright © 2026 Aurélien Pierre
 
 // A type's tags with their looks (docs/looks.md), in that type's own
-// settings: Tasks ⚙ and Agenda ⚙ show the categories tasks and events share.
+// settings: Tasks ⚙ and Agenda ⚙ show the categories tasks and events share;
+// Notes ⚙ the notes' tags, Contacts ⚙ the contacts' categories, and so on
+// for bookmarks, supplies, papers and letters, each type its own set.
 // Each tag as every list shows it (TagChip.qml), then "Icon and colour…",
 // which opens the one editing block (TagLookEditor.qml in TagLookDialog.qml).
-// The tags are those in use (the open tasks' categories) and those given a
-// look already.
+// The tags are those in use (the open tasks' categories; the others'
+// `tagsInUse`) and those given a look already.
 
 pragma ComponentBehavior: Bound
 
@@ -19,7 +21,7 @@ ColumnLayout {
 
     required property var sioul
     required property var theme
-    // Its type's tags: "category".
+    // Its type's tags: "category", "note", "group"… (sioul_core::looks::KINDS).
     property string kind: "category"
     // What it is, in a sentence: the setting's own, said first.
     property string about: ""
@@ -45,6 +47,8 @@ ColumnLayout {
     function read() {
         if (block.kind === "category" && typeof block.sioul.taskChoices === "function")
             block.inUse = (JSON.parse(block.sioul.taskChoices("") || "{}").categories || [])
+        else if (block.kind !== "category" && typeof block.sioul.tagsInUse === "function")
+            block.inUse = JSON.parse(block.sioul.tagsInUse(block.kind) || "[]")
     }
 
     spacing: 6
@@ -62,7 +66,7 @@ ColumnLayout {
     Label {
         visible: block.names.length === 0
         Layout.fillWidth: true
-        text: block.sioul.text("looks-none")
+        text: block.sioul.text(block.kind === "category" ? "looks-none" : "looks-none-" + block.kind)
         wrapMode: Text.Wrap
         color: block.theme.muted
     }

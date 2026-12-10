@@ -109,6 +109,8 @@ Your choice for the person comes first when it restricts or blocks them; then **
 
 Categories are the groups Nextcloud Contacts shows: "Family", "Friends", "Neighbours"; a card can have several. In the form, under **Categories**, × takes one off, and the field after them adds one, chosen among those your cards already have or typed. "amis" and "Amis" are one category, written as your cards first wrote it. The filters, the changes to many contacts and What reaches you call them groups: they are the same thing.
 
+A category can show an icon before its name, and a colour if you want one, on the card and in the form: Contacts ⚙ lists the categories in use, each with **Icon and colour…**. Contacts keep their own set: a contact's "Family" and a note's tag "family" each have their own look. The icon and the colour stay in Sioul's settings; the card itself keeps only the category's name.
+
 They are saved in the card itself, so Nextcloud, your phone and other programs see them, and a card saved in Sioul keeps those it had. A list can name a category (Settings ▸ [What reaches you](notifications.md#who-is-on-which-list), under **Groups**): its people then reach you as that list says, by mail, by phone and through other apps' messages, unless you chose otherwise for them on their card. Nothing goes on a list by itself, family and friends included.
 
 ## Address books {#address-books}

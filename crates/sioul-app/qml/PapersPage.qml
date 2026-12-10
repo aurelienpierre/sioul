@@ -271,6 +271,35 @@ Item {
                                         font.pixelSize: 13
                                         color: row.attention ? page.theme.warm : page.theme.muted
                                     }
+                                    // Its tags, each with its icon and colour if given (TagChip.qml, docs/looks.md).
+                                    Loader {
+                                        active: (row.modelData.tags || []).length > 0
+                                        visible: active
+                                        Layout.fillWidth: true
+
+                                        sourceComponent: Component {
+                                            Flow {
+                                                objectName: "paperTags"
+                                                spacing: 6
+
+                                                Repeater {
+                                                    model: row.modelData.tags
+
+                                                    delegate: TagChip {
+                                                        required property string modelData
+
+                                                        theme: page.theme
+                                                        kind: "paper"
+                                                        name: modelData
+                                                        prefix: "#"
+                                                        framed: false
+                                                        quiet: true
+                                                        pixelSize: 12
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
                                     Label {
                                         // Kept by a rule where no antivirus could check it (a phone): said in plain words.
                                         visible: row.modelData.unchecked === true

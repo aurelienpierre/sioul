@@ -46,7 +46,8 @@ En mots, jamais en rouge :
 - **Fichier** : un scan ou une photo, copié dans vos papiers (sur un téléphone ou une tablette, depuis tout ce qu’atteint le sélecteur de fichiers d’Android : sa mémoire, les téléchargements, l’application d’un cloud) ;
 - **Délivré le** et **Valable jusqu’au**. Pour un passeport, une carte d’identité ou une garantie, une fin est proposée d’après la date de délivrance quand vous n’en donnez pas ;
 - **Pour** : vous, ou des personnes de vos proches, plusieurs à la fois (un avis d’impôt commun, un bail à deux), ou **Nouvelle personne…** ([Vos proches](contacts.md#household)) ;
-- **Notes**.
+- **Notes** ;
+- **Étiquettes** : vos propres mots, « voiture », « maison », tapés avec des virgules entre eux, puis Entrée ; × en retire une. Chaque étiquette se voit dans la ligne du papier, avec son icône et sa couleur si vous lui en avez donné une dans Papiers ⚙ ([Icônes et couleurs](#tags-looks)).
 
 Depuis un courriel, **Garder dans les papiers**, à côté d’une pièce jointe, fait de même : l’antivirus vérifie le fichier, il est gardé, et le formulaire s’ouvre avec un nom et un type devinés d’après le nom du fichier et l’objet du courriel. Vous ne dites que ce qui ne se devine pas.
 
@@ -109,8 +110,13 @@ Puis :
 - **Dans l’agenda**, pour un rendez-vous ;
 - **Un paiement…** : un paiement dans vos budgets, son formulaire rempli d’après ce que dit la lettre ([Les courriels qui parlent d’argent](budgets.md#mail-about-money)) ;
 - **Pour…** : pour qui elle est, quand c’est une personne de vos proches : le nom de son bloc d’adresse est lu (« Pour Léa »), et vous pouvez en cocher d’autres ;
+- **Étiquettes…** : vos propres mots pour elle, comme pour un papier (une lettre classée a aussi **Étiquettes…**, à côté de **Voir le scan**) ;
 - le projet auquel elle appartient ;
 - **Fini, classé** : le scan va dans `<année>/` du dossier des courriers, nommé d’après son jour, son expéditeur et son type ; son texte est gardé. Un scan lié reste où il est. La lettre se montre ensuite parmi celles classées, sous son année, son scan à un clic.
+
+### Icônes et couleurs {#tags-looks}
+
+Les papiers et les courriers gardent chacun leurs propres étiquettes : « voiture » d’un papier et « voiture » d’un courrier sont deux étiquettes. Dans Papiers ⚙ et Courrier ⚙, le dernier bloc liste les étiquettes utilisées, chacune avec **Icône et couleur…** : une icône du jeu Breeze de KDE se montre avant son nom, et une couleur si vous en voulez une ; sans l’une ni l’autre, l’étiquette est son nom seul, de la couleur du texte. Chaque appareil montre les mêmes apparences.
 
 Une date mal lue se corrige depuis la date de la lettre dans l’Agenda : **Modifier**, sur sa carte, ouvre un petit formulaire, tant que la lettre n’a ni sa tâche ni son événement ([Les dates qui vous sont demandées](agenda.md#dates)).
 

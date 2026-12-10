@@ -1685,7 +1685,7 @@ pub mod qobject {
         fn search_things(self: &Sioul, query: &QString, kind: &QString, from: &QString) -> QString;
 
         /// A tag's look set (`looks::set`, docs/looks.md): its type ("topic",
-        /// "category", "note", "bookmark"), its name (a topic's id), an icon's
+        /// "category", "note", "bookmark", "group", "supply", "paper", "letter"), its name (a topic's id), an icon's
         /// name or "" for none, a colour "#rrggbb" or "" for none. Returns what
         /// went wrong, else "".
         #[qinvokable]
@@ -1695,6 +1695,11 @@ pub mod qobject {
         /// at most 120, as JSON: [{name, folder, coloured}].
         #[qinvokable]
         fn icon_search(self: &Sioul, query: &QString) -> QString;
+
+        /// The tags of one type in use (`work::tags_in_use`, docs/looks.md), each
+        /// once, as JSON: what its ⚙ gives looks to.
+        #[qinvokable]
+        fn tags_in_use(self: &Sioul, kind: &QString) -> QString;
 
         /// Every kind of thing Sioul knows and ties (`links::object_kinds`), by
         /// id, as JSON: what "Add" and "Link to…" offer on every card.
@@ -2226,6 +2231,10 @@ pub mod qobject {
         /// Done with a paper letter: its project set (if `project`), its scan filed; returns what went wrong, else "".
         #[qinvokable]
         fn letter_done(self: Pin<&mut Sioul>, id: &QString, project: &QString) -> QString;
+
+        /// A paper letter's tags, as typed ("car, home"; docs/looks.md); returns what went wrong, else "".
+        #[qinvokable]
+        fn set_letter_tags(self: Pin<&mut Sioul>, id: &QString, tags: &QString) -> QString;
 
         /// The folder scans of paper letters arrive in, made if missing; "" without one (`letters::folder`).
         #[qinvokable]
@@ -8178,6 +8187,10 @@ impl qobject::Sioul {
         QString::from(&serde_json::Value::Array(found).to_string())
     }
 
+    fn tags_in_use(&self, kind: &QString) -> QString {
+        QString::from(&work::tags_in_use(&self.shared(), &kind.to_string()))
+    }
+
     fn thing_kinds(&self) -> QString {
         let kinds: Vec<&str> = sioul_core::links::object_kinds().map(sioul_core::chain::kind_id).collect();
         QString::from(&json(&kinds))
@@ -8344,6 +8357,10 @@ impl qobject::Sioul {
 
     fn letter_done(self: Pin<&mut Self>, id: &QString, project: &QString) -> QString {
         QString::from(&crate::letters::done(&id.to_string(), &project.to_string()))
+    }
+
+    fn set_letter_tags(self: Pin<&mut Self>, id: &QString, tags: &QString) -> QString {
+        QString::from(&crate::letters::set_tags(&id.to_string(), &tags.to_string()))
     }
 
     fn letters_folder(&self) -> QString {

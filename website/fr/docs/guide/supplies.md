@@ -21,7 +21,7 @@ description: Les stocks dans Sioul – ce que vous utilisez ou vendez (timbres, 
 
 - **Pour maintenant**, d’abord : les articles de ce à quoi sert ce moment (le travail aux heures de travail, vos démarches à leurs heures, les loisirs le reste du temps : [Les heures](hours.md)), par catégorie, une ligne chacun : son nom, combien il en reste une fois que les tâches ouvertes ont ce qu’elles prévoient (« reste 9 »), « prévu : 4 » quand il y en a, et un discret « stock bas » ou « épuisé ». Combien sont gardés pour d’autres moments tient en une ligne dessous.
 - **Tous les articles**, à un onglet : chaque article quelle que soit l’heure, avec ce qui est en stock, son seuil et ses prix ; les archivés repliés à la fin.
-- **⚙** : **Les tâches pour réapprovisionner vont dans** : une liste de tâches, sinon là où vont les démarches de Santé ; **Comparer les prix avec** : l’adresse qu’ouvre **Comparer les prix**.
+- **⚙** : **Les tâches pour réapprovisionner vont dans** : une liste de tâches, sinon là où vont les démarches de Santé ; **Comparer les prix avec** : l’adresse qu’ouvre **Comparer les prix** ; **Icônes et couleurs des catégories** : chaque catégorie utilisée, avec **Icône et couleur…**. L’icône d’une catégorie se voit avant son nom, en tête de son groupe, et sa couleur si vous lui en avez donné une.
 - **Lire un code** : un article trouvé ou fait d’après son code-barres ([Les codes](#codes)).
 
 ## Un article {#a-supply}

@@ -278,6 +278,15 @@ fn history_choices(tr: &Translator, with_default: bool) -> Vec<Choice> {
     out
 }
 
+/// A type's tags with their icons and colours (docs/looks.md), last in its
+/// page's ⚙ under their own heading: `looks.<type>`, each type its own set
+/// (the categories tasks and events share are Tasks ⚙'s and Agenda ⚙'s).
+fn tag_looks(b: &mut Builder<'_>, kind: &str, tr: &Translator) {
+    let id = format!("{kind}-looks");
+    b.group = tr.text(&format!("set-{id}"), None);
+    b.push(&format!("looks.{kind}"), &id, Kind::TagLooks, SettingValue::Text(kind.to_string()));
+}
+
 /// The pages whose ⚙ holds settings that only they read, and that a link
 /// by key opens there rather than in Settings (the settings rework of 18
 /// November 2026: a setting one page reads lives behind that page's ⚙).
@@ -341,12 +350,14 @@ pub fn for_view(view: &str, config: &Config, tr: &Translator, lists: &[(String, 
             b.push("letters.folder", "letters-folder", Kind::Folder, SettingValue::Text(config.letters_folder().display().to_string()));
             let inbox = config.letters.inbox.clone().unwrap_or_else(|| config.letters_inbox().map(|inbox| inbox.display().to_string()).unwrap_or_default());
             b.push("letters.inbox", "letters-inbox", Kind::Folder, SettingValue::Text(inbox));
+            tag_looks(&mut b, crate::looks::LETTER, tr);
         }
         // The Papers page's own: the papers' folder, this device's own, read once
         // Sioul's lists left the notes folder; chosen again, the files follow.
         "papers" => {
             b.group = tr.text("set-papers-group", None);
             b.push("papers.folder", "papers-folder", Kind::Folder, SettingValue::Text(config.papers_folder().display().to_string()));
+            tag_looks(&mut b, crate::looks::PAPER, tr);
         }
         // The Supplies page's own (docs/supplies.md): where its tasks to resupply go; unsaid,
         // as Health's errands choose theirs.
@@ -358,6 +369,11 @@ pub fn for_view(view: &str, config: &Config, tr: &Translator, lists: &[(String, 
             s.places = places_of(&s.choices, crate::vdir::Kind::Calendars, config, tr);
             // "Compare prices": the address opened for a product's EAN, `{ean}` standing for it.
             b.push("supplies.compare", "supplies-compare", Kind::Text, SettingValue::Text(config.supplies.compare.clone().unwrap_or_else(|| crate::config::SupplySettings::COMPARE.to_string())));
+            tag_looks(&mut b, crate::looks::SUPPLY, tr);
+        }
+        // The Bookmarks page's own: its categories' looks.
+        "bookmarks" => {
+            tag_looks(&mut b, crate::looks::BOOKMARK, tr);
         }
         "porch" => {
             // Which projects have their lane here; each is made, renamed and routed in Projects.
@@ -691,6 +707,7 @@ pub fn for_view(view: &str, config: &Config, tr: &Translator, lists: &[(String, 
                 }
             }
             b.push("notes_folder", "notes-folder", Kind::Text, SettingValue::Text(config.notes_folder.clone().unwrap_or_else(|| "notes".into())));
+            tag_looks(&mut b, crate::looks::NOTE, tr);
         }
         "sites" => {
             // colour: the sites in the screen's own colours, and calmer colours (docs/colour.md);
@@ -773,6 +790,7 @@ pub fn for_view(view: &str, config: &Config, tr: &Translator, lists: &[(String, 
             // The country of numbers written without one: "04 65…" found as "+33 4 65…" (phones.rs).
             let s = b.push("contacts.region", "phone-region", Kind::Choice, SettingValue::Text(config.contacts.region.clone().unwrap_or_default()));
             s.choices = phone_regions(tr);
+            tag_looks(&mut b, crate::looks::GROUP, tr);
         }
         // Sioul as a whole: what belongs to no single page.
         "parameters" | "general" => {
@@ -1823,7 +1841,7 @@ mod tests {
         let keys = |view: &str| for_view(view, &config, &tr, &[("acct/plan".into(), "Plan".into())], None).into_iter().filter(|s| s.kind != Kind::Note && s.key != "task_lists" && !s.key.starts_with(crate::porch::CATEGORY) && !s.key.starts_with(crate::porch::CONTACT)).map(|s| s.key).collect::<Vec<_>>();
         // The notes folder first (the projects' file's renaming shows only for a folder holding its
         // first name: `the_projects_file_is_renamed_on_demand`), then where new notes go.
-        assert_eq!(keys("notes"), vec!["case_store", "notes_folder"]);
+        assert_eq!(keys("notes"), vec!["case_store", "notes_folder", "looks.note"]);
         // Mail's own: how often mail is fetched is Accounts', how text reads Settings ▸ Display's.
         assert_eq!(keys("mail"), vec!["mail.gravatar", "mail.pictures_network", "mail.filter", "spam.actions", "spam.proven", "mail.leave_on_spam", "spam.threshold_spam", "spam.threshold_unsure", "spam.filter", "topics.list", "mail.leave_spam"]);
         // An address's own, on its card in Accounts; what all share, at the top (how often,
@@ -1845,9 +1863,11 @@ mod tests {
         // The letters' folder is on the Letters page, with the letters.
         assert_eq!(keys("porch"), vec!["porch.calls", "porch.voicemail_seconds", "known"]);
         assert_eq!(porch.iter().find(|s| s.key == "known").map(|s| s.group.as_str()), Some(tr.text("lane-people", None).as_str()), "under the people's lane");
-        assert_eq!(keys("letters"), vec!["letters.folder", "letters.inbox"]);
-        assert_eq!(keys("papers"), vec!["papers.folder"]);
-        assert_eq!(keys("supplies"), vec!["supplies.list", "supplies.compare"]);
+        assert_eq!(keys("letters"), vec!["letters.folder", "letters.inbox", "looks.letter"]);
+        assert_eq!(keys("papers"), vec!["papers.folder", "looks.paper"]);
+        assert_eq!(keys("supplies"), vec!["supplies.list", "supplies.compare", "looks.supply"]);
+        // Each type's tags with their looks, last in its own page's ⚙ (docs/looks.md).
+        assert_eq!(keys("bookmarks"), vec!["looks.bookmark"]);
         // No line says where another page's setting is: the lanes' help says it, by their mail.
         assert!(porch.iter().all(|s| !s.help.contains("Accounts") && !s.label.contains("Accounts") && !s.help.contains("Settings") && !s.label.contains("Settings ▸")), "{porch:?}");
         assert!(crate::view::lanes(&config, None, &tr).iter().any(|l| l.rules.contains(&tr.text("rule-where-shield", None))), "the lane's help still says where the shield is");
@@ -1908,7 +1928,7 @@ mod tests {
         // Who is on which list; when each list reaches you is the matrix's (What reaches you ▸ By person).
         assert_eq!(keys("senders"), vec!["safe", "restricted", "blocked"]);
         // The address books' own block first (wave D), whatever this computer holds.
-        assert_eq!(keys("contacts"), vec!["addressbooks", "contacts.book", "contacts.batches", "map.search", "map.geocode", "map.tiles", "contacts.region"]);
+        assert_eq!(keys("contacts"), vec!["addressbooks", "contacts.book", "contacts.batches", "map.search", "map.geocode", "map.tiles", "contacts.region", "looks.group"]);
         // The sites' colours, which only the Sites page reads; Bitwarden is Accounts' card alone.
         assert_eq!(keys("sites"), vec!["screen_colours", "calmer_colours"]);
         // Bitwarden, Accounts' card: its account, its server, the lock after a time (the
@@ -1924,14 +1944,14 @@ mod tests {
         assert_eq!(for_view("texts", &config, &tr, &[], None).iter().map(|s| (s.key.as_str(), s.kind)).collect::<Vec<_>>(), [("texts.sending", Kind::TextsSending)]);
         let regions = for_view("contacts", &config, &tr, &[], None).into_iter().find(|s| s.key == "contacts.region").unwrap().choices;
         assert!(regions.len() > 30 && regions.iter().all(|c| !c.label.starts_with("country-")), "{regions:?}");
-        for view in ["porch", "mail", "accounts", "account:a", "senders", "agenda", "tasks", "notes", "sites", "bitwarden", "money", "texts", "contacts", "parameters"] {
+        for view in ["porch", "mail", "accounts", "account:a", "senders", "agenda", "tasks", "notes", "sites", "bitwarden", "money", "texts", "contacts", "letters", "papers", "supplies", "bookmarks", "parameters"] {
             for key in keys(view) {
                 if let Some(other) = seen.insert(key.clone(), view) {
                     panic!("{key} is set in {other} and in {view}");
                 }
             }
         }
-        for view in ["notes", "mail", "account:a", "tasks", "porch", "parameters", "sites", "bitwarden", "money", "contacts", "agenda"] {
+        for view in ["notes", "mail", "account:a", "tasks", "porch", "parameters", "sites", "bitwarden", "money", "contacts", "agenda", "letters", "papers", "supplies", "bookmarks"] {
             assert!(for_view(view, &config, &tr, &[], None).iter().all(|s| !s.label.starts_with("set-") && !s.help.starts_with("set-")), "{view}: a sentence is missing");
         }
     }

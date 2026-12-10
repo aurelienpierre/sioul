@@ -983,26 +983,18 @@ Item {
                                             Repeater {
                                                 model: page.person ? (page.person.categories || []) : []
 
-                                                delegate: Rectangle {
+                                                // Each with its icon and colour, if given (TagChip.qml, docs/looks.md): a group's look.
+                                                delegate: TagChip {
                                                     id: chip
 
                                                     required property string modelData
 
-                                                    implicitWidth: chipText.implicitWidth + 14
-                                                    implicitHeight: chipText.implicitHeight + 4
-                                                    radius: height / 2
-                                                    color: "transparent"
-                                                    border.color: page.theme.line
+                                                    theme: page.theme
+                                                    kind: "group"
+                                                    name: chip.modelData
+                                                    quiet: true
+                                                    pixelSize: 12
 
-                                                    Label {
-                                                        id: chipText
-
-                                                        anchors.centerIn: parent
-                                                        text: chip.modelData
-                                                        textFormat: Text.PlainText
-                                                        font.pixelSize: 12
-                                                        color: page.theme.muted
-                                                    }
                                                     TapHandler {
                                                         onTapped: {
                                                             page.sioul.showContactsCategory(chip.modelData)

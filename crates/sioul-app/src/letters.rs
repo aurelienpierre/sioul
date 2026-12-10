@@ -381,6 +381,8 @@ struct LetterView {
     waiting: bool,
     /// Whom it is for, by person id ("me" for you): its ties, else its addressee (docs/persons.md).
     persons: Vec<String>,
+    /// Its tags, each shown with its look (docs/looks.md).
+    tags: Vec<String>,
 }
 
 /// The letters filed in one year, the newest first.
@@ -567,6 +569,7 @@ fn fill(view: &mut View, places: &Places, known: Option<Arc<sioul_core::links::L
             gone: !file.present_file(),
             waiting: letter.linked && letter.source.is_empty() && letter.problem.is_empty(),
             persons,
+            tags: letter.tags.clone(),
         };
         if letter.status == "done" {
             let date = r.dated.or(letter.received).unwrap_or(today);
@@ -717,6 +720,14 @@ pub(crate) fn done(id: &str, project: &str) -> String {
         }
         letters.file_away(letter)?;
         letter.status = "done".into();
+        Ok(String::new())
+    })
+}
+
+/// Its tags, as typed ("car, home"): each once, the letter's own set (docs/looks.md).
+pub(crate) fn set_tags(id: &str, text: &str) -> String {
+    with_letter(id, |_, letter| {
+        letter.tags = sioul_core::looks::tags_written(text);
         Ok(String::new())
     })
 }

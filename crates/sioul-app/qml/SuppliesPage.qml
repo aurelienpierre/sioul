@@ -198,12 +198,17 @@ Item {
                     Layout.topMargin: 12
                     spacing: 6
 
-                    Label {
-                        text: group.modelData.category
-                        textFormat: Text.PlainText
-                        font.pixelSize: 17
-                        font.weight: Font.DemiBold
-                        color: page.theme.accent
+                    // The category as every list shows a tag (TagChip.qml, docs/looks.md):
+                    // its icon and colour if given one, else the heading's own colour.
+                    TagChip {
+                        objectName: "supplyCategory"
+                        theme: page.theme
+                        kind: "supply"
+                        name: group.modelData.category
+                        framed: false
+                        strong: true
+                        pixelSize: 17
+                        plain: page.theme.accent
                     }
                     Repeater {
                         model: group.modelData.supplies

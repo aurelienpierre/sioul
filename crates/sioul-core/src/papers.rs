@@ -234,6 +234,11 @@ pub struct Paper {
     /// the one kept (`wiring::engine::Engine::restore_marks`).
     #[serde(default)]
     pub unchecked: bool,
+    /// Its tags, the person's own words, each with its look (docs/looks.md):
+    /// papers keep their own set. Written only when given; an older Sioul
+    /// rewriting the wallet drops them.
+    #[serde(default, deserialize_with = "crate::looks::tags_lenient")]
+    pub tags: Vec<String>,
 }
 
 /// Where a paper stands, today.
@@ -476,6 +481,9 @@ impl Wallet {
             if paper.unchecked {
                 table["unchecked"] = toml_edit::value(true);
             }
+            if let Some(tags) = crate::looks::tags_array(&paper.tags) {
+                table["tags"] = toml_edit::value(tags);
+            }
             list.push(table);
         }
         doc.insert("paper", toml_edit::Item::ArrayOfTables(list));
@@ -584,6 +592,31 @@ mod tests {
         assert!(again.file_path(&again.papers[0]).unwrap().is_file());
         let mut again = again;
         assert!(again.remove("passeport") && again.papers.is_empty());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// A paper's tags (docs/looks.md): written as a list only when given, read
+    /// back; a line of words a hand wrote reads as its tags; a value of
+    /// another shape reads as none, never a wallet that fails to read.
+    #[test]
+    fn a_paper_s_tags_are_kept() {
+        let root = std::env::temp_dir().join(format!("sioul-papers-tags-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        let mut wallet = Wallet::load(&root).unwrap();
+        wallet.put(Paper { id: "car".into(), title: "Car insurance".into(), tags: vec!["Car".into(), "home".into(), "car".into()], ..Paper::default() });
+        wallet.put(Paper { id: "bare".into(), title: "Bare".into(), ..Paper::default() });
+        wallet.save().unwrap();
+        let text = std::fs::read_to_string(root.join(MANIFEST)).unwrap();
+        assert!(text.contains("tags = [\"Car\", \"home\"]"), "{text}");
+        assert_eq!(text.matches("tags").count(), 1, "none written for a paper without: {text}");
+        let again = Wallet::load(&root).unwrap();
+        assert_eq!(again.get("car").unwrap().tags, ["Car", "home"]);
+        assert!(again.get("bare").unwrap().tags.is_empty());
+        std::fs::write(root.join(MANIFEST), "[[paper]]\nid = \"a\"\ntitle = \"A\"\ntags = \"car, Home \"\n\n[[paper]]\nid = \"b\"\ntitle = \"B\"\ntags = 3\n").unwrap();
+        let hand = Wallet::load(&root).unwrap();
+        assert_eq!(hand.get("a").unwrap().tags, ["car", "Home"]);
+        assert!(hand.get("b").unwrap().tags.is_empty());
         let _ = std::fs::remove_dir_all(&root);
     }
 }

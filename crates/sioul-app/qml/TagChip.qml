@@ -18,7 +18,8 @@ Rectangle {
 
     // The window's colours, sizes and fonts (Theme.qml), with the tags' looks.
     required property var theme
-    // Its type's tags: "topic", "category", "note", "bookmark".
+    // Its type's tags, each type its own set (sioul_core::looks::KINDS): "topic",
+    // "category", "note", "bookmark", "group" (a contact's), "supply", "paper", "letter".
     property string kind: ""
     // The name shown.
     property string name: ""
@@ -31,6 +32,10 @@ Rectangle {
     // Quieter, within a line of other quiet words (a row's place and topic).
     property bool quiet: false
     property int pixelSize: 13
+    // A heading's weight (a group of supplies under its category).
+    property bool strong: false
+    // Its colour without a look: the text's, the muted one when quiet, or a heading's own.
+    property color plain: chip.quiet ? chip.theme.muted : chip.theme.text
     // × shown, with what it says to a screen reader.
     property bool removable: false
     property string removeName: ""
@@ -39,7 +44,7 @@ Rectangle {
 
     readonly property var look: chip.theme.tagLook(chip.kind, chip.key)
     readonly property bool coloured: chip.look !== null && chip.look.colour !== ""
-    readonly property color tint: chip.coloured ? chip.theme.tagColour(chip.look.colour) : chip.quiet ? chip.theme.muted : chip.theme.text
+    readonly property color tint: chip.coloured ? chip.theme.tagColour(chip.look.colour) : chip.plain
     readonly property string iconName: chip.look !== null ? chip.look.icon : ""
 
     objectName: "tagChip"
@@ -74,6 +79,7 @@ Rectangle {
             text: chip.prefix + chip.name
             textFormat: Text.PlainText
             font.pixelSize: chip.pixelSize
+            font.weight: chip.strong ? Font.DemiBold : Font.Normal
             color: chip.tint
         }
         ToolButton {

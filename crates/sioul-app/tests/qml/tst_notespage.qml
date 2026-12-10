@@ -340,6 +340,26 @@ Item {
             check(1280)
         }
 
+        // The note's tags under its path, each a chip with its look (TagChip.qml,
+        // docs/looks.md): the icon given to one shows before its name, the others plain;
+        // the path alone on its line, cut in its middle.
+        function test_a_note_s_tags_show_with_their_looks() {
+            testTheme.tagLooks = { note: { website: { icon: "globe", colour: "#0072b2", coloured: false } } }
+            openAt(1280)
+            const row = named(page, "noteTags")
+            verify(row !== null && row.visible, "its tags shown")
+            const chips = all(row, "tagChip", [])
+            compare(chips.map(c => c.name), ["client", "website", "library", "children"])
+            compare(chips[1].iconName, "globe", "the look given: its icon")
+            verify(chips[1].coloured, "and its colour")
+            verify(all(chips[1], "tagIcon", [])[0].visible)
+            compare(chips[0].iconName, "", "no look: its name alone")
+            compare(named(page, "notePath").text, "Projects/Fernhill Library.md")
+            for (const chip of chips)
+                verify(rightOf(chip) <= rightOf(named(page, "notePanel")) + 0.5, "a tag stays in the note's panel")
+            testTheme.tagLooks = ({})
+        }
+
         // A heading pressed brings its place to the top of the note as it is read.
         function test_a_heading_pressed_brings_its_place_into_view() {
             openAt(1280)

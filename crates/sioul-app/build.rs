@@ -91,6 +91,8 @@ fn main() {
         "qml/TagLookEditor.qml",
         "qml/TagLookDialog.qml",
         "qml/TagLooksSettings.qml",
+        "qml/TagField.qml",
+        "qml/TagsDialog.qml",
         "qml/EventCard.qml",
         "qml/Directions.qml",
         "qml/AddressLine.qml",

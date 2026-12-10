@@ -109,6 +109,8 @@ Votre choix pour la personne passe d’abord quand il la restreint ou la bloque�
 
 Les catégories sont les groupes que montre Nextcloud Contacts : « Famille », « Amis », « Voisins » ; une fiche peut en avoir plusieurs. Dans le formulaire, sous **Catégories**, × en retire une, et le champ qui les suit en ajoute une, choisie parmi celles qu’ont déjà vos fiches ou tapée. « amis » et « Amis » sont une seule catégorie, écrite comme vos fiches l’ont écrite d’abord. Les filtres, les changements de plusieurs contacts et Ce qui vous joint les appellent des groupes : c’est la même chose.
 
+Une catégorie peut montrer une icône avant son nom, et une couleur si vous en voulez une, sur la fiche et dans le formulaire : Contacts ⚙ liste les catégories utilisées, chacune avec **Icône et couleur…**. Les contacts gardent leurs propres catégories : « Famille » d’un contact et l’étiquette « famille » d’une note ont chacune leur apparence. L’icône et la couleur restent dans les réglages de Sioul ; la fiche elle-même ne garde que le nom de la catégorie.
+
 Elles sont enregistrées dans la fiche elle-même : Nextcloud, votre téléphone et les autres programmes les voient, et une fiche enregistrée dans Sioul garde celles qu’elle avait. Une liste peut nommer une catégorie (Paramètres ▸ [Ce qui vous joint](notifications.md#who-is-on-which-list), sous **Groupes**) : ses personnes vous joignent alors comme le dit cette liste, par courriel, par téléphone et par les messages des autres applications, sauf si vous avez choisi autre chose pour elles sur leur fiche. Rien ne va sur une liste tout seul, famille et amis compris.
 
 ## Les carnets d’adresses {#address-books}

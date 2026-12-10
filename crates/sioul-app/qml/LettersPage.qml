@@ -307,10 +307,44 @@ Item {
                                     color: page.theme.muted
                                 }
                                 Button {
+                                    flat: true
+                                    text: page.sioul.text("letters-tags")
+                                    onClicked: section.editTags(filed.modelData)
+                                }
+                                Button {
                                     visible: filed.modelData.gone !== true
                                     flat: true
                                     text: page.sioul.text("letters-scan")
                                     onClicked: Qt.openUrlExternally(typeof page.sioul.openableUrl === "function" ? page.sioul.openableUrl(filed.modelData.file) : page.theme.fileUrl(filed.modelData.file))
+                                }
+                            }
+                            // Its tags, each with its icon and colour if given (TagChip.qml, docs/looks.md).
+                            Loader {
+                                active: (filed.modelData.tags || []).length > 0
+                                visible: active
+                                Layout.fillWidth: true
+
+                                sourceComponent: Component {
+                                    Flow {
+                                        objectName: "letterTags"
+                                        spacing: 6
+
+                                        Repeater {
+                                            model: filed.modelData.tags
+
+                                            delegate: TagChip {
+                                                required property string modelData
+
+                                                theme: page.theme
+                                                kind: "letter"
+                                                name: modelData
+                                                prefix: "#"
+                                                framed: false
+                                                quiet: true
+                                                pixelSize: 12
+                                            }
+                                        }
+                                    }
                                 }
                             }
                             Label {

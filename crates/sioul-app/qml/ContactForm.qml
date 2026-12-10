@@ -278,39 +278,18 @@ ColumnLayout {
         Repeater {
             model: form.chosen
 
-            delegate: Rectangle {
+            // Each with its icon and colour, if given (TagChip.qml, docs/looks.md): a group's look.
+            delegate: TagChip {
                 id: tag
 
                 required property string modelData
 
-                implicitWidth: tagRow.implicitWidth + 12
-                implicitHeight: tagRow.implicitHeight + 4
-                radius: height / 2
-                color: "transparent"
-                border.color: form.theme.line
-
-                Row {
-                    id: tagRow
-
-                    anchors.centerIn: parent
-                    spacing: 2
-
-                    Label {
-                        anchors.verticalCenter: parent.verticalCenter
-                        leftPadding: 4
-                        text: tag.modelData
-                        textFormat: Text.PlainText
-                        font.pixelSize: 13
-                        color: form.theme.text
-                    }
-                    ToolButton {
-                        implicitWidth: 22
-                        implicitHeight: 22
-                        text: "×"
-                        Accessible.name: form.sioul.textWith("contact-category-remove", "category", tag.modelData)
-                        onClicked: form.chosen = form.chosen.filter(c => c !== tag.modelData)
-                    }
-                }
+                theme: form.theme
+                kind: "group"
+                name: tag.modelData
+                removable: true
+                removeName: form.sioul.textWith("contact-category-remove", "category", tag.modelData)
+                onRemoveAsked: form.chosen = form.chosen.filter(c => c !== tag.modelData)
             }
         }
     }

@@ -25,6 +25,7 @@ On computers for now.
 - On the left, your **folders**; **Every bookmark** shows them all. **New folder…**, **Rename the folder…**, **Remove the folder** (only when it is empty).
 - On the right, the bookmarks of the folder chosen, the latest changed first: the title, the site or the file's name, the categories, and one line of the last capture ("Captured 2026-12-03 · 35 pages"). Nothing turns red, nothing is "stale": an old capture is an old capture.
 - A field filters by words of a title, an address or a note; a list filters by category.
+- Each category shows with its icon and its colour, if you gave it one: Bookmarks ⚙ (beside **Write them out…**) lists the categories in use, each with **Icon and colour…**. Bookmarks keep their own set of categories.
 - **Add a bookmark**: **A web address** or **A file** (a PDF stays a PDF, and its text is read on your computer), its title (the page's or the file's name when left empty), its folder ("Health/Hosts"), categories separated by commas. **Capture it now**, ticked for an address, opens the page and captures it once it has loaded.
 
 A press on a bookmark opens its card: **The page** (its address, **Open** in Sioul's view, **Open in the browser**) or **The file** (its name and its text); **Captures**, the newest first, each with **Read** and ⋮ (**Keep this one**, **Keep it from AI agents**, **Remove this capture**); its title, folder and categories, changed in place; its **Note**; its **Ties**.

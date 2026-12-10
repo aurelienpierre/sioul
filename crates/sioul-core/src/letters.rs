@@ -402,6 +402,10 @@ pub struct Letter {
     /// when filed. Written only when true (`linked = true`); an older Sioul
     /// reads the file without it, and files such a scan as it files any.
     pub linked: bool,
+    /// Its tags, the person's own words, each with its look (docs/looks.md):
+    /// letters keep their own set. Written only when given; an older Sioul
+    /// reads the file without them, and drops them when it writes it again.
+    pub tags: Vec<String>,
 }
 
 impl Letter {
@@ -545,6 +549,7 @@ impl Letters {
                     task_elsewhere: text_of(t, "task_elsewhere"),
                     problem: text_of(t, "problem"),
                     linked: t.get("linked").and_then(toml::Value::as_bool).unwrap_or(false),
+                    tags: crate::looks::tags_of(t.get("tags")),
                 })
             })
             .collect();
@@ -642,6 +647,9 @@ impl Letters {
             }
             if l.linked {
                 t["linked"] = toml_edit::value(true);
+            }
+            if let Some(tags) = crate::looks::tags_array(&l.tags) {
+                t["tags"] = toml_edit::value(tags);
             }
             list.push(t);
         }
@@ -792,6 +800,26 @@ mod tests {
         assert!(!Letters::load(&root).unwrap().list[0].linked);
         let _ = std::fs::remove_dir_all(&root);
         let _ = std::fs::remove_dir_all(&elsewhere);
+    }
+
+    /// A letter's tags (docs/looks.md): written as a list only when given,
+    /// each once, read back; a file without them reads as before, untagged.
+    #[test]
+    fn a_letter_s_tags_are_kept() {
+        let root = std::env::temp_dir().join(format!("sioul-letters-tags-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        let mut letters = Letters::load(&root).unwrap();
+        letters.put(Letter { id: "tax".into(), file: "letters/tax.pdf".into(), status: "new".into(), tags: vec!["Taxes".into(), " taxes ".into(), "home".into()], ..Letter::default() });
+        letters.put(Letter { id: "bare".into(), file: "letters/bare.pdf".into(), status: "new".into(), ..Letter::default() });
+        letters.save().unwrap();
+        let text = std::fs::read_to_string(Letters::folder(&root).join(MANIFEST)).unwrap();
+        assert!(text.contains("tags = [\"Taxes\", \"home\"]"), "{text}");
+        assert_eq!(text.matches("tags").count(), 1, "{text}");
+        let again = Letters::load(&root).unwrap();
+        assert_eq!(again.get("tax").unwrap().tags, ["Taxes", "home"]);
+        assert!(again.get("bare").unwrap().tags.is_empty());
+        let _ = std::fs::remove_dir_all(&root);
     }
     /// A letter's task as a Google list knows it: noted beside the letter at
     /// the sync (`note_elsewhere`), read back, written only when new, and

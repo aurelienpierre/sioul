@@ -46,7 +46,8 @@ In words, never in red:
 - **File**: a scan or a photo, copied into your papers (on a phone or a tablet, from wherever Android's file chooser reaches: its storage, Downloads, a cloud's app);
 - **Issued on** and **Valid until**. For a passport, an identity card or a warranty, an end is proposed from the issue when you give none;
 - **For**: you, or your people, several at once (a joint tax notice, a lease of two), or **New person…** ([Your people](contacts.md#household));
-- **Notes**.
+- **Notes**;
+- **Tags**: your own words, "car", "home", typed with commas between them, then Enter; × takes one off. Each tag shows in the paper's row, with its icon and its colour if you gave it one in Papers ⚙ ([Icons and colours](#tags-looks)).
 
 From a message, **Keep in papers** beside an attachment does the same: the antivirus checks the file, it is kept, and the form opens with a name and a kind guessed from the file's name and the subject. You only say what cannot be guessed.
 
@@ -109,8 +110,13 @@ Then:
 - **Into the agenda**, for an appointment;
 - **A payment…**: a payment in your budgets, its form filled from what the letter says ([Mail about money](budgets.md#mail-about-money));
 - **For…**: whom it is for, when it is one of your people: its address block's name is read ("For Léa"), and you can tick others;
+- **Tags…**: your own words for it, as a paper's (a filed letter has **Tags…** too, beside **See the scan**);
 - the project it belongs to;
 - **Done, filed**: the scan moves to `<year>/` in the letters' folder, named by its day, its sender and its kind; its text is kept. A linked scan stays where it is. The letter then shows among those filed, under its year, its scan one click away.
+
+### Icons and colours {#tags-looks}
+
+Papers and letters each keep their own tags: a paper's "car" and a letter's "car" are two tags. In Papers ⚙ and Letters ⚙, the last block lists the tags in use, each with **Icon and colour…**: an icon of KDE's Breeze set shows before its name, and a colour if you want one; with neither, the tag is its name alone, in the text's colour. Every device shows the same looks.
 
 A date read wrong is put right from the letter's date in the Agenda: its card's **Edit** opens a small form, until the letter has its task or its event ([Dates asked of you](agenda.md#dates)).
 

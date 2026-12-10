@@ -45,6 +45,8 @@ struct PaperView {
     can_renew: bool,
     /// Kept by a rule where no antivirus could check its file: said so on it.
     unchecked: bool,
+    /// Its tags, each shown with its look (docs/looks.md).
+    tags: Vec<String>,
 }
 
 #[derive(Serialize)]
@@ -108,6 +110,7 @@ fn view_of(wallet: &Wallet, paper: &Paper, holders: &sioul_core::persons::Holder
         renewal: paper.renewal.clone(),
         can_renew: paper.renewal.is_empty() && paper.renew_from().is_some(),
         unchecked: paper.unchecked,
+        tags: paper.tags.clone(),
     }
 }
 
@@ -164,6 +167,10 @@ struct PaperEdit {
     texts: Vec<String>,
     #[serde(default)]
     notes: String,
+    /// Its tags as typed, "car, home", each once; unsaid (a caller without
+    /// the field), those it had.
+    #[serde(default)]
+    tags: Option<String>,
 }
 
 /// A paper saved: new when `id` is empty; returns what went wrong, else "".
@@ -237,6 +244,7 @@ fn save_edit(id: &str, edit: &PaperEdit) -> Result<String, String> {
             // Written by the wallet from the kind (`Kind::newer`).
             measure: String::new(),
             unchecked,
+            tags: edit.tags.as_deref().map_or_else(|| old.tags.clone(), sioul_core::looks::tags_written),
         };
         wallet.put(paper)
     });

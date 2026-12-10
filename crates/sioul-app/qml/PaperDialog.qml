@@ -58,6 +58,7 @@ SafeDialog {
         issuedField.date = ""
         untilField.date = ""
         notesArea.text = ""
+        tagsField.tags = []
         form.open()
         titleField.forceActiveFocus()
     }
@@ -75,6 +76,7 @@ SafeDialog {
         issuedField.date = paper.issued
         untilField.date = paper.until
         notesArea.text = paper.notes
+        tagsField.tags = (paper.tags || []).slice()
         form.open()
     }
 
@@ -239,6 +241,21 @@ SafeDialog {
                     radius: 3
                 }
             }
+            // Its tags, each with its look (docs/looks.md): papers keep their own set.
+            Label {
+                Layout.alignment: Qt.AlignTop
+                Layout.topMargin: 6
+                text: form.sioul.text("papers-tags")
+                color: form.theme.muted
+            }
+            TagField {
+                id: tagsField
+
+                Layout.fillWidth: true
+                sioul: form.sioul
+                theme: form.theme
+                kind: "paper"
+            }
             Label {
                 visible: form.problem !== ""
                 Layout.columnSpan: 2
@@ -270,7 +287,7 @@ SafeDialog {
                     highlighted: true
                     text: form.sioul.text("ui-save")
                     onClicked: {
-                        const edit = { kind: form.kinds[kindChoice.currentIndex].id, title: titleField.text, file: form.file, issued: issuedField.date, until: untilField.date, for: form.chosen.length > 0 || form.texts.length > 0 ? form.chosen : ["me"], texts: form.texts, notes: notesArea.text }
+                        const edit = { kind: form.kinds[kindChoice.currentIndex].id, title: titleField.text, file: form.file, issued: issuedField.date, until: untilField.date, for: form.chosen.length > 0 || form.texts.length > 0 ? form.chosen : ["me"], texts: form.texts, notes: notesArea.text, tags: tagsField.written() }
                         form.problem = form.sioul.savePaper(form.paperId, JSON.stringify(edit))
                         if (form.problem === "") {
                             form.close()

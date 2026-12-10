@@ -21,7 +21,7 @@ description: Supplies in Sioul - what you use up or sell (stamps, envelopes, car
 
 - **For now**, first: the supplies of what now is for (work in working hours, your admin in its hours, leisure the rest of the time: [Hours](hours.md)), by category, one line each: its name, how many are left once the open tasks have what they plan ("9 left"), "4 planned" when some is, and a quiet "low" or "none left". How many are kept for other times is one line under them.
 - **All supplies**, one tab away: every supply whatever the hour, with what is in stock, when it is low and its prices; the archived folded at the end.
-- **⚙**: **Tasks to resupply go to**: a task list, else where Health's errands go; **Compare prices with**: the address **Compare prices** opens.
+- **⚙**: **Tasks to resupply go to**: a task list, else where Health's errands go; **Compare prices with**: the address **Compare prices** opens; **Categories' icons and colours**: each category in use, with **Icon and colour…**. A category's icon shows before its name, at the head of its group, and its colour if you gave it one.
 - **Read a code**: a product found or made from its barcode ([Codes](#codes)).
 
 ## A supply {#a-supply}

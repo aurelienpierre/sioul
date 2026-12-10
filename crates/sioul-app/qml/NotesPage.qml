@@ -1178,16 +1178,47 @@ Item {
                             elide: Text.ElideRight
                             color: page.theme.text
                         }
-                        // Its path and its tags: a long path loses its middle, never its
-                        // file's name nor its tags, and never widens the panel.
+                        // Its path: a long path loses its middle, never its file's name,
+                        // and never widens the panel.
                         Label {
+                            objectName: "notePath"
                             Layout.fillWidth: true
                             Layout.preferredWidth: 0
-                            text: page.note ? page.note.path + (page.note.tags.length > 0 ? "  ·  #" + page.note.tags.join("  #") : "") : ""
+                            text: page.note ? page.note.path : ""
                             textFormat: Text.PlainText
                             elide: Text.ElideMiddle
                             font.pixelSize: 12
                             color: page.theme.muted
+                        }
+                        // Its tags, each with its icon and colour if given (TagChip.qml,
+                        // docs/looks.md), wrapping rather than widening the panel.
+                        Loader {
+                            active: page.note !== null && (page.note.tags || []).length > 0
+                            visible: active
+                            Layout.fillWidth: true
+                            Layout.preferredWidth: 0
+
+                            sourceComponent: Component {
+                                Flow {
+                                    objectName: "noteTags"
+                                    spacing: 6
+
+                                    Repeater {
+                                        model: page.note ? page.note.tags || [] : []
+
+                                        delegate: TagChip {
+                                            required property string modelData
+
+                                            theme: page.theme
+                                            kind: "note"
+                                            name: modelData
+                                            prefix: "#"
+                                            quiet: true
+                                            pixelSize: 12
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                     // A picture, a PDF, a sound, an office document: also with the desktop's own application.

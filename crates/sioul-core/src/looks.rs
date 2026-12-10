@@ -4,7 +4,8 @@
 //! Tags' looks (docs/looks.md): the icon and the colour a tag may take, one
 //! model for every type of thing a person sorts, each type with a set of its
 //! own: mail's topics, tasks' and events' categories, notes' tags,
-//! bookmarks' categories.
+//! bookmarks' categories, contacts' groups, supplies' categories, papers'
+//! and letters' tags.
 //!
 //! - **Monochrome by default**: a tag shows its name alone, in the text's
 //!   colour. An icon and a colour are each a choice, made in the tag's
@@ -39,8 +40,16 @@ pub const CATEGORY: &str = "category";
 pub const NOTE: &str = "note";
 /// Bookmarks' categories.
 pub const BOOKMARK: &str = "bookmark";
-/// Every type whose tags may take a look.
-pub const KINDS: &[&str] = &[TOPIC, CATEGORY, NOTE, BOOKMARK];
+/// Contacts' groups (vCard's `CATEGORIES`).
+pub const GROUP: &str = "group";
+/// Supplies' categories (a supply's one `category`).
+pub const SUPPLY: &str = "supply";
+/// Papers' tags (the wallet's `tags`).
+pub const PAPER: &str = "paper";
+/// Letters' tags (the letters' file's `tags`).
+pub const LETTER: &str = "letter";
+/// Every type whose tags may take a look, each with a set of its own.
+pub const KINDS: &[&str] = &[TOPIC, CATEGORY, NOTE, BOOKMARK, GROUP, SUPPLY, PAPER, LETTER];
 
 /// A tag's look (`[looks.<type>.<tag>]`): no icon and no colour by default.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
@@ -64,6 +73,50 @@ impl TagLook {
 /// name trimmed and in lower case, as names differing in case are one tag.
 pub fn key(kind: &str, name: &str) -> String {
     if kind == TOPIC { name.trim().to_string() } else { name.trim().to_lowercase() }
+}
+
+/// Tags as a person writes them, "Car, home, car": each trimmed, each once
+/// (compared without case, the first spelling kept), in the order written.
+pub fn tags_written(text: &str) -> Vec<String> {
+    tags_kept(text.split(',').map(str::to_string))
+}
+
+/// `names` each trimmed, each once (compared without case), none empty.
+pub fn tags_kept(names: impl IntoIterator<Item = String>) -> Vec<String> {
+    let mut seen = std::collections::HashSet::new();
+    names.into_iter().map(|n| n.trim().to_string()).filter(|n| !n.is_empty() && seen.insert(n.to_lowercase())).collect()
+}
+
+/// The tags of a type in use, as its ⚙ lists them: each once, sorted
+/// without case.
+pub fn tags_in_use(names: impl IntoIterator<Item = String>) -> Vec<String> {
+    let mut out = tags_kept(names);
+    out.sort_by_key(|n| n.to_lowercase());
+    out
+}
+
+/// A paper's or a letter's tags as its file holds them: a list of words, or
+/// one line of words separated by commas, as a hand may write it; anything
+/// else, none.
+pub fn tags_of(item: Option<&toml::Value>) -> Vec<String> {
+    match item {
+        Some(toml::Value::Array(list)) => tags_kept(list.iter().filter_map(toml::Value::as_str).map(str::to_string)),
+        Some(toml::Value::String(line)) => tags_written(line),
+        _ => Vec::new(),
+    }
+}
+
+/// `tags_of` for a record serde reads (`papers::Paper`): never a reason the
+/// whole file fails to read.
+pub fn tags_lenient<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Vec<String>, D::Error> {
+    let item = Option::<toml::Value>::deserialize(d).unwrap_or(None);
+    Ok(tags_of(item.as_ref()))
+}
+
+/// Tags as a file writes them, none when there are none (the key left out).
+pub fn tags_array(tags: &[String]) -> Option<toml_edit::Array> {
+    let kept = tags_kept(tags.iter().cloned());
+    (!kept.is_empty()).then(|| kept.iter().map(String::as_str).collect())
 }
 
 /// A colour a look may take: "#rrggbb".
@@ -309,6 +362,36 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir.join("config.toml")
+    }
+
+    /// Each type keeps its own set: a look given to a contacts' group, a
+    /// supply's category, a paper's or a letter's tag is that type's alone;
+    /// a note's tag of the same name keeps its own. An unknown type is refused.
+    #[test]
+    fn each_type_keeps_its_own_set() {
+        let path = scratch("sets");
+        std::fs::write(&path, "language = \"en\"\n").unwrap();
+        for kind in [GROUP, SUPPLY, PAPER, LETTER] {
+            set(&path, kind, "Family", &TagLook { icon: Some("go-home".into()), colour: None }).unwrap();
+        }
+        let config = Config::load(&path).unwrap();
+        for kind in [GROUP, SUPPLY, PAPER, LETTER] {
+            assert_eq!(look(&config, kind, "family").icon.as_deref(), Some("go-home"), "{kind}");
+        }
+        assert!(look(&config, NOTE, "Family").is_plain(), "a note's tag of that name keeps its own look");
+        assert!(set(&path, "garden", "Family", &TagLook::default()).is_err());
+    }
+
+    /// Tags as typed, as a file holds them and as a ⚙ lists them: each
+    /// trimmed, each once without regard to case, the first spelling kept.
+    #[test]
+    fn tags_are_each_kept_once() {
+        assert_eq!(tags_written(" Car, home,, car ,Home"), ["Car", "home"]);
+        assert_eq!(tags_in_use(["school".to_string(), "Admin".into(), "admin".into(), " ".into()]), ["Admin", "school"]);
+        assert_eq!(tags_of(Some(&toml::Value::Array(vec!["a".into(), toml::Value::Integer(3), "A".into()]))), ["a"]);
+        assert!(tags_of(Some(&toml::Value::Integer(3))).is_empty() && tags_of(None).is_empty());
+        assert!(tags_array(&[" ".to_string()]).is_none());
+        assert_eq!(tags_array(&["Car".to_string(), "car".into()]).unwrap().to_string(), "[\"Car\"]");
     }
 
     /// No look said: no icon, no colour, the text's colour.

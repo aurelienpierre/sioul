@@ -4,7 +4,9 @@
 // Tags' looks (docs/looks.md): the chip every list shows (TagChip.qml),
 // monochrome and without an icon by default; the one editing block
 // (TagLookEditor.qml) and the categories' block that opens it
-// (TagLooksSettings.qml), at a phone's width and a computer's. A stand-in
+// (TagLooksSettings.qml), at a phone's width and a computer's; another
+// type's block, its own set of tags; the field a paper's and a letter's
+// tags are written in (TagField.qml). A stand-in
 // for Sioul keeps the looks as the shared settings would and gives them back
 // to the theme. Run by tools/qml-test.sh.
 
@@ -37,6 +39,10 @@ Item {
         }
         function taskChoices(keep) {
             return JSON.stringify({ projects: [], kinds: [], categories: ["Errands", "Garden"] })
+        }
+        // Each type's own tags in use (`work::tags_in_use`).
+        function tagsInUse(kind) {
+            return JSON.stringify(kind === "note" ? ["recipes", "school"] : [])
         }
         function iconSearch(query) {
             return query === "bank" ? JSON.stringify([{ name: "view-bank", folder: "actions", coloured: false }, { name: "view-bank-add", folder: "actions", coloured: false }]) : "[]"
@@ -85,6 +91,17 @@ Item {
             sioul: mock
             theme: testTheme
             kind: "category"
+        }
+    }
+
+    Component {
+        id: fieldComponent
+
+        TagField {
+            sioul: mock
+            theme: testTheme
+            kind: "paper"
+            width: 400
         }
     }
 
@@ -171,6 +188,43 @@ Item {
                 dialog.close()
                 tryCompare(dialog, "visible", false)
             }
+        }
+    
+        // Notes ⚙'s block: the notes' own tags in use, and those given a look,
+        // never the categories tasks and events share; the empty line its own.
+        function test_each_type_s_block_lists_its_own_tags() {
+            testTheme.tagLooks = ({ note: { garden: { icon: "love", colour: "", coloured: false } }, category: { errands: { icon: "package", colour: "", coloured: false } } })
+            const block = createTemporaryObject(blockComponent, root, { width: 412, kind: "note" })
+            block.read()
+            tryVerify(() => named(block, "tagLooksRow:recipes") !== null)
+            compare(block.names, ["recipes", "school", "garden"])
+            verify(named(block, "tagLooksRow:Errands") === null, "the categories are Tasks ⚙'s")
+            const none = createTemporaryObject(blockComponent, root, { width: 412, kind: "letter" })
+            none.read()
+            compare(none.names, [])
+        }
+
+        // A paper's tags being written: typed with commas, added on Enter, each
+        // once; × takes one off; what is still typed counts on Save.
+        function test_tags_are_written_each_once() {
+            testTheme.tagLooks = ({ paper: { car: { icon: "love", colour: "", coloured: false } } })
+            const field = createTemporaryObject(fieldComponent, root, { tags: ["Car"] })
+            const input = named(field, "tagFieldInput")
+            input.text = "home, car , Taxes"
+            input.accepted()
+            compare(field.tags, ["Car", "home", "Taxes"])
+            compare(input.text, "")
+            const chips = []
+            const flow = named(field, "tagFieldChips")
+            for (let i = 0; i < flow.children.length; ++i)
+                if (flow.children[i].objectName === "tagChip")
+                    chips.push(flow.children[i])
+            compare(chips.length, 3)
+            compare(chips[0].iconName, "love", "its look in the form too")
+            chips[1].removeAsked()
+            compare(field.tags, ["Car", "Taxes"])
+            input.text = "garage"
+            compare(field.written(), "Car, Taxes, garage")
         }
     }
 }

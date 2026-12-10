@@ -209,6 +209,12 @@ Item {
                     text: page.sioul.text("bookmarks-export")
                     onClicked: exportFolder.open()
                 }
+                // Its categories' icons and colours (`looks.bookmark`, docs/looks.md).
+                SettingsButton {
+                    sioul: page.sioul
+                    theme: page.theme
+                    view: "bookmarks"
+                }
             }
             RowLayout {
                 visible: page.shown.bookmarks.length > 0
@@ -286,11 +292,40 @@ Item {
                             }
                             Label {
                                 Layout.fillWidth: true
-                                text: [row.modelData.place].concat(row.modelData.categories).concat(row.modelData.line !== "" ? [row.modelData.line] : []).join(" · ")
+                                text: [row.modelData.place].concat(row.modelData.line !== "" ? [row.modelData.line] : []).join(" · ")
                                 textFormat: Text.PlainText
                                 elide: Text.ElideRight
                                 font.pixelSize: 12
                                 color: page.theme.muted
+                            }
+                            // Its categories, each with its icon and colour if given (TagChip.qml, docs/looks.md).
+                            Loader {
+                                active: (row.modelData.categories || []).length > 0
+                                visible: active
+                                Layout.fillWidth: true
+
+                                sourceComponent: Component {
+                                    Flow {
+                                        objectName: "bookmarkTags"
+                                        spacing: 6
+
+                                        Repeater {
+                                            model: row.modelData.categories
+
+                                            delegate: TagChip {
+                                                required property string modelData
+
+                                                theme: page.theme
+                                                kind: "bookmark"
+                                                name: modelData
+                                                prefix: "#"
+                                                framed: false
+                                                quiet: true
+                                                pixelSize: 12
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
                         Button {
