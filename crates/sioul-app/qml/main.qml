@@ -7994,7 +7994,13 @@ SioulWindow {
             // The form's Save, its question pictured and answered Save, as a press would.
             function invSave(tag) {
                 return [
-                    () => agendaPage.eventForm().save(),
+                    () => {
+                        const form = agendaPage.eventForm()
+                        if (form.visible)
+                            form.save()
+                        else
+                            grabber.invLog(tag + " not saved: its form is closed")
+                    },
                     () => {},
                     () => {},
                     () => {
@@ -8031,7 +8037,13 @@ SioulWindow {
                         () => {
                             const form = agendaPage.eventForm()
                             form.fill(plan.title, plan.from, plan.to, "")
-                            grabber.invLog("make " + e.name + " calendar", form.chooseCalendar(e.calendar))
+                            const at = form.chooseCalendar(e.calendar)
+                            grabber.invLog("make " + e.name + " calendar", at)
+                            // Not offered here: nothing is made, the form closed unsaved.
+                            if (at < 0) {
+                                form.close()
+                                return
+                            }
                             for (const g of e.guests)
                                 form.addGuest(g)
                             grabber.invLog("make " + e.name + " form", form.form())

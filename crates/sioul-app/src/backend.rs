@@ -10571,6 +10571,11 @@ impl qobject::Sioul {
         // problem's detail and its Details… (make-demo.py --extension; pictures alone; docs/extensions.md),
         // "bookmarks" the Bookmarks page and its add form (pictures alone; docs/bookmarks.md),
         // "extension-tasks" Settings ▸ Extensions with the GitHub extension's sets of tasks and a task it brought (make-demo.py --github; pictures alone; docs/extensions.md), on a demo profile only.
+        // The invitations' scripted run (branch invitations-run only, never landed): offline as
+        // the others, or on a real profile with the network when SIOUL_INV_RUN says it is meant.
+        if steps.starts_with("inv-") && (offline() || std::env::var_os("SIOUL_INV_RUN").is_some()) {
+            return QString::from(&steps);
+        }
         if cfg!(feature = "insecure-test-tls") || steps == "demo" || steps == "phone" || steps == "drag" || (["extension-tasks", "porch-notices", "taskform", "review", "site-open", "site-quit", "site-during", "site-share", "site-devices", "site-colour", "rail", "pauses", "blocks", "unsubscribe", "leave-spam", "attention", "line", "share-panel", "join", "share-send", "spam", "mail-search", "mail-filters", "rules", "security-key", "health-gpg", "calls", "words", "movetask", "compose", "texts", "ai", "health", "tiles", "attachments", "projects-file", "memory", "bitwarden-wait", "tray", "notes-shared", "microsoft", "reach", "steps", "checklist", "composed", "pair", "agenda", "cards", "taskviews", "mail-open", "safe-area", "mailbox", "mailbox-measure", "speed", "window-reads", "budgets-page", "money-tabs", "chain", "letters-page", "persons", "crud", "availability", "topics", "timeline", "eventcard", "invite", "contact-address", "contact-card", "hours", "ties", "rest", "rest-shared", "invoices", "shell", "views", "address-books", "phones", "calendars", "storage", "downloads", "household", "notes-find", "search-tabs", "extension-log", "bookmarks"].contains(&steps.as_str()) && offline()) {
             return QString::from(&steps);
         }
