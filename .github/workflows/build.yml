@@ -554,3 +554,58 @@ jobs:
           else
             $py tools/affected-tests.py --ci --part app --cargo-arg=--release --cargo-arg=--locked --all
           fi
+
+  # The window's QML tests (tools/qml-test.sh, docs/building.md): each part on
+  # a stand-in for Sioul, offscreen, with no program built. A push to main runs
+  # those that name a file changed since the last green run; a run by hand on
+  # another branch, those that name a file the branch changed since it left
+  # main; the weekly run and a run by hand on main, every one. The tests that
+  # name "qml-test: accessibility" run on a headless Weston.
+  qml-tests:
+    name: QML tests
+    needs: scope
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ inputs.ref }}
+          fetch-depth: 0
+
+      # Weston and a D-Bus session for the tests with an assistive tool listening;
+      # the libraries Qt WebEngine and Qt Multimedia load with, for the pages that import them.
+      - name: Linux packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends weston dbus libxkbcommon0 libnss3 libasound2t64 libxkbfile1 libxcomposite1 libxdamage1 libxrandr2 libxtst6 libgbm1 libxshmfence1
+
+      - name: Qt
+        uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          modules: qtwebengine qtwebchannel qtpositioning qtmultimedia qtlocation qtpdf qtimageformats
+          cache: true
+          aqtsource: git+https://github.com/miurahr/aqtinstall.git@076e1659807d0b362a3ed684d54c2e9c775eb9c7
+
+      - name: The QML tests that can see the change
+        env:
+          BASE: ${{ needs.scope.outputs.base }}
+          REF: ${{ github.ref }}
+        run: |
+          export QMLTESTRUNNER="$QT_ROOT_DIR/bin/qmltestrunner"
+          base=$BASE
+          if [ -z "$base" ] && [ "$REF" != refs/heads/main ] && [ "${{ github.event_name }}" = workflow_dispatch ]; then
+            git fetch --no-tags origin main
+            base=$(git merge-base origin/main HEAD)
+            echo "A branch: the QML tests that name what it changed since $base."
+          fi
+          if [ -z "$base" ]; then
+            bash tools/qml-test.sh
+            exit
+          fi
+          tests=$(python3 tools/affected-tests.py --dry-run "$base" HEAD | sed -n 's|^  run: tools/qml-test.sh ||p')
+          if [ -z "$tests" ]; then
+            echo "No QML test names what changed."
+            exit 0
+          fi
+          bash tools/qml-test.sh $tests
