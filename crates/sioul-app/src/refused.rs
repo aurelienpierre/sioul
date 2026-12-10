@@ -24,8 +24,8 @@ fn now() -> i64 {
     sioul_core::zone::now().timestamp().as_second()
 }
 
-/// The lines of the log, the last tried first: all (""), an account's
-/// ("<account>"), or one calendar's, list's or address book's ("<account>/<id>").
+/// The lines of the log, the last tried first: all (`""`), an account's
+/// (`"<account>"`), or one calendar's, list's or address book's (`"<account>/<id>"`).
 pub(crate) fn log_json(filter: &str) -> String {
     let log = refused::Log::load(&unsent::log_path());
     let config = load_config();
@@ -42,8 +42,8 @@ pub(crate) fn entry_json(key: &str) -> String {
 }
 
 /// The line of one item, for its card's "Not on its server yet · Why": by
-/// its file here, or by its address ("sioul:task/<UID>", "sioul:event/<UID>",
-/// "sioul:contact/<UID>"); "" when it has none.
+/// its file here, or by its address (`"sioul:task/<UID>"`, `"sioul:event/<UID>"`,
+/// `"sioul:contact/<UID>"`); `""` when it has none.
 pub(crate) fn of_item(item: &str) -> String {
     let log = refused::Log::load(&unsent::log_path());
     let uid = ["sioul:task/", "sioul:event/", "sioul:contact/"].iter().find_map(|p| item.strip_prefix(p)).map(|u| percent_decoded(u));
@@ -238,7 +238,7 @@ fn sync_soon(qt: &QtThread, shared: &Arc<Shared>, entry: &Entry) {
 }
 
 /// A way out taken (`way`: `refused::Way::word`; `arg`: for Move, the place
-/// chosen, "<account>/<id>"): "" once done, said on the status line with
+/// chosen, `"<account>/<id>"`): `""` once done, said on the status line with
 /// Undo where one exists; else what went wrong, said in the card.
 pub(crate) fn act(qt: &QtThread, shared: &Arc<Shared>, key: &str, way: &str, arg: &str) -> String {
     let Some(entry) = refused::Log::load(&unsent::log_path()).get(key).cloned() else { return say("refused-gone", &[]) };
