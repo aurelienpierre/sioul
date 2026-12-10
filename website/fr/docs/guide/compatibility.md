@@ -13,7 +13,7 @@ Sioul parle des normes ouvertes : il fonctionne donc avec la plupart des serve
 - **Limite** : ce qui ne marche pas, ou moins bien, et pourquoi.
 - **Non pris en charge** : pas construit.
 
-Rien ici ne va au-delà de ce qui est construit. Les normes derrière chaque ligne, et où chaque essai est consigné : [la note de conception](https://sioul.aurelienpierre.com/dev/compatibility.html) (en anglais). Lesquelles de ces parties sont dans la version que vous pouvez télécharger (la 0.1.0), et lesquelles seulement dans la version en développement : [Ce qui est construit, et jusqu’où c’est essayé](status.md). Lesquelles de ces parties sont dans la version que vous pouvez télécharger (la 0.1.0), et lesquelles seulement dans la version en développement : [Ce qui est construit, et jusqu’où c’est essayé](status.md).
+Rien ici ne va au-delà de ce qui est construit. Les normes derrière chaque ligne, et où chaque essai est consigné : [la note de conception](https://sioul.aurelienpierre.com/dev/compatibility.html) (en anglais). Lesquelles de ces parties sont dans la version que vous pouvez télécharger (la 0.4.0), et lesquelles seulement dans la version en développement : [Ce qui est construit, et jusqu’où c’est essayé](status.md).
 
 ## En bref {#in-short}
 

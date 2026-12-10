@@ -13,7 +13,7 @@ Sioul speaks open standards, so it works with most servers, and beside the progr
 - **Limit**: what does not work, or works less, and why.
 - **Not supported**: not built.
 
-Nothing here goes beyond what is built. The standards behind each line, and where each test is recorded: [the design note](../dev/compatibility.md). Which of these parts are in the version you can download (0.1.0), and which only in the version being developed: [What is built, and how far it was tried](status.md).
+Nothing here goes beyond what is built. The standards behind each line, and where each test is recorded: [the design note](../dev/compatibility.md). Which of these parts are in the version you can download (0.4.0), and which only in the version being developed: [What is built, and how far it was tried](status.md).
 
 ## In short
 
