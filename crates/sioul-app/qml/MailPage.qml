@@ -2997,27 +2997,13 @@ Item {
                     anchors.right: parent.right
                     anchors.top: phoneSubject.bottom
                     anchors.topMargin: 2
-                    // Room for its topic's icon (docs/looks.md), drawn at its left.
-                    leftPadding: phoneTopicIcon.visible ? phoneTopicIcon.width + 4 : 0
                     text: page.quietWord(phoneRow.model)
                     textFormat: Text.PlainText
                     elide: Text.ElideRight
                     font.pixelSize: 12
+                    // Its topic's colour, if chosen (docs/looks.md); no icon on a phone's
+                    // row, which keeps to twelve objects (test_a_phone_s_mailbox).
                     color: phoneRow.model.trust_level === "forged" || phoneRow.model.undelivered ? page.theme.forged : page.topicLook(phoneRow.model) !== null && page.topicLook(phoneRow.model).colour !== "" ? page.theme.tagColour(page.topicLook(phoneRow.model).colour) : page.theme.muted
-
-                    TagChip {
-                        id: phoneTopicIcon
-
-                        visible: page.topicLook(phoneRow.model) !== null && page.topicLook(phoneRow.model).icon !== ""
-                        anchors.left: parent.left
-                        anchors.verticalCenter: parent.verticalCenter
-                        theme: page.theme
-                        kind: "topic"
-                        key: phoneRow.model.topic_id || ""
-                        framed: false
-                        quiet: true
-                        pixelSize: 12
-                    }
                 }
             }
         }
