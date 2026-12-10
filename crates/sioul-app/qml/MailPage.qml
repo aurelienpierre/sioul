@@ -2526,14 +2526,6 @@ Item {
         id: boxModel
     }
 
-    // An address's marks as text, no item each (§6): its letter on its tint,
-    // the addresses by their places in the page's `addresses` ("0,1").
-    function marksText(marks) {
-        if (!marks || page.box === null || !page.box.addresses)
-            return ""
-        return marks.split(",").map(i => page.box.addresses[Number(i)]).filter(m => !!m).map(m => "<span style=\"background-color:" + page.theme.tints[m.tint % page.theme.tints.length] + "; color:" + page.theme.text + ";\">&nbsp;" + page.theme.escaped(m.letter) + "&nbsp;</span>").join("&#8201;")
-    }
-
     // Its words for screen readers: a row has no text of its own.
     function boxRowWords(row) {
         const marks = row.marks && page.box !== null ? row.marks.split(",").map(i => (page.box.addresses[Number(i)] || {}).title).filter(t => !!t) : []
@@ -2667,16 +2659,8 @@ Item {
                         source: boxRow.model.face
                         name: page.faceName(boxRow.model)
                     }
-                    Label {
-                        id: boxMarks
-
-                        visible: text !== ""
-                        // rich on purpose: the marks' letters on their tints, each letter one of your own addresses' (`mailbox::letters`), escaped.
-                        text: page.marksText(boxRow.model.marks)
-                        textFormat: Text.RichText
-                        font.pixelSize: 11
-                        font.weight: Font.DemiBold
-                    }
+                    // The addresses a message reached are said by the row's left edge and, for
+                    // several, its tooltip and screen-reader name: no letters beside the face.
                     // Unread, and its time has come: a small dot, not bold.
                     Rectangle {
                         Layout.preferredWidth: 7
@@ -2751,7 +2735,7 @@ Item {
                     active: boxRow.narrow
                     visible: active
                     Layout.fillWidth: true
-                    Layout.leftMargin: boxMarks.width + (boxMarks.visible ? 8 : 0) + 7 + 8
+                    Layout.leftMargin: 7 + 8
 
                     // The subject whole on its line; its label and Spam or Not spam under it, never cutting it.
                     sourceComponent: Component {
@@ -2900,13 +2884,9 @@ Item {
                     anchors.right: phoneTime.left
                     anchors.rightMargin: 8
                     anchors.top: parent.top
-                    // Held by several of your addresses: their marks before the name, in
-                    // the same line (rich then, the name escaped); else plain text.
-                    // rich on purpose: the marks' coloured letters, the name escaped; plain text without marks.
-                    text: phoneRow.model.marks ? page.marksText(phoneRow.model.marks) + "&#8201;" + page.theme.escaped(phoneRow.model.who) : phoneRow.model.who
-                    textFormat: phoneRow.model.marks ? Text.RichText : Text.PlainText
-                    // Rich text is never elided: cut at the time's edge instead.
-                    clip: !!phoneRow.model.marks
+                    // Who wrote, plain: the address is the row's left edge.
+                    text: phoneRow.model.who
+                    textFormat: Text.PlainText
                     elide: Text.ElideRight
                     color: phoneRow.model.hostile ? page.theme.muted : page.theme.text
                 }

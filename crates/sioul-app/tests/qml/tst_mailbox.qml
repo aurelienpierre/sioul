@@ -419,8 +419,10 @@ Item {
             const both = rowItem(page, "On both lists")
             // One line: as tall as one line of text and its paddings.
             verify(both.height < 40, "one line: " + both.height)
-            compare((page.marksText(page.listItems[0].marks).match(/<span/g) || []).length, 2, "both addresses' marks, as text")
-            verify(page.marksText(page.listItems[0].marks).indexOf("H") > 0, "each its own letter")
+            // No letters beside the face: the left edge says the address; a screen reader names both.
+            compare(all(both, i => i.textFormat === Text.RichText && (i.text || "").indexOf("<span") >= 0).length, 0, "no address letters in the row")
+            const words = page.boxRowWords(page.listItems[0])
+            verify(words.indexOf(root.marks.work.title) >= 0 && words.indexOf(root.marks.home.title) >= 0, "both addresses named: " + words)
             const areas = find(page, "mailboxAreas")
             verify(areas.visible && find(areas, "areaFilter").text.indexOf("Work") === 0, "the filter says what shows")
             compare(all(page, i => i.objectName === "mailboxResting" || i.objectName === "mailboxShowResting").length, 0, "no resting line")
