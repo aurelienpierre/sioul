@@ -1738,7 +1738,7 @@ SioulWindow {
             property string doneUid: ""
             // A page is shown at one tick and saved at the next, since an image is
             // taken at the next frame.
-            readonly property var steps: ({ "actions": grabber.actions, "pim": grabber.pim, "pgp": grabber.pgp, "tasks": grabber.tasks, "move": grabber.move, "links": grabber.links, "projects": grabber.projects, "map": grabber.map, "duplicates": grabber.duplicates, "sites": grabber.sites, "quiet": grabber.quiet, "folders": grabber.folders, "notes": grabber.notes, "collections": grabber.collections, "health": grabber.health, "movetask": grabber.movetask, "google": grabber.google, "batch-a": grabber.batchA, "export": grabber.exportCsv, "noantivirus": grabber.noAntivirus, "share": grabber.share, "share-join": grabber.shareJoin, "share-two": grabber.shareTwo, "parameters": grabber.parameters, "closed-on": grabber.closedOn, "closed-off": grabber.closedOff, "papers": grabber.papers, "budget": grabber.budget, "energy": grabber.energy, "day": grabber.day, "bitwarden-key": grabber.bitwardenKey, "bitwarden-passkey": grabber.bitwardenPasskey, "bitwarden-choose": grabber.bitwardenChoose, "bitwarden-wait": grabber.bitwardenWait, "tray": grabber.traySteps, "areas": grabber.areas, "presets": grabber.presets, "ownership": grabber.ownership, "zoom": grabber.zoom, "accounts": grabber.accounts, "account-tabs": grabber.accountTabs, "batch-11": grabber.batch11, "contracts": grabber.contracts, "bank": grabber.bankSteps, "porch-money": grabber.porchMoney, "porch-notices": grabber.porchNotices, "letters": grabber.lettersSteps, "letters-act": grabber.lettersAct, "demo": grabber.demo, "phone": grabber.phone, "drag": grabber.dragSteps, "taskform": grabber.taskForm, "tiles": grabber.tilesSteps, "review": grabber.review, "site-open": grabber.siteOpen, "site-quit": grabber.siteQuit, "site-during": grabber.siteDuring, "site-share": grabber.siteShare, "site-devices": grabber.siteDevices, "site-colour": grabber.siteColour, "rail": grabber.railSteps, "pauses": grabber.pauseSteps, "blocks": grabber.blockSteps, "unsubscribe": grabber.unsubscribeSteps, "leave-spam": grabber.leaveSpamSteps, "attention": grabber.attentionSteps, "line": grabber.lineSteps, "compose": grabber.composeSteps, "share-panel": grabber.sharePanel, "join": grabber.joinSteps, "share-send": grabber.shareSend, "spam": grabber.spamSteps, "mail-search": grabber.mailSearchSteps, "mail-filters": grabber.mailFilterSteps, "rules": grabber.rulesSteps, "security-key": grabber.securityKeySteps, "health-gpg": grabber.healthGpgSteps, "calls": grabber.callsSteps, "words": grabber.wordsSteps, "texts": grabber.textsSteps, "ai": grabber.aiSteps, "projects-file": grabber.projectsFileSteps, "attachments": grabber.attachmentSteps, "memory": grabber.memorySteps, "rest": grabber.restSteps, "rest-shared": grabber.restSharedSteps, "notes-shared": grabber.notesSharedSteps, "microsoft": grabber.microsoftSteps, "reach": grabber.reachSteps, "steps": grabber.stepSteps, "checklist": grabber.checklistSteps, "composed": grabber.composedSteps, "pair": grabber.pairSteps, "agenda": grabber.agendaSteps, "cards": grabber.cardSteps, "taskviews": grabber.taskViewSteps, "mail-open": grabber.mailOpenSteps, "mailbox": grabber.mailboxSteps, "mailbox-measure": grabber.mailboxMeasureSteps, "speed": grabber.speedSteps, "window-reads": grabber.speedSteps, "safe-area": grabber.safeAreaSteps, "budgets-page": grabber.budgetsPageSteps, "money-tabs": grabber.moneyTabSteps, "shell": grabber.shellSteps, "views": grabber.viewsSteps, "chain": grabber.chainSteps, "letters-page": grabber.lettersPageSteps, "persons": grabber.personsSteps, "crud": grabber.crudSteps, "availability": grabber.availabilitySteps, "topics": grabber.topicSteps, "timeline": grabber.timelineSteps, "eventcard": grabber.eventCardSteps, "invite": grabber.inviteSteps, "contact-address": grabber.contactAddressSteps, "hours": grabber.hoursSteps, "ties": grabber.tiesSteps, "invoices": grabber.invoicesSteps, "address-books": grabber.addressBookSteps, "contact-card": grabber.contactCardSteps, "phones": grabber.phonesSteps, "calendars": grabber.calendarSteps, "storage": grabber.storageSteps, "downloads": grabber.downloadSteps, "bookmarks": grabber.bookmarkSteps, "household": grabber.householdSteps, "notes-find": grabber.notesFindSteps, "search-tabs": grabber.searchTabSteps, "extension-log": grabber.extensionLogSteps, "extension-tasks": grabber.extensionTaskSteps, "tour": grabber.tourTicks, "tour-pages": grabber.tourTicks, "tour-panels": grabber.tourTicks, "tour-settings": grabber.tourTicks, "tour-reach": grabber.tourTicks, "tour-accounts": grabber.tourTicks, "tour-cards": grabber.tourTicks, "tour-health": grabber.tourTicks })[sioul.grabSteps()] || grabber.pages
+            readonly property var steps: ({ "actions": grabber.actions, "pim": grabber.pim, "pgp": grabber.pgp, "tasks": grabber.tasks, "move": grabber.move, "links": grabber.links, "projects": grabber.projects, "map": grabber.map, "duplicates": grabber.duplicates, "sites": grabber.sites, "quiet": grabber.quiet, "folders": grabber.folders, "notes": grabber.notes, "collections": grabber.collections, "health": grabber.health, "movetask": grabber.movetask, "google": grabber.google, "batch-a": grabber.batchA, "export": grabber.exportCsv, "noantivirus": grabber.noAntivirus, "share": grabber.share, "share-join": grabber.shareJoin, "share-two": grabber.shareTwo, "parameters": grabber.parameters, "closed-on": grabber.closedOn, "closed-off": grabber.closedOff, "papers": grabber.papers, "budget": grabber.budget, "energy": grabber.energy, "day": grabber.day, "bitwarden-key": grabber.bitwardenKey, "bitwarden-passkey": grabber.bitwardenPasskey, "bitwarden-choose": grabber.bitwardenChoose, "bitwarden-wait": grabber.bitwardenWait, "tray": grabber.traySteps, "areas": grabber.areas, "presets": grabber.presets, "ownership": grabber.ownership, "zoom": grabber.zoom, "accounts": grabber.accounts, "account-tabs": grabber.accountTabs, "batch-11": grabber.batch11, "contracts": grabber.contracts, "bank": grabber.bankSteps, "porch-money": grabber.porchMoney, "porch-notices": grabber.porchNotices, "letters": grabber.lettersSteps, "letters-act": grabber.lettersAct, "demo": grabber.demo, "phone": grabber.phone, "drag": grabber.dragSteps, "clipboard": grabber.clipboardSteps, "taskform": grabber.taskForm, "tiles": grabber.tilesSteps, "review": grabber.review, "site-open": grabber.siteOpen, "site-quit": grabber.siteQuit, "site-during": grabber.siteDuring, "site-share": grabber.siteShare, "site-devices": grabber.siteDevices, "site-colour": grabber.siteColour, "rail": grabber.railSteps, "pauses": grabber.pauseSteps, "blocks": grabber.blockSteps, "unsubscribe": grabber.unsubscribeSteps, "leave-spam": grabber.leaveSpamSteps, "attention": grabber.attentionSteps, "line": grabber.lineSteps, "compose": grabber.composeSteps, "share-panel": grabber.sharePanel, "join": grabber.joinSteps, "share-send": grabber.shareSend, "spam": grabber.spamSteps, "mail-search": grabber.mailSearchSteps, "mail-filters": grabber.mailFilterSteps, "rules": grabber.rulesSteps, "security-key": grabber.securityKeySteps, "health-gpg": grabber.healthGpgSteps, "calls": grabber.callsSteps, "words": grabber.wordsSteps, "texts": grabber.textsSteps, "ai": grabber.aiSteps, "projects-file": grabber.projectsFileSteps, "attachments": grabber.attachmentSteps, "memory": grabber.memorySteps, "rest": grabber.restSteps, "rest-shared": grabber.restSharedSteps, "notes-shared": grabber.notesSharedSteps, "microsoft": grabber.microsoftSteps, "reach": grabber.reachSteps, "steps": grabber.stepSteps, "checklist": grabber.checklistSteps, "composed": grabber.composedSteps, "pair": grabber.pairSteps, "agenda": grabber.agendaSteps, "cards": grabber.cardSteps, "taskviews": grabber.taskViewSteps, "mail-open": grabber.mailOpenSteps, "mailbox": grabber.mailboxSteps, "mailbox-measure": grabber.mailboxMeasureSteps, "speed": grabber.speedSteps, "window-reads": grabber.speedSteps, "safe-area": grabber.safeAreaSteps, "budgets-page": grabber.budgetsPageSteps, "money-tabs": grabber.moneyTabSteps, "shell": grabber.shellSteps, "views": grabber.viewsSteps, "chain": grabber.chainSteps, "letters-page": grabber.lettersPageSteps, "persons": grabber.personsSteps, "crud": grabber.crudSteps, "availability": grabber.availabilitySteps, "topics": grabber.topicSteps, "timeline": grabber.timelineSteps, "eventcard": grabber.eventCardSteps, "invite": grabber.inviteSteps, "contact-address": grabber.contactAddressSteps, "hours": grabber.hoursSteps, "ties": grabber.tiesSteps, "invoices": grabber.invoicesSteps, "address-books": grabber.addressBookSteps, "contact-card": grabber.contactCardSteps, "phones": grabber.phonesSteps, "calendars": grabber.calendarSteps, "storage": grabber.storageSteps, "downloads": grabber.downloadSteps, "bookmarks": grabber.bookmarkSteps, "household": grabber.householdSteps, "notes-find": grabber.notesFindSteps, "search-tabs": grabber.searchTabSteps, "extension-log": grabber.extensionLogSteps, "extension-tasks": grabber.extensionTaskSteps, "tour": grabber.tourTicks, "tour-pages": grabber.tourTicks, "tour-panels": grabber.tourTicks, "tour-settings": grabber.tourTicks, "tour-reach": grabber.tourTicks, "tour-accounts": grabber.tourTicks, "tour-cards": grabber.tourTicks, "tour-health": grabber.tourTicks })[sioul.grabSteps()] || grabber.pages
             // The documentation's pictures, on the demo profile (tools/demo/screenshots.sh):
             // each place as it is used, a weekday afternoon. Run again on the profile
             // without hours (make-demo.py --no-hours), where everything comes at once:
@@ -1758,6 +1758,88 @@ SioulWindow {
                 () => grabber.save("health-week"),
                 () => window.close()
             ]
+            // Cut and paste with the keyboard in the window, in a modal card and in a
+            // popover (SIOUL_GRAB_STEPS=clipboard; build.yml's Windows programs, whose
+            // script presses Ctrl+X when the log says "cut now" and Ctrl+V at "paste
+            // now", as a person's keyboard does): what each key did, said in the log,
+            // and the clipboard's own calls where a key did nothing. Two fields made
+            // for it in each place; nothing saved. Then Sioul quits.
+            property var clip: ({ at: 0, phase: 0, waited: 0, made: null })
+            readonly property var clipboardSteps: Array(240).fill(() => grabber.clipboardTick())
+            function clipboardMade(place) {
+                const head = "import QtQuick; import QtQuick.Controls.Basic; "
+                const fields = "TextField { width: 300 } TextField { width: 300 } "
+                if (place === "window")
+                    return Qt.createQmlObject(head + "Column { z: 1000; x: 40; y: 80; spacing: 8; " + fields + "}", window.contentItem, "clipboard-window")
+                const popup = Qt.createQmlObject(head + "Popup { parent: Overlay.overlay; x: 60; y: 120; width: 360; height: 140; focus: true; closePolicy: Popup.NoAutoClose; modal: "
+                                                 + (place === "card") + "; Column { spacing: 8; " + fields + "} }", window.contentItem, "clipboard-" + place)
+                popup.open()
+                return popup
+            }
+            function clipboardTick() {
+                const places = ["window", "card", "popover"]
+                const c = grabber.clip
+                if (c.at >= places.length) {
+                    if (c.phase !== 9) {
+                        c.phase = 9
+                        console.warn("sioul-clipboard: done")
+                        Qt.quit()
+                    }
+                    return
+                }
+                const place = places[c.at]
+                const say = words => console.warn("sioul-clipboard: " + place + " " + words + " (focus: " + window.activeFocusItem + ", window active: " + window.active + ")")
+                if (c.phase === 0) {
+                    if (c.at === 0)
+                        say("copyText probe held: " + sioul.copyText("sioul-clipboard-probe"))
+                    c.made = grabber.clipboardMade(place)
+                    c.phase = 1
+                    return
+                }
+                const column = place === "window" ? c.made : c.made.contentChildren[0]
+                const from = column.children[0]
+                const to = column.children[1]
+                if (c.phase === 1) {
+                    window.requestActivate()
+                    from.text = "Rue des Exemples"
+                    from.forceActiveFocus()
+                    from.selectAll()
+                    c.waited = 0
+                    c.phase = 2
+                    say("cut now")
+                } else if (c.phase === 2) {
+                    if (from.text === "" || ++c.waited > 20) {
+                        if (from.text === "") {
+                            say("Ctrl+X cut the text")
+                        } else {
+                            say("Ctrl+X did nothing, selected: '" + from.selectedText + "'")
+                            from.selectAll()
+                            from.cut()
+                            say("cut() leaves '" + from.text + "'")
+                        }
+                        to.forceActiveFocus()
+                        to.clear()
+                        c.waited = 0
+                        c.phase = 3
+                        say("paste now")
+                    }
+                } else if (c.phase === 3) {
+                    if (to.text !== "" || ++c.waited > 20) {
+                        if (to.text !== "") {
+                            say("Ctrl+V pasted '" + to.text + "'")
+                        } else {
+                            say("Ctrl+V did nothing")
+                            to.paste()
+                            say("paste() gives '" + to.text + "'")
+                        }
+                        if (place !== "window")
+                            c.made.close()
+                        c.made.destroy()
+                        c.at += 1
+                        c.phase = 0
+                    }
+                }
+            }
             // The agenda's Day and Week, one timeline of everything with a time
             // (SIOUL_GRAB_STEPS=agenda; SIOUL_GRAB_PHONE for a phone's, then in
             // landscape): today's Day, its Show menu, the agenda filter's list, Agenda ⚙'s

@@ -124,7 +124,7 @@ Item {
         SafePopup {
             id: card
 
-            parent: Overlay.overlay
+            parent: Basic.Overlay.overlay
             modal: true
             x: 20
             y: 300
@@ -158,7 +158,7 @@ Item {
         Basic.Popup {
             id: popover
 
-            parent: Overlay.overlay
+            parent: Basic.Overlay.overlay
             x: 380
             y: 20
             width: 300
@@ -213,7 +213,7 @@ Item {
             compare(from.text, cut ? "" : words, cut ? "cut takes the text out" : "copy leaves the text")
             to.forceActiveFocus()
             tryCompare(sioulWindow, "activeFocusItem", to, 2000, "the focus in the second field")
-            to.cursorPosition = to.length
+            to.clear()
             if (keys === "standard")
                 keySequence(StandardKey.Paste)
             else

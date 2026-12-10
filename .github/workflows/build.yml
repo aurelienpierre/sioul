@@ -285,6 +285,51 @@ jobs:
             if (-not (Test-Path "bundle\Sioul\$plugin")) { throw "windeployqt left out $plugin" }
           }
 
+      # The window itself, from that folder, on a demo profile of its own: Ctrl+X
+      # and Ctrl+V pressed as a keyboard presses them (SendKeys) in fields of the
+      # window, of a modal card and of a popover (main.qml's step list
+      # "clipboard"), each key's effect read from the window's log.
+      - name: Cut and paste in the window
+        if: runner.os == 'Windows' && github.event_name == 'workflow_dispatch' && inputs.bundle
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:RUNNER_TEMP "clipboard"
+          foreach ($folder in "config", "data", "state", "cache", "grab") { New-Item -ItemType Directory -Force (Join-Path $root $folder) | Out-Null }
+          $env:XDG_CONFIG_HOME = Join-Path $root "config"
+          $env:XDG_DATA_HOME = Join-Path $root "data"
+          $env:XDG_STATE_HOME = Join-Path $root "state"
+          $env:XDG_CACHE_HOME = Join-Path $root "cache"
+          $env:SIOUL_DEMO = "1"
+          $env:SIOUL_GRAB = Join-Path $root "grab"
+          $env:SIOUL_GRAB_STEPS = "clipboard"
+          $log = Join-Path $root "window.log"
+          $out = Join-Path $root "window.out"
+          $window = Start-Process -FilePath bundle\Sioul\sioul-app.exe -PassThru -RedirectStandardError $log -RedirectStandardOutput $out
+          Add-Type -AssemblyName System.Windows.Forms
+          $shell = New-Object -ComObject WScript.Shell
+          $sent = @{}
+          $until = (Get-Date).AddMinutes(8)
+          while (-not $window.HasExited -and (Get-Date) -lt $until) {
+            Start-Sleep -Milliseconds 500
+            $text = Get-Content $log -Raw -ErrorAction SilentlyContinue
+            if (-not $text) { continue }
+            foreach ($asked in [regex]::Matches($text, 'sioul-clipboard: (\w+) (cut|paste) now')) {
+              if ($sent.ContainsKey($asked.Value)) { continue }
+              $sent[$asked.Value] = $true
+              $null = $shell.AppActivate($window.Id)
+              Start-Sleep -Milliseconds 300
+              $keys = if ($asked.Groups[2].Value -eq "cut") { "^x" } else { "^v" }
+              [System.Windows.Forms.SendKeys]::SendWait($keys)
+              Write-Output "pressed $keys for: $($asked.Value)"
+            }
+          }
+          if (-not $window.HasExited) { Write-Output "the window did not quit: stopped"; Stop-Process -Id $window.Id -Force }
+          Write-Output "== the window's log, its clipboard lines and Qt's warnings"
+          Get-Content $log | Select-String -Pattern "sioul-clipboard|clipboard|Clipboard|OleInitialize|qt\.qpa|QWindows|error|Error" | ForEach-Object { $_.Line }
+          $said = Get-Content $log -Raw
+          if ($said -notmatch "sioul-clipboard: done") { throw "the step list did not end" }
+          if ($said -match "did nothing") { throw "a key did nothing in the window (above)" }
+
       # A bundle with what macOS asks of an application that records and calls:
       # without the usage descriptions, macOS ends the program at the first use of
       # the microphone or camera. Signed ad hoc (Apple silicon runs nothing
