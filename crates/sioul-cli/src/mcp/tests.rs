@@ -3434,9 +3434,10 @@ fn notes_reach_agents_masked() {
     assert_eq!(event["isError"], false, "{event}");
     let seen = call(&mut server, "get_event", json!({ "event": event["structuredContent"]["uri"] }));
     for answer in [&got, &seen] {
-        let given = answer.to_string();
+        // The notes alone: a random UID's hex digits may hold "7319" by chance.
         assert_eq!(answer["isError"], false, "{answer}");
-        assert!(given.contains("Door at the back") && given.contains("[code hidden]") && !given.contains("7319") && !given.contains("Ab12Cd34Ef56"), "{given}");
+        let given = answer["structuredContent"]["notes"].as_str().unwrap_or_default().to_string();
+        assert!(given.contains("Door at the back") && given.contains("[code hidden]") && !given.contains("7319") && !given.contains("Ab12Cd34Ef56"), "{answer}");
     }
     // Written back as it was shown, the masks' marks would erase what they hide: refused, nothing written (second review, item 3).
     let shown_notes = got["structuredContent"]["notes"].as_str().unwrap().to_string();
