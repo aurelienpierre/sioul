@@ -1,0 +1,6411 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Sioul adapts the demands of work, institutions and money to the person: mail, tasks and everyday admin planned around attention, energy, health and rest, on your own devices.">
+      
+      
+        <meta name="author" content="Aurélien Pierre">
+      
+      
+        <link rel="canonical" href="https://sioul.aurelienpierre.com/0.4.0/dev/research/budgets.html">
+      
+      
+        <link rel="prev" href="./availability-sharing.html">
+      
+      
+        <link rel="next" href="./money-ledger.html">
+      
+      
+        
+          <link rel="alternate" href="/0.4.0/" hreflang="en">
+        
+          <link rel="alternate" href="/0.4.0/fr/" hreflang="fr">
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.svg">
+      <meta name="generator" content="zensical-0.0.67">
+    
+    
+      
+        <title>Budgets from one income to the next - Sioul</title>
+      
+    
+    
+      
+        
+      
+      <link rel="stylesheet" href="../../assets/stylesheets/modern/main.4ae390e2.min.css">
+      
+        
+          
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/modern/palette.96d1a7e4.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("../..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
+    
+      
+
+    
+    
+  
+  <meta name="robots" content="noindex">
+  
+  <link rel="icon" type="image/png" sizes="32x32" href="../../assets/images/favicon-32.png">
+  <link rel="apple-touch-icon" href="../../assets/images/apple-touch-icon.png">
+
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer" aria-label="Navigation"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#budgets-over-time-money-coming-in-and-going-out" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+        <aside class="md-banner">
+          <div class="md-banner__inner md-grid md-typeset">
+            
+            <div class="sioul-version">This is the guide of Sioul 0.4.0, published on 10 December 2026, as it was that day.
+      <a href="/">The guide of the version in development</a> ·
+      <a href="https://github.com/aurelienpierre/sioul/releases/tag/v0.4.0" rel="noopener">Download 0.4.0</a>
+  <label class="sioul-version__choice" hidden>Guide for
+    <select data-sioul-versions data-lang="en"></select>
+  </label>
+  </div>
+  <script>
+  (function () {
+    var select = document.querySelector("[data-sioul-versions]");
+    if (!select || !window.fetch) return;
+    var french = select.getAttribute("data-lang") === "fr";
+    fetch("/versions.json").then(function (answer) {
+      return answer.ok ? answer.json() : Promise.reject();
+    }).then(function (versions) {
+      // The version this page belongs to: the folder its address starts with, else main (the root).
+      function split() {
+        var rest = location.pathname.replace(/^\//, ""), here = "";
+        versions.forEach(function (v) { if (v.path && rest.indexOf(v.path) === 0) here = v.path; });
+        return { here: here, page: rest.slice(here.length) };
+      }
+      var now = split();
+      versions.forEach(function (v) {
+        var option = document.createElement("option"), title = v.version;
+        if (!v.path) {
+          title = french ? "en développement (main)" : "in development (main)";
+        } else if (v.date) {
+          var day = new Date(v.date + "T12:00:00");
+          title += " (" + day.toLocaleDateString(french ? "fr-FR" : "en-GB", { day: "numeric", month: "long", year: "numeric" }) + ")";
+        }
+        option.value = v.path;
+        option.textContent = title;
+        option.selected = v.path === now.here;
+        select.appendChild(option);
+      });
+      select.parentNode.hidden = false;
+      select.addEventListener("change", function () {
+        var page = split().page;
+        var home = "/" + select.value + (page.indexOf("fr/") === 0 ? "fr/" : "");
+        var target = "/" + select.value + page;
+        fetch(target, { method: "HEAD" }).then(function (answer) {
+          location.href = answer.ok ? target : home;
+        }, function () { location.href = home; });
+      });
+    }).catch(function () {});
+  })();
+  </script>
+
+          </div>
+          
+        </aside>
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="Sioul" class="md-header__button md-logo" aria-label="Sioul" data-md-component="logo">
+      
+  <img src="../../assets/images/logo.svg" alt="Sioul">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer" aria-label="Navigation">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-menu" viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Sioul
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Budgets from one income to the next
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to light colours"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to light colours" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun-moon" viewBox="0 0 24 24"><path d="M12 2v2M14.837 16.385a6 6 0 1 1-7.223-7.222c.624-.147.97.66.715 1.248a4 4 0 0 0 5.26 5.259c.589-.255 1.396.09 1.248.715M16 12a4 4 0 0 0-4-4M19 5l-1.256 1.256M20 12h2"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to dark colours"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to dark colours" for="__palette_2" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Colours as the system has them"  type="radio" name="__palette" id="__palette_2">
+    
+      <label class="md-header__button md-icon" title="Colours as the system has them" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-moon" viewBox="0 0 24 24"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+      <div class="md-header__option">
+  <div class="md-select">
+    
+    <button class="md-header__button md-icon" aria-label="Select language">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-languages" viewBox="0 0 24 24"><path d="m5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6"/></svg>
+    </button>
+    <div class="md-select__inner">
+      <ul class="md-select__list">
+        
+          <li class="md-select__item">
+            <a href="/0.4.0/" hreflang="en" class="md-select__link">
+              English
+            </a>
+          </li>
+        
+          <li class="md-select__item">
+            <a href="/0.4.0/fr/" hreflang="fr" class="md-select__link">
+              Français
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</div>
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search" aria-label="Search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog" aria-label="Search">
+  <button type="button" class="md-search__button">
+    Search
+  </button>
+</div>
+      
+    
+    <div class="md-header__source">
+      
+        <a href="https://github.com/aurelienpierre/sioul" title="Go to repository" class="md-source" rel="noopener">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    aurelienpierre/sioul
+  </div>
+</a>
+      
+    </div>
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="Sioul" class="md-nav__button md-logo" aria-label="Sioul" data-md-component="logo">
+      
+  <img src="../../assets/images/logo.svg" alt="Sioul">
+
+    </a>
+    Sioul
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/aurelienpierre/sioul" title="Go to repository" class="md-source" rel="noopener">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    aurelienpierre/sioul
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1" >
+        
+          
+          <label class="md-nav__link" for="__nav_1" id="__nav_1_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  User guide
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_1_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  User guide
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Home
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_2" id="__nav_1_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  About Sioul
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  About Sioul
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/why.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Why Sioul works this way
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/how-it-is-built.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  How Sioul is built
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/research.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Built on research, and on refusals
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/glossary.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sioul's words
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_3" id="__nav_1_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Getting started
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Getting started
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/getting-started.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Getting started
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/install.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Install
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/first-steps.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The window and signing in
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/going-further.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Going further
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/second-device.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A second device
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_4" id="__nav_1_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sioul for…
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_4_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_4">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Sioul for…
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/for-parents.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Parents
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/clients.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Consultants and freelancers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/for-developers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Developers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/for-coworking.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Co-working
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/for-beauticians.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Beauticians
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/for-makers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Craftsmen and artists
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/for-health-professionals.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Health professionals
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_5" id="__nav_1_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The window
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_5_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_5">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  The window
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/porch.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The Porch
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/mail.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Mail
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/tasks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tasks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/agenda.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Agenda
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/contacts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Contacts and the map
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/notes.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Notes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/projects.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Projects
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/supplies.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Supplies
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/time.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Time and invoices
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/budgets.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Budgets and bank accounts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/papers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Papers and letters
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/health.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Health
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/sites.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sites
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/bookmarks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Bookmarks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/rules.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Rules: what Sioul does when something happens
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/accounts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Accounts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/settings.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Settings
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_6" id="__nav_1_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Across Sioul
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_6_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_6">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Across Sioul
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/hours.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Hours: work, your admin, leisure, meals, sleep
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/notifications.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What reaches you, and when
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/pauses.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Pauses: Free time and Pause
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/calls.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Calls: who may ring, and when
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/texts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Texts: read and sent from your computer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/ties.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Ties: the chain from any thing
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/sharing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sharing between your devices
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/ai-agent.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Using an AI agent
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_7" id="__nav_1_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reference
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_7">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Reference
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/status.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What is built, and how far it was tried
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/testing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  How Sioul is tested
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/compatibility.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Works with
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/without-sioul.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Your admin stays usable without Sioul
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/every-app.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Every app that reads what you keep
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/privacy-security.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Privacy and security
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/security-plan.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A security plan you can live with
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/health-data.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Health data and a certified host
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/technical.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  For technical readers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://sioul.aurelienpierre.com/dev/index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  For developers: the design notes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../privacy.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Privacy policy
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../terms.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Terms of use
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../support.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Support Sioul
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  For developers
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  For developers
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Overview
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_2" id="__nav_2_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Start here
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Start here
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../start-here.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A map of the code
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../rust.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Rust
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../qt-quick.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Qt Quick and QML
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cxx-qt.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The bridge: CXX-Qt
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../fluent.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Strings: Fluent
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../android-basics.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Android, the basics
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../end-to-end.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A feature, end to end
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_3" id="__nav_2_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Design
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Design
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../design.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Design
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../research.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What the research says
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../roadmap.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Roadmap
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_4" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_2_4" id="__nav_2_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Research
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_4_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_2_4">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Research
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The research notes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./tasks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Starting and keeping up with tasks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./done-for-the-day.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Done for today
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./life-admin.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Life admin, beyond tasks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./wearables.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  One's own watch
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./platform.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Google, security keys, GitHub
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./bundling.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Bitwarden, antivirus, sounds, weather
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./capacity-budget.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A day's capacity
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./wellbeing-gain.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Well-being gain as a budget
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./time-estimation.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  How long things take
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./meal-prompts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Meals, naps and sleep prompts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./emergency-pause.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The pause for overwhelming moments
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./global-pause.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Free time, the good moment
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./call-screening.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Screening phone calls
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./android-chats.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Chats on Android
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./sms.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Texts and notifications on the computer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./android-providers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Android's providers and DAVx⁵
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./spam-filter.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The spam filter's evidence
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./openpgp-card.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  OpenPGP on a security key
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./colour.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Colours on the screen
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./calls.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Devices of calls in sites
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./secure-mailboxes.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Secure mailboxes and their record
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./agendas.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Parents, children and two homes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./availability-sharing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sharing one's availability
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Budgets from one income to the next
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="budgets.html" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Budgets from one income to the next
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-summary" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        1. Summary
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-the-literature" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        2. The literature
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="2. The literature">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#21-mental-accounting-budgets-envelopes" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        2.1 Mental accounting, budgets, envelopes
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#22-attention-to-money-and-avoiding-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        2.2 Attention to money, and avoiding it
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#23-payday-cycles-and-liquidity" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        2.3 Payday cycles and liquidity
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#24-bill-reminders" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        2.4 Bill reminders
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#25-financial-anxiety-and-presentation" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        2.5 Financial anxiety and presentation
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#26-forecasting-ones-own-balance" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        2.6 Forecasting one's own balance
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#27-irregular-income" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        2.7 Irregular income
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-the-apps" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        3. The apps
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-presenting-it-to-someone-who-is-not-an-accountant" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        4. Presenting it to someone who is not an accountant
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="4. Presenting it to someone who is not an accountant">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#41-three-questions-a-few-numbers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        4.1 Three questions, a few numbers
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#42-what-to-drop" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        4.2 What to drop
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#43-words" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        4.3 Words
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-matching-and-deduplication" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        5. Matching and deduplication
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="5. Matching and deduplication">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#51-block-score-assign" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        5.1 Block, score, assign
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#52-keys-stronger-than-similarity-in-france" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        5.2 Keys stronger than similarity, in France
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#53-traps" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        5.3 Traps
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-recommendations-for-sioul" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        6. Recommendations for Sioul
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-sources" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        7. Sources
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./money-ledger.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Money movements, fees and payouts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./persons.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The persons one does admin for
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./mail-topics.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sorting mail by topic
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./link-graph.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The chain of ties
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./android-holding.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Holding other apps' notifications
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./devices.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A device for each part of life
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./invoicing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Invoices: the law and the standard
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./calendar-contacts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  An event's contact and categories
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_5" id="__nav_2_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Building
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_5_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_5">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Building
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../building.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Building and running
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../android.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Android
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../architecture.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Architecture
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../i18n.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Languages
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../words.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The words Sioul looks for
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_6" id="__nav_2_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reference
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_6_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_6">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Reference
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  API reference
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../qml.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  QML files
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_7" id="__nav_2_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Mail
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_7">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Mail
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../porch.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The Porch
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../spam-filter.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Your own spam filter
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../topics.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Mail topics
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../client.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Mail, contacts, calendars
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../servers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What Sioul asks of a server
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../persons.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Persons
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../clients.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Clients and their files
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../notes-folder.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The notes folder
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../virtual-secretary.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Virtual Secretary
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_8" id="__nav_2_8_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tasks and time
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_8_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_8">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Tasks and time
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tasks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tasks, notes, links, focus
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../capacity.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What a day holds
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../pauses.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The two pauses
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../attention.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What reaches you, and when
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../notifications.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Notifications
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../do-not-disturb.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Do not disturb
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reviews.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The end of the day
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../areas.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Areas and hours
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reminders.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reminders
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../rules.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Rules
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../projects.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Projects, time, invoices
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sounds.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sounds
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_9" id="__nav_2_9_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Money and papers
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_9_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_9">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Money and papers
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../accounting.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Accounting
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../papers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Papers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../supplies.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Supplies
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_10" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_10" id="__nav_2_10_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Elsewhere
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_10_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_10">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Elsewhere
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../formats.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Formats and the way out
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../compatibility.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Compatibility
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../extensions.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Extensions
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../google.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Google
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../microsoft.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Microsoft
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../github.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  GitHub
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sites.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sites
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../bookmarks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Bookmarks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../colour.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Colours on the screen
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../health.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Health
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../database.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Several devices
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../store.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The sealed store
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../texts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Texts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ai.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  AI
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../mcp.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  AI agents (MCP)
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  
+                    
+                    
+                    
+                      
+                    
+                    
+                      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+                      <div class="md-sidebar-button__wrapper">
+                        <label class="md-sidebar-button" for="__toc"></label>
+                      </div>
+                    
+                  
+                  <div class="md-sidebar__inner">
+                    
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-summary" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        1. Summary
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-the-literature" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        2. The literature
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="2. The literature">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#21-mental-accounting-budgets-envelopes" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        2.1 Mental accounting, budgets, envelopes
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#22-attention-to-money-and-avoiding-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        2.2 Attention to money, and avoiding it
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#23-payday-cycles-and-liquidity" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        2.3 Payday cycles and liquidity
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#24-bill-reminders" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        2.4 Bill reminders
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#25-financial-anxiety-and-presentation" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        2.5 Financial anxiety and presentation
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#26-forecasting-ones-own-balance" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        2.6 Forecasting one's own balance
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#27-irregular-income" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        2.7 Irregular income
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-the-apps" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        3. The apps
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-presenting-it-to-someone-who-is-not-an-accountant" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        4. Presenting it to someone who is not an accountant
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="4. Presenting it to someone who is not an accountant">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#41-three-questions-a-few-numbers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        4.1 Three questions, a few numbers
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#42-what-to-drop" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        4.2 What to drop
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#43-words" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        4.3 Words
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-matching-and-deduplication" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        5. Matching and deduplication
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="5. Matching and deduplication">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#51-block-score-assign" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        5.1 Block, score, assign
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#52-keys-stronger-than-similarity-in-france" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        5.2 Keys stronger than similarity, in France
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#53-traps" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        5.3 Traps
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-recommendations-for-sioul" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        6. Recommendations for Sioul
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-sources" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        7. Sources
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+  
+  
+
+
+<h1 id="budgets-over-time-money-coming-in-and-going-out">Budgets over time: money coming in and going out<a class="headerlink" href="#budgets-over-time-money-coming-in-and-going-out" title="Permanent link">&para;</a></h1>
+<p><strong>The question</strong>: how should Sioul show when money comes in and goes out, to a person who knows little accounting and for whom admin hurts, once money movements are objects of their own (tied to contracts, mails, paper letters and bank lines, matched across them, movable between budgets) and budgets are filtered by area (work, admin, leisure) at the hours each is admitted?</p>
+<p>Researched on 4 November 2026 for the budgets batch: the literature, thirteen apps' help pages, and record-linkage and reconciliation methods. Nothing here is built; section 6 proposes.</p>
+<p><strong>How evidence is graded</strong>, as in <a href="life-admin.html">life-admin.md</a>: <strong>meta</strong> (meta-analysis or systematic review), <strong>RCT</strong> (randomised, in the field or the lab), <strong>study</strong> (observational or quasi-experimental, its kind said), <strong>qualitative</strong>, <strong>grey</strong> (reports by organisations), <strong>theory</strong>. For apps and web pages: <strong>vendor</strong> (the maker's page, read), <strong>review</strong> (a third party's page), <strong>snippet</strong> (known only from a search summary, because the page refused automated reading or was not opened: unverified). Full references are in section 7.</p>
+<h2 id="1-summary">1. Summary<a class="headerlink" href="#1-summary" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Why the current page confuses.</strong> "n % of the month gone, m % of the budget spent" assumes money flows evenly through a calendar month. It does not: spending rises when income arrives and bills cluster after it (Stephens 2003; Shapiro 2005; Gelman et al. 2014), and people budget by their pay period (Zhang et al. 2022). A fixed bill reads as 100 % spent on its first day, and the two percentages leave the comparison to the person.</li>
+<li><strong>What answers the worry is shaped by time</strong>: until the next income, will the account hold every payment, what is left for everyday spending, where is the lowest point; then what is coming, and when; then, apart, how long the reserves last.</li>
+<li><strong>People look away when it goes badly</strong> (Karlsson et al. 2009; Olafsson &amp; Pagel 2017), so the facts must reach them unasked, once, in words. Alerts on by default lower fees (Caflisch et al. 2018); a reminder works best when it names the bill (Karlan et al. 2016) and checks the balance (Medina 2021); repeated contact harms (Murray &amp; Bond 2023).</li>
+<li><strong>People forecast income and forget expenses</strong>, the unusual ones most (Berman et al. 2016; Sussman &amp; Alter 2012): Sioul should forecast from the data, irregular spending included, and say its doubt.</li>
+<li><strong>The apps</strong> show the future as a balance line ahead (PocketSmith, Simplifi, GnuCash, the French aggregators), one "left to spend" number (Monarch, Simplifi, Copilot, YNAB) or a calendar of bills (Monarch, Lunch Money, PocketSmith). They match by amount, then a window of 2 to 14 days, then the payee. None ties the mail or letter announcing a payment to its bank line; most mark lateness in red or by counts.</li>
+<li><strong>Matching</strong> should use exact keys first (the SEPA mandate reference, invoice references, France's e-invoices from 2026–2027), then a score with three outcomes (Fellegi &amp; Sunter 1969), and know its traps: card holds, deferred-debit cards, orders charged in parts, schedules against invoices, refunds, currencies, identical amounts.</li>
+</ul>
+<h2 id="2-the-literature">2. The literature<a class="headerlink" href="#2-the-literature" title="Permanent link">&para;</a></h2>
+<h3 id="21-mental-accounting-budgets-envelopes">2.1 Mental accounting, budgets, envelopes<a class="headerlink" href="#21-mental-accounting-budgets-envelopes" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Money is kept in labelled mental accounts</strong>, by source and use, each with its period, and is treated as less fungible than economics assumes (Thaler 1985, theory; Thaler 1999, review).</li>
+<li><strong>Budgets constrain, and the atypical escapes them.</strong> People set limits per category, track spending against them and buy less once one is spent; purchases atypical of a category are less often counted against it (Heath &amp; Soll 1996, study).</li>
+<li><strong>How people really budget.</strong> In a representative US survey (N = 3,826), 65.6 % budget, at every income level, over 90 % of them by categories (from two to one per utility); 60.7 % budget by the month, but periods follow pay (52.7 % of the weekly-paid budget by the week, against 24.6 % of all); people in worse financial health check their budgets less often (Zhang et al. 2022, study, with Australian bank data).</li>
+<li><strong>Earmarked money, split in two, is kept.</strong> Over 14 weeks with 146 households of labourers paid weekly in cash in rural India (baseline saving 0.75 % of income), savings sealed in two envelopes beat savings in one (about 414 against 241 rupees), more so with the children's photograph on them (Soman &amp; Cheema 2011, RCT).</li>
+<li><strong>A labelled place helps; a label that locks money away can hurt.</strong> In Kenya, a safe box at home raised health savings by 66 %; earmarking it for emergencies helped, earmarking it for preventive health lowered savings, through the liquidity it cost (Dupas &amp; Robinson 2013, RCT).</li>
+<li><strong>Ambiguous expenses go where there is room</strong>: a dinner out becomes "social" once "food" is spent; clear categories and being accountable to someone make this harder (Cheema &amp; Soman 2006, study; full text not read).</li>
+<li><strong>Rule.</strong> Budgets need no teaching, and their kinds are the person's own. A budget's period follows its income. Money set aside for a known bill helps if it stays reachable, as Sioul's reserves do. Moves between budgets are the person's; Sioul files atypical movements itself, since those escape.</li>
+</ul>
+<h3 id="22-attention-to-money-and-avoiding-it">2.2 Attention to money, and avoiding it<a class="headerlink" href="#22-attention-to-money-and-avoiding-it" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>The ostrich effect.</strong> Swedish and US investors looked at their portfolios more in rising markets than in flat or falling ones (Karlsson et al. 2009, study); 1.1 million Vanguard savers logged in 9.5 % less after a market fall (Sicherman et al. 2016, study); in an Icelandic aggregator's data, logins rose after payday and fell as spending and overdrafts grew (Olafsson &amp; Pagel 2017, study, working paper). Not everyone hides: active traders looked more after rises and falls alike (Gherzi et al. 2014, study).</li>
+<li><strong>Easy access lowers fees, and attention fades.</strong> After a finance app came out in Iceland, its users' fees for insufficient funds fell (38.4 % within two years, by a summary; unverified), from access rather than from alerts (Carlin et al. 2023, study). In the US, survey questions about overdrafts lowered overdraft fees that month, for up to two years with repeats, most among the less educated (Stango &amp; Zinman 2014, study).</li>
+<li><strong>Rule.</strong> The person looks least when it matters most: a payment that will not pass, or money missing on a day, must reach them unasked, at their admin hours, once, in words. Looking must feel safe: what is fine first, then the one thing to do.</li>
+</ul>
+<h3 id="23-payday-cycles-and-liquidity">2.3 Payday cycles and liquidity<a class="headerlink" href="#23-payday-cycles-and-liquidity" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Spending follows income, even expected income.</strong> Households living on Social Security spent more on quickly consumed goods after the check (Stephens 2003, study); food-stamp recipients' caloric intake fell 10–15 % over the benefit month (Shapiro 2005, study); in a mobile app's data (about 75,000 users), spending rose on the day pay arrived and stayed high for at least four days, most among people with little liquidity, partly because bills are paid then (Gelman et al. 2014, study).</li>
+<li><strong>When pay is late, bills are delayed.</strong> When the 2013 US shutdown delayed federal pay (about 40 % of a paycheck, repaid within two weeks), spending fell sharply, and people bridged by delaying mortgage and card payments; the least liquid struggled most (Gelman et al. 2020, study, natural experiment).</li>
+<li><strong>Being short is not being less able.</strong> Low-income US households surveyed at random before or after payday were more present-biased about money before it, but no worse at cognitive tasks, risk or the quality of decisions (Carvalho et al. 2016, RCT).</li>
+<li><strong>Rule.</strong> The stretch from one income to the next is the unit of time that matters; a calendar month hides it for anyone paid on the 28th, by benefits or by clients. Bills that can move are the person's to move to after the money arrives, never Sioul's.</li>
+</ul>
+<h3 id="24-bill-reminders">2.4 Bill reminders<a class="headerlink" href="#24-bill-reminders" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>A reminder that names the purpose works.</strong> Monthly reminders to new savers in Bolivia, Peru and the Philippines raised balances by 6 %; in Peru, reminders that named the goal raised savings by about 16 %, and those that did not had no effect (Karlan et al. 2016, RCT).</li>
+<li><strong>A text three days before did as much as a discount.</strong> With 1,121 borrowers of a Ugandan lender, a monthly SMS three days before each instalment raised on-time payment by 7–9 %, as much as a cash-back worth 25 % of interest (Cadena &amp; Schoar 2011, RCT, working paper).</li>
+<li><strong>A reminder blind to the balance moves the cost</strong>: credit-card reminders in Brazil cut late fees by about 14 % and raised overdraft fees by about 9 % (Medina 2021, RCT).</li>
+<li><strong>Alerts work when they come by default.</strong> In UK bank data, text alerts or the app cut unarranged overdraft charges by 5–8 %, both together by 24 %, yet only 3–8 % of customers had registered (FCA 2015, study); automatic enrolment (1.5 million customers, six banks) cut those charges by 25 % (Caflisch et al. 2018, study); encouraging people to register reached about 10 %, with no fall in their charges (FCA 2018, RCT; summary read).</li>
+<li><strong>When unwell, bills wait, and more contact hurts.</strong> Among people with mental health problems in the UK, 74 % put off paying bills when unwell and 71 % avoided contacting creditors; a bill's "you must contact us immediately" can feel "too hard so it goes on a pile" (Evans &amp; Acton 2017, citing Holkar &amp; Mackenzie 2016, grey). A quarter of people behind on payments were contacted every one or two days; 49 % felt harassed (Murray &amp; Bond 2023, grey).</li>
+<li><strong>Rule.</strong> One reminder, a few days ahead, that names the bill and says whether the account will hold it; on without signing up, within the person's hours; never repeated.</li>
+</ul>
+<h3 id="25-financial-anxiety-and-presentation">2.5 Financial anxiety and presentation<a class="headerlink" href="#25-financial-anxiety-and-presentation" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Financial anxiety turns the eyes away.</strong> A ten-item scale matched implicit measures (a dot-probe task showed mostly avoidance of financial words) and was distinct from depression and general anxiety (Shapiro &amp; Burchell 2012, study).</li>
+<li><strong>Two worries, not one</strong>: stress about managing money now, and security about the future; together they predicted overall well-being about as much as job satisfaction, health and relationships combined (Netemeyer et al. 2018, study).</li>
+<li><strong>Red changes expectations.</strong> In eight experiments (about 1,450 people), the same data in red rather than black cut risk-taking by 15–30 % and made losses seem likely to continue (Bazley et al. 2021, RCT).</li>
+<li><strong>Teaching does not stick.</strong> Financial education explained about 0.1 % of the variance in financial behaviour, less in low-income samples, and its effect was negligible 20 months on; the authors advise help given "just in time", at the decision (Fernandes et al. 2014, meta, 201 studies).</li>
+<li><strong>Rule.</strong> No red: the evidence is direct for money. Answer the daily worry first and the future apart. Every term explains itself in the sentence where it stands; a budgets page is not a lesson in accounting.</li>
+</ul>
+<h3 id="26-forecasting-ones-own-balance">2.6 Forecasting one's own balance<a class="headerlink" href="#26-forecasting-ones-own-balance" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Income counts; expenses are forgotten.</strong> Across 27 studies (8,418 participants), people forecasting their financial slack gave 2.9 times more weight to changes in income than to changes in expenses, more so for the distant future (Berman et al. 2016, study).</li>
+<li><strong>Spending is underestimated, mostly through the unusual.</strong> A savings goal lowers the forecast, not the spending (Peetz &amp; Buehler 2009, study); people spend nearly twice what they expected on exceptional expenses, because each one looks unique (Sussman &amp; Alter 2012, study); predictions anchor on the typical week, the mode of a skewed distribution, below its mean (about $100 a week too low), and asking why this week might differ made them more accurate (Howard et al. 2022, RCT, ten studies, N = 6,044).</li>
+<li><strong>Uncertainty shown is used better and trusted more.</strong> A forecast given as a probability improved lay people's decisions over a single value and kept their trust after it erred (Joslyn &amp; LeClerc 2012, RCT); for predictions on a phone, quantile dotplots gave better estimates than densities (Kay et al. 2016, study), and they and cumulative plots improved decisions over a single point or text (Fernandes et al. 2018, RCT).</li>
+<li><strong>Rule.</strong> Sioul makes the forecast from data, never from the person's guesses, counts expenses as carefully as income, adds the past year's irregular spending as an estimate of its own, says "about", states an uncertain income with its condition, and keeps the lowest point in view rather than an average.</li>
+</ul>
+<h3 id="27-irregular-income">2.7 Irregular income<a class="headerlink" href="#27-irregular-income" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Volatility is common, and stability is preferred.</strong> In the US Financial Diaries (235 low- and moderate-income households followed for a year), monthly income varied by 39 % (coefficient of variation), with about two and a half months a year more than 25 % below the household's average and as many above (Hannagan &amp; Morduch 2015, study). In a survey of 7,845 US adults, 92 % chose financial security over moving up the income ladder (Pew 2015, grey).</li>
+<li><strong>A buffer of about six weeks.</strong> In bank data for about six million US families, riding out an income dip and a spending spike together took a median of about six weeks of take-home income in liquid savings, which 65 % did not have (Farrell et al. 2019, grey, administrative data).</li>
+<li><strong>Freelancers want less finance, not more.</strong> In a week-long field study with 16 gig workers, some preferred a plain tracker to finance apps ("more of the financial crap" they did not like dealing with), wanted earnings set against expenses, and found taxes "a nightmare" (Hsieh et al. 2025, qualitative).</li>
+<li><strong>Rule.</strong> With irregular income the question is how long the money lasts and what is still to come in: the payments expected, each with its doubt, and the buffer counted in weeks of the person's own spending. A share of each payment received, set aside for taxes on arrival, is an earmark.</li>
+</ul>
+<h2 id="3-the-apps">3. The apps<a class="headerlink" href="#3-the-apps" title="Permanent link">&para;</a></h2>
+<p>Help pages read on 4 November 2026; <strong>snippet</strong> marks what is known only from search summaries, where a help centre refused automated reading. For each: time ahead, the model of a transaction, how a bank line is matched to what was planned, documents. Sources in section 7.</p>
+<ul>
+<li><strong>YNAB</strong> (vendor). <em>Time</em>: no balance ahead; money is assigned to categories until "Ready to Assign" is zero, each showing what is Available; Targets say what a category needs by a date; "Age of Money" counts the days from money arriving to its being spent. Overspending is red ("Immediate action is needed!"). <em>Model</em>: scheduled, cleared, reconciled; splits; transfers; imports await approval. <em>Matching</em>: the same amount within 10 days, one to one; the bank's amount wins, the person's payee, memo and date stay. <em>Documents</em>: one photo, no PDF.</li>
+<li><strong>Actual Budget</strong> (open source; docs and code). <em>Time</em>: schedules in the register, up to a chosen "upcoming length". <em>Model</em>: schedules with an exact, approximate (±7.5 %) or ranged amount, moved off weekends but not holidays; rules, splits, transfers. <em>Matching</em>: a schedule takes a transaction within 2 days of its date; an import matches by the bank's id, else the same amount within 7 days either side, same payee first, nearest date first, one to one, and the entered transaction takes the bank's date. <em>Documents</em>: none.</li>
+<li><strong>Monarch Money</strong> (vendor, partly snippet). <em>Time</em>: income minus fixed, non-monthly and goals gives one "Monthly Flex Number"; non-monthly categories roll over; bars green under 50 %, yellow to 99 %, red at 100 %; a calendar of recurring bills (upcoming blue, paid with a green tick), alerts three days ahead. <em>Matching</em>: not documented. <em>Documents</em>: attachments; receipt scanning reads merchant, amount, date.</li>
+<li><strong>Copilot Money</strong> (vendor). <em>Time</em>: recurring bills can count "as paid at the beginning of the month", leaving what is free for the unplanned. <em>Model</em>: regular, income, internal transfer (outside budgets). <em>Matching</em>: name, amount range and date ("Spotify from $9 to $10 around the 23rd"). <em>Documents</em>: none found.</li>
+<li><strong>Lunch Money</strong> (vendor). <em>Time</em>: a calendar of daily income, spending and cash flow; no balance ahead stated. <em>Model</em>: recurring items, fixed or a range, suggested from "a clear pattern of payee and amount" until accepted; splits, also spread over time. <em>Matching</em>: payee, amount and a date window (the 1st to the 5th for a bill around the 3rd), plus the account if given. <em>Documents</em>: files.</li>
+<li><strong>PocketSmith</strong> (vendor). <em>Time</em>: the fullest calendar: budgets are events, and each account's balance is forecast for every day ahead ("up to 60 years") from today's real balance, with "what-if" scenarios. <em>Model</em>: transactions are the past, budgets the future; future-dated transactions "can result in incorrect balances". <em>Matching</em>: none of a line to a plan. <em>Documents</em>: files, and an Attachment Inbox where receipts wait for their transaction.</li>
+<li><strong>Simplifi</strong> (vendor, partly snippet). <em>Time</em>: "Available to spend" is income minus bills, subscriptions, planned spending, savings goals and recurring transfers, minus other spending; Projected Cash Flow draws the balance ahead from reminders and expected refunds. <em>Matching</em>: a download links to the next reminder of its series, by payee, then by an amount rule (any, exact, a range); Quicken says the exact criteria "aren't typically made known". <em>Documents</em>: attachments.</li>
+<li><strong>Firefly III</strong> (open source; snippet). <em>Time</em>: budgets per period; subscriptions weekly to yearly. <em>Model</em>: withdrawal, deposit, transfer; splits; piggy banks. <em>Matching</em>: a subscription's minimum and maximum amount and a rule; imports deduplicated by a content hash or an identifier. <em>Documents</em>: attachments.</li>
+<li><strong>Goodbudget</strong> (vendor). <em>Time</em>: envelopes, scheduled transactions. <em>Matching</em>: an import's identity is its name, date and amount; scheduled entries duplicate the bank's line, so the help suggests deleting them; since 2025, a merge by hand keeps "the bank-provided information". <em>Documents</em>: none found.</li>
+<li><strong>HomeBank</strong> (open source). <em>Time</em>: scheduled transactions; late ones show a warning with a count up to 10, then "+10"; no balance ahead. <em>Matching</em>: duplicates only, by OFX id or identical fields within a 0-day gap by default; no merge. <em>Documents</em>: none.</li>
+<li><strong>GnuCash</strong> (open source; manual and code). <em>Time</em>: scheduled transactions created or reminded days ahead; a "Future Minimum" column, each account's lowest balance from today on; a forecast report. <em>Matching</em>: a score. Amount: the same +3, within a fee threshold (2.00) +2, else −5; date: the same day +3, within 4 days +2, beyond 14 −5; the same check number +4; the same memo or description +2. Shown from 1, proposed as new at 3 or less, cleared at 6 or more; accounts guessed by Bayesian matching of words. <em>Documents</em>: one linked file or URL.</li>
+<li><strong>Bankin'</strong> (French aggregator; snippet). <em>Time</em>: an end-of-month balance from the bank's own "opérations à venir", only with banks that send them. <em>Matching, documents</em>: none documented.</li>
+<li><strong>Linxo</strong> (French aggregator; reviews). <em>Time</em>: a 30-day forecast from detected recurring operations, with an overdraft alert threshold (Premium). <em>Matching, documents</em>: none documented.</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>App</th>
+<th>Balance ahead</th>
+<th>Upcoming</th>
+<th>One "left" number</th>
+<th>Planned against bank line</th>
+<th>Documents</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>YNAB</td>
+<td>no</td>
+<td>scheduled</td>
+<td>Available, Ready to Assign</td>
+<td>same amount, ±10 days</td>
+<td>one photo</td>
+</tr>
+<tr>
+<td>Actual</td>
+<td>no</td>
+<td>schedules</td>
+<td>Available</td>
+<td>±2 days (±7.5 % if approximate); import ±7 days, payee first</td>
+<td>none</td>
+</tr>
+<tr>
+<td>Monarch</td>
+<td>no</td>
+<td>calendar, alert 3 days ahead</td>
+<td>Flex Number</td>
+<td>not documented</td>
+<td>yes, scanning</td>
+</tr>
+<tr>
+<td>Copilot</td>
+<td>no</td>
+<td>recurrings</td>
+<td>left after recurrings</td>
+<td>name, amount range, date</td>
+<td>none found</td>
+</tr>
+<tr>
+<td>Lunch Money</td>
+<td>not stated</td>
+<td>calendar</td>
+<td>budget</td>
+<td>payee, amount or range, date window</td>
+<td>yes</td>
+</tr>
+<tr>
+<td>PocketSmith</td>
+<td>daily, years ahead, what-if</td>
+<td>calendar</td>
+<td>no</td>
+<td>none: plans and actuals apart</td>
+<td>yes, receipt inbox</td>
+</tr>
+<tr>
+<td>Simplifi</td>
+<td>daily projected</td>
+<td>reminders</td>
+<td>Available to spend</td>
+<td>next reminder; payee, then amount rule</td>
+<td>yes</td>
+</tr>
+<tr>
+<td>Firefly III</td>
+<td>no</td>
+<td>subscriptions</td>
+<td>budget available</td>
+<td>rule; amount between min and max</td>
+<td>yes</td>
+</tr>
+<tr>
+<td>Goodbudget</td>
+<td>no</td>
+<td>scheduled</td>
+<td>envelopes</td>
+<td>merge by hand</td>
+<td>none found</td>
+</tr>
+<tr>
+<td>HomeBank</td>
+<td>no</td>
+<td>scheduled, late count</td>
+<td>budget</td>
+<td>duplicates only, gap 0 days</td>
+<td>none</td>
+</tr>
+<tr>
+<td>GnuCash</td>
+<td>Future Minimum, report</td>
+<td>since last run</td>
+<td>no</td>
+<td>score: amount, ±4/14 days, number, words</td>
+<td>one link</td>
+</tr>
+<tr>
+<td>Bankin'</td>
+<td>end of month (bank's data)</td>
+<td>bank's upcoming</td>
+<td>no</td>
+<td>not documented</td>
+<td>none found</td>
+</tr>
+<tr>
+<td>Linxo</td>
+<td>30 days (Premium)</td>
+<td>detected recurring</td>
+<td>no</td>
+<td>not documented</td>
+<td>none found</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Together.</strong> None ties the mail or letter that announced a payment to its bank line (PocketSmith's receipt inbox comes nearest), and most mark lateness in red or by counts, which Sioul refuses.</p>
+<h2 id="4-presenting-it-to-someone-who-is-not-an-accountant">4. Presenting it to someone who is not an accountant<a class="headerlink" href="#4-presenting-it-to-someone-who-is-not-an-accountant" title="Permanent link">&para;</a></h2>
+<h3 id="41-three-questions-a-few-numbers">4.1 Three questions, a few numbers<a class="headerlink" href="#41-three-questions-a-few-numbers" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>"Will I be all right until the next money comes in?"</strong> Three facts answer it. <em>Until when</em>: the next income and its day, or, with irregular income, the next payment expected and its doubt; Monzo's Trends runs "from one payday to the next". <em>What is left after the bills before then</em>: the money in the account minus the bills that leave before that day, named; it is Monzo's "left to spend", Simplifi's "Available to spend", Monarch's flex number and the French <em>reste à vivre</em>, the money left once fixed charges are paid. For everyday spending alone it can be said per day, since daily spending is roughly even and bills are not. <em>The lowest point</em>: the lowest balance before the next income, its day and the payment that causes it (GnuCash's Future Minimum; Sioul's "short" sentence).</li>
+<li><strong>"What is coming, and when?"</strong> A list in date order of what is expected in and out, with who, how much (or "about"), the budget, its source and whether it has happened. The US consumer agency's coaching toolkit lays bills on a monthly "bill calendar", and Monarch, Lunch Money and PocketSmith show calendars; no study comparing a grid with a list was found. A list reads aloud, fits a phone and groups by week; a month grid can sit beside it.</li>
+<li><strong>"How does the year look?"</strong>, apart and after: the reserves and how long they last at the person's own pace, what is set aside for later bills, income still expected.</li>
+<li><strong>At most one chart</strong>: the balance ahead as a step line to the next income, zero dashed, the floor plain, incomes and large bills marked, an uncertain income as a lighter second line; never red, and never needed to understand the sentences.</li>
+</ul>
+<h3 id="42-what-to-drop">4.2 What to drop<a class="headerlink" href="#42-what-to-drop" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>The share of the month gone beside the share of the budget spent.</strong> It makes the person compare two percentages, assumes money flows evenly (section 2.3), and says nothing about a fixed bill (rent paid on the 1st reads as 100 % spent on day one). Monarch's bars coloured by the share spent and YNAB's red are the same idea.</li>
+<li><strong>Accounting states as words</strong>: debit and credit (they mean opposite things on a bank statement and in a ledger), cleared, posted, reconciled, accrual, "Ready to Assign".</li>
+</ul>
+<h3 id="43-words">4.3 Words<a class="headerlink" href="#43-words" title="Permanent link">&para;</a></h3>
+<p>A review of 45 top-rated budgeting apps found that all track transactions but a third have no envelope budgets, and that their concepts of "accounts" and "transactions" overlap and confuse; its authors call for a more nuanced vocabulary (Alenazi &amp; Sas 2023, study, functional review). Proposed words:</p>
+<table>
+<thead>
+<tr>
+<th>Instead of</th>
+<th>Say</th>
+<th>In French</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>credit, debit</td>
+<td>money in, money out</td>
+<td>entrées, sorties</td>
+</tr>
+<tr>
+<td>scheduled, forecast</td>
+<td>expected on Friday 5 December</td>
+<td>prévu le vendredi 5 décembre</td>
+</tr>
+<tr>
+<td>pending, hold</td>
+<td>not final yet: the shop may take another amount</td>
+<td>pas encore définitif</td>
+</tr>
+<tr>
+<td>cleared, posted</td>
+<td>has left the account; has arrived</td>
+<td>passé sur le compte ; arrivé</td>
+</tr>
+<tr>
+<td>available to spend</td>
+<td>left for everyday spending until the 28th</td>
+<td>reste à vivre jusqu'au 28</td>
+</tr>
+<tr>
+<td>projected minimum</td>
+<td>the lowest point: €140 on Wednesday 26</td>
+<td>le point le plus bas : 140 € le mercredi 26</td>
+</tr>
+<tr>
+<td>transfer</td>
+<td>moved between your own accounts</td>
+<td>entre vos comptes</td>
+</tr>
+<tr>
+<td>matched, reconciled</td>
+<td>the same payment, told by the bank and by the mail</td>
+<td>le même paiement</td>
+</tr>
+<tr>
+<td>sinking fund, earmark</td>
+<td>set aside for the insurance in March</td>
+<td>mis de côté pour l'assurance de mars</td>
+</tr>
+<tr>
+<td>overspent</td>
+<td>€30 more than planned</td>
+<td>30 € de plus que prévu</td>
+</tr>
+</tbody>
+</table>
+<h2 id="5-matching-and-deduplication">5. Matching and deduplication<a class="headerlink" href="#5-matching-and-deduplication" title="Permanent link">&para;</a></h2>
+<h3 id="51-block-score-assign">5.1 Block, score, assign<a class="headerlink" href="#51-block-score-assign" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Record linkage</strong> compares pairs field by field; each agreement weighs by how much likelier it is among true matches than among non-matches, and two thresholds split pairs into matches, non-matches and possible matches (Fellegi &amp; Sunter 1969, theory). Only candidates that share a key are compared ("blocking": the same account and direction, an amount close enough, a date window), then scored and classified (Christen 2012; Elmagarmid et al. 2007, reviews).</li>
+<li><strong>Names</strong>: Jaro–Winkler did well on short names, and TF-IDF with Jaro–Winkler between tokens ("SoftTFIDF") did best overall (Cohen et al. 2003, study, benchmarks).</li>
+<li><strong>Invoices</strong>: Odoo's reconciliation models find the invoice's reference in the bank line's label (or by regular expression) and the partner's name, accept a payment slightly lower than the invoice within a tolerance (never a higher one), leave the rest of a partial payment open, and can validate alone when every condition holds (vendor).</li>
+</ul>
+<h3 id="52-keys-stronger-than-similarity-in-france">5.2 Keys stronger than similarity, in France<a class="headerlink" href="#52-keys-stronger-than-similarity-in-france" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>SEPA direct debits</strong> carry the creditor's identifier (ICS) and the mandate's unique reference (RUM, up to 35 characters). The creditor must give the date and amount at least 14 calendar days ahead unless agreed otherwise, and the notice carries the ICS and RUM; an authorised debit can be refunded within 8 weeks, an unauthorised one within 13 months (Banque de France; IEDOM; official, snippet). A letter or schedule stating its RUM, the bank line carrying it, and a later refund can be tied exactly.</li>
+<li><strong>Card lines carry a cut name</strong>: Stripe caps the descriptor at 22 characters, a prefix of 2 to 10 plus a suffix (vendor, snippet), and processors put their own name first ("PAYPAL *", "SUMUP *").</li>
+<li><strong>Work invoices become data.</strong> Since 1 September 2026 every French business must be able to receive electronic invoices; small and micro-enterprises, the self-employed included, must issue them from 1 September 2027, as Factur-X (a PDF carrying its data), UBL or CII (impots.gouv.fr; official, snippet). A self-employed person's account must be dedicated to the work once receipts pass €10,000 two years running (Service-public; official, snippet): such an account tells the area.</li>
+</ul>
+<h3 id="53-traps">5.3 Traps<a class="headerlink" href="#53-traps" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Holds and pending lines</strong>: petrol stations, hotels and car rentals place holds; between pending and posted "their name and amount may change" (a tip), some pending lines "simply disappear", and posting takes one to five business days, rarely fourteen (Plaid, vendor).</li>
+<li><strong>Deferred-debit cards</strong> (<em>carte à débit différé</em>, common in France) take about a month of card payments in one sum on a fixed day (Crédit Agricole, vendor, snippet).</li>
+<li><strong>One order, several charges</strong>: Amazon charges each shipment as it leaves, the charges adding up to the order (Amazon Pay, vendor, snippet); the reverse, one client transfer for two invoices or one PayPal withdrawal for several sales; instalments ("en 3 fois") spread one purchase over months.</li>
+<li><strong>Schedules, not invoices</strong>: energy, water and taxes paid monthly (<em>mensualisation</em>, <em>échéancier</em>) match the schedule; the yearly invoice settles the difference.</li>
+<li><strong>Refunds</strong> come later, partial, sometimes under the processor's name; <strong>currencies</strong> settle at the network's rate, sometimes with a separate fee line; <strong>dates</strong> differ between booking and value, and debits move off weekends and holidays.</li>
+<li><strong>Equal by chance</strong>: two subscriptions at €9.99, two coffees on one day. HomeBank's exact comparison flags such lines within one file as duplicates: lines with distinct bank ids are never duplicates of each other, and deduplication runs across sources, not within one bank's export.</li>
+</ul>
+<h2 id="6-recommendations-for-sioul">6. Recommendations for Sioul<a class="headerlink" href="#6-recommendations-for-sioul" title="Permanent link">&para;</a></h2>
+<ol>
+<li><strong>Count from income to income, not by the calendar month.</strong> The budgets page opens with one sentence per bank account shown: "Until your pay on Friday 28 November, the account holds every payment. €340 is left for everyday spending, about €20 a day. The lowest point is €140 on Wednesday 26, after the rent." A budget's period starts on its income's day. With no income expected: "At your usual pace, the account and the Livret A last about seven weeks." <em>Evidence</em>: 2.3; Zhang et al. 2022; Farrell et al. 2019.</li>
+<li><strong>Replace "n % of the month gone, m % spent" with what remains, named.</strong> A budget of fixed bills says what is paid and what is still to come ("Paid: rent, energy. Still to come: phone, €19.99, Monday 12"); one with an everyday estimate says what is left and until when ("€180 left for food until the 28th"). The verdict (better, as planned, short) stays as one sentence about the period's end, with the reserve that covers it. No percentage, colour or bar. <em>Evidence</em>: Heath &amp; Soll 1996; Bazley et al. 2021; 4.2.</li>
+<li><strong>One list: "What is coming".</strong> Every movement expected over the next six weeks, or until the income after next, in date order and grouped by week: who, the amount or "about", the budget, its sources, its state in words; income as visible as bills; a month grid on demand. <em>Evidence</em>: Berman et al. 2016; 4.1; PocketSmith, Monarch, Lunch Money.</li>
+<li><strong>Movements: one object, several sources, five states.</strong> <em>Planned</em> (from a contract or preset: exact, "about" or a range), <em>announced</em> (a mail, letter, invoice or debit notice gave its amount and day), <em>not final yet</em> (a card hold), <em>done</em> (the bank's line), <em>not seen</em> (its day passed with no line: said once, as "missed" is now). Each keeps its sources and documents, one budget or parts across budgets, and its budget's area; a transfer between the person's own accounts is one movement with two sides, in no budget. Never "late", "overdue" or a count. <em>Evidence</em>: section 3; Plaid on holds; Sioul's rule on saying doubt.</li>
+<li><strong>Match with keys first, then a score; never ask the person to validate.</strong><ul>
+<li><em>Keys</em>: the bank's id within its own exports; the SEPA RUM and ICS; an invoice, order or tax reference in the bank line; Factur-X or UBL data.</li>
+<li><em>Candidates</em>: same direction, same account when known; an amount tolerance by kind (exact for debits and transfers, a few percent for card payments with tips, holds or another currency, the planned range for "about" bills); a window by kind (around the notified day for a debit, off weekends and holidays; up to 14 days after a card receipt; weeks after an invoice for a client's transfer; up to 8 weeks for a refund).</li>
+<li><em>Score</em>: amount, days apart, reference, and the payee's name normalised (bank prefixes such as "CB", "PRLV SEPA", "VIR", card numbers, dates, processors' prefixes removed) and compared by token similarity with the names its contract and sender are known by.</li>
+<li><em>Assignment</em> one to one, best score first, nearest date on a tie; three outcomes: sure, linked as "the same payment" with its sources; probable, linked as "probably the same as …" with "Not the same" beside it; otherwise apart. One-to-many only for known patterns (a deferred-debit card's sum, an order charged in parts, instalments, two invoices paid at once), as "probably together".</li>
+<li>An automatic link counts until the person corrects it, and each correction teaches a name: no queue to review.</li>
+<li>Consent stays where it is: a mail or letter that matches a movement already counted (a bank line, a contract's payment) joins it as a source without a question; one that matches nothing is proposed as now ("Add", "Not a payment"), and one from a sender not verified says to check it first.
+    <em>Evidence</em>: Fellegi &amp; Sunter 1969; Cohen et al. 2003; GnuCash, Actual, YNAB, Odoo; 5.2–5.3.</li>
+</ul>
+</li>
+<li><strong>Moving between budgets.</strong> A movement moves or splits from its row; the page says the effect ("Home holds €58 more for November") and asks once whether this payee's next movements go there too: the person's act is the consent. <em>Evidence</em>: Cheema &amp; Soman 2006; Zhang et al. 2022; Heath &amp; Soll 1996.</li>
+<li><strong>Areas filter budgets, never the facts about an account.</strong> Budgets show by area at the hour, as decided; an account's area follows the budgets it fills. A shortfall on an account concerns every area: it is said in the next admin window and in its one reminder whatever the filter, and the page says in words what the hour leaves out ("Work budgets are kept for your work hours"), never how many. <em>Evidence</em>: 2.2; Caflisch et al. 2018.</li>
+<li><strong>Forecast as Sioul, and say the doubt.</strong> The forecast counts the past twelve months' irregular spending as its own line ("unusual spending, about €60 a month"); an income not yet certain is said with its condition ("if Client A pays by the 20th"), and a second line appears only when it changes the answer. <em>Evidence</em>: 2.6.</li>
+<li><strong>Reminders come from movements.</strong> A movement the person must act on (a bill paid by hand, an invoice to send, a notice to give) gets one reminder a few days ahead that names it and says whether the account holds it; automatic debits get none unless the account will not hold them. <em>Evidence</em>: 2.4.</li>
+<li><strong>Work money: set taxes aside on arrival, count weeks of cover.</strong> An income in a work budget sets aside its share for taxes and contributions at once, as a planned movement on the declaration's day; reserves are said in weeks of the person's own spending. <em>Evidence</em>: Soman &amp; Cheema 2011; Dupas &amp; Robinson 2013; 2.7.</li>
+<li><strong>Words</strong>: the table of 4.3, in English and French; never debit, credit, cleared or pending. <em>Evidence</em>: Alenazi &amp; Sas 2023; Fernandes et al. 2014.</li>
+<li><strong>Documents travel with the movement.</strong> The mail's invoice, the scanned letter, the contract and the bank line show as one row's sources; a receipt that arrives before its bank line waits on the movement as <em>announced</em>, with nothing to file. <em>Evidence</em>: PocketSmith's attachment inbox; the Taskmaster lesson in <a href="../design.html">design.md</a>.</li>
+</ol>
+<h2 id="7-sources">7. Sources<a class="headerlink" href="#7-sources" title="Permanent link">&para;</a></h2>
+<p>Read or checked on 4 November 2026; every DOI below resolved at Crossref with matching title, venue and year.</p>
+<p><strong>Literature</strong></p>
+<ul>
+<li>Alenazi, M. &amp; Sas, C. (2023). Evaluating budgeting apps: limited support for budgeting compared to tracking. <em>36th International BCS Human-Computer Interaction Conference</em>. https://eprints.lancs.ac.uk/id/eprint/200745/</li>
+<li>Bazley, W. J., Cronqvist, H. &amp; Mormann, M. (2021). Visual finance: the pervasive effects of red on investor behavior. <em>Management Science</em> 67(9), 5616–5641. doi:10.1287/mnsc.2020.3747</li>
+<li>Berman, J. Z., Tran, A. T. K., Lynch, J. G. Jr. &amp; Zauberman, G. (2016). Expense neglect in forecasting personal finances. <em>Journal of Marketing Research</em> 53(4), 535–550. doi:10.1509/jmr.15.0101</li>
+<li>Cadena, X. &amp; Schoar, A. (2011). Remembering to pay? Reminders vs. financial incentives for loan payments. NBER Working Paper 17020. https://www.nber.org/papers/w17020</li>
+<li>Caflisch, A., Grubb, M. D., Kelly, D. et al. (2018). Sending out an SMS: the impact of automatically enrolling consumers into overdraft alerts. FCA Occasional Paper 36. https://www.fca.org.uk/node/49441</li>
+<li>Carlin, B., Olafsson, A. &amp; Pagel, M. (2023). Mobile apps and financial decision making. <em>Review of Finance</em> 27(3), 977–996. doi:10.1093/rof/rfac040 ; summary: https://business.rice.edu/wisdom/can-mobile-banking-app-really-save-you-money</li>
+<li>Carvalho, L. S., Meier, S. &amp; Wang, S. W. (2016). Poverty and economic decision-making: evidence from changes in financial resources at payday. <em>American Economic Review</em> 106(2), 260–284. doi:10.1257/aer.20140481</li>
+<li>Cheema, A. &amp; Soman, D. (2006). Malleable mental accounting: the effect of flexibility on the justification of attractive spending and consumption decisions. <em>Journal of Consumer Psychology</em> 16(1), 33–44. doi:10.1207/s15327663jcp1601_6</li>
+<li>Christen, P. (2012). <em>Data matching</em>. Springer. doi:10.1007/978-3-642-31164-2</li>
+<li>Cohen, W. W., Ravikumar, P. &amp; Fienberg, S. E. (2003). A comparison of string distance metrics for name-matching tasks. <em>IJCAI-03 Workshop on Information Integration on the Web</em>, 73–78. https://www.cs.cmu.edu/~wcohen/postscript/ijcai-ws-2003.pdf</li>
+<li>Dupas, P. &amp; Robinson, J. (2013). Why don't the poor save more? Evidence from health savings experiments. <em>American Economic Review</em> 103(4), 1138–1171. doi:10.1257/aer.103.4.1138</li>
+<li>Elmagarmid, A. K., Ipeirotis, P. G. &amp; Verykios, V. S. (2007). Duplicate record detection: a survey. <em>IEEE Transactions on Knowledge and Data Engineering</em> 19(1), 1–16. doi:10.1109/TKDE.2007.250581</li>
+<li>Evans, K. &amp; Acton, R. (2017). <em>Fintech for good</em>. Money and Mental Health Policy Institute (citing Holkar, M. &amp; Mackenzie, P. (2016), <em>Money on your mind</em>). https://www.moneyandmentalhealth.org/wp-content/uploads/2017/07/Fintech-for-good-report.pdf</li>
+<li>Farrell, D., Greig, F. &amp; Yu, C. (2019). <em>Weathering volatility 2.0: a monthly stress test to guide savings</em>. JPMorgan Chase Institute. https://www.jpmorganchase.com/institute/all-topics/financial-health-wealth-creation/report-weathering-volatility-2-a-monthly-stress-test-to-guide-saving</li>
+<li>FCA (2015). Occasional Paper 10: Message received? The impact of annual summaries, text alerts and mobile apps on consumer banking behaviour. https://www.fca.org.uk/publications/occasional-papers/occasional-paper-no-10-message-received-impact-annual-summaries-text</li>
+<li>FCA (2018). Occasional Paper 40: Time to act: a field experiment on overdraft alerts. https://www.fca.org.uk/publications/occasional-papers/occasional-paper-no-40-time-act-field-experiment-overdraft-alerts</li>
+<li>Fellegi, I. P. &amp; Sunter, A. B. (1969). A theory for record linkage. <em>Journal of the American Statistical Association</em> 64(328), 1183–1210. doi:10.1080/01621459.1969.10501049</li>
+<li>Fernandes, D., Lynch, J. G. Jr. &amp; Netemeyer, R. G. (2014). Financial literacy, financial education, and downstream financial behaviors. <em>Management Science</em> 60(8), 1861–1883. doi:10.1287/mnsc.2013.1849</li>
+<li>Fernandes, M., Walls, L., Munson, S. et al. (2018). Uncertainty displays using quantile dotplots or CDFs improve transit decision-making. <em>CHI '18</em>. doi:10.1145/3173574.3173718</li>
+<li>Gelman, M., Kariv, S., Shapiro, M. D. et al. (2014). Harnessing naturally occurring data to measure the response of spending to income. <em>Science</em> 345(6193), 212–215. doi:10.1126/science.1247727</li>
+<li>Gelman, M., Kariv, S., Shapiro, M. D. et al. (2020). How individuals respond to a liquidity shock: evidence from the 2013 government shutdown. <em>Journal of Public Economics</em> 189, 103917. doi:10.1016/j.jpubeco.2018.06.007</li>
+<li>Gherzi, S., Egan, D., Stewart, N. et al. (2014). The meerkat effect: personality and market returns affect investors' portfolio monitoring behaviour. <em>Journal of Economic Behavior &amp; Organization</em> 107, 512–526. doi:10.1016/j.jebo.2014.07.013</li>
+<li>Hannagan, A. &amp; Morduch, J. (2015). Income gains and month-to-month income volatility: household evidence from the US Financial Diaries. NYU Wagner working paper. https://wagner.nyu.edu/impact/research/publications/income-gains-and-month-month-income-volatility-evidence-us-financial</li>
+<li>Heath, C. &amp; Soll, J. B. (1996). Mental budgeting and consumer decisions. <em>Journal of Consumer Research</em> 23(1), 40–52. doi:10.1086/209465</li>
+<li>Howard, R. C., Hardisty, D. J., Sussman, A. B. &amp; Lukas, M. F. (2022). Understanding and neutralizing the expense prediction bias: the role of accessibility, typicality, and skewness. <em>Journal of Marketing Research</em> 59(2), 435–452. doi:10.1177/00222437211068025</li>
+<li>Hsieh, J., Zhang, A., Surati, S. et al. (2025). Gig2Gether: data-sharing to empower, unify and demystify gig work. <em>CHI '25</em>. https://arxiv.org/abs/2502.04482</li>
+<li>Joslyn, S. L. &amp; LeClerc, J. E. (2012). Uncertainty forecasts improve weather-related decisions and attenuate the effects of forecast error. <em>Journal of Experimental Psychology: Applied</em> 18(1), 126–140. doi:10.1037/a0025185</li>
+<li>Karlan, D., McConnell, M., Mullainathan, S. &amp; Zinman, J. (2016). Getting to the top of mind: how reminders increase saving. <em>Management Science</em> 62(12), 3393–3411. doi:10.1287/mnsc.2015.2296</li>
+<li>Karlsson, N., Loewenstein, G. &amp; Seppi, D. (2009). The ostrich effect: selective attention to information. <em>Journal of Risk and Uncertainty</em> 38(2), 95–115. doi:10.1007/s11166-009-9060-6</li>
+<li>Kay, M., Kola, T., Hullman, J. R. &amp; Munson, S. A. (2016). When (ish) is my bus? User-centered visualizations of uncertainty in everyday, mobile predictive systems. <em>CHI '16</em>, 5092–5103. doi:10.1145/2858036.2858558</li>
+<li>Medina, P. C. (2021). Side effects of nudging: evidence from a randomized intervention in the credit card market. <em>Review of Financial Studies</em> 34(5), 2580–2607. doi:10.1093/rfs/hhaa108</li>
+<li>Murray, T. &amp; Bond, N. (2023). <em>Debts and despair</em>. Money and Mental Health Policy Institute. https://www.moneyandmentalhealth.org/publications/debts-and-despair/</li>
+<li>Netemeyer, R. G., Warmath, D., Fernandes, D. &amp; Lynch, J. G. Jr. (2018). How am I doing? Perceived financial well-being, its potential antecedents, and its relation to overall well-being. <em>Journal of Consumer Research</em> 45(1), 68–89. doi:10.1093/jcr/ucx109</li>
+<li>Olafsson, A. &amp; Pagel, M. (2017). The ostrich in us: selective attention to financial accounts, income, spending, and liquidity. NBER Working Paper 23945. https://www.nber.org/papers/w23945</li>
+<li>Peetz, J. &amp; Buehler, R. (2009). Is there a budget fallacy? The role of savings goals in the prediction of personal spending. <em>Personality and Social Psychology Bulletin</em> 35(12), 1579–1591. doi:10.1177/0146167209345160</li>
+<li>Pew Charitable Trusts (2015). Pew survey shows Americans' financial worries cloud optimism (press release, 26 February). https://www.pewtrusts.org/en/about/news-room/press-releases-and-statements/2015/02/26/pew-survey-shows-americans-financial-worries-cloud-optimism</li>
+<li>Shapiro, G. K. &amp; Burchell, B. J. (2012). Measuring financial anxiety. <em>Journal of Neuroscience, Psychology, and Economics</em> 5(2), 92–103. doi:10.1037/a0027647</li>
+<li>Shapiro, J. M. (2005). Is there a daily discount rate? Evidence from the food stamp nutrition cycle. <em>Journal of Public Economics</em> 89(2–3), 303–325. doi:10.1016/j.jpubeco.2004.05.003</li>
+<li>Sicherman, N., Loewenstein, G., Seppi, D. J. &amp; Utkus, S. P. (2016). Financial attention. <em>Review of Financial Studies</em> 29(4), 863–897. doi:10.1093/rfs/hhv073</li>
+<li>Soman, D. &amp; Cheema, A. (2011). Earmarking and partitioning: increasing saving by low-income households. <em>Journal of Marketing Research</em> 48 (special issue), S14–S22. doi:10.1509/jmkr.48.SPL.S14</li>
+<li>Stango, V. &amp; Zinman, J. (2014). Limited and varying consumer attention: evidence from shocks to the salience of bank overdraft fees. <em>Review of Financial Studies</em> 27(4), 990–1030. doi:10.1093/rfs/hhu008</li>
+<li>Stephens, M. Jr. (2003). "3rd of tha month": do Social Security recipients smooth consumption between checks? <em>American Economic Review</em> 93(1), 406–422. doi:10.1257/000282803321455386</li>
+<li>Sussman, A. B. &amp; Alter, A. L. (2012). The exception is the rule: underestimating and overspending on exceptional expenses. <em>Journal of Consumer Research</em> 39(4), 800–814. doi:10.1086/665833</li>
+<li>Thaler, R. H. (1985). Mental accounting and consumer choice. <em>Marketing Science</em> 4(3), 199–214. doi:10.1287/mksc.4.3.199</li>
+<li>Thaler, R. H. (1999). Mental accounting matters. <em>Journal of Behavioral Decision Making</em> 12(3), 183–206. <code>doi:10.1002/(SICI)1099-0771(199909)12:3&lt;183::AID-BDM318&gt;3.0.CO;2-F</code></li>
+<li>Zhang, C. Y., Sussman, A. B., Wang-Ly, N. &amp; Lyu, J. K. (2022). How consumers budget. <em>Journal of Economic Behavior &amp; Organization</em> 204, 69–88. doi:10.1016/j.jebo.2022.09.025</li>
+</ul>
+<p><strong>Apps</strong> (help pages; "snippet" as in section 3)</p>
+<ul>
+<li>YNAB: https://support.ynab.com/en_us/approving-and-matching-transactions-a-guide-ByYNZaQ1i.md ; https://support.ynab.com/en_us/ynab-glossary-a-guide-BJd80SORq.md ; https://support.ynab.com/en_us/add-context-to-transactions-HyCpTR4bg.md</li>
+<li>Actual Budget: https://actualbudget.org/docs/schedules ; https://actualbudget.org/docs/transactions/importing ; <code>packages/loot-core/src/server/accounts/sync.ts</code> at https://github.com/actualbudget/actual</li>
+<li>Monarch: https://www.monarch.com/flex-budgeting-simplify-your-spending-with-just-one-number ; https://help.monarch.com/hc/en-us/articles/4890751141908 (snippet) ; https://help.monarch.com/hc/en-us/articles/44244210547860-Receipt-and-Image-Imports-with-Receipt-Scanning (snippet)</li>
+<li>Copilot: https://help.copilot.money/en/articles/3971267-transaction-types ; https://help.copilot.money/en/articles/10761907-transactions-faq ; https://intercom.help/copilotmoney/en/articles/3760068-create-recurrings (snippet)</li>
+<li>Lunch Money: https://support.lunchmoney.app/finances/recurring-items/creating-recurring-items ; https://support.lunchmoney.app/finances/recurring-items/recurring-transactions ; https://lunchmoney.app/features/calendar/</li>
+<li>PocketSmith: https://www.pocketsmith.com/features/budgets-and-planning ; https://learn.pocketsmith.com/article/1535-using-budgets-instead-of-future-dated-transactions ; https://learn.pocketsmith.com/article/1276-attaching-files-and-photos-to-transactions ; https://learn.pocketsmith.com/article/931-attachment-inbox (snippet)</li>
+<li>Simplifi: https://support.simplifi.quicken.com/en/articles/3357429-using-projected-cash-flow ; https://help.simplifimoney.com/en/articles/4212702-using-the-simplifi-spending-plan (snippet) ; https://support.simplifi.quicken.com/en/articles/9174873-amount-matching-for-recurring-transactions (snippet) ; https://support.simplifi.quicken.com/en/articles/3348103-managing-transactions-in-quicken-simplifi (snippet)</li>
+<li>Firefly III: https://docs.firefly-iii.org/how-to/firefly-iii/finances/subscriptions/ ; https://docs.firefly-iii.org/references/data-importer/duplicate-detection/ ; https://docs.firefly-iii.org/api/storeattachment/ (all snippet)</li>
+<li>Goodbudget: https://goodbudget.com/blog/2025/10/match-duplicate-transactions-on-web-and-iphone/ ; https://goodbudget.com/help/automatic-bank-sync/will-goodbudget-match-my-automatically-imported-transactions-with-my-scheduled-ones/ (snippet)</li>
+<li>HomeBank: https://gethomebank.org/help/use-auto_addition.html ; https://gethomebank.org/help/use-import.html (snippet) ; https://answers.launchpad.net/homebank/+question/671369</li>
+<li>GnuCash: <code>gnucash/import-export/import-backend.cpp</code> and <code>gnucash/gschemas/org.gnucash.GnuCash.dialogs.import.generic.gschema.xml.in</code>, stable branch of https://github.com/Gnucash/gnucash ; https://code.gnucash.org/docs/C/gnucash-manual/trans-sched-slr.html ; https://code.gnucash.org/docs/C/gnucash-manual/trans-assoc.html ; https://lists.gnucash.org/pipermail/gnucash-user/2017-March/069505.html</li>
+<li>Bankin': https://support.bankin.com/hc/fr/articles/360027356511-Op%C3%A9rations-%C3%A0-venir (snippet)</li>
+<li>Linxo: https://selectra.info/finance/guides/compte-bancaire/linxo-avis (review)</li>
+</ul>
+<p><strong>Other pages</strong></p>
+<ul>
+<li>Monzo, "A better way to see how your money's trending is here": https://monzo.com/blog/balance-in-trends (vendor, snippet)</li>
+<li>La Banque Postale, "Comment calculer son reste à vivre ?": https://www.labanquepostale.fr/particulier/accompagner/actualites-et-conseils/actus/calcul-reste-a-vivre.html (vendor, snippet)</li>
+<li>Consumer Financial Protection Bureau, <em>Your Money, Your Goals</em> toolkit: https://www.consumerfinance.gov/consumer-tools/educator-tools/your-money-your-goals/toolkit/ (grey, snippet)</li>
+<li>Odoo 18 documentation, "Reconciliation models": https://www.odoo.com/documentation/18.0/applications/finance/accounting/bank/reconciliation_models.html</li>
+<li>Banque de France, "Qu'est-ce qu'un prélèvement SEPA ?": https://www.banque-france.fr/en/node/2530 ; IEDOM, <em>Migration SEPA</em>: https://www.iedom.fr/IMG/pdf/bdf_migration_sepa-3.pdf (snippet)</li>
+<li>impots.gouv.fr, "Je découvre la facturation électronique": https://www.impots.gouv.fr/professionnel/je-decouvre-la-facturation-electronique (snippet)</li>
+<li>Service-public, "Compte bancaire du micro-entrepreneur": https://entreprendre.service-public.gouv.fr/vosdroits/F35991 (snippet)</li>
+<li>Stripe, "Statement descriptors": https://docs.stripe.com/docs/connect/statement-descriptors (snippet)</li>
+<li>Plaid, "Transaction states": https://plaid.com/docs/transactions/transactions-data/</li>
+<li>Crédit Agricole, "Carte à débit différé": https://www.credit-agricole.fr/particulier/conseils/magazine/tout-un-mag/carte-a-debit-differe-l-essayer-c-est-l-adopter.html (snippet)</li>
+<li>Amazon Pay, "Frequently asked questions": https://pay.amazon.com/help/69871 (snippet)</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="./availability-sharing.html" class="md-footer__link md-footer__link--prev" aria-label="Previous: Sharing one&#x27;s availability">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                Sharing one's availability
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="./money-ledger.html" class="md-footer__link md-footer__link--next" aria-label="Next: Money movements, fees and payouts">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                Money movements, fees and payouts
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; 2026 Aurélien Pierre · Sioul is free software, under the GPL-3.0-or-later licence.
+    </div>
+  
+  
+    <nav class="sioul-footer-links" aria-label="More about Sioul">
+      <a href="../../privacy.html">Privacy policy</a>
+      <a href="../../terms.html">Terms of use</a>
+      <a href="../index.html">For developers</a>
+      <a href="https://github.com/aurelienpierre/sioul" rel="noopener">Source code on GitHub</a>
+      <a href="https://github.com/aurelienpierre/sioul/issues" rel="noopener">Questions and reports, on GitHub</a>
+    </nav>
+  
+  
+    <div class="sioul-footer-made">
+      Made with
+      <a href="https://zensical.org/" target="_blank" rel="noopener">Zensical</a>
+    </div>
+  
+</div>
+      
+        
+<div class="md-social">
+  
+    
+    
+    
+    
+    <a href="https://github.com/aurelienpierre/sioul" target="_blank" rel="noopener" title="Sioul&#x27;s sources and issues, on GitHub" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M216.5 362.5c-66-8-112.5-55.5-112.5-117 0-25 9-52 24-70-6.5-16.5-5.5-51.5 2-66 20-2.5 47 8 63 22.5 19-6 39-9 63.5-9s44.5 3 62.5 8.5c15.5-14 43-24.5 63-22 7 13.5 8 48.5 1.5 65.5 16 19 24.5 44.5 24.5 70.5 0 61.5-46.5 108-113.5 116.5 17 11 28.5 35 28.5 62.5v52c0 15 12.5 23.5 27.5 17.5C441 459.5 512 369 512 257 512 115.5 397 0 255.5 0S0 115.5 0 257c0 111 70.5 203 165.5 237.5 13.5 5 26.5-4 26.5-17.5v-40c-7 3-16 5-24 5-33 0-52.5-18-66.5-51.5-5.5-13.5-11.5-21.5-23-23-6-.5-8-3-8-6 0-6 10-10.5 20-10.5 14.5 0 27 9 40 27.5 10 14.5 20.5 21 33 21s20.5-4.5 32-16c8.5-8.5 15-16 21-21"/></svg>
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog" role="status" aria-atomic="true">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      
+      
+        
+        
+      <script id="__config" type="application/json">{"annotate":null,"base":"../..","features":["content.code.copy","content.tooltips","navigation.footer","navigation.instant","navigation.sections","navigation.tabs","search.highlight"],"redirect":null,"search":"../../assets/javascripts/workers/search.7d14d953.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.67a597eb.min.js"></script>
+      
+    
+  </body>
+</html>
