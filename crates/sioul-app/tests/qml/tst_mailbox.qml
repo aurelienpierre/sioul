@@ -1146,6 +1146,69 @@ Item {
             fakeWindow.compact = false
         }
 
+        // The addresses' colours, measured (review of 10 December, F12): each
+        // accent 3:1 at least against the page, the hover and the chosen row;
+        // the text 10:1 on a light tint, 4.5:1 on a dark one; the first six
+        // accents ΔE2000 7 apart at least for normal vision and under each
+        // colour blindness (Machado, Oliveira and Fernandes 2009, severity 1).
+        function test_the_addresses_colours_stay_apart() {
+            const lin = c => c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4)
+            const rgb = c => [lin(c.r), lin(c.g), lin(c.b)]
+            const lum = c => { const [r, g, b] = rgb(c); return 0.2126 * r + 0.7152 * g + 0.0722 * b }
+            const ratio = (a, b) => { const [x, y] = [lum(Qt.color(a)), lum(Qt.color(b))].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05) }
+            const visions = {
+                normal: [[1, 0, 0], [0, 1, 0], [0, 0, 1]],
+                deuteranopia: [[0.367322, 0.860646, -0.227968], [0.280085, 0.672501, 0.047413], [-0.011820, 0.042940, 0.968881]],
+                protanopia: [[0.152286, 1.052583, -0.204868], [0.114503, 0.786281, 0.099216], [-0.003882, -0.048116, 1.051998]],
+                tritanopia: [[1.255528, -0.076749, -0.178779], [-0.078411, 0.930809, 0.147602], [0.004733, 0.691367, 0.303900]]
+            }
+            const lab = (c, m) => {
+                const l = rgb(Qt.color(c))
+                const [r, g, b] = m.map(row => Math.min(Math.max(row[0] * l[0] + row[1] * l[1] + row[2] * l[2], 0), 1))
+                const f = t => t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116
+                const [x, y, z] = [(0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047, 0.2126 * r + 0.7152 * g + 0.0722 * b, (0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883].map(f)
+                return [116 * y - 16, 500 * (x - y), 200 * (y - z)]
+            }
+            const rad = d => d * Math.PI / 180
+            const deg = r => (r * 180 / Math.PI + 360) % 360
+            const de2000 = (one, two) => {
+                const l1 = one[0], a1 = one[1], b1 = one[2], l2 = two[0], a2 = two[1], b2 = two[2]
+                const cb = (Math.hypot(a1, b1) + Math.hypot(a2, b2)) / 2
+                const g = 0.5 * (1 - Math.sqrt(Math.pow(cb, 7) / (Math.pow(cb, 7) + Math.pow(25, 7))))
+                const [p1, p2] = [(1 + g) * a1, (1 + g) * a2]
+                const [c1, c2] = [Math.hypot(p1, b1), Math.hypot(p2, b2)]
+                const [h1, h2] = [deg(Math.atan2(b1, p1)), deg(Math.atan2(b2, p2))]
+                const dh = c1 * c2 === 0 ? 0 : Math.abs(h2 - h1) <= 180 ? h2 - h1 : h2 - h1 > 180 ? h2 - h1 - 360 : h2 - h1 + 360
+                const dL = l2 - l1, dC = c2 - c1, dH = 2 * Math.sqrt(c1 * c2) * Math.sin(rad(dh / 2))
+                const lb = (l1 + l2) / 2, cbp = (c1 + c2) / 2
+                const hb = c1 * c2 === 0 ? h1 + h2 : Math.abs(h1 - h2) <= 180 ? (h1 + h2) / 2 : h1 + h2 < 360 ? (h1 + h2 + 360) / 2 : (h1 + h2 - 360) / 2
+                const t = 1 - 0.17 * Math.cos(rad(hb - 30)) + 0.24 * Math.cos(rad(2 * hb)) + 0.32 * Math.cos(rad(3 * hb + 6)) - 0.2 * Math.cos(rad(4 * hb - 63))
+                const rc = 2 * Math.sqrt(Math.pow(cbp, 7) / (Math.pow(cbp, 7) + Math.pow(25, 7)))
+                const rt = -Math.sin(rad(2 * 30 * Math.exp(-Math.pow((hb - 275) / 25, 2)))) * rc
+                const sl = 1 + 0.015 * Math.pow(lb - 50, 2) / Math.sqrt(20 + Math.pow(lb - 50, 2)), sc = 1 + 0.045 * cbp, sh = 1 + 0.015 * cbp * t
+                return Math.sqrt(Math.pow(dL / sl, 2) + Math.pow(dC / sc, 2) + Math.pow(dH / sh, 2) + rt * (dC / sc) * (dH / sh))
+            }
+            // The formula itself, against Sharma, Wu and Dalal's published pair 1.
+            fuzzyCompare(de2000([50, 2.6772, -79.7751], [50, 0, -82.7485]), 2.0425, 0.0001)
+            const was = testTheme.dark
+            for (const dark of [false, true]) {
+                testTheme.dark = dark
+                const theme = dark ? "dark" : "light"
+                testTheme.accents.forEach((a, i) => {
+                    for (const under of [testTheme.background, testTheme.surface, testTheme.hover, testTheme.chosenTint])
+                        verify(ratio(a, under) >= 3, theme + " accent " + i + " on " + under + ": " + ratio(a, under).toFixed(2))
+                })
+                testTheme.tints.forEach((t, i) => verify(ratio(testTheme.text, t) >= (dark ? 4.5 : 10), theme + " text on tint " + i + ": " + ratio(testTheme.text, t).toFixed(2)))
+                for (const name in visions) {
+                    const labs = testTheme.accents.slice(0, 6).map(a => lab(a, visions[name]))
+                    for (let i = 0; i < 6; ++i)
+                        for (let j = i + 1; j < 6; ++j)
+                            verify(de2000(labs[i], labs[j]) >= 7, theme + ", " + name + ": accents " + i + " and " + j + " " + de2000(labs[i], labs[j]).toFixed(1))
+                }
+            }
+            testTheme.dark = was
+        }
+
         // Mail out of sight asks nothing; back in sight, it asks again.
         function test_a_hidden_page_asks_nothing() {
             const page = made()
