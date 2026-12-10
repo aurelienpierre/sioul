@@ -436,22 +436,21 @@ fn every_device_runs_the_folded_rules_in_one_order() {
     let mut computer = crate::wiring::store::Rules::default();
     computer.rules = vec![tie.clone(), mine.clone()];
     crate::wiring::migrate::fold(&mut computer, &filters, 0).unwrap();
-    // The phone receives the rules keyed by id, the folded ones appended in another order.
+    assert_eq!(computer.rules.iter().position(|r| r.id == "mine"), Some(10), "the filters before its own server rule");
+    // The phone never folds: it receives the rules keyed by id, the folded ones appended
+    // after its own, in another order, and the filters emptied.
     let mut phone = crate::wiring::store::Rules::default();
     phone.rules = vec![mine, tie];
     phone.rules.extend(computer.rules.iter().filter(|r| r.origin.starts_with("mail-filter/")).rev().cloned());
     let config = config();
-    assert_eq!(server_rules(&computer, &config), server_rules(&phone, &config), "read in one order before the phone folds");
-    crate::wiring::migrate::fold(&mut phone, &filters, 0).unwrap();
-    // The folded ones listed in one block, in one order (the others keep each list's own order).
-    let folded = |r: &crate::wiring::store::Rules| r.rules.iter().filter(|r| r.origin.starts_with("mail-filter/")).map(|r| r.id.clone()).collect::<Vec<_>>();
-    assert_eq!(folded(&computer), folded(&phone), "and listed in one order after it");
-    assert_eq!(phone.rules.iter().position(|r| r.id == "mine"), Some(9), "before the phone's own server rule");
-    assert_eq!(server_rules(&computer, &config), server_rules(&phone, &config));
+    // What runs is read in one order on both: the folded filters first, by their place.
+    let running = |r: &crate::wiring::store::Rules| server_rules(r, &config);
+    assert_eq!(running(&computer), running(&phone));
+    let ids: Vec<String> = running(&phone).iter().map(|r| r.id.clone()).collect();
+    assert_eq!(ids.last().map(String::as_str), Some("mine"));
     let bank = judged(mail(2, "alerts@bank.example", ""), Lane::People);
-    let on = |r: &crate::wiring::store::Rules| r.rules.iter().filter(|r| r.on).cloned().collect::<Vec<_>>();
-    let a = plan_of(&config, &[], on(&computer), Acts::default(), &bank);
-    let b = plan_of(&config, &[], on(&phone), Acts::default(), &bank);
+    let a = plan_of(&config, &[], running(&computer), Acts::default(), &bank);
+    let b = plan_of(&config, &[], running(&phone), Acts::default(), &bank);
     assert_eq!(done(&a), done(&b));
     assert_eq!(a.to, Some(Destination::Folder("Bank".into())), "the filter's move and stop run before the trash");
 }
