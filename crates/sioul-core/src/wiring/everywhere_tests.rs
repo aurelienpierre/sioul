@@ -156,39 +156,62 @@ fn what_stays_its_module_s_is_never_offered() {
 }
 
 /// Item 7: what Sioul's modules keep by themselves is legible on the Rules
-/// page. Each preset still kept by its module (`RUN_ELSEWHERE`, and the
-/// codes' notice beside its own) is a ↗ row: its sentence named in English
-/// and French, whether it runs read from its module's own switch, its row
-/// opening that switch (or its details), never a preset of the engine's.
+/// page. Each preset still kept by its module (`RUN_ELSEWHERE`, the codes'
+/// notice beside its own, each phone's screening) is a ↗ row: its sentence
+/// named in English and French, never offered, never a preset of the engine's.
 #[test]
 fn each_preset_its_module_keeps_is_a_kept_row_with_its_sentence() {
     let presets = declare::presets();
     let fresh = Config::default();
     let (en, fr) = (crate::i18n::Translator::new("en"), crate::i18n::Translator::new("fr"));
-    for id in declare::RUN_ELSEWHERE.iter().chain(declare::BESIDE_ITS_OWN) {
+    for id in declare::RUN_ELSEWHERE.iter().chain(declare::BESIDE_ITS_OWN).chain(call::KEPT_ALSO) {
         let preset = presets.iter().find(|p| p.id == *id).unwrap_or_else(|| panic!("{id} is a preset"));
-        let kept = call::kept_by_module(&fresh, preset).unwrap_or_else(|| panic!("{id} is kept by its module"));
+        assert!(call::kept_by_module(&fresh, preset).is_some(), "{id} is kept by its module");
         assert!(!preset.offered, "{id} is never offered as a rule");
         for tr in [&en, &fr] {
             let sentence = tr.own(&format!("rule-preset-{id}")).unwrap_or_default();
             assert!(sentence.len() > 20 && !sentence.contains("rule-preset"), "{id}: a sentence of its own, {sentence:?}");
         }
-        // Its switch read where its module keeps it; none: part of Sioul, always on.
-        match kept.switch {
-            Some(key) => assert_eq!(Some(kept.on), call::module_switch_on(&fresh, key), "{id}: {key} read"),
-            None => assert!(kept.on, "{id}: always on"),
-        }
-        assert_eq!(kept.open, preset.setting.or_else(|| preset.params.first().map(|p| p.key)), "{id}");
     }
     // What the engine runs, and what every device keeps, are rows of their own.
     for preset in presets.iter().filter(|p| declare::BY_ENGINE.contains(&p.id) || declare::EVERYWHERE_PRESETS.contains(&p.id)) {
         assert_eq!(call::kept_by_module(&fresh, preset), None, "{}", preset.id);
     }
-    // Turned off in its module, its row says so.
-    let off = settings("[reminders]\nwaits = false\n[mail]\nleave_on_spam = false\n[spam]\nproven = \"nothing\"\n");
-    for id in ["wait-over-told", "spam-leaves-list", "proven-mail-brought-back"] {
-        let preset = presets.iter().find(|p| p.id == id).unwrap();
-        assert!(call::kept_by_module(&fresh, preset).unwrap().on, "{id} on as shipped");
-        assert!(!call::kept_by_module(&off, preset).unwrap().on, "{id} off as said");
+}
+
+/// Review M1: each ↗ row with a switch reads its module's true switch, as a
+/// fresh install has it and once that switch is turned off; each without one
+/// says always on and opens its details, or nothing.
+#[test]
+fn each_kept_row_follows_its_module_s_switch() {
+    let presets = declare::presets();
+    let row = |config: &Config, id: &str| call::kept_by_module(config, presets.iter().find(|p| p.id == id).unwrap()).unwrap();
+    let fresh = Config::default();
+    let mut shared = Config::default();
+    shared.agenda.availabilities.push(crate::availability::Availability::default());
+    // (preset, its switch, on as shipped, a config that turns it the other way)
+    let cases: [(&str, &str, bool, Config); 8] = [
+        // As shipped the filter flags spam and doubts: it acts.
+        ("spam-filter-moves", "spam.actions", true, settings("[spam]\naction_spam = \"nothing\"\naction_unsure = \"nothing\"\n")),
+        ("proven-mail-brought-back", "spam.proven", true, settings("[spam]\nproven = \"nothing\"\n")),
+        ("new-mail-told", "reminders.mail", true, settings("[reminders]\nmail = false\n")),
+        ("spam-leaves-list", "mail.leave_on_spam", true, settings("[mail]\nleave_on_spam = false\n")),
+        ("wait-over-told", "reminders.waits", true, settings("[reminders]\nwaits = false\n")),
+        ("date-asked-reminded", "reminders.asked_days", true, settings("[reminders]\nasked_days = 0\n")),
+        ("event-reminded", "reminders.before_event", true, settings("[reminders]\nbefore_event = 0\n")),
+        // Nothing mirrored until an availability is shared.
+        ("availability-mirrored", "availability", false, shared),
+    ];
+    for (id, key, shipped, turned) in &cases {
+        let kept = row(&fresh, id);
+        assert_eq!((kept.on, kept.switch, kept.open), (*shipped, Some(*key), Some(*key)), "{id} as shipped");
+        assert_eq!(row(turned, id).on, !shipped, "{id} follows {key}");
+    }
+    // A flag of spam alone, or proven mail marked, still acts.
+    assert!(row(&settings("[spam]\naction_spam = \"flag\"\naction_unsure = \"nothing\"\n"), "spam-filter-moves").on);
+    assert!(row(&settings("[spam]\nproven = \"mark\"\n"), "proven-mail-brought-back").on);
+    // No switch: always on, opening its details where it has some.
+    for (id, open) in [("conflict-said", Some("conflicts")), ("calls-screened", Some("devices.calls")), ("github-mail", None), ("plan-fills-days", None), ("codes-told", None)] {
+        assert_eq!(row(&fresh, id), call::KeptByModule { on: true, switch: None, open }, "{id}");
     }
 }

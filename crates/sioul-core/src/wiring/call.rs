@@ -254,11 +254,11 @@ pub fn old_switch_on(config: &Config, key: &str) -> Option<bool> {
     }
 }
 
-/// A preset its own module keeps (`declare::RUN_ELSEWHERE`, `BESIDE_ITS_OWN`),
-/// as the Rules page shows it (↗): whether it runs, read from its module's own
-/// switch (`Preset::setting`), and the setting its row opens (its switch, else
-/// the first of its parameters). No switch: it is part of Sioul, always on
-/// (`switch` none), and its row may open nothing.
+/// A preset its own module keeps (`declare::RUN_ELSEWHERE`, `BESIDE_ITS_OWN`,
+/// `KEPT_ALSO`), as the Rules page shows it (↗): whether it runs, read from
+/// its module's true switch (`module_state`), the key of that switch, and the
+/// setting its row opens (its switch, else its details). No switch: it is part
+/// of Sioul, always on, and its row may open nothing.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct KeptByModule {
     pub on: bool,
@@ -266,24 +266,54 @@ pub struct KeptByModule {
     pub open: Option<&'static str>,
 }
 
+/// Presets its own module keeps that are listed nowhere else: each phone's
+/// screening of calls (E.1), decided in Java before the phone rings.
+pub const KEPT_ALSO: &[&str] = &["calls-screened"];
+
 /// What `KeptByModule` says of a preset its own module keeps; none for one
 /// the engine runs or one kept on every device.
 pub fn kept_by_module(config: &Config, preset: &declare::Preset) -> Option<KeptByModule> {
-    if !declare::RUN_ELSEWHERE.contains(&preset.id) && !declare::BESIDE_ITS_OWN.contains(&preset.id) {
+    let id = preset.id;
+    if !declare::RUN_ELSEWHERE.contains(&id) && !declare::BESIDE_ITS_OWN.contains(&id) && !KEPT_ALSO.contains(&id) {
         return None;
     }
-    let on = preset.setting.and_then(|key| module_switch_on(config, key)).unwrap_or(true);
-    let open = preset.setting.or_else(|| preset.params.first().map(|p| p.key));
-    Some(KeptByModule { on, switch: preset.setting, open })
+    let (on, switch, open) = module_state(config, preset);
+    Some(KeptByModule { on, switch, open })
 }
 
-/// A module's own switch for what a preset says, by its key: on when the
-/// module does what the preset says (the spam filter moving spam into Junk,
-/// proven mail brought back...). None for a key it does not know.
+/// A kept preset's true state, the key of its switch and what its row opens.
+fn module_state(config: &Config, preset: &declare::Preset) -> (bool, Option<&'static str>, Option<&'static str>) {
+    use crate::spam::Action;
+    let switch = |key: &'static str, on: bool| (on, Some(key), Some(key));
+    match preset.id {
+        // The filter acts on a stranger's message it judges spam or unsure: moved or flagged.
+        "spam-filter-moves" => {
+            let actions = config.spam.actions();
+            switch("spam.actions", actions.spam != Action::Nothing || actions.unsure != Action::Nothing)
+        }
+        // Proven mail the provider called spam: brought back, or marked.
+        "proven-mail-brought-back" => switch("spam.proven", config.spam.proven() != crate::spam::vouched::Proven::Nothing),
+        // No reminder at all with no day before (`reminders.rs`, `asked_days > 0`).
+        "date-asked-reminded" => switch("reminders.asked_days", config.reminders.asked_days > 0),
+        // No usual reminder with no minute before; an event's own still reminds.
+        "event-reminded" => switch("reminders.before_event", config.reminders.before_event > 0),
+        // Nothing mirrored until you share your availability (Agenda ⚙).
+        "availability-mirrored" => switch("availability", !config.agenda.availabilities.is_empty()),
+        // Always on; which agendas are compared is Agenda ⚙'s.
+        "conflict-said" => (true, None, Some("conflicts")),
+        // Always on; each phone's screening is its card's, in Devices.
+        "calls-screened" => (true, None, Some("devices.calls")),
+        _ => match preset.setting {
+            Some(key) => (module_switch_on(config, key).unwrap_or(true), Some(key), Some(key)),
+            None => (true, None, preset.params.first().map(|p| p.key)),
+        },
+    }
+}
+
+/// A module's own on/off switch for what a preset says, by its key. None for
+/// a key it does not know.
 pub fn module_switch_on(config: &Config, key: &str) -> Option<bool> {
     match key {
-        "spam.actions" => Some(config.spam.actions().spam == crate::spam::Action::Move),
-        "spam.proven" => Some(config.spam.proven() == crate::spam::vouched::Proven::BringBack),
         "reminders.mail" => Some(config.reminders.mail),
         "mail.leave_on_spam" => Some(config.mail.leave_on_spam()),
         "reminders.waits" => Some(config.reminders.waits),
