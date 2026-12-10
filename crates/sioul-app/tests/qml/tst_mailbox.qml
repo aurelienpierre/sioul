@@ -423,6 +423,9 @@ Item {
             compare(all(both, i => i.textFormat === Text.RichText && (i.text || "").indexOf("<span") >= 0).length, 0, "no address letters in the row")
             const words = page.boxRowWords(page.listItems[0])
             verify(words.indexOf(root.marks.work.title) >= 0 && words.indexOf(root.marks.home.title) >= 0, "both addresses named: " + words)
+            // Its dot in words: a screen reader hears "not read" (accessibility pass 1).
+            verify(words.indexOf("mail-row-unread") >= 0, "not read, said: " + words)
+            verify(page.boxRowWords(Object.assign({}, page.listItems[0], { unread: false, answered: true, attachments: true, flagged: true })).indexOf("mail-row-answered, mail-row-attachment, ui-flagged") >= 0, "its marks, said")
             const areas = find(page, "mailboxAreas")
             verify(areas.visible && find(areas, "areaFilter").text.indexOf("Work") === 0, "the filter says what shows")
             compare(all(page, i => i.objectName === "mailboxResting" || i.objectName === "mailboxShowResting").length, 0, "no resting line")

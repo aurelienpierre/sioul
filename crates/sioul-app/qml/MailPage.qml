@@ -1720,7 +1720,7 @@ Item {
                     width: list.width - 12
                     highlighted: page.sameMessage(page.openKey, row.modelData.key) || row.chosen
                     // Its words for screen readers: the row has no text of its own; its address where several mix.
-                    Accessible.name: [page.mixed ? page.accountTitle(row.modelData.account) : "", row.modelData.who, row.modelData.subject, row.modelData.date].filter(t => !!t).join(", ")
+                    Accessible.name: [page.mixed ? page.accountTitle(row.modelData.account) : "", row.modelData.who, row.modelData.subject].concat(page.rowMarkWords(row.modelData)).concat([row.modelData.date]).filter(t => !!t).join(", ")
                     padding: 10
                     leftPadding: row.modelData.member ? 40 : 10
                     topInset: 1
@@ -2529,7 +2529,16 @@ Item {
     // Its words for screen readers: a row has no text of its own.
     function boxRowWords(row) {
         const marks = row.marks && page.box !== null ? row.marks.split(",").map(i => (page.box.addresses[Number(i)] || {}).title).filter(t => !!t) : []
-        return marks.concat([row.who, row.subject, page.quietWord(row), row.time]).filter(t => !!t).join(", ")
+        return marks.concat([row.who, row.subject]).concat(page.rowMarkWords(row)).concat([page.quietWord(row), row.time]).filter(t => !!t).join(", ")
+    }
+
+    // What a row's dot and marks show, in words, for its name (accessibility pass 1: the dot
+    // and the icons were the only signal): not read, answered, an attachment, flagged.
+    function rowMarkWords(row) {
+        return [row.unread ? page.sioul.text("mail-row-unread") : "",
+                row.answered ? page.sioul.text("mail-row-answered") : "",
+                row.attachments ? page.sioul.text("mail-row-attachment") : "",
+                row.flagged ? page.sioul.text("ui-flagged") : ""].filter(t => t !== "")
     }
 
     // Its quiet word: spam's, else "forged", else your filter's flag where it lies
