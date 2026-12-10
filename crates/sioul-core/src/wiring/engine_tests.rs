@@ -1210,29 +1210,37 @@ fn gmail_s_report_marks_the_message_it_returns() {
 }
 
 /// Exchange's report: "Undeliverable:", signed "Microsoft Outlook" from your
-/// server's own system mailbox (set aside for that borrowed name, said all
-/// the same), the returned headers alone (text/rfc822-headers); and the same
-/// notice without its standard part, known by its sender and its subject. A
-/// "Microsoft Outlook" that is no server's daemon is never said.
+/// own server's system mailbox or postmaster (set aside for that borrowed
+/// name, said all the same), the returned headers alone (text/rfc822-headers);
+/// and the same notice without its standard part, known by its sender and its
+/// subject. The same name from another domain's postmaster, someone you wrote
+/// to who knows your Message-ID, is the non-delivery lure: never said, nor
+/// from any address but a daemon's (review of 10 December, F6).
 #[test]
 fn exchange_s_report_marks_the_message_it_returns() {
-    let from = "Microsoft Outlook <MicrosoftExchange329e71ec88ae4615bbc36ab6ce41109e@corp.example.net>";
+    let ours = "you.example.org";
+    let from = |local: &str, domain: &str| format!("Microsoft Outlook <{local}@{domain}>");
     let headers = RETURNED.split("\r\n\r\n").next().unwrap().to_string() + "\r\n";
-    let report = report_head(from, "corp.example.net", "Undeliverable: About my order", "multipart/report; report-type=delivery-status; boundary=\"x\"")
-        + "--x\r\nContent-Type: text/plain; charset=us-ascii\r\n\r\nYour message to friend@elsewhere.example couldn't be delivered.\r\n--x\r\nContent-Type: message/delivery-status\r\n\r\nReporting-MTA: dns;corp.example.net\r\n\r\nFinal-recipient: RFC822; friend@elsewhere.example\r\nAction: failed\r\nStatus: 5.4.1\r\n--x\r\nContent-Type: text/rfc822-headers\r\n\r\n"
-        + &headers
-        + "--x--\r\n";
-    let (kinds, marked) = report_on_sent("dsn-exchange", &[], &report);
+    let report = |from: &str, domain: &str| {
+        report_head(from, domain, "Undeliverable: About my order", "multipart/report; report-type=delivery-status; boundary=\"x\"")
+            + "--x\r\nContent-Type: text/plain; charset=us-ascii\r\n\r\nYour message to friend@elsewhere.example couldn't be delivered.\r\n--x\r\nContent-Type: message/delivery-status\r\n\r\nReporting-MTA: dns;mail.example\r\n\r\nFinal-recipient: RFC822; friend@elsewhere.example\r\nAction: failed\r\nStatus: 5.4.1\r\n--x\r\nContent-Type: text/rfc822-headers\r\n\r\n"
+            + &headers
+            + "--x--\r\n"
+    };
+    let system = from("MicrosoftExchange329e71ec88ae4615bbc36ab6ce41109e", ours);
+    let (kinds, marked) = report_on_sent("dsn-exchange", &[], &report(&system, ours));
     assert!(kinds.contains(&"bounce"), "{kinds:?}");
-    assert_eq!(marked.as_deref(), Some("mid:dsn-1@corp.example.net"));
-    let plain = report_head(from, "corp.example.net", "Undeliverable: About my order", "text/plain; charset=us-ascii") + "Your message couldn't be delivered.\r\n\r\n" + &headers;
+    assert_eq!(marked.as_deref(), Some("mid:dsn-1@you.example.org"));
+    let plain = report_head(&system, ours, "Undeliverable: About my order", "text/plain; charset=us-ascii") + "Your message couldn't be delivered.\r\n\r\n" + &headers;
     let (kinds, marked) = report_on_sent("dsn-exchange-plain", &[], &plain);
     assert!(kinds.contains(&"bounce"), "{kinds:?}");
-    assert_eq!(marked.as_deref(), Some("mid:dsn-1@corp.example.net"));
-    let o365 = report.replace("MicrosoftExchange329e71ec88ae4615bbc36ab6ce41109e@", "postmaster@");
-    assert_eq!(report_on_sent("dsn-exchange-o365", &[], &o365).1.as_deref(), Some("mid:dsn-1@corp.example.net"), "Microsoft 365's: from your domain's postmaster");
-    let posing = report.replace("MicrosoftExchange329e71ec88ae4615bbc36ab6ce41109e@", "support@");
-    assert_eq!(report_on_sent("dsn-exchange-posing", &[], &posing).1, None, "a borrowed name from no daemon: never said");
+    assert_eq!(marked.as_deref(), Some("mid:dsn-1@you.example.org"));
+    assert_eq!(report_on_sent("dsn-exchange-o365", &[], &report(&from("postmaster", ours), ours)).1.as_deref(), Some("mid:dsn-1@you.example.org"), "Microsoft 365's: from your domain's postmaster");
+    let lure = report(&from("postmaster", "their.example.net"), "their.example.net");
+    let (kinds, marked) = report_on_sent("dsn-exchange-lure", &[], &lure);
+    assert!(kinds.contains(&"bounce"), "a report all the same: {kinds:?}");
+    assert_eq!(marked, None, "another domain's postmaster under a borrowed name: never said");
+    assert_eq!(report_on_sent("dsn-exchange-posing", &[], &report(&from("support", ours), ours)).1, None, "a borrowed name from no daemon: never said");
 }
 
 /// A report that says delivery is only delayed (`Action: delayed`) is no

@@ -276,19 +276,45 @@ pub fn held(judged: &Triaged) -> bool {
 /// folder: the one held mail a rule may act on, and only to say a delivery
 /// report on the message you sent (`tie-to-sent`), which needs that message
 /// here and writes nothing but a tie. Also one set aside for the brand its
-/// name borrows and nothing else, from a server's daemon: Exchange signs its
+/// name borrows and nothing else, from the daemon of one of `yours` (your
+/// own domains, your accounts' servers: `report_domains`): Exchange signs its
 /// reports "Microsoft Outlook" from your own server's postmaster, which the
 /// Porch sets aside as a borrowed name, rightly, and which stays set aside;
-/// only the tie is said. Its domain's own signature proves it, as any
-/// daemon's report: the brand adds nothing another daemon's name could not.
-fn report_in_screener(judged: &Triaged) -> bool {
+/// only the tie is said. Any other domain's daemon under a borrowed name is
+/// the classic non-delivery lure, never said (review of 10 December, F6).
+fn report_in_screener(judged: &Triaged, yours: &[String]) -> bool {
     use crate::porch::Reason;
     let unproven = judged.trust == crate::trust::Trust::Forged || judged.reasons.contains(&Reason::NotAuthenticated);
+    let domain = judged.card.from_address.as_deref().and_then(|a| a.rsplit_once('@')).map(|(_, d)| d.trim().trim_end_matches('.').to_ascii_lowercase()).unwrap_or_default();
+    let your_server = !domain.is_empty() && yours.iter().any(|d| domain == *d || domain.ends_with(&format!(".{d}")));
     let borrowed_name_only = judged.lane == Lane::SetAside
         && judged.reasons.iter().any(|r| matches!(r, Reason::Impersonation { .. }))
         && judged.reasons.iter().all(|r| matches!(r, Reason::Trust(_) | Reason::Impersonation { .. }))
-        && message::from_daemon(&judged.card);
+        && message::from_daemon(&judged.card)
+        && your_server;
     (judged.lane == Lane::Screener || borrowed_name_only) && !unproven && !in_junk_or_trash(&judged.card)
+}
+
+/// The domains whose daemons' reports are yours: your own domains
+/// (`Config::own_domains`, and those of `own`, your addresses; a shared
+/// provider's aside) and the registrable domains of your accounts' servers
+/// (receiving and sending).
+fn report_domains(config: &Config, own: &[String]) -> Vec<String> {
+    let mut out = config.own_domains();
+    for domain in crate::lookalike::own_domains(&crate::words::Words::of(config).brands.shared, own.iter().map(String::as_str)) {
+        if !out.contains(&domain) {
+            out.push(domain);
+        }
+    }
+    for account in &config.accounts {
+        for host in [account.host.as_deref(), account.smtp_host.as_deref()].into_iter().flatten() {
+            let domain = crate::spam::tokenize::registrable(&host.trim().to_ascii_lowercase());
+            if domain.contains('.') && !out.contains(&domain) {
+                out.push(domain);
+            }
+        }
+    }
+    out.iter().map(|d| d.to_ascii_lowercase()).collect()
 }
 
 /// Whether a message's file lies in its account's junk or trash folder.
@@ -878,6 +904,7 @@ impl<'a> Engine<'a> {
         }
         let mut pass = Pass::new(&self.place);
         let needs_topic = rules.iter().any(|r| r.when.conditions.iter().any(|c| c.field == "topic"));
+        let your_domains = report_domains(&self.config, &self.own);
         let rules: Vec<(&Rule, String)> = rules.iter().map(|r| (*r, same(r))).collect();
         let now = self.now.timestamp().as_second();
         for t in judged {
@@ -888,7 +915,7 @@ impl<'a> Engine<'a> {
                 continue;
             }
             let held_here = !sent && held(t);
-            if held_here && !report_in_screener(t) {
+            if held_here && !report_in_screener(t, &your_domains) {
                 continue;
             }
             let arrived = arrived_at(&t.card);
