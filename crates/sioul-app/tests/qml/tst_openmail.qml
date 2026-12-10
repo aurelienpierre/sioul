@@ -52,11 +52,8 @@ Item {
         signal messageFound(int ticket, string answer)
         signal mailMoved(string moves)
 
-        // The words under a message, as French says them on a phone (`ui-text-safe`); else every key as itself.
-        property string safeWords: ""
-
         function text(key) {
-            return key === "ui-text-safe" && mock.safeWords !== "" ? mock.safeWords : key
+            return key
         }
         function textWith(key, name, value) {
             return key + ":" + value
@@ -268,7 +265,6 @@ Item {
             mock.openedFolders = []
             mock.asked = []
             mock.plan = [root.here]
-            mock.safeWords = ""
         }
 
         // Every path of §3.4 as it reaches the opener: what it carries, and what the opener asks Rust.
@@ -444,21 +440,27 @@ Item {
             compare(fakeWindow.page, 2, "Back stays in Mail, never Tasks")
         }
 
-        // The line under a message fits a phone in French, on two lines rather than cut (review of part 2, L15).
-        function test_the_line_under_a_message_fits_a_phone() {
-            mock.safeWords = "Affiché sans risque : rien de distant ne se charge, rien ne s’exécute."
+        // Under a message on a phone, no line of words takes the message's room (9 December
+        // 2026: "Shown safely…" stood there for good); a link under a computer's pointer is
+        // said there in full, on one line cut in its middle, within the reader.
+        function test_nothing_under_a_message_but_a_link_pointed_at() {
             fakeWindow.compact = true
             fakeWindow.openMail({ address: "mid:plan@example.org" })
             const page = fakeWindow.mailPage
             page.width = 412
             tryCompare(page, "openKey", root.messageKey)
-            tryVerify(() => reader(page).reading !== null)
-            const line = find(page, "readerShownSafely")
-            verify(line !== null && line.visible)
-            compare(line.text, mock.safeWords)
-            tryVerify(() => line.width > 0 && line.width <= reader(page).width, 2000, "within the reader: " + line.width)
-            verify(!line.truncated, "nothing cut: " + line.lineCount + " lines, " + line.width + " wide")
-            verify(line.lineCount >= 1)
+            const shown = reader(page)
+            tryVerify(() => shown.reading !== null)
+            verify(!find(page, "readerLinkLine").visible, "no line under the message")
+            shown.hoveredLink = "https://www.example.org/a/very/long/path/that/goes/on/and/on/to/the/end?with=a&query=too"
+            const line = find(page, "readerLinkLine")
+            verify(line.visible, "a link pointed at: said")
+            const words = find(page, "readerLink")
+            compare(words.text, "ui-link:" + shown.hoveredLink)
+            tryVerify(() => words.width > 0 && line.width <= shown.width, 2000, "within the reader: " + line.width)
+            compare(words.lineCount, 1, "one line")
+            shown.hoveredLink = ""
+            verify(!line.visible, "gone with the pointer")
         }
 
         // Escape on the reader's sentence, as on a message: back where it was opened from.

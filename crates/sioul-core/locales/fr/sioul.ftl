@@ -408,7 +408,6 @@ ui-ok = OK
 ui-reasons = Pourquoi il est ici
 ui-attachments = Pièces jointes : { $names }
 ui-no-text = Ce courriel n’a pas de texte.
-ui-text-safe = Affiché sans risque : rien de distant ne se charge, rien ne s’exécute.
 reader-opening = Ouverture du courriel…
 reader-not-here = Ce courriel n’est pas sur cet appareil pour l’instant. Il a peut-être été déplacé.
 reader-read-here-only = Lu ici seulement : cet appareil n’est pas fait pour son adresse, il reste donc nouveau sur celui qui l’est. « Marquer comme lu » le marque lu partout.

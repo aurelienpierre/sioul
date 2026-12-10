@@ -1433,17 +1433,20 @@ Panel {
             }
         }
 
-        // The link under the pointer, in full; else how the message is shown.
+        // The link under the pointer, in full, before anyone clicks it; nothing
+        // otherwise (a phone has no pointer: the message keeps the room).
         // Its host first, cut from the left if it must be: the end of a host
         // says whose it is, and a long address cut in its middle could hide it.
         RowLayout {
             id: linkLine
 
+            objectName: "readerLinkLine"
+            visible: reader.hoveredLink !== ""
             Layout.fillWidth: true
             spacing: 6
 
             Label {
-                visible: reader.hoveredLink !== "" && text !== ""
+                visible: text !== ""
                 Layout.maximumWidth: Math.round(linkLine.width * 0.45)
                 text: reader.linkHost(reader.hoveredLink)
                 textFormat: Text.PlainText
@@ -1452,21 +1455,20 @@ Panel {
                 font.weight: Font.DemiBold
                 color: reader.theme.text
             }
-            // How it is shown takes a second line on a narrow screen rather
-            // than lose its middle (a phone, in French: review of part 2,
-            // L15); a link stays on one, cut in its middle.
+            // The whole address on one line, cut in its middle.
             Label {
-                objectName: "readerShownSafely"
+                objectName: "readerLink"
                 Layout.fillWidth: true
                 Layout.preferredWidth: 0
-                text: reader.hoveredLink ? reader.sioul.textWith("ui-link", "url", reader.hoveredLink) : reader.sioul.text("ui-text-safe")
+                text: reader.hoveredLink ? reader.sioul.textWith("ui-link", "url", reader.hoveredLink) : ""
                 textFormat: Text.PlainText
-                wrapMode: reader.hoveredLink ? Text.NoWrap : Text.Wrap
-                elide: reader.hoveredLink ? Text.ElideMiddle : Text.ElideNone
-                color: reader.hoveredLink ? reader.theme.text : reader.theme.muted
+                wrapMode: Text.NoWrap
+                elide: Text.ElideMiddle
+                color: reader.theme.text
                 font.pixelSize: 12
             }
         }
+
         // What settles the message (Let in, Spam, Not spam); none applying, the
         // row is gone and the message reaches the card's bottom. On more lines
         // when the screen is narrow (a phone, in French): never wider than it.

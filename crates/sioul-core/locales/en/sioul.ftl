@@ -390,7 +390,6 @@ ui-ok = OK
 ui-reasons = Why it is here
 ui-attachments = Attachments: { $names }
 ui-no-text = This message has no text.
-ui-text-safe = Shown safely: nothing remote loads, nothing runs.
 reader-opening = Opening the message…
 reader-not-here = This message is not on this device now. It may have moved.
 reader-read-here-only = Read here only: this device is not for its address, so it stays new on the device that is. “Mark as read” marks it read everywhere.

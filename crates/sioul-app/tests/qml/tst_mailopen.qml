@@ -273,8 +273,9 @@ Item {
         }
 
         // The reader closes by its ✕ at its top right (CardClose.qml), beside the
-        // message's actions; nothing to settle (Let in, Spam, Not spam), no foot. A
-        // message not here keeps its ✕, at the right still.
+        // message's actions; nothing to settle (Let in, Spam, Not spam), no foot, and
+        // no line of words under the message: its text down to the bottom. A message
+        // not here keeps its ✕, at the right still.
         function test_the_reader_closes_by_its_cross() {
             mock.reading = JSON.stringify({ subject: "Back", from_name: "Ana", from_address: "ana@example.org", to: [], others: false, text: "Hi", attachments: [], uri: "mid:b@example.org", flagged: false })
             const shown = createTemporaryObject(readerComponent, root)
@@ -283,8 +284,9 @@ Item {
             shown.key = "/stand-in/mail/alice/cur/2"
             tryCompare(shown, "opening", false)
             verify(find(shown, "readerActions").visible)
-            compare(CardCheck.problems(shown), [])
             verify(!find(shown, "readerFoot").visible, "nothing to settle: no foot")
+            verify(!find(shown, "readerLinkLine").visible, "no line of words under it")
+            compare(CardCheck.problems(shown, { body: find(shown, "readerBody") }), [], "the message down to the card's bottom")
             // Spam to settle: the foot, without Close.
             shown.item = { spam: "probably", review: true, server: false }
             wait(10)
