@@ -290,5 +290,15 @@ Item {
             compare(rows()[0].who, top.who, "two come above")
             compare(rows()[0].y, top.y)
         }
+
+        // Every control the Porch shows says what it is to a screen reader (NameCheck.qml;
+        // accessibility pass 1, December 2026).
+        function test_every_control_named() {
+            compare(names.unnamed(porch), [])
+        }
+    }
+
+    NameCheck {
+        id: names
     }
 }

@@ -286,5 +286,15 @@ Item {
             frame()
             compare(rows()[0].title, "Morning 0", "today at the top, still")
         }
+
+        // Every control the Agenda shows says what it is to a screen reader (NameCheck.qml;
+        // accessibility pass 1, December 2026).
+        function test_every_control_named() {
+            compare(names.unnamed(page), [])
+        }
+    }
+
+    NameCheck {
+        id: names
     }
 }

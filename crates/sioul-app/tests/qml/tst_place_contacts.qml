@@ -245,5 +245,15 @@ Item {
             compare(list.contentY, list.originY, "at its top")
             compare(rows()[0].name, "Person 10")
         }
+
+        // Every control the Contacts page shows says what it is to a screen reader (NameCheck.qml;
+        // accessibility pass 1, December 2026).
+        function test_every_control_named() {
+            compare(names.unnamed(page), [])
+        }
+    }
+
+    NameCheck {
+        id: names
     }
 }

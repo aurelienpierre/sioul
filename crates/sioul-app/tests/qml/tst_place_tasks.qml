@@ -189,5 +189,15 @@ Item {
             compare(rows(column)[0].uid, top.uid, "the same card at its top")
             compare(rows(column)[0].y, top.y, "at the same pixel")
         }
+
+        // Every control the Tasks page shows says what it is to a screen reader (NameCheck.qml;
+        // accessibility pass 1, December 2026).
+        function test_every_control_named() {
+            compare(names.unnamed(page), [])
+        }
+    }
+
+    NameCheck {
+        id: names
     }
 }

@@ -1529,5 +1529,18 @@ Item {
             tryVerify(() => back.y === 0)
             tab.chooseNone()
         }
+
+        // Every control the Rules page shows says what it is to a screen reader (NameCheck.qml;
+        // accessibility pass 1, December 2026).
+        function test_every_control_named() {
+            const page = createTemporaryObject(rulesPageComponent, root)
+            verify(page !== null)
+            wait(0)
+            compare(names.unnamed(page), [])
+        }
+    }
+
+    NameCheck {
+        id: names
     }
 }

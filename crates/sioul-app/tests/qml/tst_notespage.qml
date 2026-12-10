@@ -481,5 +481,15 @@ Item {
             mouseClick(lines[4])
             tryVerify(() => !fold.open && named(page, "noteReadList").contentY > 0 && offTop("Opening hours") < 2, 2000, "at the heading: " + offTop("Opening hours"))
         }
+
+        // Every control the Notes page shows says what it is to a screen reader (NameCheck.qml;
+        // accessibility pass 1, December 2026).
+        function test_every_control_named() {
+            compare(names.unnamed(page), [])
+        }
+    }
+
+    NameCheck {
+        id: names
     }
 }

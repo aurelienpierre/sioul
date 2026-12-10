@@ -1224,5 +1224,17 @@ Item {
             compare(mock.mailboxAsked.length, before + 2)
             compare(lastAsk().chip, "all")
         }
+
+        // Every control Mail, its list made shows says what it is to a screen reader (NameCheck.qml;
+        // accessibility pass 1, December 2026).
+        function test_every_control_named() {
+            const page = made()
+            tryVerify(() => rowItem(page, "On both lists") !== null)
+            compare(names.unnamed(page), [])
+        }
+    }
+
+    NameCheck {
+        id: names
     }
 }
