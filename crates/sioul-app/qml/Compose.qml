@@ -341,6 +341,8 @@ Item {
                         theme: compose.theme
                         text: compose.draft ? compose.draft.to : ""
                         placeholderText: compose.sioul.text("ui-to-placeholder")
+                        Accessible.name: compose.sioul.text("compose-to")
+                        Accessible.description: compose.sioul.text("ui-to-placeholder")
                         onTextEdited: autosave.restart()
                         onPicked: autosave.restart()
                     }
@@ -365,6 +367,7 @@ Item {
                     sioul: compose.sioul
                     theme: compose.theme
                     text: compose.draft ? compose.draft.cc : ""
+                    Accessible.name: compose.sioul.text("ui-cc")
                     onTextEdited: autosave.restart()
                     onPicked: autosave.restart()
                 }
@@ -382,6 +385,8 @@ Item {
                     theme: compose.theme
                     text: compose.draft ? compose.draft.bcc : ""
                     placeholderText: compose.sioul.text("ui-bcc-note")
+                    Accessible.name: compose.sioul.text("ui-bcc")
+                    Accessible.description: compose.sioul.text("ui-bcc-note")
                     onTextEdited: autosave.restart()
                     onPicked: autosave.restart()
                 }
@@ -395,6 +400,7 @@ Item {
 
                     Layout.fillWidth: true
                     text: compose.draft ? compose.draft.subject : ""
+                    Accessible.name: compose.sioul.text("compose-subject")
                     onTextEdited: autosave.restart()
                 }
             }
@@ -420,6 +426,7 @@ Item {
                         id: body
 
                         text: compose.draft ? compose.draft.body : ""
+                        Accessible.name: compose.sioul.text("compose-body")
                         wrapMode: TextArea.Wrap
                         selectByMouse: true
                         color: compose.theme.text

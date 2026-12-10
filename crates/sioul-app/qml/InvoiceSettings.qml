@@ -192,6 +192,7 @@ ColumnLayout {
     TextField {
         objectName: "invoiceName"
         Layout.fillWidth: true
+        Accessible.name: block.sioul.text("set-invoice-name")
         text: block.view ? block.view.name : ""
         onEditingFinished: block.saveText("name", text)
     }
@@ -228,6 +229,8 @@ ColumnLayout {
             spacing: 6
 
             PlainComboBox {
+                id: idKind
+
                 model: block.view ? block.view.id_kinds.map(k => block.theme.plain(k.name)).concat([block.sioul.text("invoices-id-other")]) : []
                 currentIndex: block.view ? (block.view.id_kinds.findIndex(k => k.kind === block.ids[idRow.index].kind) + 1 || block.view.id_kinds.length + 1) - 1 : 0
                 onActivated: index => {
@@ -238,6 +241,7 @@ ColumnLayout {
             TextField {
                 objectName: "invoiceIdValue"
                 width: Math.min(260, block.width)
+                Accessible.name: idKind.displayText
                 text: block.ids[idRow.index].value
                 onEditingFinished: {
                     if (block.ids[idRow.index].value !== text.trim()) {

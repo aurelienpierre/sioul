@@ -37,6 +37,10 @@ T.TextArea {
 
     color: control.palette.text
     placeholderTextColor: control.palette.placeholderText
+    // Named by its placeholder where the page gives it no name of its own: Qt gives the placeholder
+    // as the description alone, and a screen reader said "text" and nothing else (accessibility
+    // pass 1, December 2026). A page's own `Accessible.name` replaces it.
+    Accessible.name: control.placeholderText
     selectionColor: control.palette.highlight
     selectedTextColor: control.palette.highlightedText
 

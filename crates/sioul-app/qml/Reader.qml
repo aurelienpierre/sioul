@@ -1216,6 +1216,10 @@ Panel {
                     text: reader.reading && reader.reading.html ? reader.theme.spaced(reader.withLinks(reader.reading.html.main)) : ""
                     textFormat: TextEdit.RichText
                     readOnly: true
+                    // Reached by Tab and named for a screen reader, which read nothing of it before (accessibility pass 1).
+                    activeFocusOnTab: true
+                    Accessible.name: reader.sioul.text("mail-body-name")
+                    Accessible.readOnly: true
                     selectByMouse: true
                     wrapMode: TextEdit.Wrap
                     color: reader.theme.text
@@ -1264,6 +1268,10 @@ Panel {
                         text: reader.historyShown && reader.reading && reader.reading.html && reader.reading.html.quoted ? reader.theme.spaced(reader.withLinks(reader.reading.html.quoted)) : ""
                         textFormat: TextEdit.RichText
                         readOnly: true
+                        // Reached by Tab and named for a screen reader, which read nothing of it before (accessibility pass 1).
+                        activeFocusOnTab: true
+                        Accessible.name: reader.sioul.text("mail-quote-name")
+                        Accessible.readOnly: true
                         selectByMouse: true
                         wrapMode: TextEdit.Wrap
                         color: reader.theme.muted
@@ -1294,6 +1302,10 @@ Panel {
                             // rich on purpose: plain text escaped in Rust, its web links made (reading::linkify).
                             text: part.modelData.kind === "text" ? reader.theme.spaced(reader.withLinks(part.modelData.rich)) : ""
                             readOnly: true
+                            // Reached by Tab and named for a screen reader, which read nothing of it before (accessibility pass 1).
+                            activeFocusOnTab: true
+                            Accessible.name: reader.sioul.text("mail-body-name")
+                            Accessible.readOnly: true
                             selectByMouse: true
                             wrapMode: TextEdit.Wrap
                             textFormat: TextEdit.RichText
@@ -1346,6 +1358,10 @@ Panel {
                                     // rich on purpose: plain text escaped in Rust, its web links made (reading::linkify).
                                     text: part.modelData.kind !== "quote" ? "" : reader.theme.spaced(reader.withLinks(part.unfolded ? part.modelData.rich : part.modelData.rich.split("<br>").slice(0, 4).join("<br>") + " …"))
                                     readOnly: true
+                                    // Reached by Tab and named for a screen reader, which read nothing of it before (accessibility pass 1).
+                                    activeFocusOnTab: true
+                                    Accessible.name: reader.sioul.text("mail-quote-name")
+                                    Accessible.readOnly: true
                                     selectByMouse: true
                                     wrapMode: TextEdit.Wrap
                                     textFormat: TextEdit.RichText
