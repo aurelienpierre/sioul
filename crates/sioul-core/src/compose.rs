@@ -1203,8 +1203,9 @@ fn quoted_printable(text: &str) -> Vec<u8> {
 /// the invitations run of 10 December 2026 saw on an answer: some readers
 /// show it as a sender with no name at all).
 pub fn sender<'x>(from: (&'x str, &'x str)) -> mail_builder::headers::address::Address<'x> {
+    use mail_builder::headers::address::{Address, EmailAddress};
     let name = from.0.trim();
-    mail_builder::headers::address::Address::new_address((!name.is_empty()).then_some(name), from.1.trim())
+    Address::Address(EmailAddress { name: (!name.is_empty()).then(|| name.into()), email: from.1.trim().into() })
 }
 
 /// An answer to an invitation (iMIP, RFC 6047 §2.4): a sentence for people,
