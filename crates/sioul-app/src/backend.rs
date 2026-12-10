@@ -4123,6 +4123,9 @@ pub(crate) struct Shared {
     pub(crate) reachable: AtomicBool,
     /// Per account, the last thing its watcher said, and whether it is a problem.
     pub(crate) statuses: Mutex<BTreeMap<String, (String, bool)>>,
+    /// Per account, what its last sync of calendars said went wrong: the whole
+    /// account, or some of its calendars alone (`busytime::DavSaid`, `pim::reported`).
+    pub(crate) dav_said: Mutex<BTreeMap<String, crate::busytime::DavSaid>>,
     /// The people's pictures as known, and when they were read (`faces::faces`).
     pub(crate) faces: Mutex<Option<(std::time::Instant, Arc<sioul_core::faces::Faces>)>>,
     /// The addresses whose picture the web is asked for at the next tick (`faces::tick`).
@@ -4558,9 +4561,10 @@ pub(crate) fn accounts_view(shared: &Shared) -> String {
 
 /// The agendas' setup (`agendas_setup`): readable from any thread.
 pub(crate) fn agendas_setup_view(shared: &Shared) -> String {
-    // The accounts whose last sync went wrong: their agendas' "Synced" says so.
-    let problems: std::collections::BTreeSet<String> = shared.statuses.lock().map(|s| s.iter().filter(|(_, (_, problem))| *problem).map(|(account, _)| account.clone()).collect()).unwrap_or_default();
-    crate::agenda::setup(&problems)
+    // What each account's last sync said went wrong, the whole account or some of its
+    // calendars: the "Synced" of those agendas alone says so, with why.
+    let said = shared.dav_said.lock().map(|s| s.clone()).unwrap_or_default();
+    crate::agenda::setup(&said)
 }
 
 /// A view's settings, as JSON (`settings`): readable from any thread, so that

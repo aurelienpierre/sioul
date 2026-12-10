@@ -177,14 +177,30 @@ pub(crate) fn synced_now(account: &str) {
     }
 }
 
+/// What an account's last sync of its calendars said went wrong, for
+/// Agenda ⚙'s rows (`pim::reported`): the whole account (its password, its
+/// server out of reach), each row of it saying why; or some of its calendars
+/// alone, by folder id, each saying its own reason, the others synced (her
+/// Murena account, 10 December 2026: one task of one list not taken, and
+/// every agenda and list of the account read "did not go through").
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum DavSaid {
+    /// The account's sync did not go through at all: why, in a sentence.
+    Account(String),
+    /// These calendars' own syncs did not: each one's folder id, and why.
+    Collections(BTreeMap<String, String>),
+}
+
 /// An agenda's "Synced", for its row, from what this device knows alone
 /// (nothing asked of a server), in one form for every agenda: when it was
 /// last synced or read ("at 09:12", "yesterday at 09:12", a day: this
 /// process's record of its account's sync, else when its sync state was last
 /// written; a calendar read by its address, when its copy was last found
 /// current), else a short word: this device, not yet, did not go through
-/// (warm). Then the full sentence, for its tooltip and a phone's block.
-pub(crate) fn synced(collection: &Collection, problems: &std::collections::BTreeSet<String>, subscription: &serde_json::Value) -> Synced {
+/// (warm: its account's sync, or its own, with the reason). Then the full
+/// sentence, for its tooltip and a phone's block. `said`: by account, what
+/// its last sync said went wrong (`DavSaid`).
+pub(crate) fn synced(collection: &Collection, said: &BTreeMap<String, DavSaid>, subscription: &serde_json::Value) -> Synced {
     let now = sioul_core::zone::now().timestamp().as_second();
     let short = |key: &str| say(key, &[]);
     if collection.account == vdir::SUBSCRIBED {
@@ -204,8 +220,13 @@ pub(crate) fn synced(collection: &Collection, problems: &std::collections::BTree
     if state.url.is_empty() || state.pending {
         return Synced { short: short("agenda-synced-not-yet"), full: say("agenda-synced-not-yet-full", &[]), warn: false };
     }
-    if problems.contains(&collection.account) {
-        return Synced { short: short("agenda-synced-problem"), full: say("agenda-synced-problem-full", &[]), warn: true };
+    let why = match said.get(&collection.account) {
+        Some(DavSaid::Account(why)) => Some(why),
+        Some(DavSaid::Collections(each)) => each.get(&collection.id),
+        None => None,
+    };
+    if let Some(why) = why {
+        return Synced { short: short("agenda-synced-problem"), full: say("agenda-synced-problem-why", &[("problem", why.clone())]), warn: true };
     }
     let written = crate::files::metadata(&path).and_then(|m| m.modified()).ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).and_then(|d| i64::try_from(d.as_secs()).ok());
     let at = SYNCED.lock().ok().and_then(|s| s.get(&collection.account).copied()).or(written);
@@ -260,6 +281,31 @@ mod tests {
         assert!(!let_go(&plain, &of(&plain, agendas::Said { whose: Some("child".into()), ..word.clone() })), "a child's: kept");
         let extension: Config = toml::from_str("[extensions.calendars]\n\"school/p-1\" = \"cloud/home\"\n").unwrap();
         assert!(!let_go(&extension, &of(&extension, word)), "an extension writes into it: kept");
+    }
+
+    /// One calendar whose own sync did not go through says so on its row,
+    /// with its reason; another of the same account does not; the account's
+    /// own error is said on every row of it (10 December 2026).
+    #[test]
+    fn a_calendar_that_did_not_go_through_says_so_alone() {
+        let of = |id: &str| {
+            let collection = Collection { kind: Kind::Calendars, account: "said-cloud".into(), id: id.into(), dir: std::path::PathBuf::from(format!("/nowhere/said-cloud/{id}")), name: id.into(), color: None, read_only: false, components: vec!["VTODO".into()] };
+            State { url: format!("https://cloud.example.org/cal/{id}/"), ..State::default() }.save(&collection.state_path()).unwrap();
+            collection
+        };
+        let (plan, personal) = (of("plan"), of("personal"));
+        let none = serde_json::Value::Null;
+        let mut said = BTreeMap::from([("said-cloud".to_string(), DavSaid::Collections(BTreeMap::from([("plan".to_string(), "“Laundry” has not reached its server yet.".to_string())])))]);
+        let row = synced(&plan, &said, &none);
+        assert!(row.warn && row.short == say("agenda-synced-problem", &[]) && row.full.contains("Laundry"), "{row:?}");
+        let other = synced(&personal, &said, &none);
+        assert!(!other.warn && other.short != say("agenda-synced-problem", &[]), "{other:?}");
+        said.insert("said-cloud".into(), DavSaid::Account("the password was refused".into()));
+        for collection in [&plan, &personal] {
+            let row = synced(collection, &said, &none);
+            assert!(row.warn && row.full.contains("the password was refused"), "{row:?}");
+        }
+        assert!(!synced(&personal, &BTreeMap::new(), &none).warn);
     }
 
     /// "Busy time" in its cell is never empty nor cut: a few words where there

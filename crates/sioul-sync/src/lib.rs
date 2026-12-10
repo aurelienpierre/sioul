@@ -292,6 +292,10 @@ pub mod said {
     pub const REFUSED_DATES: &str = "sync-said-refused-dates";
     /// Any other item its server refused (its title, then what the server said, follow).
     pub const REFUSED: &str = "sync-said-refused";
+    /// A new item its server did not take this time, for a reason that may
+    /// pass (a server error, 404, 507…): by its title, the server's status
+    /// after it; sent again at each sync.
+    pub const NOT_TAKEN: &str = "sync-said-not-taken";
     /// No folder of that name on this account (the name follows).
     pub const NO_FOLDER: &str = "sync-said-no-folder";
     /// A calendar, a task list or an address book named by the person that

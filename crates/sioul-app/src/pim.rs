@@ -321,6 +321,24 @@ fn refusal(result: &Result<dav::Report, SyncError>) -> Option<&SyncError> {
     result.as_ref().err()
 }
 
+/// What Agenda ⚙'s rows say of an account's last sync (`busytime::synced`):
+/// the account's own error for each of its rows (never a wait its server
+/// asked for, said calmly on the account's line); else the calendars whose
+/// own sync did not go through, each with its reason; none when all went
+/// through. A calendar that failed while others synced is never said of the
+/// others (10 December 2026). `name`: the account as the sentences name it.
+fn dav_said(result: &Result<dav::Report, SyncError>, name: &str) -> Option<crate::busytime::DavSaid> {
+    match result {
+        Err(SyncError::Wait { .. }) => None,
+        Err(e) => Some(crate::busytime::DavSaid::Account(e.sentence(tr(), name))),
+        Ok(report) => {
+            let each: std::collections::BTreeMap<String, String> =
+                report.failed.iter().filter(|(kind, _, _)| *kind == vdir::Kind::Calendars).map(|(_, id, e)| (id.clone(), e.sentence(tr(), name))).collect();
+            (!each.is_empty()).then_some(crate::busytime::DavSaid::Collections(each))
+        }
+    }
+}
+
 /// What a sync said: the account's status, conflicts in the status line, the pages again.
 fn reported(qt: &QtThread, shared: &Arc<Shared>, account: &Account, result: Result<dav::Report, SyncError>) {
     eprintln!("{}", sync_line(&result));
@@ -331,6 +349,12 @@ fn reported(qt: &QtThread, shared: &Arc<Shared>, account: &Account, result: Resu
     };
     if let Ok(mut statuses) = shared.statuses.lock() {
         statuses.insert(account.id.clone(), (line.clone(), problem));
+    }
+    if let Ok(mut said) = shared.dav_said.lock() {
+        match dav_said(&result, &account.address.clone().unwrap_or_else(|| account.id.clone())) {
+            Some(now) => said.insert(account.id.clone(), now),
+            None => said.remove(&account.id),
+        };
     }
     crate::backend::want_password(shared, &account.id, refusal(&result));
     // The pages again only when something came, went or clashed: a sync that
@@ -2302,6 +2326,23 @@ pub(crate) fn add_account(qt: &QtThread, shared: &Arc<Shared>, address: String, 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A calendar whose own sync did not go through is said of itself alone,
+    /// with its reason; an address book is no agenda's row; an account whose
+    /// sync did not go through at all is said of every row; a wait its
+    /// server asked for, and a sync that went through, say nothing (her
+    /// Murena account, 10 December 2026).
+    #[test]
+    fn a_calendar_that_failed_is_said_of_itself_alone() {
+        let refused = SyncError::Said(sioul_sync::said::NOT_TAKEN, "Laundry (PUT https://cloud.example.org/cal/plan/x.ics: 500)".into());
+        let report = dav::Report { failed: vec![(Kind::Calendars, "plan".into(), refused.clone()), (Kind::Contacts, "book".into(), SyncError::Server("REPORT: 500".into()))], problems: vec![refused], ..dav::Report::default() };
+        let Some(crate::busytime::DavSaid::Collections(each)) = dav_said(&Ok(report), "me@cloud.example.org") else { panic!("the calendar named") };
+        assert_eq!(each.keys().collect::<Vec<_>>(), ["plan"], "an address book is no agenda's row");
+        assert!(each["plan"].contains("Laundry") && each["plan"].contains("me@cloud.example.org") && !each["plan"].contains("sync-said"), "{}", each["plan"]);
+        assert_eq!(dav_said(&Ok(dav::Report::default()), "me"), None);
+        assert!(matches!(dav_said(&Err(SyncError::Login("refused".into())), "me"), Some(crate::busytime::DavSaid::Account(_))));
+        assert_eq!(dav_said(&Err(SyncError::Wait { host: "cloud.example.org".into(), until: 0 }), "me"), None);
+    }
 
     /// One calendar answering 401 while the account's homes took the password
     /// (`dav::tests::a_lasting_error_on_one_calendar_keeps_the_others`) asks

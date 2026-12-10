@@ -865,8 +865,8 @@ fn write_filter(change: impl FnOnce(&FilterNow) -> Option<sioul_core::agendas::O
 /// (the collections, their sync states and the configuration): nothing is
 /// asked of a server here (26 November 2026); who sees each one comes after,
 /// into its row (`servers::sharing`), its last answer here shown meanwhile.
-/// `problems`: the accounts whose last sync went wrong.
-pub(crate) fn setup(problems: &std::collections::BTreeSet<String>) -> String {
+/// `said`: by account, what its last sync said went wrong (`busytime::DavSaid`).
+pub(crate) fn setup(said: &std::collections::BTreeMap<String, crate::busytime::DavSaid>) -> String {
     let config = load_config();
     let agendas = sioul_core::agendas::all(&config);
     let matrix = sioul_core::agendas::Matrix::of(&config, &agendas);
@@ -878,7 +878,7 @@ pub(crate) fn setup(problems: &std::collections::BTreeSet<String>) -> String {
             let collection = collections.iter().find(|c| sioul_core::agendas::place(c) == a.id);
             let place = collection.map(|c| c.place(&config)).unwrap_or_default();
             let subscription = crate::subscriptions::row(&config, &a.id);
-            let synced = collection.map(|c| crate::busytime::synced(c, problems, &subscription)).unwrap_or_default();
+            let synced = collection.map(|c| crate::busytime::synced(c, said, &subscription)).unwrap_or_default();
             serde_json::json!({
                 "id": a.id,
                 "name": a.name,

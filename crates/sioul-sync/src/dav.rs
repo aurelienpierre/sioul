@@ -855,6 +855,13 @@ pub struct Report {
     /// out), the first first: the others synced all the same. An error of the
     /// whole account (its homes refused) is the sync's own `Err`.
     pub problems: Vec<SyncError>,
+    /// The calendars and address books whose own sync did not go through
+    /// this time, each with its kind, its folder id and its first problem
+    /// (also among `problems`): what each one's row says, rather than the
+    /// whole account said as failed when one of its calendars did not go
+    /// through (her Murena account, 10 December 2026: one task of one list
+    /// refused, every agenda of the account read "did not go through").
+    pub failed: Vec<(Kind, String, SyncError)>,
     /// Invitations answered on another device first, and otherwise: each
     /// one's title, and the answer the server holds and this device now keeps
     /// ("ACCEPTED", "TENTATIVE", "DECLINED"), yours replaced by it (`adopt`).
@@ -1034,7 +1041,10 @@ fn sync_with(client: &Client, account: &Account) -> Result<Report, SyncError> {
                         whole.push(collection.id.clone());
                     }
                     Ok(false) => again.push(collection),
-                    Err(e) => report.problems.push(e),
+                    Err(e) => {
+                        report.failed.push((collection.kind, collection.id.clone(), e.clone()));
+                        report.problems.push(e);
+                    }
                 }
             }
             pending = again;
@@ -2427,10 +2437,14 @@ fn push(client: &Client, kind: Kind, dir: &Path, listed: &Listed, state: &mut St
             status if refused_for_good(status) => {
                 refused.get_or_insert(refusal(listed, &text, &format!("PUT {href}"), status, &answer.body));
             }
-            // Passing (5xx, 429, 507…): not yet known there, sent again at the next sync.
+            // Passing (5xx, 429, 507…): not yet known there, sent again at the next sync, said by
+            // its title (a task of hers sent again at every sync, 10 December 2026: only its
+            // address was said, on the account's line alone).
             status => {
                 report.passing += 1;
-                refused.get_or_insert(SyncError::Server(format!("PUT {href}: {status}")));
+                let title = summary_of(&text);
+                let title = if title.is_empty() { uid_of(&text).unwrap_or_else(|| file.clone()) } else { title };
+                refused.get_or_insert(SyncError::Said(crate::said::NOT_TAKEN, format!("{title} (PUT {href}: {status})")));
             }
         }
     }
@@ -5843,6 +5857,37 @@ mod tests {
         assert_eq!(origin("ftp://dav.example.org/"), None);
     }
 
+    /// A new task its server does not take, for a reason that may pass (a
+    /// server error at its PUT, as on a real account on 10 December 2026):
+    /// said by its title with the server's status, its list alone named as
+    /// failed, the other calendar of the account synced and not named; sent
+    /// again at the next sync, and nothing said once its server takes it.
+    #[test]
+    fn a_new_item_its_server_does_not_take_names_its_list_alone() {
+        let account = account("not-taken");
+        let (dav, home) = Dav::start(&["plan", "personal"]);
+        dav.holds("plan", &["VTODO"]);
+        Homes { calendars: Some(home), contacts: None }.save(&account.id).unwrap();
+        sync_with(&client(), &account).unwrap();
+        let task = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VTODO\r\nUID:not-taken-1\r\nDTSTAMP:20261030T174138Z\r\nSUMMARY:Do the laundry\r\nSTATUS:COMPLETED\r\nEND:VTODO\r\nEND:VCALENDAR\r\n";
+        std::fs::write(folder("not-taken", "plan").join("other-name.ics"), task).unwrap();
+        let refusing = Arc::new(std::sync::atomic::AtomicBool::new(true));
+        let refuse = Arc::clone(&refusing);
+        dav.fault(move |r: &stand_in::Request| (r.method == "PUT" && r.path.starts_with("/cal/plan/") && refuse.load(std::sync::atomic::Ordering::Relaxed)).then_some(Fault::Status(500)));
+        let report = sync_with(&client(), &account).unwrap();
+        assert_eq!(report.collections, 1, "personal synced: {report:?}");
+        let [(Kind::Calendars, id, SyncError::Said(code, detail))] = report.failed.as_slice() else { panic!("{:?}", report.failed) };
+        assert_eq!((id.as_str(), *code), ("plan", crate::said::NOT_TAKEN));
+        assert!(detail.starts_with("Do the laundry (PUT ") && detail.ends_with(": 500)"), "{detail}");
+        let fr = report.failed[0].2.sentence(&sioul_core::i18n::Translator::new("fr"), "Murena");
+        assert!(fr.contains("«\u{202f}Do the laundry") && !fr.contains("sync-said"), "{fr}");
+        assert!(!dav.items("plan").contains_key("other-name.ics"));
+        refusing.store(false, std::sync::atomic::Ordering::Relaxed);
+        let later = sync_with(&client(), &account).unwrap();
+        assert!(later.failed.is_empty() && later.problems.is_empty(), "{later:?}");
+        assert!(dav.items("plan").contains_key("other-name.ics"), "sent again, taken");
+    }
+
     /// F1: a calendar the server fails on, or whose connection drops, does
     /// not keep the others from syncing.
     #[test]
@@ -5855,6 +5900,8 @@ mod tests {
         let report = sync_with(&client(), &account).unwrap();
         assert!(matches!(report.problems.first(), Some(SyncError::Server(e)) if e.contains("/cal/a/")), "{report:?}");
         assert_eq!((report.listed, report.collections), (2, 1));
+        // The one that failed is named, so that its row alone says so; b is not.
+        assert!(matches!(report.failed.as_slice(), [(Kind::Calendars, id, SyncError::Server(_))] if id == "a"), "{:?}", report.failed);
         assert!(folder("bad-one", "b").join("new.ics").exists());
         dav.put("b", "newer.ics", &event("newer", "Newer in b"));
         dav.fault(nth(1, |r| r.method == "PROPFIND" && r.path == "/cal/a/", Fault::Drop));
