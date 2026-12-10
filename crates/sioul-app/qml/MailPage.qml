@@ -157,7 +157,9 @@ Item {
     property bool foldersShown: false
     // Every account resting (quiet time) and none chosen: no list, the line saying so.
     readonly property bool allResting: page.account === "" && !page.draftsShown && !page.boxShown && page.accounts.length > 0 && page.accounts.every(a => a.resting)
-    readonly property bool canGoBack: page.reading || page.foldersShown || page.searchOpen
+    // On a phone the views are the list's parent (review of 10 December, F9): Back
+    // from the list goes up to them, as the arrow does; from them, to the Porch.
+    readonly property bool canGoBack: page.reading || page.searchOpen || (page.window.compact ? !page.foldersShown : page.foldersShown)
     // The search on a line of its own, under the folder's name: on a phone, and
     // beside an open message, where the list's column is narrow; on one line
     // there, "Plus de critères…" and "Temps réel" pushed the row under the
@@ -167,16 +169,18 @@ Item {
     // Back (a phone's button, Android's, Escape on the reader): a message the
     // window's opener brought from another page returns there, one level
     // (main.qml, `mailBack`); else Mail's own way: the message, the folders,
-    // the search.
+    // the search; on a phone, from the list up to the views, the way the arrow goes.
     function back() {
         if (page.reading)
             page.leaveMessage()
-        else if (page.foldersShown)
+        else if (page.foldersShown && !page.window.compact)
             page.foldersShown = false
         else if (page.searchOpen && !page.searchFormShown)
             page.searchFormShown = true
         else if (page.searchOpen)
             page.closeSearch()
+        else if (page.window.compact && !page.foldersShown)
+            page.foldersShown = true
     }
     readonly property var opened: findItem(page.openKey)
     // What the list shows, in words: its title, and the dropdown's name.

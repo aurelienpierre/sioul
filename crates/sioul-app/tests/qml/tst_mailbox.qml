@@ -1107,6 +1107,13 @@ Item {
             const back = find(phone, "mailViewsBack")
             verify(back.visible)
             compare(phone.viewLines[phone.viewLines.length - 2].kind, "folders")
+            // The arrow and Android's Back go the same way (review of 10 December, F9):
+            // from the list up to the views, from the views to the Porch.
+            verify(phone.canGoBack, "the list: Back goes somewhere in Mail")
+            phone.back()
+            verify(phone.foldersShown, "Back: the views, as the arrow")
+            verify(!phone.canGoBack, "the views: Back leaves Mail for the Porch")
+            phone.foldersShown = false
             mouseClick(back)
             verify(phone.foldersShown)
             fakeWindow.compact = false
