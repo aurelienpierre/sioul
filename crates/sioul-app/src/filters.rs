@@ -543,7 +543,8 @@ pub(crate) fn after_fetch(account: &Account, new: &[PathBuf], first: bool) -> Fi
         config = load_config();
     }
     let said = folded.unwrap_or_default();
-    if first || !sioul_sync::filters::acts_on(&config, account) {
+    // An automatic reply still owed is looked at once no rule acts on this account any more: given up, said.
+    if first || !(sioul_sync::filters::acts_on(&config, account) || sioul_sync::filters::due(account)) {
         return Filtered { said, ..Filtered::default() };
     }
     let Ok(password) = sioul_sync::secret::password(account) else {
@@ -552,7 +553,7 @@ pub(crate) fn after_fetch(account: &Account, new: &[PathBuf], first: bool) -> Fi
         let tell = sioul_sync::filters::jobs_at_fetch(&config, account, &unread).into_iter().filter(|job| job.plan.quiet()).map(|job| job.file).collect();
         return Filtered { tell, said, ..Filtered::default() };
     };
-    let done = sioul_sync::filters::after_fetch(&config, account, &password, new, first, &sharing());
+    let done = sioul_sync::filters::after_fetch(&config, account, &password, new, first, &sharing(&config, account));
     if !done.failed.is_empty() {
         eprintln!("sioul: filters: {}: {:?}", account.id, done.failed.iter().map(|(_, f)| f).collect::<Vec<_>>());
     }
@@ -571,6 +572,10 @@ pub(crate) fn after_fetch(account: &Account, new: &[PathBuf], first: bool) -> Fi
         lines.push(tr().text("rules-replies-failed", Some(&tr().counted(done.replies_failed))));
         lines.extend(done.reply_error.as_ref().map(|e| e.sentence(tr(), &address)));
     }
+    // A reply no device could send within a day, or whose address is gone: said, never silently lost.
+    if done.replies_lost > 0 {
+        lines.push(tr().text("rules-replies-lost", Some(&tr().counted(done.replies_lost))));
+    }
     if done.replies_unmarked > 0 {
         let mut args = sioul_core::i18n::args();
         args.set("account", address);
@@ -582,15 +587,24 @@ pub(crate) fn after_fetch(account: &Account, new: &[PathBuf], first: bool) -> Fi
 /// This device's sharing for what must be done once across your devices
 /// (`sioul_sync::filters::Sharing`): its logbook of claims in the sharing
 /// folder (`sioul_sync::claims`), with its name and how often it looks again
-/// (a phone fetches every `steps::MAIL_EVERY`, a computer's watcher reports
-/// every five minutes); sharing set up but its key not read now, `Unread`.
-fn sharing() -> sioul_sync::filters::Sharing {
-    let every = if cfg!(target_os = "android") { crate::steps::MAIL_EVERY } else { sioul_sync::claims::COMPUTER_EVERY };
+/// (a phone fetches every `steps::MAIL_EVERY`; a computer's watcher reports
+/// at the account's pace, every five minutes at the least: `every_on_a_computer`);
+/// sharing set up but its key not read now, `Unread`.
+fn sharing(config: &sioul_core::config::Config, account: &Account) -> sioul_sync::filters::Sharing {
+    let every = if cfg!(target_os = "android") { crate::steps::MAIL_EVERY } else { every_on_a_computer(config, account) };
     let key = match crate::share::vault() {
         Some((_, Some((_, key)))) => Some(key),
         _ => None,
     };
     sioul_sync::filters::Sharing::of(&sioul_core::config::state_dir(), key, &crate::devices::name(), every)
+}
+
+/// How often a computer's mail watcher passes over `account`: at its pace
+/// (its own, else everyone's), five minutes at the least (the watcher
+/// reports every five, new mail or not).
+pub(crate) fn every_on_a_computer(config: &sioul_core::config::Config, account: &Account) -> i64 {
+    let minutes = account.fetch_minutes.or(config.fetch_minutes).unwrap_or(sioul_core::config::DEFAULT_FETCH_MINUTES);
+    (i64::from(minutes) * 60).max(sioul_sync::claims::COMPUTER_EVERY)
 }
 
 /// Mail a rule put in the trash put back into the inbox (the status line's

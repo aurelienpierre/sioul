@@ -13220,6 +13220,10 @@ rules-replies-failed = { $count ->
         [one] An automatic reply could not be sent.
        *[other] { $count } automatic replies could not be sent.
     }
+rules-replies-lost = { $count ->
+        [one] An automatic reply did not go: none of your devices could send it within a day, or its address is no longer here.
+       *[other] { $count } automatic replies did not go: none of your devices could send them within a day, or their address is no longer here.
+    }
 rules-replies-no-keywords = The server of { $account } keeps no keywords: Sioul cannot make sure one device alone answers, so no automatic reply goes from there.
 rules-replies-sent = { $count ->
         [one] An automatic reply was sent. A sent reply cannot be taken back.

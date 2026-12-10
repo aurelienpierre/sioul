@@ -578,13 +578,20 @@ fn filter_on_server(s: &Session, config: &Config, account: &Account, new: &[Path
     let Ok(password) = secret::password(account) else { return };
     // What must be done once across your devices claims it in the sharing's logbook (`sioul_sync::claims`).
     let key = sioul_sync::secret::named(sioul_sync::share::KEY_NAME).ok().flatten().and_then(|k| crate::invoices::unhex(&k));
-    let sharing = sioul_sync::filters::Sharing::of(&sioul_core::config::state_dir(), key, &sioul_sync::lease::host_name(), sioul_sync::claims::COMPUTER_EVERY);
+    // How often this watcher passes: at the account's pace, five minutes at the least (as the window's).
+    let minutes = account.fetch_minutes.or(config.fetch_minutes).unwrap_or(sioul_core::config::DEFAULT_FETCH_MINUTES);
+    let every = (i64::from(minutes) * 60).max(sioul_sync::claims::COMPUTER_EVERY);
+    let sharing = sioul_sync::filters::Sharing::of(&sioul_core::config::state_dir(), key, &sioul_sync::lease::host_name(), every);
     let done = sioul_sync::filters::after_fetch(config, account, &password, new, false, &sharing);
     let time = sioul_core::zone::now().strftime("%H:%M").to_string();
     if !done.acted.is_empty() {
         let mut args = s.tr.counted(done.acted.len());
         args.set("account", account.id.clone());
         let line = s.tr.text("filter-cli-acted", Some(&args));
+        println!("{}", s.say("watch-line", &[("time", time.clone()), ("line", line)]));
+    }
+    if done.replies_lost > 0 {
+        let line = s.tr.text("rules-replies-lost", Some(&s.tr.counted(done.replies_lost)));
         println!("{}", s.say("watch-line", &[("time", time.clone()), ("line", line)]));
     }
     if let Some(why) = done.said(&s.tr, account.address.as_deref().unwrap_or(&account.id)) {

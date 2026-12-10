@@ -330,9 +330,11 @@ fn doses_ahead() -> bool {
 /// being fixed at once): what is not told now waits for its time and comes
 /// at the first round of it, or when Sioul opens. As usual: no round while
 /// you sleep or pause with the phone put away, nor while every address rests
-/// and nobody on Always through could reach you then.
+/// and nobody on Always through could reach you then; but while an
+/// automatic reply is owed here, at its rhythm all the same (its pass sends
+/// it, or lets another device take it over: `sioul_sync::filters::owes`).
 fn mail_due(config: &Config, now: i64, last: i64, tellable: bool) -> bool {
-    tellable && now - last >= MAIL_EVERY - 30 && config.accounts.iter().any(sioul_core::config::Account::syncs)
+    (tellable || sioul_sync::filters::owes()) && now - last >= MAIL_EVERY - 30 && config.accounts.iter().any(sioul_core::config::Account::syncs)
 }
 
 /// Whether some new mail fetched now could be told now, as the matrix of
@@ -426,6 +428,11 @@ fn mail_round(exchanged: std::sync::mpsc::Receiver<()>) {
     let _ = exchanged.recv_timeout(EXCHANGE_AT_MOST);
     done.say();
     let _ = fetching.join();
+    // The logbook of claims written by your rules' pass: sent now, not at the next step, so
+    // that the others hear this phone's claims and acknowledgements within its quarter of an hour.
+    if sioul_sync::claims::take_written() {
+        crate::share::claims_now();
+    }
     crate::mailnote::close_now();
     crate::mailnote::tick();
     crate::ledger::background_step(&load_config());

@@ -13664,6 +13664,10 @@ rules-replies-failed = { $count ->
         [one] Une réponse automatique n’a pas pu être envoyée.
        *[other] { $count } réponses automatiques n’ont pas pu être envoyées.
     }
+rules-replies-lost = { $count ->
+        [one] Une réponse automatique n’est pas partie : aucun de vos appareils n’a pu l’envoyer en un jour, ou son adresse n’est plus ici.
+       *[other] { $count } réponses automatiques ne sont pas parties : aucun de vos appareils n’a pu les envoyer en un jour, ou leur adresse n’est plus ici.
+    }
 rules-replies-no-keywords = Le serveur de { $account } ne garde pas de mots-clés : Sioul ne peut pas s’assurer qu’un seul appareil répond, donc aucune réponse automatique n’en part.
 rules-replies-sent = { $count ->
         [one] Une réponse automatique a été envoyée. Une réponse envoyée ne se reprend pas.

@@ -107,6 +107,9 @@ pub struct Done {
     /// Automatic replies not sent because the server keeps no keywords:
     /// Sioul cannot make sure one device alone answers there.
     pub replies_unmarked: usize,
+    /// Automatic replies owed that no device could send within a day, or
+    /// whose account is no longer here: given up, and said.
+    pub replies_lost: usize,
 }
 
 impl Done {
@@ -194,13 +197,18 @@ pub fn inbox_files(account: &Account) -> Vec<PathBuf> {
 /// the server, each marked first. Nothing on its first fetch.
 ///
 /// An automatic reply goes once across your devices (`sharing`, `claims`):
-/// with sharing on, it is owed here (`Owed`), its sender claimed in the
-/// logbook, and sent at a later pass once that claim stands first and
-/// settled; another device's claim or "done" on that sender keeps it from
-/// going here. Alone, it goes at once, as before.
+/// with sharing on, it is owed here (`Owed`, its line in the record of acts
+/// written now as owed), its sender claimed in the logbook, and sent at a
+/// later pass once the other devices acknowledged that claim; another
+/// device's claim or "done" on that sender keeps it from going here. Alone,
+/// it goes at once, as before. What is owed is looked at even once no rule
+/// acts on this account any more (given up, said).
 pub fn after_fetch(config: &Config, account: &Account, password: &str, new: &[PathBuf], first: bool, sharing: &Sharing) -> Done {
-    if first || !acts_on(config, account) {
+    if first {
         return Done::default();
+    }
+    if !acts_on(config, account) {
+        return owed_replies(config, account, password, Done::default(), sharing);
     }
     let (waiting, mut settled) = Waiting::files_of(account, jiff::Timestamp::now().as_second());
     let mut files: Vec<PathBuf> = new.iter().filter(|f| !maildir::flags_of(f).contains('S')).cloned().collect();
@@ -291,8 +299,10 @@ fn send_reply(account: &Account, reply: &sioul_core::rules::Reply, at: jiff::Tim
 /// `after_acts` with its sending given (`send`): the replies sent, counted,
 /// and the record's lines of what the rules did. With `defer` (sharing on),
 /// no reply is sent here: each is owed (`Owed`), to go once its sender's
-/// claim stands first (`owed_replies`), its line written then; the other
-/// acts' lines are written now.
+/// claim is acknowledged (`owed_replies`); its line is written now, as owed
+/// (`acts::OWED`): every device, an older one too, then knows this message
+/// is answered and this sender owed a reply, and never answers either
+/// itself; how it ended is written when it does.
 fn replies_and_acts(account: &Account, mut done: Done, at: jiff::Timestamp, defer: bool, mut send: impl FnMut(&sioul_core::compose::Outgoing) -> Result<(), SyncError>) -> (Done, Vec<sioul_core::wiring::acts::Act>, Vec<OwedReply>) {
     let mut lines = Vec::new();
     let mut owed = Vec::new();
@@ -304,7 +314,7 @@ fn replies_and_acts(account: &Account, mut done: Done, at: jiff::Timestamp, defe
         match &job.plan.reply {
             Some(reply) if defer => {
                 owed.push(OwedReply::of(&account.id, &job.plan.object, reply, at.as_second()));
-                lines.extend(fetch::acts_of(&job.plan, at.as_millisecond(), false).into_iter().filter(|line| line.act != fetch::REPLY));
+                lines.extend(fetch::acts_of(&job.plan, at.as_millisecond(), true).into_iter().map(|line| if line.act == fetch::REPLY { sioul_core::wiring::acts::Act { owed: acts::OWED.to_string(), ..line } } else { line }));
             }
             Some(reply) => {
                 let sent = send_reply(account, reply, at, &mut done, &mut send);
@@ -333,9 +343,9 @@ pub enum Sharing {
 
 impl Sharing {
     /// This device's sharing as `state` keeps it (`share::Here`), with the
-    /// sharing's key when it could be read (`key`), this device's name and
-    /// how often it looks again (`every`): its last exchange from its own
-    /// entry (`devices::Entry::imported`).
+    /// sharing's key when it could be read (`key`), this device's name (its
+    /// own entry's when it has one, else `name`: the window and `sioul watch`
+    /// say one name) and how often it looks again (`every`).
     pub fn of(state: &Path, key: Option<[u8; 32]>, name: &str, every: i64) -> Sharing {
         let here = crate::share::Here::load(state);
         let Some(folder) = here.folder_path() else { return Sharing::Alone };
@@ -343,8 +353,9 @@ impl Sharing {
             return Sharing::Alone;
         }
         let Some(key) = key else { return Sharing::Unread };
-        let exchanged = crate::devices::own(&crate::devices::own_path(state)).imported;
-        Sharing::Claims(crate::claims::Logbook { folder, key, device: here.id, name: name.to_string(), every, exchanged })
+        let entry = crate::devices::own(&crate::devices::own_path(state)).name;
+        let name = if entry.trim().is_empty() { name.to_string() } else { entry };
+        Sharing::Claims(crate::claims::Logbook { folder, key, device: here.id, name, every, kept: state.join("filters").join("claims.json") })
     }
 
     /// Whether an automatic reply waits for its claim rather than going at once.
@@ -354,39 +365,94 @@ impl Sharing {
 }
 
 /// The automatic replies of `account` owed here, after a pass (`settle_owed`):
-/// sent, each once, those whose sender's claim stands first and settled (or
-/// at once with sharing off), each written down as it went; with sharing on
-/// but its key not read now, none.
+/// sent, each once, those whose sender's claim was acknowledged (or at once
+/// with sharing off), each written down as it went. With sharing on, a pass
+/// runs while an automatic reply rule is on here, owed or not: this device
+/// then says at each pass that it answers, and acknowledges the others'
+/// claims. Nothing at all while nothing is owed and no such rule is on.
 fn owed_replies(config: &Config, account: &Account, password: &str, mut done: Done, sharing: &Sharing) -> Done {
     let path = Owed::path();
-    if !path.present() {
+    let rules: BTreeMap<String, i64> = fetch::server_rules_here(config).into_iter().filter(|r| r.then.action == "auto-reply").map(|r| (r.id.clone(), fetch::days_of(&r))).collect();
+    if !path.present() && (rules.is_empty() || !matches!(sharing, Sharing::Claims(_))) {
         return done;
     }
-    let rules: BTreeSet<String> = fetch::server_rules_here(config).into_iter().filter(|r| r.then.action == "auto-reply").map(|r| r.id).collect();
+    let served: BTreeSet<String> = config.accounts.iter().filter(|a| acts_on(config, a)).map(|a| a.id.clone()).collect();
+    let acts = acts::Acts::read(&acts::folder());
     let at = jiff::Timestamp::now();
     let mut send = |outgoing: &sioul_core::compose::Outgoing| crate::send::send_built(&sioul_core::config::default_path(), account, password, outgoing, &mut None);
-    let lines = settle_owed(&path, account, sharing, &rules, at, &mut done, &mut send);
+    let lines = settle_owed(&path, account, &OwedHere { served: &served, rules: &rules, acts: &acts }, sharing, at, &mut done, &mut send);
     record(&lines);
     done
 }
 
-/// How long an automatic reply may stay owed: a day, then it goes no more.
-const OWED_FOR: i64 = 86_400;
+/// How long an automatic reply may stay owed: a day, then it goes no more,
+/// and is said.
+pub const OWED_FOR: i64 = 86_400;
+const _: () = assert!(OWED_FOR + 2 * crate::claims::LAPSE < crate::claims::DONE_KEPT);
 
-/// The replies owed on `account` (in `path`) looked at once: those whose
-/// rule no longer runs here, or owed past `OWED_FOR`, given up; then, under
-/// the owed list's lock, every owed sender's claim renewed or made in the
-/// logbook (`claims::Logbook::pass`: all of this device's, so that none is
-/// given back), and those of `account` standing first and settled taken
-/// out of the list and said done in the logbook, before they are sent; one
-/// another device did, or this one, given up. Then each is sent (`send`),
-/// out of the lock, and its line returned for the record of acts.
-fn settle_owed(path: &Path, account: &Account, sharing: &Sharing, rules: &BTreeSet<String>, at: jiff::Timestamp, done: &mut Done, send: &mut impl FnMut(&sioul_core::compose::Outgoing) -> Result<(), SyncError>) -> Vec<sioul_core::wiring::acts::Act> {
+/// What a pass over the owed replies reads of this device: the accounts its
+/// rules act on (`acts_on`), its automatic reply rules on and their days
+/// between two replies to one sender (`fetch::days_of`), the record of acts.
+struct OwedHere<'a> {
+    served: &'a BTreeSet<String>,
+    rules: &'a BTreeMap<String, i64>,
+    acts: &'a acts::Acts,
+}
+
+/// Whether some device sent `sender` an automatic reply after `since_ms`:
+/// a line of a reply sent (an owed one still owed is the logbook's to settle).
+fn replied(acts: &acts::Acts, sender: &str, since_ms: i64) -> bool {
+    acts.all.iter().any(|a| a.act == fetch::REPLY && a.wrote && a.owed != acts::OWED && a.result == sender && a.pending.is_empty() && a.at > since_ms)
+}
+
+/// The replies owed on `account` (in `path`) looked at once, under the owed
+/// list's lock:
+/// - given up, and said, those owed past `OWED_FOR` or whose account no
+///   rule acts on here any more (`Done::replies_lost`); given up quietly
+///   those whose rule is off, and those whose sender some device answered
+///   meanwhile within the rule's days (the record of acts: a device that
+///   slept through it never answers again);
+/// - with sharing on, every owed sender claimed or kept claimed in the
+///   logbook (`claims::Logbook::pass`), its reply as the work another
+///   device takes over if this one goes away; those of accounts whose own
+///   pass has not run lately left unclaimed, so that they hold nobody back;
+///   another device's reply left behind taken over when this device can
+///   send it; those of `account` acknowledged taken out of the list and
+///   said done in the logbook, before they are sent; one another device did
+///   given up;
+/// - sharing off, those of `account` all; its key not read, none.
+///
+/// Then each is sent (`send`), out of the lock, and the lines saying how
+/// each ended returned for the record of acts.
+fn settle_owed(path: &Path, account: &Account, here: &OwedHere, sharing: &Sharing, at: jiff::Timestamp, done: &mut Done, send: &mut impl FnMut(&sioul_core::compose::Outgoing) -> Result<(), SyncError>) -> Vec<sioul_core::wiring::acts::Act> {
     use crate::claims::Standing;
     let now = at.as_second();
-    let due: Result<Vec<OwedReply>, sioul_core::filelock::LockRefused> = sioul_core::filelock::with_lock(path, || {
+    let now_ms = at.as_millisecond();
+    let settled: Result<(Vec<OwedReply>, Vec<sioul_core::wiring::acts::Act>, usize), sioul_core::filelock::LockRefused> = sioul_core::filelock::with_lock(path, || {
         let mut owed = Owed::load(path);
-        owed.replies.retain(|r| now - r.since <= OWED_FOR && rules.contains(&r.rule));
+        let mut lines = Vec::new();
+        let mut lost = 0;
+        owed.passes.insert(account.id.clone(), now);
+        owed.passes.retain(|id, _| here.served.contains(id));
+        let mut kept = Vec::new();
+        for reply in owed.replies.drain(..) {
+            let gone = !here.served.contains(&reply.account) || now - reply.since > OWED_FOR;
+            let ended = match here.rules.get(&reply.rule) {
+                // Its rule turned off: nothing more to send, nothing to say.
+                None => Some(acts::ELSEWHERE),
+                _ if gone => Some(acts::GIVEN_UP),
+                Some(days) if replied(here.acts, &reply.sender_key, now_ms - days * 86_400_000) => Some(acts::ELSEWHERE),
+                Some(_) => None,
+            };
+            match ended {
+                Some(how) => {
+                    lost += usize::from(how == acts::GIVEN_UP);
+                    lines.extend(reply.ended(now_ms, how));
+                }
+                None => kept.push(reply),
+            }
+        }
+        owed.replies = kept;
         let mut due = Vec::new();
         match sharing {
             Sharing::Unread => {}
@@ -396,15 +462,40 @@ fn settle_owed(path: &Path, account: &Account, sharing: &Sharing, rules: &BTreeS
                 due = mine;
             }
             Sharing::Claims(logbook) => {
-                let wanted: Vec<String> = owed.replies.iter().map(|r| r.sender_key.clone()).collect::<BTreeSet<String>>().into_iter().collect();
+                let lapse = crate::claims::lapse(logbook.every);
+                let running = |r: &OwedReply| r.account == account.id || owed.passes.get(&r.account).is_some_and(|p| now - p <= lapse);
+                let mut wanted: Vec<crate::claims::Want> = Vec::new();
+                for reply in owed.replies.iter().filter(|r| running(*r)) {
+                    if !wanted.iter().any(|w| w.object == reply.sender_key) {
+                        wanted.push(crate::claims::Want { object: reply.sender_key.clone(), work: serde_json::to_value(reply).ok() });
+                    }
+                }
                 match logbook.pass(&wanted, now) {
                     Ok(passed) => {
+                        // Another device's reply left behind: this one's to send, when it can.
+                        for (object, work) in passed.orphans {
+                            if let Ok(reply) = serde_json::from_value::<OwedReply>(work)
+                                && reply.sender_key == object
+                                && here.served.contains(&reply.account)
+                                && here.rules.contains_key(&reply.rule)
+                                && now - reply.since <= OWED_FOR
+                                && !owed.replies.iter().any(|r| r.sender_key == object)
+                            {
+                                owed.replies.push(OwedReply { line: false, ..reply });
+                            }
+                        }
                         let stands = |r: &OwedReply| passed.standing.get(&r.sender_key).cloned().unwrap_or(Standing::Free);
                         let acting: Vec<String> = owed.replies.iter().filter(|r| r.account == account.id && stands(*r) == Standing::Act).map(|r| r.sender_key.clone()).collect();
                         // Said done before it goes: a stop in between leaves it done, never sent twice.
                         let said = acting.is_empty() || logbook.done(&acting, now).is_ok();
-                        let (mine, rest): (Vec<OwedReply>, Vec<OwedReply>) = owed.replies.drain(..).partition(|r| said && acting.contains(&r.sender_key));
-                        owed.replies = rest.into_iter().filter(|r| !matches!(stands(r), Standing::Done(_))).collect();
+                        let (mine, rest): (Vec<OwedReply>, Vec<OwedReply>) = owed.replies.drain(..).partition(|r| said && r.account == account.id && acting.contains(&r.sender_key));
+                        for reply in rest {
+                            if matches!(stands(&reply), Standing::Done(_)) {
+                                lines.extend(reply.ended(now_ms, acts::ELSEWHERE));
+                            } else {
+                                owed.replies.push(reply);
+                            }
+                        }
                         due = mine;
                     }
                     Err(e) => eprintln!("sioul: the claims' logbook: {e}"),
@@ -412,17 +503,17 @@ fn settle_owed(path: &Path, account: &Account, sharing: &Sharing, rules: &BTreeS
             }
         }
         owed.save(path);
-        Ok(due)
+        Ok((due, lines, lost))
     });
-    let due = due.unwrap_or_else(|refused| {
+    let (due, mut lines, lost) = settled.unwrap_or_else(|refused| {
         eprintln!("filters: {refused}");
-        Vec::new()
+        (Vec::new(), Vec::new(), 0)
     });
-    let mut lines = Vec::new();
+    done.replies_lost += lost;
     for owed in due {
-        let (plan, reply) = owed.plan();
+        let (_, reply) = owed.plan();
         let sent = send_reply(account, &reply, at, done, &mut *send);
-        lines.extend(fetch::acts_of(&plan, at.as_millisecond(), sent));
+        lines.extend(owed.ended(now_ms, if sent { acts::SENT } else { acts::FAILED }));
     }
     lines
 }
@@ -433,6 +524,11 @@ fn settle_owed(path: &Path, account: &Account, sharing: &Sharing, rules: &BTreeS
 /// the address and the subject a reply needs).
 #[derive(Debug, Default, Serialize, Deserialize)]
 struct Owed {
+    /// When each account's own pass last ran here (Unix seconds): the
+    /// replies of an account whose pass stopped (its password refused, its
+    /// server down) are not kept claimed by the others' passes.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    passes: BTreeMap<String, i64>,
     #[serde(default, rename = "reply")]
     replies: Vec<OwedReply>,
 }
@@ -456,6 +552,10 @@ struct OwedReply {
     references: Vec<String>,
     /// Owed since (Unix seconds).
     since: i64,
+    /// Its line was written here as owed (`acts::OWED`) when it was
+    /// planned; not for one taken over from another device.
+    #[serde(default)]
+    line: bool,
 }
 
 impl OwedReply {
@@ -471,7 +571,23 @@ impl OwedReply {
             in_reply_to: reply.in_reply_to.clone(),
             references: reply.references.clone(),
             since,
+            line: true,
         }
+    }
+
+    /// The lines saying how it ended (`acts::SENT`, `FAILED`, `GIVEN_UP`,
+    /// `ELSEWHERE`), at `at_ms`: one that ends its owed line, when this
+    /// device wrote one; else, taken over from another device, its line as
+    /// a reply sent or not (none when another device did it).
+    fn ended(&self, at_ms: i64, how: &str) -> Vec<sioul_core::wiring::acts::Act> {
+        if self.line {
+            return vec![sioul_core::wiring::acts::Act { at: at_ms, rule: self.rule.clone(), object: self.object.clone(), result: self.sender_key.clone(), owed: how.to_string(), ..Default::default() }];
+        }
+        if how == acts::ELSEWHERE {
+            return Vec::new();
+        }
+        let (plan, _) = self.plan();
+        fetch::acts_of(&plan, at_ms, how == acts::SENT)
     }
 
     /// The plan its line in the record of acts comes from, and the reply.
@@ -536,6 +652,13 @@ impl Owed {
     fn of_account(path: &Path, account: &str) -> bool {
         path.present() && Owed::load(path).replies.iter().any(|r| r.account == account)
     }
+}
+
+/// Whether an automatic reply is owed on this device: a phone's mail rounds
+/// go on for it, its sleep hours included, until it went or was given up.
+pub fn owes() -> bool {
+    let path = Owed::path();
+    path.present() && !Owed::load(&path).replies.is_empty()
 }
 
 /// The messages a rule put in the trash on this run (`Done::moved`, a job
@@ -1364,75 +1487,216 @@ mod tests {
         assert_eq!(done.reply_error, Some(SyncError::BadAddress));
     }
 
-    /// The design of 10 December 2026: two devices fetch, within a minute,
-    /// two messages of one sender while an away rule is on. Each owes a reply
-    /// and sends none at the fetch; the sender is claimed in the shared
-    /// logbook by the first, the other sees the claim and waits; once the
-    /// claim settled, the first sends, says it done, and the other gives its
-    /// reply up. One reply in all, written down once.
+    /// Two messages of one sender while an away rule is on, fetched two
+    /// minutes apart by the desk (its sync app sends its page within a
+    /// minute, it pulls each minute, its watcher passes every five) and the
+    /// phone (it pulls, passes and sends at its quarter-hour step). Each owes
+    /// a reply and sends none at the fetch; its line says owed, which an
+    /// older device reads as a reply sent. The desk claims first; the phone
+    /// sees the claim and acknowledges it; the desk sends once it answered a
+    /// quarter of an hour, and the phone gives its reply up. One reply in
+    /// all, said once in the rule's history.
     #[test]
     fn one_automatic_reply_across_two_devices() {
-        use crate::claims::{COMPUTER_EVERY, Logbook};
-        use sioul_core::rules::Reply;
         use sioul_core::wiring::fetch::REPLY;
         let base = std::env::temp_dir().join(format!("sioul-filters-claims-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
-        let shared = base.join("shared");
-        let account = Account::imap("home", "you@you.example.org", "imap.you.example.org", 993, sioul_core::config::Security::Tls, None);
-        let rules = BTreeSet::from(["away".to_string()]);
-        let reply = |n: usize| Reply { rule: "away".into(), to: "friend@friend.example".into(), sender_key: "sender:friend".into(), subject: format!("Auto: Re: Dinner {n}"), text: "Away.".into(), in_reply_to: Some(format!("<m{n}@friend.example>")), references: Vec::new() };
-        let job = |n: usize| Job {
-            file: PathBuf::from(format!("m{n}")),
-            plan: Plan { flag: true, rules: vec![("away".to_string(), "auto-reply".to_string()), ("mark".to_string(), "flag".to_string())], object: format!("mid:m{n}@friend.example#arrives-home"), reply: Some(reply(n)), ..Plan::default() },
-            again: false,
-            claimed_since: None,
-        };
-        let t0 = jiff::Timestamp::from_second(1_800_000_000).unwrap();
-        let devices = [("0a000000-0000-4000-8000-000000000001", "desk"), ("0b000000-0000-4000-8000-000000000002", "laptop")];
-        let owed_at = |id: &str| base.join(id).join("replies.toml");
-        for (n, (id, _)) in devices.into_iter().enumerate() {
-            let (done, lines, owed) = replies_and_acts(&account, Done { acted: vec![job(n)], ..Done::default() }, t0, true, |_| panic!("nothing sent at the fetch"));
-            assert_eq!(done.replies, 0);
-            assert!(lines.iter().all(|l| l.act != REPLY) && lines.len() == 1, "the flag written now, the reply's line with the reply: {lines:?}");
-            Owed::add(&owed_at(id), owed.clone());
-            // A second message of that sender on the same device: owed once.
-            Owed::add(&owed_at(id), owed);
-            assert_eq!(Owed::load(&owed_at(id)).replies.len(), 1);
-        }
+        let walk = Walk::new(&base);
+        let account = walk.account();
+        let t0 = 1_800_000_000;
+        let mut record: Vec<sioul_core::wiring::acts::Act> = Vec::new();
         let mut sent = 0;
-        let mut lines = Vec::new();
-        for m in 0..20_i64 {
-            let at = jiff::Timestamp::from_second(t0.as_second() + m * 60).unwrap();
-            for (id, name) in devices {
-                let logbook = Logbook { folder: shared.clone(), key: [5u8; 32], device: id.to_string(), name: name.to_string(), every: COMPUTER_EVERY, exchanged: at.as_second() - 5 };
+        for m in 0..60_i64 {
+            let at = jiff::Timestamp::from_second(t0 + m * 60).unwrap();
+            walk.carry(DESK, SERVER);
+            walk.carry(SERVER_PHONE, DESK);
+            for (id, fetched, every, offset) in [(DESK, 0, 5, 0), (PHONE, 2, 15, 2)] {
+                if m == fetched {
+                    let (done, lines, owed) = replies_and_acts(&account, Done { acted: vec![walk.job(fetched as usize)], ..Done::default() }, at, true, |_| panic!("nothing sent at the fetch"));
+                    assert_eq!(done.replies, 0);
+                    let reply = lines.iter().find(|l| l.act == REPLY).unwrap();
+                    assert!(reply.wrote && reply.owed == acts::OWED, "{lines:?}");
+                    assert!(serde_json::to_string(reply).unwrap().contains(r#""wrote":true"#), "an older Sioul reads it as sent");
+                    record.extend(lines.into_iter().map(|l| sioul_core::wiring::acts::Act { device: id.into(), ..l }));
+                    Owed::add(&walk.owed(id), owed.clone());
+                    Owed::add(&walk.owed(id), owed);
+                    assert_eq!(Owed::load(&walk.owed(id)).replies.len(), 1, "one per sender");
+                }
+                if m < offset || (m - offset) % every != 0 {
+                    continue;
+                }
+                if id == PHONE {
+                    walk.carry(SERVER, PHONE);
+                }
+                let acts = acts::Acts::of(record.clone());
                 let mut done = Done::default();
                 let mut send = |_: &sioul_core::compose::Outgoing| -> Result<(), SyncError> {
                     sent += 1;
                     Ok(())
                 };
-                lines.extend(settle_owed(&owed_at(id), &account, &Sharing::Claims(logbook), &rules, at, &mut done, &mut send));
+                let lines = settle_owed(&walk.owed(id), &account, &walk.here(&acts), &walk.sharing(id, every), at, &mut done, &mut send);
+                record.extend(lines.into_iter().map(|l| sioul_core::wiring::acts::Act { device: id.into(), ..l }));
+                if id == PHONE {
+                    walk.carry(PHONE, SERVER_PHONE);
+                }
             }
         }
         assert_eq!(sent, 1, "one reply across both devices");
-        assert_eq!(lines.iter().filter(|l| l.act == REPLY && l.wrote).count(), 1);
-        assert!(devices.iter().all(|(id, _)| !owed_at(*id).exists()), "nothing owed any more");
-        // Sharing turned off meanwhile: what was owed goes at once; a rule no longer on, never.
-        Owed::add(&owed_at("alone"), vec![OwedReply::of("home", "mid:m9@friend.example#arrives-home", &reply(9), t0.as_second())]);
+        let acts = acts::Acts::of(record);
+        assert_eq!(acts.lately("away", 10).len(), 1, "said once in the rule's history: {:?}", acts.all);
+        assert_eq!(acts.lately("away", 10)[0].0.device, DESK);
+        assert!([DESK, PHONE].iter().all(|id| Owed::load(&walk.owed(id)).replies.is_empty()), "nothing owed any more");
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    /// The phone owes a reply, claims its sender and goes for good before
+    /// the desk acknowledged it: the desk, its away rule on but nothing owed
+    /// itself, takes the reply over from the sealed logbook once the phone's
+    /// claim lapsed, and sends it, once. Then what is never sent is said:
+    /// owed past a day, or its account gone; a rule turned off gives its
+    /// reply up quietly; a sender another device answered (a device asleep
+    /// through it, its logbook gone) is never answered again; with the key
+    /// not read it waits; with sharing off it goes at once.
+    #[test]
+    fn an_owed_reply_is_taken_over_or_said_lost() {
+        let base = std::env::temp_dir().join(format!("sioul-filters-takeover-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let walk = Walk::new(&base);
+        let account = walk.account();
+        let t0 = 1_800_000_000;
+        let none = acts::Acts::default();
+        let at = |m: i64| jiff::Timestamp::from_second(t0 + m * 60).unwrap();
+        let owed = |n: usize, since: i64| OwedReply::of("home", &format!("mid:m{n}@friend.example#arrives-home"), &walk.reply(n), since);
+        // The phone at its step: owed, claimed; then gone.
+        Owed::add(&walk.owed(PHONE), vec![owed(0, t0)]);
+        let mut sent = 0;
+        let mut desk_lines = Vec::new();
+        {
+            let mut done = Done::default();
+            let mut send = |_: &sioul_core::compose::Outgoing| -> Result<(), SyncError> { panic!("not before the desk answered") };
+            settle_owed(&walk.owed(PHONE), &account, &walk.here(&none), &walk.sharing(PHONE, 15), at(0), &mut done, &mut send);
+        }
+        walk.carry(PHONE, SERVER_PHONE);
+        for m in 1..120_i64 {
+            walk.carry(SERVER_PHONE, DESK);
+            if m % 5 != 0 {
+                continue;
+            }
+            let mut done = Done::default();
+            let mut send = |_: &sioul_core::compose::Outgoing| -> Result<(), SyncError> {
+                sent += 1;
+                Ok(())
+            };
+            desk_lines.extend(settle_owed(&walk.owed(DESK), &account, &walk.here(&none), &walk.sharing(DESK, 5), at(m), &mut done, &mut send));
+            if sent > 0 {
+                assert!(m * 60 >= crate::claims::lapse(15 * 60), "never before the phone's claim lapsed (minute {m})");
+                break;
+            }
+        }
+        assert_eq!(sent, 1, "the desk took the reply over");
+        assert!(desk_lines.iter().any(|l| l.act == sioul_core::wiring::fetch::REPLY && l.wrote && l.owed.is_empty()), "its own line, a reply sent: {desk_lines:?}");
+        // Said lost: owed past a day; its account gone. Quietly given up: its rule off.
+        let mut send = |_: &sioul_core::compose::Outgoing| -> Result<(), SyncError> { panic!("nothing sent") };
+        for (case, reply, served, rules) in [("old", owed(1, t0 - OWED_FOR - 1), vec!["home"], vec![("away", 7)]), ("gone", owed(2, t0), vec![], vec![("away", 7)]), ("off", owed(3, t0), vec!["home"], vec![])] {
+            let path = base.join(case).join("replies.toml");
+            Owed::add(&path, vec![reply]);
+            let served: BTreeSet<String> = served.into_iter().map(String::from).collect();
+            let rules: BTreeMap<String, i64> = rules.into_iter().map(|(r, d)| (r.to_string(), d)).collect();
+            let mut done = Done::default();
+            let lines = settle_owed(&path, &account, &OwedHere { served: &served, rules: &rules, acts: &none }, &Sharing::Alone, at(0), &mut done, &mut send);
+            let how = if case == "off" { acts::ELSEWHERE } else { acts::GIVEN_UP };
+            assert_eq!(done.replies_lost, usize::from(case != "off"), "{case}");
+            assert!(lines.len() == 1 && lines[0].owed == how && lines[0].act.is_empty(), "{case}: {lines:?}");
+            assert!(!path.exists(), "{case}");
+        }
+        // A sender the desk answered while the laptop slept, its "done" no longer in the logbook.
+        let answered = acts::Acts::of(vec![sioul_core::wiring::acts::Act { at: (t0 - 3600) * 1000, rule: "away".into(), object: "mid:m0@friend.example#arrives-home".into(), act: "reply".into(), result: walk.reply(4).sender_key, wrote: true, depth: 1, device: DESK.into(), ..Default::default() }]);
+        let laptop = base.join("laptop").join("replies.toml");
+        Owed::add(&laptop, vec![owed(4, t0 - 60)]);
+        let mut done = Done::default();
+        let lines = settle_owed(&laptop, &account, &walk.here(&answered), &walk.sharing("laptop", 5), at(0), &mut done, &mut send);
+        assert!(lines.len() == 1 && lines[0].owed == acts::ELSEWHERE && done.replies_lost == 0 && !laptop.exists(), "{lines:?}");
+        // The key not read: it waits. Sharing off: it goes at once.
+        let waits = base.join("waits").join("replies.toml");
+        Owed::add(&waits, vec![owed(5, t0)]);
+        assert!(settle_owed(&waits, &account, &walk.here(&none), &Sharing::Unread, at(0), &mut done, &mut send).is_empty());
+        assert!(waits.exists());
         let mut sent = 0;
         let mut send = |_: &sioul_core::compose::Outgoing| -> Result<(), SyncError> {
             sent += 1;
             Ok(())
         };
-        let mut done = Done::default();
-        assert!(settle_owed(&owed_at("alone"), &account, &Sharing::Alone, &BTreeSet::new(), t0, &mut done, &mut send).is_empty(), "the rule is off: given up");
-        Owed::add(&owed_at("alone"), vec![OwedReply::of("home", "mid:m9@friend.example#arrives-home", &reply(9), t0.as_second())]);
-        // With the key not read, it waits.
-        assert!(settle_owed(&owed_at("alone"), &account, &Sharing::Unread, &rules, t0, &mut done, &mut send).is_empty());
-        assert!(owed_at("alone").exists());
-        let lines = settle_owed(&owed_at("alone"), &account, &Sharing::Alone, &rules, t0, &mut done, &mut send);
+        let lines = settle_owed(&waits, &account, &walk.here(&none), &Sharing::Alone, at(0), &mut done, &mut send);
         assert_eq!(sent, 1);
-        assert!(lines.iter().any(|l| l.act == REPLY && l.wrote && l.object.starts_with("mid:m9@")));
+        assert!(lines.len() == 1 && lines[0].owed == acts::SENT, "{lines:?}");
         let _ = std::fs::remove_dir_all(&base);
+    }
+
+    const DESK: &str = "0a000000-0000-4000-8000-000000000001";
+    const PHONE: &str = "0b000000-0000-4000-8000-000000000002";
+    const SERVER: &str = "server";
+    /// The phone's page on the server: what the desk's pulls bring.
+    const SERVER_PHONE: &str = "server-phone";
+
+    /// Devices' own copies of the sharing folder, a server's, their owed lists.
+    struct Walk {
+        base: PathBuf,
+        served: BTreeSet<String>,
+        rules: BTreeMap<String, i64>,
+    }
+
+    impl Walk {
+        fn new(base: &Path) -> Walk {
+            Walk { base: base.to_path_buf(), served: BTreeSet::from(["home".to_string()]), rules: BTreeMap::from([("away".to_string(), 7)]) }
+        }
+
+        fn account(&self) -> Account {
+            Account::imap("home", "you@you.example.org", "imap.you.example.org", 993, sioul_core::config::Security::Tls, None)
+        }
+
+        fn reply(&self, n: usize) -> sioul_core::rules::Reply {
+            sioul_core::rules::Reply { rule: "away".into(), to: "friend@friend.example".into(), sender_key: "sender:friend".into(), subject: format!("Auto: Re: Dinner {n}"), text: "Away.".into(), in_reply_to: Some(format!("<m{n}@friend.example>")), references: Vec::new() }
+        }
+
+        fn job(&self, n: usize) -> Job {
+            Job {
+                file: PathBuf::from(format!("m{n}")),
+                plan: Plan { flag: true, rules: vec![("away".to_string(), "auto-reply".to_string()), ("mark".to_string(), "flag".to_string())], object: format!("mid:m{n}@friend.example#arrives-home"), reply: Some(self.reply(n)), ..Plan::default() },
+                again: false,
+                claimed_since: None,
+            }
+        }
+
+        fn folder(&self, id: &str) -> PathBuf {
+            self.base.join(id).join("shared")
+        }
+
+        fn owed(&self, id: &str) -> PathBuf {
+            self.base.join(id).join("replies.toml")
+        }
+
+        fn here<'a>(&'a self, acts: &'a acts::Acts) -> OwedHere<'a> {
+            OwedHere { served: &self.served, rules: &self.rules, acts }
+        }
+
+        fn sharing(&self, id: &str, every_minutes: i64) -> Sharing {
+            let name = if id == DESK { "desk" } else { "phone" };
+            Sharing::Claims(crate::claims::Logbook { folder: self.folder(id), key: [5u8; 32], device: id.to_string(), name: name.to_string(), every: every_minutes * 60, kept: self.base.join(id).join("claims.json") })
+        }
+
+        /// The pages in `from`'s copy (a device's own, or the server's for it) copied into `to`'s.
+        fn carry(&self, from: &str, to: &str) {
+            let pages = |id: &str| self.folder(id).join("leases").join(crate::claims::PART);
+            let Ok(entries) = std::fs::read_dir(pages(from)) else { return };
+            let _ = std::fs::create_dir_all(pages(to));
+            for entry in entries.flatten() {
+                let name = entry.file_name().to_string_lossy().to_string();
+                // A device never takes its own page from elsewhere.
+                if name.ends_with(".lease") && !name.starts_with(to) {
+                    std::fs::copy(entry.path(), pages(to).join(&name)).unwrap();
+                }
+            }
+        }
     }
 
     /// The status line's Undo puts back only what a rule put in the trash,

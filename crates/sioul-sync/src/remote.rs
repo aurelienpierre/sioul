@@ -3881,7 +3881,14 @@ pub fn asks_file(folder: &Path, device: &str) -> PathBuf {
 
 /// This device's urgent files in the folder: its texts and its replies to send.
 fn own_urgent(folder: &Path, own: &str) -> Vec<String> {
-    URGENT.iter().map(|(top, sub)| format!("{top}/{sub}/{own}.jsonl")).filter(|relative| folder.join(relative).present_file()).collect()
+    let mut files: Vec<String> = URGENT.iter().map(|(top, sub)| format!("{top}/{sub}/{own}.jsonl")).filter(|relative| folder.join(relative).present_file()).collect();
+    // Its page of the logbook of claims (`claims`), where no desktop sync app
+    // carries the folder (a phone's step sends it as soon as its rules wrote it).
+    let page = format!("leases/{}/{own}.lease", crate::claims::PART);
+    if folder.join(&page).present_file() && !carried_beside(folder) {
+        files.push(page);
+    }
+    files
 }
 
 /// A file of the folder, by its kind, for what is said: never its name.

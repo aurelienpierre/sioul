@@ -3259,6 +3259,28 @@ fn send_texts(here: &share::Here) {
     }
 }
 
+/// This device's page of the logbook of claims (`sioul_sync::claims`), just
+/// written by the rules' pass of a phone's step: sent now on the urgent lane
+/// (`remote::send_urgent`, which carries it where no desktop sync app does),
+/// not at the next step. On the caller's thread: the step waits for it.
+pub(crate) fn claims_now() {
+    let here = here();
+    let Some(folder) = here.folder_path() else { return };
+    if here.id.is_empty() {
+        return;
+    }
+    let memory = memory_path();
+    let state = sioul_sync::remote::State::load(&memory);
+    if !state.confirmed_for(&folder) || !(state.mode == sioul_sync::remote::MIRROR || state.sending()) {
+        return;
+    }
+    let Ok(Some(login)) = server_login(&state, &load_config()) else { return };
+    let sent = sioul_sync::remote::send_urgent(&memory, &folder, &here.id, &login, jiff::Timestamp::now().as_second(), &std::collections::BTreeMap::new());
+    if let Some(f) = &sent.failure {
+        log_send(format!("the logbook of claims not sent to {}: {}", state.host(), failure_words(f)));
+    }
+}
+
 /// A text was just written to send (`texts`): its small file placed and sent
 /// now, off the caller's thread, not at the next exchange.
 pub(crate) fn texts_now() {
