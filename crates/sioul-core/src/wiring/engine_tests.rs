@@ -1254,6 +1254,7 @@ fn a_delayed_report_leaves_the_message_unmarked() {
     let (kinds, marked) = report_on_sent("dsn-delayed", &[], &report);
     assert!(!kinds.contains(&"bounce"), "{kinds:?}");
     assert_eq!(marked, None);
+}
 
 /// What a rule did on the server at a fetch is never "put back" from the
 /// rules' history: a reply sent cannot be taken back, and a message moved
