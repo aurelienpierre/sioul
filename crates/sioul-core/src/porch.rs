@@ -1659,6 +1659,7 @@ pub fn triage(card: Card, ctx: &Context) -> Triaged {
     let learned = if checks.protected { None } else { ctx.spam.and_then(|filter| filter.judge(&card, ctx.trusted_ids).map(|verdict| (filter, verdict))) };
     let (lane, reason) = choose_lane(&card, ctx, &checks, &admission, learned);
     let Checks { auth, trust, proof, code, assessment, sender, .. } = checks;
+    let nothing_proves = proof == crate::trust::Proof::NothingProves;
     let mut reasons = vec![Reason::Trust(proof), reason];
     // Why its sender counts as nobody you know: in place of "the first
     // message" in the screener (letting them in would change nothing), else
@@ -1670,10 +1671,18 @@ pub fn triage(card: Card, ctx: &Context) -> Triaged {
         }
     }
     // Your own mail, whatever lane took it (a project's comes first): said, so
-    // that it is never told as new mail (`mailnote::never`). Forged mail
-    // borrowing your address is set aside, and says so.
+    // that it is never told as new mail (`mailnote::never`). Proven, or simply
+    // unsigned (your server checked and found no signature: `NothingProves`);
+    // never mail whose checks failed (both failed, DMARC failed under "none")
+    // nor mail no server you trust checked: anyone can write your address in
+    // a From, and such mail stays a stranger's (review of 10 December, F1).
+    // Forged mail borrowing your address is set aside, and says so.
     if trust != Trust::Forged && !reasons.contains(&Reason::FromYourself) && ctx.own_address(&card) {
-        reasons.push(if trust == Trust::Verified { Reason::FromYourself } else { Reason::OwnAddress });
+        if trust == Trust::Verified {
+            reasons.push(Reason::FromYourself);
+        } else if nothing_proves {
+            reasons.push(Reason::OwnAddress);
+        }
     }
     // The warning goes with a code shown at once, not with one set aside or folded.
     if let Some(c) = &code
@@ -3184,7 +3193,9 @@ mod tests {
     /// Your own mail says it is yours whatever lane takes it (9 December
     /// 2026): verified and taken by a project, `FromYourself` beside the
     /// project; unverified (no signature, or one a provider's Subject tag
-    /// broke), `OwnAddress`; forged, set aside and nothing more.
+    /// broke), `OwnAddress`; forged, set aside and nothing more. Mail whose
+    /// checks failed, or that no server you trust checked, is not yours by its
+    /// From: a stranger's, told as such (review of 10 December, F1).
     #[test]
     fn own_mail_says_so_in_every_lane() {
         use crate::projects::{Project, ProjectStore, Route};
@@ -3202,8 +3213,17 @@ mod tests {
         assert!(in_project.reasons.contains(&Reason::FromYourself), "{:?}", in_project.reasons);
         let plain = triage(card(pass, "A file"), &ctx);
         assert_eq!((plain.lane.clone(), plain.reasons.iter().filter(|r| **r == Reason::FromYourself).count()), (Lane::People, 1), "said once");
-        let unsigned = triage(card("", "Sent from my other address"), &ctx);
+        let unsigned = triage(card("Authentication-Results: mx.example.net; spf=none smtp.mailfrom=example.net; dkim=none\r\n", "Sent from my other address"), &ctx);
         assert!(unsigned.reasons.contains(&Reason::OwnAddress) && !unsigned.reasons.contains(&Reason::FromYourself), "{:?}", unsigned.reasons);
+        // Your address in the From of mail whose checks failed, or that nobody checked: not yours.
+        for (headers, what) in [
+            ("Authentication-Results: mx.example.net; dmarc=fail (p=none) header.from=example.net\r\n", "DMARC failed under p=none"),
+            ("Authentication-Results: mx.example.net; spf=fail smtp.mailfrom=example.net; dkim=fail header.d=example.net\r\n", "both failed"),
+            ("", "no results"),
+        ] {
+            let spoofed = triage(card(headers, "I hacked your account"), &ctx);
+            assert!(!spoofed.reasons.iter().any(|r| matches!(r, Reason::OwnAddress | Reason::FromYourself)), "{what}: {:?}", spoofed.reasons);
+        }
         let forged = triage(card("Authentication-Results: mx.example.net; dmarc=fail (p=reject) header.from=example.net\r\n", "Pay now"), &ctx);
         assert_eq!(forged.lane, Lane::SetAside);
         assert!(!forged.reasons.iter().any(|r| matches!(r, Reason::OwnAddress | Reason::FromYourself)), "{:?}", forged.reasons);

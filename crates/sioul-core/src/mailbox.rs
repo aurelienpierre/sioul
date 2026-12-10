@@ -630,10 +630,30 @@ fn by_conversation(listed: Vec<Listed>, rows: usize) -> (Vec<(Listed, String, us
 }
 
 /// Whether Sioul's checks find a message's sender forged, as its row would say it.
-fn forged_sender(card: &Card, address: &Address, world: &World) -> bool {
+fn sender_trust(card: &Card, address: &Address, world: &World) -> Trust {
     let results = trust::read_auth_results(&card.headers, &address.trusted);
     let excused = card.is_list.then(|| trust::list_excused(results.as_ref(), &card.headers, &trust::sealers(&address.trusted, &world.own_domains))).flatten();
-    trust::judge_sender(results.as_ref(), excused.as_ref(), card.sender_domain()).0 == Trust::Forged
+    trust::judge_sender(results.as_ref(), excused.as_ref(), card.sender_domain()).0
+}
+
+/// Whether a message in your name was written by a program for someone else
+/// to read: it says so (`Auto-Submitted` other than "no", RFC 3834: a server's
+/// alert, a scanner), or its answers go to another address than yours (a
+/// site's contact form writes from your address, a visitor's in Reply-To).
+/// Such mail stays received (review of 10 December, F2). Read from its file:
+/// the index keeps neither header.
+fn written_for_you(path: &std::path::Path, own: &[String]) -> bool {
+    let Ok(raw) = crate::files::read(path) else { return false };
+    let headers = crate::headers::RawHeaders::parse(&raw);
+    let automatic = headers.first("Auto-Submitted").is_some_and(|v| !v.trim().eq_ignore_ascii_case("no"));
+    // Each address of Reply-To: the one between angle brackets, else the word holding "@".
+    let address = |part: &str| {
+        let part = part.trim();
+        let inner = part.rsplit_once('<').and_then(|(_, rest)| rest.split_once('>')).map_or(part, |(inside, _)| inside);
+        inner.split_whitespace().find(|w| w.contains('@')).unwrap_or("").trim_matches(|c| c == '"' || c == '<' || c == '>').to_ascii_lowercase()
+    };
+    let elsewhere = headers.all("Reply-To").flat_map(|v| v.split(',')).map(address).any(|a| !a.is_empty() && !own.contains(&a));
+    automatic || elsewhere
 }
 
 /// Why a row has its topic, as a word the window reads.
@@ -816,10 +836,14 @@ fn page_of_windows(addresses: &[Address], world: &World, ask: &Ask, hidden: &BTr
             continue;
         }
         // From one of your addresses (9 December 2026): what you sent, wherever its copies lie
-        // (another of your inboxes, an archive), never received mail; a forged one borrowing
-        // your address stays a stranger's, said forged.
-        let from_own = card.from_address.as_deref().is_some_and(|f| own.contains(&f.trim().to_ascii_lowercase())) && !forged_sender(&card, address, world);
-        let sent_copy = |c: &Copy| c.role == Role::Sent || from_own;
+        // (another of your inboxes, an archive), never received mail. Yours only when a copy
+        // lies in a Sent folder (your mail to another of your addresses has one: copies are one
+        // row by Message-ID), or when Sioul's check proves it and no program wrote it in your
+        // name (`written_for_you`). Anyone can write your address in a From: such mail stays
+        // received, or spam, and a Junk copy keeps its spam word (review of 10 December, F1, F2).
+        let own_from = card.from_address.as_deref().is_some_and(|f| own.contains(&f.trim().to_ascii_lowercase()));
+        let from_own = own_from && (copies.iter().any(|c| c.role == Role::Sent) || (sender_trust(&card, address, world) == Trust::Verified && !written_for_you(&first.path, &own)));
+        let sent_copy = |c: &Copy| c.role == Role::Sent || (from_own && !matches!(c.role, Role::Junk | Role::Trash));
         // What you just said, waiting for its Undo, is newer than anything kept: said already.
         let waiting = copies.iter().find_map(|c| world.waiting.get(c.path).copied());
         let said_spam = waiting == Some(labels::Label::Spam);
@@ -1163,13 +1187,15 @@ mod tests {
 
         /// A message `id` from `from` to `to`, dated `date`, arrived `arrived`,
         /// in `address`'s `folder` at `uid` with `flags`; `extra` headers, `text`.
+        /// Proven by its domain's DMARC unless `extra` holds results of its own.
         #[allow(clippy::too_many_arguments)]
         fn put(&self, address: usize, folder: &str, uid: u32, id: &str, from: &str, to: &str, subject: &str, date: i64, arrived: i64, flags: &str, extra: &str, text: &str) -> PathBuf {
             let dir = self.dir(address, folder);
             let name = format!("{arrived}.U7-{uid}.sioul");
             let path = if flags.is_empty() { dir.join("new").join(name) } else { dir.join("cur").join(format!("{name}{}2,{flags}", maildir::INFO)) };
             let date = jiff::Timestamp::from_second(date).unwrap().strftime("%a, %d %b %Y %H:%M:%S +0000").to_string();
-            std::fs::write(&path, format!("Message-ID: <{id}>\r\nFrom: {from}\r\nTo: {to}\r\nDate: {date}\r\nSubject: {subject}\r\nAuthentication-Results: mx.example.org; spf=pass smtp.mailfrom=example.org; dkim=pass header.d=example.org; dmarc=pass header.from=example.org\r\n{extra}\r\n{text}\r\n")).unwrap();
+            let proven = if extra.contains("Authentication-Results:") { "" } else { "Authentication-Results: mx.example.org; spf=pass smtp.mailfrom=example.org; dkim=pass header.d=example.org; dmarc=pass header.from=example.org\r\n" };
+            std::fs::write(&path, format!("Message-ID: <{id}>\r\nFrom: {from}\r\nTo: {to}\r\nDate: {date}\r\nSubject: {subject}\r\n{proven}{extra}\r\n{text}\r\n")).unwrap();
             std::fs::File::options().write(true).open(&path).unwrap().set_modified(std::time::UNIX_EPOCH + std::time::Duration::from_secs(arrived as u64)).unwrap();
             path
         }
@@ -1559,6 +1585,34 @@ mod tests {
         let every = stand.page(&world, &Ask { chip: Chip::Every, ..Ask::default() }, &BTreeSet::new());
         assert!(every.rows.iter().filter(|r| r.subject != "Received").all(|r| r.kinds == ["sent"] && !r.unread), "{:?}", every.rows.iter().map(|r| (&r.subject, &r.kinds)).collect::<Vec<_>>());
         assert_eq!(Chip::parse("every"), Chip::Every);
+    }
+
+    /// Your address in a From proves nothing (review of 10 December, F1, F2):
+    /// the extortion spam "sent from your own account" stays under Spam, an
+    /// unproven one in the inbox stays received, and mail a program wrote in
+    /// your name (a site's contact form, a server's alert) stays received; your
+    /// own mail to another of your addresses, with its Sent copy, leaves All.
+    #[test]
+    fn your_address_in_a_from_proves_nothing() {
+        let stand = Stand::new("ownspoof");
+        let hour = 3600;
+        let none = "Authentication-Results: mx.example.org; spf=none smtp.mailfrom=work.example.org; dkim=none\r\n";
+        let lenient = "Authentication-Results: mx.example.org; spf=fail smtp.mailfrom=work.example.org; dkim=none; dmarc=fail (p=none) header.from=work.example.org\r\n";
+        stand.put(0, "Junk", 1, "hacked@example.org", "Noa <noa@work.example.org>", "noa@work.example.org", "I hacked your account", NOW - hour, NOW - hour, "S", none, "Pay.");
+        stand.put(0, "INBOX", 2, "lenient@example.org", "Noa <noa@work.example.org>", "noa@work.example.org", "Your mailbox is full", NOW - 2 * hour, NOW - 2 * hour, "S", lenient, "Click.");
+        stand.put(0, "INBOX", 3, "form@example.org", "Noa <noa@work.example.org>", "noa@work.example.org", "Contact form: a question", NOW - 3 * hour, NOW - 3 * hour, "S", "Reply-To: Visitor <visitor@example.com>\r\n", "Hello.");
+        stand.put(0, "INBOX", 4, "alert@example.org", "Noa <noa@work.example.org>", "noa@work.example.org", "Backup failed", NOW - 4 * hour, NOW - 4 * hour, "S", "Auto-Submitted: auto-generated\r\n", "Disk full.");
+        stand.put(0, "Sent", 5, "across@example.org", "Noa <noa@work.example.org>", "Noa <noa@home.example.org>", "To my other address", NOW - 5 * hour, NOW - 5 * hour, "S", none, "…");
+        stand.put(1, "INBOX", 6, "across@example.org", "Noa <noa@work.example.org>", "Noa <noa@home.example.org>", "To my other address", NOW - 5 * hour, NOW - 5 * hour + 5, "", none, "…");
+        let world = world_at(crate::areas::Time::Any, "", "");
+        let page = |chip: Chip| stand.page(&world, &Ask { chip, ..Ask::default() }, &BTreeSet::new());
+        let spam = page(Chip::Spam);
+        assert_eq!(subjects(&spam), ["I hacked your account"], "its Junk copy keeps its spam word");
+        assert!(!row(&spam, "I hacked your account").spam.is_empty());
+        let all = page(Chip::All);
+        assert_eq!(subjects(&all), ["Your mailbox is full", "Contact form: a question", "Backup failed"]);
+        assert!(all.rows.iter().all(|r| r.kinds == ["received"]), "{:?}", all.rows.iter().map(|r| (&r.subject, &r.kinds)).collect::<Vec<_>>());
+        assert_eq!(subjects(&page(Chip::Sent)), ["To my other address"], "yours: its Sent copy says so");
     }
 
     /// By conversation (9 December 2026): each conversation once, under its
