@@ -2118,7 +2118,7 @@ Item {
                     const call = root.all(host, c => c.objectName === "callCard")[0]
                     tryVerify(() => call !== undefined && call.there)
                     wait(20)
-                    verify(!root.find(call, "cardActions").visible, "a call's card has no foot")
+                    compare(root.find(call, "cardActions").height, 0, "a call's card has no foot")
                     compare(CardCheck.problems(call, { body: root.find(call, "cardBody") }), [], "a call's card, compact " + compact)
                     host.show({ kind: "step", owner: "t1" })
                     wait(50)

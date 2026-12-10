@@ -1472,13 +1472,13 @@ Panel {
         // What settles the message (Let in, Spam, Not spam); none applying, the
         // row is gone and the message reaches the card's bottom. On more lines
         // when the screen is narrow (a phone, in French): never wider than it.
-        // (A Flow places only the buttons shown by their own `visible`, so
-        // hiding it never changes its height.)
+        // Shown by what its buttons ask, never by its own height: a hidden row
+        // tells nothing of its buttons coming back.
         Flow {
             id: readerFoot
 
             objectName: "readerFoot"
-            visible: readerFoot.implicitHeight > 0
+            visible: (reader.item !== null && (!!reader.item.review || !!reader.item.spam || (!!reader.item.screener && reader.item.address !== ""))) || reader.settles
             Layout.fillWidth: true
             Layout.preferredWidth: 0
             spacing: reader.theme.gap

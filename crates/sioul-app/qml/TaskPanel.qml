@@ -2544,13 +2544,13 @@ Panel {
             }
 
             // Something new tied to it, or a tie to something that exists; nothing
-            // before it is made. (A Flow places only what is shown by its own
-            // `visible`, so hiding it never changes its height.)
+            // before it is made. Shown by what its buttons ask, never by its own
+            // height: a hidden row tells nothing of its buttons coming back.
             Flow {
                 id: taskFoot
 
                 objectName: "taskFoot"
-                visible: taskFoot.implicitHeight > 0
+                visible: !panel.making || (panel.canEdit && !panel.fresh)
                 Layout.fillWidth: true
                 Layout.topMargin: 6
                 spacing: 6

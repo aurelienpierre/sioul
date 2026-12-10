@@ -153,14 +153,13 @@ Panel {
                 spacing: 8
             }
         }
-        // The kind's actions: none applying, the row is gone and the body
-        // reaches the card's bottom. (A Flow places only the actions shown
-        // by their own `visible`, so hiding it never changes its height.)
+        // The kind's actions: none applying, the row has no height and the
+        // body reaches the card's bottom. Never hidden itself: a hidden row
+        // tells nothing of its actions coming back, and would stay hidden.
         Flow {
             id: actionsRow
 
             objectName: "cardActions"
-            visible: actionsRow.implicitHeight > 0
             Layout.fillWidth: true
             spacing: 6
         }
