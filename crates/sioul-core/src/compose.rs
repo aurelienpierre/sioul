@@ -1219,6 +1219,35 @@ pub fn invitation_answer(from: (&str, &str), to: &str, subject: &str, text: &str
     Ok(Outgoing { raw, from: from.1.to_string(), recipients: vec![to.to_string()], apart: Vec::new() })
 }
 
+/// An automatic reply (RFC 3834), from `from` (your name on the account,
+/// the address the message came to) to `to` (its Return-Path): marked
+/// `Auto-Submitted: auto-replied` (§5.2) so that no other robot answers it,
+/// threaded to the message by `In-Reply-To` and `References` (§3.1.6), its
+/// text plain. Sent with no Reply-To and nothing attached.
+pub fn automatic_reply(from: (&str, &str), to: &str, subject: &str, text: &str, in_reply_to: Option<&str>, references: &[String], date: i64) -> Result<Outgoing, String> {
+    use mail_builder::headers::raw::Raw;
+    let bare = |id: &str| id.trim().trim_start_matches('<').trim_end_matches('>').to_string();
+    let domain = from.1.rsplit_once('@').map_or("localhost", |(_, d)| d);
+    let message_id = format!("{}@{domain}", new_id());
+    let mut message = MessageBuilder::new()
+        .from(from)
+        .to(to)
+        .subject(subject)
+        .message_id(message_id.as_str())
+        .date(date)
+        .header("Auto-Submitted", Raw::new("auto-replied"))
+        .text_body(text);
+    if let Some(id) = in_reply_to.map(bare).filter(|id| !id.is_empty()) {
+        message = message.in_reply_to(id);
+    }
+    let references: Vec<String> = references.iter().map(|r| bare(r)).filter(|r| !r.is_empty()).collect();
+    if !references.is_empty() {
+        message = message.references(references);
+    }
+    let raw = message.write_to_vec().map_err(|e| e.to_string())?;
+    Ok(Outgoing { raw, from: from.1.to_string(), recipients: vec![to.to_string()], apart: Vec::new() })
+}
+
 /// The name part of "Jane <jane@example.org>", else empty; a quoted name
 /// ("\"Doe, Jane\" <…>") as it reads, without its quotes and escapes.
 fn name_of(entry: &str) -> String {

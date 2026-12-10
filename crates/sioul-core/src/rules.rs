@@ -1024,8 +1024,9 @@ pub enum Destination {
     Trash,
 }
 
-/// What the filters do to one message, once added up: the first filter that
-/// moves it says where it goes; reads, flags and keywords add up.
+/// What the filters and the rules that act on the server do to one message,
+/// once added up (`wiring::fetch::plan`): the first that moves it says where
+/// it goes; reads, flags and keywords add up; one automatic reply at most.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Plan {
     pub to: Option<Destination>,
@@ -1034,12 +1035,38 @@ pub struct Plan {
     pub keywords: Vec<String>,
     /// The filters that matched, by their place in the list.
     pub by: Vec<usize>,
+    /// The rules that matched (`wiring::fetch`), by id, each with its action:
+    /// what the record of acts takes once it is done (`fetch::acts_of`).
+    pub rules: Vec<(String, String)>,
+    /// A filter or a rule that matched ended the later ones (`stop`).
+    pub stopped: bool,
+    /// The message's address (`mid:…`), when a rule matched.
+    pub object: String,
+    /// An automatic reply to send, once the message is marked as this device's.
+    pub reply: Option<Reply>,
+}
+
+/// An automatic reply a rule sends (RFC 3834; `wiring::fetch`): from the
+/// address the message came to, to `to`, its Return-Path.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Reply {
+    /// The rule that sends it.
+    pub rule: String,
+    pub to: String,
+    /// Its sender as the record of acts names it (`fetch::sender_key`).
+    pub sender_key: String,
+    /// "Auto: Re: …".
+    pub subject: String,
+    pub text: String,
+    /// The message's id in angle brackets, when it has one.
+    pub in_reply_to: Option<String>,
+    pub references: Vec<String>,
 }
 
 impl Plan {
-    /// No filter matched.
+    /// No filter and no rule matched.
     pub fn is_empty(&self) -> bool {
-        self.by.is_empty()
+        self.by.is_empty() && self.rules.is_empty()
     }
 
     /// It leaves the inbox: into a folder, the junk, the trash.
@@ -1088,6 +1115,7 @@ pub fn plan(filters: &[Filter], account: &str, message: &Message) -> Plan {
             }
         }
         if filter.stop {
+            plan.stopped = true;
             break;
         }
     }

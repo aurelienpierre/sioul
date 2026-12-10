@@ -20,7 +20,7 @@ use serde::Serialize;
 
 /// The phase of the wiring this Sioul runs: what is declared with a phase
 /// above it is shown as coming.
-pub const PHASE: u8 = 6;
+pub const PHASE: u8 = 7;
 
 /// The longest chain of rules: a rule acting on what another rule made, at
 /// most this many steps from the first object (design, decision 5).
@@ -72,12 +72,20 @@ pub enum Value {
     Person,
     /// Words with inserts from the object: {sender}, {month}, {year}, {subject}, {file}.
     Pattern,
+    /// A text of several lines with inserts (`REPLY_INSERTS`): an automatic reply's.
+    Paragraph,
+    /// Yes or no, a switch: unset is no.
+    Flag,
     /// None: "has an attachment".
     None,
 }
 
 /// The inserts a pattern takes (`Value::Pattern`), in the order the editor offers them.
 pub const INSERTS: &[&str] = &["sender", "month", "year", "subject", "file"];
+
+/// The inserts an automatic reply's text takes (`Value::Paragraph`): your
+/// name, the day you are back, the last day off, the sender's name, the subject.
+pub const REPLY_INSERTS: &[&str] = &["name", "back", "until", "sender", "subject"];
 
 /// Which attachments `keep-attachments` keeps: any, or one kind (`rules::KINDS`), PDF first.
 pub const FILE_TYPES: &[&str] = &["pdf", "any", "image", "document", "archive", "calendar", "audio", "video", "text"];
@@ -98,8 +106,13 @@ pub enum Writes {
     MailMark,
     /// A message moved on its server: a folder, the archive, the spam folder.
     MailFolder,
-    /// A message into the trash: a deletion, which no rule may do.
+    /// A message into its account's Trash on its server, kept there as the
+    /// server keeps it (the word of 9 December 2026: mail's rules may delete).
     Trash,
+    /// An automatic reply to a message that arrived (RFC 3834), sent from the
+    /// address it came to (the word of 9 December 2026): the one message a
+    /// rule may send, and only so.
+    Reply,
     /// An event, through the vdir's one door and `agenda::guard`.
     Event,
     /// A money movement planned: a record of yours, never a payment.
@@ -122,7 +135,7 @@ pub enum Writes {
     Contract,
     /// A bookmark of your store: a category, a folder; never removed, never captured.
     Bookmark,
-    /// A message sent: no rule may.
+    /// A message sent, but an automatic reply (`Reply`): no rule may.
     Send,
     /// Money paid or moved: no rule may.
     Pay,
@@ -137,11 +150,10 @@ pub enum Writes {
 pub fn forbidden(writes: Writes) -> Option<&'static str> {
     match writes {
         Writes::Send => Some("rules-refused-sends"),
-        Writes::Trash => Some("rules-refused-deletes"),
         Writes::Pay => Some("rules-refused-pays"),
         Writes::Setting => Some("rules-refused-setting"),
         Writes::Health => Some("rules-refused-health"),
-        Writes::Tie | Writes::Task | Writes::Topic | Writes::Notice | Writes::MailMark | Writes::MailFolder | Writes::Event | Writes::Movement | Writes::Paper | Writes::Supply | Writes::Call | Writes::Letter | Writes::Mode | Writes::Note | Writes::Card | Writes::Contract | Writes::Bookmark => None,
+        Writes::Tie | Writes::Task | Writes::Topic | Writes::Notice | Writes::MailMark | Writes::MailFolder | Writes::Trash | Writes::Reply | Writes::Event | Writes::Movement | Writes::Paper | Writes::Supply | Writes::Call | Writes::Letter | Writes::Mode | Writes::Note | Writes::Card | Writes::Contract | Writes::Bookmark => None,
     }
 }
 
@@ -375,7 +387,25 @@ const fn event(id: &'static str, phase: u8) -> EventDecl {
 // ---------------------------------------------------------------- the types
 
 /// An action declared for a later phase: no callback yet, nothing to put back.
-const LATER: ActionDecl = ActionDecl { id: "", group: "self", params: &[], writes: Writes::Notice, undo: true, once: "rules-once-record", refuses: &[], phase: 7, run: None, back: None, records: &[] };
+const LATER: ActionDecl = ActionDecl { id: "", group: "self", params: &[], writes: Writes::Notice, undo: true, once: "rules-once-record", refuses: &[], phase: 8, run: None, back: None, records: &[] };
+
+/// "And the rules after it that act on the server are not asked": a mail
+/// filter's `stop`, kept by its rules (`fetch::plan`).
+const STOP: ParamDecl = ParamDecl { id: "stop", value: Value::Flag, required: false, fixed: true, from: &[] };
+
+/// An action on a message on its server, at each fetch (phase 7): sioul-sync
+/// does it, never the engine's arrival pass (`at_fetch`); a message moved or
+/// marked is not taken back by Undo (as a filter's never was), but the trash.
+const AT_FETCH: ActionDecl = ActionDecl { id: "", group: "self", params: &[STOP], writes: Writes::MailFolder, undo: false, once: "rules-once-server", refuses: &[], phase: 7, run: None, back: None, records: &[] };
+
+/// The actions done on a message's server at each fetch (sioul-sync's
+/// `filters`, `fetch::plans`), never by the engine's arrival pass.
+pub const AT_FETCH_ACTIONS: &[&str] = &["move-to-folder", "archive", "junk", "mark-read", "flag", "keyword", "trash", "auto-reply"];
+
+/// Whether `action` of `kind` is done at each fetch, on the message's server.
+pub fn at_fetch(kind: &str, action: &str) -> bool {
+    kind == "message" && AT_FETCH_ACTIONS.contains(&action)
+}
 
 /// A message (mail).
 const MESSAGE: TypeDecl = TypeDecl {
@@ -386,7 +416,7 @@ const MESSAGE: TypeDecl = TypeDecl {
     read: None,
     happened: None,
     yours: false,
-    events: &[event("arrives", 1), event("is-sent", 2), event("is-said-spam", 7)],
+    events: &[event("arrives", 1), event("is-sent", 2), event("is-said-spam", 8)],
     fields: &[
         field("sender", &[test("is", Value::Addresses)], true),
         field("sender-domain", &[test("is", Value::Domains)], true),
@@ -415,9 +445,12 @@ const MESSAGE: TypeDecl = TypeDecl {
         // The amount a message about money states (`payments::detect`): what a planned movement takes (money, batch 3).
         later("amount", &[test("above", Value::Number), test("below", Value::Number)], 5),
         // Your spam filter's verdict, which the Porch reads (with the mail filters' fold: the filter itself stays a learner, never a rule).
-        FieldDecl { id: "spam", tests: CHOICE_TESTS, choices: &[Choice { id: "spam", phase: 7 }, Choice { id: "doubt", phase: 7 }], open: false, proof: false, phase: 7 },
+        FieldDecl { id: "spam", tests: CHOICE_TESTS, choices: &[Choice { id: "spam", phase: 8 }, Choice { id: "doubt", phase: 8 }], open: false, proof: false, phase: 8 },
         // The folder it arrived in: the inbox, or your provider's spam folder.
-        later("folder", &[test("is", Value::Text)], 7),
+        later("folder", &[test("is", Value::Text)], 8),
+        // What now is for when it is read (`fetch`: at its fetch), as the clock says it: your days off
+        // under way, work, admin, leisure… (the word of 9 December 2026: the agenda knows the holidays).
+        FieldDecl { id: "moment", tests: CHOICE_TESTS, choices: MOMENTS, open: false, proof: false, phase: 7 },
     ],
     actions: &[
         ActionDecl {
@@ -465,13 +498,33 @@ const MESSAGE: TypeDecl = TypeDecl {
             back: Some(super::dispatch::back_paper),
             records: &["paper"],
         },
-        ActionDecl { id: "move-to-folder", params: &[param("folder", Value::Text, true)], writes: Writes::MailFolder, once: "rules-once-server", ..LATER },
-        ActionDecl { id: "archive", writes: Writes::MailFolder, once: "rules-once-server", ..LATER },
-        ActionDecl { id: "junk", writes: Writes::MailFolder, once: "rules-once-server", ..LATER },
-        ActionDecl { id: "mark-read", writes: Writes::MailMark, once: "rules-once-server", ..LATER },
-        ActionDecl { id: "flag", writes: Writes::MailMark, once: "rules-once-server", ..LATER },
-        ActionDecl { id: "keyword", params: &[param("name", Value::Text, true)], writes: Writes::MailMark, once: "rules-once-server", ..LATER },
-        ActionDecl { id: "trash", writes: Writes::Trash, undo: false, once: "rules-once-server", refuses: &["rules-refused-deletes"], ..LATER },
+        // At each fetch, on its server (`fetch`, sioul-sync's `filters`): what mail's filters did, folded
+        // into the rules (phase 7, the word of 9 December 2026). Each may end the later ones (`stop`).
+        ActionDecl { id: "move-to-folder", params: &[param("folder", Value::Text, true), STOP], ..AT_FETCH },
+        ActionDecl { id: "archive", ..AT_FETCH },
+        ActionDecl { id: "junk", ..AT_FETCH },
+        ActionDecl { id: "mark-read", writes: Writes::MailMark, ..AT_FETCH },
+        ActionDecl { id: "flag", writes: Writes::MailMark, ..AT_FETCH },
+        ActionDecl { id: "keyword", params: &[param("name", Value::Text, true), STOP], writes: Writes::MailMark, refuses: &["rules-refused-no-keywords"], ..AT_FETCH },
+        // Into the account's Trash on its server, kept there as the server keeps it: never a message the
+        // Porch holds (`engine::held`); undone from the status line while it is still in the Trash.
+        ActionDecl { id: "trash", writes: Writes::Trash, undo: true, refuses: &["rules-refused-held"], ..AT_FETCH },
+        // An automatic reply (RFC 3834), from the address it came to: never to a list, a robot, yourself,
+        // spam or a newsletter, once per sender per period (`fetch::reply_refused`); it cannot be taken back.
+        ActionDecl {
+            id: "auto-reply",
+            group: "make",
+            params: &[param("text", Value::Paragraph, false), param("period", Value::Number, false), STOP],
+            writes: Writes::Reply,
+            undo: false,
+            once: "rules-once-reply",
+            refuses: &["rules-refused-held", "rules-refused-automatic", "rules-refused-replied", "rules-refused-no-keywords"],
+            phase: 7,
+            run: None,
+            back: None,
+            // Written by the fetch itself (`fetch::acts_of`), not by the engine's callbacks.
+            records: &[],
+        },
         ActionDecl { id: "never-topic", params: &[param("topic", Value::Topic, true)], writes: Writes::Topic, once: "rules-once-topic", ..LATER },
         // A GitHub notice tied to its issue's task: its preset runs as today; "Tie it to…" ties any object.
         ActionDecl { id: "tie-to-task", group: "tie", writes: Writes::Tie, once: "rules-once-tie", ..LATER },
@@ -779,7 +832,7 @@ const EVENT: TypeDecl = TypeDecl {
             records: &["categorised"],
         },
         // A series paused on the days it pauses for (preset D.6, the clock's).
-        ActionDecl { id: "pause", writes: Writes::Event, refuses: &["rules-refused-meeting"], phase: 7, ..LATER },
+        ActionDecl { id: "pause", writes: Writes::Event, refuses: &["rules-refused-meeting"], phase: 8, ..LATER },
         // A reply a guest sent applied to your meeting (preset D.5): never an invitation answered, which
         // would go to its organizer by mail. Its preset's own module, as today.
         ActionDecl { id: "apply-reply", writes: Writes::Event, refuses: &["rules-refused-meeting"], phase: 3, ..LATER },
@@ -1228,6 +1281,8 @@ pub const MOMENTS: &[Choice] = &[
     Choice { id: "meals", phase: 6 },
     Choice { id: "sleep", phase: 6 },
     Choice { id: "pause", phase: 6 },
+    // A stretch of your days off under way (`vacations::DaysOff`: what you typed, the holidays that count).
+    Choice { id: "days-off", phase: 7 },
 ];
 
 const DAY_TESTS: &[Test] = &[test("is", Value::Days), test("is-not", Value::Days)];
@@ -1424,6 +1479,8 @@ pub fn after(then_kind: &str, action: &str) -> &'static [&'static str] {
         ("task", "mark-done") => &["call/is-answered", "message", "task", "event", "note", "contact"],
         ("call", "decline") => &["call/rings"],
         ("message", "keep-attachments" | "tie-to-site" | "join-code" | "tie-to-sent") => &["message/arrives"],
+        // What is done on the server at each fetch: to what arrives in an inbox.
+        ("message", action) if AT_FETCH_ACTIONS.contains(&action) => &["message/arrives"],
         ("message", _) => &["message"],
         ("note", _) => &["note"],
         ("contact", _) => &["contact"],
@@ -1551,7 +1608,7 @@ const SIOUL: TypeDecl = TypeDecl {
             records: &["tied", "note-tie"],
         },
         // Do-not-disturb is on every device at once, by reasons (`everywhere`): no act of one device, later.
-        ActionDecl { id: "do-not-disturb", group: "tell", writes: Writes::Mode, phase: 7, ..LATER },
+        ActionDecl { id: "do-not-disturb", group: "tell", writes: Writes::Mode, phase: 8, ..LATER },
     ],
 };
 
@@ -1839,36 +1896,38 @@ const fn preset(id: &'static str, entry: &'static str, when: (&'static str, &'st
 /// is never a rule's), the sharing and the devices' dispatch, the
 /// trainings, files handed by other applications, the extensions' refresh.
 const PRESETS: &[PresetDecl] = &[
-    PresetDecl { with: &[("project", "from:project")], ..preset("conversation-follows-project", "A.2", ("message", "arrives"), ("message", "tie-to-project"), 7) },
-    PresetDecl { conditions: &[("sender-domain", "is", &["github.com"])], ..preset("github-mail", "A.4", ("message", "arrives"), ("message", "tie-to-task"), 7) },
-    PresetDecl { conditions: &[("spam", "is", &["spam"])], setting: Some("spam.actions"), ..preset("spam-filter-moves", "A.8", ("message", "arrives"), ("message", "junk"), 7) },
-    PresetDecl { conditions: &[("folder", "is", &["junk"]), ("circle", "is", &["known"])], with: &[("folder", "inbox")], setting: Some("spam.proven"), ..preset("proven-mail-brought-back", "A.9", ("message", "arrives"), ("message", "move-to-folder"), 7) },
-    PresetDecl { with: &[("topic", "from:topic")], ..preset("topics-given", "A.11", ("message", "arrives"), ("message", "give-topic"), 7) },
+    PresetDecl { with: &[("project", "from:project")], ..preset("conversation-follows-project", "A.2", ("message", "arrives"), ("message", "tie-to-project"), 8) },
+    PresetDecl { conditions: &[("sender-domain", "is", &["github.com"])], ..preset("github-mail", "A.4", ("message", "arrives"), ("message", "tie-to-task"), 8) },
+    PresetDecl { conditions: &[("spam", "is", &["spam"])], setting: Some("spam.actions"), ..preset("spam-filter-moves", "A.8", ("message", "arrives"), ("message", "junk"), 8) },
+    PresetDecl { conditions: &[("folder", "is", &["junk"]), ("circle", "is", &["known"])], with: &[("folder", "inbox")], setting: Some("spam.proven"), ..preset("proven-mail-brought-back", "A.9", ("message", "arrives"), ("message", "move-to-folder"), 8) },
+    PresetDecl { with: &[("topic", "from:topic")], ..preset("topics-given", "A.11", ("message", "arrives"), ("message", "give-topic"), 8) },
     PresetDecl { conditions: &[("kind", "is", CODES)], with: &[("level", "now")], ..preset("codes-told", "A.12", ("message", "arrives"), ("none", "tell"), 1) },
-    PresetDecl { with: &[("level", "now")], setting: Some("reminders.mail"), params: &[("newsletters", "reminders.mail_newsletters")], ..preset("new-mail-told", "A.14", ("message", "arrives"), ("none", "tell"), 7) },
-    PresetDecl { setting: Some("mail.leave_on_spam"), ..preset("spam-leaves-list", "A.6", ("message", "is-said-spam"), ("message", "leave-list"), 7) },
+    PresetDecl { with: &[("level", "now")], setting: Some("reminders.mail"), params: &[("newsletters", "reminders.mail_newsletters")], ..preset("new-mail-told", "A.14", ("message", "arrives"), ("none", "tell"), 8) },
+    PresetDecl { setting: Some("mail.leave_on_spam"), ..preset("spam-leaves-list", "A.6", ("message", "is-said-spam"), ("message", "leave-list"), 8) },
     PresetDecl { conditions: &[("kind", "is", &["invitation"])], ..preset("invitation-replies-read", "D.5", ("message", "arrives"), ("event", "apply-reply"), 3) },
     PresetDecl { conditions: &[("kind", "is", MONEY)], with: &[("amount", "from:amount")], ..preset("money-mail-planned", "F.1", ("message", "arrives"), ("movement", "plan"), 5) },
     PresetDecl { conditions: &[("kind", "is", MONEY)], ..preset("money-mail-joined", "F.2", ("message", "arrives"), ("movement", "join"), 5) },
-    preset("site-announced", "I.4", ("message", "arrives"), ("message", "tie-to-site"), 7),
+    // Away: an automatic reply to what is not a newsletter while your days off are under way. Off until you turn it on.
+    PresetDecl { conditions: &[("moment", "is", &["days-off"]), ("kind", "is-not", &["newsletter"])], ..preset("away-reply", "A.20", ("message", "arrives"), ("message", "auto-reply"), 7) },
+    preset("site-announced", "I.4", ("message", "arrives"), ("message", "tie-to-site"), 8),
     PresetDecl { conditions: &[("supplies", "exists", &[])], ..preset("supplies-used", "B.1", ("task", "is-done"), ("supply", "take-out"), 5) },
     PresetDecl { params: &[("list", "supplies.list")], ..preset("resupply-task", "B.2", ("supply", "runs-low"), ("supply", "resupply"), 5) },
-    preset("repeating-task-next-turn", "B.3", ("task", "is-done"), ("task", "set-date"), 7),
+    preset("repeating-task-next-turn", "B.3", ("task", "is-done"), ("task", "set-date"), 8),
     preset("bigger-task-closes", "B.4", ("task", "is-done"), ("task", "mark-done"), 2),
     PresetDecl { with: &[("level", "now")], setting: Some("reminders.waits"), ..preset("wait-over-told", "B.5", ("task", "is-done"), ("none", "tell"), 2) },
-    preset("time-blocks-follow", "B.6", ("task", "is-put-off"), ("event", "move"), 7),
-    preset("first-estimate", "B.7", ("task", "is-made"), ("task", "estimate"), 7),
+    preset("time-blocks-follow", "B.6", ("task", "is-put-off"), ("event", "move"), 8),
+    preset("first-estimate", "B.7", ("task", "is-made"), ("task", "estimate"), 8),
     PresetDecl { with: &[("level", "now")], params: &[("days", "reminders.asked_days")], ..preset("date-asked-reminded", "C.3", ("task", "comes-due"), ("none", "tell"), 2) },
     PresetDecl { with: &[("level", "now")], params: &[("minutes", "reminders.before_event")], ..preset("event-reminded", "C.3", ("event", "starts-soon"), ("none", "tell"), 2) },
     preset("preparation-set-aside", "D.1", ("event", "is-over"), ("task", "set-aside"), 2),
     preset("paired-task-follows", "D.2", ("event", "moves"), ("task", "set-date"), 2),
-    PresetDecl { with: &[("level", "now")], ..preset("child-event-asked", "D.3", ("event", "is-made"), ("none", "tell"), 7) },
-    preset("child-event-follow-up", "D.3", ("event", "is-over"), ("task", "make"), 7),
-    PresetDecl { with: &[("level", "now")], ..preset("conflict-said", "D.4", ("event", "moves"), ("none", "tell"), 7) },
-    preset("series-paused", "D.6", ("clock", "day-comes"), ("event", "pause"), 7),
-    preset("availability-mirrored", "D.7", ("event", "is-made"), ("event", "make"), 7),
-    preset("plan-fills-days", "C.1", ("clock", "day-comes"), ("task", "set-date"), 7),
-    preset("do-not-disturb-by-reasons", "C.7", ("clock", "moment-begins"), ("none", "do-not-disturb"), 7),
+    PresetDecl { with: &[("level", "now")], ..preset("child-event-asked", "D.3", ("event", "is-made"), ("none", "tell"), 8) },
+    preset("child-event-follow-up", "D.3", ("event", "is-over"), ("task", "make"), 8),
+    PresetDecl { with: &[("level", "now")], ..preset("conflict-said", "D.4", ("event", "moves"), ("none", "tell"), 8) },
+    preset("series-paused", "D.6", ("clock", "day-comes"), ("event", "pause"), 8),
+    preset("availability-mirrored", "D.7", ("event", "is-made"), ("event", "make"), 8),
+    preset("plan-fills-days", "C.1", ("clock", "day-comes"), ("task", "set-date"), 8),
+    preset("do-not-disturb-by-reasons", "C.7", ("clock", "moment-begins"), ("none", "do-not-disturb"), 8),
     // "Work hours are over" keeps its own notice (Close the work day, within ten minutes, none in a meeting).
     PresetDecl { conditions: &[("moment", "is", &["leisure"])], with: &[("level", "now")], ..preset("work-hours-over", "C.11", ("clock", "moment-begins"), ("none", "tell"), 6) },
     PresetDecl { with: &[("level", "now")], ..preset("books-thresholds", "C.12", ("invoice", "is-issued"), ("none", "tell"), 5) },
@@ -1906,11 +1965,11 @@ const RUN_ELSEWHERE: &[&str] = &["bigger-task-closes", "wait-over-told", "date-a
 /// Presets the rules' engine runs (`wiring::call` for calls, `engine` for
 /// the others): no module of their own; their switch and choices are theirs
 /// (`[presets.<id>]`), each on until you turn it off.
-pub const BY_ENGINE: &[&str] = &["missed-call-task", "call-closes-task", "payment-refused-task", "send-closes-task", "sign-in-joins-code", "site-notice-folds", "bounce-said", "paper-renewal-told", "contract-notice-told", "site-file-kept", "invoice-due-told", "supplies-used", "resupply-task"];
+pub const BY_ENGINE: &[&str] = &["missed-call-task", "call-closes-task", "payment-refused-task", "send-closes-task", "sign-in-joins-code", "site-notice-folds", "bounce-said", "paper-renewal-told", "contract-notice-told", "site-file-kept", "invoice-due-told", "supplies-used", "resupply-task", "away-reply"];
 
 /// Presets the engine runs that stay off until you turn them on (phase 4):
 /// a site's file kept as a paper skips the card that asks where it goes.
-pub const OFF_UNTIL_SAID: &[&str] = &["site-file-kept"];
+pub const OFF_UNTIL_SAID: &[&str] = &["site-file-kept", "away-reply"];
 
 /// Presets that moved into the engine in phase 4, acting from the moment
 /// this device first ran phase 4 (`engine::presets_from`): what their old
@@ -2227,6 +2286,14 @@ mod tests {
                 ("message", "tie-to-project"),
                 ("message", "give-topic"),
                 ("message", "keep-attachments"),
+                ("message", "move-to-folder"),
+                ("message", "archive"),
+                ("message", "junk"),
+                ("message", "mark-read"),
+                ("message", "flag"),
+                ("message", "keyword"),
+                ("message", "trash"),
+                ("message", "auto-reply"),
                 ("message", "tie-to-site"),
                 ("message", "join-code"),
                 ("message", "tie-to-sent"),
@@ -2262,7 +2329,8 @@ mod tests {
         // Phase 3: every action the engine runs has its callback, and every one that can be undone its Undo.
         for t in TYPES {
             for a in t.actions.iter().filter(|a| available(a.phase) && forbidden(a.writes).is_none() && by_engine(t.id, a.id)) {
-                assert!(a.run.is_some() || (t.id, a.id) == ("task", "call-back"), "{}/{}: no callback", t.id, a.id);
+                // A message's actions on its server run at the fetch (`wiring::fetch`), not by a callback.
+                assert!(a.run.is_some() || (t.id, a.id) == ("task", "call-back") || at_fetch(t.id, a.id), "{}/{}: no callback", t.id, a.id);
                 assert!(!a.undo || a.back.is_some() || a.records.is_empty(), "{}/{}: no Undo", t.id, a.id);
                 assert!(a.records.iter().all(|r| recording(r).is_some_and(|d| d.id == a.id || d.records.contains(r))), "{}/{}", t.id, a.id);
                 assert!(ACTION_GROUPS.contains(&a.group), "{}/{}: group {}", t.id, a.id, a.group);
@@ -2287,10 +2355,13 @@ mod tests {
         assert!(follows("invoice", "is-partly-paid", "movement", "plan") && !follows("clock", "moment-begins", "movement", "plan") && !follows("text", "arrives", "movement", "plan"), "a planned movement never from the clock nor a text (B5)");
         assert!(!follows("message", "arrives", "task", "call-back"));
         assert!(follows("call", "rings", "call", "decline") && !by_engine("call", "decline"));
-        for writes in [Writes::Send, Writes::Trash, Writes::Pay, Writes::Setting, Writes::Health] {
+        for writes in [Writes::Send, Writes::Pay, Writes::Setting, Writes::Health] {
             assert!(forbidden(writes).is_some(), "{writes:?}");
         }
-        assert_eq!(of("message").and_then(|m| m.action("trash")).map(|a| forbidden(a.writes)), Some(Some("rules-refused-deletes")));
+        // Phase 7: a message into its trash and an automatic reply, on the server at each fetch (the word of 9 December 2026).
+        assert_eq!(of("message").and_then(|m| m.action("trash")).map(|a| forbidden(a.writes)), Some(None));
+        assert_eq!(of("message").and_then(|m| m.action("auto-reply")).map(|a| (forbidden(a.writes), a.undo)), Some((None, false)), "a sent reply cannot be taken back");
+        assert_eq!(after("message", "auto-reply"), ["message/arrives"]);
         // Each field's tests are ones a condition can read, its choices unique.
         for t in TYPES {
             for f in t.fields {

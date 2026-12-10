@@ -154,6 +154,8 @@ struct View {
     open: i64,
     /// What that search held that a filter does not read, said; "" else.
     note: String,
+    /// The filters are rules now (`migrate::fold_here`): the page is a link to the rules.
+    folded: bool,
 }
 
 /// A filter just made from a search (`new_from`): its place in the list, and
@@ -182,6 +184,7 @@ pub(crate) fn view() -> String {
         form: rules::form(tr()),
         open,
         note,
+        folded: config.mail.filters.is_empty() && sioul_core::wiring::store::Rules::load(&sioul_core::wiring::store::path()).unwrap_or_default().rules.iter().any(|r| r.origin.starts_with("mail-filter/")),
     };
     serde_json::to_string(&view).unwrap_or_default()
 }
@@ -447,34 +450,80 @@ fn failures(done: &Done) -> Option<String> {
 
 /// What a filters' run after a fetch did: how many messages it took, what
 /// could not be done, said ("" when all was), and the messages to tell as
-/// new mail all the same (`mailnote::unfiltered`).
+/// new mail all the same (`mailnote::unfiltered`); what the rules did there,
+/// said (the filters folded into them, mail put in the trash, automatic
+/// replies sent), and what they put in the trash, for its Undo.
 #[derive(Debug, Default)]
 pub(crate) struct Filtered {
     pub(crate) acted: usize,
     pub(crate) problem: String,
     pub(crate) tell: Vec<PathBuf>,
+    pub(crate) said: String,
+    pub(crate) trashed: Vec<(String, sioul_core::card::ImapOrigin)>,
+}
+
+/// Mail's filters folded into the rules' list, once every device that
+/// shares your rules runs the rules' phase 7 (`share::filters_as_rules`; no
+/// sharing, at once): in one change, then `[[mail.filter]]` emptied. Said
+/// once, the time it is done; none else.
+pub(crate) fn fold_when_ready(config: &Config) -> Option<String> {
+    if config.mail.filters.iter().all(Filter::unknown) || !crate::share::filters_as_rules() {
+        return None;
+    }
+    match sioul_core::wiring::migrate::fold_here(config, &config_path(), true, jiff::Timestamp::now().as_second()) {
+        Ok(Some(_)) => Some(tr().text("mail-filters-folded", None)),
+        Ok(None) => None,
+        Err(e) => {
+            eprintln!("sioul: filters into rules: {e}");
+            None
+        }
+    }
 }
 
 /// After a fetch of `account` (its inbox's arrivals, `new`; none when only
-/// something waits for another look): the filters on the server, on a thread
-/// that may wait for it. What a filter could not act on is to be told as any
-/// new mail, the notifications having held it back for them (`untold`).
+/// something waits for another look): the filters not folded yet and the
+/// rules that act on the server, on a thread that may wait for it. What
+/// they could not act on is to be told as any new mail, the notifications
+/// having held it back for them (`untold`).
 pub(crate) fn after_fetch(account: &Account, new: &[PathBuf], first: bool) -> Filtered {
-    let config = load_config();
-    if first || !config.mail.filters.iter().any(|f| f.runs_on(&account.id)) {
-        return Filtered::default();
+    let mut config = load_config();
+    let folded = fold_when_ready(&config);
+    if folded.is_some() {
+        config = load_config();
+    }
+    let said = folded.unwrap_or_default();
+    if first || !sioul_sync::filters::acts_on(&config, account) {
+        return Filtered { said, ..Filtered::default() };
     }
     let Ok(password) = sioul_sync::secret::password(account) else {
         // Nothing could be done: what a filter would have taken quietly is told.
         let unread: Vec<PathBuf> = new.iter().filter(|f| !sioul_core::maildir::flags_of(f).contains('S')).cloned().collect();
-        let tell = sioul_sync::filters::jobs(&config, account, &unread).into_iter().filter(|job| job.plan.quiet()).map(|job| job.file).collect();
-        return Filtered { tell, ..Filtered::default() };
+        let tell = sioul_sync::filters::jobs_at_fetch(&config, account, &unread).into_iter().filter(|job| job.plan.quiet()).map(|job| job.file).collect();
+        return Filtered { tell, said, ..Filtered::default() };
     };
     let done = sioul_sync::filters::after_fetch(&config, account, &password, new, first);
     if !done.failed.is_empty() {
         eprintln!("sioul: filters: {}: {:?}", account.id, done.failed.iter().map(|(_, f)| f).collect::<Vec<_>>());
     }
-    Filtered { acted: done.acted.len(), problem: failures(&done).unwrap_or_default(), tell: done.to_tell() }
+    let trashed = sioul_sync::filters::trashed_by_rules(&done);
+    let mut lines: Vec<String> = Vec::new();
+    lines.extend((!said.is_empty()).then_some(said));
+    if !trashed.is_empty() {
+        lines.push(tr().text("rules-trash-done", Some(&tr().counted(trashed.len()))));
+    }
+    if done.replies > 0 {
+        lines.push(tr().text("rules-replies-sent", Some(&tr().counted(done.replies))));
+    }
+    Filtered { acted: done.acted.len(), problem: failures(&done).unwrap_or_default(), tell: done.to_tell(), said: lines.join(" "), trashed }
+}
+
+/// Mail a rule put in the trash put back into the inbox (the status line's
+/// Undo, `untrash`): what to say, "" when all went back.
+pub(crate) fn untrash(account: &Account, trashed: &[(String, sioul_core::card::ImapOrigin)]) -> String {
+    match sioul_sync::secret::password(account).and_then(|password| sioul_sync::filters::untrash(account, &password, trashed)) {
+        Ok(_) => String::new(),
+        Err(e) => e.sentence(tr(), &account.id),
+    }
 }
 
 /// New mail as the notifications first see it: without what a filter would
@@ -484,10 +533,14 @@ pub(crate) fn after_fetch(account: &Account, new: &[PathBuf], first: bool) -> Fi
 /// does; what they could not act on is told as any new mail (`after_fetch`'s
 /// `tell`, `mailnote::unfiltered`).
 pub(crate) fn untold(config: &Config, arrivals: Vec<Triaged>, senders: &Senders) -> Vec<Triaged> {
-    if config.mail.filters.is_empty() {
+    use sioul_core::wiring::{acts, fetch};
+    let server_rules = fetch::server_rules_here(config);
+    if config.mail.filters.is_empty() && server_rules.is_empty() {
         return arrivals;
     }
-    let quiet: Vec<PathBuf> = rules::plans(&config.mail.filters, &arrivals, senders).into_iter().filter(|(_, plan)| plan.quiet()).map(|(path, _)| path).collect();
+    let record = if server_rules.is_empty() { acts::Acts::default() } else { acts::Acts::read(&acts::folder()) };
+    let here = fetch::Here::new(config, &config.mail.filters, server_rules, record, senders, None, sioul_core::zone::now());
+    let quiet: Vec<PathBuf> = fetch::plans(&here, &arrivals).into_iter().filter(|(_, plan)| plan.quiet()).map(|(path, _)| path).collect();
     arrivals.into_iter().filter(|t| t.card.path.as_ref().is_none_or(|p| !quiet.contains(p))).collect()
 }
 

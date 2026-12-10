@@ -21,7 +21,9 @@
 //! - **a topic's sender rule**: "Always this topic" becomes "give it this
 //!   topic"; "Never this topic" stays (an action of phase 4);
 //! - **Mail's filters** stay, in their order, run at each fetch by the
-//!   filters themselves: the engine cannot move mail yet (phase 4);
+//!   filters themselves, until every device runs phase 7; then they are
+//!   folded into the list once, by themselves (`fold`): the word of 9
+//!   December 2026, "Email filters should now be merged with the rules";
 //! - **a budget's mail rule** stays: planning a movement comes in phase 3;
 //! - **a rule an older Sioul saved**: the phase it needs written (`needs`),
 //!   a call's ring followed by an action of the engine read as the call
@@ -270,6 +272,122 @@ pub fn undo_here(config: &crate::config::Config, applied: &Applied) -> Result<()
         crate::projects::take_route_ids(&file, &applied.ids)?;
     }
     Ok(())
+}
+
+// ---------------------------------------------------------------- mail's filters, folded (phase 7)
+
+/// Where a filter's rule comes from (`Rule::origin`): the filter's place in
+/// the list, its action's place, and for a filter split by its accounts,
+/// its condition's ("mail-filter/2/0", "mail-filter/2/0/1").
+fn filter_origin(at: usize, n: usize, part: Option<usize>) -> String {
+    match part {
+        Some(c) => format!("mail-filter/{at}/{n}/{c}"),
+        None => format!("mail-filter/{at}/{n}"),
+    }
+}
+
+/// Mail's filters as rules of the list, in their order: one rule per action
+/// of a filter (one action per rule), each "a message arrives … → move it,
+/// mark it…"; its accounts a condition "account is …" joined to the others;
+/// a filter that asks one condition of several on some accounts alone, one
+/// rule per condition, so that "on this account" still holds for each; the
+/// filter's `stop` on its last action's rules; off when the filter is. Its
+/// id worked out from its place and its words (`id_of`), so that two
+/// devices folding the same filters write one rule, and a filter made later
+/// at the same place another. A filter this Sioul does not know (`Filter::unknown`) is left out.
+pub fn folded(filters: &[crate::rules::Filter], now: i64) -> Vec<Rule> {
+    use crate::wiring::readers::{field_of_filter, then_of_filter};
+    use crate::wiring::store::{Condition, Join, Param, When};
+    let mut out = Vec::new();
+    for (at, filter) in filters.iter().enumerate().filter(|(_, f)| !f.unknown()) {
+        let conditions: Vec<Condition> = filter
+            .conditions
+            .iter()
+            .map(|c| {
+                let values: Vec<String> = if c.field == crate::rules::Field::Weekday { c.value.split(',').map(|d| d.trim().to_string()).collect() } else { vec![c.value.clone()] };
+                Condition { field: field_of_filter(c.field).into(), test: c.test.id().into(), value: values.into_iter().filter(|v| !v.trim().is_empty()).collect(), until: c.until.clone() }
+            })
+            .collect();
+        let account = (!filter.accounts.is_empty()).then(|| Condition { field: "account".into(), test: "is".into(), value: filter.accounts.clone(), until: String::new() });
+        let any = filter.join == crate::rules::Join::Any && conditions.len() > 1;
+        // Each "when" the filter becomes: itself; split by condition when it asks one of several on some accounts.
+        let whens: Vec<(Option<usize>, When)> = match (&account, any) {
+            (Some(account), true) => conditions.iter().enumerate().map(|(c, one)| (Some(c), When { kind: "message".into(), event: "arrives".into(), join: Join::All, conditions: vec![one.clone(), account.clone()] })).collect(),
+            (Some(account), false) => vec![(None, When { kind: "message".into(), event: "arrives".into(), join: Join::All, conditions: conditions.iter().cloned().chain([account.clone()]).collect() })],
+            (None, _) => vec![(None, When { kind: "message".into(), event: "arrives".into(), join: if any { Join::Any } else { Join::All }, conditions: conditions.clone() })],
+        };
+        let last = filter.actions.len().saturating_sub(1);
+        for (part, when) in whens {
+            for (n, act) in filter.actions.iter().enumerate() {
+                let mut then = then_of_filter(act);
+                if filter.stop && n == last {
+                    then.with.insert("stop".into(), Param::Flag(true));
+                }
+                let origin = filter_origin(at, n, part);
+                // Its id from its place and its words: a filter made later at the same place is another rule.
+                let id = id_of(&format!("{origin}\n{}", toml::to_string(filter).unwrap_or_default()));
+                out.push(Rule { id, on: filter.enabled, since: now, origin, when: when.clone(), then, ..Rule::default() });
+            }
+        }
+    }
+    out
+}
+
+/// What a fold did, for its Undo: the rules it added, and the filters as they were.
+#[derive(Debug, Clone, Default)]
+pub struct Folded {
+    pub added: Vec<Rule>,
+    pub filters: Vec<crate::rules::Filter>,
+}
+
+/// The filters folded into `rules` (`folded`), before the first rule of
+/// yours that acts on the server, so that they keep running first as they
+/// did; a rule another device folded already (the same id) left as it is.
+pub fn fold(rules: &mut Rules, filters: &[crate::rules::Filter], now: i64) -> Result<Vec<Rule>, String> {
+    let mut added = Vec::new();
+    let place = rules.rules.iter().position(crate::wiring::fetch::on_server).unwrap_or(rules.rules.len());
+    for (n, rule) in folded(filters, now).into_iter().enumerate() {
+        if rules.get(&rule.id).is_some() {
+            continue;
+        }
+        let id = rules.put(rule, now)?;
+        if let Some(at) = rules.rules.iter().position(|r| r.id == id) {
+            let put = rules.rules.remove(at);
+            let to = (place + n).min(rules.rules.len());
+            rules.rules.insert(to, put.clone());
+            added.push(put);
+        }
+    }
+    Ok(added)
+}
+
+/// The fold on this device, once every device that counts runs phase 7
+/// (`open`: the sharing's word, `devices::Entry::wiring`; alone, open): the
+/// filters of `config` folded into the rules' list in one change, then
+/// `[[mail.filter]]` emptied (a filter a newer Sioul wrote stays). None when
+/// there is nothing to fold or it is not time yet.
+pub fn fold_here(config: &crate::config::Config, config_path: &std::path::Path, open: bool, now: i64) -> Result<Option<Folded>, String> {
+    let filters = config.mail.filters.clone();
+    if !open || filters.iter().all(|f| f.unknown()) {
+        return Ok(None);
+    }
+    let added = Rules::change(&crate::wiring::store::path(), |rules| fold(rules, &filters, now)).and_then(|r| r)?;
+    let kept: Vec<crate::rules::Filter> = filters.iter().filter(|f| f.unknown()).cloned().collect();
+    crate::config::set_filters(config_path, &kept)?;
+    Ok(Some(Folded { added, filters }))
+}
+
+/// A fold taken back: the filters written again as they were, the rules it
+/// added removed while they are as it wrote them (one changed since stays).
+pub fn unfold_here(config_path: &std::path::Path, folded: &Folded) -> Result<(), String> {
+    Rules::change(&crate::wiring::store::path(), |rules| {
+        for rule in &folded.added {
+            if rules.get(&rule.id).is_some_and(|now| same(now, rule)) {
+                rules.remove(&rule.id);
+            }
+        }
+    })?;
+    crate::config::set_filters(config_path, &folded.filters)
 }
 
 #[cfg(test)]

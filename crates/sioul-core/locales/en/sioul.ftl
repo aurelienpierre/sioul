@@ -11170,7 +11170,7 @@ rules-problem-no-when = Say what happens.
 rules-problem-coming = This comes in a later version: the rule waits until then.
 rules-problem-no-condition = Say which messages: at least one condition.
 rules-problem-value = A condition has no value yet.
-rules-problem-forbidden = A rule never sends, deletes, moves money, nor changes a setting or health.
+rules-problem-forbidden = A rule never sends anything but an automatic reply to mail, never deletes anything but mail into its trash, never moves money, nor changes a setting or health.
 rules-problem-no-action = Say what is done.
 rules-problem-param = Something the action needs is missing.
 rules-problem-screening = Declining a call is decided by each phone's call screening, before it rings: set it in Settings, Devices, on the phone's card, under Calls.
@@ -12024,7 +12024,7 @@ rules-editor-preset-note = Sioul does this by itself, on all your devices. Its d
 rules-editor-view-note = Sioul does this its own way today: shown here as a rule. Where it says so, copy it to make your own.
 rules-voicemail-none = this device's call history has never held a voicemail: your phone's voicemail app does not write one there, so such a rule could never act.
 rules-stays-never-topic = It stays in Mail ⚙ ▸ Topics: a rule cannot keep a topic away yet.
-rules-stays-filter = It stays in Mail ⚙ ▸ Filters, run at each fetch in its order: a rule cannot move mail yet.
+rules-stays-filter = It stays in Mail ⚙ ▸ Filters, run at each fetch in its order, until every device that shares your rules runs this version of Sioul: then it becomes a rule, in the same place.
 rules-stays-mail-rule = It stays with its budget: a rule cannot plan a payment yet.
 rules-stays-unknown = It stays where it is: this Sioul cannot say it as a rule.
 rules-migrate-offer = { $count ->
@@ -12063,6 +12063,7 @@ rule-preset-contract-notice-told = When a contract's notice day comes near, you 
 rule-preset-invoice-due-told = When an invoice you issued comes due and is not paid yet, you are told on its due day.
 rule-preset-letter-read = When a scan arrives in your letters' inbox, it is read and shown as a letter.
 rule-preset-paper-renewal-told = When a paper is soon to renew, you are reminded.
+rule-preset-away-reply = While you are on days off, any message addressed to you that is not a newsletter, spam, a list's or a robot's gets an automatic reply, once per sender every 7 days. It is off until you turn it on; a sent reply cannot be taken back.
 rule-preset-site-file-kept = When a site offers a file, it is kept where you asked, and as a paper at once.
 ## What reaches you, read as the usual rule and its exceptions (exceptions.rs)
 except-line = { $what }: { $when }.
@@ -13119,3 +13120,50 @@ docs-cli-no-sections = The page { $route } has no section “{ $asked }”, nor 
 # At the end of a page cut at the cap ($kb), in brackets: the sections not shown.
 docs-cli-cut = Cut here, at { $kb } KB. The sections left: { $sections }. Print one with: sioul docs { $route } --section "<heading>"
 docs-cli-cut-narrower = Cut here, at { $kb } KB. Ask for one page or one section, or search with other words.
+
+## Mail's filters folded into the rules (phase 7, 10 December 2026): what a rule does on the server at each fetch.
+rules-action-message-auto-reply = send an automatic reply
+rules-param-text = The reply's text
+rules-param-period = Days between two replies to one sender
+rules-param-stop = Then stop: the later rules that act on the server are not asked
+rules-default-message-auto-reply-text = Unless you write it: Sioul's own text, which says the day you are back.
+rules-default-message-auto-reply-period = Unless you choose: 7 days, as the standard for automatic replies recommends.
+rules-value-paragraph = A text, with {"{"}name{"}"}, {"{"}back{"}"}, {"{"}until{"}"}, {"{"}sender{"}"} or {"{"}subject{"}"} where they go
+rules-value-flag = Yes or no
+rules-field-message-moment = what now is for
+rules-choice-moment-days-off = your days off
+rules-once-reply = Marked on the server before it is sent, and written in the record of acts every device reads: one device sends it, and each sender gets one reply per period.
+rules-refused-held = The Porch holds this message: a rule never deletes it nor answers it.
+rules-refused-automatic = A robot, a mailing list, a newsletter or spam sent it, or you did: an automatic reply never answers it.
+rules-refused-not-to-you = None of your addresses is among its recipients: an automatic reply never answers it.
+rules-refused-replied = Its sender had an automatic reply within the period already: one is enough.
+rules-refused-no-keywords = This mail server keeps no keywords: Sioul cannot make sure one device alone answers, so it sends nothing.
+rules-refused-at-fetch = It acts on the server as mail arrives, at each fetch: never on mail already here.
+rule-do-message-auto-reply = { $same ->
+        [no] answer its message with an automatic reply, at most once per sender every { $days } days
+       *[yes] answer it with an automatic reply, at most once per sender every { $days } days
+    }
+rule-do-then-stop = , then stop
+rule-preset-name-away-reply = Away: automatic reply to any message that is not a newsletter, while you are on days off
+rule-act-reply = { $Subject }: an automatic reply sent to its sender. A sent reply cannot be taken back.
+rule-act-mail-trash = { $Subject }: moved to the trash, where the server keeps it.
+rules-reply-default =
+    Hello,
+    I am away through { $until } and back on { $back }. I will read your message then.
+    This reply is automatic.
+rules-reply-default-undated =
+    Hello,
+    I am away for now. I will read your message when I am back.
+    This reply is automatic.
+mail-filters-folded = Your mail filters are rules now, in the same order, still run on the server at each fetch: Settings ▸ Rules.
+mail-filters-fold-waiting = Your filters become rules once every device that shares your rules runs this version of Sioul. Until then they stay here.
+mail-filters-open-rules = Open your mail's rules
+mail-filters-moved = Your mail filters are rules now, in the same order. They run on the server at each fetch, as before.
+rules-trash-done = { $count ->
+        [one] A rule moved one message to the trash.
+       *[other] Rules moved { $count } messages to the trash.
+    }
+rules-replies-sent = { $count ->
+        [one] An automatic reply was sent. A sent reply cannot be taken back.
+       *[other] { $count } automatic replies were sent. A sent reply cannot be taken back.
+    }

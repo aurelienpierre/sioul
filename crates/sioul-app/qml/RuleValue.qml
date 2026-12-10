@@ -5,7 +5,8 @@
 // the core declares the value to be (`value` in the catalogue, docs/rules.md):
 // words, addresses or domains as one field, several separated by commas;
 // a text, a size or a time as one field; a date; days of the week to tick;
-// a number; a choice among declared things (a recognised kind, a circle, a
+// a number; a text of several lines with its inserts (an automatic
+// reply's); a switch (yes or no); a choice among declared things (a recognised kind, a circle, a
 // kind of file) or among your own (a project, a topic, an address, a task
 // list, a model of task, a level of notice, a contact) as a drop-down,
 // what is not available yet greyed with "later". A test "between" gives a
@@ -26,7 +27,7 @@ ColumnLayout {
     required property var theme
     // What the value is: "text", "words", "addresses", "domains", "choice", "days",
     // "time", "date", "size", "number", "topic", "project", "contact", "account",
-    // "list", "model", "level", "file-type", "paper-kind", "person", "pattern", "none".
+    // "list", "model", "level", "file-type", "paper-kind", "person", "pattern", "paragraph", "flag", "none".
     property string kind: "text"
     // What a choice chooses among: [{id, name, available}].
     property var things: []
@@ -182,6 +183,51 @@ ColumnLayout {
         onValueModified: {
             if (slot.kind === "number" && Number.isFinite(number.value))
                 slot.edited([number.value], slot.until)
+        }
+    }
+
+    // A text of several lines (an automatic reply's), its inserts said under it.
+    TextArea {
+        id: paragraph
+
+        objectName: "ruleValueParagraph"
+        visible: slot.kind === "paragraph"
+        Layout.fillWidth: true
+        Layout.minimumHeight: 96
+        wrapMode: TextEdit.Wrap
+        text: slot.value.join("")
+        placeholderText: slot.sioul.text("rules-value-paragraph")
+        Accessible.name: slot.name
+        onEditingFinished: {
+            if (slot.kind !== "paragraph")
+                return
+            const read = paragraph.text.trim() === "" ? [] : [paragraph.text]
+            if (JSON.stringify(read) !== JSON.stringify(slot.value))
+                slot.edited(read, slot.until)
+        }
+    }
+    Label {
+        visible: slot.kind === "paragraph"
+        Layout.fillWidth: true
+        text: slot.sioul.text("rules-value-paragraph")
+        textFormat: Text.PlainText
+        wrapMode: Text.Wrap
+        color: slot.theme.muted
+    }
+
+    // Yes or no (a rule's "then stop").
+    CheckBox {
+        id: flag
+
+        objectName: "ruleValueFlag"
+        visible: slot.kind === "flag"
+        Layout.fillWidth: true
+        checked: slot.value.length > 0 && String(slot.value[0]) === "true"
+        text: slot.theme.plain(slot.name)
+        Accessible.name: slot.name
+        onToggled: {
+            if (slot.kind === "flag")
+                slot.edited(flag.checked ? ["true"] : [], slot.until)
         }
     }
 

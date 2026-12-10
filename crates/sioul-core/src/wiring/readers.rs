@@ -157,7 +157,7 @@ pub fn of_mail_rules(ledger: &crate::budget::Ledger) -> Vec<ReadRule> {
 }
 
 /// A filter's field as a rule's.
-fn field_of(field: Field) -> &'static str {
+pub(crate) fn field_of_filter(field: Field) -> &'static str {
     match field {
         Field::From => "from",
         Field::To => "to",
@@ -191,7 +191,7 @@ pub fn of_filters(filters: &[Filter]) -> Vec<ReadRule> {
             .iter()
             .map(|c| {
                 let values: Vec<String> = if c.field == Field::Weekday { c.value.split(',').map(|d| d.trim().to_string()).collect() } else { vec![c.value.clone()] };
-                Condition { field: field_of(c.field).into(), test: c.test.id().into(), value: values.into_iter().filter(|v| !v.trim().is_empty()).collect(), until: c.until.clone() }
+                Condition { field: field_of_filter(c.field).into(), test: c.test.id().into(), value: values.into_iter().filter(|v| !v.trim().is_empty()).collect(), until: c.until.clone() }
             })
             .collect();
         if !filter.accounts.is_empty() {
@@ -200,17 +200,7 @@ pub fn of_filters(filters: &[Filter]) -> Vec<ReadRule> {
         let join = if filter.join == crate::rules::Join::Any { Join::Any } else { Join::All };
         let when = When { kind: "message".into(), event: "arrives".into(), join, conditions };
         for (n, act) in filter.actions.iter().enumerate() {
-            let (action, pairs): (&str, Vec<(&str, Param)>) = match act {
-                FilterAct::Move { folder } => ("move-to-folder", vec![("folder", Param::Text(folder.clone()))]),
-                FilterAct::Archive => ("archive", Vec::new()),
-                FilterAct::Junk => ("junk", Vec::new()),
-                FilterAct::Flag => ("flag", Vec::new()),
-                FilterAct::Read => ("mark-read", Vec::new()),
-                FilterAct::Trash => ("trash", Vec::new()),
-                FilterAct::Keyword { name } => ("keyword", vec![("name", Param::Text(name.clone()))]),
-                FilterAct::Unknown => ("unknown", Vec::new()),
-            };
-            let then = Then { kind: "message".into(), action: action.into(), with: with(&pairs) };
+            let then = then_of_filter(act);
             out.push(ReadRule {
                 rule: read(format!("read:mail-filter/{at}/{n}"), when.clone(), then, filter.enabled),
                 source: Source { kind: "mail-filter", edited: "mail-filters", filter: Some(at), name: filter.name.clone(), stop: filter.stop, ..Source::default() },
@@ -219,6 +209,21 @@ pub fn of_filters(filters: &[Filter]) -> Vec<ReadRule> {
         }
     }
     out
+}
+
+/// A filter's action as a rule's "then".
+pub(crate) fn then_of_filter(act: &FilterAct) -> Then {
+    let (action, pairs): (&str, Vec<(&str, Param)>) = match act {
+        FilterAct::Move { folder } => ("move-to-folder", vec![("folder", Param::Text(folder.clone()))]),
+        FilterAct::Archive => ("archive", Vec::new()),
+        FilterAct::Junk => ("junk", Vec::new()),
+        FilterAct::Flag => ("flag", Vec::new()),
+        FilterAct::Read => ("mark-read", Vec::new()),
+        FilterAct::Trash => ("trash", Vec::new()),
+        FilterAct::Keyword { name } => ("keyword", vec![("name", Param::Text(name.clone()))]),
+        FilterAct::Unknown => ("unknown", Vec::new()),
+    };
+    Then { kind: "message".into(), action: action.into(), with: with(&pairs) }
 }
 
 /// The topics' sender rules: "a message arrives from … → give it this

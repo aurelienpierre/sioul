@@ -768,7 +768,8 @@ impl<'a> Engine<'a> {
             return out;
         }
         let presets = self.presets();
-        let rules: Vec<&Rule> = self.rules.running().chain(&presets).filter(|r| r.when.kind == "message" && matches!(r.when.event.as_str(), "arrives" | "is-sent")).collect();
+        // What is done on the server (a move, a mark, the trash, a reply) is the fetch's (`fetch`), never this pass's.
+        let rules: Vec<&Rule> = self.rules.running().chain(&presets).filter(|r| r.when.kind == "message" && matches!(r.when.event.as_str(), "arrives" | "is-sent") && !declare::at_fetch(&r.then.kind, &r.then.action)).collect();
         let pass = self.pass(&rules, judged, Mode::Arrival, tr).0;
         out.absorb(pass);
         out
@@ -905,6 +906,8 @@ impl<'a> Engine<'a> {
         let mut pass = Pass::new(&self.place);
         let needs_topic = rules.iter().any(|r| r.when.conditions.iter().any(|c| c.field == "topic"));
         let your_domains = report_domains(&self.config, &self.own);
+        // What now is for (your days off, work…), read once for the pass when a rule asks.
+        let moments = if rules.iter().any(|r| r.when.conditions.iter().any(|c| c.field == "moment")) { crate::wiring::fetch::moments_now(&self.config, &self.now) } else { Vec::new() };
         let rules: Vec<(&Rule, String)> = rules.iter().map(|r| (*r, same(r))).collect();
         let now = self.now.timestamp().as_second();
         for t in judged {
@@ -929,6 +932,7 @@ impl<'a> Engine<'a> {
             }
             let topic = if needs_topic { (self.topic_of)(&t.card) } else { None };
             let mut seen = message::seen(t, &self.senders, self.store.as_ref(), &self.words, topic);
+            seen.moments = moments.clone();
             seen.tasks = pass.work.ties.links.iter().filter(|e| e.how == SENT_FOR && e.from == address && links::kind_of(&e.to) == links::Kind::Task).map(|e| e.to.clone()).collect();
             self.dispatch(&signal, &Subject::Message(seen), &hooked, mode, &mut pass, tr);
         }

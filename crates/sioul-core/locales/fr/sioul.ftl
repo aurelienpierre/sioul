@@ -11618,7 +11618,7 @@ rules-problem-no-when = Dites ce qui arrive.
 rules-problem-coming = Cela vient dans une version suivante : la règle attend jusque-là.
 rules-problem-no-condition = Dites quels courriels : au moins une condition.
 rules-problem-value = Une condition n’a pas encore de valeur.
-rules-problem-forbidden = Une règle n’envoie, ne supprime, ne déplace d’argent, ni ne change un réglage ou la santé.
+rules-problem-forbidden = Une règle n’envoie rien d’autre qu’une réponse automatique à un courriel, ne supprime rien d’autre qu’un courriel mis à sa corbeille, ne déplace pas d’argent, ni ne change un réglage ou la santé.
 rules-problem-no-action = Dites ce qui est fait.
 rules-problem-param = Il manque quelque chose dont l’action a besoin.
 rules-problem-screening = Refuser un appel est décidé par le filtrage des appels de chaque téléphone, avant qu’il ne sonne : réglez-le dans Réglages, Appareils, sur la fiche du téléphone, sous Appels.
@@ -12472,7 +12472,7 @@ rules-editor-preset-note = Sioul fait cela de lui-même, sur tous vos appareils.
 rules-editor-view-note = Sioul le fait encore à sa façon : montré ici comme une règle. Là où c’est proposé, copiez-le pour en faire le vôtre.
 rules-voicemail-none = l’historique des appels de cet appareil n’a jamais tenu de message vocal : l’application de messagerie de votre téléphone n’en écrit pas, et une telle règle ne pourrait jamais agir.
 rules-stays-never-topic = Il reste dans Courriels ⚙ ▸ Thèmes : une règle ne sait pas encore écarter un thème.
-rules-stays-filter = Il reste dans Courriels ⚙ ▸ Filtres, appliqué à chaque relève dans son ordre : une règle ne sait pas encore déplacer un courriel.
+rules-stays-filter = Il reste dans Courriels ⚙ ▸ Filtres, appliqué à chaque relève dans son ordre, jusqu’à ce que chaque appareil qui partage vos règles ait cette version de Sioul : il devient alors une règle, à la même place.
 rules-stays-mail-rule = Elle reste avec son budget : une règle ne sait pas encore prévoir un paiement.
 rules-stays-unknown = Il reste où il est : ce Sioul ne sait pas le dire en règle.
 rules-migrate-offer = { $count ->
@@ -12511,6 +12511,7 @@ rule-preset-contract-notice-told = Quand le jour de préavis d’un contrat appr
 rule-preset-invoice-due-told = Quand une facture que vous avez émise arrive à échéance sans être encore payée, vous le savez le jour de son échéance.
 rule-preset-letter-read = Quand un scan arrive dans la boîte des lettres, il est lu et montré comme une lettre.
 rule-preset-paper-renewal-told = Quand un papier est bientôt à renouveler, un rappel vient.
+rule-preset-away-reply = Pendant vos jours de congé, tout courriel qui vous est adressé et qui n’est ni une lettre d’information, ni un pourriel, ni celui d’une liste ou d’un robot reçoit une réponse automatique, une fois par expéditeur tous les 7 jours. Elle reste éteinte tant que vous ne l’allumez pas ; une réponse envoyée ne se reprend pas.
 rule-preset-site-file-kept = Quand un site propose un fichier, il est gardé là où vous l’avez demandé, et tout de suite comme papier.
 ## Ce qui vous joint, lu comme la règle habituelle et ses exceptions (exceptions.rs)
 except-line = { $what } : { $when }.
@@ -13563,3 +13564,50 @@ docs-cli-no-sections = La page { $route } n’a pas de section « { $asked }�
 # À la fin d’une page coupée à la limite ($kb), entre crochets : les sections qui ne sont pas affichées.
 docs-cli-cut = Coupé ici, à { $kb } Ko. Les sections qui restent : { $sections }. Affichez-en une avec : sioul docs { $route } --section "<titre>"
 docs-cli-cut-narrower = Coupé ici, à { $kb } Ko. Demandez une seule page ou une seule section, ou cherchez avec d’autres mots.
+
+## Mail's filters folded into the rules (phase 7, 10 December 2026): what a rule does on the server at each fetch.
+rules-action-message-auto-reply = envoyer une réponse automatique
+rules-param-text = Le texte de la réponse
+rules-param-period = Jours entre deux réponses à un même expéditeur
+rules-param-stop = Puis s’arrêter : les règles suivantes qui agissent sur le serveur ne sont pas consultées
+rules-default-message-auto-reply-text = Sauf si vous l’écrivez : le texte de Sioul, qui dit le jour de votre retour.
+rules-default-message-auto-reply-period = Sauf si vous choisissez : 7 jours, comme le recommande la norme des réponses automatiques.
+rules-value-paragraph = Un texte, avec {"{"}name{"}"}, {"{"}back{"}"}, {"{"}until{"}"}, {"{"}sender{"}"} ou {"{"}subject{"}"} à leur place
+rules-value-flag = Oui ou non
+rules-field-message-moment = ce à quoi sert ce moment
+rules-choice-moment-days-off = vos jours de congé
+rules-once-reply = Marqué sur le serveur avant l’envoi, et écrit dans le registre des actes que chaque appareil lit : un seul appareil l’envoie, et chaque expéditeur reçoit une réponse par période.
+rules-refused-held = Le Porche retient ce courriel : une règle ne le supprime jamais et n’y répond jamais.
+rules-refused-automatic = Un robot, une liste de diffusion, une lettre d’information ou un pourriel l’a envoyé, ou vous-même : une réponse automatique n’y répond jamais.
+rules-refused-not-to-you = Aucune de vos adresses n’est parmi ses destinataires : une réponse automatique n’y répond jamais.
+rules-refused-replied = Son expéditeur a déjà reçu une réponse automatique pendant la période : une suffit.
+rules-refused-no-keywords = Ce serveur de courriel ne garde pas de mots-clés : Sioul ne peut pas s’assurer qu’un seul appareil répond, il n’envoie donc rien.
+rules-refused-at-fetch = Elle agit sur le serveur à l’arrivée des courriels, à chaque relève : jamais sur les courriels déjà là.
+rule-do-message-auto-reply = { $same ->
+        [no] répondre à son courriel par une réponse automatique, au plus une fois par expéditeur tous les { $days } jours
+       *[yes] y répondre par une réponse automatique, au plus une fois par expéditeur tous les { $days } jours
+    }
+rule-do-then-stop = , puis s’arrêter
+rule-preset-name-away-reply = Absence : réponse automatique à tout courriel qui n’est pas une lettre d’information, pendant vos jours de congé
+rule-act-reply = { $Subject } : une réponse automatique envoyée à son expéditeur. Une réponse envoyée ne se reprend pas.
+rule-act-mail-trash = { $Subject } : mis à la corbeille, où le serveur le garde.
+rules-reply-default =
+    Bonjour,
+    Je ne suis pas disponible jusqu’au { $until } inclus, et je reprends le { $back }. Je lirai votre courriel à ce moment-là.
+    Cette réponse est automatique.
+rules-reply-default-undated =
+    Bonjour,
+    Je ne suis pas disponible pour le moment. Je lirai votre courriel à mon retour.
+    Cette réponse est automatique.
+mail-filters-folded = Vos filtres de courriel sont maintenant des règles, dans le même ordre, toujours appliquées sur le serveur à chaque relève : Réglages ▸ Règles.
+mail-filters-fold-waiting = Vos filtres deviennent des règles dès que chaque appareil qui partage vos règles a cette version de Sioul. D’ici là, ils restent ici.
+mail-filters-open-rules = Ouvrir les règles de vos courriels
+mail-filters-moved = Vos filtres de courriel sont maintenant des règles, dans le même ordre. Elles agissent sur le serveur à chaque relève, comme avant.
+rules-trash-done = { $count ->
+        [one] Une règle a mis un courriel à la corbeille.
+       *[other] Des règles ont mis { $count } courriels à la corbeille.
+    }
+rules-replies-sent = { $count ->
+        [one] Une réponse automatique a été envoyée. Une réponse envoyée ne se reprend pas.
+       *[other] { $count } réponses automatiques ont été envoyées. Une réponse envoyée ne se reprend pas.
+    }

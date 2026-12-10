@@ -28,7 +28,7 @@ use crate::wiring::declare;
 use crate::wiring::engine::{self, Engine, Outcome, Place, Refused, Would};
 use crate::wiring::message::{self, Seen};
 use crate::wiring::objects::{self, Item};
-use crate::wiring::store::{Rule, When};
+use crate::wiring::store::{Param, Rule, When};
 use crate::wiring::words;
 
 #[allow(unused_imports)]
@@ -374,8 +374,36 @@ impl Engine<'_> {
         if !declare::available(action.phase) || !declare::by_engine(kind.id, action.id) {
             return Err("rules-problem-coming");
         }
+        // Done on the server as mail arrives (`fetch`): a preview says what it would do, nothing else runs it here.
+        if declare::at_fetch(kind.id, action.id) {
+            return self.at_fetch_preview(call);
+        }
         let run = action.run.ok_or("rules-problem-coming")?;
         run(self, call)
+    }
+
+    /// What a rule that acts on the server would do to a message, for a
+    /// preview: the trash and a reply refused as the fetch refuses them
+    /// (`fetch::reply_refused`). Anything but a preview is refused: the fetch
+    /// alone does it, on mail as it arrives ("also for the last 30 days" too).
+    fn at_fetch_preview(&self, call: &mut Call) -> Result<Vec<Doing>, &'static str> {
+        if call.mode != Mode::Preview {
+            return Err("rules-refused-at-fetch");
+        }
+        let seen = call.subject.seen().ok_or("rules-problem-pair")?;
+        let action = call.rule.then.action.as_str();
+        let result = match action {
+            "trash" if engine::held(seen.judged) => return Err("rules-refused-held"),
+            "auto-reply" => {
+                let now_ms = self.now.timestamp().as_millisecond();
+                let to = crate::wiring::fetch::reply_refused(seen.judged, seen, &self.own, &self.acts, crate::wiring::fetch::days_of(call.rule), now_ms)?;
+                crate::wiring::fetch::sender_key(&to)
+            }
+            "move-to-folder" => format!("folder:{}", call.rule.then.with.get("folder").and_then(Param::text).unwrap_or_default()),
+            "trash" => "trash".to_string(),
+            _ => String::new(),
+        };
+        Ok(vec![Doing { act: Act { act: crate::wiring::fetch::act_name(action), result, wrote: true, ..call.base.clone() }, ..Doing::default() }])
     }
 
     /// What a pass gathered, written once: the ties and the topics' words

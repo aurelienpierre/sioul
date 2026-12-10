@@ -172,6 +172,8 @@ fn write(change: impl FnOnce(&mut Entry)) -> bool {
         entry.topics = sioul_sync::share::TOPICS_SHARED;
         // It has your rules' list and their record of acts: they travel once every device says so.
         entry.rules = sioul_sync::share::RULES_SHARED;
+        // It runs the rules' phase 7, where mail's filters are rules: they fold once every device says so.
+        entry.wiring = u32::from(sioul_core::wiring::declare::PHASE);
         // It has the store of cards not one person: the pairs travel once every device says so.
         entry.apart = sioul_sync::share::APART_SHARED;
         // It reads the others' notes sealed: theirs go without their plain fields once every device says so.

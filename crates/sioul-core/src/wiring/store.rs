@@ -81,7 +81,7 @@ pub const BY_AGENT: &str = "agent";
 /// junked; a call declined; do-not-disturb; a pause.
 pub fn changes_what_reaches(action: &str, writes: declare::Writes) -> bool {
     use declare::Writes as W;
-    matches!(writes, W::MailMark | W::MailFolder | W::Topic | W::Call | W::Mode | W::Send | W::Trash | W::Pay | W::Setting | W::Health) || action == "pause"
+    matches!(writes, W::MailMark | W::MailFolder | W::Topic | W::Call | W::Mode | W::Send | W::Reply | W::Trash | W::Pay | W::Setting | W::Health) || action == "pause"
 }
 
 /// The projects open to agents in `store`, by id (`consent::Consent`).

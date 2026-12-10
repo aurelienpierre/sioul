@@ -917,9 +917,15 @@ SioulWindow {
     // A paper letter on its page (LettersPage.qml), its card in view: from
     // the Porch's row, a link, a reminder. Made the first time if need be.
     // The Rules page (RulesPage.qml): where Settings ▸ Rules led before, and every door to it.
-    function showRules() {
+    // `when`: the list narrowed to one trigger ("message/arrives"), or "" for all of them.
+    function showRules(when) {
         cardHost.leave()
         window.page = 19
+        if (when)
+            Qt.callLater(() => {
+                if (window.rulesPage)
+                    window.rulesPage.table.whenFilter = when
+            })
     }
 
     function openLetter(id) {

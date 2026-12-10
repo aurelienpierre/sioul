@@ -52,6 +52,8 @@ use sioul_core::config::{Account, Config, state_dir};
 use sioul_core::folders::{self, Folder, Role};
 use sioul_core::maildir;
 use sioul_core::rules::{self, Destination, Plan};
+use sioul_core::wiring::acts::{self, Acts};
+use sioul_core::wiring::fetch;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
@@ -95,6 +97,9 @@ pub struct Done {
     /// Moved on the server: each message's file here, the folder it went to
     /// (its server name), and its place there when the server said (COPYUID).
     pub moved: Vec<(PathBuf, String, Option<ImapOrigin>)>,
+    /// Automatic replies sent, and those that could not be.
+    pub replies: usize,
+    pub replies_failed: usize,
 }
 
 impl Done {
@@ -127,10 +132,23 @@ impl Done {
 }
 
 /// What the filters do to these messages of `account`'s inbox, judged as
-/// the Porch judges them now: what it protects, and what no filter takes, left out.
+/// the Porch judges them now: what it protects, and what no filter takes,
+/// left out. The filters alone: what "Try it" and "Run them on the inboxes"
+/// ask (`jobs_at_fetch` adds the rules).
 pub fn jobs(config: &Config, account: &Account, files: &[PathBuf]) -> Vec<Job> {
+    jobs_with(config, account, files, Vec::new())
+}
+
+/// What the filters not folded yet and the rules that act on the server
+/// (`fetch::server_rules_here`: yours, in their order, and the presets on)
+/// do to these messages after a fetch.
+pub fn jobs_at_fetch(config: &Config, account: &Account, files: &[PathBuf]) -> Vec<Job> {
+    jobs_with(config, account, files, fetch::server_rules_here(config))
+}
+
+fn jobs_with(config: &Config, account: &Account, files: &[PathBuf], server_rules: Vec<sioul_core::wiring::store::Rule>) -> Vec<Job> {
     let filters = &config.mail.filters;
-    if files.is_empty() || !filters.iter().any(|f| f.runs_on(&account.id)) {
+    if files.is_empty() || (!filters.iter().any(|f| f.runs_on(&account.id)) && server_rules.is_empty()) {
         return Vec::new();
     }
     let ties = sioul_core::links::LocalLinks::load(&sioul_core::links::LocalLinks::default_path());
@@ -139,7 +157,15 @@ pub fn jobs(config: &Config, account: &Account, files: &[PathBuf]) -> Vec<Job> {
     let senders = sioul_core::porch::Senders::load(config);
     let now = jiff::Timestamp::now().as_second();
     let judged = sioul_core::porch::judge(files, &config.mail_sources(), store.as_ref(), &known, &senders, now);
-    rules::plans(filters, &judged, &senders).into_iter().filter(|(file, _)| files.contains(file)).map(|(file, plan)| Job { file, plan, again: false, claimed_since: None }).collect()
+    let acts = if server_rules.is_empty() { Acts::default() } else { Acts::read(&acts::folder()) };
+    let here = fetch::Here::new(config, filters, server_rules, acts, &senders, store.as_ref(), sioul_core::zone::now());
+    fetch::plans(&here, &judged).into_iter().filter(|(file, _)| files.contains(file)).map(|(file, plan)| Job { file, plan, again: false, claimed_since: None }).collect()
+}
+
+/// Whether anything acts on `account`'s server after a fetch here: a filter
+/// not folded yet, or a rule that does (`fetch::server_rules_here`).
+pub fn acts_on(config: &Config, account: &Account) -> bool {
+    config.mail.filters.iter().any(|f| f.runs_on(&account.id)) || !fetch::server_rules_here(config).is_empty()
 }
 
 /// The messages of `account`'s inbox kept here, read or not.
@@ -160,7 +186,7 @@ pub fn inbox_files(account: &Account) -> Vec<PathBuf> {
 /// earlier look left waiting (a failure, another device's mark), filtered on
 /// the server, each marked first. Nothing on its first fetch.
 pub fn after_fetch(config: &Config, account: &Account, password: &str, new: &[PathBuf], first: bool) -> Done {
-    if first || !config.mail.filters.iter().any(|f| f.runs_on(&account.id)) {
+    if first || !acts_on(config, account) {
         return Done::default();
     }
     let (waiting, mut settled) = Waiting::files_of(account, jiff::Timestamp::now().as_second());
@@ -174,7 +200,7 @@ pub fn after_fetch(config: &Config, account: &Account, password: &str, new: &[Pa
         Waiting::note(account, &Done::default(), &settled);
         return Done::default();
     }
-    let mut jobs = jobs(config, account, &files);
+    let mut jobs = jobs_at_fetch(config, account, &files);
     for job in &mut jobs {
         if let Some((_, wait)) = waiting.iter().find(|(file, _)| *file == job.file) {
             if wait.elsewhere {
@@ -189,10 +215,102 @@ pub fn after_fetch(config: &Config, account: &Account, password: &str, new: &[Pa
     } else {
         run(account, password, &jobs, true).unwrap_or_else(|e| Done { failed: jobs.iter().map(|j| (j.clone(), Failure::Server(format!("{e:?}")))).collect(), ..Done::default() })
     };
+    let done = after_acts(account, password, done);
     // What waited and no filter takes any more (changed meanwhile, read, set aside) waits no more.
     settled.extend(waiting.iter().filter(|(file, _)| !jobs.iter().any(|j| &j.file == file)).map(|(_, wait)| (wait.validity, wait.uid)));
     Waiting::note(account, &done, &settled);
     done
+}
+
+/// Once the server acts are done here: each automatic reply sent, from the
+/// account the message came to (`compose::automatic_reply`), and each rule's
+/// act written in this device's record of acts (`fetch::acts_of`), which
+/// every device reads, so that no rule acts twice on a message and a sender
+/// gets one reply per period. A reply that could not be sent is said in
+/// `Done::replies_failed`, never tried again (the message is marked done on
+/// the server: another try could answer twice).
+fn after_acts(account: &Account, password: &str, mut done: Done) -> Done {
+    let at = jiff::Timestamp::now();
+    let from_name = account.name.clone().unwrap_or_default();
+    let from_address = account.address.clone().unwrap_or_default();
+    let mut lines = Vec::new();
+    for job in &done.acted {
+        if job.plan.rules.is_empty() {
+            continue;
+        }
+        let sent = match &job.plan.reply {
+            Some(reply) if !from_address.is_empty() => {
+                let outgoing = sioul_core::compose::automatic_reply((&from_name, &from_address), &reply.to, &reply.subject, &reply.text, reply.in_reply_to.as_deref(), &reply.references, at.as_second());
+                let result = outgoing.map_err(SyncError::Message).and_then(|o| crate::send::send_built(&sioul_core::config::default_path(), account, password, &o, &mut None));
+                match result {
+                    Ok(()) => {
+                        done.replies += 1;
+                        true
+                    }
+                    Err(e) => {
+                        eprintln!("sioul: automatic reply: {}: {e:?}", account.id);
+                        done.replies_failed += 1;
+                        false
+                    }
+                }
+            }
+            _ => false,
+        };
+        lines.extend(fetch::acts_of(&job.plan, at.as_millisecond(), sent));
+    }
+    if !lines.is_empty() {
+        let device = crate::share::Here::load(&state_dir()).id;
+        if let Err(e) = acts::append(&acts::own_log(&acts::folder(), &device), &lines) {
+            eprintln!("sioul: rules' record of acts: {e}");
+        }
+    }
+    done
+}
+
+/// The messages a rule put in the trash on this run (`Done::moved`, a job
+/// whose rules said "trash"): each folder's server name and the message's
+/// place there, for the status line's Undo (`untrash`). One the server did
+/// not place (no COPYUID) cannot be put back by its place: left out.
+pub fn trashed_by_rules(done: &Done) -> Vec<(String, ImapOrigin)> {
+    done.acted
+        .iter()
+        .filter(|job| job.plan.to == Some(Destination::Trash) && job.plan.rules.iter().any(|(_, action)| action == "trash"))
+        .filter_map(|job| done.moved.iter().find(|(file, _, _)| *file == job.file))
+        .filter_map(|(_, folder, place)| Some((folder.clone(), (*place)?)))
+        .collect()
+}
+
+/// Messages a rule put in the trash put back into the inbox (the status
+/// line's Undo), each only while it is where the rule left it: its folder's
+/// numbering unchanged, its place still there (a message deleted or moved
+/// since is left as it is). How many went back.
+pub fn untrash(account: &Account, password: &str, trashed: &[(String, ImapOrigin)]) -> Result<usize, SyncError> {
+    if trashed.is_empty() {
+        return Ok(0);
+    }
+    let server = Server::of(account)?;
+    let mut by_folder: BTreeMap<&str, Vec<ImapOrigin>> = BTreeMap::new();
+    for (folder, place) in trashed {
+        by_folder.entry(folder.as_str()).or_default().push(*place);
+    }
+    crate::fetch::block_on(async {
+        let mut session = imap::open(&server, password).await?;
+        let capabilities = imap::within(COMMAND, session.capabilities()).await?.map_err(imap::server)?;
+        let (can_move, uidplus) = (capabilities.has_str("MOVE"), mailbox::uidplus(&capabilities));
+        let mut back = 0;
+        for (folder, places) in by_folder {
+            let selected = imap::within(COMMAND, session.select(folder)).await?.map_err(imap::server)?;
+            let validity = selected.uid_validity.unwrap_or(0);
+            let uids: BTreeSet<u32> = places.iter().filter(|p| p.validity == validity).map(|p| p.uid).collect();
+            if uids.is_empty() {
+                continue;
+            }
+            mailbox::move_to(&mut session, &mailbox::ranges(&uids), "INBOX", can_move, uidplus).await?;
+            back += uids.len();
+        }
+        let _ = session.logout().await;
+        Ok(back)
+    })
 }
 
 /// Whether messages of `account` are due for another look here (another
@@ -240,7 +358,13 @@ async fn run_in(session: &mut Imap, account: &Account, placed: Vec<(ImapOrigin, 
     // Flags and keywords first, each message its own; then the moves, one per folder.
     let mut moves: BTreeMap<String, Vec<(u32, Job)>> = BTreeMap::new();
     let mut failed: Vec<(u32, Job, Failure)> = Vec::new();
-    for (uid, job) in mine {
+    for (uid, mut job) in mine {
+        // An automatic reply only where one device alone can be sure it answers: after a
+        // fetch (`claim`), on a server that keeps the mark; never in a run you asked by hand.
+        if job.plan.reply.is_some() && !(claim && marks) {
+            job.plan.reply = None;
+            job.plan.rules.retain(|(_, action)| action != "auto-reply");
+        }
         let junk = job.plan.to == Some(Destination::Junk);
         let mut added: Vec<String> = Vec::new();
         if job.plan.read {
@@ -255,8 +379,9 @@ async fn run_in(session: &mut Imap, account: &Account, placed: Vec<(ImapOrigin, 
                 added.push("$Junk".into());
             }
         }
-        // Nothing this server can keep, and nowhere to go: a keyword alone, without keywords.
-        if added.is_empty() && job.plan.to.is_none() {
+        // Nothing this server can keep, and nowhere to go: a keyword alone, without keywords
+        // (or a reply alone, there). A reply alone, the mark kept: done once the reply is sent.
+        if added.is_empty() && job.plan.to.is_none() && job.plan.reply.is_none() {
             failed.push((uid, job, Failure::NoKeywords));
             continue;
         }
@@ -710,6 +835,7 @@ mod tests {
             failed: vec![(job("no-folder", false, None), Failure::NoFolder("Banque".into())), (job("renumbered", false, None), Failure::Renumbered)],
             unmarked: false,
             moved: Vec::new(),
+            ..Done::default()
         };
         assert_eq!(done.to_tell(), ["no-folder", "renumbered"].map(PathBuf::from).to_vec());
         assert!(Done::default().to_tell().is_empty());

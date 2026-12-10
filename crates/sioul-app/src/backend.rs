@@ -5527,6 +5527,12 @@ fn sort_on_server(qt: &QtThread, shared: &Arc<Shared>, account: &Account, new: V
         let filtered = crate::filters::after_fetch(&account, &new, false);
         if !filtered.problem.is_empty() {
             set_status(&qt, filtered.problem.clone());
+        } else if !filtered.trashed.is_empty() {
+            // Mail a rule put in the trash: Undo puts it back, while it is where the rule left it.
+            let (trashed, account) = (filtered.trashed.clone(), account.clone());
+            crate::mail::offer_back(&qt, &shared, filtered.said.clone(), move |_, _| crate::filters::untrash(&account, &trashed));
+        } else if !filtered.said.is_empty() {
+            set_status(&qt, filtered.said.clone());
         }
         crate::mailnote::unfiltered_in_window(window, &account.id, &filtered.tell);
         if moved + filtered.acted > 0 {

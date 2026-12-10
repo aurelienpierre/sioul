@@ -134,8 +134,11 @@ fn a_rule_that_cannot_run_is_kept_off() {
     assert_eq!(no_condition.problem(), Some("rules-problem-no-condition"));
     let later = Rule { when: When { event: "is-said-spam".into(), ..tax_rule().when }, ..tax_rule() };
     assert_eq!(later.problem(), Some("rules-problem-coming"));
+    // Into its trash, mail only, since phase 7 (the word of 9 December 2026); sending stays refused, an automatic reply aside.
     let trash = Rule { then: Then { kind: "message".into(), action: "trash".into(), with: BTreeMap::new() }, ..tax_rule() };
-    assert_eq!(trash.problem(), Some("rules-problem-forbidden"));
+    assert_eq!(trash.problem(), None);
+    let leave = Rule { then: Then { kind: "message".into(), action: "leave-list".into(), with: BTreeMap::new() }, ..tax_rule() };
+    assert_eq!(leave.problem(), Some("rules-problem-forbidden"));
     let no_topic = Rule { then: Then { kind: "message".into(), action: "give-topic".into(), with: BTreeMap::new() }, ..tax_rule() };
     assert_eq!(no_topic.problem(), Some("rules-problem-param"));
     let id = Rules::change(&path, |rules| rules.put(no_topic.clone(), 10)).unwrap().unwrap();
