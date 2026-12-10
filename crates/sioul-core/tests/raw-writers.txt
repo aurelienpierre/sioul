@@ -676,6 +676,9 @@ sioul-core/src/projects.rs	rename_file	1	crate::files::rename(&old, &kept)
 # sioul-core/src/quiet.rs: the hours' overrides (quiet.toml): no item.
 sioul-core/src/quiet.rs	save	1	crate::filelock::save_state_merged(path, &self.read, self)
 
+# sioul-core/src/refused.rs: the log of items that did not reach their server, kept on this device (state): no item.
+sioul-core/src/refused.rs	save	1	crate::filelock::replace(path, text.as_bytes())
+
 # sioul-core/src/reminders.rs: the reminders told (one mark each, and the mark of the first run): no item.
 sioul-core/src/reminders.rs	claim	1	crate::files::OpenOptions::new()
 sioul-core/src/reminders.rs	forget_old	1	crate::files::remove_file(entry.path())
