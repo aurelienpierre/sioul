@@ -152,9 +152,10 @@ Item {
                 acceptedDevices: PointerDevice.Mouse | PointerDevice.Stylus
                 target: null
             }
-            Shortcut {
+            // Ctrl+C copies the page's selection, never while a field has the keys.
+            EditingShortcut {
                 sequences: [StandardKey.Copy]
-                enabled: selection.text !== ""
+                wanted: selection.text !== ""
                 onActivated: selection.copyToClipboard()
             }
             Repeater {

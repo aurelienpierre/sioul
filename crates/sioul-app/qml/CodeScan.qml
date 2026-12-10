@@ -124,9 +124,9 @@ SafeDialog {
     height: Math.min(implicitHeight, (parent ? scan.roomHeight : 760) - 2 * scan.theme.gap)
     title: scan.sioul.text("supplies-code-title")
 
-    // Ctrl+V pastes an image on the card.
-    Shortcut {
-        enabled: scan.opened
+    // Ctrl+V pastes an image on the card, never while a field has the keys.
+    EditingShortcut {
+        wanted: scan.opened
         sequences: [StandardKey.Paste]
         onActivated: scan.paste()
     }

@@ -39,7 +39,7 @@ Item {
         id: sioulWindow
 
         readonly property var theme: light
-        // What the window's own shortcuts did.
+        // What the window's own shortcuts did (EditingShortcut.qml).
         property var acted: []
 
         width: 700
@@ -93,24 +93,24 @@ Item {
         }
 
         // The window's own: a card's paste of a picture, a PDF's copy of its selection.
-        Shortcut {
+        EditingShortcut {
             id: pasteAPicture
 
-            enabled: windowShortcuts.checked
+            wanted: windowShortcuts.checked
             sequences: [StandardKey.Paste]
             onActivated: sioulWindow.acted = sioulWindow.acted.concat(["paste"])
         }
-        Shortcut {
+        EditingShortcut {
             id: copyASelection
 
-            enabled: windowShortcuts.checked
+            wanted: windowShortcuts.checked
             sequences: [StandardKey.Copy]
             onActivated: sioulWindow.acted = sioulWindow.acted.concat(["copy"])
         }
-        Shortcut {
+        EditingShortcut {
             id: cutSomething
 
-            enabled: windowShortcuts.checked
+            wanted: windowShortcuts.checked
             sequences: [StandardKey.Cut]
             onActivated: sioulWindow.acted = sioulWindow.acted.concat(["cut"])
         }

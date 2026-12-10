@@ -120,6 +120,7 @@ fn main() {
         "qml/NoteOutline.qml",
         "qml/Theme.qml",
         "qml/FieldMenu.qml",
+        "qml/EditingShortcut.qml",
         "qml/Asked.qml",
         "qml/SioulWindow.qml",
         "qml/SettingsPanel.qml",
