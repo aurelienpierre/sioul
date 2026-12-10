@@ -1,0 +1,156 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright © 2026 Aurélien Pierre
+
+//! Phase 8: the presets kept on every device at once (do-not-disturb's
+//! reasons, a series' pauses), on by default as the behaviour they replace
+//! was, and "the latest act wins" between a preset and a press. Stand-ins only.
+
+use crate::config::Config;
+use crate::everywhere::{Sources, State, Switch, Why, now};
+use crate::wiring::acts::Act;
+use crate::wiring::engine::Place;
+use crate::wiring::{call, declare, dispatch, engine};
+use std::path::PathBuf;
+
+fn scratch(name: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("sioul-wiring-everywhere-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+fn settings(text: &str) -> Config {
+    toml::from_str(text).unwrap()
+}
+
+/// Every preset that runs by itself, engine or every device, is on in a
+/// fresh install as the behaviour it replaces always was: the ones that only
+/// came with your word (a site's file kept, the away reply, do-not-disturb
+/// while you sleep or are busy) keep the default they always had, off.
+#[test]
+fn a_new_install_has_every_preset_that_replaces_what_ran_by_itself_on() {
+    let fresh = settings("");
+    let off_before = ["site-file-kept", "away-reply", "dnd-sleep", "dnd-busy"];
+    let running: Vec<declare::Preset> = declare::presets().into_iter().filter(|p| p.runs == "engine" || declare::EVERYWHERE_PRESETS.contains(&p.id)).collect();
+    assert!(running.iter().any(|p| declare::EVERYWHERE_PRESETS.contains(&p.id) && p.runs == "as-today"), "phase 8 keeps some on every device, each by its module");
+    for preset in &running {
+        assert_eq!(call::preset_on(&fresh, preset.id), !off_before.contains(&preset.id), "{}", preset.id);
+    }
+    assert_eq!(declare::EVERYWHERE_PRESETS, ["dnd-pauses", "dnd-sleep", "dnd-busy", "series-paused"]);
+    assert!(declare::EVERYWHERE_PRESETS.iter().all(|id| running.iter().any(|p| p.id == *id && p.runs == "as-today")));
+    // Never offered as a rule of yours yet, never run by the engine, never recorded.
+    for preset in running.iter().filter(|p| declare::EVERYWHERE_PRESETS.contains(&p.id)) {
+        assert!(!preset.offered && declare::everywhere(&preset.rule.then.kind, &preset.rule.then.action), "{}", preset.id);
+        assert_eq!(preset.rule.problem(), Some("rules-problem-everywhere"), "{}", preset.id);
+    }
+    assert!(engine::presets_on(&fresh).iter().all(|r| !declare::EVERYWHERE_PRESETS.contains(&r.preset.as_str())));
+}
+
+/// An upgrade keeps what ran: each reason of do-not-disturb is on exactly when
+/// its switch was, and off when you had turned it off there; the series' pauses,
+/// which always ran, are on.
+#[test]
+fn an_upgrade_keeps_what_ran_and_what_you_turned_off() {
+    let before = settings("[dnd]\nsleep = true\npauses = false\nfocus = true\n");
+    assert!(call::preset_on(&before, "dnd-sleep") && call::preset_on(&before, "dnd-busy"));
+    assert!(!call::preset_on(&before, "dnd-pauses"), "turned off through its old switch: off");
+    assert!(call::preset_on(&before, "series-paused"), "it always ran");
+    // A `[presets]` line for a reason with a switch of its own changes nothing: the switch is the one truth.
+    let stray = settings("[dnd]\nsleep = false\n[presets.dnd-sleep]\non = true\n");
+    assert!(!call::preset_on(&stray, "dnd-sleep"));
+    let off = settings("[presets.series-paused]\non = false\n");
+    assert!(!call::preset_on(&off, "series-paused") && !crate::series::kept(&off));
+}
+
+/// An older device (phase 7) reads do-not-disturb's reasons from `[dnd]`
+/// alone: the preset's switch writes there, and a change an older device
+/// makes there is the preset's at once.
+#[test]
+fn an_older_device_reads_and_writes_the_same_switch() {
+    let dir = scratch("older");
+    let path = dir.join("config.toml");
+    std::fs::write(&path, "[dnd]\nsleep = false\n").unwrap();
+    // The Rules page's switch (the app's `preset_switched`) writes the old key.
+    crate::config::set_value(&path, declare::old_switch("dnd-sleep").unwrap(), &crate::config::SettingValue::Bool(true)).unwrap();
+    let read: Config = toml::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    assert!(read.dnd.sleep, "what a phase-7 device reads");
+    assert!(call::preset_on(&read, "dnd-sleep"));
+    // The older device turns it off in What reaches you: the preset follows.
+    crate::config::set_value(&path, "dnd.sleep", &crate::config::SettingValue::Bool(false)).unwrap();
+    let read: Config = toml::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    assert!(!call::preset_on(&read, "dnd-sleep"));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Do-not-disturb, a preset then a press, on two devices: sleep begins and
+/// the preset holds it on every device; you turn it off on the phone; the
+/// computer, reading the same switch, keeps it off until you wake; the
+/// rule's Undo does nothing (nothing recorded to take back); the next night
+/// holds again.
+#[test]
+fn do_not_disturb_a_preset_then_a_press_on_two_devices() {
+    let config = settings("[dnd]\nsleep = true\n");
+    assert!(call::preset_on(&config, "dnd-sleep"));
+    let reasons = config.dnd.clone();
+    let night = Sources { sleep: Some((1_000, 30_000)), ..Sources::default() };
+    assert!(now(&reasons, &night, None, 2_000).has(Why::Sleep), "the preset holds on every device");
+    // The phone's press, at 5 000 s: As usual. The switch's file holds a table per device.
+    let mut switch = Switch::default();
+    switch.press_state("phone", State::Usual, 0, false, 5_000_000, "");
+    let press = switch.latest();
+    for device in ["phone", "desk"] {
+        assert!(!now(&reasons, &night, press.as_ref(), 6_000).on(), "{device}: your press stands");
+        assert!(!now(&reasons, &night, press.as_ref(), 29_000).on(), "{device}: until the night ends");
+    }
+    // The rule's Undo: a state kept on every device records no act, so an act named after it puts nothing back.
+    let dir = scratch("dnd-undo");
+    let place = Place { device: "desk".into(), acts: dir.join("acts"), ties: dir.join("links.toml"), topics: dir.join("topics") };
+    let no_list = |_: &str| None;
+    let no_lists = Vec::new;
+    let undoing = dispatch::Undoing { place: &place, places: None, find_list: &no_list, all_lists: &no_lists, now_ms: 7_000_000 };
+    let act = Act { at: 1_000, rule: "preset:dnd-sleep".into(), object: "sioul:clock/sleep#moment-begins-1000".into(), act: "do-not-disturb".into(), wrote: true, ..Act::default() };
+    assert_eq!(dispatch::put_back(&act, &undoing), Err("rules-act-no-undo".to_string()));
+    assert_eq!(switch.latest(), press, "the switch untouched");
+    assert!(!now(&reasons, &night, switch.latest().as_ref(), 8_000).on());
+    // Its next trigger: the next night holds again, your press of yesterday notwithstanding.
+    let next = Sources { sleep: Some((90_000, 120_000)), ..Sources::default() };
+    assert!(now(&reasons, &next, press.as_ref(), 91_000).has(Why::Sleep));
+    // Off through its switch, no night holds.
+    let off = settings("[dnd]\nsleep = false\n");
+    assert!(!call::preset_on(&off, "dnd-sleep") && !now(&off.dnd, &night, None, 2_000).on());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A series' pauses, the rule's Undo: nothing recorded, nothing taken back
+/// (the series' own test, `series::tests::a_time_put_back_by_hand_stays_put_back_on_every_device`,
+/// shows your press standing across devices).
+#[test]
+fn a_series_pause_records_nothing_to_take_back() {
+    let dir = scratch("pause-undo");
+    let place = Place { device: "desk".into(), acts: dir.join("acts"), ties: dir.join("links.toml"), topics: dir.join("topics") };
+    let no_list = |_: &str| None;
+    let no_lists = Vec::new;
+    let undoing = dispatch::Undoing { place: &place, places: None, find_list: &no_list, all_lists: &no_lists, now_ms: 7_000_000 };
+    let act = Act { at: 1_000, rule: "preset:series-paused".into(), object: "sioul:event/swimming".into(), act: "pause".into(), wrote: true, ..Act::default() };
+    assert_eq!(dispatch::put_back(&act, &undoing), Err("rules-act-no-undo".to_string()));
+    assert!(declare::everywhere("event", "pause") && !declare::by_engine("event", "pause"));
+    assert_eq!(declare::after("event", "pause"), ["clock/day-comes"]);
+    assert_eq!(declare::after("none", "do-not-disturb"), ["clock/moment-begins"]);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Every preset the audit leaves to its module is never offered, and the
+/// declarations nothing needs any more wait in phase 9, not offered either.
+#[test]
+fn what_stays_its_module_s_is_never_offered() {
+    for preset in declare::presets().into_iter().filter(|p| declare::RUN_ELSEWHERE.contains(&p.id)) {
+        assert!(!preset.offered && preset.runs == "as-today", "{}", preset.id);
+    }
+    assert!(declare::presets().iter().all(|p| p.id != "site-announced"), "a button, not an act: no preset");
+    let message = declare::of("message").unwrap();
+    assert!(!declare::available(message.event("is-said-spam").unwrap().phase));
+    assert!(!declare::available(message.field("spam").unwrap().phase) && !declare::available(message.field("folder").unwrap().phase));
+    for (kind, action) in [("message", "never-topic"), ("message", "tie-to-task"), ("task", "estimate"), ("movement", "join")] {
+        assert!(!declare::available(declare::of(kind).unwrap().action(action).unwrap().phase), "{kind}/{action}");
+    }
+}

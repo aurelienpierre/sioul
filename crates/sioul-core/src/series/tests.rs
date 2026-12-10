@@ -173,6 +173,32 @@ fn a_date_left_out_by_hand_is_kept() {
     assert_eq!(left_out(&pinned), [at("2030-12-25T17:00")]);
 }
 
+/// The latest act wins (phase 8, the preset "series-paused" kept on every
+/// device): a time the preset paused and that you put back by hand stays put
+/// back at every device's next round; the rule never pauses it again over
+/// your press, and its next trigger (new holidays) pauses its own times.
+#[test]
+fn a_time_put_back_by_hand_stays_put_back_on_every_device() {
+    let zone = paris();
+    let (from, to) = stretch();
+    let v1 = [("2030-10-20", "2030-10-26")];
+    let school = days_of(&Config::default(), &[holidays("zone-a", Holidays::School, &v1, Some(100))]);
+    // The computer pauses the class of 23 October.
+    let paused = keep(&class(&["school/zone-a"]), &school, from, to, &zone).unwrap();
+    assert_eq!(left_out(&paused), [at("2030-10-23T17:00")]);
+    // On the phone, you put it back by hand.
+    let pressed = agenda::leave_out(&paused, &[], &[at("2030-10-23T17:00")], &zone).unwrap();
+    assert!(left_out(&pressed).is_empty());
+    // Each device's next round, the same holidays: your press stands, nothing is written.
+    assert_eq!(keep(&pressed, &school, from, to, &zone), None, "never paused again over your press");
+    // Its next trigger: new holidays pause their own time; yours stays put back.
+    let v2 = [("2030-10-20", "2030-10-26"), ("2030-12-23", "2030-12-27")];
+    let later = days_having_held(&Config::default(), &[holidays("zone-a", Holidays::School, &v2, Some(200))], &[("school/zone-a", vec![held_of(&v1)])]);
+    let next = keep(&pressed, &later, from, to, &zone).unwrap();
+    assert_eq!(left_out(&next), [at("2030-12-25T17:00")]);
+    assert_eq!(keep(&next, &later, from, to, &zone), None);
+}
+
 /// A holiday moved: the time it left is put back, the time it reaches left
 /// out; removed: put back. Times before the stretch stay as they were.
 #[test]

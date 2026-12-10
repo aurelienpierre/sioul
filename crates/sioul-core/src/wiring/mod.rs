@@ -64,3 +64,6 @@ mod engine_tests;
 
 #[cfg(test)]
 mod readers_tests;
+
+#[cfg(test)]
+mod everywhere_tests;

@@ -22,8 +22,9 @@
 // rule generic first (what happens, on any object, then its fields), made
 // by keyboard alone, or from a message; the presets when adding, a sortable
 // table on a computer and a drop-down on a phone; the Rules page, its name,
-// one sentence, then the table. Nothing past the screen's edge. Run by
-// tools/qml-test.sh.
+// one sentence, then the table. What every device keeps alike (do-not-disturb
+// opened where its switch is, a series' pauses shown only). Nothing past the
+// screen's edge. Run by tools/qml-test.sh.
 
 import QtQuick
 import QtQuick.Controls.Basic
@@ -570,6 +571,49 @@ Item {
             verify(!find(form.footer, "ruleRemove").visible, "Sioul's own: turned off, never removed")
             form.close()
             compare(past(tab, []).join("; "), "", "nothing past 412 points")
+        }
+
+        // Phase 8: what every device keeps alike. Do-not-disturb's reason is a row kept where its
+        // switch always was (What reaches you), greyed here and opening there; a series' pauses a
+        // preset with its switch here, whose card shows it and changes nothing. At a phone's width
+        // (nothing past its edge) and a computer's.
+        function test_presets_kept_on_every_device() {
+            const view = JSON.parse(JSON.stringify(mock.view))
+            view.rows.push({ id: "preset:dnd-pauses", kind: "kept", preset: "dnd-pauses", ownWay: true, on: true, switchable: false, when: "When a moment begins", whenKey: "clock/moment-begins", whenOrder: 9000, conditions: "a pause", then: "turn do-not-disturb on", thenKey: "none/do-not-disturb", thenName: "turn do-not-disturb on", mark: "kept", markText: "Its switch is in What reaches you, under Do-not-disturb, with the other ways it turns on.",
+                sentence: "When a pause or Free time begins, do-not-disturb turns on on every device until it ends. If you turn it off meanwhile, it stays off until the next one.", problem: "", unknown: false, lately: [], rule: {},
+                open: { kind: "settings:attention.dnd", uri: "", key: "dnd.pauses" }, openText: "Open What reaches you" })
+            view.rows.push({ id: "preset:series-paused", kind: "preset", preset: "series-paused", ownWay: true, on: true, switchable: true, when: "When a day comes", whenKey: "clock/day-comes", whenOrder: 9001, conditions: "a holiday", then: "pause during", thenKey: "event/pause", thenName: "pause during", mark: "star", markText: "As its preset has it. Kept alike on every device at once. What you change by hand afterwards stands until its next start.",
+                sentence: "When vacations or holidays come, the events of a series that stop then are paused, on every device. A time you put back yourself stays put back, and one you left out yourself is never put back.", problem: "", unknown: false, lately: [],
+                rule: { id: "preset:series-paused", on: true, preset: "series-paused", when: { type: "clock", event: "day-comes", if: [] }, then: { type: "event", action: "pause", with: {} } } })
+            mock.answered("rules-view ", JSON.stringify(view))
+            for (const width of [412, 1000]) {
+                tab.width = width
+                waitForRendering(tab)
+                const dnd = tab.line("preset:dnd-pauses")
+                const series = tab.line("preset:series-paused")
+                verify(dnd !== null && series !== null, "both rows at " + width)
+                verify(!tab.canSwitch(tab.shown.find(r => r.id === "preset:dnd-pauses")), "do-not-disturb's switch stays in its one place")
+                verify(tab.canSwitch(tab.shown.find(r => r.id === "preset:series-paused")), "a series' pauses switched here")
+                if (width === 412)
+                    compare(past(tab, []), [], "nothing past a phone's edge")
+                else
+                    verify(find(tab.line("preset:dnd-pauses"), "ruleSwitch").visible && !find(tab.line("preset:dnd-pauses"), "ruleSwitch").enabled, "on a computer: its state, greyed")
+            }
+            tab.width = Qt.binding(() => root.width)
+            waitForRendering(tab)
+            mock.calls = []
+            mouseClick(find(tab.line("preset:dnd-pauses"), "ruleWords"))
+            compare([calls("reminderOpened")[0].kind, calls("reminderOpened")[0].key].join("|"), "settings:attention.dnd|dnd.pauses")
+            verify(!editor() || !editor().opened, "no card: it opens where it is kept")
+            tab.openRow(tab.shown.find(r => r.id === "preset:series-paused"))
+            const form = editor()
+            tryVerify(() => form.opened)
+            verify(form.viewOnly, "shown, nothing changed in its card")
+            form.close()
+            const toggle = find(tab.line("preset:series-paused"), "ruleSwitchNarrow")
+            mouseClick(toggle)
+            compare([calls("setPresetOn")[0].id, calls("setPresetOn")[0].on].join("|"), "series-paused|false")
+            mock.answered("rules-view ", JSON.stringify(mock.view))
         }
 
         // A preset's details in its card; Save sends the preset's rule (its id `preset:<id>`).
