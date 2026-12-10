@@ -443,8 +443,9 @@ fn settle_owed(path: &Path, account: &Account, here: &OwedHere, sharing: &Sharin
             let ended = match here.rules.get(&reply.rule) {
                 // Its rule turned off: nothing more to send, nothing to say.
                 None => Some(acts::ELSEWHERE),
-                _ if gone => Some(acts::GIVEN_UP),
+                // Answered by another device meanwhile (this one asleep through it): nothing lost, nothing to say.
                 Some(days) if replied(here.acts, &reply.sender_key, now_ms - days * 86_400_000) => Some(acts::ELSEWHERE),
+                _ if gone => Some(acts::GIVEN_UP),
                 Some(_) => None,
             };
             match ended {
@@ -470,7 +471,10 @@ fn settle_owed(path: &Path, account: &Account, here: &OwedHere, sharing: &Sharin
                 let mut wanted: Vec<crate::claims::Want> = Vec::new();
                 for reply in owed.replies.iter().filter(|r| running(*r)) {
                     if !wanted.iter().any(|w| w.object == reply.sender_key) {
-                        wanted.push(crate::claims::Want { object: reply.sender_key.clone(), work: serde_json::to_value(reply).ok(), after: 0 });
+                        // A "done" on this sender counts only within the rule's days before this message:
+                        // one older answered an earlier message, as the plan read it (`fetch::acts_on`).
+                        let after = reply.since - here.rules.get(&reply.rule).copied().unwrap_or(1) * 86_400;
+                        wanted.push(crate::claims::Want { object: reply.sender_key.clone(), work: serde_json::to_value(reply).ok(), after });
                     }
                 }
                 match logbook.pass(&wanted, now) {
@@ -1621,6 +1625,11 @@ mod tests {
         let mut done = Done::default();
         let lines = settle_owed(&laptop, &account, &walk.here(&answered), &walk.sharing("laptop", 5), at(0), &mut done, &mut send);
         assert!(lines.len() == 1 && lines[0].owed == acts::ELSEWHERE && done.replies_lost == 0 && !laptop.exists(), "{lines:?}");
+        // Asleep past a day, that sender answered meanwhile: nothing was lost, nothing is said.
+        Owed::add(&laptop, vec![owed(4, t0 - OWED_FOR - 3600)]);
+        let mut done = Done::default();
+        let lines = settle_owed(&laptop, &account, &walk.here(&answered), &walk.sharing("laptop", 5), at(0), &mut done, &mut send);
+        assert!(lines.len() == 1 && lines[0].owed == acts::ELSEWHERE && done.replies_lost == 0, "{lines:?}");
         // The key not read: it waits. Sharing off: it goes at once.
         let waits = base.join("waits").join("replies.toml");
         Owed::add(&waits, vec![owed(5, t0)]);
@@ -1634,6 +1643,43 @@ mod tests {
         let lines = settle_owed(&waits, &account, &walk.here(&none), &Sharing::Alone, at(0), &mut done, &mut send);
         assert_eq!(sent, 1);
         assert!(lines.len() == 1 && lines[0].owed == acts::SENT, "{lines:?}");
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    /// A rule that answers once a day: its reply the next day goes, though
+    /// the logbook still says "done" for that sender (a "done" counts only
+    /// within the rule's day before the message), once, and nothing is lost.
+    #[test]
+    fn a_one_day_rule_answers_again_the_next_day() {
+        use sioul_core::wiring::fetch::REPLY;
+        let base = std::env::temp_dir().join(format!("sioul-filters-one-day-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let walk = Walk::new(&base);
+        let account = walk.account();
+        let rules = BTreeMap::from([("away".to_string(), 1_i64)]);
+        let t0 = 1_800_000_000;
+        let mut record: Vec<sioul_core::wiring::acts::Act> = Vec::new();
+        let mut sent = Vec::new();
+        for (n, day) in [(0, t0), (1, t0 + 86_400 + 20 * 60)] {
+            let reply = OwedReply::of("home", &format!("mid:m{n}@friend.example#arrives-home"), &walk.reply(n), day);
+            // Its line at the fetch, as owed (`replies_and_acts`).
+            record.push(sioul_core::wiring::acts::Act { at: day * 1000, rule: "away".into(), object: reply.object.clone(), act: REPLY.into(), result: reply.sender_key.clone(), wrote: true, depth: 1, owed: acts::OWED.into(), device: DESK.into(), ..Default::default() });
+            Owed::add(&walk.owed(DESK), vec![reply]);
+            for m in (0..60).step_by(5) {
+                let now = day + m * 60;
+                let acts = acts::Acts::of(record.clone());
+                let mut done = Done::default();
+                let mut send = |_: &sioul_core::compose::Outgoing| -> Result<(), SyncError> {
+                    sent.push((n, m));
+                    Ok(())
+                };
+                let lines = settle_owed(&walk.owed(DESK), &account, &OwedHere { served: &walk.served, rules: &rules, acts: &acts }, &walk.sharing(DESK, 5), jiff::Timestamp::from_second(now).unwrap(), &mut done, &mut send);
+                assert_eq!(done.replies_lost, 0);
+                assert!(lines.iter().all(|l| l.owed == acts::SENT), "day {n}, minute {m}: {lines:?}");
+                record.extend(lines.into_iter().map(|l| sioul_core::wiring::acts::Act { device: DESK.into(), ..l }));
+            }
+        }
+        assert_eq!(sent.iter().map(|(n, _)| *n).collect::<Vec<_>>(), [0, 1], "one reply each day: {sent:?}");
         let _ = std::fs::remove_dir_all(&base);
     }
 
