@@ -46,6 +46,11 @@ pub struct Occurrence {
     pub summary: String,
     pub location: String,
     pub notes: String,
+    /// Its categories (`CATEGORIES`), as written, each once without case: what
+    /// its card and the agenda's rows show with their looks (docs/looks.md).
+    /// None for a busy time of an agenda shared for its availability only.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub categories: Vec<String>,
     /// Unix seconds; an all-day event starts at midnight where you are.
     pub start: i64,
     pub end: i64,
@@ -290,6 +295,19 @@ fn calcard_zone(zone: &TimeZone) -> calcard::common::timezone::Tz {
 
 fn text_of(component: &ICalendarComponent, property: &ICalendarProperty) -> String {
     component.property(property).and_then(|e| e.values.first()).and_then(ICalendarValue::as_text).unwrap_or_default().trim().to_string()
+}
+
+/// Its categories (`CATEGORIES`, comma-separated, on one line or several),
+/// each once, compared without case as their looks are (`looks::key`).
+fn categories_of(component: &ICalendarComponent) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    let found = component.entries.iter().filter(|e| e.name == ICalendarProperty::Categories).flat_map(|e| e.values.iter().filter_map(ICalendarValue::as_text));
+    for category in found.map(str::trim).filter(|c| !c.is_empty()) {
+        if !out.iter().any(|o| o.to_lowercase() == category.to_lowercase()) {
+            out.push(category.to_string());
+        }
+    }
+    out
 }
 
 /// Its margins, costs and gain, from Sioul's own properties (`demands`).
@@ -784,6 +802,7 @@ fn read_occurrences(path: &Path, calendar: &Collection, marks: &crate::agendas::
                 summary: lines::unescape(&text_of(component, &ICalendarProperty::Summary)),
                 location: lines::unescape(&text_of(component, &ICalendarProperty::Location)),
                 notes: lines::unescape(&text_of(component, &ICalendarProperty::Description)),
+                categories: categories_of(component),
                 start,
                 end,
                 all_day,
@@ -4954,6 +4973,21 @@ mod tests {
             assert_eq!(found[0].demands.costs(), [Some(3), None, None, Some(5)], "{cost}");
             assert_eq!(edit_of_text(&rated(cost), &paris()).unwrap().demands.costs(), [Some(3), None, None, Some(5)], "{cost}");
         }
+    }
+
+    /// An event's categories, on one line or several, each once without
+    /// case: what its card and the agenda's rows show with their looks.
+    #[test]
+    fn an_event_s_categories_are_read_each_once() {
+        let text = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Sioul//Sioul//EN\r\nBEGIN:VEVENT\r\nUID:sorted\r\nDTSTAMP:20261020T080000Z\r\nDTSTART:20261021T080000Z\r\nDTEND:20261021T090000Z\r\nSUMMARY:Sorted\r\nCATEGORIES:Admin,visio\r\nCATEGORIES:admin,Santé\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
+        let found = file_occurrences(&write_temp("sorted.ics", text), &calendar(), at("2026-10-21T00:00"), at("2026-10-22T00:00"), &paris());
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].categories, ["Admin", "visio", "Santé"]);
+        // None: nothing written in the JSON either.
+        let plain = text.replace("CATEGORIES:Admin,visio\r\nCATEGORIES:admin,Santé\r\n", "");
+        let found = file_occurrences(&write_temp("plain.ics", &plain), &calendar(), at("2026-10-21T00:00"), at("2026-10-22T00:00"), &paris());
+        assert!(found[0].categories.is_empty());
+        assert!(serde_json::to_value(&found[0]).unwrap().get("categories").is_none());
     }
 
     /// A file of two changed times alone, their series kept elsewhere (an

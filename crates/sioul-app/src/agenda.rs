@@ -245,6 +245,9 @@ struct Detail {
     /// A busy time of an agenda for its availability only (`agendas`): drawn as a quiet block.
     #[serde(skip_serializing_if = "is_false")]
     busy: bool,
+    /// Its categories (`CATEGORIES`), shown with their looks in the agenda's rows (docs/looks.md).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    categories: Vec<String>,
 }
 
 fn is_false(value: &bool) -> bool {
@@ -253,7 +256,7 @@ fn is_false(value: &bool) -> bool {
 
 impl Detail {
     fn of(o: &Occurrence) -> Detail {
-        Detail { end: o.end, location: o.location.clone(), cancelled: o.cancelled, tentative: o.tentative, read_only: o.read_only, with_others: o.with_others, task: o.task.clone(), list: o.list.clone(), busy: o.busy }
+        Detail { end: o.end, location: o.location.clone(), cancelled: o.cancelled, tentative: o.tentative, read_only: o.read_only, with_others: o.with_others, task: o.task.clone(), list: o.list.clone(), busy: o.busy, categories: o.categories.clone() }
     }
 }
 
@@ -398,6 +401,8 @@ fn event_card_as(shared: &Shared, key: &str, start: i64, own: &dyn Fn() -> Vec<S
     // rules for busy time never hold for it. Set apart: the macro above reaches its depth.
     card["whose"] = serde_json::json!(whose);
     card["another_persons"] = serde_json::json!(o.another_persons());
+    // Its categories, each with its look (EventCard.qml, docs/looks.md).
+    card["categories"] = serde_json::json!(o.categories);
     json(&card)
 }
 
@@ -2096,13 +2101,14 @@ pub(crate) mod tests {
         let at = |date: jiff::civil::Date, hour: i8| date.at(hour, 0, 0, 0).to_zoned(zone.clone()).unwrap();
         let utc = |z: Zoned| z.with_time_zone(TimeZone::UTC).strftime("%Y%m%dT%H%M%SZ").to_string();
         let file = calendar.dir.join("card-weekly.ics");
-        std::fs::write(&file, format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:card-weekly\r\nDTSTART:{}\r\nDTEND:{}\r\nRRULE:FREQ=DAILY;COUNT=5\r\nSUMMARY:Card standup\r\nLOCATION:Room 2\r\nDESCRIPTION:Bring the notes.\r\nX-SIOUL-BEFORE:10\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n", utc(at(tomorrow, 9)), utc(at(tomorrow, 10)))).unwrap();
+        std::fs::write(&file, format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:card-weekly\r\nDTSTART:{}\r\nDTEND:{}\r\nRRULE:FREQ=DAILY;COUNT=5\r\nSUMMARY:Card standup\r\nLOCATION:Room 2\r\nCATEGORIES:Admin,visio\r\nDESCRIPTION:Bring the notes.\r\nX-SIOUL-BEFORE:10\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n", utc(at(tomorrow, 9)), utc(at(tomorrow, 10)))).unwrap();
         let shared = Arc::new(Shared::default());
         let key = file.display().to_string();
         let third = at(tomorrow.checked_add(jiff::Span::new().days(2)).unwrap(), 9).timestamp().as_second();
         let card: serde_json::Value = serde_json::from_str(&event_card(&shared, &key, third)).unwrap();
         assert_eq!(card["start"], third, "the time asked");
         assert_eq!((card["summary"].as_str(), card["location"].as_str(), card["notes"].as_str()), (Some("Card standup"), Some("Room 2"), Some("Bring the notes.")));
+        assert_eq!(card["categories"], serde_json::json!(["Admin", "visio"]), "its categories, for their looks");
         assert_eq!((card["recurring"].as_bool(), card["before"].as_u64()), (Some(true), Some(10)), "it repeats; ten minutes kept before it");
         assert!(card["when"].as_str().is_some_and(|w| w.contains("09:00")), "{}", card["when"]);
         let next: serde_json::Value = serde_json::from_str(&event_card(&shared, &key, 0)).unwrap();

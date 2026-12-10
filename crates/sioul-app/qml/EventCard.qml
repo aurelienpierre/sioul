@@ -27,7 +27,7 @@ CardFrame {
     property string key: ""
     property real start: 0
     // What `eventCard` read: {id, key, uid, start, end, summary, when, before,
-    // after, location, calendar, color, recurring, cancelled, tentative,
+    // after, location, categories, calendar, color, recurring, cancelled, tentative,
     // read_only, with_others, task, list, notes, organizer, attendees, why}.
     property var event: null
     readonly property bool there: card.event !== null && card.event.key !== undefined
@@ -335,6 +335,33 @@ CardFrame {
         textFormat: Text.PlainText
         wrapMode: Text.Wrap
         color: card.theme.muted
+    }
+    // Its categories (`CATEGORIES`), each with its icon and colour if given (TagChip.qml, docs/looks.md),
+    // as a task's card shows its own.
+    Loader {
+        active: card.there && (card.event.categories || []).length > 0
+        visible: active
+        Layout.fillWidth: true
+
+        sourceComponent: Component {
+            Flow {
+                objectName: "eventCategories"
+                spacing: 6
+
+                Repeater {
+                    model: card.event ? card.event.categories || [] : []
+
+                    delegate: TagChip {
+                        required property string modelData
+
+                        theme: card.theme
+                        kind: "category"
+                        name: modelData
+                        prefix: "#"
+                    }
+                }
+            }
+        }
     }
     Label {
         visible: card.there && card.event.location !== ""

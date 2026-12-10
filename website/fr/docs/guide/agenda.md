@@ -354,7 +354,7 @@ Changer le titre ou le lieu d’une seule occurrence (son heure se déplace à l
 - **Un événement créé après l’heure de son rappel** n’est pas rappelé : vous venez de le voir.
 - **Un fichier d’agenda dans un courriel** : un `.ics` que porte un courriel va dans votre agenda avec **Ajouter à mon agenda**.
 - **Deux agendas, un seul événement** : le même événement dans deux de vos agendas (le même UID au même début) n’est pas pris pour deux événements en même temps.
-- **Icônes et couleurs des catégories** : les catégories que partagent les événements et les tâches, chacune avec une icône avant son nom et une couleur si vous en voulez une (**Icône et couleur…**, le même bloc que pour les thèmes du courrier et les catégories des tâches).
+- **Icônes et couleurs des catégories** : les catégories que partagent les événements et les tâches, chacune avec une icône avant son nom et une couleur si vous en voulez une (**Icône et couleur…**, le même bloc que pour les thèmes du courrier et les catégories des tâches). Les catégories d’un événement s’affichent sur sa fiche et dans les rangées de **Ce qui vient** et du **Mois**, chacune avec son allure.
 
 ## Pourquoi cela fonctionne ainsi {#why-it-works-this-way}
 

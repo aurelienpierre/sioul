@@ -8,7 +8,8 @@
 // what is known of it (DoseMark.qml: never a medicine's name, never "not
 // taken"), a tint for your own times (a meal, a nap, the night). A tap opens
 // its card where you are; a right click or a long press its menu. A
-// cancelled appointment is struck through, a tentative one in grey.
+// cancelled appointment is struck through, a tentative one in grey. An
+// event's categories follow its line, each with its look (TagChip.qml).
 
 pragma ComponentBehavior: Bound
 
@@ -37,6 +38,10 @@ ItemDelegate {
     property bool ending: false
     property bool compact: false
     property bool selected: false
+    // Its tags, each with its look (docs/looks.md): an event's categories; none for the rest.
+    property var tags: []
+    // Their type's set: "category" for an event's.
+    property string tagKind: "category"
     // The width the times take, the same for every row of a list (its widest time's,
     // as the list measures it: AgendaPage's `timesWidth`).
     property real timeWidth: 96
@@ -48,7 +53,7 @@ ItemDelegate {
     highlighted: row.selected
     onClicked: row.open()
     Keys.onReturnPressed: row.open()
-    Accessible.name: [row.title, row.when, row.line].filter(t => t !== "").join(", ")
+    Accessible.name: [row.title, row.when, row.line].concat(row.tags.map(t => "#" + t)).filter(t => t !== "").join(", ")
 
     background: Rectangle {
         color: row.highlighted || row.hovered ? row.theme.surface : "transparent"
@@ -138,6 +143,35 @@ ItemDelegate {
                 elide: Text.ElideRight
                 font.pixelSize: 12
                 color: row.theme.muted
+            }
+            // Its categories, quiet, after its line; nothing made for a row without.
+            Loader {
+                objectName: "itemRowTags"
+                active: row.tags.length > 0
+                visible: active
+                Layout.fillWidth: true
+
+                sourceComponent: Component {
+                    Flow {
+                        spacing: 6
+
+                        Repeater {
+                            model: row.tags
+
+                            delegate: TagChip {
+                                required property string modelData
+
+                                theme: row.theme
+                                kind: row.tagKind
+                                name: modelData
+                                prefix: "#"
+                                framed: false
+                                quiet: true
+                                pixelSize: 12
+                            }
+                        }
+                    }
+                }
             }
         }
     }

@@ -54,7 +54,7 @@ Item {
         property string mealFrom: "12:10"
         property string mealTo: "13:00"
         property var events: ({
-            "/c/bus.ics": { id: "event:c/bus.ics", key: "/c/bus.ics", uid: "bus", start: 3999997800, end: 3999999300, all_day: false, summary: "Bus 24", when: "Monday · 08:30 – 08:55", before: 0, after: 0, location: "", calendar: "Personal", color: null, recurring: false, cancelled: false, tentative: false, read_only: false, with_others: false, task: "", list: "", notes: "", organizer: "", attendees: [], why: "" },
+            "/c/bus.ics": { id: "event:c/bus.ics", key: "/c/bus.ics", uid: "bus", start: 3999997800, end: 3999999300, all_day: false, summary: "Bus 24", when: "Monday · 08:30 – 08:55", before: 0, after: 0, location: "", categories: ["Health", "Errands"], calendar: "Personal", color: null, recurring: false, cancelled: false, tentative: false, read_only: false, with_others: false, task: "", list: "", notes: "", organizer: "", attendees: [], why: "" },
             "/c/lesson.ics": { id: "event:c/lesson.ics", key: "/c/lesson.ics", uid: "lesson", start: 4000020000, end: 4000023600, all_day: false, summary: "Lesson", when: "Monday · 14:33 – 15:33", before: 0, after: 0, location: "", calendar: "Lessons", color: null, recurring: false, cancelled: false, tentative: false, read_only: false, with_others: false, task: "", list: "", notes: "", organizer: "", attendees: [], why: "", marked_busy: false, busy_writable: true, busy_why: "", whose: "Kim's agenda", another_persons: true },
             "/c/dentist.ics": { id: "event:c/dentist.ics", key: "/c/dentist.ics", uid: "dentist", start: 4000000000, end: 4000003600, all_day: false, summary: "Dentist", when: "Monday · 09:00 – 10:00", before: 15, after: 0, location: "Rue Blanche", calendar: "Personal", color: null, recurring: false, cancelled: false, tentative: false, read_only: false, with_others: false, task: "", list: "", notes: "", organizer: "", attendees: [], why: "", marked_busy: true, busy_writable: true },
             "/c/board.ics": { id: "event:c/board.ics", key: "/c/board.ics", uid: "board", start: 4000172800, end: 4000176400, all_day: false, summary: "Board", when: "Wednesday · 09:00 – 10:00", before: 0, after: 0, location: "", calendar: "Personal", color: null, recurring: false, cancelled: false, tentative: false, read_only: false, with_others: true, task: "", list: "", notes: "", organizer: "chair@example.org", attendees: [], why: "", marked_busy: true, busy_writable: false },
@@ -609,6 +609,27 @@ Item {
             wait(20)
             compare(host.eventCard.title, "card-gone")
             verify(!root.find(host.eventCard, "cardEdit").visible)
+        }
+
+        // An event's categories on its card, each with its look (TagChip.qml, docs/looks.md):
+        // the icon given to one shows before its name, the other plain; none, no row.
+        function test_an_event_s_categories_show_with_their_looks() {
+            testTheme.tagLooks = { category: { health: { icon: "love", colour: "", coloured: false } } }
+            const host = makeHost()
+            verify(host.show({ kind: "event", srcKey: "/c/bus.ics", srcStart: 3999997800 }))
+            const row = root.find(host.eventCard, "eventCategories")
+            verify(row !== null && row.visible, "its categories shown")
+            const chips = root.all(row, c => c.objectName === "tagChip")
+            compare(chips.map(c => c.name), ["Health", "Errands"])
+            compare(chips[0].iconName, "love", "the look given: its icon")
+            compare(chips[1].iconName, "", "no look: its name alone")
+            verify(root.all(chips[0], c => c.objectName === "tagIcon")[0].visible)
+            // No categories: nothing made.
+            host.show({ kind: "event", srcKey: "/c/dentist.ics", srcStart: 4000000000 })
+            wait(20)
+            const none = root.find(host.eventCard, "eventCategories")
+            verify(none === null || !none.visible)
+            testTheme.tagLooks = ({})
         }
 
         // A meeting you organize: its status offered, who hears of it said first, set on Save

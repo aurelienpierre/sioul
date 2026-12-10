@@ -83,7 +83,7 @@ Item {
             const item = placed.item
             const detail = placed.detail || {}
             const goingOn = item.kind === "night" && item.source && item.source.type === "needs" && item.source.date < day.date
-            out.push({ sort: item.kind === "night" && !goingOn ? 3000 : placed.all_day === true ? -1 : placed.from_minute, id: item.id, when: placed.when, title: item.title, line: [placed.both || "", item.line || "", detail.location || ""].filter(t => t !== "").join(" · "), kind: item.kind, tone: item.tone || "plain", colour: item.colour || "transparent", known: "", cancelled: detail.cancelled === true, tentative: detail.tentative === true, placed: placed, keys: [] })
+            out.push({ sort: item.kind === "night" && !goingOn ? 3000 : placed.all_day === true ? -1 : placed.from_minute, id: item.id, when: placed.when, title: item.title, line: [placed.both || "", item.line || "", detail.location || ""].filter(t => t !== "").join(" · "), kind: item.kind, tone: item.tone || "plain", colour: item.colour || "transparent", known: "", cancelled: detail.cancelled === true, tentative: detail.tentative === true, tags: detail.categories || [], placed: placed, keys: [] })
         }
         // Show leaves the doses out here as in the Day and the Week (review of 21436bf, later 2).
         for (const dose of page.hide.doses ? [] : comes.doses || []) {
@@ -98,7 +98,7 @@ Item {
                     words = state.words || ""
                 }
             }
-            out.push({ sort: dose.minute, id: "doses:" + day.date + "/" + dose.minute, when: dose.when, title: dose.title, line: words, kind: "dose", tone: "plain", colour: "transparent", known: known, cancelled: false, tentative: false, placed: null, keys: dose.keys })
+            out.push({ sort: dose.minute, id: "doses:" + day.date + "/" + dose.minute, when: dose.when, title: dose.title, line: words, kind: "dose", tone: "plain", colour: "transparent", known: known, cancelled: false, tentative: false, tags: [], placed: null, keys: dose.keys })
         }
         return out.concat(page.spanRows(day)).sort((a, b) => a.sort - b.sort)
     }
@@ -128,7 +128,7 @@ Item {
             const item = placed.item
             const detail = placed.detail || {}
             const place = r.mark === "end" ? "" : detail.location || ""
-            out.push({ sort: r.minute, id: item.id, when: r.when, title: item.title, line: [r.line, place].filter(t => t !== "").join(" · "), kind: item.kind, tone: item.tone || "plain", colour: item.colour || "transparent", known: "", cancelled: detail.cancelled === true, tentative: detail.tentative === true, placed: placed, keys: [], mark: r.mark })
+            out.push({ sort: r.minute, id: item.id, when: r.when, title: item.title, line: [r.line, place].filter(t => t !== "").join(" · "), kind: item.kind, tone: item.tone || "plain", colour: item.colour || "transparent", known: "", cancelled: detail.cancelled === true, tentative: detail.tentative === true, tags: detail.categories || [], placed: placed, keys: [], mark: r.mark })
         }
         return out
     }
@@ -258,7 +258,7 @@ Item {
     function monthRow(placed) {
         const item = placed.item
         const detail = placed.detail || {}
-        return { sort: placed.all_day === true ? -1 : placed.from_minute, id: item.id, when: placed.when, title: item.title, line: placed.both || "", kind: item.kind, tone: item.tone || "plain", colour: item.colour || "transparent", known: "", cancelled: detail.cancelled === true, tentative: detail.tentative === true, placed: placed, keys: [] }
+        return { sort: placed.all_day === true ? -1 : placed.from_minute, id: item.id, when: placed.when, title: item.title, line: placed.both || "", kind: item.kind, tone: item.tone || "plain", colour: item.colour || "transparent", known: "", cancelled: detail.cancelled === true, tentative: detail.tentative === true, tags: detail.categories || [], placed: placed, keys: [] }
     }
 
     function takeShown() {
@@ -1224,6 +1224,7 @@ Item {
                             known: listed.modelData.known
                             cancelled: listed.modelData.cancelled
                             tentative: listed.modelData.tentative
+                            tags: listed.modelData.tags || []
                             ending: listed.modelData.mark === "end"
                             selected: page.isOpen(listed.modelData)
                             onOpen: page.openListed(listed.modelData, day.modelData)
@@ -1618,6 +1619,7 @@ Item {
                                 colour: monthItem.modelData.colour
                                 cancelled: monthItem.modelData.cancelled
                                 tentative: monthItem.modelData.tentative
+                                tags: monthItem.modelData.tags || []
                                 ending: monthItem.modelData.mark === "end"
                                 selected: page.isOpen(monthItem.modelData)
                                 onOpen: page.openListed(monthItem.modelData, listedDay.modelData)
