@@ -34,6 +34,7 @@ nav = [
       { "Les mots de Sioul" = "guide/glossary.md" },
     ] },
     { "Pour commencer" = [
+      { "Que voulez-vous faire ?" = "guide/find-your-way.md" },
       { "Pour commencer" = "guide/getting-started.md" },
       { "Installer" = "guide/install.md" },
       { "La fenêtre et les connexions" = "guide/first-steps.md" },

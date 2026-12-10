@@ -85,6 +85,8 @@ It is made by one person, in the open: no support is promised. Questions and rep
 
 ## Where to start
 
+Start from what you want to do: [What do you want to do?](guide/find-your-way.md) takes each need, from your mail and calendar together to the admin of several people, to the pages that say how.
+
 New to Sioul? [Getting started](guide/getting-started.md) sets up the base in six steps and walks a first calm day with it, and [Going further](guide/going-further.md) follows it. Step by step:
 
 1. [Install Sioul](guide/install.md).

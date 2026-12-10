@@ -85,6 +85,8 @@ Il est fait par une seule personne, au grand jour : aucune assistance n’est 
 
 ## Par où commencer {#where-to-start}
 
+Partez de ce que vous voulez faire : [Que voulez-vous faire ?](guide/find-your-way.md) mène chaque besoin, de vos courriels et votre agenda réunis aux démarches de plusieurs personnes, aux pages qui disent comment faire.
+
 Vous découvrez Sioul ? [Pour commencer](guide/getting-started.md) met en place la base en six étapes et parcourt une première journée calme avec elle, et [Aller plus loin](guide/going-further.md) la prolonge. Pas à pas :
 
 1. [Installez Sioul](guide/install.md).

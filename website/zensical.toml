@@ -33,6 +33,7 @@ nav = [
       { "Sioul's words" = "guide/glossary.md" },
     ] },
     { "Getting started" = [
+      { "What do you want to do?" = "guide/find-your-way.md" },
       { "Getting started" = "guide/getting-started.md" },
       { "Install" = "guide/install.md" },
       { "The window and signing in" = "guide/first-steps.md" },
