@@ -15,13 +15,15 @@
 //! says what is missing; the window's side fetches it, off its thread, over
 //! the networks Mail's settings allow.
 //!
-//! A site's icon is asked only for senders you let in (your address books,
-//! the people you let through the screener, your safe list): asking a
-//! stranger's site would tell them their mail was shown, when and from
-//! where (review of 10 December, F3). On a sealed profile the `faces`
-//! folder is sealed like the rest (the hashes and the domains in its names
-//! with it), and a picture reaches the window as its bytes (a `data:` URL),
-//! never as a file in clear (F5).
+//! A site's icon is asked of the root of the sender's registrable domain
+//! (`https://<domain>/`), once a week per domain, whoever wrote: nothing of
+//! a message is in the request, neither the address nor when it came, so the
+//! site learns nothing of the mail. Spam, forged and hostile mail, and mail
+//! in a Junk or Trash folder, ask nothing (the window's `faces::asks`), so
+//! that Sioul never fetches from a spammer's host. On a sealed profile the
+//! `faces` folder is sealed like the rest (the hashes and the domains in
+//! its names with it), and a picture reaches the window as its bytes (a
+//! `data:` URL), never as a file in clear (review of 10 December, F5).
 
 use crate::files::Probe as _;
 use std::collections::BTreeMap;
@@ -86,7 +88,7 @@ pub fn icon_domain(address: &str, shared: &[String]) -> Option<String> {
 pub enum Wanted {
     /// Its picture on Gravatar, by its hash.
     Gravatar(String),
-    /// Its domain's icon, asked of `https://<domain>/`: a sender you let in only.
+    /// Its domain's icon, asked of `https://<domain>/`, once a week per domain.
     Icon(String),
 }
 
@@ -104,8 +106,6 @@ pub struct Faces {
     pub gravatar: bool,
     /// The mail providers millions share (`words::BrandWords::shared`).
     pub shared: Vec<String>,
-    /// Who you let in (`let_in`): only their sites are asked for an icon.
-    pub senders: crate::porch::Senders,
     /// The pictures of a sealed profile as `data:` URLs, by file, read once.
     pub shown: Arc<Mutex<BTreeMap<PathBuf, String>>>,
 }
@@ -124,15 +124,7 @@ impl Faces {
                 }
             }
         }
-        Faces { photos, numbers, folder: folder(), gravatar, shared, senders: crate::porch::Senders::default(), shown: Arc::default() }
-    }
-
-    /// Whether you let `address` in: in your address books, let through the
-    /// screener, on your safe list, as the mailbox's rows count it (`mailbox::knows`).
-    pub fn let_in(&self, address: &str) -> bool {
-        use crate::porch::By;
-        let judged = self.senders.judge(address);
-        self.senders.known.names(address).is_some() || judged.who == crate::reach::Who::Safe || matches!(judged.by, By::Address | By::Card | By::Category | By::Book | By::LetIn)
+        Faces { photos, numbers, folder: folder(), gravatar, shared, shown: Arc::default() }
     }
 
     /// A kept picture as the window shows it: its file's URL, or on a sealed
@@ -191,10 +183,6 @@ impl Faces {
                 None if !said_none(&self.folder, &hash) => return Some(Wanted::Gravatar(hash)),
                 None => {}
             }
-        }
-        // A stranger's site is never asked: it would learn its mail was shown.
-        if !self.let_in(&address) {
-            return None;
         }
         let domain = icon_domain(&address, &self.shared)?;
         let fresh = kept(&self.folder, &domain).is_some_and(|p| !older_than(&p, ICON_FRESH));
@@ -272,7 +260,6 @@ mod tests {
         let folder = root.join("faces");
         std::fs::create_dir_all(&folder).unwrap();
         let mut faces = Faces { folder: folder.clone(), gravatar: true, shared: vec!["gmail.com".into()], ..Faces::default() };
-        faces.senders.known = crate::porch::SenderList::parse("bob@example.org\ncarol@gmail.com\n");
         faces.photos.insert("ann@example.org".into(), "file:///photos/ann.jpeg".into());
         assert_eq!(faces.picture("Ann@Example.org"), "file:///photos/ann.jpeg");
         assert_eq!(faces.wanted("ann@example.org"), None, "a contact's photo needs nothing");
@@ -296,25 +283,30 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
     }
 
-    /// A stranger's site is never asked for its icon, first message or not:
-    /// it would learn its mail was shown, when, and from where (review of 10
-    /// December, F3). Gravatar is asked as its switch says; someone you let in
-    /// (the screener, your address books, your safe list) gets their site's icon.
+    /// Every sender's site is asked for its icon, a stranger's too (the
+    /// owner's word of 10 December: an icon at a domain's root tells nothing
+    /// of the mail): a one-to-one stranger, a newsletter, a no-reply address.
+    /// Asked once per registrable domain, whoever of it wrote, and never of
+    /// a provider millions share. Gravatar is asked as its switch says.
     #[test]
-    fn a_stranger_s_site_is_never_asked() {
+    fn every_sender_s_site_is_asked_once_per_domain() {
         let root = std::env::temp_dir().join(format!("sioul-faces-stranger-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(root.join("faces")).unwrap();
-        let mut faces = Faces { folder: root.join("faces"), gravatar: false, ..Faces::default() };
-        assert_eq!(faces.wanted("sales@tracker.example.net"), None, "a stranger: nothing asked");
-        faces.gravatar = true;
-        assert!(matches!(faces.wanted("sales@tracker.example.net"), Some(Wanted::Gravatar(_))), "Gravatar as its switch says");
-        std::fs::write(none_mark(&faces.folder, &gravatar_hash("sales@tracker.example.net")), b"").unwrap();
-        assert_eq!(faces.wanted("sales@tracker.example.net"), None, "Gravatar had none: still no site asked");
-        faces.senders.safe = crate::porch::SenderList::parse("*@tracker.example.net\n");
-        assert_eq!(faces.wanted("sales@tracker.example.net"), Some(Wanted::Icon("example.net".into())), "on your safe list: its site's icon");
-        faces.senders = crate::porch::Senders { known: crate::porch::SenderList::parse("sales@tracker.example.net\n"), ..Default::default() };
-        assert!(faces.let_in("sales@tracker.example.net"), "let in through the screener");
+        let faces = Faces { folder: root.join("faces"), gravatar: false, shared: vec!["gmail.com".into()], ..Faces::default() };
+        for (address, what) in [("jane@studio.example.net", "a stranger writing to you alone"), ("news@letters.example.net", "a newsletter"), ("no-reply@example.net", "a no-reply address")] {
+            assert_eq!(faces.wanted(address), Some(Wanted::Icon("example.net".into())), "{what}: the domain's icon, by its registrable part");
+        }
+        assert_eq!(faces.wanted("someone@gmail.com"), None, "a shared provider: never its icon");
+        std::fs::write(root.join("faces").join("example.net.ico"), b"\0\0\x01\0").unwrap();
+        assert_eq!(faces.wanted("other@example.net"), None, "kept for the week: asked once for the whole domain");
+        assert!(faces.picture("no-reply@example.net").ends_with("/faces/example.net.ico"));
+        // Gravatar first, as its switch says; its "none" lets the icon come next.
+        let faces = Faces { gravatar: true, ..faces };
+        let hash = gravatar_hash("jane@studio.example.org");
+        assert_eq!(faces.wanted("jane@studio.example.org"), Some(Wanted::Gravatar(hash.clone())));
+        std::fs::write(none_mark(&faces.folder, &hash), b"").unwrap();
+        assert_eq!(faces.wanted("jane@studio.example.org"), Some(Wanted::Icon("example.org".into())));
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -329,7 +321,6 @@ mod tests {
         let mounted = crate::sealed::files::mount(store);
         let folder = base.join("sealed").join("cache").join("faces");
         let mut faces = Faces { folder: folder.clone(), gravatar: true, ..Faces::default() };
-        faces.senders.known = crate::porch::SenderList::parse("bob@example.org\n");
         let bob = gravatar_hash("bob@example.org");
         crate::files::write(folder.join(format!("{bob}.jpg")), b"\xff\xd8\xff").unwrap();
         crate::files::write(folder.join("example.org.png"), b"\x89PNG").unwrap();

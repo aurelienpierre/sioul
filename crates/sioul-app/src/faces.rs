@@ -28,17 +28,15 @@ pub(crate) fn faces(shared: &Shared) -> Arc<Faces> {
         return faces.clone();
     }
     let config = load_config();
-    let mut faces = Faces::new(&sioul_core::contacts::all(), config.mail.gravatar(), sioul_core::words::Words::of(&config).brands.shared.clone(), sioul_core::reach::region(&config));
-    // Who you let in: only their sites are asked for an icon (`Faces::let_in`).
-    faces.senders = sioul_core::porch::Senders::load(&config);
-    let faces = Arc::new(faces);
+    let faces = Arc::new(Faces::new(&sioul_core::contacts::all(), config.mail.gravatar(), sioul_core::words::Words::of(&config).brands.shared.clone(), sioul_core::reach::region(&config)));
     *kept = Some((Instant::now(), faces.clone()));
     faces
 }
 
 /// Whether a row may ask the web for its sender's picture: never for spam,
 /// forged or hostile mail, nor for anything in a Junk or Trash folder (review
-/// of 10 December, F4); a stranger's site is never asked either (`Faces::wanted`).
+/// of 10 December, F4), so that Sioul never fetches from a spammer's host.
+/// Any other sender's site is asked, a stranger's too (`Faces::wanted`).
 pub(crate) fn asks(spam: &str, trust_level: &str, hostile: bool, role: sioul_core::folders::Role) -> bool {
     use sioul_core::folders::Role;
     spam.is_empty() && trust_level != "forged" && !hostile && !matches!(role, Role::Junk | Role::Trash)
@@ -148,12 +146,11 @@ mod tests {
     /// Nothing in Junk or Trash, spam, forged or hostile asks the web for its
     /// sender's picture (review of 10 December, F4), in the mailbox, a folder
     /// or a search alike: they all go through `asks` and `row_picture`. Mail
-    /// elsewhere from someone let in is noted for the next tick.
+    /// elsewhere, a stranger's too, is noted for the next tick.
     #[test]
     fn junk_and_spam_ask_the_web_nothing() {
         let shared = Shared::default();
-        let mut faces = Faces { gravatar: true, ..Faces::default() };
-        faces.senders.known = sioul_core::porch::SenderList::parse("ana@example.org\n");
+        let faces = Faces { gravatar: true, ..Faces::default() };
         let ana = "ana@example.org";
         for (spam, trust, hostile, role, what) in [
             ("", "verified", false, Role::Junk, "in Junk"),
