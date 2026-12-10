@@ -12,7 +12,8 @@
 // removed from this device alone. New task list… makes one, on an account
 // you choose, under the name you type (never by Sioul alone). A calendar
 // that takes events too is renamed and removed in Your agendas; whose a
-// list is, what it is for and who sees it stay there with the other agendas.
+// list is, what it is for and who sees it stay there with the other agendas,
+// where its card offers the same rename and Remove… (10 December 2026).
 
 pragma ComponentBehavior: Bound
 

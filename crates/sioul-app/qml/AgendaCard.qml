@@ -107,16 +107,17 @@ SafeDialog {
                 }
             }
 
-            // Its name: yours on its server, or a calendar read by its address (its colour is changed on its row).
+            // Its name: yours on its server (a list of tasks alone too, as in Tasks ⚙ ▸ Task lists),
+            // or a calendar read by its address (its colour is changed on its row).
             Section {
-                visible: !card.mirror && ((card.own && !card.setup.tasksOnly(card.agenda)) || (card.sub !== null && card.sub.unread !== true))
+                visible: !card.mirror && (card.own || (card.sub !== null && card.sub.unread !== true))
                 Layout.fillWidth: true
                 theme: card.setup.theme
                 title: card.setup.sioul.text("agenda-card-name")
 
                 TextField {
                     objectName: "agendaRename"
-                    visible: card.own && card.sub === null && !card.setup.tasksOnly(card.agenda)
+                    visible: card.own && card.sub === null
                     Layout.fillWidth: true
                     text: card.agenda.name || ""
                     Accessible.name: card.setup.sioul.text("agenda-new-name")
@@ -551,9 +552,10 @@ SafeDialog {
             // shown (someone else's; a calendar read by its address is stopped in
             // its own section above): its card
             // (RemovalCard.qml) says what it holds and what goes; a list of tasks
-            // alone in Tasks ⚙, its one place; a mirror says whom it stops sharing with.
+            // alone too, here as in Tasks ⚙ ▸ Task lists, the same card (10 December
+            // 2026: looked for here, it was not offered); a mirror says whom it stops sharing with.
             Section {
-                readonly property bool can: card.mirror || (!!card.agenda.server && card.agenda.server.server !== undefined && (card.own || card.onServer || card.orphan) && !card.setup.tasksOnly(card.agenda) && card.sub === null)
+                readonly property bool can: card.mirror || (!!card.agenda.server && card.agenda.server.server !== undefined && (card.own || card.onServer || card.orphan) && card.sub === null)
 
                 visible: can
                 Layout.fillWidth: true

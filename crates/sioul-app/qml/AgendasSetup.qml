@@ -409,11 +409,6 @@ ColumnLayout {
         setup.read()
     }
 
-    // A list of tasks alone (it takes no events): renamed and removed in Tasks ⚙ (TaskListsSetup.qml), not here.
-    function tasksOnly(agenda) {
-        return agenda.tasks === true && agenda.events !== true
-    }
-
     // What may be chosen of what you may do with it: never writing where its server keeps it read only.
     function accessChoices(agenda) {
         return agenda.server_read_only ? ["read", "availability"] : ["write", "read", "availability"]

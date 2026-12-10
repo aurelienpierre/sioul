@@ -360,26 +360,40 @@ Item {
             closeCard(setup)
         }
 
-        // A list of tasks alone, yours or someone else's: renamed, removed or stopped showing in
-        // Tasks ⚙ ▸ Task lists, its one place (24 November 2026, tst_tasklists.qml), so none of it
-        // here; a calendar that also takes tasks is.
-        function test_a_list_of_tasks_alone_is_renamed_in_tasks() {
+        // A list of tasks alone, yours, someone else's or of an account no longer set up: renamed,
+        // removed or stopped showing from its card here too, with the same removal card as Tasks ⚙
+        // ▸ Task lists (10 December 2026: looked for here, it was not offered); a calendar that also
+        // takes tasks too.
+        function test_a_list_of_tasks_alone_is_renamed_and_removed_from_its_card() {
             const setup = make()
             const tasks = { counts: false, from: "default", server: false, pending: false, changeable: false, short: "agenda-busy-short-tasks", line: "agenda-busy-tasks" }
             setup.view = Object.assign({}, root.view, { agendas: [
                 Object.assign({}, root.row, { id: "cloud/chores", name: "Chores", place: "cloud.example.org", events: false, tasks: true, busy_time: tasks, server: { server: "caldav", server_name: "cloud.example.org", own: true } }),
                 Object.assign({}, root.row, { id: "cloud/home", name: "Home", place: "cloud.example.org", events: true, tasks: true, server: { server: "caldav", server_name: "cloud.example.org", own: true } }),
-                Object.assign({}, root.row, { id: "cloud/sams-chores", name: "Sam’s chores", place: "cloud.example.org", whose: "shared", events: false, tasks: true, server: { server: "caldav", server_name: "cloud.example.org", own: false } })
+                Object.assign({}, root.row, { id: "cloud/sams-chores", name: "Sam’s chores", place: "cloud.example.org", whose: "shared", events: false, tasks: true, server: { server: "caldav", server_name: "cloud.example.org", own: false } }),
+                Object.assign({}, root.row, { id: "gone/tasks", name: "Synced tasks", place: "gone", events: false, tasks: true, server: { server: "caldav", server_name: "dav.example.org", own: false, orphan: true } })
             ] })
             test.waitForRendering(setup)
             verify(!root.named(line(setup, 0), "agendaBusy")[0].visible, "a list of tasks alone: no busy time")
             compare(root.named(line(setup, 0), "agendaBusyLine")[0].text, "agenda-busy-tasks", "said why, whole on a phone")
             const chores = card(setup, "cloud/chores")
-            verify(shownIn(chores, "agendaRename").length === 0 && shownIn(chores, "agendaRemove").length === 0, "Tasks ⚙'s")
+            verify(shownIn(chores, "agendaRename").length === 1, "yours: renamed here")
+            const remove = shownIn(chores, "agendaRemove")[0]
+            compare(remove.text, "agenda-remove")
+            mouseClick(remove)
+            const removal = setup.removalOpen()
+            tryCompare(removal, "opened", true)
+            compare(removal.place, "cloud/chores", "the same removal card")
+            removal.close()
+            tryCompare(removal, "visible", false)
             const home = card(setup, "cloud/home")
             verify(shownIn(home, "agendaRename").length === 1 && shownIn(home, "agendaRemove").length === 1, "a calendar that takes tasks too: here")
             const sams = card(setup, "cloud/sams-chores")
-            compare(shownIn(sams, "agendaRemove").length, 0, "someone else's list of tasks: stopped showing in Tasks ⚙")
+            compare(shownIn(sams, "agendaRename").length, 0, "someone else's: not renamed")
+            compare(shownIn(sams, "agendaRemove")[0].text, "agenda-stop-showing", "someone else's list of tasks: stopped showing")
+            const gone = card(setup, "gone/tasks")
+            compare(shownIn(gone, "agendaRename").length, 0, "an account no longer set up: not renamed")
+            compare(shownIn(gone, "agendaRemove")[0].text, "agenda-remove", "an account no longer set up: removed from this device")
             closeCard(setup)
         }
 
