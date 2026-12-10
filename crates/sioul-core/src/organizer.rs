@@ -2049,6 +2049,39 @@ mod tests {
         assert_eq!(crate::agenda::answers(&written).get(work).map(String::as_str), Some("ACCEPTED"), "{written}");
     }
 
+    /// The wiring of an invitation between your own addresses, with two
+    /// accounts as the configuration and the servers say them (review of
+    /// the care-invites branch, B2): each account's addresses, the one its
+    /// server lists too; the address an invitation asks, another of the
+    /// organizer's own account included.
+    #[test]
+    fn an_invitation_is_answered_as_the_address_it_asks() {
+        crate::config::stand_ins_only();
+        let (home, work, alias) = ("me@b1home.example", "me@b1work.example", "alias@b1home.example");
+        let config: crate::config::Config = toml::from_str(&format!("[[account]]\nid = \"b1-home\"\nkind = \"dav\"\naddress = \"{home}\"\nhost = \"h.example\"\n\n[[account]]\nid = \"b1-work\"\nkind = \"dav\"\naddress = \"{work}\"\nhost = \"w.example\"\n")).unwrap();
+        let scheduling = crate::config::state_dir().join("dav").join("b1-home").join("scheduling.toml");
+        std::fs::create_dir_all(scheduling.parent().unwrap()).unwrap();
+        std::fs::write(&scheduling, format!("addresses = [\"mailto:{}\", \"{home}\"]\n", alias.to_uppercase())).unwrap();
+        assert_eq!(crate::agenda::account_addresses(&config, "b1-home"), [home, alias], "its own address, then what its server lists");
+        assert_eq!(crate::agenda::account_addresses(&config, "b1-work"), [work]);
+        assert!(crate::agenda::account_addresses(&config, "nowhere").is_empty());
+        let meeting = |guests: &[&str]| {
+            let lines: String = guests.iter().map(|g| format!("ATTENDEE;PARTSTAT=NEEDS-ACTION;RSVP=TRUE:mailto:{g}\r\n")).collect();
+            format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nMETHOD:REQUEST\r\nBEGIN:VEVENT\r\nUID:b1-meeting\r\nDTSTAMP:20261201T000000Z\r\nDTSTART:20261215T090000Z\r\nDTEND:20261215T100000Z\r\nSEQUENCE:0\r\nSUMMARY:Planning\r\nORGANIZER:mailto:{home}\r\n{lines}END:VEVENT\r\nEND:VCALENDAR\r\n")
+        };
+        let sent = meeting(&[work, alias]);
+        let (home_here, work_here) = (crate::agenda::account_addresses(&config, "b1-home"), crate::agenda::account_addresses(&config, "b1-work"));
+        // The address asked: the work account's own; at home, the alias, never the organizer.
+        assert_eq!(crate::agenda::invited_as(&sent, &work_here, work), work);
+        assert_eq!(crate::agenda::invited_as(&sent, &home_here, home), alias, "another address of the organizer's own account");
+        assert_eq!(crate::agenda::invited_as(&meeting(&["anne@example.net"]), &home_here, home), home, "no address of the account asked: its own");
+        let stranger = sent.replace(&format!("ORGANIZER:mailto:{home}"), "ORGANIZER:mailto:anne@example.net").replace(&format!("mailto:{work}"), &format!("mailto:{home}"));
+        assert_eq!(crate::agenda::invited_as(&stranger, &home_here, home), home, "the account's own address first, when asked");
+        let own: Vec<String> = vec![home.into(), work.into(), alias.into()];
+        assert!(crate::agenda::from_your_other_address(&sent, &crate::agenda::invited_as(&sent, &home_here, home), &own), "the alias asked is answered as a guest, never adopted");
+        let _ = std::fs::remove_file(&scheduling);
+    }
+
     fn guest(address: &str, name: &str) -> Guest {
         Guest { address: address.into(), name: name.into() }
     }

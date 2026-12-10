@@ -2002,9 +2002,15 @@ pub(crate) fn answer(qt: &QtThread, shared: &Arc<Shared>, key: &str, answer: &st
     let zone = sioul_core::zone::current();
     let asked = agenda::invitation(&text, &zone).ok_or_else(|| tr().text("agenda-gone", None))?;
     let known = find_uid(&asked.uid);
+    // The address asked: the account's own, or another address of the same account the
+    // invitation names (review of the care-invites branch, B2); the answer goes as it.
+    let config = load_config();
+    let account = config.account_of(&path).cloned();
+    let here = account.as_ref().map(|a| agenda::account_addresses(&config, &a.id)).unwrap_or_default();
+    let me = agenda::invited_as(&text, &here, account.as_ref().and_then(|a| a.address.as_deref()).unwrap_or_default());
     // From another of your addresses to this one (TODO 5at): an invitation to this address,
     // answered from it, never adopted as a meeting you organize.
-    let yours_to_yours = agenda::from_your_other_address(&text, &load_config().account_of(&path).and_then(|a| a.address.clone()).unwrap_or_default(), &agenda::own_addresses());
+    let yours_to_yours = agenda::from_your_other_address(&text, &me, &agenda::own_addresses());
     match answer {
         "remove" => {
             // Your answer to its cancellation: the one path that takes a meeting with
@@ -2064,7 +2070,6 @@ pub(crate) fn answer(qt: &QtThread, shared: &Arc<Shared>, key: &str, answer: &st
             // nor a second copy beside it (TODO 5at).
             let organizer_copy = yours_to_yours && find_guest_copy(&asked.uid).is_none() && known.is_some();
             let known = if yours_to_yours { find_guest_copy(&asked.uid) } else { known };
-            let me = load_config().account_of(&path).and_then(|a| a.address.clone()).unwrap_or_default();
             // Your answer made before anything is written: one that cannot be made writes nothing (can-wait 4).
             let reply = if answer == "add" { None } else { Some(agenda::reply(&text, &me, &answer.to_ascii_uppercase()).ok_or_else(|| tr().text("agenda-gone", None))?) };
             // A copy in a calendar you only read is never written: its server keeps it, and your answer goes all the same.
@@ -2105,7 +2110,7 @@ pub(crate) fn answer(qt: &QtThread, shared: &Arc<Shared>, key: &str, answer: &st
                 }
             }
             if let Some(ics) = reply {
-                send_answer(qt, shared, &path, &ics, &asked, answer)?;
+                send_answer(qt, shared, &path, &me, &ics, &asked, answer)?;
             }
             if older {
                 tell(qt, shared, tr().text(if answer == "add" { "invitation-older-added" } else { "invitation-older" }, None));
@@ -2113,7 +2118,7 @@ pub(crate) fn answer(qt: &QtThread, shared: &Arc<Shared>, key: &str, answer: &st
                 return Ok(());
             }
         }
-        _ => send_answer(qt, shared, &path, &agenda::reply(&text, &load_config().account_of(&path).and_then(|a| a.address.clone()).unwrap_or_default(), &answer.to_ascii_uppercase()).ok_or_else(|| tr().text("agenda-gone", None))?, &asked, answer)?,
+        _ => send_answer(qt, shared, &path, &me, &agenda::reply(&text, &me, &answer.to_ascii_uppercase()).ok_or_else(|| tr().text("agenda-gone", None))?, &asked, answer)?,
     }
     tell(qt, shared, tr().text(&format!("invitation-{answer}"), None));
     // Accepted or added, it takes its time in the plan at once, not after the
@@ -2124,10 +2129,14 @@ pub(crate) fn answer(qt: &QtThread, shared: &Arc<Shared>, key: &str, answer: &st
 }
 
 /// The REPLY (`ics`, made by `agenda::reply`) to the organizer, through the account the invitation came to.
-fn send_answer(qt: &QtThread, shared: &Arc<Shared>, message: &Path, ics: &str, asked: &agenda::Invitation, answer: &str) -> Result<(), String> {
+/// Sent from the account the invitation came to, as `me`, the address it
+/// asked (`agenda::invited_as`): the account's own address, or another the
+/// account is known by, so that its organizer reads the answer as that
+/// guest's (`organized::replied` asks its From to be the guest's).
+fn send_answer(qt: &QtThread, shared: &Arc<Shared>, message: &Path, me: &str, ics: &str, asked: &agenda::Invitation, answer: &str) -> Result<(), String> {
     let config = load_config();
     let account = config.account_of(message).cloned().ok_or_else(|| tr().text("mail-no-account", None))?;
-    let me = account.address.clone().unwrap_or_default();
+    let me = if agenda::account_addresses(&config, &account.id).contains(&me.trim().to_lowercase()) { me.trim().to_string() } else { account.address.clone().unwrap_or_default() };
     let name = account.name.clone().unwrap_or_default();
     let sentence = say(&format!("invitation-sentence-{answer}"), &[("name", if name.is_empty() { me.clone() } else { name.clone() }), ("summary", asked.summary.clone())]);
     let subject = say(&format!("invitation-subject-{answer}"), &[("summary", asked.summary.clone())]);
