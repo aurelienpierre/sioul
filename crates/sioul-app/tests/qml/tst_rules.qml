@@ -132,7 +132,9 @@ Item {
         }
         function rulePreview(rule) {
             mock.calls.push({ what: "rulePreview", rule: JSON.parse(rule) })
-            mock.rulesPreviewed(JSON.stringify({ asked: rule, count: 2, past: true, text: "2 messages in the last 30 days:", lines: ["12 Nov, Tax office: “Notice” — tie it", "20 Nov, Tax office: “Reminder” — tie it"] }))
+            // As Sioul says it: "also for these" never for what acts on the server as mail arrives (phase 7).
+            const server = ["auto-reply", "trash"].includes(JSON.parse(rule).then.action)
+            mock.rulesPreviewed(JSON.stringify({ asked: rule, count: 2, past: !server, text: "2 messages in the last 30 days:", lines: ["12 Nov, Tax office: “Notice” — tie it", "20 Nov, Tax office: “Reminder” — tie it"] }))
         }
         function saveRule(rule, also) {
             mock.calls.push({ what: "saveRule", rule: JSON.parse(rule), also: also })
@@ -940,6 +942,10 @@ Item {
                     verify(find(find(form.contentItem, "ruleParam:period"), "ruleValueNumber").visible, "its period, a number")
                     action.activated(action.model.findIndex(m => m.text === "move it to the trash"))
                     compare(form.draft.then.action, "trash", "the trash, offered now")
+                    if (width === 412) {
+                        tryVerify(() => calls("rulePreview").some(c => c.rule.then.action === "trash") && form.preview !== null, 2000)
+                        verify(!find(form.contentItem, "ruleAlsoPast").visible, "no \"also for the last 30 days\" for a server's action")
+                    }
                     compare(past(form.contentItem, []).join("; "), "", "nothing past the window's edge at " + width)
                     form.close()
                     tryVerify(() => !form.opened)

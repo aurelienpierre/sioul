@@ -318,8 +318,10 @@ fn lately(acts: &Acts, rule: &str, names: &words::Names) -> Vec<Lately> {
                     say(id, &[("when", when), ("line", words::act_line(&act, names, tr()))])
                 }
             };
-            // A call's time added to its person's task has no Undo of its own (the task is yours to edit).
-            Lately { line, undo: state == State::Done && act.wrote && act.act != "joined", not_this: state == State::Waiting, object: act.object.clone(), act }
+            // A call's time added to its person's task has no Undo of its own (the task is yours to edit);
+            // nor what a rule did on the server at a fetch (a reply sent cannot be taken back, a message
+            // moved is put back by the fetch's own Undo, in the status line).
+            Lately { line, undo: state == State::Done && act.wrote && act.act != "joined" && !declare::at_fetch_act(&act.act), not_this: state == State::Waiting, object: act.object.clone(), act }
         })
         .collect()
 }
@@ -869,7 +871,15 @@ fn previewed(asked: String, rule: &Rule, would: &[engine::Would]) -> Previewed {
         lines.push(tr().text("rules-preview-more", Some(&tr().counted(acting.len() - NAMED))));
     }
     let text = if acting.is_empty() { tr().text("rules-preview-none", None) } else { tr().text("rules-preview-some", Some(&tr().counted(acting.len()))) };
-    Previewed { asked, count: acting.len(), text, lines, past: !acting.is_empty() && rule.then.action != "tell" }
+    Previewed { asked, count: acting.len(), text, lines, past: past_offered(rule, acting.len()) }
+}
+
+/// Whether "also for these N messages" is offered under a rule's preview:
+/// only where acting on mail already here does something; never for "tell",
+/// which tells only what comes, nor for what acts on the server as mail
+/// arrives (phase 7: the fetch alone does it, never on mail already here).
+fn past_offered(rule: &Rule, acting: usize) -> bool {
+    acting > 0 && rule.then.action != "tell" && !declare::at_fetch(&rule.then.kind, &rule.then.action)
 }
 
 /// What a rule about calls would have done with the phones' calls of the
@@ -1472,6 +1482,26 @@ pub(crate) fn from_preset(id: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// What a rule did on the server at a fetch has no Undo in its history
+    /// (a reply sent cannot be taken back), and its preview offers no "also
+    /// for the last 30 days"; a rule's other acts keep both.
+    #[test]
+    fn a_server_act_has_no_undo_and_no_past() {
+        let act = |name: &str, wrote: bool| Act { at: 1, rule: "r".into(), object: format!("mid:{name}@example.org#arrives-home"), act: name.into(), result: format!("x-{name}"), wrote, depth: 1, ..Act::default() };
+        let acts = Acts::of(vec![act("reply", true), act("reply", false), act("mail-trash", true), act("mail-move-to-folder", true), act("task", true)]);
+        let lines = lately(&acts, "r", &words::Names::default());
+        assert_eq!(lines.len(), 5);
+        for line in &lines {
+            assert_eq!(line.undo, line.act.act == "task", "{}", line.act.act);
+        }
+        let rule = |kind: &str, action: &str| Rule { then: store::Then { kind: kind.into(), action: action.into(), ..store::Then::default() }, ..Rule::default() };
+        for action in ["auto-reply", "trash", "move-to-folder", "archive", "mark-read", "flag", "keyword", "junk"] {
+            assert!(!past_offered(&rule("message", action), 3), "{action}");
+        }
+        assert!(past_offered(&rule("task", "make"), 3) && !past_offered(&rule("task", "make"), 0));
+        assert!(!past_offered(&rule("message", "tell"), 3));
+    }
 
     /// The presets offered when making a rule: each named in every
     /// language, said by its parts, ★ only when a rule of yours does
