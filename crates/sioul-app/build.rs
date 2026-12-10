@@ -339,6 +339,7 @@ fn main() {
         "qml/style/StyleCheckBox.qml",
         "qml/style/StyleRadioButton.qml",
         "qml/style/StyleSpinBox.qml",
+        "qml/style/StyleItemDelegate.qml",
         // colour: the effect drawing a site in the screen's colours (docs/colour.md), on computers only, as the Sites page.
         "qml/ColourEffect.qml",
     ];
