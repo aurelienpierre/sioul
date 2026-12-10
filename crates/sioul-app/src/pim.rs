@@ -1895,7 +1895,8 @@ struct InvitationView {
     /// "REQUEST": answer; "CANCEL": take it out; "PUBLISH": add.
     method: String,
     summary: String,
-    /// "Thursday 8 October, 10:00 – 11:00".
+    /// "Thursday 8 October, 10:00 – 11:00"; on another clock, both
+    /// ("Thursday 8 October, 10:00 – 11:00 here · 04:00 – 05:00 New York").
     when: String,
     location: String,
     organizer: String,
@@ -1921,12 +1922,8 @@ pub(crate) fn invitation(key: &str) -> String {
         let Some(line) = crate::children::replied(&text, &message, &trusted, &config.own_domains()).or_else(|| crate::organized::replied(&text, &message, &trusted, &config.own_domains())) else { return String::new() };
         return json(&InvitationView { method: asked.method, summary: line, when: String::new(), location: String::new(), organizer: String::new(), known: true });
     }
-    let at = |t: i64| Timestamp::from_second(t).map(|t| t.to_zoned(zone.clone())).ok();
-    let when = match (at(asked.start), at(asked.end)) {
-        (Some(start), _) if asked.all_day => tr().day(start.date()),
-        (Some(start), Some(end)) => format!("{}, {} – {}", tr().day(start.date()), start.strftime("%H:%M"), end.strftime("%H:%M")),
-        _ => String::new(),
-    };
+    // Its own clock beside yours when it is another (`agenda::invitation_when`).
+    let when = agenda::invitation_when(&text, &asked, &zone, tr());
     json(&InvitationView { method: asked.method, summary: asked.summary, when, location: asked.location, organizer: asked.organizer, known: find_uid(&asked.uid).is_some() })
 }
 

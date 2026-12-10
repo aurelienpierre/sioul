@@ -3581,6 +3581,28 @@ pub struct Invitation {
     pub attendees: Vec<Attendee>,
 }
 
+/// When an invitation's meeting is, as its card in the reader says it, on
+/// the clock shown (`zone`): "Friday 15 January, 10:00 – 10:30"; an
+/// invitation written on another clock says both, as the event card does
+/// (`timeline::both_times`): "10:00 – 10:30 here · 04:00 – 04:30 New York".
+/// One written on the clock shown, or in UTC once (most servers' way), says
+/// no zone (the conservative choice of 10 December 2026: the time shown is
+/// always yours, as in every view; another clock is said only where it
+/// differs, so that the card never adds words that change nothing). `text`
+/// is the invitation's calendar, `asked` what `invitation` read of it.
+pub fn invitation_when(text: &str, asked: &Invitation, zone: &TimeZone, tr: &crate::i18n::Translator) -> String {
+    let at = |t: i64| Timestamp::from_second(t).map(|t| t.to_zoned(zone.clone())).ok();
+    let (Some(start), end) = (at(asked.start), at(asked.end)) else { return String::new() };
+    if asked.all_day {
+        return tr.day(start.date());
+    }
+    let Some(end) = end else { return String::new() };
+    let here = format!("{} – {}", start.strftime("%H:%M"), end.strftime("%H:%M"));
+    let clock = Some(clock_of_text(text, zone)).filter(|c| *c != crate::zone::name_of(zone, start.timestamp())).unwrap_or_default();
+    let both = crate::timeline::both_times(&here, asked.start, asked.end, &clock, tr);
+    format!("{}, {}", tr.day(start.date()), if both.is_empty() { here } else { both })
+}
+
 /// What an invitation asks, from the text of its `text/calendar` part; times
 /// without a zone are taken in `zone`, yours.
 pub fn invitation(text: &str, zone: &TimeZone) -> Option<Invitation> {
@@ -5023,6 +5045,29 @@ mod tests {
         };
         assert!(!declined(&["me@example.org"]), "your work address declining is a guest's answer to the meeting you organize");
         assert!(declined(&["me@work.example"]), "on the work calendar's copy it is yours");
+    }
+
+    /// An invitation's card says another clock beside yours only when it is
+    /// another (`invitation_when`, the conservative choice of 10 December 2026).
+    #[test]
+    fn an_invitation_says_its_clock_when_it_is_another() {
+        let tr = crate::i18n::Translator::new("en");
+        let asked = |dtstart: &str, dtend: &str| format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nMETHOD:REQUEST\r\nBEGIN:VEVENT\r\nUID:zone-1\r\nDTSTAMP:20261210T120000Z\r\n{dtstart}\r\n{dtend}\r\nSUMMARY:Review\r\nORGANIZER:mailto:boss@example.org\r\nATTENDEE;PARTSTAT=NEEDS-ACTION:mailto:me@example.org\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n");
+        let when = |text: &str, zone: &TimeZone| {
+            let read = invitation(text, zone).expect("an invitation");
+            invitation_when(text, &read, zone, &tr)
+        };
+        let paris_text = asked("DTSTART;TZID=Europe/Paris:20270115T100000", "DTEND;TZID=Europe/Paris:20270115T103000");
+        let here = when(&paris_text, &paris());
+        assert!(here.ends_with("10:00 – 10:30") && !here.contains("here"), "on the clock shown, no zone: {here}");
+        let new_york = TimeZone::get("America/New_York").unwrap();
+        let away = when(&paris_text, &new_york);
+        assert!(away.contains("04:00 – 04:30 here") && away.contains("10:00 – 10:30 Paris"), "from another clock, both: {away}");
+        let utc_text = asked("DTSTART:20270115T090000Z", "DTEND:20270115T093000Z");
+        let utc = when(&utc_text, &paris());
+        assert!(utc.ends_with("10:00 – 10:30") && !utc.contains("UTC"), "written in UTC once: yours alone: {utc}");
+        let all_day = asked("DTSTART;VALUE=DATE:20270115", "DTEND;VALUE=DATE:20270116");
+        assert!(!when(&all_day, &paris()).contains(':'), "a whole day says its day alone");
     }
 
     /// Your own answer on an event's card (`own_answer`): none on a meeting you
