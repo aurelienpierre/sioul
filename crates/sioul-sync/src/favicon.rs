@@ -41,12 +41,15 @@ fn agent() -> ureq::Agent {
 }
 
 /// The page's address after its redirects, and its HTML (its first 2 MB).
+/// A page that refuses (a site's guard against programs, a 403) still says
+/// where its redirects led, with no HTML: its `/favicon.ico` is asked there
+/// (paypal.fr leads to www.paypal.com, whose page refuses and whose icon does not).
 fn page(url: &str) -> Option<(String, String)> {
     let mut answer = agent().get(url).header("User-Agent", AGENT).header("Accept", "text/html").call().ok()?;
-    if !answer.status().is_success() {
-        return None;
-    }
     let final_url = answer.get_uri().to_string();
+    if !answer.status().is_success() {
+        return Some((final_url, String::new()));
+    }
     let html = answer.body_mut().with_config().limit(2 * 1024 * 1024).read_to_string().ok()?;
     Some((final_url, html))
 }
