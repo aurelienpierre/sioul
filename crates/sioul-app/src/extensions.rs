@@ -2981,9 +2981,8 @@ mod tests {
     use super::*;
 
     /// A list an extension's sets go into says which extension and which sets,
-    /// by the names this device keeps (her list « Qui vous sont confiés », made
-    /// for GitHub's four sets on 3 December 2026, said nowhere until 10
-    /// December); one this device does not hold is named by its id; another
+    /// by the names this device keeps (a list made for an extension's
+    /// four sets on 3 December 2026, said nowhere until 10 December); one this device does not hold is named by its id; another
     /// list says nothing.
     #[test]
     fn a_list_says_which_extension_fills_it() {

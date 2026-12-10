@@ -2330,8 +2330,8 @@ mod tests {
     /// A calendar whose own sync did not go through is said of itself alone,
     /// with its reason; an address book is no agenda's row; an account whose
     /// sync did not go through at all is said of every row; a wait its
-    /// server asked for, and a sync that went through, say nothing (her
-    /// Murena account, 10 December 2026).
+    /// server asked for, and a sync that went through, say nothing (a
+    /// real account, 10 December 2026).
     #[test]
     fn a_calendar_that_failed_is_said_of_itself_alone() {
         let refused = SyncError::Said(sioul_sync::said::NOT_TAKEN, "Laundry (PUT https://cloud.example.org/cal/plan/x.ics: 500)".into());

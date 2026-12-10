@@ -859,7 +859,7 @@ pub struct Report {
     /// this time, each with its kind, its folder id and its first problem
     /// (also among `problems`): what each one's row says, rather than the
     /// whole account said as failed when one of its calendars did not go
-    /// through (her Murena account, 10 December 2026: one task of one list
+    /// through (a real account, 10 December 2026: one task of one list
     /// refused, every agenda of the account read "did not go through").
     pub failed: Vec<(Kind, String, SyncError)>,
     /// Invitations answered on another device first, and otherwise: each
@@ -2438,7 +2438,7 @@ fn push(client: &Client, kind: Kind, dir: &Path, listed: &Listed, state: &mut St
                 refused.get_or_insert(refusal(listed, &text, &format!("PUT {href}"), status, &answer.body));
             }
             // Passing (5xx, 429, 507…): not yet known there, sent again at the next sync, said by
-            // its title (a task of hers sent again at every sync, 10 December 2026: only its
+            // its title (a task sent again at every sync on a real account, 10 December 2026: only its
             // address was said, on the account's line alone).
             status => {
                 report.passing += 1;
@@ -5879,7 +5879,7 @@ mod tests {
         let [(Kind::Calendars, id, SyncError::Said(code, detail))] = report.failed.as_slice() else { panic!("{:?}", report.failed) };
         assert_eq!((id.as_str(), *code), ("plan", crate::said::NOT_TAKEN));
         assert!(detail.starts_with("Do the laundry (PUT ") && detail.ends_with(": 500)"), "{detail}");
-        let fr = report.failed[0].2.sentence(&sioul_core::i18n::Translator::new("fr"), "Murena");
+        let fr = report.failed[0].2.sentence(&sioul_core::i18n::Translator::new("fr"), "Example");
         assert!(fr.contains("«\u{202f}Do the laundry") && !fr.contains("sync-said"), "{fr}");
         assert!(!dav.items("plan").contains_key("other-name.ics"));
         refusing.store(false, std::sync::atomic::Ordering::Relaxed);

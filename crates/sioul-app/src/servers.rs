@@ -105,8 +105,8 @@ pub(crate) fn line_of(config: &Config, collection: &Collection, agenda: &Agenda)
 }
 
 /// Where an agenda or a list comes from, in sentences (Agenda ⚙'s card,
-/// Tasks ⚙ ▸ Task lists; 10 December 2026: « Synced tasks » read as one of
-/// hers, « Qui vous sont confiés » tied to what the window never said): made
+/// Tasks ⚙ ▸ Task lists; 10 December 2026: a test's leftover list read as a
+/// real one, a list made for an extension tied to what the window never said): made
 /// in Sioul and kept on your devices; on your account, its server named;
 /// someone else's, shared with your account; left here by an account no
 /// longer set up, which no removal tells; then each extension that puts its

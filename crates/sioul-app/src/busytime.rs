@@ -180,8 +180,8 @@ pub(crate) fn synced_now(account: &str) {
 /// What an account's last sync of its calendars said went wrong, for
 /// Agenda ⚙'s rows (`pim::reported`): the whole account (its password, its
 /// server out of reach), each row of it saying why; or some of its calendars
-/// alone, by folder id, each saying its own reason, the others synced (her
-/// Murena account, 10 December 2026: one task of one list not taken, and
+/// alone, by folder id, each saying its own reason, the others synced (a
+/// real account, 10 December 2026: one task of one list not taken, and
 /// every agenda and list of the account read "did not go through").
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum DavSaid {
