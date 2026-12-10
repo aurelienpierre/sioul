@@ -902,6 +902,58 @@ Item {
             }
         }
 
+        // Phase 7: a message's actions on its server, by their declarations: the automatic reply's text
+        // as several lines, its period a number, "then stop" a switch; at a phone's and a computer's width.
+        function test_server_actions_in_the_editor() {
+            const before = JSON.parse(JSON.stringify(mock.catalogue))
+            const added = JSON.parse(JSON.stringify(mock.catalogue))
+            const stop = { id: "stop", name: "Then stop", value: "flag", required: false, fixed: true, from: [] }
+            added.types[0].actions = added.types[0].actions.filter(a => a.id !== "trash").concat([
+                { id: "trash", group: "self", name: "move it to the trash", available: true, phase: 7, after: ["message/arrives"], params: [stop] },
+                { id: "auto-reply", group: "make", name: "send an automatic reply", available: true, phase: 7, after: ["message/arrives"],
+                  params: [{ id: "text", name: "The reply's text", value: "paragraph", required: false, fixed: true, from: [] },
+                           { id: "period", name: "Days between two replies to one sender", value: "number", required: false, fixed: true, from: [] }, stop] }])
+            mock.catalogue = added
+            try {
+                for (const width of [412, 1000]) {
+                    root.width = width
+                    tab.edit(JSON.parse(mock.ruleFromMessage("/mail/cur/1")))
+                    const form = editor()
+                    tryVerify(() => form.opened)
+                    // The test's window keeps a phone's size: the editor laid out at a computer's width by hand.
+                    if (width > 412)
+                        form.width = 640
+                    compare(form.narrow, width < 520, "the editor at " + width)
+                    const action = find(form.contentItem, "ruleAction")
+                    action.activated(action.model.findIndex(m => m.text === "send an automatic reply"))
+                    compare([form.draft.then.type, form.draft.then.action].join("/"), "message/auto-reply")
+                    const text = find(find(form.contentItem, "ruleParam:text"), "ruleValueParagraph")
+                    tryVerify(() => text !== null && text.visible, 2000, "the reply's text, several lines")
+                    text.text = "Away until {until}.\nBack on {back}."
+                    text.editingFinished()
+                    compare(form.draft.then.with.text, "Away until {until}.\nBack on {back}.")
+                    const flag = find(find(form.contentItem, "ruleParam:stop"), "ruleValueFlag")
+                    verify(flag !== null && flag.visible && !flag.checked, "then stop: a switch, off")
+                    flag.toggle()
+                    flag.toggled()
+                    compare(form.draft.then.with.stop, true)
+                    verify(find(find(form.contentItem, "ruleParam:period"), "ruleValueNumber").visible, "its period, a number")
+                    action.activated(action.model.findIndex(m => m.text === "move it to the trash"))
+                    compare(form.draft.then.action, "trash", "the trash, offered now")
+                    compare(past(form.contentItem, []).join("; "), "", "nothing past the window's edge at " + width)
+                    form.close()
+                    tryVerify(() => !form.opened)
+                }
+            } finally {
+                root.width = 412
+                const form = editor()
+                form.width = Qt.binding(() => Math.min(640, (form.parent ? form.roomWidth : 640) - 2 * form.theme.gap))
+                if (form.opened)
+                    form.close()
+                mock.catalogue = before
+            }
+        }
+
         // Then: an action across types, a parameter fixed or taken from the message; the
         // preview's count; Save sends the rule as edited, the past unticked.
         function test_an_action_its_parameters_the_preview_and_save() {
