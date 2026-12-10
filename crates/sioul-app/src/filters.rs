@@ -514,6 +514,17 @@ pub(crate) fn after_fetch(account: &Account, new: &[PathBuf], first: bool) -> Fi
     if done.replies > 0 {
         lines.push(tr().text("rules-replies-sent", Some(&tr().counted(done.replies))));
     }
+    let address = account.address.clone().unwrap_or_else(|| account.id.clone());
+    // A reply that could not go is said, with why: else the rule seems to answer while it answers nobody.
+    if done.replies_failed > 0 {
+        lines.push(tr().text("rules-replies-failed", Some(&tr().counted(done.replies_failed))));
+        lines.extend(done.reply_error.as_ref().map(|e| e.sentence(tr(), &address)));
+    }
+    if done.replies_unmarked > 0 {
+        let mut args = sioul_core::i18n::args();
+        args.set("account", address);
+        lines.push(tr().text("rules-replies-no-keywords", Some(&args)));
+    }
     Filtered { acted: done.acted.len(), problem: failures(&done).unwrap_or_default(), tell: done.to_tell(), said: lines.join(" "), trashed }
 }
 
