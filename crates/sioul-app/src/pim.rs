@@ -2063,8 +2063,13 @@ pub(crate) fn answer(qt: &QtThread, shared: &Arc<Shared>, key: &str, answer: &st
             return Ok(());
         }
         "accepted" | "tentative" | "add" => {
-            let calendar = agenda::default_calendar().ok_or_else(|| tr().text("dav-no-calendar", None))?;
+            // From another of your addresses, a new copy goes only into a calendar of the
+            // address asked, where it reads as a guest's (`agenda::guest_calendar`): any
+            // other would read it as a meeting you organize, and its server would invite
+            // again (review of the care-invites branch, B1). None here: your answer alone.
+            let calendar = if yours_to_yours { agenda::guest_calendar(&text, &me) } else { Some(agenda::default_calendar().ok_or_else(|| tr().text("dav-no-calendar", None))?) };
             let mut older = false;
+            let mut alone = false;
             // From another of your addresses: into the copy kept as a guest, if any; never into the
             // meeting you organize, which reads this answer once it arrives (`organized::replied`),
             // nor a second copy beside it (TODO 5at).
@@ -2100,7 +2105,13 @@ pub(crate) fn answer(qt: &QtThread, shared: &Arc<Shared>, key: &str, answer: &st
                             agenda::Answered::Refused => return Err(tr().text("invitation-update-refused", None)),
                         }
                     }
-                    None => Some((agenda::new_path(&calendar), if answer == "add" { agenda::stored(&text) } else { agenda::stored_answered(&text, &me, &partstat) })),
+                    None => match &calendar {
+                        Some(calendar) => Some((agenda::new_path(calendar), if answer == "add" { agenda::stored(&text) } else { agenda::stored_answered(&text, &me, &partstat) })),
+                        None => {
+                            alone = true;
+                            None
+                        }
+                    },
                 };
                 if let Some((target, kept)) = written {
                     vdir::store_item(&target, &kept)?;
@@ -2111,6 +2122,11 @@ pub(crate) fn answer(qt: &QtThread, shared: &Arc<Shared>, key: &str, answer: &st
             }
             if let Some(ics) = reply {
                 send_answer(qt, shared, &path, &me, &ics, &asked, answer)?;
+            }
+            if alone {
+                tell(qt, shared, tr().text(if answer == "add" { "invitation-added-elsewhere" } else { "invitation-sent-alone" }, None));
+                show_pim(qt, shared);
+                return Ok(());
             }
             if older {
                 tell(qt, shared, tr().text(if answer == "add" { "invitation-older-added" } else { "invitation-older" }, None));

@@ -1118,6 +1118,37 @@ pub fn invited_as(text: &str, here: &[String], fallback: &str) -> String {
     first.unwrap_or_else(|| fallback.trim().to_string())
 }
 
+/// The writable calendars a new event may go into, as `default_calendar_of` takes them.
+fn writable_calendars() -> Vec<Collection> {
+    // Never a calendar of busy blocks Sioul keeps for your availability.
+    let mirrors = crate::availability::mirror_places();
+    vdir::collections(Kind::Calendars).into_iter().filter(|c| !c.read_only && c.holds("VEVENT") && !mirrors.iter().any(|(a, id)| *a == c.account && *id == c.id)).collect()
+}
+
+/// The calendar where the copy of a meeting one of your addresses organizes
+/// goes when another of them, `me`, accepts it and this device holds no copy
+/// yet (review of the care-invites branch, B1): a writable calendar (the
+/// one chosen for new events first, `chosen`) of an account known by `me`
+/// and not by the meeting's organizer, where the copy reads as a guest's
+/// (`guest_copy`). None when no such calendar is here: any other would read
+/// the copy as a meeting you organize, and its server would invite again.
+pub fn guest_calendar_of(config: &crate::config::Config, chosen: Option<&str>, text: &str, me: &str) -> Option<Collection> {
+    let me = me.trim().to_lowercase();
+    let fits = |c: &Collection| {
+        let here = account_addresses(config, &c.account);
+        here.contains(&me) && guest_copy(text, &here)
+    };
+    let writable: Vec<Collection> = writable_calendars().into_iter().filter(fits).collect();
+    chosen.and_then(|id| writable.iter().find(|c| format!("{}/{}", c.account, c.id) == id)).or(writable.first()).cloned()
+}
+
+/// `guest_calendar_of` with the configuration as it stands.
+pub fn guest_calendar(text: &str, me: &str) -> Option<Collection> {
+    let config = crate::agendas::read_config();
+    let chosen = config.agenda.calendar.clone().filter(|c| !c.trim().is_empty());
+    guest_calendar_of(&config, chosen.as_deref(), text, me)
+}
+
 /// Your addresses as a guest's copy at `path` reads them (`guest_copy_at`):
 /// its organizer's address taken out, so that its organizer's updates and
 /// cancellations reach it as anyone's do (`answered_into`, `cancellation`).
@@ -3455,9 +3486,7 @@ pub fn default_calendar() -> Option<Collection> {
 
 /// `default_calendar`, the choice given.
 pub fn default_calendar_of(chosen: Option<&str>) -> Option<Collection> {
-    // Never a calendar of busy blocks Sioul keeps for your availability.
-    let mirrors = crate::availability::mirror_places();
-    let writable: Vec<Collection> = vdir::collections(Kind::Calendars).into_iter().filter(|c| !c.read_only && c.holds("VEVENT") && !mirrors.iter().any(|(a, id)| *a == c.account && *id == c.id)).collect();
+    let writable = writable_calendars();
     if let Some(found) = chosen.and_then(|id| writable.iter().find(|c| format!("{}/{}", c.account, c.id) == id)) {
         return Some(found.clone());
     }

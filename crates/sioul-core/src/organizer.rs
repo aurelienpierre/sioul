@@ -2050,18 +2050,25 @@ mod tests {
     }
 
     /// The wiring of an invitation between your own addresses, with two
-    /// accounts as the configuration and the servers say them (review of
-    /// the care-invites branch, B2): each account's addresses, the one its
-    /// server lists too; the address an invitation asks, another of the
-    /// organizer's own account included.
+    /// accounts and their calendars as the configuration and the servers
+    /// say them (review of the care-invites branch, B1 and B2): each
+    /// account's addresses, the one its server lists too; the address an
+    /// invitation asks, another of the organizer's own account included;
+    /// the calendar a guest's copy goes into, only one of the address
+    /// asked and not of the organizer, never the one chosen for new events
+    /// when it is the organizer's; none for an address of the organizer's
+    /// own account, nor for an address with no calendar here.
     #[test]
-    fn an_invitation_is_answered_as_the_address_it_asks() {
+    fn a_copy_between_your_own_addresses_goes_only_where_it_reads_as_a_guest_s() {
         crate::config::stand_ins_only();
         let (home, work, alias) = ("me@b1home.example", "me@b1work.example", "alias@b1home.example");
         let config: crate::config::Config = toml::from_str(&format!("[[account]]\nid = \"b1-home\"\nkind = \"dav\"\naddress = \"{home}\"\nhost = \"h.example\"\n\n[[account]]\nid = \"b1-work\"\nkind = \"dav\"\naddress = \"{work}\"\nhost = \"w.example\"\n")).unwrap();
         let scheduling = crate::config::state_dir().join("dav").join("b1-home").join("scheduling.toml");
         std::fs::create_dir_all(scheduling.parent().unwrap()).unwrap();
         std::fs::write(&scheduling, format!("addresses = [\"mailto:{}\", \"{home}\"]\n", alias.to_uppercase())).unwrap();
+        for account in ["b1-home", "b1-work"] {
+            crate::vdir::prepare(crate::vdir::Kind::Calendars, account, "cal", "Cal", None).unwrap();
+        }
         assert_eq!(crate::agenda::account_addresses(&config, "b1-home"), [home, alias], "its own address, then what its server lists");
         assert_eq!(crate::agenda::account_addresses(&config, "b1-work"), [work]);
         assert!(crate::agenda::account_addresses(&config, "nowhere").is_empty());
@@ -2079,6 +2086,18 @@ mod tests {
         assert_eq!(crate::agenda::invited_as(&stranger, &home_here, home), home, "the account's own address first, when asked");
         let own: Vec<String> = vec![home.into(), work.into(), alias.into()];
         assert!(crate::agenda::from_your_other_address(&sent, &crate::agenda::invited_as(&sent, &home_here, home), &own), "the alias asked is answered as a guest, never adopted");
+        // Where a new copy goes: the work account's calendar, whatever is chosen for new events.
+        let place = |c: Option<crate::vdir::Collection>| c.map(|c| format!("{}/{}", c.account, c.id));
+        assert_eq!(place(crate::agenda::guest_calendar_of(&config, None, &sent, work)), Some("b1-work/cal".into()));
+        assert_eq!(place(crate::agenda::guest_calendar_of(&config, Some("b1-home/cal"), &sent, work)), Some("b1-work/cal".into()), "never the organizer's calendar");
+        assert_eq!(place(crate::agenda::guest_calendar_of(&config, None, &sent, alias)), None, "the organizer's own account: it would read as a meeting you organize");
+        assert_eq!(place(crate::agenda::guest_calendar_of(&config, None, &meeting(&["me@elsewhere.example"]), "me@elsewhere.example")), None, "no calendar of the address asked");
+        // Stored there, it reads as a guest's copy, never as a meeting you organize.
+        let copy = crate::agenda::stored_answered(&sent, work, "ACCEPTED");
+        assert!(crate::agenda::guest_copy(&copy, &work_here) && !crate::agenda::guest_copy(&copy, &home_here));
+        for account in ["b1-home", "b1-work"] {
+            let _ = std::fs::remove_dir_all(crate::vdir::Kind::Calendars.root().join(account));
+        }
         let _ = std::fs::remove_file(&scheduling);
     }
 
