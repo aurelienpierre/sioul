@@ -1093,6 +1093,31 @@ pub fn from_your_other_address(text: &str, me: &str, own: &[String]) -> bool {
         })
 }
 
+/// The address an invitation that came to an account asks (`here`: the
+/// account's addresses, `account_addresses`; `fallback`: its own address):
+/// that address when the invitation names it as a guest beside another
+/// organizer, else the first of its guests among `here` that is not its
+/// organizer's address (another address of the same account: review of
+/// the care-invites branch, B2), else `fallback`. The answer goes as it:
+/// its line in the REPLY, its From.
+pub fn invited_as(text: &str, here: &[String], fallback: &str) -> String {
+    let at = |value: &str| address(value).trim().to_lowercase();
+    let own = fallback.trim().to_lowercase();
+    let mut first = None;
+    for part in scheduled_parts(text) {
+        let by = part.organizers.first().map(|o| at(o)).unwrap_or_default();
+        for guest in part.guests.iter().map(|g| at(g)).filter(|g| !g.is_empty() && *g != by) {
+            if guest == own {
+                return fallback.trim().to_string();
+            }
+            if first.is_none() && here.contains(&guest) {
+                first = Some(guest);
+            }
+        }
+    }
+    first.unwrap_or_else(|| fallback.trim().to_string())
+}
+
 /// Your addresses as a guest's copy at `path` reads them (`guest_copy_at`):
 /// its organizer's address taken out, so that its organizer's updates and
 /// cancellations reach it as anyone's do (`answered_into`, `cancellation`).
