@@ -61,7 +61,6 @@
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
 
 /// The part of the leases' folder the logbook lives in: `leases/objects/`.
 pub const PART: &str = "objects";
@@ -97,15 +96,6 @@ const MOST: usize = 200;
 /// claims are left out past it (they can no longer be taken over, only done
 /// here), so that the sealed page stays under `share::SMALL_FILE`.
 const PAGE_MOST: usize = 40 << 10;
-
-/// The page was written since the last ask (`take_written`): a phone sends
-/// it at once, not at its next step.
-static WRITTEN: AtomicBool = AtomicBool::new(false);
-
-/// Whether this process wrote its page of the logbook since the last ask.
-pub fn take_written() -> bool {
-    WRITTEN.swap(false, Ordering::Relaxed)
-}
 
 /// A device's page of the logbook.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -331,9 +321,7 @@ fn write(folder: &Path, key: &[u8; 32], book: &Book) -> Result<(), String> {
     let path = folder_of(folder).join(format!("{}.lease", book.device));
     let sealed = |pad: usize| plain(&Book { pad: ".".repeat(pad), ..book.clone() }).map(|plain| crate::share::seal(key, &bound(&book.device), &plain));
     let pad = crate::share::pad_for(&path, |pad| sealed(pad).map_or(0, |s| s.len() as u64));
-    crate::share::write_atomically(&path, sealed(pad)?.as_bytes())?;
-    WRITTEN.store(true, Ordering::Relaxed);
-    Ok(())
+    crate::share::write_atomically(&path, sealed(pad)?.as_bytes())
 }
 
 /// This device's page changed for one pass at `now`, without writing it.

@@ -511,6 +511,8 @@ pub(crate) struct Filtered {
     pub(crate) tell: Vec<PathBuf>,
     pub(crate) said: String,
     pub(crate) trashed: Vec<(String, sioul_core::card::ImapOrigin)>,
+    /// This device's page of the logbook of claims was written: a phone sends it at once.
+    pub(crate) claims_written: bool,
 }
 
 /// Mail's filters folded into the rules' list, once every device that
@@ -581,7 +583,7 @@ pub(crate) fn after_fetch(account: &Account, new: &[PathBuf], first: bool) -> Fi
         args.set("account", address);
         lines.push(tr().text("rules-replies-no-keywords", Some(&args)));
     }
-    Filtered { acted: done.acted.len(), problem: failures(&done).unwrap_or_default(), tell: done.to_tell(), said: lines.join(" "), trashed }
+    Filtered { acted: done.acted.len(), problem: failures(&done).unwrap_or_default(), tell: done.to_tell(), said: lines.join(" "), trashed, claims_written: done.claims_written }
 }
 
 /// This device's sharing for what must be done once across your devices

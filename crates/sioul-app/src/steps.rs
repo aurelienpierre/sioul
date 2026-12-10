@@ -427,10 +427,9 @@ fn mail_round(exchanged: std::sync::mpsc::Receiver<()>) {
     };
     let _ = exchanged.recv_timeout(EXCHANGE_AT_MOST);
     done.say();
-    let _ = fetching.join();
     // The logbook of claims written by your rules' pass: sent now, not at the next step, so
     // that the others hear this phone's claims and acknowledgements within its quarter of an hour.
-    if sioul_sync::claims::take_written() {
+    if fetching.join().is_ok_and(|fetched| fetched.claims_written) {
         crate::share::claims_now();
     }
     crate::mailnote::close_now();
@@ -497,12 +496,14 @@ impl Exchanged {
 /// moved, what your mail filters do done, its arrivals handed to the new-mail
 /// notifications, told in one notification once every account is fetched
 /// and the step's exchange done (`mail_round`, `mailnote::close_now`), and to
-/// the home screen's card when any came (`homecard::mail_came`); whether any came.
-fn fetch_mail(config: &Config, exchanged: &Exchanged) -> bool {
+/// the home screen's card when any came (`homecard::mail_came`); whether
+/// your rules' pass wrote this phone's page of the logbook of claims.
+fn fetch_mail(config: &Config, exchanged: &Exchanged) -> Fetched {
     let any = std::sync::atomic::AtomicBool::new(false);
+    let written = std::sync::atomic::AtomicBool::new(false);
     std::thread::scope(|scope| {
         for account in config.accounts.iter().filter(|a| a.syncs()) {
-            let any = &any;
+            let (any, written) = (&any, &written);
             scope.spawn(move || {
                 let Ok(password) = sioul_sync::secret::password(account) else { return };
                 match sioul_sync::inbox(account, &password) {
@@ -524,6 +525,7 @@ fn fetch_mail(config: &Config, exchanged: &Exchanged) -> bool {
                         // "Filters"): what they would take quietly is held back from the
                         // notifications, and told as new mail if they could not act on it.
                         let filtered = crate::filters::after_fetch(account, &report.new, report.first);
+                        written.fetch_or(filtered.claims_written, Ordering::Relaxed);
                         if !filtered.problem.is_empty() {
                             eprintln!("sioul: steps: {}: {}", account.id, filtered.problem);
                         }
@@ -543,7 +545,13 @@ fn fetch_mail(config: &Config, exchanged: &Exchanged) -> bool {
     if any {
         crate::homecard::mail_came();
     }
-    any
+    Fetched { claims_written: written.into_inner() }
+}
+
+/// What a step's fetch did (`fetch_mail`): whether this phone's page of the
+/// logbook of claims was written.
+struct Fetched {
+    claims_written: bool,
 }
 
 /// The files another device wrote that the sync app just put in the sharing

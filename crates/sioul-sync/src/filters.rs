@@ -110,6 +110,9 @@ pub struct Done {
     /// Automatic replies owed that no device could send within a day, or
     /// whose account is no longer here: given up, and said.
     pub replies_lost: usize,
+    /// This device's page of the logbook of claims was written (`claims`):
+    /// a phone sends it at once, not at its next step.
+    pub claims_written: bool,
 }
 
 impl Done {
@@ -472,6 +475,7 @@ fn settle_owed(path: &Path, account: &Account, here: &OwedHere, sharing: &Sharin
                 }
                 match logbook.pass(&wanted, now) {
                     Ok(passed) => {
+                        done.claims_written |= passed.wrote;
                         // Another device's reply left behind: this one's to send, when it can.
                         for (object, work) in passed.orphans {
                             if let Ok(reply) = serde_json::from_value::<OwedReply>(work)
@@ -488,6 +492,7 @@ fn settle_owed(path: &Path, account: &Account, here: &OwedHere, sharing: &Sharin
                         let acting: Vec<String> = owed.replies.iter().filter(|r| r.account == account.id && stands(*r) == Standing::Act).map(|r| r.sender_key.clone()).collect();
                         // Said done before it goes: a stop in between leaves it done, never sent twice.
                         let said = acting.is_empty() || logbook.done(&acting, now).is_ok();
+                        done.claims_written |= !acting.is_empty() && said;
                         let (mine, rest): (Vec<OwedReply>, Vec<OwedReply>) = owed.replies.drain(..).partition(|r| said && r.account == account.id && acting.contains(&r.sender_key));
                         for reply in rest {
                             if matches!(stands(&reply), Standing::Done(_)) {
