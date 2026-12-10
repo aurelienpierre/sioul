@@ -11778,6 +11778,7 @@ rules-private-preview-summary = { $changed } objet(s) seraient changés ; { $l
 rules-private-preview-more = Et { $count } de plus, non listés ici.
 rules-act-put-back = Annulé : remis comme avant. La règle laisse celui-ci tranquille désormais.
 rules-act-kept = Cela a changé depuis, donc cela reste tel quel. La règle laisse celui-ci tranquille désormais.
+rules-act-no-undo = Sioul ne peut pas remettre cela d’ici, donc rien n’a été changé.
 rules-also-past = { $n ->
         [one] Aussi pour ce courriel, une fois
        *[other] Aussi pour ces { $n } courriels, une fois chacun
@@ -13567,6 +13568,7 @@ rules-refused-automatic = Un robot, une liste de diffusion, une lettre d’infor
 rules-refused-not-to-you = Aucune de vos adresses n’est parmi ses destinataires : une réponse automatique n’y répond jamais.
 rules-refused-replied = Son expéditeur a déjà reçu une réponse automatique pendant la période : une suffit.
 rules-refused-no-keywords = Ce serveur de courriel ne garde pas de mots-clés : Sioul ne peut pas s’assurer qu’un seul appareil répond, il n’envoie donc rien.
+rules-refused-server-keywords = Ce serveur de courriel ne garde pas de mots-clés, donc aucun ne peut y être ajouté.
 rules-refused-at-fetch = Elle agit sur le serveur à l’arrivée des courriels, à chaque relève : jamais sur les courriels déjà là.
 rule-do-message-auto-reply = { $same ->
         [no] répondre à son courriel par une réponse automatique, au plus une fois par expéditeur tous les { $days } jours
@@ -13574,7 +13576,10 @@ rule-do-message-auto-reply = { $same ->
     }
 rule-do-then-stop = , puis s’arrêter
 rule-preset-name-away-reply = Absence : réponse automatique à tout courriel qui n’est pas une lettre d’information, pendant vos jours de congé
-rule-act-reply = { $Subject } : une réponse automatique envoyée à son expéditeur. Une réponse envoyée ne se reprend pas.
+rule-act-reply = { $wrote ->
+        [no] { $Subject } : la réponse automatique n’a pas pu être envoyée.
+       *[yes] { $Subject } : une réponse automatique envoyée à son expéditeur. Une réponse envoyée ne se reprend pas.
+    }
 rule-act-mail-trash = { $Subject } : mis à la corbeille, où le serveur le garde.
 rules-reply-default =
     Bonjour,
@@ -13592,6 +13597,11 @@ rules-trash-done = { $count ->
         [one] Une règle a mis un courriel à la corbeille.
        *[other] Des règles ont mis { $count } courriels à la corbeille.
     }
+rules-replies-failed = { $count ->
+        [one] Une réponse automatique n’a pas pu être envoyée.
+       *[other] { $count } réponses automatiques n’ont pas pu être envoyées.
+    }
+rules-replies-no-keywords = Le serveur de { $account } ne garde pas de mots-clés : Sioul ne peut pas s’assurer qu’un seul appareil répond, donc aucune réponse automatique n’en part.
 rules-replies-sent = { $count ->
         [one] Une réponse automatique a été envoyée. Une réponse envoyée ne se reprend pas.
        *[other] { $count } réponses automatiques ont été envoyées. Une réponse envoyée ne se reprend pas.

@@ -69,12 +69,29 @@ pub fn on_server(rule: &Rule) -> bool {
     rule.when.kind == "message" && rule.when.event == "arrives" && declare::at_fetch(&rule.then.kind, &rule.then.action)
 }
 
-/// The rules that act on the server at each fetch, in the list's order: those
-/// of the list that run here (`Rules::running`: on, known, of this phase; an
-/// agent's only within what you opened, which never reaches the server), then
-/// the presets of that kind your settings turn on.
+/// The place a folded filter's rule takes among the server rules: its
+/// filter's place, its action's, its part's (`Rule::origin`,
+/// "mail-filter/2/0/1"); none for any other rule.
+pub fn folded_place(rule: &Rule) -> Option<Vec<usize>> {
+    let rest = rule.origin.strip_prefix("mail-filter/")?;
+    rest.split('/').map(|n| n.parse::<usize>().ok()).collect()
+}
+
+/// The rules that act on the server at each fetch, in one order on every
+/// device: mail's folded filters first, by their filter's place (the rules'
+/// list travels keyed by id, and a rule another device added arrives at the
+/// end of the list: its order may differ from one device to the next), then
+/// the others of the list that run here (`Rules::running`: on, known, of
+/// this phase; an agent's only within what you opened, which never reaches
+/// the server) in the list's order, then the presets of that kind your
+/// settings turn on.
 pub fn server_rules(rules: &Rules, config: &Config) -> Vec<Rule> {
     let mut out: Vec<Rule> = rules.running().filter(|r| on_server(r)).cloned().collect();
+    // Stable: the folded ones by their place, the others as listed after them.
+    out.sort_by_key(|r| match folded_place(r) {
+        Some(place) => (0, place),
+        None => (1, Vec::new()),
+    });
     if !rules.read_only() {
         out.extend(crate::wiring::engine::presets_on(config).into_iter().filter(on_server));
     }
@@ -172,7 +189,7 @@ pub fn plan(here: &Here, judged: &Triaged, replied: &mut BTreeSet<String>) -> Pl
     if plan.stopped || here.rules.is_empty() {
         return plan;
     }
-    let Some((_, object)) = crate::routetasks::message_of(&judged.card) else { return plan };
+    let Some(object) = object_of(&judged.card) else { return plan };
     let needs_topic = here.rules.iter().any(|r| r.when.conditions.iter().any(|c| c.field == "topic"));
     let needs_moment = here.rules.iter().any(|r| r.when.conditions.iter().any(|c| c.field == "moment"));
     let topic = if needs_topic { here.topic_of(&judged.card) } else { None };
@@ -181,54 +198,11 @@ pub fn plan(here: &Here, judged: &Triaged, replied: &mut BTreeSet<String>) -> Pl
         seen.moments = here.moments();
     }
     for rule in &here.rules {
-        if here.acts.touched(&rule.id, &object) || !message::holds(&rule.when, &seen) {
+        if !message::holds(&rule.when, &seen) {
             continue;
         }
-        let action = rule.then.action.as_str();
-        match action {
-            "trash" if crate::wiring::engine::held(judged) => continue,
-            "auto-reply" => {
-                if plan.reply.is_some() {
-                    continue;
-                }
-                match reply_for(here, rule, judged, &seen) {
-                    Ok(reply) if !replied.contains(&reply.sender_key) => {
-                        replied.insert(reply.sender_key.clone());
-                        plan.reply = Some(reply);
-                    }
-                    _ => continue,
-                }
-            }
-            "move-to-folder" => {
-                let folder = rule.then.with.get("folder").and_then(Param::text).map(|f| f.trim().to_string()).unwrap_or_default();
-                if folder.is_empty() {
-                    continue;
-                }
-                plan.to.get_or_insert(Destination::Folder(folder));
-            }
-            "archive" => {
-                plan.to.get_or_insert(Destination::Archive);
-            }
-            "junk" => {
-                plan.to.get_or_insert(Destination::Junk);
-            }
-            "trash" => {
-                plan.to.get_or_insert(Destination::Trash);
-            }
-            "mark-read" => plan.read = true,
-            "flag" => plan.flag = true,
-            "keyword" => {
-                let name = rule.then.with.get("name").and_then(Param::text).map(|n| n.trim().to_string()).unwrap_or_default();
-                if !filters::keyword(&name) {
-                    continue;
-                }
-                if !plan.keywords.iter().any(|k| k.eq_ignore_ascii_case(&name)) {
-                    plan.keywords.push(name);
-                }
-            }
-            _ => continue,
-        }
-        plan.rules.push((rule.id.clone(), action.to_string()));
+        acts_on(here, rule, judged, &seen, &object, &mut plan, replied);
+        // Its conditions held: its stop ends the later rules whatever its act did, as a filter's did.
         if stops(rule) {
             plan.stopped = true;
             break;
@@ -238,6 +212,60 @@ pub fn plan(here: &Here, judged: &Triaged, replied: &mut BTreeSet<String>) -> Pl
         plan.object = object;
     }
     plan
+}
+
+/// One rule's act put in the plan; nothing when it does nothing to this
+/// message (done already, the trash on held mail, no reply, no folder or
+/// keyword named).
+fn acts_on(here: &Here, rule: &Rule, judged: &Triaged, seen: &Seen, object: &str, plan: &mut Plan, replied: &mut BTreeSet<String>) {
+    if here.acts.touched(&rule.id, object) {
+        return;
+    }
+    let action = rule.then.action.as_str();
+    match action {
+        "trash" if crate::wiring::engine::held(judged) => return,
+        "auto-reply" => {
+            if plan.reply.is_some() {
+                return;
+            }
+            match reply_for(here, rule, judged, seen) {
+                Ok(reply) if !replied.contains(&reply.sender_key) => {
+                    replied.insert(reply.sender_key.clone());
+                    plan.reply = Some(reply);
+                }
+                _ => return,
+            }
+        }
+        "move-to-folder" => {
+            let folder = rule.then.with.get("folder").and_then(Param::text).map(|f| f.trim().to_string()).unwrap_or_default();
+            if folder.is_empty() {
+                return;
+            }
+            plan.to.get_or_insert(Destination::Folder(folder));
+        }
+        "archive" => {
+            plan.to.get_or_insert(Destination::Archive);
+        }
+        "junk" => {
+            plan.to.get_or_insert(Destination::Junk);
+        }
+        "trash" => {
+            plan.to.get_or_insert(Destination::Trash);
+        }
+        "mark-read" => plan.read = true,
+        "flag" => plan.flag = true,
+        "keyword" => {
+            let name = rule.then.with.get("name").and_then(Param::text).map(|n| n.trim().to_string()).unwrap_or_default();
+            if !filters::keyword(&name) {
+                return;
+            }
+            if !plan.keywords.iter().any(|k| k.eq_ignore_ascii_case(&name)) {
+                plan.keywords.push(name);
+            }
+        }
+        _ => return,
+    }
+    plan.rules.push((rule.id.clone(), action.to_string()));
 }
 
 /// What each message the Porch judged gets, for its account; none where
@@ -261,7 +289,6 @@ pub fn plans(here: &Here, judged: &[Triaged]) -> Vec<(PathBuf, Plan)> {
 pub fn acts_of(plan: &Plan, at_ms: i64, sent: bool) -> Vec<Act> {
     plan.rules
         .iter()
-        .filter(|(_, action)| action != "auto-reply" || sent)
         .map(|(rule, action)| {
             let result = match (action.as_str(), &plan.to, &plan.reply) {
                 ("auto-reply", _, Some(reply)) => reply.sender_key.clone(),
@@ -269,9 +296,23 @@ pub fn acts_of(plan: &Plan, at_ms: i64, sent: bool) -> Vec<Act> {
                 ("move-to-folder", Some(Destination::Folder(folder)), _) => format!("folder:{folder}"),
                 _ => String::new(),
             };
-            Act { at: at_ms, rule: rule.clone(), object: plan.object.clone(), act: act_name(action), result, wrote: true, depth: 1, ..Act::default() }
+            // A reply that could not be sent: written, not done (`wrote` off), said so in the
+            // rule's history, never counted as one sent, never tried again on that message.
+            let failed = action == "auto-reply" && !sent;
+            Act { at: at_ms, rule: rule.clone(), object: plan.object.clone(), act: act_name(action), result, wrote: !failed, depth: 1, ..Act::default() }
         })
         .collect()
+}
+
+/// The object a rule's act on a message's server is recorded under: the
+/// message, on the account it came to (`objects::moment_object`,
+/// "mid:<id>#arrives-<account>"), so that a message sent to two of your
+/// addresses is acted on in each account, as a filter did, while the
+/// per-sender limit of automatic replies still answers it once.
+pub fn object_of(card: &crate::card::Card) -> Option<String> {
+    let (_, message) = crate::routetasks::message_of(card)?;
+    let account = card.account.as_deref().unwrap_or_default();
+    Some(crate::wiring::objects::moment_object(&message, "arrives", account))
 }
 
 /// A sender as the record of acts names it: a digest of their address, never the address.
@@ -317,12 +358,14 @@ pub fn robot(address: &str) -> bool {
 ///   `Auto-Submitted` other than "no", a `List-*` field, `Precedence` bulk,
 ///   list or junk, the null Return-Path, a robot's address, a newsletter
 ///   (`Card::is_list`, Sioul's kind "newsletter", the Porch's Filed lane, the
-///   topic "newsletters"), what a spam filter says of it, or one of your own
-///   addresses: "rules-refused-automatic";
-/// - none of your addresses is among its To or Cc (§2): "rules-refused-not-to-you";
+///   topic "newsletters"), what a spam filter says of it, one of your own
+///   addresses, or a Return-Path outside the From's domain (`same_sender`):
+///   "rules-refused-automatic";
+/// - the address it came to (`written_to`, the account's own) is not among
+///   its To or Cc (§2): "rules-refused-not-to-you";
 /// - this sender had a reply within the rule's days (`days`), from any rule
 ///   on any device: "rules-refused-replied".
-pub fn reply_refused(judged: &Triaged, seen: &Seen, own: &[String], acts: &Acts, days: i64, now_ms: i64) -> Result<String, &'static str> {
+pub fn reply_refused(judged: &Triaged, seen: &Seen, own: &[String], written_to: &str, acts: &Acts, days: i64, now_ms: i64) -> Result<String, &'static str> {
     if crate::wiring::engine::held(judged) {
         return Err("rules-refused-held");
     }
@@ -338,26 +381,39 @@ pub fn reply_refused(judged: &Triaged, seen: &Seen, own: &[String], acts: &Acts,
     let Some(to) = reply_address(card) else { return Err("rules-refused-automatic") };
     let from = card.from_address.as_deref().unwrap_or_default().trim().to_lowercase();
     let yours = own.iter().any(|o| o.eq_ignore_ascii_case(&to) || o.eq_ignore_ascii_case(&from));
-    if automatic || newsletter || spam || yours || robot(&to) || robot(&from) {
+    if automatic || newsletter || spam || yours || robot(&to) || robot(&from) || !same_sender(&to, &from) {
         return Err("rules-refused-automatic");
     }
-    // Addressed to you by name: one of your addresses among its To or Cc.
-    let listed = ["To", "Cc"].iter().flat_map(|field| headers.all(field)).flat_map(crate::compose::split_addresses).filter_map(|a| crate::compose::address_of(&a)).any(|a| own.iter().any(|o| o.eq_ignore_ascii_case(a.trim())));
+    // Addressed to the account that answers: its own address among the To or Cc, so that the
+    // reply never shows an address of yours the sender did not write to (an address forwarded in).
+    let written = written_to.trim();
+    let listed = !written.is_empty() && ["To", "Cc"].iter().flat_map(|field| headers.all(field)).flat_map(crate::compose::split_addresses).filter_map(|a| crate::compose::address_of(&a)).any(|a| a.trim().eq_ignore_ascii_case(written));
     if !listed {
         return Err("rules-refused-not-to-you");
     }
     let key = sender_key(&to);
     let since = now_ms - days * 86_400_000;
-    if acts.all.iter().any(|a| a.act == REPLY && a.result == key && a.pending.is_empty() && a.at > since) {
+    if acts.all.iter().any(|a| a.act == REPLY && a.wrote && a.result == key && a.pending.is_empty() && a.at > since) {
         return Err("rules-refused-replied");
     }
     Ok(to)
 }
 
+/// Whether a reply's address (the Return-Path) belongs to the sender the
+/// message shows (its From, which the Porch proved): the same domain, or one
+/// inside the other ("bounce.example.org" for "example.org"). Else a third
+/// party would get the reply, with the sender's subject.
+pub fn same_sender(to: &str, from: &str) -> bool {
+    let domain = |a: &str| a.rsplit_once('@').map(|(_, d)| d.trim().trim_end_matches('>').to_lowercase()).unwrap_or_default();
+    let (to, from) = (domain(to), domain(from));
+    !to.is_empty() && !from.is_empty() && (to == from || to.ends_with(&format!(".{from}")) || from.ends_with(&format!(".{to}")))
+}
+
 /// The reply a rule writes to a message, or why it does not.
 fn reply_for(here: &Here, rule: &Rule, judged: &Triaged, seen: &Seen) -> Result<Reply, &'static str> {
     let now_ms = here.now.timestamp().as_millisecond();
-    let to = reply_refused(judged, seen, &here.own, &here.acts, days_of(rule), now_ms)?;
+    let written_to = judged.card.account.as_deref().and_then(|a| here.config.account(a)).and_then(|a| a.address.clone()).unwrap_or_default();
+    let to = reply_refused(judged, seen, &here.own, &written_to, &here.acts, days_of(rule), now_ms)?;
     let card = &judged.card;
     let tr = crate::i18n::Translator::new(here.config.language.as_deref().unwrap_or(&crate::i18n::system_language()));
     let text = reply_text(rule, here.config, card, &here.now, &tr);
@@ -416,7 +472,8 @@ pub fn reply_text(rule: &Rule, config: &Config, card: &crate::card::Card, now: &
     let mut args = crate::i18n::args();
     args.set("back", said(back));
     args.set("until", said(until));
-    let written = rule.then.with.get("text").and_then(Param::text).filter(|t| !t.trim().is_empty());
+    // A text that names a date Sioul does not know ({back} or {until} with no days off nor typed dates): Sioul's own, undated.
+    let written = rule.then.with.get("text").and_then(Param::text).filter(|t| !t.trim().is_empty()).filter(|t| back.is_some() || !(t.contains("{back}") || t.contains("{until}")));
     let mut text = written.unwrap_or_else(|| tr.text(if back.is_some() { "rules-reply-default" } else { "rules-reply-default-undated" }, Some(&args)));
     for (insert, value) in [("name", name), ("back", said(back)), ("until", said(until)), ("sender", card.from_name.clone().unwrap_or_default()), ("subject", card.subject.trim().to_string())] {
         text = text.replace(&format!("{{{insert}}}"), &value);

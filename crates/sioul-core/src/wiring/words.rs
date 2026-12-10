@@ -366,7 +366,7 @@ pub fn when_shared(rule: &Rule, names: &Names, tr: &Translator) -> String {
 pub fn act_line(act: &Act, names: &Names, tr: &Translator) -> String {
     // Its message by its subject, quoted; a call by what it was; else "A message" ("A call"), the line starting with it.
     let first = if act.object.starts_with("sioul:call/") { "rule-a-call-first" } else { "rule-a-message-first" };
-    let subject = names.subjects.get(&act.object).filter(|s| !s.trim().is_empty()).map_or_else(|| tr.text(first, None), |s| quoted(tr, s));
+    let subject = names.subjects.get(&act.object).or_else(|| names.subjects.get(crate::wiring::objects::base_of(&act.object))).filter(|s| !s.trim().is_empty()).map_or_else(|| tr.text(first, None), |s| quoted(tr, s));
     // A letter tied to a project keeps the project in `list`, its result being the letter.
     let project = if act.act == "letter-project" { act.list.clone() } else { crate::links::id_of(&act.result) };
     let project = names.projects.get(&project).cloned().unwrap_or(project);
