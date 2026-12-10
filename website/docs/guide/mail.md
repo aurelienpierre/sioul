@@ -145,7 +145,7 @@ Sioul only tells a server this for a proven sender: mail you yourself said is sp
 
 ### Invitations {#invitations}
 
-A message that brings an invitation shows it above the text: **Accept**, **Maybe**, **Decline**. The event goes into your calendar and your answer goes to the organiser. A published event has **Add to my calendar**; a cancelled one, **Take it out of my calendar**.
+A message that brings an invitation shows it above the text: **Accept**, **Maybe**, **Decline**. The event goes into your calendar and your answer goes to the organiser. A published event has **Add to my calendar**; a cancelled one, **Take it out of my calendar**. Your answer goes from your account's name and address, or from the address alone when the account has no name.
 
 ### Attachments {#attachments}
 

@@ -145,7 +145,7 @@ Sioul ne prévient un serveur que pour un expéditeur prouvé : un courriel qu
 
 ### Les invitations {#invitations}
 
-Un courriel qui apporte une invitation la montre au-dessus du texte : **Accepter**, **Peut-être**, **Décliner**. L’événement va dans votre agenda et votre réponse part vers la personne qui organise. Un événement publié a **Ajouter à mon agenda** ; un événement annulé, **Le retirer de mon agenda**.
+Un courriel qui apporte une invitation la montre au-dessus du texte : **Accepter**, **Peut-être**, **Décliner**. L’événement va dans votre agenda et votre réponse part vers la personne qui organise. Un événement publié a **Ajouter à mon agenda** ; un événement annulé, **Le retirer de mon agenda**. Votre réponse part avec le nom et l’adresse de votre compte, ou l’adresse seule quand le compte n’a pas de nom.
 
 ### Les pièces jointes {#attachments}
 

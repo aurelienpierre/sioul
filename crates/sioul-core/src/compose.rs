@@ -985,7 +985,7 @@ pub fn server_copy(draft: &Draft, from: (&str, &str), date: i64, mark: &str, mes
         (content, draft.subject.clone())
     };
     let as_pairs = |list: &[(String, String)]| -> Vec<(String, String)> { list.to_vec() };
-    let mut message = MessageBuilder::new().from(from).subject(subject).message_id(message_id).date(date).header(crate::draftserver::HEADER, Raw::new(mark)).body(body);
+    let mut message = MessageBuilder::new().from(sender(from)).subject(subject).message_id(message_id).date(date).header(crate::draftserver::HEADER, Raw::new(mark)).body(body);
     if !to.is_empty() {
         message = message.to(as_pairs(&to));
     }
@@ -1126,7 +1126,7 @@ pub fn build_with(draft: &Draft, from: (&str, &str), tr: &Translator, date: i64,
     }
     // The same headers on each copy; Bcc on none.
     let write = |body: MimePart<'_>| -> Result<Vec<u8>, String> {
-        let mut message = MessageBuilder::new().from(from).subject(draft.subject.as_str()).message_id(message_id.as_str()).date(date).body(body);
+        let mut message = MessageBuilder::new().from(sender(from)).subject(draft.subject.as_str()).message_id(message_id.as_str()).date(date).body(body);
         if !to.is_empty() {
             message = message.to(as_pairs(&to));
         }
@@ -1198,6 +1198,15 @@ fn quoted_printable(text: &str) -> Vec<u8> {
     out
 }
 
+/// The From line's mailbox: your name and address, or the address alone when
+/// no name is set, never an empty name (`From: "" <me@example.org>`, which
+/// the invitations run of 10 December 2026 saw on an answer: some readers
+/// show it as a sender with no name at all).
+pub fn sender<'x>(from: (&'x str, &'x str)) -> mail_builder::headers::address::Address<'x> {
+    let name = from.0.trim();
+    mail_builder::headers::address::Address::new_address((!name.is_empty()).then_some(name), from.1.trim())
+}
+
 /// An answer to an invitation (iMIP, RFC 6047 §2.4): a sentence for people,
 /// and the iTIP REPLY for their calendar, as two versions of one message.
 pub fn invitation_answer(from: (&str, &str), to: &str, subject: &str, text: &str, ics: &str, date: i64) -> Result<Outgoing, String> {
@@ -1208,7 +1217,7 @@ pub fn invitation_answer(from: (&str, &str), to: &str, subject: &str, text: &str
     let calendar = ContentType::new("text/calendar").attribute("method", "REPLY").attribute("charset", "utf-8");
     let body = MimePart::new("multipart/alternative", vec![MimePart::new("text/plain", text), MimePart::new(calendar, ics)]);
     let raw = MessageBuilder::new()
-        .from(from)
+        .from(sender(from))
         .to(to)
         .subject(subject)
         .message_id(message_id.as_str())
@@ -1230,7 +1239,7 @@ pub fn automatic_reply(from: (&str, &str), to: &str, subject: &str, text: &str, 
     let domain = from.1.rsplit_once('@').map_or("localhost", |(_, d)| d);
     let message_id = format!("{}@{domain}", new_id());
     let mut message = MessageBuilder::new()
-        .from(from)
+        .from(sender(from))
         .to(to)
         .subject(subject)
         .message_id(message_id.as_str())
@@ -1371,6 +1380,24 @@ mod tests {
                    Content-Type: text/plain; charset=utf-8\r\n\r\nHere is the lease.\r\nSee https://example.org/lease\r\n";
         std::fs::write(&path, raw).unwrap();
         path
+    }
+
+    /// An answer's From carries the account's name, or the address alone,
+    /// never an empty name (the invitations run of 10 December 2026 saw
+    /// `From: ""` on each answer sent from an account with no name).
+    #[test]
+    fn an_answer_s_from_has_a_real_name_or_none() {
+        let ics = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nMETHOD:REPLY\r\nEND:VCALENDAR\r\n";
+        let from = |name: &str| {
+            let sent = invitation_answer((name, "me@example.org"), "boss@example.org", "Accepted: Review", "Accepted.", ics, 1_790_000_000).unwrap();
+            let raw = String::from_utf8(sent.raw).unwrap();
+            raw.lines().find(|l| l.starts_with("From:")).unwrap_or_default().to_string()
+        };
+        assert_eq!(from(""), "From: <me@example.org>");
+        assert_eq!(from("  "), "From: <me@example.org>", "a name of spaces is none");
+        assert_eq!(from("Ana Example"), "From: \"Ana Example\" <me@example.org>");
+        let auto = automatic_reply(("", "me@example.org"), "them@example.net", "Away", "Back on Monday.", None, &[], 1_790_000_000).unwrap();
+        assert!(String::from_utf8(auto.raw).unwrap().contains("From: <me@example.org>"), "an automatic reply too");
     }
 
     #[test]

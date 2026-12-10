@@ -655,7 +655,7 @@ pub fn request(from: (&str, &str), to: &str, subject: &str, body: &str, date: i6
     let domain = from.1.rsplit_once('@').map_or("localhost", |(_, d)| d);
     let message_id = format!("{}@{domain}", crate::compose::new_message_id());
     let raw = mail_builder::MessageBuilder::new()
-        .from(from)
+        .from(crate::compose::sender(from))
         .to(to)
         .subject(subject)
         .message_id(message_id.as_str())
