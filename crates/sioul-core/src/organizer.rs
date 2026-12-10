@@ -1998,6 +1998,57 @@ mod tests {
         Guest { address: "me@example.org".into(), name: "Camille".into() }
     }
 
+    /// An invitation from one of your addresses to another (TODO 5at), two
+    /// accounts, two calendars: the meeting you organize from your personal
+    /// address names your work address as a guest, a real meeting with
+    /// others (its server tells it, agents never write it, the organizer's
+    /// own address alone is no guest); sent, it is read at the work address
+    /// as an invitation to that address, never as a meeting you organize
+    /// there; the work address's copy is a guest's copy, which its answer,
+    /// an update and a cancellation reach as anyone's would; the answer
+    /// updates the organizer's copy. Every agent's write is still refused.
+    #[test]
+    fn an_invitation_between_your_own_addresses_goes_and_comes_back() {
+        let (home, work) = ("me@example.org", "me@work.example");
+        let own: Vec<String> = vec![home.into(), work.into()];
+        let made = with_guests(&event(""), &me(), &[guest(work, "Camille at work"), guest(home, "")], Sender::Draft).unwrap();
+        assert_eq!(guests_of(&made).iter().map(|g| g.address.as_str()).collect::<Vec<_>>(), [work], "the organizer's own address is never its guest; the other is");
+        assert!(crate::agenda::meeting_with_others(&made, &own) && crate::agenda::scheduled_for_you(&made, &own) && crate::agenda::organized_meeting(&made, &own), "your other address is a guest");
+        let alone = with_guests(&event(""), &me(), &[guest(home, "")], Sender::Draft).unwrap();
+        assert!(!crate::agenda::meeting_with_others(&alone, &own) && !crate::agenda::scheduled_for_you(&alone, &own), "the organizer's own address alone invites nobody");
+        let no_organizer = event(&format!("ATTENDEE:mailto:{work}\r\n"));
+        assert!(!crate::agenda::meeting_with_others(&no_organizer, &own), "no organizer: your own addresses are you, as before");
+        // Agents never write it: the one writers' rule refuses every change.
+        for change in [crate::agenda::Change::Move, crate::agenda::Change::Delete, crate::agenda::Change::Write(&made)] {
+            assert_eq!(crate::agenda::may_change(&made, false, &own, change), Err(crate::agenda::Refusal::WithOthers));
+        }
+        // Sent: the work address reads an invitation to it, from another of your addresses.
+        let sent = request(&made).unwrap();
+        let asked = crate::agenda::invitation(&sent, &jiff::tz::TimeZone::UTC).unwrap();
+        assert_eq!((asked.method.as_str(), asked.organizer_address.as_str()), ("REQUEST", home));
+        assert!(crate::agenda::from_your_other_address(&sent, work, &own), "to the work address");
+        assert!(!crate::agenda::from_your_other_address(&sent, home, &own), "the organizer's own copy of it");
+        assert!(!crate::agenda::from_your_other_address(&sent, "anne@example.net", &own), "someone else's address");
+        // The work calendar's copy, as the answer stores it: a guest's copy there, yours to organize only at home.
+        let copy = crate::agenda::stored_answered(&sent, work, "ACCEPTED");
+        assert!(crate::agenda::guest_copy(&copy, &[work.into()]) && !crate::agenda::guest_copy(&made, &[home.into()]));
+        assert!(!crate::agenda::guest_copy(&copy, &[]), "a calendar whose addresses are unknown: as before");
+        // An update reaches the guest's copy once the organizer is no longer read as you there.
+        let theirs: Vec<String> = vec![work.into()];
+        let update = sent.replace("SEQUENCE:2", "SEQUENCE:3").replace("SUMMARY:Planning", "SUMMARY:Planning, moved");
+        assert_eq!(crate::agenda::answered_into(&copy, &update, work, "ACCEPTED", &own), crate::agenda::Answered::Refused, "read with every address of yours: a meeting you organize");
+        let crate::agenda::Answered::Written(updated) = crate::agenda::answered_into(&copy, &update, work, "ACCEPTED", &theirs) else { panic!("the update written into the guest's copy") };
+        assert!(lines::unfold(&updated).iter().any(|l| l == "SUMMARY:Planning, moved"), "{updated}");
+        let cancelled = cancel(&made, &[], true).unwrap();
+        assert_eq!(crate::agenda::cancellation(&updated, &cancelled, &theirs), crate::agenda::Cancellation::Whole);
+        // Answered from the work address: the organizer's copy reads the REPLY.
+        let reply = crate::agenda::reply(&sent, work, "ACCEPTED").unwrap();
+        let got = replied(&made, &reply).expect("a guest's answer to a meeting you organize");
+        assert_eq!((got.guest.address.as_str(), got.answer.as_str()), (work, "accepted"));
+        let written = got.written.expect("the organizer's copy updated");
+        assert_eq!(crate::agenda::answers(&written).get(work).map(String::as_str), Some("ACCEPTED"), "{written}");
+    }
+
     fn guest(address: &str, name: &str) -> Guest {
         Guest { address: address.into(), name: name.into() }
     }

@@ -126,6 +126,10 @@ What Sioul sends your guests is what they need of it: its title, times, place, n
 
 An event can also be made from a message, from a task, or from a paper letter's appointment, and stays tied to it. From an event, you can make a note (dated, with its guests listed, and **Send to the guests** once written) or a task to prepare it.
 
+### Inviting your other addresses {#inviting-your-other-addresses}
+
+Your other addresses can be guests like anyone's: from a meeting in your personal calendar, invite your work address, and that mailbox and its calendar learn of it. Only the address the meeting is organised from is left out of its guests. The invitation reaches the other address as any invitation does, and is answered from that address; the meeting you organise then shows that address's answer, as it shows anyone's, and Sioul never takes the invitation for a second meeting of yours. When both calendars are shown and the other address's calendar keeps a copy of its own (Google Calendar adds invitations by itself), both copies show: the one you organise, which you change, and the other address's copy, shown as an invitation, which you answer. As with any meeting with guests, no AI agent changes either.
+
 ## Time to get ready, get there and come back {#time-around-an-event}
 
 **Before** is the time to get ready and get there; **After**, the time to come back; from 5 minutes to 2 hours each. Your plan keeps that time free and never counts it as a pause, and the day shows it around the event ("Around: …"). Sioul's reminder comes before it, and two events whose journeys overlap are said to overlap.

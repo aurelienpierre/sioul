@@ -126,6 +126,10 @@ Sioul envoie à vos invités ce qu’il leur en faut : son titre, ses heures, 
 
 Un événement peut aussi naître d’un courriel, d’une tâche, ou du rendez-vous d’une lettre papier, et il lui reste lié. Depuis un événement, vous pouvez faire une note (datée, avec la liste des personnes invitées, et **Envoyer aux personnes invitées** une fois écrite) ou une tâche pour le préparer.
 
+### Inviter vos autres adresses {#inviting-your-other-addresses}
+
+Vos autres adresses peuvent être invitées comme celles de n’importe qui : depuis une réunion de votre agenda personnel, invitez votre adresse de travail, et cette boîte et son agenda l’apprennent. Seule l’adresse depuis laquelle la réunion est organisée est retirée de ses invités. L’invitation arrive à l’autre adresse comme n’importe quelle invitation, et on y répond depuis cette adresse ; la réunion que vous organisez montre alors la réponse de cette adresse, comme celle de n’importe qui, et Sioul ne prend jamais l’invitation pour une deuxième réunion à vous. Quand les deux agendas sont affichés et que celui de l’autre adresse garde sa propre copie (Google Agenda ajoute les invitations de lui-même), les deux copies s’affichent : celle que vous organisez, que vous modifiez, et la copie de l’autre adresse, montrée comme une invitation, à laquelle vous répondez. Comme toute réunion avec des invités, aucun agent d’IA ne modifie l’une ni l’autre.
+
 ## Le temps de se préparer, d’y aller et d’en revenir {#time-around-an-event}
 
 **Avant**, c’est le temps de se préparer et d’y aller ; **Après**, celui d’en revenir ; de 5 minutes à 2 heures chacun. Votre plan garde ce temps libre et ne le compte jamais comme une pause, et la journée le montre autour de l’événement (« Autour : … »). Le rappel de Sioul vient avant lui, et deux événements dont les trajets se chevauchent sont dits se chevaucher.

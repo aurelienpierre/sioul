@@ -800,7 +800,7 @@ pub(crate) fn event(key: &str) -> String {
     let config = load_config();
     let place = if here_only(&calendar) { tr().text(&format!("event-calendar-here-{}", crate::devicekind::kind().word()), None) } else { String::new() };
     let text = crate::files::read_to_string(&path).unwrap_or_default();
-    let organized = agenda::organized_meeting(&text, &agenda::own_addresses());
+    let organized = agenda::organized_meeting_at(&path, &text, &agenda::own_addresses());
     let others = with_others(&text) && !organized;
     let stays = if others { tr().text("event-change-with-others", None) } else { String::new() };
     let guests = if others { Vec::new() } else { sioul_core::organizer::guests_of(&text) };
@@ -1019,7 +1019,7 @@ fn write_event_with(key: &str, edit: &str, calendar: &str, events: &[sioul_core:
     let guests: Option<Vec<sioul_core::organizer::Guest>> = given.as_ref().and_then(|v| v.get("guests")).and_then(|g| serde_json::from_value(g.clone()).ok());
     let mut edit: EventEdit = serde_json::from_str(edit).map_err(|e| e.to_string())?;
     // A series with guests never pauses: each time left out would be sent to every one of them.
-    if guests.as_ref().is_some_and(|g| !crate::organized::cleaned(g).is_empty()) {
+    if guests.as_ref().is_some_and(|g| !crate::organized::cleaned(g, None).is_empty()) {
         edit.pauses.clear();
     }
     // "My vacations" chosen: named yours, your settings' owner id made first if need be.
@@ -1037,7 +1037,7 @@ fn write_event_with(key: &str, edit: &str, calendar: &str, events: &[sioul_core:
         Some(path) => {
             let current = crate::files::read_to_string(&path).map_err(|e| e.to_string())?;
             // A meeting you organize takes the whole form, through its own door (below).
-            let meeting = with_others(&current) && !agenda::organized_meeting(&current, &own);
+            let meeting = with_others(&current) && !agenda::organized_meeting_at(&path, &current, &own);
             // Another calendar chosen for a meeting with others: nothing written (F2).
             let elsewhere = vdir::collections(Kind::Calendars).into_iter().find(|c| format!("{}/{}", c.account, c.id) == calendar).is_some_and(|c| path.parent() != Some(c.dir.as_path()));
             if elsewhere && meeting {
@@ -1092,7 +1092,8 @@ fn write_event_with(key: &str, edit: &str, calendar: &str, events: &[sioul_core:
     };
     // A meeting you organize, or an event given guests: through the organizer's door,
     // its guests told by its server or by a draft (decision 7 of the event card).
-    let organizing = before.as_deref().is_some_and(|b| agenda::organized_meeting(b, &own)) || guests.as_ref().is_some_and(|g| !crate::organized::cleaned(g).is_empty());
+    let by = crate::organized::organizer_address(before.as_deref(), collection_of(&path).as_ref());
+    let organizing = before.as_deref().is_some_and(|b| agenda::organized_meeting_at(&path, b, &own)) || guests.as_ref().is_some_and(|g| !crate::organized::cleaned(g, by.as_deref()).is_empty());
     if organizing {
         // Moved to another calendar with guests: the old one's server would cancel it for them (F2).
         let elsewhere = vdir::collections(Kind::Calendars).into_iter().find(|c| format!("{}/{}", c.account, c.id) == calendar).is_some_and(|c| path.parent() != Some(c.dir.as_path()));
@@ -1219,7 +1220,7 @@ pub(crate) fn set_event_status(qt: &QtThread, shared: &Arc<Shared>, key: &str, s
         return tr().text("agenda-read-only", None);
     }
     let Ok(before) = crate::files::read_to_string(&path) else { return tr().text("agenda-gone", None) };
-    if agenda::organized_meeting(&before, &agenda::own_addresses()) {
+    if agenda::organized_meeting_at(&path, &before, &agenda::own_addresses()) {
         return organized_status(qt, shared, &path, &before, status);
     }
     if with_others(&before) {
@@ -1309,7 +1310,7 @@ pub(crate) fn status_said(key: &str, status: &str) -> String {
     let asked = || -> Result<String, String> {
         let Some(path) = ours(key) else { return Err(tr().text("agenda-gone", None)) };
         let before = crate::files::read_to_string(&path).map_err(|_| tr().text("agenda-gone", None))?;
-        if !agenda::organized_meeting(&before, &agenda::own_addresses()) {
+        if !agenda::organized_meeting_at(&path, &before, &agenda::own_addresses()) {
             return Ok(String::new());
         }
         let calendar = collection_of(&path).ok_or_else(|| tr().text("agenda-gone", None))?;
@@ -1325,7 +1326,7 @@ pub(crate) fn delete_said(key: &str, start: i64, only_this: bool) -> String {
     let asked = || -> Result<String, String> {
         let Some(path) = ours(key) else { return Err(tr().text("agenda-gone", None)) };
         let before = crate::files::read_to_string(&path).map_err(|_| tr().text("agenda-gone", None))?;
-        if !agenda::organized_meeting(&before, &agenda::own_addresses()) {
+        if !agenda::organized_meeting_at(&path, &before, &agenda::own_addresses()) {
             return Ok(String::new());
         }
         let calendar = collection_of(&path).ok_or_else(|| tr().text("agenda-gone", None))?;
@@ -1389,7 +1390,7 @@ pub(crate) fn move_written(shared: &Shared, key: &str, start: i64, new_start: i6
     let Ok(before) = crate::files::read_to_string(&path) else { return Err(tr().text("agenda-gone", None)) };
     // Its organizer's time: never moved here (`agenda::may_change`; the window offers no drag of it),
     // but for a meeting you organize, through its own door (decision 8 of the event card).
-    let organized = agenda::organized_meeting(&before, &agenda::own_addresses());
+    let organized = agenda::organized_meeting_at(&path, &before, &agenda::own_addresses());
     if with_others(&before) && !organized {
         return Err(tr().text("event-change-with-others", None));
     }
@@ -1446,7 +1447,7 @@ pub(crate) fn delete_event(qt: &QtThread, shared: &Arc<Shared>, key: &str, start
     let Some((path, account)) = ours(key).and_then(|p| Some((p.clone(), account_of(&p)?))) else { return tr().text("agenda-gone", None) };
     // A meeting you organize: deleted through its own door, whole or this time alone, its guests
     // told (decision 7 of the event card), after the window said so; Undo puts it back.
-    if crate::files::read_to_string(&path).is_ok_and(|t| agenda::organized_meeting(&t, &agenda::own_addresses())) {
+    if crate::files::read_to_string(&path).is_ok_and(|t| agenda::organized_meeting_at(&path, &t, &agenda::own_addresses())) {
         if only_this {
             let (written, told) = match deleted_time(&path, start) {
                 Ok(done) => done,
@@ -1801,7 +1802,7 @@ pub(crate) fn invite_said(key: &str, edit: &str, calendar: &str) -> String {
         let (path, before, applied, collection) = match ours(key) {
             Some(path) => {
                 let current = crate::files::read_to_string(&path).map_err(|_| tr().text("agenda-gone", None))?;
-                if with_others(&current) && !agenda::organized_meeting(&current, &own) {
+                if with_others(&current) && !agenda::organized_meeting_at(&path, &current, &own) {
                     return Ok(String::new());
                 }
                 let applied = agenda::apply(&current, &edit, &zone)?;
@@ -1817,7 +1818,8 @@ pub(crate) fn invite_said(key: &str, edit: &str, calendar: &str) -> String {
                 (agenda::new_path(&target), None, agenda::new_event(&edit, &zone)?, target)
             }
         };
-        let organizing = before.as_deref().is_some_and(|b| agenda::organized_meeting(b, &own)) || guests.as_ref().is_some_and(|g| !crate::organized::cleaned(g).is_empty());
+        let by = crate::organized::organizer_address(before.as_deref(), Some(&collection));
+        let organizing = before.as_deref().is_some_and(|b| agenda::organized_meeting_at(&path, b, &own)) || guests.as_ref().is_some_and(|g| !crate::organized::cleaned(g, by.as_deref()).is_empty());
         if !organizing {
             return Ok(String::new());
         }
@@ -1976,6 +1978,20 @@ fn find_uid(uid: &str) -> Option<PathBuf> {
     })
 }
 
+/// The copy of the event with this UID kept as a guest by another of your
+/// addresses (`agenda::guest_copy_at`), in a calendar you may write first: what
+/// an invitation from one of your addresses to another is answered into (TODO 5at).
+fn find_guest_copy(uid: &str) -> Option<PathBuf> {
+    if uid.is_empty() {
+        return None;
+    }
+    let mut calendars = vdir::collections(Kind::Calendars);
+    calendars.sort_by_key(|c| (c.account == vdir::SUBSCRIBED, c.read_only));
+    calendars.into_iter().flat_map(|c| c.items()).find(|path| {
+        crate::files::read_to_string(path).ok().is_some_and(|text| sioul_core::lines::unfold(&text).iter().any(|l| sioul_core::lines::name(l) == "UID" && sioul_core::lines::value(l).trim() == uid) && agenda::guest_copy_at(path, &text))
+    })
+}
+
 /// Answers an invitation: "accepted", "tentative" or "declined". Accepted or
 /// maybe, the event goes into your first calendar; then your answer goes to
 /// the organizer, from the account the invitation came to. "add" only adds it
@@ -1986,14 +2002,20 @@ pub(crate) fn answer(qt: &QtThread, shared: &Arc<Shared>, key: &str, answer: &st
     let zone = sioul_core::zone::current();
     let asked = agenda::invitation(&text, &zone).ok_or_else(|| tr().text("agenda-gone", None))?;
     let known = find_uid(&asked.uid);
+    // From another of your addresses to this one (TODO 5at): an invitation to this address,
+    // answered from it, never adopted as a meeting you organize.
+    let yours_to_yours = agenda::from_your_other_address(&text, &load_config().account_of(&path).and_then(|a| a.address.clone()).unwrap_or_default(), &agenda::own_addresses());
     match answer {
         "remove" => {
             // Your answer to its cancellation: the one path that takes a meeting with
             // others out (`mail`), as its organizer asks it alone, and only what it
             // cancels (review of 36002ea, can-wait 5).
+            // Sent from another of your addresses: only the copy kept as a guest is taken out,
+            // never the meeting you organize, whose cancellation was your own act (TODO 5at).
+            let known = if yours_to_yours { find_guest_copy(&asked.uid) } else { known };
             let Some(file) = known else { return Ok(()) };
             let there = crate::files::read_to_string(&file).map_err(|e| e.to_string())?;
-            match agenda::cancellation(&there, &text, &agenda::own_addresses()) {
+            match agenda::cancellation(&there, &text, &agenda::own_for(&file, &there, &agenda::own_addresses())) {
                 agenda::Cancellation::Refused => return Err(tr().text("invitation-cancel-refused", None)),
                 agenda::Cancellation::Whole => {
                     let account = account_of(&file).unwrap_or_default();
@@ -2015,7 +2037,7 @@ pub(crate) fn answer(qt: &QtThread, shared: &Arc<Shared>, key: &str, answer: &st
         }
         // An invitation naming you as the organizer of guests: added only when you sent it,
         // through the organizer's door, never stored as it came (review of 1e8551e, F6).
-        "accepted" | "tentative" | "add" if agenda::scheduled_for_you(&text, &agenda::own_addresses()) => {
+        "accepted" | "tentative" | "add" if !yours_to_yours && agenda::scheduled_for_you(&text, &agenda::own_addresses()) => {
             if known.is_some() {
                 return Err(tr().text("invitation-update-refused", None));
             }
@@ -2037,11 +2059,16 @@ pub(crate) fn answer(qt: &QtThread, shared: &Arc<Shared>, key: &str, answer: &st
         "accepted" | "tentative" | "add" => {
             let calendar = agenda::default_calendar().ok_or_else(|| tr().text("dav-no-calendar", None))?;
             let mut older = false;
+            // From another of your addresses: into the copy kept as a guest, if any; never into the
+            // meeting you organize, which reads this answer once it arrives (`organized::replied`),
+            // nor a second copy beside it (TODO 5at).
+            let organizer_copy = yours_to_yours && find_guest_copy(&asked.uid).is_none() && known.is_some();
+            let known = if yours_to_yours { find_guest_copy(&asked.uid) } else { known };
             let me = load_config().account_of(&path).and_then(|a| a.address.clone()).unwrap_or_default();
             // Your answer made before anything is written: one that cannot be made writes nothing (can-wait 4).
             let reply = if answer == "add" { None } else { Some(agenda::reply(&text, &me, &answer.to_ascii_uppercase()).ok_or_else(|| tr().text("agenda-gone", None))?) };
             // A copy in a calendar you only read is never written: its server keeps it, and your answer goes all the same.
-            if known.as_deref().is_none_or(|file| vdir::calendar_read_only(file) != Some(true)) {
+            if !organizer_copy && known.as_deref().is_none_or(|file| vdir::calendar_read_only(file) != Some(true)) {
                 // Answered, your calendar keeps your answer on your own line: a device
                 // answering it too can tell whether it said the same (`dav`, an item
                 // the server holds already under its UID). The one path that writes a
@@ -2053,7 +2080,7 @@ pub(crate) fn answer(qt: &QtThread, shared: &Arc<Shared>, key: &str, answer: &st
                 let written = match &known {
                     Some(file) => {
                         let there = crate::files::read_to_string(file).map_err(|e| e.to_string())?;
-                        match agenda::answered_into(&there, &text, &me, &partstat, &agenda::own_addresses()) {
+                        match agenda::answered_into(&there, &text, &me, &partstat, &agenda::own_for(file, &there, &agenda::own_addresses())) {
                             agenda::Answered::Written(changed) => Some((file.clone(), changed)),
                             agenda::Answered::Same => None,
                             // Older than your copy (the organizer's SEQUENCE, then when its

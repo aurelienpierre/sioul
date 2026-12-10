@@ -559,6 +559,10 @@ pub struct Marks {
     /// access is no ownership: a calendar someone else shares with you to
     /// write is not one.
     pub authored: bool,
+    /// The addresses its account is known by (`agenda::account_addresses`):
+    /// a meeting one of your other addresses organizes is a guest's copy
+    /// here (`agenda::guest_copy`). Empty when unknown.
+    pub addresses: Vec<String>,
 }
 
 impl Said {
@@ -588,7 +592,7 @@ pub fn marks_of(collection: &Collection) -> Marks {
     };
     // Yours by ownership (review R1): by your word, else unless its server says someone else owns it.
     let authored = agenda.whose == Whose::Yours && (agenda.said.whose_word() == Some(Whose::Yours) || vdir::calendar_server(&collection.account, &collection.id).owned != Some(false));
-    Marks { id: agenda.id.clone(), name: agenda.name.clone(), theirs: agenda.theirs(), busy: agenda.busy(), work: agenda.for_work(), transparent, counted: agenda.theirs() && counts, outside_work: agenda.reach() == Reach::OutsideWork, child: agenda.whose == Whose::Child, other_person: agenda.whose.another_person(), titles: agenda.titles, authored }
+    Marks { id: agenda.id.clone(), name: agenda.name.clone(), theirs: agenda.theirs(), busy: agenda.busy(), work: agenda.for_work(), transparent, counted: agenda.theirs() && counts, outside_work: agenda.reach() == Reach::OutsideWork, child: agenda.whose == Whose::Child, other_person: agenda.whose.another_person(), titles: agenda.titles, authored, addresses: crate::agenda::account_addresses(&config, &collection.account) }
 }
 
 // ---------------------------------------------------------------- counts as busy time
