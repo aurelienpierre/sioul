@@ -1208,7 +1208,8 @@ ColumnLayout {
         }
         MenuItem {
             objectName: "rulesRowDuplicate"
-            enabled: rowMenu.row !== null && rowMenu.row.unknown !== true && !tab.view.readOnly
+            // Never for what its module keeps on every device: its copy could never be saved.
+            enabled: rowMenu.row !== null && rowMenu.row.unknown !== true && rowMenu.row.ownWay !== true && !tab.view.readOnly
             text: tab.sioul.text("rules-duplicate")
             onTriggered: tab.duplicateRow(rowMenu.row)
         }

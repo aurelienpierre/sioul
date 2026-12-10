@@ -610,6 +610,13 @@ Item {
             tryVerify(() => form.opened)
             verify(form.viewOnly, "shown, nothing changed in its card")
             form.close()
+            // Its row's menu offers no Duplicate: the copy could never be saved (review L2).
+            tab.menuFor(tab.shown.find(r => r.id === "preset:series-paused"), tab.line("preset:series-paused"), 5, 5)
+            const menu = tab.rowsMenu
+            tryVerify(() => menu.opened)
+            compare(menu.itemAt(2).objectName, "rulesRowDuplicate")
+            verify(!menu.itemAt(2).enabled, "no Duplicate for a preset its module keeps")
+            menu.close()
             const toggle = find(tab.line("preset:series-paused"), "ruleSwitchNarrow")
             mouseClick(toggle)
             compare([calls("setPresetOn")[0].id, calls("setPresetOn")[0].on].join("|"), "series-paused|false")
