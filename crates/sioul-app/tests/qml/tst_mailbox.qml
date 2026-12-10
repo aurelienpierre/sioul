@@ -1101,6 +1101,33 @@ Item {
             compare(mock.openedFolders, ["work/INBOX"])
             verify(!page.boxShown && page.account === "work")
             compare(find(page, "mailTitle").text, page.viewTitle)
+            // Clicked, the ticks follow the view chosen (review of 10 December, F10):
+            // one address ticked at a time, "All addresses" ticked again once chosen.
+            const lines = () => all(page.Overlay.overlay, i => i.objectName.startsWith("view:") && i.visible)
+            const ticked = () => lines().filter(i => i.checked).map(i => i.objectName).filter(n => n !== "view:threads:")
+            const line = name => lines().filter(i => i.objectName === name)[0]
+            const click = name => {
+                if (!line(name))
+                    mouseClick(find(page, "mailTitleButton"))
+                tryVerify(() => line(name) !== undefined)
+                mouseClick(line(name))
+            }
+            click("view:address:home")
+            tryVerify(() => page.account === "home")
+            mouseClick(find(page, "mailTitleButton"))
+            tryVerify(() => line("view:address:work") !== undefined)
+            compare(ticked(), ["view:address:home"], "the address chosen alone")
+            mouseClick(line("view:all:"))
+            tryVerify(() => page.boxShown)
+            mouseClick(find(page, "mailTitleButton"))
+            tryVerify(() => line("view:all:") !== undefined)
+            compare(ticked(), ["view:all:"], "All addresses ticked again")
+            click("view:all:")
+            tryVerify(() => page.boxShown)
+            mouseClick(find(page, "mailTitleButton"))
+            tryVerify(() => line("view:all:") !== undefined)
+            compare(ticked(), ["view:all:"], "clicked twice: still ticked")
+            keyClick(Qt.Key_Escape)
             fakeWindow.compact = true
             const phone = made()
             phone.width = 412
