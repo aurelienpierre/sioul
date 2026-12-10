@@ -11272,6 +11272,7 @@ rules-open-topics = Open the topics
 rules-kept-dnd = Its switch is in What reaches you, under Do-not-disturb, with the other ways it turns on.
 rules-open-dnd = Open What reaches you
 rules-kept-module = Sioul's own, kept by its module: its switch is where this row leads.
+rules-kept-module-off = It is off in its module.
 rules-kept-always = Always on, part of Sioul, kept by its module.
 rules-kept-details = Its details are where this row leads.
 rules-open-setting = Open its setting

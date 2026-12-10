@@ -572,8 +572,9 @@ fn kept_by_module(config: &Config, names: &words::Names) -> Vec<Row> {
             if kept.switch.is_none() && kept.open.is_some() {
                 text = format!("{text} {}", tr().text("rules-kept-details", None));
             }
+            // Said of the module (masculine in French: « gardé par son module »), never of a rule.
             if !kept.on {
-                text = format!("{text} {}", tr().text("rules-kept-off", None));
+                text = format!("{text} {}", tr().text("rules-kept-module-off", None));
             }
             row.mark_text = text;
             if let Some(key) = kept.open {
