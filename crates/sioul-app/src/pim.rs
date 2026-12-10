@@ -1019,7 +1019,12 @@ fn write_event_with(key: &str, edit: &str, calendar: &str, events: &[sioul_core:
     let guests: Option<Vec<sioul_core::organizer::Guest>> = given.as_ref().and_then(|v| v.get("guests")).and_then(|g| serde_json::from_value(g.clone()).ok());
     let mut edit: EventEdit = serde_json::from_str(edit).map_err(|e| e.to_string())?;
     // A series with guests never pauses: each time left out would be sent to every one of them.
-    if guests.as_ref().is_some_and(|g| !crate::organized::cleaned(g, None).is_empty()) {
+    // The organizer's own address alone is no guest (`organized::cleaned`, as below): its
+    // file's organizer, else the calendar's (review of the care-invites branch, B5).
+    let first = ours(key).and_then(|p| crate::files::read_to_string(&p).ok());
+    let kept_in = ours(key).and_then(|p| collection_of(&p)).or_else(|| vdir::collections(Kind::Calendars).into_iter().find(|c| format!("{}/{}", c.account, c.id) == calendar));
+    let by = crate::organized::organizer_address(first.as_deref(), kept_in.as_ref());
+    if guests.as_ref().is_some_and(|g| !crate::organized::cleaned(g, by.as_deref()).is_empty()) {
         edit.pauses.clear();
     }
     // "My vacations" chosen: named yours, your settings' owner id made first if need be.
