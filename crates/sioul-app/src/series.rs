@@ -47,7 +47,8 @@ static KEPT_FROM: std::sync::Mutex<u64> = std::sync::Mutex::new(0);
 
 /// The window's minute: the pauses kept up to date when your vacations or
 /// your calendars of holidays changed in the settings (here, or brought by
-/// another device), and at each new day.
+/// another device), when the preset `series-paused` is turned on or off, and
+/// at each new day.
 pub(crate) fn tick(qt: &QtThread, shared: &Arc<Shared>) {
     use std::hash::{Hash, Hasher};
     // Settings that do not read change nothing (F27): no round on their account.
@@ -61,6 +62,8 @@ pub(crate) fn tick(qt: &QtThread, shared: &Arc<Shared>) {
         (id, s.holidays(), s.after_class()).hash(&mut hasher);
     }
     (&config.vacations.owner, &config.vacations.stamp).hash(&mut hasher);
+    // Turned back on, the pauses come back that day, not the next (review L1).
+    sioul_core::series::kept(&config).hash(&mut hasher);
     let signature = hasher.finish();
     let Ok(mut kept) = KEPT_FROM.lock() else { return };
     if *kept == signature {
