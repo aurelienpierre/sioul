@@ -77,10 +77,24 @@ pub fn gravatar_url(hash: &str) -> String {
 /// domain, none for a mail provider whose domain millions share (their
 /// icon would say nothing of the person), nor for an address without one.
 pub fn icon_domain(address: &str, shared: &[String]) -> Option<String> {
-    let domain = normal(address).rsplit_once('@').map(|(_, d)| d.trim_end_matches('.').to_string())?;
-    let domain = crate::spam::tokenize::registrable(&domain);
-    let plain = !domain.is_empty() && domain.contains('.') && domain.chars().all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '-');
-    (plain && !shared.iter().any(|s| s.eq_ignore_ascii_case(&domain))).then_some(domain)
+    icon_domains(address, shared).pop()
+}
+
+/// The sites asked for an address's icon, in order: its own host first
+/// (`notifications.example.com`, "www." left out), then its registrable
+/// domain (`example.com`) when the host has none; one name when both are the
+/// same. None for a shared provider's domain, nor for an address without one.
+pub fn icon_domains(address: &str, shared: &[String]) -> Vec<String> {
+    let Some(host) = normal(address).rsplit_once('@').map(|(_, d)| d.trim_end_matches('.').to_string()) else {
+        return Vec::new();
+    };
+    let host = host.strip_prefix("www.").unwrap_or(&host).to_string();
+    let domain = crate::spam::tokenize::registrable(&host);
+    let plain = |d: &str| !d.is_empty() && d.contains('.') && d.chars().all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '-');
+    if !plain(&domain) || !plain(&host) || shared.iter().any(|s| s.eq_ignore_ascii_case(&domain)) {
+        return Vec::new();
+    }
+    if host == domain { vec![domain] } else { vec![host, domain] }
 }
 
 /// What is still to ask for an address, in the order pictures are chosen.
@@ -165,7 +179,7 @@ impl Faces {
         {
             return self.url_of(&kept);
         }
-        icon_domain(&address, &self.shared).and_then(|d| kept(&self.folder, &d)).map(|p| self.url_of(&p)).unwrap_or_default()
+        icon_domains(&address, &self.shared).iter().find_map(|d| kept(&self.folder, d)).map(|p| self.url_of(&p)).unwrap_or_default()
     }
 
     /// What to ask the web for `address`, first what would be shown first;
@@ -184,9 +198,17 @@ impl Faces {
                 None => {}
             }
         }
-        let domain = icon_domain(&address, &self.shared)?;
-        let fresh = kept(&self.folder, &domain).is_some_and(|p| !older_than(&p, ICON_FRESH));
-        (!fresh && !said_none(&self.folder, &domain)).then_some(Wanted::Icon(domain))
+        // The sender's own host first, then its registrable domain when the
+        // host has none: the first one kept or not yet asked decides.
+        for domain in icon_domains(&address, &self.shared) {
+            match kept(&self.folder, &domain) {
+                Some(path) if !older_than(&path, ICON_FRESH) => return None,
+                Some(_) => return Some(Wanted::Icon(domain)),
+                None if !said_none(&self.folder, &domain) => return Some(Wanted::Icon(domain)),
+                None => {}
+            }
+        }
+        None
     }
 }
 
@@ -286,7 +308,8 @@ mod tests {
     /// Every sender's site is asked for its icon, a stranger's too (the
     /// owner's word of 10 December: an icon at a domain's root tells nothing
     /// of the mail): a one-to-one stranger, a newsletter, a no-reply address.
-    /// Asked once per registrable domain, whoever of it wrote, and never of
+    /// Its own host first, then its registrable domain when the host has
+    /// none; each asked once a week, whoever of it wrote, and never of
     /// a provider millions share. Gravatar is asked as its switch says.
     #[test]
     fn every_sender_s_site_is_asked_once_per_domain() {
@@ -294,9 +317,12 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(root.join("faces")).unwrap();
         let faces = Faces { folder: root.join("faces"), gravatar: false, shared: vec!["gmail.com".into()], ..Faces::default() };
-        for (address, what) in [("jane@studio.example.net", "a stranger writing to you alone"), ("news@letters.example.net", "a newsletter"), ("no-reply@example.net", "a no-reply address")] {
-            assert_eq!(faces.wanted(address), Some(Wanted::Icon("example.net".into())), "{what}: the domain's icon, by its registrable part");
+        for (address, host, what) in [("jane@studio.example.net", "studio.example.net", "a stranger writing to you alone"), ("news@letters.example.net", "letters.example.net", "a newsletter"), ("no-reply@example.net", "example.net", "a no-reply address")] {
+            assert_eq!(faces.wanted(address), Some(Wanted::Icon(host.into())), "{what}: its own host's icon first");
         }
+        // A host with no icon: its registrable domain is asked next, and shown.
+        std::fs::write(none_mark(&faces.folder, "letters.example.net"), b"").unwrap();
+        assert_eq!(faces.wanted("news@letters.example.net"), Some(Wanted::Icon("example.net".into())), "the main domain when the subdomain has none");
         assert_eq!(faces.wanted("someone@gmail.com"), None, "a shared provider: never its icon");
         std::fs::write(root.join("faces").join("example.net.ico"), b"\0\0\x01\0").unwrap();
         assert_eq!(faces.wanted("other@example.net"), None, "kept for the week: asked once for the whole domain");
@@ -306,7 +332,7 @@ mod tests {
         let hash = gravatar_hash("jane@studio.example.org");
         assert_eq!(faces.wanted("jane@studio.example.org"), Some(Wanted::Gravatar(hash.clone())));
         std::fs::write(none_mark(&faces.folder, &hash), b"").unwrap();
-        assert_eq!(faces.wanted("jane@studio.example.org"), Some(Wanted::Icon("example.org".into())));
+        assert_eq!(faces.wanted("jane@studio.example.org"), Some(Wanted::Icon("studio.example.org".into())));
         let _ = std::fs::remove_dir_all(&root);
     }
 
