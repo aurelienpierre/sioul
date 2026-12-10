@@ -70,6 +70,21 @@ Puis **Serveur et dossiers**, replié : le serveur, le nom sous lequel votre f
 
 Sous les fiches, dès qu’une adresse laisse l’IA la lire d’abord, **Clé de l’API d’Anthropic** prend la clé du service d’Anthropic, utilisée seulement par ces adresses : collez-la et choisissez **Garder**. Elle est gardée dans le trousseau de votre système, jamais dans un fichier ; **Oublier la clé** la retire.
 
+### Ce qui n’a pas atteint son serveur {#what-did-not-reach-its-server}
+
+Un élément que son serveur a refusé, ou n’a pas encore pris, reste sur votre appareil et figure dans une liste, une ligne par élément : rendez-vous, tâches et contacts d’un compte d’agendas et de contacts, et notes, papiers et courriers gardés comme fichiers sur votre serveur. Sur la fiche du compte, une ligne discrète dit **Des éléments n’ont pas encore atteint ce serveur**, avec **Ce qui n’a pas atteint son serveur…**. Dans Agenda ⚙, la colonne **Synchronisé** de la liste ou de l’agenda qui contient un tel élément mène à ses lignes, et la fiche de l’élément dit **Pas encore sur son serveur · Pourquoi**.
+
+Chaque ligne ouvre une fiche qui dit ce qui s’est passé (ce que Sioul a essayé, la réponse du serveur en mots simples, son code en petits caractères, quand il a été refusé la première fois, le dernier essai et leur nombre), la cause probable, et les issues qui s’appliquent, chacune en une phrase :
+
+- **Réessayer maintenant.**
+- **L’envoyer comme nouvel élément** : une nouvelle adresse, et une nouvelle identité quand le serveur peut encore garder l’ancienne (Nextcloud garde un élément supprimé dans sa corbeille pendant 30 jours).
+- **Le déplacer** dans un autre de vos agendas ou listes.
+- **Le garder sur cet appareil seulement** : Sioul cesse de l’envoyer ; il reste, marqué.
+- **Prendre la version du serveur**, ou **Garder la mienne et la renvoyer**, quand le serveur en garde une autre version.
+- **L’ouvrir**, et **Le retirer d’ici**, pour un nouvel élément que son serveur n’a jamais eu : cet appareil seulement.
+
+Chaque issue prise est dite sur la ligne d’état, avec **Annuler** là où cela s’applique. Un élément refusé trois fois de la même façon est réessayé moins souvent, d’une heure jusqu’à une fois par jour, et sa ligne dit quand ; il n’est jamais abandonné. Une ligne s’en va d’elle-même dès que son élément atteint son serveur. La liste est propre à cet appareil : chacun de vos appareils envoie ses propres modifications.
+
 ### Retirer un compte {#removing-one}
 
 **Retirer** demande d’abord. Le mot de passe d’un compte de courriel quitte le trousseau ; ses courriels restent sur votre disque et sur le serveur. Pour Google, l’accès est rendu à Google : celui des courriels et celui des agendas à part, pour que retirer l’un laisse son accès à l’autre. Pour Microsoft, sa connexion est oubliée sur cet appareil, et **Retirer** demande aussi s’il faut supprimer les courriels que Sioul garde sur cet appareil pour ce compte : oui, sauf si vous décochez. Microsoft n’offre aux applications aucun moyen de rendre un accès : la ligne que Sioul montre ensuite nomme la page de Microsoft où vous le retirez.
@@ -158,6 +173,8 @@ Sioul ne fait qu’utiliser la clé : il ne demande jamais son code PIN d’ad
 Se souvenir de mots de passe et recopier des codes est « une charge très lourde, voire impossible » pour certaines personnes ayant un handicap cognitif, et un gestionnaire de mots de passe est un remède nommé (WCAG 2.2, critère 3.3.8 ; W3C 2021). Chaque appareil demande donc un mot de passe une fois et le trousseau de votre système le garde, ou Bitwarden le donne. Votre propre clé est ce qui permet aux organismes de vous écrire chiffré, dans votre boîte plutôt que derrière leurs portails ([pourquoi](privacy-security.md#why-sioul-encrypts-mail)).
 
 Vos appareils partagent souvent un même compte, et ses serveurs se protègent : Nextcloud ralentit, puis refuse, tous les appareils derrière une même adresse après dix connexions échouées en une demi-heure, et les serveurs de courriel n’acceptent que quelques connexions par personne et par adresse. Sioul demande donc peu et patiente quand on le lui demande. Le courriel reste sur une seule connexion ouverte, que le serveur réveille quand un message arrive, au lieu de demander chaque minute. Les agendas et les contacts sont regardés environ tous les quarts d’heure, chaque appareil à un moment un peu différent, et seul ce qui a changé est rapatrié. Un ordinateur lit le dossier de partage chaque minute tant que vous y êtes ou que quelque chose change, puis toutes les deux, cinq et dix minutes, et dit qu’il tourne encore toutes les dix minutes plutôt que chaque minute ([Le partage](sharing.md#when-the-sync-app-is-late)). Quand un serveur demande à Sioul de patienter (une réponse 429 ou 503), toutes les parties de cet appareil attendent l’heure qu’il a donnée, sinon une minute, puis plus longtemps à chaque fois, jusqu’à une heure ; la ligne du compte dit quand il réessaie. Un mot de passe refusé par le serveur n’est jamais renvoyé de lui-même : le compte vous le demande une fois, et rien n’est tenté avant que vous le donniez à nouveau ou actualisiez tout (F5). Mesures et détails : [servers.md (en anglais)](https://sioul.aurelienpierre.com/dev/servers.html).
+
+Sioul ne cache jamais un refus et n’efface jamais rien sur un serveur. Un élément refusé par un serveur reste le vôtre : le laisser tomber en silence perdrait du travail, et effacer sur le serveur pour faire de la place pourrait perdre celui de quelqu’un d’autre. Chacun reste donc sur votre appareil, listé avec ce que le serveur a dit et ce que vous pouvez faire, et chaque issue agit sur cet appareil ou renvoie votre élément ; les copies du serveur ne sont jamais retirées. Un refus qui dure coûte moins avec le temps sans se taire : ses essais s’espacent, et sa ligne reste jusqu’à ce qu’il soit résolu.
 
 Plus de détails dans [ce que dit la recherche (en anglais)](https://sioul.aurelienpierre.com/dev/research.html), constat 37.
 

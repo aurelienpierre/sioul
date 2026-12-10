@@ -70,6 +70,21 @@ Then **Server and folders**, folded: the server, the name under which your provi
 
 Below the cards, once an address lets the AI read it first, **Key for Anthropic's API** takes the key for Anthropic's service, used only by such addresses: paste it and choose **Keep**. It is kept in your system's keyring, never in a file; **Forget the key** removes it.
 
+### What did not reach its server {#what-did-not-reach-its-server}
+
+An item that its server refused, or has not taken yet, stays on your device and is listed, one line per item: events, tasks and contacts of a calendars-and-contacts account, and notes, papers and letters kept as files on your server. On the account's card, a quiet line says **Some items have not reached this server yet**, with **What did not reach its server…**. In Agenda ⚙, the **Synced** of the list or agenda that holds such an item leads to its lines, and the item's own card says **Not on its server yet · Why**.
+
+Each line opens a card that says what happened (what Sioul tried, the server's answer in plain words, its status in small print, when it was first refused, last tried and how often), the likely cause, and the ways out that apply, each in one sentence:
+
+- **Try again now.**
+- **Send it as a new item**: a fresh address, and a fresh identity when the server may still hold the old one (Nextcloud keeps a deleted item in its trash bin for 30 days).
+- **Move it** into another agenda or list of yours.
+- **Keep it on this device only**: Sioul stops sending it; it stays, marked.
+- **Take the server's version**, or **Keep mine and send it again**, when the server holds another version.
+- **Open it**, and **Remove it here**, for a new item its server never had: this device only.
+
+Each way taken is said on the status line, with **Undo** where it applies. An item refused the same way three times is tried again less often, from an hour up to once a day, and its line says when; it is never dropped. A line leaves by itself once its item reaches its server. The list is this device's own: each of your devices sends its own changes.
+
 ### Removing one
 
 **Remove** asks first. A mail account's password leaves the keyring; its mail stays on your disk and on the server. For Google, the access is given back to Google: the mail's and the calendars' apart, so that removing one leaves the other its access. For Microsoft, its sign-in is forgotten on this device, and **Remove** also asks whether to delete the mail Sioul keeps on this device for that account: yes, unless you untick it. Microsoft offers apps no way to give an access back: the line Sioul then shows names Microsoft's page where you withdraw it.
@@ -158,6 +173,8 @@ Sioul only uses the key: it never asks for its Admin PIN, never changes or unblo
 Remembering passwords and copying codes are "a very high or impossible burden" for some people with cognitive disabilities, and a password manager is a named remedy (WCAG 2.2, SC 3.3.8; W3C 2021). So each device asks a password once and your system's keyring keeps it, or Bitwarden gives it. Your own key is what lets offices write to you encrypted, in your mailbox rather than behind their portals ([why](privacy-security.md#why-sioul-encrypts-mail)).
 
 Your devices often share one account, and its servers protect themselves: Nextcloud slows, then refuses, every device behind one address after ten failed logins in half an hour, and mail servers accept a few connections per person and address. So Sioul asks little and waits when told. Mail stays on one open connection that the server wakes when something arrives, rather than asking every minute. Calendars and contacts are looked at about every quarter of an hour, each device at a slightly different moment, and only what changed is fetched. A computer reads the sharing's folder each minute while you are at it or things change, then every two, five and ten minutes, and says it still runs every ten minutes rather than each minute ([Sharing](sharing.md#when-the-sync-app-is-late)). When a server asks Sioul to wait (an answer 429 or 503), every part of that device waits until the time it gave, else a minute, then longer each time, up to an hour; the account's line says when it tries again. A password the server refused is never sent again by itself: the account asks you for it once, and nothing is tried until you give it again or refresh everything (F5). Measures and details: [servers.md](../dev/servers.md).
+
+Sioul never hides a refusal and never deletes anything on a server. An item a server refuses is still yours: dropping it quietly would lose work, and deleting on the server to clear the way could lose someone else's. So each one stays on your device, listed with what the server said and what you can do, and every way out acts on this device or sends your item again; the server's own copies are never removed. A refusal that lasts costs less over time without going silent: its retries space out, and its line stays until it is resolved.
 
 More in [what the research says](../dev/research.md), finding 37.
 
