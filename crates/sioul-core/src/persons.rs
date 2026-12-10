@@ -747,6 +747,8 @@ impl Persons {
         person.lives_with = person.lives_with.or(gone.lives_with);
         person.since = person.since.or(gone.since);
         person.agents = person.agents && gone.agents;
+        // Health too: what was the other's never reaches agents by a switch turned on for this one alone.
+        person.agents_health = person.agents_health && gone.agents_health;
         for card in gone.cards {
             if !person.cards.contains(&card) {
                 person.cards.push(card);
@@ -1417,6 +1419,10 @@ mod tests {
         let agendas = [agenda("a/lea", Whose::Child, &lea), agenda("a/sam", Whose::Child, &sam), agenda("a/odile", Whose::Parent, &odile), agenda("a/nobody", Whose::Child, ""), agenda("a/mine", Whose::Yours, ""), agenda("a/club", Whose::Shared, "")];
         let health_kept: Vec<String> = persons.health_kept_agendas(&agendas).into_iter().collect();
         assert_eq!(health_kept, ["a/nobody", "a/odile", "a/sam"], "a child is no special case: the child's own switches decide");
+        // Joined ("Same as…") with someone whose health was off: off, whichever is kept.
+        let lea_m = persons.put(Person { name: "Léa M.".into(), relation: "child".into(), agents: true, ..Person::default() });
+        assert!(persons.join(&lea, &lea_m));
+        assert!(!persons.health_open(&lea) && persons.get(&lea).is_some_and(|p| p.agents), "health off once joined, open as before");
     }
 
     /// Format 2 adds `agents_health`: a format 1 file reads with it off and is
