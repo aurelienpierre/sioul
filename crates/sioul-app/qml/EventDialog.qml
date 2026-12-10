@@ -1184,7 +1184,7 @@ SafeDialog {
                     objectName: "event-from"
                     visible: dialog.senders.length > 1
                     Layout.fillWidth: true
-                    model: dialog.senders
+                    model: dialog.senders.map(a => dialog.theme.plain(a))
                     // A new model puts the box back on its first: the address chosen said again.
                     onModelChanged: dialog.showFrom()
                     Accessible.name: dialog.sioul.text("invite-from")
