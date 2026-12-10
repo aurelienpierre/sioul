@@ -100,7 +100,35 @@ fn names(config: &Config, projects: Option<&ProjectStore>, rules: &Rules, shared
             names.contacts.insert(contact.uid.clone(), contact.name.clone());
         }
     }
+    // Your other devices, so that an act done on one of them says where (`lately`).
+    if let Some((own, entries)) = crate::devices::entries() {
+        names.devices = devices_named(&own, &entries);
+    }
     names
+}
+
+/// Your other devices' names, by the name their record of acts is read
+/// under (`acts::device_name`): a phone or a tablet by what it is and its
+/// model ("the phone (Model 7)"), a computer by its name; this device never.
+fn devices_named(own: &str, entries: &[sioul_sync::devices::Entry]) -> std::collections::BTreeMap<String, String> {
+    entries
+        .iter()
+        .filter(|e| e.id != own && !e.left)
+        .map(|e| {
+            let what = match e.form_or_kind() {
+                sioul_sync::devices::PHONE => Some(tr().text("device-the-phone", None)),
+                sioul_sync::devices::TABLET => Some(tr().text("device-the-tablet", None)),
+                _ => None,
+            };
+            let named = match what {
+                Some(what) if !e.name.is_empty() && e.name != sioul_sync::devices::PHONE => format!("{what} ({})", e.name),
+                Some(what) => what,
+                None if e.name.is_empty() => tr().text("share-device-unnamed", None),
+                None => e.name.clone(),
+            };
+            (sioul_core::wiring::acts::device_name(&e.id), named)
+        })
+        .collect()
 }
 
 /// A thread of its own, named so that a failure says which.
@@ -321,6 +349,11 @@ fn lately(acts: &Acts, rule: &str, names: &words::Names) -> Vec<Lately> {
                     };
                     say(id, &[("when", when), ("line", words::act_line(&act, names, tr()))])
                 }
+            };
+            // Done on another of your devices: said where, once, calmly (the design of 10 December 2026).
+            let line = match names.devices.get(&act.device) {
+                Some(device) => say("rules-act-handled-on", &[("line", line), ("device", device.clone())]),
+                None => line,
             };
             // A call's time added to its person's task has no Undo of its own (the task is yours to edit);
             // nor what a rule did on the server at a fetch (a reply sent cannot be taken back, a message
@@ -1599,6 +1632,28 @@ mod tests {
         }
         assert!(past_offered(&rule("task", "make"), 3) && !past_offered(&rule("task", "make"), 0));
         assert!(!past_offered(&rule("message", "tell"), 3));
+    }
+
+    /// An act done on another of your devices says where, once, in the
+    /// rule's history; one done here says nothing more (the design of
+    /// 10 December 2026: "Handled on" and the device).
+    #[test]
+    fn an_act_done_elsewhere_says_where() {
+        let act = |device: &str| Act { at: 1, rule: "r".into(), object: "mid:a@example.org#arrives-home".into(), act: "reply".into(), result: "sender:k".into(), wrote: true, depth: 1, device: device.into(), ..Act::default() };
+        let desk = acts::device_name("0a000000-0000-4000-8000-000000000001");
+        let mut names = words::Names::default();
+        names.devices.insert(desk.clone(), "desk-at-home".into());
+        let lines = lately(&Acts::of(vec![act(desk.as_str()), act("this-device")]), "r", &names);
+        assert_eq!(lines.iter().filter(|l| l.line.contains("desk-at-home")).count(), 1, "{:?}", lines.iter().map(|l| &l.line).collect::<Vec<_>>());
+        let entries = [
+            sioul_sync::devices::Entry { id: "0a000000-0000-4000-8000-000000000001".into(), name: "desk-at-home".into(), kind: "computer".into(), ..Default::default() },
+            sioul_sync::devices::Entry { id: "0b000000-0000-4000-8000-000000000002".into(), name: "Model 7".into(), kind: "phone".into(), ..Default::default() },
+            sioul_sync::devices::Entry { id: "0c000000-0000-4000-8000-000000000003".into(), name: "here".into(), kind: "computer".into(), ..Default::default() },
+        ];
+        let named = devices_named("0c000000-0000-4000-8000-000000000003", &entries);
+        assert_eq!(named.get(&desk).map(String::as_str), Some("desk-at-home"));
+        assert!(named.values().any(|n| n.contains("Model 7") && n.contains(&tr().text("device-the-phone", None))));
+        assert_eq!(named.len(), 2, "this device is never named");
     }
 
     /// The presets offered when making a rule: each named in every

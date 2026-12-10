@@ -11421,6 +11421,7 @@ rules-default-message-keep-attachments-for = Unless you choose: you.
 rules-message-gone = No rule can start from this message: it is no longer here, or the Porch holds it (a stranger's, set aside, unproven, in spam or the trash), and rules never see such mail.
 rules-act-when = { $when }: { $line }
 rules-act-undone = { $when }: { $line } Undone since.
+rules-act-handled-on = { $line } Handled on { $device }.
 rules-model-of = { $model } ({ $project })
 rules-done-past = { $n ->
         [0] Nothing in the last 30 days called for it.

@@ -61,6 +61,10 @@ pub struct Names {
     pub persons: BTreeMap<String, String>,
     /// Papers' titles, by id: what a rule kept, named in its history.
     pub papers: BTreeMap<String, String>,
+    /// Your other devices' names, by the name their record of acts is read
+    /// under (`acts::device_name` of their id; never this device's): a rule's
+    /// history says where an act was done ("Handled on …").
+    pub devices: BTreeMap<String, String>,
 }
 
 impl Names {

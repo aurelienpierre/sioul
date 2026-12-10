@@ -11869,6 +11869,7 @@ rules-default-message-keep-attachments-for = Sauf choix de votre part : vous.
 rules-message-gone = Aucune règle ne peut partir de ce courriel : il n’est plus là, ou le Porche le retient (d’un inconnu, mis de côté, non prouvé, dans les indésirables ou la corbeille), et les règles ne voient jamais ces courriels.
 rules-act-when = { $when } : { $line }
 rules-act-undone = { $when } : { $line } Annulé depuis.
+rules-act-handled-on = { $line } Traité sur { $device }.
 rules-model-of = { $model } ({ $project })
 rules-done-past = { $n ->
         [0] Rien ces 30 derniers jours ne l’appelait.
