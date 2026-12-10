@@ -576,7 +576,10 @@ fn triage_files(config: &Config, files: &[PathBuf]) -> Vec<Triaged> {
 /// alone, which no filter touches.
 fn filter_on_server(s: &Session, config: &Config, account: &Account, new: &[PathBuf]) {
     let Ok(password) = secret::password(account) else { return };
-    let done = sioul_sync::filters::after_fetch(config, account, &password, new, false);
+    // What must be done once across your devices claims it in the sharing's logbook (`sioul_sync::claims`).
+    let key = sioul_sync::secret::named(sioul_sync::share::KEY_NAME).ok().flatten().and_then(|k| crate::invoices::unhex(&k));
+    let sharing = sioul_sync::filters::Sharing::of(&sioul_core::config::state_dir(), key, &sioul_sync::lease::host_name(), sioul_sync::claims::COMPUTER_EVERY);
+    let done = sioul_sync::filters::after_fetch(config, account, &password, new, false, &sharing);
     let time = sioul_core::zone::now().strftime("%H:%M").to_string();
     if !done.acted.is_empty() {
         let mut args = s.tr.counted(done.acted.len());

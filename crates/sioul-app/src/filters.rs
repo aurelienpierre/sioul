@@ -552,7 +552,7 @@ pub(crate) fn after_fetch(account: &Account, new: &[PathBuf], first: bool) -> Fi
         let tell = sioul_sync::filters::jobs_at_fetch(&config, account, &unread).into_iter().filter(|job| job.plan.quiet()).map(|job| job.file).collect();
         return Filtered { tell, said, ..Filtered::default() };
     };
-    let done = sioul_sync::filters::after_fetch(&config, account, &password, new, first);
+    let done = sioul_sync::filters::after_fetch(&config, account, &password, new, first, &sharing());
     if !done.failed.is_empty() {
         eprintln!("sioul: filters: {}: {:?}", account.id, done.failed.iter().map(|(_, f)| f).collect::<Vec<_>>());
     }
@@ -577,6 +577,20 @@ pub(crate) fn after_fetch(account: &Account, new: &[PathBuf], first: bool) -> Fi
         lines.push(tr().text("rules-replies-no-keywords", Some(&args)));
     }
     Filtered { acted: done.acted.len(), problem: failures(&done).unwrap_or_default(), tell: done.to_tell(), said: lines.join(" "), trashed }
+}
+
+/// This device's sharing for what must be done once across your devices
+/// (`sioul_sync::filters::Sharing`): its logbook of claims in the sharing
+/// folder (`sioul_sync::claims`), with its name and how often it looks again
+/// (a phone fetches every `steps::MAIL_EVERY`, a computer's watcher reports
+/// every five minutes); sharing set up but its key not read now, `Unread`.
+fn sharing() -> sioul_sync::filters::Sharing {
+    let every = if cfg!(target_os = "android") { crate::steps::MAIL_EVERY } else { sioul_sync::claims::COMPUTER_EVERY };
+    let key = match crate::share::vault() {
+        Some((_, Some((_, key)))) => Some(key),
+        _ => None,
+    };
+    sioul_sync::filters::Sharing::of(&sioul_core::config::state_dir(), key, &crate::devices::name(), every)
 }
 
 /// Mail a rule put in the trash put back into the inbox (the status line's
