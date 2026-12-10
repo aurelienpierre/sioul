@@ -15,7 +15,8 @@ Rectangle {
 
     // The window's colours (Theme.qml).
     required property var theme
-    // The picture's address (a file kept here); "" for the initials.
+    // The picture's address (a file kept here, or on a sealed profile its bytes as a
+    // `data:image/…` URL, never a file in clear); "" for the initials.
     property string source: ""
     // Whose: their initials (two at most) and the disc's colour come from it.
     property string name: ""
@@ -52,13 +53,13 @@ Rectangle {
         font.pixelSize: Math.round(face.size * 0.4)
         color: face.theme.text
     }
-    // A file kept here, never an address on the web: `faces` fetched it already.
+    // A file kept here or its bytes, never an address on the web: `faces` fetched it already.
     Image {
         id: picture
 
         anchors.fill: parent
         anchors.margins: face.ring ? 3 : 0
-        source: face.source.indexOf("file:") === 0 ? face.source : ""
+        source: face.source.indexOf("file:") === 0 || face.source.indexOf("data:image/") === 0 ? face.source : ""
         fillMode: Image.PreserveAspectCrop
         sourceSize.width: face.size * 2
         sourceSize.height: face.size * 2

@@ -31,6 +31,14 @@ Item {
         id: testTheme
     }
 
+    Component {
+        id: faceComponent
+
+        Face {
+            theme: testTheme
+        }
+    }
+
     // Made up: no real address, no real message.
     readonly property string accountsJson: JSON.stringify([
         { id: "work", title: "noa@work.example.org", tint: 0, unread: false, resting: false, folders: [{ name: "INBOX", title: "Inbox", role: "inbox", icon: "mail-folder-inbox", unread: false, kept: true }, { name: "Archive", title: "Archive", role: "archive", icon: "folder", unread: false, kept: true }], more: [] },
@@ -1000,6 +1008,19 @@ Item {
             const ring = find(rowItem(phone, "Re: Plans"), "rowFace")
             verify(ring.ring && ring.border.width > 0, "unread: its ring")
             fakeWindow.compact = false
+        }
+
+        // A sealed profile's picture comes as its bytes (review of 10 December,
+        // F5): drawn; an address on the web never is.
+        function test_a_sealed_profile_s_picture_is_drawn() {
+            const png = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+            const sealed = createTemporaryObject(faceComponent, root, { source: png, name: "Ben" })
+            tryVerify(() => sealed.children.some(c => c.status === Image.Ready), 2000, "its bytes drawn")
+            verify(sealed.radius < sealed.width / 2, "a picture, not the initials' disc")
+            const web = createTemporaryObject(faceComponent, root, { source: "https://tracker.example.net/ben.png", name: "Ben" })
+            wait(50)
+            verify(!web.children.some(c => c.status === Image.Ready || c.status === Image.Loading), "never asked of the web")
+            verify(web.radius >= web.width / 2 - 0.5, "the initials")
         }
 
         // On a phone, a label never cuts the subject: it goes on a line of its
