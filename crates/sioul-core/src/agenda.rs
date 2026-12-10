@@ -1013,12 +1013,9 @@ pub fn meeting_with_others(text: &str, own: &[String]) -> bool {
     };
     scheduled_parts(text).iter().any(|part| {
         let organizer = part.organizers.first().map(|o| organizer_is_you(o, own));
-        // Yours: any guest but the organizer's own address is someone it tells.
+        // Yours: any guest but the organizer's own address is someone it tells (`tells`).
         let others = match part.organizers.first().filter(|o| organizer_is_you(o, own)) {
-            Some(o) => {
-                let by = address(o).trim().to_lowercase();
-                part.guests.iter().any(|g| address(g).trim().to_lowercase() != by)
-            }
+            Some(o) => part.guests.iter().any(|g| tells(g, o, own)),
             None => part.guests.iter().any(|g| !yours(g)),
         };
         let guests = !part.guests.is_empty();
@@ -1226,8 +1223,21 @@ pub fn scheduled_for_you(text: &str, own: &[String]) -> bool {
         let at = address(value).trim().to_lowercase();
         !at.is_empty() && own.contains(&at)
     };
-    let at = |value: &str| address(value).trim().to_lowercase();
-    scheduled_parts(text).iter().any(|part| part.organizers.iter().any(|o| named(o) && part.guests.iter().any(|g| at(g) != at(o))))
+    scheduled_parts(text).iter().any(|part| part.organizers.iter().any(|o| named(o) && part.guests.iter().any(|g| tells(g, o, own))))
+}
+
+/// Whether a guest of a meeting organized by `organizer`, one of your
+/// addresses, is someone it tells: anyone not yours, or another mail
+/// address of yours (TODO 5at); never the organizer's own address, nor
+/// another form of one of yours (a principal URL, a `urn:` your server
+/// lists), which names you as before (review of the care-invites branch, B4).
+fn tells(guest: &str, organizer: &str, own: &[String]) -> bool {
+    let at = address(guest).trim().to_lowercase();
+    if at.is_empty() || !own.contains(&at) {
+        return true;
+    }
+    let mail = guest.trim().get(..7).is_some_and(|p| p.eq_ignore_ascii_case("mailto:"));
+    mail && at != address(organizer).trim().to_lowercase()
 }
 
 /// How many guests an event names, as the rule reads them
@@ -4908,6 +4918,11 @@ mod tests {
         let mine_to_mine = review("ORGANIZER:mailto:me@example.org\r\nATTENDEE;PARTSTAT=DECLINED:mailto:me@work.example\r\n");
         assert!(meeting_with_others(&mine_to_mine, &both) && organized_meeting(&mine_to_mine, &both) && scheduled_for_you(&mine_to_mine, &both));
         assert!(guest_copy(&mine_to_mine, &["me@work.example".into()]) && !guest_copy(&mine_to_mine, &["me@example.org".into()]) && !guest_copy(&mine_to_mine, &[]));
+        // Another form of one of your addresses (a principal URL your server lists) names you, as before.
+        let principal = vec!["me@example.org".to_string(), "https://dav.example.org/principals/me/".to_string()];
+        let to_principal = review("ORGANIZER:mailto:me@example.org\r\nATTENDEE:https://dav.example.org/principals/me/\r\n");
+        assert!(!meeting_with_others(&to_principal, &principal) && !scheduled_for_you(&to_principal, &principal), "your principal as a guest is you");
+        assert!(meeting_with_others(&to_principal, &own) && scheduled_for_you(&to_principal, &own), "unknown here: someone else, as before");
         let declined = |answering_as: &[&str]| {
             let mut found = vec![Occurrence { organized: true, attendees: vec![Attendee { name: String::new(), address: "me@work.example".into(), answer: "declined".into() }], answering_as: answering_as.iter().map(|a| a.to_string()).collect(), ..Occurrence::default() }];
             mark_answers(&mut found, &both);
