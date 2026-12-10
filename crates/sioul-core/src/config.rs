@@ -31,6 +31,12 @@ pub struct Config {
     /// When the topic presets matching your mail started (`topics::presets::day_one`): never again after.
     #[serde(default)]
     pub topics_day_one: Option<String>,
+    /// Tags' looks (docs/looks.md), by type ("topic", "category", "note",
+    /// "bookmark") and by tag (a topic's id, any other tag's name in lower
+    /// case): `[looks.topic.<id>]`, `icon` and `colour`. None by default: a
+    /// tag is its name alone, in the text's colour. An older Sioul passes over it.
+    #[serde(default)]
+    pub looks: std::collections::BTreeMap<String, std::collections::BTreeMap<String, crate::looks::TagLook>>,
     /// "light" or "dark"; the system's colours if unset.
     #[serde(default)]
     pub theme: Option<String>,

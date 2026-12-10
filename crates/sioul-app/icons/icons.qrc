@@ -55,6 +55,7 @@
     <file>sioul/16/folder.svg</file>
     <file>sioul/16/games-hint.svg</file>
     <file>sioul/16/go-down.svg</file>
+    <file>sioul/16/go-home.svg</file>
     <file>sioul/16/go-next.svg</file>
     <file>sioul/16/go-previous.svg</file>
     <file>sioul/16/go-up.svg</file>
@@ -127,6 +128,7 @@
     <file>sioul/16/view-list-details.svg</file>
     <file>sioul/16/view-list-text.svg</file>
     <file>sioul/16/view-list-tree.svg</file>
+    <file>sioul/16/view-pim-news.svg</file>
     <file>sioul/16/view-pim-notes.svg</file>
     <file>sioul/16/view-readermode.svg</file>
     <file>sioul/16/view-refresh.svg</file>
@@ -142,6 +144,7 @@
     <file>sioul/22/address-book-new.svg</file>
     <file>sioul/22/application-menu.svg</file>
     <file>sioul/22/application-pdf.svg</file>
+    <file>sioul/22/applications-education-symbolic.svg</file>
     <file>sioul/22/appointment-new.svg</file>
     <file>sioul/22/archive-insert.svg</file>
     <file>sioul/22/audio-volume-high.svg</file>
@@ -196,6 +199,7 @@
     <file>sioul/22/food.svg</file>
     <file>sioul/22/games-hint.svg</file>
     <file>sioul/22/go-down.svg</file>
+    <file>sioul/22/go-home.svg</file>
     <file>sioul/22/go-next.svg</file>
     <file>sioul/22/go-previous.svg</file>
     <file>sioul/22/go-up.svg</file>
@@ -252,6 +256,7 @@
     <file>sioul/22/task-new.svg</file>
     <file>sioul/22/taxes-finances.svg</file>
     <file>sioul/22/text-x-generic.svg</file>
+    <file>sioul/22/transport-mode-flight.svg</file>
     <file>sioul/22/user-identity.svg</file>
     <file>sioul/22/user-properties.svg</file>
     <file>sioul/22/user-trash.svg</file>
@@ -272,6 +277,7 @@
     <file>sioul/22/view-list-details.svg</file>
     <file>sioul/22/view-list-text.svg</file>
     <file>sioul/22/view-list-tree.svg</file>
+    <file>sioul/22/view-pim-news.svg</file>
     <file>sioul/22/view-pim-notes.svg</file>
     <file>sioul/22/view-refresh.svg</file>
     <file>sioul/22/view-sort.svg</file>
@@ -439,6 +445,7 @@
     <file>sioul-dark/16/folder.svg</file>
     <file>sioul-dark/16/games-hint.svg</file>
     <file>sioul-dark/16/go-down.svg</file>
+    <file>sioul-dark/16/go-home.svg</file>
     <file>sioul-dark/16/go-next.svg</file>
     <file>sioul-dark/16/go-previous.svg</file>
     <file>sioul-dark/16/go-up.svg</file>
@@ -511,6 +518,7 @@
     <file>sioul-dark/16/view-list-details.svg</file>
     <file>sioul-dark/16/view-list-text.svg</file>
     <file>sioul-dark/16/view-list-tree.svg</file>
+    <file>sioul-dark/16/view-pim-news.svg</file>
     <file>sioul-dark/16/view-pim-notes.svg</file>
     <file>sioul-dark/16/view-readermode.svg</file>
     <file>sioul-dark/16/view-refresh.svg</file>
@@ -526,6 +534,7 @@
     <file>sioul-dark/22/address-book-new.svg</file>
     <file>sioul-dark/22/application-menu.svg</file>
     <file>sioul-dark/22/application-pdf.svg</file>
+    <file>sioul-dark/22/applications-education-symbolic.svg</file>
     <file>sioul-dark/22/appointment-new.svg</file>
     <file>sioul-dark/22/archive-insert.svg</file>
     <file>sioul-dark/22/audio-volume-high.svg</file>
@@ -580,6 +589,7 @@
     <file>sioul-dark/22/food.svg</file>
     <file>sioul-dark/22/games-hint.svg</file>
     <file>sioul-dark/22/go-down.svg</file>
+    <file>sioul-dark/22/go-home.svg</file>
     <file>sioul-dark/22/go-next.svg</file>
     <file>sioul-dark/22/go-previous.svg</file>
     <file>sioul-dark/22/go-up.svg</file>
@@ -636,6 +646,7 @@
     <file>sioul-dark/22/task-new.svg</file>
     <file>sioul-dark/22/taxes-finances.svg</file>
     <file>sioul-dark/22/text-x-generic.svg</file>
+    <file>sioul-dark/22/transport-mode-flight.svg</file>
     <file>sioul-dark/22/user-identity.svg</file>
     <file>sioul-dark/22/user-properties.svg</file>
     <file>sioul-dark/22/user-trash.svg</file>
@@ -656,6 +667,7 @@
     <file>sioul-dark/22/view-list-details.svg</file>
     <file>sioul-dark/22/view-list-text.svg</file>
     <file>sioul-dark/22/view-list-tree.svg</file>
+    <file>sioul-dark/22/view-pim-news.svg</file>
     <file>sioul-dark/22/view-pim-notes.svg</file>
     <file>sioul-dark/22/view-refresh.svg</file>
     <file>sioul-dark/22/view-sort.svg</file>

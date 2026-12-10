@@ -322,6 +322,45 @@ fn main() {
     let catalog = config_catalog(&manifest.join("src"));
     let generated = PathBuf::from(std::env::var_os("OUT_DIR").expect("Cargo sets OUT_DIR")).join("config-keys.json");
     std::fs::write(generated, serde_json::to_vec_pretty(&catalog).expect("serialize config catalog")).expect("write config catalog");
+    icon_index(&manifest);
+}
+
+/// The tag icons' search index (`looks::search_icons`, docs/looks.md), made
+/// from the bundled Breeze set's list (`data/breeze-icons.tsv`, written by
+/// tools/bundle-tag-icons.py) and the French words (`data/icon-words-fr.tsv`):
+/// each icon's name, the words of its name and its Breeze folder.
+fn icon_index(manifest: &Path) {
+    let data = manifest.join("data");
+    let (icons, french) = (data.join("breeze-icons.tsv"), data.join("icon-words-fr.tsv"));
+    println!("cargo::rerun-if-changed={}", icons.display());
+    println!("cargo::rerun-if-changed={}", french.display());
+    let rows = |path: &Path| -> Vec<Vec<String>> {
+        std::fs::read_to_string(path)
+            .unwrap_or_default()
+            .lines()
+            .filter(|line| !line.trim().is_empty() && !line.starts_with('#'))
+            .map(|line| line.split('\t').map(|cell| cell.trim().to_string()).collect())
+            .collect()
+    };
+    let mut out = String::from("// Made by build.rs from data/breeze-icons.tsv and data/icon-words-fr.tsv.\n");
+    out.push_str("pub(crate) static ICONS: &[IconEntry] = &[\n");
+    for row in rows(icons.as_path()) {
+        let [name, folder, coloured] = row.as_slice() else { continue };
+        let mut words: Vec<String> = name.split(['-', '_', '.']).filter(|w| !w.is_empty()).map(str::to_string).collect();
+        words.push(folder.clone());
+        words.dedup();
+        let words = words.iter().map(|w| format!("{w:?}")).collect::<Vec<_>>().join(", ");
+        out.push_str(&format!("    IconEntry {{ name: {name:?}, folder: {folder:?}, coloured: {}, words: &[{words}] }},\n", coloured == "1"));
+    }
+    out.push_str("];\npub(crate) static FRENCH: &[(&str, &[&str])] = &[\n");
+    for row in rows(french.as_path()) {
+        let [word, english] = row.as_slice() else { continue };
+        let english = english.split_whitespace().map(|w| format!("{w:?}")).collect::<Vec<_>>().join(", ");
+        out.push_str(&format!("    ({word:?}, &[{english}]),\n"));
+    }
+    out.push_str("];\n");
+    let generated = PathBuf::from(std::env::var_os("OUT_DIR").expect("Cargo sets OUT_DIR")).join("icon-index.rs");
+    std::fs::write(generated, out).expect("write the icons' index");
 }
 
 /// The commit's time from `git` itself, Unix seconds.

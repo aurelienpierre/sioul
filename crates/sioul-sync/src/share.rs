@@ -15257,6 +15257,34 @@ mod tests {
         assert_eq!(new, "ignored = [\"b\", \"c\"]\n");
     }
 
+    /// Tags' looks (docs/looks.md) travel a key at a time: an icon and a
+    /// colour each an entry of their own, so two devices changing one each in
+    /// the same exchange keep both; written into the file of a device that
+    /// has none (an older Sioul's), they arrive and the rest of it stays.
+    #[test]
+    fn tags_looks_travel_a_key_at_a_time() {
+        let rules = &CONFIG_RULES;
+        let desk = "language = \"fr\"\n\n[looks.topic.t1]\nicon = \"view-bank\"\ncolour = \"#27ae60\"\n\n[looks.category.admin]\nicon = \"document-sign\"\n";
+        let entries = toml_entries(desk, rules).unwrap();
+        let names: Vec<&str> = entries.iter().map(|(k, _)| k.as_str()).collect();
+        for name in ["looks\u{1f}topic\u{1f}t1\u{1f}icon", "looks\u{1f}topic\u{1f}t1\u{1f}colour", "looks\u{1f}category\u{1f}admin\u{1f}icon"] {
+            assert!(names.contains(&name), "{name:?} in {names:?}");
+        }
+        let phone = "# an older Sioul's\nlanguage = \"fr\"\n\n[[account]]\nid = \"a\"\nmaildir = \"/x\"\n";
+        let changes: Vec<(&str, Option<&str>)> = entries.iter().filter(|(k, _)| k.starts_with("looks")).map(|(k, v)| (k.as_str(), Some(v.as_str()))).collect();
+        let written = toml_write(phone, rules, &changes, false).unwrap();
+        assert!(written.starts_with("# an older Sioul's") && written.contains("maildir = \"/x\""), "{written}");
+        let config: sioul_core::config::Config = toml::from_str(&written).unwrap();
+        let look = sioul_core::looks::look(&config, sioul_core::looks::TOPIC, "t1");
+        assert_eq!((look.icon.as_deref(), look.colour.as_deref()), (Some("view-bank"), Some("#27ae60")));
+        assert_eq!(sioul_core::looks::look(&config, sioul_core::looks::CATEGORY, "Admin").icon.as_deref(), Some("document-sign"));
+        // The colour taken out on one device: only that entry goes.
+        let written = toml_write(&written, rules, &[("looks\u{1f}topic\u{1f}t1\u{1f}colour", None)], false).unwrap();
+        let config: sioul_core::config::Config = toml::from_str(&written).unwrap();
+        let look = sioul_core::looks::look(&config, sioul_core::looks::TOPIC, "t1");
+        assert_eq!((look.icon.as_deref(), look.colour), (Some("view-bank"), None));
+    }
+
     /// A medicine's takes and their own amounts, its generic name and its
     /// strength travel with it, one entry by
     /// its id (docs/health.md, "Kept as"): written into the file of a device
