@@ -886,6 +886,9 @@ pub(crate) fn setup(said: &std::collections::BTreeMap<String, crate::busytime::D
                 "place": if place.is_empty() { tr().text("collection-here", None) } else { place },
                 // Its icon: this device only, or a server (PlaceMark.qml, 28 November 2026).
                 "kept": collection.map(|c| c.kept(&config, tr())),
+                // Where it comes from, in sentences: its account and server, Sioul's own, an account
+                // no longer set up; the extensions that fill it (`servers::origin`, 10 December 2026).
+                "origin": collection.map(|c| crate::servers::origin(&config, c)).unwrap_or_default(),
                 "events": a.events,
                 "tasks": a.tasks,
                 // Its tasks in your plan, unless you keep them out (review R7).

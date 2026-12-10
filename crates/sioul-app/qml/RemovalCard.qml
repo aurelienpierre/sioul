@@ -9,7 +9,8 @@
 // first), or to remove them with it; says where it goes (its server, and
 // what that server keeps of it; your devices, for one of this device's
 // own; this device alone, for an account no longer set up), why it cannot
-// go now (meetings with others on a server), and where the copy set aside
+// go now (meetings with others on a server), which extension's sets go
+// into it and that they go nowhere once it is gone, and where the copy set aside
 // first can be found. Someone else's is left, a calendar read by its
 // address unsubscribed, one whose owner is not known hidden here: each with
 // its own sentence and button. What it would do is read off the window's
@@ -202,7 +203,7 @@ SafeDialog {
 
             // Where it goes: its server and what it keeps, your devices, this device alone.
             Section {
-                visible: (card.removal.note || "") !== "" || (card.removal.devices || "") !== ""
+                visible: (card.removal.note || "") !== "" || (card.removal.devices || "") !== "" || (card.removal.fed || "") !== ""
                 Layout.fillWidth: true
                 theme: card.theme
                 title: card.sioul.text("agenda-remove-card-where")
@@ -212,6 +213,16 @@ SafeDialog {
                     visible: text !== ""
                     Layout.fillWidth: true
                     text: card.removal.note || ""
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                    color: card.theme.text
+                }
+                // An extension's sets go into it: which, and that they go nowhere once it is removed.
+                Label {
+                    objectName: "removalFed"
+                    visible: text !== ""
+                    Layout.fillWidth: true
+                    text: card.removal.fed || ""
                     textFormat: Text.PlainText
                     wrapMode: Text.Wrap
                     color: card.theme.text

@@ -99,6 +99,37 @@ fn french() -> bool {
     tr().language().starts_with("fr")
 }
 
+/// The extensions that put something into a calendar or a task list
+/// (`place`, "account/id"), one sentence for each, naming it and its sets
+/// (Agenda ⚙'s card, Tasks ⚙ ▸ Task lists, the removal card: 10 December
+/// 2026, a list on a server made for an extension's set, whose window said
+/// nothing of it). Read from the shared settings (`[extensions.calendars]`,
+/// `[extensions.lists]`), the names from this device's record of its
+/// extensions (`installed`), in French when `fr`; one this device does not
+/// hold is named by its id, a set by its id when no name was kept.
+pub(crate) fn filling(config: &sioul_core::config::Config, installed: &State, place: &str, fr: bool) -> Vec<String> {
+    let mut by: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    for (chosen, agendas) in [(&config.extensions.calendars, true), (&config.extensions.lists, false)] {
+        for key in chosen.iter().filter(|(_, at)| at.as_str() == place).map(|(key, _)| key) {
+            let Some((extension, set)) = key.split_once('/') else { continue };
+            let kept = installed.get(extension).and_then(|i| if agendas { i.agendas.iter().find(|a| a.id == set).map(|a| a.name.clone()) } else { i.tasks.iter().find(|t| t.id == set).map(|t| t.name.clone()) });
+            let name = kept.filter(|n| !n.trim().is_empty()).unwrap_or_else(|| set.to_string());
+            by.entry(extension.to_string()).or_default().push(say("rule-quoted", &[("text", name)]));
+        }
+    }
+    by.into_iter()
+        .map(|(extension, sets)| {
+            let name = installed.get(&extension).map(|i| i.offer.name.said(fr).to_string()).filter(|n| !n.trim().is_empty()).unwrap_or(extension);
+            say("agenda-origin-extension", &[("extension", name), ("count", sets.len().to_string()), ("sets", sets.join(", "))])
+        })
+        .collect()
+}
+
+/// `filling` for the running language, from this device's record of its extensions.
+pub(crate) fn filling_here(config: &sioul_core::config::Config, place: &str) -> Vec<String> {
+    filling(config, &state::load(&state::path()), place, french())
+}
+
 // ---------------------------------------------------------------- the agendas' door
 
 /// The agendas' door an extension's lessons go through: into the calendar
@@ -2948,6 +2979,32 @@ pub unsafe extern "C" fn sioul_sign_in_returned(json: *const std::ffi::c_char) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A list an extension's sets go into says which extension and which sets,
+    /// by the names this device keeps (her list « Qui vous sont confiés », made
+    /// for GitHub's four sets on 3 December 2026, said nowhere until 10
+    /// December); one this device does not hold is named by its id; another
+    /// list says nothing.
+    #[test]
+    fn a_list_says_which_extension_fills_it() {
+        let config: sioul_core::config::Config = toml::from_str(
+            "[extensions.lists]\n\"github/assigned\" = \"cloud/assigned\"\n\"github/mentioned\" = \"cloud/assigned\"\n\"other/x\" = \"cloud/assigned\"\n\"github/authored\" = \"cloud/mine\"\n[extensions.calendars]\n\"school/p-1\" = \"cloud/school\"\n",
+        )
+        .unwrap();
+        let installed: State = toml::from_str(
+            "[[extension]]\nenabled = true\n[extension.offer]\nid = \"github\"\nversion = \"0.1.0\"\ninterface = 1\nbrings = [\"tasks\"]\nfile = \"github-0.1.0.wasm\"\nsha256 = \"00\"\n[extension.offer.name]\nen = \"GitHub issues\"\nfr = \"Tickets GitHub\"\n[extension.offer.about]\nen = \"\"\nfr = \"\"\n[[extension.tasks]]\nid = \"assigned\"\nname = \"Assigned to you\"\nlist = \"cloud/assigned\"\n[[extension.tasks]]\nid = \"mentioned\"\nname = \"Mentioning you\"\nlist = \"cloud/assigned\"\n",
+        )
+        .unwrap();
+        assert!(installed.get("github").is_some(), "the record read");
+        let said = filling(&config, &installed, "cloud/assigned", false);
+        assert_eq!(said.len(), 2, "{said:?}");
+        let github = said.iter().find(|s| s.contains("GitHub issues")).expect("GitHub named");
+        assert!(github.contains("Assigned to you") && github.contains("Mentioning you"), "{github}");
+        assert!(said.iter().any(|s| s.contains("other") && s.contains('x')), "an extension not held here: by its ids: {said:?}");
+        assert!(filling(&config, &installed, "cloud/assigned", true).iter().any(|s| s.contains("Tickets GitHub")));
+        assert!(filling(&config, &installed, "cloud/school", false)[0].contains("p-1"), "an agenda's set too");
+        assert!(filling(&config, &installed, "cloud/other", false).is_empty());
+    }
 
     /// A "new" choice made again takes the collection of that name on that
     /// account rather than making a second one (two address books of one

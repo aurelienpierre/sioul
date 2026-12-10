@@ -44,7 +44,8 @@ Item {
         "cloud/family": { act: "remove", sentence: "“Family” holds 30 events and 4 tasks.", note: "cloud.example.org keeps it in its trash bin.", held: { events: 30, tasks: 4, meetings: 0 }, into: [{ id: "cloud/home", label: "Home — cloud.example.org" }, { id: "local/here", label: "Here — this computer" }], blocked: "", copy: "A copy of every item is set aside first, as family.ics in the folder of removed copies.", devices: "" },
         "cloud/club": { act: "remove", sentence: "“Club” holds 8 events.", note: "", held: { events: 8, tasks: 0, meetings: 2 }, into: [{ id: "cloud/home", label: "Home" }], blocked: "2 meetings with guests would be cancelled for them: move or cancel them first.", copy: "A copy is set aside first.", devices: "" },
         "local/old": { act: "remove", sentence: "“Old” holds 3 tasks.", note: "", held: { events: 0, tasks: 3, meetings: 0 }, into: [], blocked: "", copy: "A copy is set aside first.", devices: "Your other devices remove it too at their next exchange." },
-        "gone/list": { act: "forget", sentence: "“Synced tasks” holds 2 tasks.", note: "Its account is no longer set up: it is removed from this device alone.", held: { events: 0, tasks: 2, meetings: 0 }, into: [{ id: "local/here", label: "Here" }], blocked: "", copy: "A copy is set aside first.", devices: "" }
+        "gone/list": { act: "forget", sentence: "“Synced tasks” holds 2 tasks.", note: "Its account is no longer set up: it is removed from this device alone.", held: { events: 0, tasks: 2, meetings: 0 }, into: [{ id: "local/here", label: "Here" }], blocked: "", copy: "A copy is set aside first.", devices: "" },
+        "cloud/assigned": { act: "remove", sentence: "“Assigned to you” holds no task.", note: "", held: { events: 0, tasks: 0, meetings: 0 }, into: [], blocked: "", copy: "", devices: "", fed: "The extension “GitHub” puts its set “Assigned to you” into it. Once it is removed, those sets are brought nowhere." }
     })
 
     Component {
@@ -165,6 +166,18 @@ Item {
             mouseClick(shown(card, "removalWithIt")[0])
             compare(main(card).text, "agenda-forget-confirm")
             compare(shown(card, "removalNote")[0].text, "Its account is no longer set up: it is removed from this device alone.")
+        }
+
+        // A list an extension's sets go into: which, and what becomes of them, said before it goes
+        // (10 December 2026); a list no extension fills says nothing of it.
+        function test_an_extension_s_list_says_so() {
+            const card = open("cloud/assigned", "Assigned to you", 412)
+            compare(shown(card, "removalFed")[0].text, "The extension “GitHub” puts its set “Assigned to you” into it. Once it is removed, those sets are brought nowhere.")
+            compare(main(card).text, "agenda-remove-confirm")
+            fits(card)
+            card.close()
+            const other = open("gone/list", "Synced tasks", 412)
+            compare(shown(other, "removalFed").length, 0)
         }
 
         // A refusal: said in the card, which stays open; nothing else done.

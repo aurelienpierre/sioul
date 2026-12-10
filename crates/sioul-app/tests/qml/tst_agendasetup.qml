@@ -371,7 +371,7 @@ Item {
                 Object.assign({}, root.row, { id: "cloud/chores", name: "Chores", place: "cloud.example.org", events: false, tasks: true, busy_time: tasks, server: { server: "caldav", server_name: "cloud.example.org", own: true } }),
                 Object.assign({}, root.row, { id: "cloud/home", name: "Home", place: "cloud.example.org", events: true, tasks: true, server: { server: "caldav", server_name: "cloud.example.org", own: true } }),
                 Object.assign({}, root.row, { id: "cloud/sams-chores", name: "Sam’s chores", place: "cloud.example.org", whose: "shared", events: false, tasks: true, server: { server: "caldav", server_name: "cloud.example.org", own: false } }),
-                Object.assign({}, root.row, { id: "gone/tasks", name: "Synced tasks", place: "gone", events: false, tasks: true, server: { server: "caldav", server_name: "dav.example.org", own: false, orphan: true } })
+                Object.assign({}, root.row, { id: "gone/tasks", name: "Synced tasks", place: "gone", events: false, tasks: true, origin: ["Left on this device by an account no longer set up in Sioul (“gone”, dav.example.org): removing it tells no server."], server: { server: "caldav", server_name: "dav.example.org", own: false, orphan: true } })
             ] })
             test.waitForRendering(setup)
             verify(!root.named(line(setup, 0), "agendaBusy")[0].visible, "a list of tasks alone: no busy time")
@@ -392,6 +392,7 @@ Item {
             compare(shownIn(sams, "agendaRename").length, 0, "someone else's: not renamed")
             compare(shownIn(sams, "agendaRemove")[0].text, "agenda-stop-showing", "someone else's list of tasks: stopped showing")
             const gone = card(setup, "gone/tasks")
+            compare(shownIn(gone, "agendaOrigin")[0].text, "Left on this device by an account no longer set up in Sioul (“gone”, dav.example.org): removing it tells no server.", "where it comes from, said")
             compare(shownIn(gone, "agendaRename").length, 0, "an account no longer set up: not renamed")
             compare(shownIn(gone, "agendaRemove")[0].text, "agenda-remove", "an account no longer set up: removed from this device")
             closeCard(setup)

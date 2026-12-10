@@ -4350,6 +4350,16 @@ agenda-card-name = Its name
 agenda-card-address = Its address
 agenda-card-device = On this device
 agenda-card-remove = Remove
+agenda-card-origin = Where it comes from
+agenda-origin-here = Made in Sioul and kept on this device: no server holds it, and Sioul's own sharing carries it to your other devices.
+agenda-origin-account = On your account { $account }, kept by the server { $server }.
+agenda-origin-shared = Someone else's, shared with your account { $account } on the server { $server }.
+agenda-origin-gone = Left on this device by an account no longer set up in Sioul (“{ $account }”, { $server }): removing it tells no server.
+agenda-origin-extension = The extension “{ $extension }” puts { $count ->
+    [one] its set { $sets }
+   *[other] its sets { $sets }
+    } into it. Settings ▸ Extensions chooses where each set goes.
+agenda-remove-fed = Once it is removed, those sets are brought nowhere until you choose another list or calendar for them in Settings ▸ Extensions.
 agenda-synced-here-full = Kept on this device: Sioul's own sharing carries it to your other devices.
 agenda-synced-not-yet-full = Not on its server yet: its next sync makes it.
 agenda-synced-problem-why = Its last sync did not go through. { $problem }

@@ -51,7 +51,7 @@ Item {
     readonly property var view: ({
         agendas: [
             { id: "cloud/home", name: "Home", place: "cloud.example.org", colour: "#4c6b5c", events: true, tasks: true, server: { server: "caldav", server_name: "cloud.example.org", own: true } },
-            { id: "cloud/chores", name: "Chores", place: "cloud.example.org", colour: "#7a5c99", events: false, tasks: true, server: { server: "caldav", server_name: "cloud.example.org", own: true } },
+            { id: "cloud/chores", name: "Chores", place: "cloud.example.org", colour: "#7a5c99", events: false, tasks: true, origin: ["On your account you@cloud.example.org, kept by the server cloud.example.org.", "The extension “GitHub” puts its set “Assigned to you” into it."], server: { server: "caldav", server_name: "cloud.example.org", own: true } },
             { id: "cloud/sams-chores", name: "Sam’s chores", place: "cloud.example.org", colour: "#4c6b5c", events: false, tasks: true, server: { server: "caldav", server_name: "cloud.example.org", own: false, refused: "" } },
             { id: "cloud/archive", name: "Archive", place: "cloud.example.org", colour: "#4c6b5c", events: false, tasks: true, server: { server: "caldav", server_name: "cloud.example.org", own: true, refused: "cloud.example.org refused to remove it (403): it stays as it was." } },
             { id: "cloud/busy", name: "Busy times", place: "cloud.example.org", events: true, tasks: false, mirror: true, server: { server: "caldav", server_name: "cloud.example.org", own: true } }
@@ -107,6 +107,11 @@ Item {
             compare(root.named(lines[0], "taskListRename")[0].text, "Chores")
             verify(root.named(lines[0], "taskListRename")[0].visible, "yours: its name to change")
             verify(!root.named(lines[1], "taskListRename")[0].visible && root.named(lines[1], "taskListName")[0].visible, "someone else's: its name said")
+            // Where each comes from, in words (10 December 2026): its account and server, the extension that fills it.
+            const origin = root.named(lines[0], "taskListOrigin").filter(o => o.visible)
+            compare(origin.length, 2)
+            compare(origin[1].text, "The extension “GitHub” puts its set “Assigned to you” into it.")
+            compare(root.named(lines[1], "taskListOrigin").length, 0, "none given: nothing drawn")
         }
 
         function test_yours_renamed() {

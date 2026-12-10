@@ -9,6 +9,8 @@
 // address keeps its name in its settings); whose name, for a role that names
 // a person; for its availability only, whether its events' titles show;
 // a child's other parent and who usually takes each kind;
+// where it comes from (its account and server, Sioul's own, an account no
+// longer set up, the extensions that fill it);
 // who sees it, as its server says, shared with a person, a group or by a
 // link; a calendar read by its address: its line, Refresh now, its address,
 // its name, whether it holds holidays; kept hidden on this device; Remove…
@@ -81,6 +83,30 @@ SafeDialog {
                 textFormat: Text.PlainText
                 wrapMode: Text.Wrap
                 color: card.setup.theme.warm
+            }
+
+            // Where it comes from (`servers::origin`, 10 December 2026): its account and server,
+            // Sioul's own, an account no longer set up; each extension that puts its sets into it.
+            Section {
+                visible: (card.agenda.origin || []).length > 0
+                Layout.fillWidth: true
+                theme: card.setup.theme
+                title: card.setup.sioul.text("agenda-card-origin")
+
+                Repeater {
+                    model: card.agenda.origin || []
+
+                    delegate: Label {
+                        required property string modelData
+
+                        objectName: "agendaOrigin"
+                        Layout.fillWidth: true
+                        text: modelData
+                        textFormat: Text.PlainText
+                        wrapMode: Text.Wrap
+                        color: card.setup.theme.text
+                    }
+                }
             }
 
             // A calendar of busy blocks Sioul keeps: for which availability, and the way there.

@@ -104,6 +104,32 @@ pub(crate) fn line_of(config: &Config, collection: &Collection, agenda: &Agenda)
     })
 }
 
+/// Where an agenda or a list comes from, in sentences (Agenda ⚙'s card,
+/// Tasks ⚙ ▸ Task lists; 10 December 2026: « Synced tasks » read as one of
+/// hers, « Qui vous sont confiés » tied to what the window never said): made
+/// in Sioul and kept on your devices; on your account, its server named;
+/// someone else's, shared with your account; left here by an account no
+/// longer set up, which no removal tells; then each extension that puts its
+/// sets into it (`extensions::filling`). A calendar read by its address says
+/// its own address in its own section: nothing here.
+pub(crate) fn origin(config: &Config, collection: &Collection) -> Vec<String> {
+    let mut said = Vec::new();
+    if collection.account == vdir::SUBSCRIBED {
+        return said;
+    }
+    if collection.account == vdir::LOCAL {
+        said.push(tr().text("agenda-origin-here", None));
+    } else if vdir::is_orphan(collection, config) {
+        said.push(say("agenda-origin-gone", &[("account", collection.account.clone()), ("server", server_name(config, collection))]));
+    } else {
+        let account = config.every_account().find(|a| a.id == collection.account).and_then(|a| a.address.clone()).unwrap_or_else(|| collection.account.clone());
+        let key = if someone_elses(collection) { "agenda-origin-shared" } else { "agenda-origin-account" };
+        said.push(say(key, &[("account", account), ("server", server_name(config, collection))]));
+    }
+    said.extend(crate::extensions::filling_here(config, &agendas::place(collection)));
+    said
+}
+
 /// The accounts a new agenda can go into: calendars-and-contacts accounts, and this computer.
 pub(crate) fn accounts(config: &Config) -> Vec<serde_json::Value> {
     let mut out: Vec<serde_json::Value> = config
@@ -310,7 +336,10 @@ pub(crate) fn removal(id: &str) -> String {
     let into: Vec<serde_json::Value> = if held.any() { agendamoves::targets(&collection, &held, &config).iter().map(|c| serde_json::json!({ "id": agendas::place(c), "label": c.label(&config, tr()) })).collect() } else { Vec::new() };
     let devices = if server == "local" { tr().text("agenda-remove-devices", None) } else { String::new() };
     let copy = if held.any() { tr().text("agenda-remove-copy", None) } else { String::new() };
-    json(&serde_json::json!({ "act": if orphan { "forget" } else { "remove" }, "sentence": sentence, "note": note, "held": held, "into": into, "blocked": blocked, "copy": copy, "devices": devices }))
+    // An extension's sets go into it: said, with what becomes of them (10 December 2026).
+    let filled = crate::extensions::filling_here(&config, &agendas::place(&collection));
+    let fed = if filled.is_empty() { String::new() } else { format!("{} {}", filled.join(" "), tr().text("agenda-remove-fed", None)) };
+    json(&serde_json::json!({ "act": if orphan { "forget" } else { "remove" }, "sentence": sentence, "note": note, "held": held, "into": into, "blocked": blocked, "copy": copy, "devices": devices, "fed": fed }))
 }
 
 /// An agenda or a task list removed as `how` says, in a thread of its own
@@ -1201,6 +1230,11 @@ mod tests {
         let forgotten: serde_json::Value = serde_json::from_str(&removal(&agendas::place(&orphan))).unwrap();
         assert_eq!(forgotten["act"], "forget", "{forgotten}");
         let (orphan, _, config) = find(&agendas::place(&orphan)).unwrap();
+        // Where each comes from, said (10 December 2026): its account and server; someone else's;
+        // an account no longer set up, by its id and its server, no server told.
+        assert_eq!(origin(&config, &chores), [say("agenda-origin-account", &[("account", "jane@example.invalid".into()), ("server", "cloud.example.invalid".into())])]);
+        assert_eq!(origin(&config, &shared), [say("agenda-origin-shared", &[("account", "jane@example.invalid".into()), ("server", "cloud.example.invalid".into())])]);
+        assert_eq!(origin(&config, &orphan), [say("agenda-origin-gone", &[("account", "p5-tasks-gone".into()), ("server", "dav.example.invalid".into())])]);
         let copy = vdir::forget_collection(&orphan, &config).unwrap();
         assert!(std::fs::read_to_string(&copy).unwrap().contains("UID:prep") && !orphan.dir.exists() && !orphan.state_path().exists(), "its copy first, then gone here");
         assert!(vdir::forget_collection(&find(&agendas::place(&other)).unwrap().0, &config).is_err(), "never one of an account set up");

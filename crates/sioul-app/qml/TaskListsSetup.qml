@@ -2,7 +2,9 @@
 // Copyright © 2026 Aurélien Pierre
 
 // Tasks ⚙ ▸ Task lists (one canonical place per setting, 24 November 2026):
-// each list that holds only tasks, with what Agenda ⚙ ▸ Your agendas offers
+// each list that holds only tasks, where it comes from in words (its account
+// and server, Sioul's own, an account no longer set up, the extensions that
+// fill it), with what Agenda ⚙ ▸ Your agendas offers
 // for a calendar, by the same calls: yours renamed here and on its server at
 // the next sync (`renameAgenda`, `servers::rename`, with Undo); Remove…
 // opens its card (RemovalCard.qml, 9 December 2026): what it holds, its
@@ -140,6 +142,24 @@ ColumnLayout {
                 Label {
                     Layout.fillWidth: true
                     text: one.modelData.place || ""
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                    font.pixelSize: 13
+                    color: lists.theme.muted
+                }
+            }
+            // Where it comes from, in words: its account and server, Sioul's own, an account no
+            // longer set up, the extensions that fill it (`servers::origin`, 10 December 2026).
+            Repeater {
+                model: one.modelData.origin || []
+
+                delegate: Label {
+                    required property string modelData
+
+                    objectName: "taskListOrigin"
+                    Layout.fillWidth: true
+                    Layout.leftMargin: lists.theme.indent
+                    text: modelData
                     textFormat: Text.PlainText
                     wrapMode: Text.Wrap
                     font.pixelSize: 13
