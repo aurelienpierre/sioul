@@ -1763,9 +1763,15 @@ SioulWindow {
             // script presses Ctrl+X when the log says "cut now" and Ctrl+V at "paste
             // now", as a person's keyboard does): what each key did, said in the log,
             // and the clipboard's own calls where a key did nothing. Two fields made
-            // for it in each place; nothing saved. Then Sioul quits.
+            // for it in each place; nothing saved. Then Sioul quits. The Sites page is
+            // shown first, so that the web engine is loaded, as in a window that shows
+            // sites.
             property var clip: ({ at: 0, phase: 0, waited: 0, made: null })
-            readonly property var clipboardSteps: Array(240).fill(() => grabber.clipboardTick())
+            readonly property var clipboardSteps: [
+                () => window.page = 3,
+                () => {},
+                () => console.warn("sioul-clipboard: the Sites page made: " + (window.sitesPage !== null && window.sitesPage !== undefined))
+            ].concat(Array(240).fill(() => grabber.clipboardTick()))
             function clipboardMade(place) {
                 const head = "import QtQuick; import QtQuick.Controls.Basic; "
                 const fields = "TextField { width: 300 } TextField { width: 300 } "
