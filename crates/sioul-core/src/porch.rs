@@ -81,9 +81,10 @@ pub enum Reason {
     /// Said too of your verified mail a project took (its lane the
     /// project's): never told as new mail (`mailnote::never`).
     FromYourself,
-    /// From one of your own addresses, not verified (no signature, or one a
-    /// provider's Subject tag broke) and not forged: never told as new mail,
-    /// its lane what a stranger's would be.
+    /// From one of your own addresses, not verified and not forged, with its
+    /// copy kept in one of your Sent folders (`yours_by_sent_copy`: unsigned,
+    /// or its signature broken by a provider's Subject tag). Never told as
+    /// new mail, its lane what a stranger's would be.
     OwnAddress,
     Project { project_id: String, matched: Vec<RouteMatch> },
     Newsletter,
@@ -1659,7 +1660,6 @@ pub fn triage(card: Card, ctx: &Context) -> Triaged {
     let learned = if checks.protected { None } else { ctx.spam.and_then(|filter| filter.judge(&card, ctx.trusted_ids).map(|verdict| (filter, verdict))) };
     let (lane, reason) = choose_lane(&card, ctx, &checks, &admission, learned);
     let Checks { auth, trust, proof, code, assessment, sender, .. } = checks;
-    let nothing_proves = proof == crate::trust::Proof::NothingProves;
     let mut reasons = vec![Reason::Trust(proof), reason];
     // Why its sender counts as nobody you know: in place of "the first
     // message" in the screener (letting them in would change nothing), else
@@ -1671,18 +1671,14 @@ pub fn triage(card: Card, ctx: &Context) -> Triaged {
         }
     }
     // Your own mail, whatever lane took it (a project's comes first): said, so
-    // that it is never told as new mail (`mailnote::never`). Proven, or simply
-    // unsigned (your server checked and found no signature: `NothingProves`);
-    // never mail whose checks failed (both failed, DMARC failed under "none")
-    // nor mail no server you trust checked: anyone can write your address in
-    // a From, and such mail stays a stranger's (review of 10 December, F1).
-    // Forged mail borrowing your address is set aside, and says so.
-    if trust != Trust::Forged && !reasons.contains(&Reason::FromYourself) && ctx.own_address(&card) {
-        if trust == Trust::Verified {
-            reasons.push(Reason::FromYourself);
-        } else if nothing_proves {
-            reasons.push(Reason::OwnAddress);
-        }
+    // that it is never told as new mail (`mailnote::never`). Proven here;
+    // unproven (unsigned, its signature broken by a provider's Subject tag,
+    // DMARC failed under "none"), it is yours only with its copy in one of
+    // your Sent folders (`yours_by_sent_copy`): anyone can write your address
+    // in a From (review of 10 December, F1). Forged mail borrowing your
+    // address is set aside, and says so.
+    if trust == Trust::Verified && !reasons.contains(&Reason::FromYourself) && ctx.own_address(&card) {
+        reasons.push(Reason::FromYourself);
     }
     // The warning goes with a code shown at once, not with one set aside or folded.
     if let Some(c) = &code
@@ -2168,6 +2164,7 @@ pub fn gather(sources: &[Source], projects: Option<&ProjectStore>, known: &Sende
         all.retain(|_, v| making.saturating_sub(v.met) < CARDS_MAKINGS);
     }
     cards_made(making);
+    yours_by_sent_copy(&mut items, &own_addresses, || sent_ids(sources));
     follow_conversations(&mut items);
     items.sort_by_key(|t| t.card.date.unwrap_or(0));
     items
@@ -2302,8 +2299,50 @@ pub fn judge(paths: &[PathBuf], sources: &[Source], projects: Option<&ProjectSto
             Some(triage(card, &ctx))
         })
         .collect::<Vec<_>>();
+    yours_by_sent_copy(&mut judged, &own_addresses, || sent_ids(sources));
     follow_conversations(&mut judged);
     judged
+}
+
+/// Your own mail known by its Sent copy (review of 10 December, F1): a
+/// message from one of your addresses that its checks do not prove (a
+/// provider's Subject tag broke its signature, DMARC "none" let a failure
+/// through) is yours when one of your accounts' Sent folders keeps a copy of
+/// it, found by its Message-ID across accounts: said `OwnAddress`, never told
+/// as new mail. Without that copy it stays a stranger's: anyone can write
+/// your address in a From. Forged mail stays set aside. `sent` is asked only
+/// when a message needs it.
+pub fn yours_by_sent_copy(judged: &mut [Triaged], own: &[String], sent: impl FnOnce() -> std::collections::BTreeSet<String>) {
+    let mut sent = Some(sent);
+    let mut ids: Option<std::collections::BTreeSet<String>> = None;
+    for t in judged.iter_mut() {
+        let own_from = t.card.from_address.as_deref().is_some_and(|f| own.iter().any(|o| o.eq_ignore_ascii_case(f.trim())));
+        if !own_from || t.trust == Trust::Forged || t.reasons.iter().any(|r| matches!(r, Reason::FromYourself | Reason::OwnAddress)) {
+            continue;
+        }
+        let Some(id) = t.card.message_id.as_deref().map(crate::mailindex::bare_id).filter(|id| !id.is_empty()) else { continue };
+        let ids = ids.get_or_insert_with(|| sent.take().map(|f| f()).unwrap_or_default());
+        if ids.contains(&id) {
+            t.reasons.push(Reason::OwnAddress);
+        }
+    }
+}
+
+/// The Message-IDs kept in every Sent folder of `sources`' accounts, bare
+/// (`mailindex::bare_id`), from the folders' indexes (`mailcache`).
+pub fn sent_ids(sources: &[Source]) -> std::collections::BTreeSet<String> {
+    let mut out = std::collections::BTreeSet::new();
+    for src in sources {
+        let Some(account) = src.account.as_deref() else { continue };
+        for folder in crate::folders::saved(account).into_iter().filter(|f| f.role == crate::folders::Role::Sent) {
+            for (_, line) in crate::mailcache::folder(account, &src.folder, &folder.local) {
+                if let Some(id) = line.message_id.as_deref().map(crate::mailindex::bare_id).filter(|id| !id.is_empty()) {
+                    out.insert(id);
+                }
+            }
+        }
+    }
+    out
 }
 
 /// The Porch's checks for mail already kept (`admission`), read from its
@@ -2555,6 +2594,64 @@ mod tests {
         let card = Card::from_bytes(raw.as_bytes()).unwrap();
         let senders = Senders { blocked: blocked.clone(), ..Senders::default() };
         triage(card, &Context { projects: None, known, senders: &senders, trusted_ids: &[], now: None, priority: Priority::Average, own_domains: &[], shielded: false, assessments: None, words: None, own_addresses: &[], spam: None })
+    }
+
+    /// Your own mail is known by its Sent copy, across accounts, by its
+    /// Message-ID (review of 10 December, F1): sent from one of your
+    /// addresses to another, its signature broken by the receiving
+    /// provider's Subject tag, it is yours and never told. A spoof of the
+    /// same address with no Sent copy (DMARC "none") stays a stranger's.
+    /// The Porch and new mail's judging read it alike.
+    #[test]
+    fn your_mail_is_known_by_its_sent_copy() {
+        crate::config::stand_ins_only();
+        // `gather` keeps one Porch's triage: one test at a time.
+        let _turn = GATHERS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let pid = std::process::id();
+        let base = crate::config::data_dir().join(format!("sent-copy-{pid}"));
+        let _ = std::fs::remove_dir_all(&base);
+        let now = jiff::Timestamp::now().as_second();
+        let date = jiff::Timestamp::from_second(now - 60).unwrap().strftime("%a, %d %b %Y %H:%M:%S +0000").to_string();
+        let mut sources = Vec::new();
+        for name in ["work", "home"] {
+            let id = format!("sentcopy{name}{pid}");
+            let root = base.join(&id);
+            for local in ["", ".Sent"] {
+                for sub in ["tmp", "new", "cur"] {
+                    std::fs::create_dir_all(root.join(local).join(sub)).unwrap();
+                }
+            }
+            std::fs::create_dir_all(crate::folders::saved_path(&id).parent().unwrap()).unwrap();
+            std::fs::write(crate::folders::saved_path(&id), "[[folder]]\nname = 'INBOX'\ndisplay = 'Inbox'\nrole = 'inbox'\nlocal = ''\n\n[[folder]]\nname = 'Sent'\ndisplay = 'Sent'\nrole = 'sent'\nlocal = '.Sent'\n").unwrap();
+            sources.push(Source { account: Some(id), address: Some(format!("me@{name}.example.net")), folder: root, trusted_ids: vec!["mx.example.net".into()], priority: Priority::Average, shielded: false, words: crate::words::Words::builtin(), spam: None });
+        }
+        let put = |src: &Source, local: &str, uid: u32, id: &str, checks: &str, subject: &str| {
+            let path = src.folder.join(local).join("cur").join(format!("{}.U1-{uid}.sioul{}2,", now - 60, maildir::INFO));
+            std::fs::write(&path, format!("From: Me <me@work.example.net>\r\nTo: me@home.example.net\r\nMessage-ID: <{id}>\r\nDate: {date}\r\n{checks}Subject: {subject}\r\n\r\nA test.\r\n")).unwrap();
+            path
+        };
+        // Sent from work, kept in work's Sent; arrived at home, its DKIM broken by the tag.
+        put(&sources[0], ".Sent", 1, "hop@work.example.net", "", "test");
+        let broken = "Authentication-Results: mx.example.net; dkim=fail header.d=work.example.net; spf=softfail smtp.mailfrom=work.example.net\r\n";
+        let arrived = put(&sources[1], "", 2, "hop@work.example.net", broken, "***Potentiel-SPAM*** test");
+        let spoof = put(&sources[1], "", 3, "spoof@elsewhere.example.org", "Authentication-Results: mx.example.net; dmarc=fail (p=none) header.from=work.example.net\r\n", "I hacked your account");
+        let (senders, known) = (Senders::default(), SenderList::default());
+        let judged = judge(&[arrived.clone(), spoof.clone()], &sources, None, &known, &senders, now);
+        let of = |all: &[Triaged], path: &Path| all.iter().find(|t| t.card.path.as_deref() == Some(path)).cloned().unwrap();
+        let (mine, other) = (of(&judged, &arrived), of(&judged, &spoof));
+        assert!(mine.reasons.contains(&Reason::OwnAddress) && crate::mailnote::never(&mine, true), "{:?}", mine.reasons);
+        assert!(!other.reasons.iter().any(|r| matches!(r, Reason::OwnAddress | Reason::FromYourself)), "{:?}", other.reasons);
+        let porch = gather(&sources, None, &known, &senders, &PorchState::default(), now);
+        assert!(of(&porch, &arrived).reasons.contains(&Reason::OwnAddress), "the Porch the same");
+        assert!(!of(&porch, &spoof).reasons.contains(&Reason::OwnAddress));
+        // Without its Sent copy, the same message is a stranger's.
+        std::fs::remove_file(sources[0].folder.join(".Sent").join("cur").join(format!("{}.U1-1.sioul{}2,", now - 60, maildir::INFO))).unwrap();
+        let alone = judge(std::slice::from_ref(&arrived), &sources, None, &known, &senders, now);
+        assert!(!alone[0].reasons.contains(&Reason::OwnAddress) && !crate::mailnote::never(&alone[0], true), "{:?}", alone[0].reasons);
+        for src in &sources {
+            let _ = std::fs::remove_file(crate::folders::saved_path(src.account.as_deref().unwrap()));
+        }
+        let _ = std::fs::remove_dir_all(&base);
     }
 
     #[test]
@@ -3192,10 +3289,10 @@ mod tests {
 
     /// Your own mail says it is yours whatever lane takes it (9 December
     /// 2026): verified and taken by a project, `FromYourself` beside the
-    /// project; unverified (no signature, or one a provider's Subject tag
-    /// broke), `OwnAddress`; forged, set aside and nothing more. Mail whose
-    /// checks failed, or that no server you trust checked, is not yours by its
-    /// From: a stranger's, told as such (review of 10 December, F1).
+    /// project; forged, set aside and nothing more. Unproven mail (unsigned,
+    /// checks failed, or no server you trust checked) is not yours by its
+    /// From: a stranger's, told as such, unless a Sent copy says otherwise
+    /// (`your_mail_is_known_by_its_sent_copy`; review of 10 December, F1).
     #[test]
     fn own_mail_says_so_in_every_lane() {
         use crate::projects::{Project, ProjectStore, Route};
@@ -3214,7 +3311,7 @@ mod tests {
         let plain = triage(card(pass, "A file"), &ctx);
         assert_eq!((plain.lane.clone(), plain.reasons.iter().filter(|r| **r == Reason::FromYourself).count()), (Lane::People, 1), "said once");
         let unsigned = triage(card("Authentication-Results: mx.example.net; spf=none smtp.mailfrom=example.net; dkim=none\r\n", "Sent from my other address"), &ctx);
-        assert!(unsigned.reasons.contains(&Reason::OwnAddress) && !unsigned.reasons.contains(&Reason::FromYourself), "{:?}", unsigned.reasons);
+        assert!(!unsigned.reasons.iter().any(|r| matches!(r, Reason::OwnAddress | Reason::FromYourself)), "unsigned, no Sent copy: {:?}", unsigned.reasons);
         // Your address in the From of mail whose checks failed, or that nobody checked: not yours.
         for (headers, what) in [
             ("Authentication-Results: mx.example.net; dmarc=fail (p=none) header.from=example.net\r\n", "DMARC failed under p=none"),

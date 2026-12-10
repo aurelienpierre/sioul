@@ -368,7 +368,8 @@ fn read_already(t: &Triaged) -> bool {
 /// Whether a message is never told, whatever the time: set aside (forged,
 /// spam, a borrowed name, blocked), in the review queue (your own filter
 /// flagged it, or moved it into a Junk folder), hostile, a code (it has its
-/// own notification), from one of your own addresses (proven or not, a
+/// own notification), from one of your own addresses (proven, or with its
+/// copy in one of your Sent folders: `porch::yours_by_sent_copy`; a
 /// project's too: what you sent is never news to you), a draft, in the less
 /// important accounts' lane, a newsletter in the Filed lane unless
 /// `newsletters` (an automatic sender there, a bill from no-reply, is told),
@@ -681,22 +682,38 @@ mod tests {
     }
 
     /// What you sent is never news (9 December 2026): your own mail is
-    /// never told, proven or not, whatever lane took it; nor a draft a mail
-    /// client left in an inbox.
+    /// never told, whatever lane took it; nor a draft a mail client left in
+    /// an inbox. Your own mail is what its checks prove, or what has its copy
+    /// in one of your Sent folders (review of 10 December, F1: unsigned, or
+    /// its signature broken by a provider's Subject tag); the same message
+    /// with no Sent copy is told, since anyone can write your address in a
+    /// From (a spoof under DMARC "none").
     #[test]
     fn your_own_mail_is_never_told() {
         let senders = Senders::default();
         let usual = crate::config::Priority::default();
-        let unsigned = message("home", "Me <me@example.net>", "", "From my other address", "11@example.net", &senders, usual);
-        assert!(unsigned.reasons.contains(&Reason::OwnAddress), "{:?}", unsigned.reasons);
-        let tagged = message("home", "Me <me@example.net>", "Authentication-Results: mx.example.net; dkim=fail header.d=example.net; spf=softfail smtp.mailfrom=example.net\r\n", "***SPAM*** test", "12@example.net", &senders, usual);
+        let own = ["me@example.net".to_string()];
+        let unsigned = || message("home", "Me <me@example.net>", "", "From my other address", "11@example.net", &senders, usual);
+        let tagged = || message("home", "Me <me@example.net>", "Authentication-Results: mx.example.net; dkim=fail header.d=example.net; spf=softfail smtp.mailfrom=example.net\r\n", "***SPAM*** test", "12@example.net", &senders, usual);
         let mut draft = message("home", "Alice <alice@example.org>", "", "Not sent yet", "13@example.org", &senders, usual);
         draft.card.path = Some(PathBuf::from("/mail/home/cur/1759400000.U1-13.sioul:2,D"));
-        for t in [&unsigned, &tagged, &draft] {
+        // With their copies in a Sent folder: yours, never told.
+        let mut kept = [unsigned(), tagged()];
+        crate::porch::yours_by_sent_copy(&mut kept, &own, || ["11@example.net".to_string(), "12@example.net".to_string()].into());
+        let [unsigned_kept, tagged_kept] = kept;
+        for t in [&unsigned_kept, &tagged_kept, &draft] {
             assert!(never(t, true), "{:?} {:?}", t.card.subject, t.reasons);
         }
-        let sorted = sort(&[unsigned, tagged, draft], &Ledger::default(), true, |_| Fate::Now);
+        let sorted = sort(&[unsigned_kept, tagged_kept, draft], &Ledger::default(), true, |_| Fate::Now);
         assert!(sorted.now.is_empty() && sorted.never.len() == 3, "{sorted:?}");
+        // No Sent copy: a stranger's, told.
+        let mut alone = [unsigned(), tagged()];
+        crate::porch::yours_by_sent_copy(&mut alone, &own, BTreeSet::new);
+        for t in &alone {
+            assert!(!t.reasons.iter().any(|r| matches!(r, Reason::OwnAddress | Reason::FromYourself)) && !never(t, true), "{:?} {:?}", t.card.subject, t.reasons);
+        }
+        let sorted = sort(&alone, &Ledger::default(), true, |_| Fate::Now);
+        assert_eq!(sorted.now.len(), 2, "{sorted:?}");
     }
 
     #[test]
