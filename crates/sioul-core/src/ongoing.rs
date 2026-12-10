@@ -696,7 +696,8 @@ mod tests {
     /// own free mark, which Sioul's usual reminder reads in an agenda of yours),
     /// false here, and after the review `authored` (yours by ownership), false
     /// here too; 10 December `answering_as` (who is you among a meeting's
-    /// guests, TODO 5at), empty here; every value recorded is as it was.
+    /// guests, TODO 5at), empty here, and `categories` (an event's CATEGORIES,
+    /// shown on its card and rows), none here; every value recorded is as it was.
     #[test]
     fn the_plan_the_warning_and_the_reminders_read_the_events_as_they_are() {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/ongoing-unchanged.txt");

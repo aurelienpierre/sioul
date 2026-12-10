@@ -2778,6 +2778,7 @@ mod tests {
     #[test]
     fn nothing_else_reads_a_card_s_groups_to_decide_a_list() {
         let allowed = [
+            ("sioul-app/src/agenda.rs", "events' categories, shown on their card and rows"),
             ("sioul-app/src/batch.rs", "tasks' and events' categories in their batch bar"),
             ("sioul-app/src/contactimport.rs", "the file's groups, said and asked before they are kept"),
             ("sioul-app/src/duplicates.rs", "a card's groups, shown in Duplicates' view"),
@@ -2786,7 +2787,7 @@ mod tests {
             ("sioul-app/src/sites.rs", "the sites' categories"),
             ("sioul-app/src/thingsearch.rs", "events' categories, searched"),
             ("sioul-app/src/topics.rs", "the topics' seeds, shown"),
-            ("sioul-app/src/work.rs", "tasks' categories"),
+            ("sioul-app/src/work.rs", "tasks' categories, and contacts' categories listed for their looks; never who reaches"),
             ("sioul-cli/src/dav.rs", "a card written back as it is"),
             ("sioul-cli/src/mcp/items.rs", "a task's tags, for an agent"),
             ("sioul-cli/src/mcp/read.rs", "a card shown to an agent"),
