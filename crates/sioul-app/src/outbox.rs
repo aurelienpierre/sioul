@@ -423,7 +423,7 @@ fn check_served(now: i64, nudge: &dyn Fn(&str), scope: &dyn Fn(&str) -> bool) ->
         }
         let forget = || with_memory(|m| m.watched.retain(|w| w.path != entry.path || w.written != entry.written));
         // Gone, or no longer a meeting you organize: no longer watched.
-        let Some(text) = raw.filter(|t| agenda::organized_meeting(t, &own)) else {
+        let Some(text) = raw.filter(|t| agenda::organized_meeting_at(&entry.path, t, &own)) else {
             forget();
             continue;
         };
@@ -589,7 +589,7 @@ fn outbox_of(uid: &str) -> Vec<Draft> {
 pub(crate) fn card_line(path: &Path) -> serde_json::Value {
     let none = serde_json::json!({ "line": "", "act": "" });
     let Ok(text) = crate::files::read_to_string(path) else { return none };
-    if !agenda::organized_meeting(&text, &agenda::own_addresses()) {
+    if !agenda::organized_meeting_at(path, &text, &agenda::own_addresses()) {
         return none;
     }
     let uid = uid_of(&text);
@@ -640,7 +640,7 @@ pub(crate) fn send_now(path: &Path) -> Result<String, String> {
     let gone = || tr().text("agenda-gone", None);
     let text = crate::files::read_to_string(path).map_err(|_| gone())?;
     let own = agenda::own_addresses();
-    if !agenda::organized_meeting(&text, &own) {
+    if !agenda::organized_meeting_at(path, &text, &own) {
         return Err(gone());
     }
     let clients = organizer::clients(&text);

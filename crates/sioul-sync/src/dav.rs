@@ -2974,7 +2974,7 @@ fn store(dir: &Path, kind: Kind, state: &mut State, url: &str, (href, etag, data
         let here: Option<Option<String>> = if path.present() { changed_here(&path, &state.items[i]).map(|bytes| Some(String::from_utf8_lossy(&bytes).into_owned())) } else { Some(None) };
         let kept: Option<Option<String>> = match &here {
             None => None,
-            Some(Some(mine)) if kind == Kind::Calendars && sioul_core::agenda::organized_meeting(mine, &own()) => sioul_core::organizer::kept_over_its_server(data, mine, server_tells(dir, state.owned, data, mine)).map(Some),
+            Some(Some(mine)) if kind == Kind::Calendars && sioul_core::agenda::organized_meeting_at(&path, mine, &own()) => sioul_core::organizer::kept_over_its_server(data, mine, server_tells(dir, state.owned, data, mine)).map(Some),
             Some(mine) => Some(mine.clone()),
         };
         if let Some(kept) = kept {
@@ -3181,7 +3181,7 @@ fn sending_account(config: &sioul_core::config::Config, dir: &Path, organizer: &
 /// meeting you organize.
 fn refused_deletion(dir: &Path, owned: Option<bool>, theirs: &str, own: &[String], config: &sioul_core::config::Config) -> Option<(MeetingSetAside, Option<String>)> {
     use sioul_core::organizer::{self, Guest, Sender};
-    if !sioul_core::agenda::organized_meeting(theirs, own) {
+    if !sioul_core::agenda::organized_meeting_at(&dir.join("item.ics"), theirs, own) {
         return None;
     }
     let tells = server_tells(dir, owned, theirs, theirs);
@@ -3249,7 +3249,7 @@ fn invited_again(dir: &Path, theirs: &str, past: i64, heard: Vec<sioul_core::org
 /// Looked at before those are taken out.
 fn cancellation_heard(dir: &Path, owned: Option<bool>, mine: &str, theirs: &str, own: &[String]) -> Vec<sioul_core::organizer::Guest> {
     use sioul_core::organizer::{self, Sender};
-    if !sioul_core::agenda::organized_meeting(mine, own) {
+    if !sioul_core::agenda::organized_meeting_at(&dir.join("item.ics"), mine, own) {
         return Vec::new();
     }
     let tells = server_tells(dir, owned, theirs, mine);
@@ -3275,7 +3275,7 @@ fn cancellation_heard(dir: &Path, owned: Option<bool>, mine: &str, theirs: &str,
 /// `invited_again` tells: never a message from here too (`organizer::reconcile`).
 fn set_aside_meeting(dir: &Path, owned: Option<bool>, mine: &str, theirs: &str, own: &[String], heard: &[sioul_core::organizer::Guest]) -> Option<MeetingSetAside> {
     use sioul_core::{lines, organizer};
-    if !sioul_core::agenda::organized_meeting(mine, own) {
+    if !sioul_core::agenda::organized_meeting_at(&dir.join("item.ics"), mine, own) {
         return None;
     }
     let source = lines::unfold(mine);

@@ -36,6 +36,15 @@ use sioul_core::organizer::{self, Guest, Sender};
 use sioul_core::vdir::{self, Collection, Kind};
 use std::path::{Path, PathBuf};
 
+/// The address that organizes an event written into `calendar`, `before`
+/// its file as it is (none: new): its organizer when one of yours, else the
+/// one `organizer_for` gives that calendar, as `plan` takes it; what the
+/// form's guests are cleaned of (`cleaned`).
+pub(crate) fn organizer_address(before: Option<&str>, calendar: Option<&Collection>) -> Option<String> {
+    let own = agenda::own_addresses();
+    before.and_then(organizer::organizer_of).map(|o| o.address).filter(|a| own.contains(&a.to_lowercase())).or_else(|| calendar.and_then(organizer_for).map(|o| o.address))
+}
+
 /// You as the organizer of an event in `calendar`: the address its server
 /// schedules for, when it names one of yours; else the calendar's account's
 /// address, else your first. Your name from that account, else any.
@@ -109,15 +118,18 @@ pub(crate) fn leave_to_you(path: &Path, was: &str, marked: &str) -> Result<(), S
 }
 
 /// The guests the form gives, as written: addresses trimmed, each once,
-/// never one of yours, only what reads as an address.
-pub(crate) fn cleaned(given: &[Guest]) -> Vec<Guest> {
-    let own = agenda::own_addresses();
+/// never the organizer's own (`organizer`, the address `organizer_address`
+/// gives), only what reads as an address. Your other addresses stay
+/// guests (TODO 5at): inviting your work address from a personal calendar is
+/// how that mailbox learns of the meeting.
+pub(crate) fn cleaned(given: &[Guest], organizer: Option<&str>) -> Vec<Guest> {
+    let organizer = organizer.map(|o| o.trim().trim_start_matches("mailto:").trim().to_lowercase()).unwrap_or_default();
     let mut out: Vec<Guest> = Vec::new();
     for guest in given {
         let address = guest.address.trim().trim_start_matches("mailto:").trim().to_string();
         let lower = address.to_lowercase();
         let looks = lower.split_once('@').is_some_and(|(user, domain)| !user.is_empty() && domain.contains('.') && !domain.starts_with('.') && !domain.ends_with('.')) && !lower.chars().any(|c| c.is_whitespace() || c.is_control() || "<>\",;:()[]\\".contains(c));
-        if !looks || own.contains(&lower) || out.iter().any(|g| g.address.eq_ignore_ascii_case(&address)) {
+        if !looks || (!organizer.is_empty() && lower == organizer) || out.iter().any(|g| g.address.eq_ignore_ascii_case(&address)) {
             continue;
         }
         out.push(Guest { address, name: guest.name.trim().to_string() });
@@ -331,7 +343,8 @@ impl Plan {
 /// (`children::held_elsewhere`): the lines are on another device.
 pub(crate) fn plan(path: &Path, before: Option<&str>, applied: &str, guests: Option<&[Guest]>, calendar: &Collection) -> Result<Plan, String> {
     let own = agenda::own_addresses();
-    if before.is_some_and(|b| agenda::meeting_with_others(b, &own) && !agenda::organized_by_you(b, &own)) {
+    // Someone else's meeting, or a guest's copy another of your addresses keeps (TODO 5at): never organized here.
+    if before.is_some_and(|b| (agenda::meeting_with_others(b, &own) && !agenda::organized_by_you(b, &own)) || agenda::guest_copy_at(path, b)) {
         return Err(tr().text("event-change-with-others", None));
     }
     // Its server has the file as it is: a force it held was sent, never asked again (R3).
@@ -345,7 +358,7 @@ pub(crate) fn plan(path: &Path, before: Option<&str>, applied: &str, guests: Opt
         .ok_or_else(|| tr().text("invite-no-address", None))?;
     let server = server_for(calendar, &organizer.address);
     let had = before.map(organizer::guests_of).unwrap_or_default();
-    let guests = guests.map_or_else(|| had.clone(), cleaned);
+    let guests = guests.map_or_else(|| had.clone(), |g| cleaned(g, Some(&organizer.address)));
     // New guests marked as its others are; the first ones of a meeting made here told by its
     // calendar's server when it schedules for you there, else by Sioul's own mail (26 November 2026).
     let marks = match organizer::marks_new_guests(before.unwrap_or(applied)) {
@@ -825,7 +838,7 @@ pub(crate) fn delete(path: &Path) -> Result<Written, String> {
     let before = crate::files::read_to_string(path).map_err(|_| tr().text("agenda-gone", None))?;
     let calendar = crate::pim::collection_of(path).ok_or_else(|| tr().text("agenda-gone", None))?;
     let own = agenda::own_addresses();
-    if !agenda::organized_meeting(&before, &own) {
+    if !agenda::organized_meeting_at(path, &before, &own) {
         return Err(tr().text("event-delete-with-others", None));
     }
     let (served, drafted) = told_of_deletion(&before, &calendar)?;
@@ -1023,7 +1036,7 @@ pub(crate) fn tidy_once() -> usize {
     for calendar in vdir::collections(Kind::Calendars).into_iter().filter(|c| !c.read_only && c.holds("VEVENT")) {
         for path in calendar.items() {
             let Ok(text) = crate::files::read_to_string(&path) else { continue };
-            if !agenda::organized_meeting(&text, &own) {
+            if !agenda::organized_meeting_at(&path, &text, &own) {
                 continue;
             }
             let cleaned = organizer::for_guests(&text);
@@ -1080,7 +1093,7 @@ fn meeting_of(uid: &str, own: &[String]) -> Option<PathBuf> {
         return None;
     }
     vdir::collections(Kind::Calendars).into_iter().filter(|c| !c.read_only).flat_map(|c| c.items()).find(|path| {
-        crate::files::read_to_string(path).is_ok_and(|text| agenda::organized_meeting(&text, own) && sioul_core::lines::unfold(&text).iter().any(|l| sioul_core::lines::name(l) == "UID" && sioul_core::lines::value(l).trim() == uid))
+        crate::files::read_to_string(path).is_ok_and(|text| agenda::organized_meeting_at(path, &text, own) && sioul_core::lines::unfold(&text).iter().any(|l| sioul_core::lines::name(l) == "UID" && sioul_core::lines::value(l).trim() == uid))
     })
 }
 
@@ -1173,9 +1186,14 @@ mod tests {
             Guest { address: "eve@localhost".into(), name: String::new() },
             Guest { address: "x@example.org>\r\nBcc: y@example.org".into(), name: String::new() },
         ];
-        let cleaned = cleaned(&given);
+        let cleaned = cleaned(&given, None);
         assert_eq!(cleaned.iter().map(|g| g.address.as_str()).collect::<Vec<_>>(), ["anne@example.net", "bob@example.org"]);
         assert_eq!(cleaned[0].name, "Anne");
+        // The organizer's own address alone is dropped: another address of yours stays a guest (TODO 5at).
+        agenda::own_addresses_here(Some(&["me@example.org", "me@work.example"]));
+        let mine = [Guest { address: "ME@example.org".into(), name: String::new() }, Guest { address: "me@work.example".into(), name: String::new() }, Guest { address: "anne@example.net".into(), name: String::new() }];
+        assert_eq!(super::cleaned(&mine, Some("mailto:me@example.org")).iter().map(|g| g.address.as_str()).collect::<Vec<_>>(), ["me@work.example", "anne@example.net"]);
+        agenda::own_addresses_here(None);
     }
 
     /// One test's own world: its configuration (one account, `address`),

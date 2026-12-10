@@ -1667,7 +1667,7 @@ pub fn calendar_server_read_only(path: &Path) -> Option<bool> {
 }
 
 /// The account and the id of the calendar whose folder holds `path`.
-fn calendar_of(path: &Path) -> Option<(String, String)> {
+pub(crate) fn calendar_of(path: &Path) -> Option<(String, String)> {
     let rest = path.strip_prefix(Kind::Calendars.root()).ok()?;
     let parts: Vec<String> = rest.components().map(|c| c.as_os_str().to_string_lossy().to_string()).collect();
     let [account, id, _file] = parts.as_slice() else { return None };

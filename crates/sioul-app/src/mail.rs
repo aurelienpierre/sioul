@@ -1946,7 +1946,7 @@ fn perform_moving(work: &Work, shared: &Shared, moved: &mut Vec<(PathBuf, PathBu
                 Err(e) if e.kind() == std::io::ErrorKind::NotFound => return None,
                 Err(e) => return Some(format!("{}: {e}", file.display())),
             };
-            if !matches!(sioul_core::agenda::cancellation(&now, cancel, &sioul_core::agenda::own_addresses()), sioul_core::agenda::Cancellation::Whole) {
+            if !matches!(sioul_core::agenda::cancellation(&now, cancel, &sioul_core::agenda::own_for(file, &now, &sioul_core::agenda::own_addresses())), sioul_core::agenda::Cancellation::Whole) {
                 return Some(tr().text("invitation-cancel-changed", None));
             }
             match crate::files::remove_file(file) {

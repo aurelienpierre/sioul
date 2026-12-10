@@ -95,6 +95,13 @@ pub struct Occurrence {
     /// changed and taken out through the organizer's door alone, by your own
     /// act in the window, which says first that it tells every guest.
     pub organized: bool,
+    /// Who is you among its guests, when not all your addresses
+    /// (`mark_answers`): on a meeting you organize, its organizer's address
+    /// alone (another address of yours invited is a guest whose answer is
+    /// theirs); on a guest's copy kept by another of your addresses
+    /// (`guest_copy`), that calendar's addresses. Empty: all of yours.
+    #[serde(skip)]
+    pub answering_as: Vec<String>,
     /// That task's list, by name, once it is known here (`mark_tasks`): what
     /// every agenda says of it, the window's, the phone's and the home card.
     pub list: String,
@@ -232,7 +239,8 @@ pub fn mark_declined(events: &mut [Occurrence], own: &[String]) {
 /// among its guests, declined, accepted (or tentatively).
 pub fn mark_answers(events: &mut [Occurrence], own: &[String]) {
     for event in events.iter_mut() {
-        let mine: Vec<&str> = event.attendees.iter().filter(|a| own.iter().any(|o| o.trim().eq_ignore_ascii_case(a.address.trim()))).map(|a| a.answer.as_str()).collect();
+        let you: &[String] = if event.answering_as.is_empty() { own } else { &event.answering_as };
+        let mine: Vec<&str> = event.attendees.iter().filter(|a| you.iter().any(|o| o.trim().eq_ignore_ascii_case(a.address.trim()))).map(|a| a.answer.as_str()).collect();
         event.invited = !mine.is_empty();
         event.declined = mine.contains(&"declined");
         event.accepted = mine.iter().any(|a| matches!(*a, "accepted" | "tentative"));
@@ -678,7 +686,18 @@ fn read_occurrences(path: &Path, calendar: &Collection, marks: &crate::agendas::
     // What its agenda is to you (`agendas`): for its availability only, nothing but its times.
     let busy = marks.busy;
     let with_others = !busy && meeting_with_others(&text, own);
-    let organized = with_others && organized_by_you(&text, own);
+    // A guest's copy kept by another of your addresses is answered there, never organized (TODO 5at).
+    let copy = with_others && guest_copy(&text, &marks.addresses);
+    let organized = with_others && !copy && organized_by_you(&text, own);
+    // Who is you among its guests: the organizer's address on the copy you organize, the
+    // calendar's own addresses on a guest's copy, else all of yours (`mark_answers`).
+    let answering_as: Vec<String> = if organized {
+        scheduled_parts(&text).first().and_then(|p| p.organizers.first()).map(|o| vec![address(o).trim().to_lowercase()]).unwrap_or_default()
+    } else if copy {
+        marks.addresses.clone()
+    } else {
+        Vec::new()
+    };
     let anchor = if busy { None } else { crate::anchors::parse(&text) };
     let stands_for = if text.contains("latest-version") { crate::holders::stands_for(&text).unwrap_or_default() } else { String::new() };
     // Its own clock, said beside its time when it is another than the one
@@ -772,6 +791,7 @@ fn read_occurrences(path: &Path, calendar: &Collection, marks: &crate::agendas::
                 remind: remind_of(&ical, component),
                 with_others,
                 organized,
+                answering_as: answering_as.clone(),
                 list: String::new(),
                 anchor: anchor.clone(),
                 leg_of: String::new(),
@@ -974,8 +994,10 @@ pub fn with_others(text: &str) -> bool {
 
 /// Whether an event is a meeting with others (decision 18 of the unified
 /// agenda): one of its events (the series, or one time of it changed) names
-/// a guest who is not you, or an organizer who is not you beside a guest,
-/// you included. Its server tells every guest of any change (RFC 6638), so
+/// a guest other than its organizer when the organizer is you (another of
+/// your own addresses counts: inviting your other address is a real
+/// invitation, TODO 5at), a guest who is not you when it names no organizer,
+/// or an organizer who is not you beside a guest, you included. Its server tells every guest of any change (RFC 6638), so
 /// it is never moved, deleted, nor changed but for Sioul's own lines
 /// (`may_change`). An organizer alone tells nobody of a change (your own
 /// Google events, a shared calendar's): none; nor is an alarm's recipient a
@@ -991,10 +1013,102 @@ pub fn meeting_with_others(text: &str, own: &[String]) -> bool {
     };
     scheduled_parts(text).iter().any(|part| {
         let organizer = part.organizers.first().map(|o| organizer_is_you(o, own));
-        let others = part.guests.iter().any(|g| !yours(g));
+        // Yours: any guest but the organizer's own address is someone it tells.
+        let others = match part.organizers.first().filter(|o| organizer_is_you(o, own)) {
+            Some(o) => {
+                let by = address(o).trim().to_lowercase();
+                part.guests.iter().any(|g| address(g).trim().to_lowercase() != by)
+            }
+            None => part.guests.iter().any(|g| !yours(g)),
+        };
         let guests = !part.guests.is_empty();
         others || (guests && (organizer == Some(false) || part.organizers.len() > 1))
     })
+}
+
+/// Whether an event's text, kept in a calendar whose account is known by
+/// the addresses `here` (`account_addresses`), is a guest's copy of a
+/// meeting: its organizer is none of `here`, and one of its guests is. The
+/// copy your other address keeps of a meeting one of your addresses
+/// organizes is such a copy (TODO 5at): it is answered from there, never
+/// organized from there (`organized_meeting_at`). Never one when `here` is
+/// unknown (a calendar of this device's own, an account with no address).
+pub fn guest_copy(text: &str, here: &[String]) -> bool {
+    if here.is_empty() {
+        return false;
+    }
+    let at = |value: &str| address(value).trim().to_lowercase();
+    scheduled_parts(text).iter().any(|part| {
+        part.organizers.first().is_some_and(|o| {
+            let by = at(o);
+            !by.is_empty() && !here.contains(&by)
+        }) && part.guests.iter().any(|g| here.contains(&at(g)))
+    })
+}
+
+/// The addresses the account `account` is known by, in lower case: its own
+/// address, and those its calendar server lists for it (`scheduling_path`).
+/// Empty for an account with neither (a calendar of this device's own).
+pub fn account_addresses(config: &crate::config::Config, account: &str) -> Vec<String> {
+    #[derive(serde::Deserialize, Default)]
+    struct Said {
+        #[serde(default)]
+        addresses: Vec<String>,
+    }
+    let mut out: Vec<String> = Vec::new();
+    let mut add = |address: &str| {
+        let address = address.trim().trim_start_matches("mailto:").trim().to_lowercase();
+        if !address.is_empty() && !out.contains(&address) {
+            out.push(address);
+        }
+    };
+    if let Some(address) = config.every_account().find(|a| a.id == account).and_then(|a| a.address.as_deref()) {
+        add(address);
+    }
+    let said: Said = crate::files::read_to_string(scheduling_path(account)).ok().and_then(|t| toml::from_str(&t).ok()).unwrap_or_default();
+    for address in &said.addresses {
+        add(address);
+    }
+    out
+}
+
+/// `guest_copy` for the file at `path`, its calendar's account's addresses
+/// read here (`account_addresses`); false for a file of no calendar.
+pub fn guest_copy_at(path: &Path, text: &str) -> bool {
+    let Some((account, _)) = vdir::calendar_of(path) else { return false };
+    guest_copy(text, &account_addresses(&crate::agendas::read_config(), &account))
+}
+
+/// Whether an invitation (`text`, its calendar part) that came to your
+/// address `me` is one from another of your addresses (`own`) to that one
+/// (TODO 5at): its organizer is one of yours, not `me`, and `me` is among its
+/// guests. It is answered as any invitation to `me` is, never adopted as a
+/// meeting you organize (`organized::adopt`).
+pub fn from_your_other_address(text: &str, me: &str, own: &[String]) -> bool {
+    let me = me.trim().to_lowercase();
+    let at = |value: &str| address(value).trim().to_lowercase();
+    !me.is_empty()
+        && scheduled_parts(text).iter().any(|part| {
+            part.organizers.first().is_some_and(|o| organizer_is_you(o, own) && at(o) != me) && part.guests.iter().any(|g| at(g) == me)
+        })
+}
+
+/// Your addresses as a guest's copy at `path` reads them (`guest_copy_at`):
+/// its organizer's address taken out, so that its organizer's updates and
+/// cancellations reach it as anyone's do (`answered_into`, `cancellation`).
+/// `own` as it is for any other file.
+pub fn own_for(path: &Path, text: &str, own: &[String]) -> Vec<String> {
+    if !guest_copy_at(path, text) {
+        return own.to_vec();
+    }
+    let by: Vec<String> = scheduled_parts(text).iter().filter_map(|p| p.organizers.first()).map(|o| address(o).trim().to_lowercase()).collect();
+    own.iter().filter(|a| !by.contains(a)).cloned().collect()
+}
+
+/// `organized_meeting` for the file at `path`: never a guest's copy kept by
+/// another of your addresses (`guest_copy_at`), which is answered, not organized.
+pub fn organized_meeting_at(path: &Path, text: &str, own: &[String]) -> bool {
+    organized_meeting(text, own) && !guest_copy_at(path, text)
 }
 
 /// One part of a calendar's text a server schedules (RFC 6638 §3.2: a VEVENT
@@ -1045,8 +1159,9 @@ fn organizer_is_you(value: &str, own: &[String]) -> bool {
 }
 
 /// Whether a server would schedule an event for you (RFC 6638 §3.2.1): one of
-/// its parts names a guest who is not you beside an ORGANIZER naming one of
-/// your addresses, any of its lines, written as a URI or not. Only the
+/// its parts names a guest other than its organizer beside an ORGANIZER
+/// naming one of your addresses, any of its lines, written as a URI or not
+/// (another of your addresses is such a guest: TODO 5at). Only the
 /// organizer's door writes one (`may_organize`); every other writer refuses
 /// it (`may_change`, `guard`), never someone else's meeting that names you a
 /// guest, which is added as before (review of 1e8551e, F8).
@@ -1055,7 +1170,8 @@ pub fn scheduled_for_you(text: &str, own: &[String]) -> bool {
         let at = address(value).trim().to_lowercase();
         !at.is_empty() && own.contains(&at)
     };
-    scheduled_parts(text).iter().any(|part| part.organizers.iter().any(|o| named(o)) && part.guests.iter().any(|g| !named(g)))
+    let at = |value: &str| address(value).trim().to_lowercase();
+    scheduled_parts(text).iter().any(|part| part.organizers.iter().any(|o| named(o) && part.guests.iter().any(|g| at(g) != at(o))))
 }
 
 /// How many guests an event names, as the rule reads them
@@ -1423,6 +1539,10 @@ pub fn guard_organized(path: &Path, new: Option<&str>) -> Result<(), Refusal> {
         return Err(Refusal::TasksOnly);
     }
     let old = crate::files::read_to_string(path).ok();
+    // A guest's copy kept by another of your addresses: answered there, never organized (TODO 5at).
+    if old.iter().map(String::as_str).chain(new).any(|text| guest_copy_at(path, text)) {
+        return Err(Refusal::WithOthers);
+    }
     may_organize(old.as_deref(), new, read_only, &own_addresses())
 }
 
@@ -4728,6 +4848,19 @@ mod tests {
         let changed_time = review("RRULE:FREQ=WEEKLY\r\n").replace("END:VCALENDAR", "BEGIN:VEVENT\r\nUID:review-1\r\nRECURRENCE-ID:20261104T090000Z\r\nDTSTART:20261104T100000Z\r\nDTEND:20261104T110000Z\r\nSUMMARY:Review\r\nATTENDEE:mailto:paul@example.org\r\nEND:VEVENT\r\nEND:VCALENDAR");
         assert!(meeting_with_others(&changed_time, &own), "one time of it with a guest");
         assert!(meeting_with_others(&review("ATTENDEE:mailto:me@example.org\r\n"), &[]), "nobody's address known here: a guest is someone else");
+        // Another of your addresses invited (TODO 5at): a meeting with others, which your organizer's
+        // copy reads as a guest's answer, never as your own; the work calendar's copy is a guest's.
+        let both = vec!["me@example.org".to_string(), "me@work.example".to_string()];
+        let mine_to_mine = review("ORGANIZER:mailto:me@example.org\r\nATTENDEE;PARTSTAT=DECLINED:mailto:me@work.example\r\n");
+        assert!(meeting_with_others(&mine_to_mine, &both) && organized_meeting(&mine_to_mine, &both) && scheduled_for_you(&mine_to_mine, &both));
+        assert!(guest_copy(&mine_to_mine, &["me@work.example".into()]) && !guest_copy(&mine_to_mine, &["me@example.org".into()]) && !guest_copy(&mine_to_mine, &[]));
+        let declined = |answering_as: &[&str]| {
+            let mut found = vec![Occurrence { organized: true, attendees: vec![Attendee { name: String::new(), address: "me@work.example".into(), answer: "declined".into() }], answering_as: answering_as.iter().map(|a| a.to_string()).collect(), ..Occurrence::default() }];
+            mark_answers(&mut found, &both);
+            found[0].declined
+        };
+        assert!(!declined(&["me@example.org"]), "your work address declining is a guest's answer to the meeting you organize");
+        assert!(declined(&["me@work.example"]), "on the work calendar's copy it is yours");
     }
 
     /// The one rule (`may_change`): a calendar you only read refuses all; a
