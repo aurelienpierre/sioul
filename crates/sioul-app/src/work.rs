@@ -2834,7 +2834,8 @@ fn made_ties(shared: &Shared, loaded: &Arc<Loaded>) -> Arc<sioul_core::ties::Bui
         return made;
     }
     let began = std::time::Instant::now();
-    let built = Arc::new(sioul_core::ties::Built::of(&load_config(), loaded));
+    // With the phones' texts of the last days, which only the window can open (`texts::tie_sources`).
+    let built = Arc::new(sioul_core::ties::Built::of_with(&load_config(), loaded, crate::texts::tie_sources()));
     eprintln!(
         "sioul-perf: ties: {} built in {} ms ({} ms reading their stores), about {} KB, {} things",
         built.index.len(),
@@ -3045,7 +3046,14 @@ fn with_agendas(found: &mut Vec<links::Related>, names: &BTreeMap<PathBuf, Optio
 /// its agenda, a person's too.
 pub(crate) fn search_things(shared: &Shared, query: &str, kind: &str, from: &str) -> String {
     let loaded = loaded(shared);
-    let world = loaded.world();
+    // Through the tie index of this reading once it is made (the card that offers "Link to…"
+    // asked for it, `ties_made`): what it names in stores of their own (papers, letters,
+    // bookmarks, supplies, texts…) is found too. Before, only what the reading holds.
+    let built = kept_ties(shared, &loaded);
+    let world = match &built {
+        Some(built) => built.world(&loaded),
+        None => loaded.world(),
+    };
     let turns = kind == "occurrence";
     // Any kind Sioul ties (`links::object_kinds`), by its id; a project by its old name too.
     let kind = match kind {

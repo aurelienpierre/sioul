@@ -43,8 +43,14 @@ Item {
         function thingKinds() {
             return JSON.stringify(mock.kinds)
         }
+        // What the tie index names besides the reading (made up): a bookmark, a supply, a text.
+        readonly property var named: [
+            { uri: "sioul:bookmark/aidrulesbookmark", kind: "bookmark", title: "Housing aid rules", detail: "aid.example.org", when: "", key: "", linked: false },
+            { uri: "sioul:supply/stamps", kind: "supply", title: "Green stamps", detail: "Post", when: "", key: "", linked: false },
+            { uri: "sioul:text/0123456789abcdef0123456789abcdef", kind: "text", title: "Noa Linden", detail: "The parcel waits at the shop", when: "Monday", key: "", linked: false }
+        ]
         function searchThings(query, kind, from) {
-            return "[]"
+            return JSON.stringify(query === "" ? [] : mock.named.filter(r => kind === "" || r.kind === kind))
         }
     }
 
@@ -175,6 +181,22 @@ Item {
             verify(row.height >= 44, "a fingertip tall: " + row.height)
             mouseClick(row)
             compare(picker.kind, "text")
+            picker.close()
+        }
+
+        // Bookmarks, supplies and texts come in the results, each by its kind, all together or alone.
+        function test_bookmarks_supplies_and_texts_are_found() {
+            const picker = createTemporaryObject(pickerComponent, root)
+            picker.show(source("task"), "")
+            tryCompare(picker, "opened", true)
+            picker.type("aid")
+            compare(picker.found.map(r => r.kind), ["bookmark", "supply", "text"])
+            for (const kind of ["bookmark", "supply", "text"]) {
+                mouseClick(kindRow(picker, kind))
+                compare(picker.found.length, 1, kind)
+                compare(picker.found[0].kind, kind)
+                tryVerify(() => all(picker.contentItem, i => i instanceof ItemDelegate && i.Accessible.name === picker.found[0].title).length === 1, "its row: " + kind)
+            }
             picker.close()
         }
 

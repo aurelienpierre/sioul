@@ -138,6 +138,9 @@ impl Fixture {
             ],
             call_tasks: vec![super::CallTask { uid: "sioul-call-noa-1".into(), person: "sioul:contact/noa".into(), calls: vec![crate::callback::Mark { at: MISSED_AT, out: false }], called: Some(crate::callback::Mark { at: MISSED_AT + 3_600_000, out: false }) }],
             clients: vec![crate::clients::ties::ClientTies { uri: "sioul:client/c-north".into(), name: "North Studio".into(), cards: vec!["north".into()], ties: vec!["sioul:invoice/2026-002".into()] }],
+            bookmarks: Vec::new(),
+            supplies: Vec::new(),
+            texts: Vec::new(),
         };
         Fixture { tasks, events, contacts, vault, drafts, mail, projects, budget, local, sources }
     }
@@ -271,6 +274,52 @@ fn every_source_reads_from_both_ends() {
 
 /// The request's chain: a movement, the message that told of it, the task
 /// made from that message, the task's project; each found from the other three.
+/// Bookmarks, supplies and texts are named by the index, so that "Link to…"
+/// finds them by a few words (`World::search`): a bookmark by its title and
+/// its host, tied both ways to what its own links name; a supply by its name
+/// and its category; a text by whom it is with and its first words, tied to
+/// nothing.
+#[test]
+fn bookmarks_supplies_and_texts_are_found_to_link() {
+    let fixture = Fixture::new();
+    let mark = crate::bookmarks::Bookmark {
+        format: 1,
+        id: "aidrulesbookmark".into(),
+        title: "Housing aid rules".into(),
+        address: Some("https://aid.example.org/rules".into()),
+        file: None,
+        folder: String::new(),
+        categories: vec!["Housing".into()],
+        note: String::new(),
+        links: vec!["https://aid.example.org/form".into()],
+        made: String::new(),
+        changed: String::new(),
+    };
+    let text = links::text_uri("0123456789abcdef0123456789abcdef");
+    let sources = Sources {
+        bookmarks: vec![mark.clone()],
+        supplies: vec![crate::supplies::Supply { id: "stamps".into(), name: "Green stamps".into(), category: "Post".into(), ..Default::default() }],
+        texts: vec![TextSource { address: text.clone(), title: "Noa Linden".into(), detail: "The parcel waits at the shop".into(), when: 1_793_000_000 }],
+        ..Sources::default()
+    };
+    let index = TieIndex::build(&fixture.world(), &sources);
+    let world = World { ties: Some(Ties { index: &index, rule: &Open }), ..fixture.world() };
+    let found = |query: &str, kind: Option<Kind>| -> Vec<String> { world.search(query, kind, "", 10).into_iter().map(|r| r.uri).collect() };
+    assert_eq!(found("aid rules", None), [mark.uri()]);
+    assert_eq!(found("example", Some(Kind::Bookmark)), [mark.uri()], "by its host");
+    assert_eq!(found("green stamps", Some(Kind::Supply)), ["sioul:supply/stamps"]);
+    assert_eq!(found("post", Some(Kind::Supply)), ["sioul:supply/stamps"], "by its category");
+    assert_eq!(found("parcel", Some(Kind::Text)), [text.clone()]);
+    assert_eq!(found("noa parcel", None), [text.clone()], "by whom and its words");
+    // Named as the index read them, wherever they show.
+    assert_eq!(world.describe(&mark.uri()).title, "Housing aid rules");
+    assert_eq!(world.describe(&text).title, "Noa Linden");
+    assert_eq!(world.describe("sioul:supply/stamps").title, "Green stamps");
+    // A bookmark's own links are ties, both ways; a text is tied to nothing.
+    both(&index, &world, &mark.uri(), "link", "https://aid.example.org/form", "link");
+    assert!(tied(&index, &world, &Open, &text).is_empty());
+}
+
 #[test]
 fn the_request_s_chain_holds_from_each_end() {
     let fixture = Fixture::new();

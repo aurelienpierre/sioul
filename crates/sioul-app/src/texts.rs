@@ -610,6 +610,29 @@ pub(crate) fn rule_items() -> Vec<sioul_core::wiring::objects::Item> {
     sioul_core::wiring::moments::of_texts(rules::read_logs(&root(), &seal), &Senders::load(&config), &names, now.timestamp().as_millisecond(), now.time_zone())
 }
 
+/// The texts of the last days as the tie index names them
+/// (`ties::TextSource`), so that "Link to…" finds them: whom each is with,
+/// its first words, when. Read from the texts kept (`records`, read on where
+/// the logs grew), a deleted conversation's left out; none while the part
+/// "texts" is off here, or this device holds no key to open them.
+pub(crate) fn tie_sources() -> Vec<sioul_core::ties::TextSource> {
+    let Some((here, seal, _)) = sealed() else { return Vec::new() };
+    let (texts, _, _) = records(&here, &seal);
+    let config = load_config();
+    let names: BTreeMap<String, String> = crate::calls::phones_known(&config).into_iter().map(|p| (p.id, p.name)).collect();
+    let now = sioul_core::zone::now();
+    let now_ms = now.timestamp().as_millisecond();
+    let recent: Vec<Text> = texts.iter().filter(|t| now_ms - t.at <= sioul_core::wiring::moments::TEXT_DAYS * 86_400_000).cloned().collect();
+    sioul_core::wiring::moments::of_texts(recent, &Senders::load(&config), &names, now_ms, now.time_zone())
+        .into_iter()
+        .map(|item| {
+            let words = item.fields.get("words").and_then(|w| w.first()).map(|w| w.split_whitespace().collect::<Vec<_>>().join(" ")).unwrap_or_default();
+            let when = item.memo.get("at").and_then(|at| at.parse::<i64>().ok()).unwrap_or(item.created);
+            sioul_core::ties::TextSource { address: item.address, title: item.title, detail: words.chars().take(80).collect(), when }
+        })
+        .collect()
+}
+
 /// One step of the import (docs/texts.md, "Reading, on the phone: paced").
 /// Every row the phone holds is listed with its date (`texts-ids`), and
 /// those its log lacks are the ones to read, wherever their ids are (the

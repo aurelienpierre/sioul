@@ -29,7 +29,7 @@ Chaque ouverture repart de cette chose. **Échap**, ou Retour sur Android, ramè
 
 ## Lier deux choses à la main {#link-to}
 
-**Lier à…** ouvre une recherche. Tapez quelques mots du titre d’une chose, puis choisissez-la : les deux sont liées. La liste des types à côté des résultats (au-dessus sur un téléphone, où elle défile) restreint la recherche à un type, ou à **Tout** : une tâche, un événement, un courriel, un brouillon, une note, un contact, une personne, un budget, un projet, un papier, un contrat, un courrier, une facture, un paiement, un client, un site, un appel. Ce qui est déjà lié le dit.
+**Lier à…** ouvre une recherche. Tapez quelques mots du titre d’une chose, puis choisissez-la : les deux sont liées. La liste des types à côté des résultats (au-dessus sur un téléphone, où elle défile) restreint la recherche à un type, ou à **Tout** : une tâche, un événement, un courriel, un brouillon, une note, un contact, une personne, un budget, un projet, un papier, un contrat, un courrier, une facture, un paiement, un client, un site, un appel, un signet, une fourniture, un SMS de la dernière semaine. Ce qui est déjà lié le dit.
 
 ## Ce qu’elle montre {#what-it-shows}
 

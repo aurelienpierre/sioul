@@ -28,7 +28,7 @@ Each opening starts afresh from that thing. **Escape**, or Back on Android, retu
 
 ## Tying two things by hand {#link-to}
 
-**Link to…** opens a search. Type a few words of a thing's title, then choose it: the two are tied. The list of kinds beside the results (above them on a phone, where it scrolls) narrows the search to one kind, or **All**: a task, an event, a message, a draft, a note, a contact, a person, a budget, a project, a paper, a contract, a letter, an invoice, a payment, a client, a site, a call. What is tied already says so.
+**Link to…** opens a search. Type a few words of a thing's title, then choose it: the two are tied. The list of kinds beside the results (above them on a phone, where it scrolls) narrows the search to one kind, or **All**: a task, an event, a message, a draft, a note, a contact, a person, a budget, a project, a paper, a contract, a letter, an invoice, a payment, a client, a site, a call, a bookmark, a supply, a text of the last week. What is tied already says so.
 
 ## What it shows {#what-it-shows}
 

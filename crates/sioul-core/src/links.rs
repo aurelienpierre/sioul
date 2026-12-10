@@ -1032,7 +1032,12 @@ impl World<'_> {
                 out.title = id.clone();
                 out.key = uri.clone();
             }
-            // A supply, by its name as the supplies' list keeps it.
+            // A supply, by its name as the supplies' list keeps it; named by the tie index below
+            // once it read the list, never read again here.
+            Kind::Supply if self.ties.is_some_and(|t| t.index.named(&uri).is_some()) => {
+                out.key = uri.clone();
+                out.found = true;
+            }
             Kind::Supply => {
                 out.key = uri.clone();
                 out.title = crate::config::Config::load(&crate::config::default_path())
@@ -1055,6 +1060,11 @@ impl World<'_> {
             Kind::Client => {
                 out.key = uri.clone();
                 out.found = self.ties.is_some_and(|t| t.index.named(&uri).is_some());
+            }
+            // A bookmark the tie index named (it read the store once): by that name, below.
+            Kind::Bookmark if self.ties.is_some_and(|t| t.index.named(&uri).is_some()) => {
+                out.key = uri.clone();
+                out.found = true;
             }
             // A bookmark, by its title as the store keeps it; not found while the store is not open.
             Kind::Bookmark => {

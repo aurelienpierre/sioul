@@ -335,8 +335,14 @@ pub struct Built {
 impl Built {
     /// Read as `config` says, beside `loaded`.
     pub fn of(config: &Config, loaded: &Loaded) -> Built {
+        Built::of_with(config, loaded, Vec::new())
+    }
+
+    /// `of`, with the phones' texts of the last days the window read (`Sources::texts`).
+    pub fn of_with(config: &Config, loaded: &Loaded, texts: Vec<TextSource>) -> Built {
         let began = std::time::Instant::now();
-        let sources = Sources::read(config, loaded);
+        let mut sources = Sources::read(config, loaded);
+        sources.texts = texts;
         let gates = Gates::read(config, loaded, &sources);
         let read_in = began.elapsed();
         Built { index: TieIndex::build(&loaded.world(), &sources), gates, read_in }
@@ -395,6 +401,26 @@ pub struct Sources {
     pub call_tasks: Vec<CallTask>,
     /// Clients (`clients`): each one's address, name, cards and what is tied to it.
     pub clients: Vec<crate::clients::ties::ClientTies>,
+    /// Bookmarks (`bookmarks`), as the sealed store gives them: none while it cannot be opened.
+    pub bookmarks: Vec<crate::bookmarks::Bookmark>,
+    /// Supplies (`supplies`), those archived too.
+    pub supplies: Vec<crate::supplies::Supply>,
+    /// The phones' texts of the last days, each named (`TextSource`): the window gives them
+    /// (`Built::of_with`), since their store opens with the sharing's key, which it holds.
+    pub texts: Vec<TextSource>,
+}
+
+/// A text of a phone as the index names it: never tied, found by "Link to…".
+#[derive(Debug, Clone, Default)]
+pub struct TextSource {
+    /// `sioul:text/…` (`links::text_uri`): no number in it.
+    pub address: String,
+    /// Whom it is with: their card's name, else their number as your region writes it.
+    pub title: String,
+    /// Its first words, on one line.
+    pub detail: String,
+    /// When it was sent or arrived, Unix seconds.
+    pub when: i64,
 }
 
 /// A call of a phone as the index names and ties it.
@@ -499,6 +525,9 @@ impl Sources {
         let (calls, call_tasks) = call_sources(config, loaded);
         let invoices = crate::invoice::all_in(&crate::invoice::folder());
         let clients = crate::clients::ties::for_tie_index(loaded, &invoices);
+        // Bookmarks live in the sealed store: none while it is not open, or on a profile without one.
+        let bookmarks = crate::bookmarks::opened().ok().and_then(|door| crate::bookmarks::list(door.as_ref()).ok()).map(|listed| listed.bookmarks).unwrap_or_default();
+        let supplies = config.records_root().and_then(|r| crate::supplies::List::load(&r).ok()).map(|list| list.supplies).unwrap_or_default();
         Sources {
             movements: books.as_ref().map(|b| b.movements.clone()).unwrap_or_default(),
             budgets: books.as_ref().map(|b| b.ledger.budgets.iter().map(|budget| (budget.id.clone(), budget.title.clone())).collect()).unwrap_or_default(),
@@ -514,6 +543,9 @@ impl Sources {
             calls,
             call_tasks,
             clients,
+            bookmarks,
+            supplies,
+            texts: Vec::new(),
         }
     }
 }
@@ -947,6 +979,30 @@ impl TieIndex {
             for call in task.called.iter().flat_map(of) {
                 b.tie(&me, &call, How::Link, Need::Nothing);
             }
+        }
+
+        // Bookmarks: named by their title, their host or file's name beside; tied to what their own
+        // links name (a project, a card, a note), as "Link to…" on a bookmark's card wrote them.
+        for mark in &sources.bookmarks {
+            let me = mark.uri();
+            b.name(&me, Named { title: mark.title.clone(), detail: mark.place(), ..Named::default() });
+            for link in mark.links.iter().map(|l| l.trim()).filter(|l| !l.is_empty()) {
+                let other = world.canonical(link);
+                let how = match links::kind_of(&other) {
+                    Kind::Project => How::Project,
+                    Kind::Contact => How::Contact,
+                    _ => How::Link,
+                };
+                b.tie(&me, &other, how, Need::Nothing);
+            }
+        }
+        // Supplies: named by their name, their category beside.
+        for supply in &sources.supplies {
+            b.name(&links::supply_uri(&supply.id), Named { title: supply.name_shown().to_string(), detail: supply.category.trim().to_string(), ..Named::default() });
+        }
+        // Texts of the phones: named by whom each is with, their first words beside; never tied here.
+        for text in sources.texts.iter().filter(|t| !t.address.is_empty()) {
+            b.name(&text.address, Named { title: text.title.clone(), detail: text.detail.clone(), when: Some(text.when), amount: None });
         }
 
         // Time noted: a count on its task, never a thing of its own.
