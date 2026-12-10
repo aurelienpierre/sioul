@@ -1031,6 +1031,8 @@ Item {
                 ItemDelegate {
                     objectName: "mailboxRow"
                     visible: page.accounts.length > 0
+                    // Its words for a screen reader, drawn as a label of its own (accessibility pass 1).
+                    Accessible.name: page.sioul.text("mailbox-title")
                     Layout.fillWidth: true
                     Layout.bottomMargin: 8
                     highlighted: page.boxShown && !page.draftsShown
@@ -1162,6 +1164,9 @@ Item {
 
                             Layout.fillWidth: true
                             flat: true
+                            // An address's title, which folds its folders: drawn as a label of its own,
+                            // so said in words for a screen reader (accessibility pass 1).
+                            Accessible.name: accountBlock.modelData.title
                             onClicked: page.unfolded = page.toggle(page.unfolded, accountBlock.modelData.id, !accountBlock.open)
 
                             // Dragging over a folded account unfolds it.

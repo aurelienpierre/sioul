@@ -1042,6 +1042,10 @@ Item {
 
                     width: list.width - 10
                     enabled: !row.heading
+                    // Its words for a screen reader, drawn as labels of their own (accessibility pass 1):
+                    // a heading's or a folder's title; a note's title, then its folder where the row shows it.
+                    Accessible.name: row.heading || row.folder ? row.modelData.title || ""
+                        : [row.modelData.note.title || "", row.modelData.showPath ? row.modelData.note.folder || "" : ""].filter(t => t !== "").join(", ")
                     leftPadding: 8 + 16 * (row.modelData.depth || 0)
                     highlighted: !row.heading && !row.folder && page.path === row.modelData.note.path
                     onClicked: {
