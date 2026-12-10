@@ -996,6 +996,8 @@ fn page_of_windows(addresses: &[Address], world: &World, ask: &Ask, hidden: &BTr
         (listed.into_iter().map(|l| (l, String::new(), 1, false)).collect(), more)
     };
     let mut rows = Vec::with_capacity(listed.len());
+    // Each row's moment, for its conversation's day.
+    let mut moments: Vec<i64> = Vec::with_capacity(listed.len());
     for (Listed { uri, card, held, kinds, spam, flag, sent_kind, received_kind, unread_here, read, acting, from_own, stranger, sent, topic, copies, head: _ }, thread, size, member) in listed {
         let first = &copies[0];
         let address = &addresses[first.address];
@@ -1035,6 +1037,7 @@ fn page_of_windows(addresses: &[Address], world: &World, ask: &Ask, hidden: &BTr
         }
         // Sent and not delivered: the report tied to it (`World::undelivered`).
         let undelivered = world.undelivered.get(&uri).cloned().unwrap_or_default();
+        moments.push(first.sent);
         rows.push(Row {
             key: first.path.display().to_string(),
             keys: acting.iter().map(|&k| copies[k].path.display().to_string()).collect(),
@@ -1084,10 +1087,14 @@ fn page_of_windows(addresses: &[Address], world: &World, ask: &Ask, hidden: &BTr
         if rows[at].size > 1 && end <= rows.len() {
             let any = rows[at..end].iter().any(|r| r.unread);
             rows[at].unread = any;
-            // Its answers stay under its day (the list's sections are days), each
-            // saying its own day when it is another.
-            let day = rows[at].day.clone();
-            for member in &mut rows[at + 1..end] {
+            // The whole conversation sits under the day of its last message, yours
+            // included, as conversations are ordered (review of 10 December, F11):
+            // the day headers stay in order. Each message says its own day when
+            // it is another.
+            let last = moments[at..end].iter().copied().max().unwrap_or(moments[at]);
+            let when = jiff::Timestamp::from_second(last).map(|t| t.to_zoned(zone.clone())).unwrap_or_else(|_| jiff::Timestamp::UNIX_EPOCH.to_zoned(zone.clone()));
+            let day = day_title(tr, &when, today);
+            for member in &mut rows[at..end] {
                 if member.day != day {
                     member.time = format!("{} {}", member.day, member.time);
                     member.day = day.clone();
@@ -1644,6 +1651,28 @@ mod tests {
         // Under Sent, your own messages head their conversations.
         let sent = stand.page(&world, &Ask { chip: Chip::Sent, threads: true, ..Ask::default() }, &BTreeSet::new());
         assert_eq!(subjects(&sent).first(), Some(&"Lone sent"));
+    }
+
+    /// A conversation is ordered by its last message, an answer of yours
+    /// included, and sits under that message's day (review of 10 December,
+    /// F11): you answer today a message of last week, a stranger wrote
+    /// yesterday; the list reads Today, then Yesterday, each day once.
+    #[test]
+    fn a_conversation_sits_under_its_last_day() {
+        let stand = Stand::new("conversation-day");
+        let day = 86_400;
+        stand.put(0, "INBOX", 1, "asked@example.org", "Ana <ana@example.org>", "noa@work.example.org", "Plans", NOW - 5 * day, NOW - 5 * day, "S", "", "…");
+        stand.put(0, "INBOX", 2, "stranger@example.net", "Ben <ben@example.net>", "noa@work.example.org", "Hello", NOW - day, NOW - day, "S", "", "…");
+        stand.put(0, "Sent", 3, "answer@example.org", "Noa <noa@work.example.org>", "Ana <ana@example.org>", "Re: Plans", NOW - 3600, NOW - 3600, "S", "In-Reply-To: <asked@example.org>\r\n", "…");
+        let world = world_at(crate::areas::Time::Any, "", "ana@example.org");
+        let page = stand.page(&world, &Ask { threads: true, ..Ask::default() }, &BTreeSet::new());
+        let shape: Vec<(&str, &str, bool)> = page.rows.iter().map(|r| (r.subject.as_str(), r.day.as_str(), r.member)).collect();
+        assert_eq!(shape, [("Plans", "Today", false), ("Re: Plans", "Today", true), ("Hello", "Yesterday", false)]);
+        assert!(page.rows[0].time.starts_with(&day_title(&Translator::new("en"), &jiff::Timestamp::from_second(NOW - 5 * day).unwrap().to_zoned(jiff::tz::TimeZone::get("Europe/Paris").unwrap()), jiff::civil::date(2026, 11, 2))), "the head says its own day: {}", page.rows[0].time);
+        assert_eq!(page.rows[1].time, "13:00", "the answer is of the day it sits under");
+        let mut days: Vec<&str> = page.rows.iter().map(|r| r.day.as_str()).collect();
+        days.dedup();
+        assert_eq!(days, ["Today", "Yesterday"], "each day once, newest first");
     }
 
     /// The window's list has no horizon (`windows` at 0, 8 November 2026):
