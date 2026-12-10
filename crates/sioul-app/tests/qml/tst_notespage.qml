@@ -20,6 +20,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtTest
 import "../../qml"
+import "cardcheck.js" as CardCheck
 
 Item {
     id: root
@@ -427,6 +428,20 @@ Item {
         }
 
         // On a phone, the outline is one fold at the top of the note, closed until opened.
+        // The note closes by its ✕ at the top right of its card (CardClose.qml), its head
+        // across the card above the note and the column beside it; on a phone too.
+        function test_the_note_closes_by_its_cross() {
+            for (const compact of [false, true]) {
+                fakeWindow.compact = compact
+                openAt(compact ? 412 : 1280)
+                compare(CardCheck.problems(named(page, "notePanel")), [], "compact " + compact)
+                const side = named(page, "noteSide")
+                verify(named(page, "noteClose").mapToItem(page, 0, 0).y < side.mapToItem(page, 0, 0).y, "the ✕ above the column, compact " + compact)
+                mouseClick(named(page, "noteClose"))
+                tryCompare(page, "note", null, 2000, "the ✕ closes the note, compact " + compact)
+            }
+        }
+
         function test_on_a_phone_the_outline_folds_at_the_top_of_the_note() {
             fakeWindow.compact = true
             openAt(412)

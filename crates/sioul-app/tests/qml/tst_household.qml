@@ -14,6 +14,7 @@ import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import QtTest
 import "../../qml"
+import "cardcheck.js" as CardCheck
 
 Item {
     id: root
@@ -372,6 +373,24 @@ Item {
                 kinds[i]()
                 compare(mock.pageReads, reads + 1, "kind " + i)
             }
+        }
+
+        // A person's page closes by its ✕ at its top right (CardClose.qml); your own,
+        // with no Edit, has no foot: its body down to the page's bottom.
+        function test_a_person_s_page_closes_by_its_cross() {
+            person.personId = ""
+            person.personId = "p-lea"
+            waitForRendering(person)
+            compare(CardCheck.problems(person), [])
+            verify(find(person, "personFoot").visible, "Edit under a child's page")
+            person.personId = "me"
+            waitForRendering(person)
+            verify(!find(person, "personFoot").visible, "nothing to edit on your own page")
+            compare(CardCheck.problems(person, { body: find(person, "personBody") }), [])
+            let closed = 0
+            person.closeAsked.connect(() => closed++)
+            CardCheck.all(person, c => c.visible === true && CardCheck.cross(c, "ui-close"))[0].clicked()
+            compare(closed, 1, "the ✕ closes the page")
         }
 
         function test_your_own_page_has_no_switch_and_no_cards() {

@@ -18,6 +18,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtTest
 import "../../qml"
+import "cardcheck.js" as CardCheck
 
 Item {
     id: root
@@ -326,6 +327,22 @@ Item {
             verify(!shown(readOnly, "contactCardDelete"), "no Delete on a card of a book read only")
             verify(!says(readOnly, "ui-edit"), "nor Edit")
             verify(says(readOnly, "ui-close"), "Close stays")
+        }
+
+        // The card closes by its ✕ at its top right (CardClose.qml); a card of a book you
+        // only read has no action of its own: no foot, its body down to the card's bottom.
+        function test_the_card_closes_by_its_cross() {
+            const page = opened(root.jeanne)
+            const card = shown(page, "contactCard")
+            verify(card, "the card")
+            compare(CardCheck.problems(card), [])
+            verify(shown(page, "contactCardFoot"), "Edit and Delete under it")
+            const readOnly = opened(root.shared)
+            const other = shown(readOnly, "contactCard")
+            verify(!shown(readOnly, "contactCardFoot"), "no foot")
+            compare(CardCheck.problems(other, { body: shown(readOnly, "contactCardBody") }), [])
+            CardCheck.all(other, c => c.visible === true && CardCheck.cross(c, "ui-close"))[0].clicked()
+            compare(readOnly.person, null, "the ✕ closes the card")
         }
 
         // Two address books: the card's own in its main part, in sight at its top on a

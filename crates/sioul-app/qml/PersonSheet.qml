@@ -106,6 +106,14 @@ SafeDialog {
     title: sheet.theme.plain(sheet.shown.title)
     objectName: "personSheet"
 
+    // Its title, and the card's ✕ at the top right: no foot of Close alone.
+    header: DialogHead {
+        sioul: sheet.sioul
+        theme: sheet.theme
+        title: sheet.title
+        onCloseAsked: sheet.close()
+    }
+
     contentItem: ScrollView {
         id: scroll
 
@@ -336,13 +344,5 @@ SafeDialog {
                 }
             }
         }
-    }
-
-    footer: DialogButtonBox {
-        Button {
-            text: sheet.sioul.text("ui-close")
-            DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
-        }
-        onRejected: sheet.close()
     }
 }

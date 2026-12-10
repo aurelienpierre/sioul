@@ -11,6 +11,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtTest
 import "../../qml"
+import "cardcheck.js" as CardCheck
 
 Item {
     id: root
@@ -83,6 +84,20 @@ Item {
             compare(mock.reads, 3)
             compare(sheet.shown.who, "neutral")
             sheet.close()
+            sheet.destroy()
+        }
+
+        // The sheet closes by its ✕ at its top right (DialogHead.qml): no foot of Close alone.
+        function test_the_sheet_closes_by_its_cross() {
+            const component = Qt.createComponent("../../qml/PersonSheet.qml")
+            verify(component.status === Component.Ready, component.errorString())
+            const sheet = component.createObject(root, { sioul: mock, theme: testTheme })
+            sheet.ask("ann.vcf", "")
+            tryCompare(sheet, "opened", true)
+            compare(sheet.header.children[0].text, "How Ann reaches you", "its title in its head")
+            compare(CardCheck.problems(sheet.contentItem.parent, { body: sheet.contentItem }), [])
+            CardCheck.all(sheet.header, c => c.visible === true && CardCheck.cross(c, "ui-close"))[0].clicked()
+            tryCompare(sheet, "visible", false)
             sheet.destroy()
         }
     }

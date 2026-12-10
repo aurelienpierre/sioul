@@ -13,6 +13,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtTest
 import "../../qml"
+import "cardcheck.js" as CardCheck
 
 Item {
     id: root
@@ -269,6 +270,34 @@ Item {
             tryCompare(shown, "opening", false)
             verify(!find(shown, "readerNotHere").visible, "a message that reads: no sentence")
             verify(find(shown, "readerActions").visible && find(shown, "readerHeader").visible, "its actions and its header")
+        }
+
+        // The reader closes by its ✕ at its top right (CardClose.qml), beside the
+        // message's actions; nothing to settle (Let in, Spam, Not spam), no foot. A
+        // message not here keeps its ✕, at the right still.
+        function test_the_reader_closes_by_its_cross() {
+            mock.reading = JSON.stringify({ subject: "Back", from_name: "Ana", from_address: "ana@example.org", to: [], others: false, text: "Hi", attachments: [], uri: "mid:b@example.org", flagged: false })
+            const shown = createTemporaryObject(readerComponent, root)
+            let closed = 0
+            shown.closeRequested.connect(() => closed++)
+            shown.key = "/stand-in/mail/alice/cur/2"
+            tryCompare(shown, "opening", false)
+            verify(find(shown, "readerActions").visible)
+            compare(CardCheck.problems(shown), [])
+            verify(!find(shown, "readerFoot").visible, "nothing to settle: no foot")
+            // Spam to settle: the foot, without Close.
+            shown.item = { spam: "probably", review: true, server: false }
+            wait(10)
+            verify(find(shown, "readerFoot").visible, "Spam and Not spam under the message")
+            compare(CardCheck.problems(shown), [])
+            shown.item = null
+            CardCheck.all(shown, c => c.visible === true && CardCheck.cross(c, "ui-close"))[0].clicked()
+            compare(closed, 1, "the ✕ closes the reader")
+            mock.reading = ""
+            shown.key = root.messageKey
+            tryCompare(shown, "opening", false)
+            verify(!find(shown, "readerActions").visible)
+            compare(CardCheck.problems(shown), [], "a message not here")
         }
 
         // The Reader's Topic… ticks a topic given, never a guess said "maybe": a click on a

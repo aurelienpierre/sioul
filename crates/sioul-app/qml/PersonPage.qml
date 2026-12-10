@@ -99,6 +99,7 @@ Panel {
         ScrollView {
             id: scroll
 
+            objectName: "personBody"
             Layout.fillWidth: true
             Layout.fillHeight: true
             contentWidth: availableWidth
@@ -142,6 +143,13 @@ Panel {
                         ToolTip.text: page.theme.plain(page.sioul.text("person-help"))
                         ToolTip.delay: 300
                         onClicked: page.helpShown = !page.helpShown
+                    }
+                    // The card's ✕ at the top right (CardClose.qml).
+                    CardClose {
+                        Layout.alignment: Qt.AlignTop
+                        sioul: page.sioul
+                        theme: page.theme
+                        onClicked: page.closeAsked()
                     }
                 }
                 Label {
@@ -565,21 +573,19 @@ Panel {
                 }
             }
         }
+        // Its own action under it, none on your own page: the body then reaches the bottom.
         RowLayout {
+            objectName: "personFoot"
+            visible: page.shown !== null && !page.shown.me
             Layout.fillWidth: true
             spacing: page.theme.gap
 
             Button {
-                visible: page.shown !== null && !page.shown.me
                 text: page.sioul.text("ui-edit")
                 onClicked: page.editAsked(page.shown)
             }
             Item {
                 Layout.fillWidth: true
-            }
-            Button {
-                text: page.sioul.text("ui-close")
-                onClicked: page.closeAsked()
             }
         }
     }

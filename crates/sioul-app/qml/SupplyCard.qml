@@ -446,6 +446,14 @@ SafeDialog {
     width: Math.min(560, (parent ? card.roomWidth : 560) - 2 * card.theme.gap)
     height: Math.min(implicitHeight, (parent ? card.roomHeight : 800) - 2 * card.theme.gap)
     title: card.fresh ? card.sioul.text("supplies-new") : card.theme.plain(card.shown ? card.shown.name : "")
+    // Its title, and the card's ✕ at the top right; a new supply's form keeps Cancel and Save in its foot.
+    header: DialogHead {
+        sioul: card.sioul
+        theme: card.theme
+        title: card.title
+        closes: !card.fresh
+        onCloseAsked: card.close()
+    }
 
     contentItem: ScrollView {
         id: scroll
@@ -1450,9 +1458,12 @@ SafeDialog {
 
     // The buttons inside an Item: a DialogButtonBox as the footer itself closes
     // the dialog on "Save" even when saving fails, and what went wrong is never read.
+    // A new supply's form alone: a supply's card closes by its ✕, its body to the bottom.
     footer: Item {
+        objectName: "supplyFoot"
+        visible: card.fresh
         implicitWidth: buttons.implicitWidth
-        implicitHeight: buttons.implicitHeight
+        implicitHeight: card.fresh ? buttons.implicitHeight : 0
 
         DialogButtonBox {
             id: buttons
@@ -1467,7 +1478,7 @@ SafeDialog {
                 DialogButtonBox.buttonRole: DialogButtonBox.AcceptRole
             }
             Button {
-                text: card.fresh ? card.sioul.text("ui-cancel") : card.sioul.text("ui-close")
+                text: card.sioul.text("ui-cancel")
                 DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
             }
             onAccepted: card.make()

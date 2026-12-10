@@ -11,7 +11,7 @@
 // A new task opens here too, every field unfolded, its list and what it is
 // for first, preset (`startNew`; the list decides who can see it), then its
 // title: the fields are kept in the form until the title is given
-// (Enter, or leaving the field: another field, Close, Escape, Back); the task
+// (Enter, or leaving the field: another field, ✕, Escape, Back); the task
 // is made then, with all of them, and the panel goes on as any task's. Left
 // with no title, nothing is made.
 
@@ -633,124 +633,137 @@ Panel {
 
             // Where it goes and what it is for, first (the test report of 30 November 2026): the list
             // decides who can see it, a list being shareable; what it is for, the hours it comes in.
-            GridLayout {
-                id: placeGrid
-
-                objectName: "taskPlace"
+            // The card's ✕ at the top right (CardClose.qml): beside these in the form, else beside its title.
+            RowLayout {
                 visible: panel.form && panel.detail !== null
                 Layout.fillWidth: true
-                columns: 2
-                columnSpacing: 10
-                rowSpacing: 6
+                spacing: 8
 
-                Label {
-                    text: panel.sioul.text("task-field-list")
-                    color: panel.theme.muted
-                    Layout.maximumWidth: 120
-                    Layout.alignment: Qt.AlignLeft | Qt.AlignVCenter
-                    wrapMode: Text.Wrap
-                }
-                // Another list moves it there, its steps with it; a calendar that keeps
-                // no task is shown greyed, with why.
-                PlainComboBox {
-                    id: listChoice
+                GridLayout {
+                    id: placeGrid
 
-                    readonly property var choices: panel.detail ? panel.detail.lists : []
-
-                    objectName: "taskList"
+                    objectName: "taskPlace"
+                    visible: panel.form && panel.detail !== null
                     Layout.fillWidth: true
-                    // A task just made moves once it is read (a moment).
-                    enabled: panel.canEdit && (panel.making || !panel.fresh)
-                    model: choices.map(l => panel.theme.plain(l.tasks ? l.name : l.name + "  ·  " + panel.sioul.text("task-list-greyed")))
-                    currentIndex: panel.detail ? Math.max(0, choices.findIndex(l => l.id === panel.detail.list)) : 0
-                    // Where each is kept, its icon beside it: this device only, or a server.
-                    whereKept: choices.map(l => l.kept || null)
-                    onActivated: index => {
-                        const list = listChoice.choices[index]
-                        if (!list.tasks || list.id === panel.detail.list) {
-                            listChoice.currentIndex = Math.max(0, listChoice.choices.findIndex(l => l.id === panel.detail.list))
-                            return
+                    columns: 2
+                    columnSpacing: 10
+                    rowSpacing: 6
+
+                    Label {
+                        text: panel.sioul.text("task-field-list")
+                        color: panel.theme.muted
+                        Layout.maximumWidth: 120
+                        Layout.alignment: Qt.AlignLeft | Qt.AlignVCenter
+                        wrapMode: Text.Wrap
+                    }
+                    // Another list moves it there, its steps with it; a calendar that keeps
+                    // no task is shown greyed, with why.
+                    PlainComboBox {
+                        id: listChoice
+
+                        readonly property var choices: panel.detail ? panel.detail.lists : []
+
+                        objectName: "taskList"
+                        Layout.fillWidth: true
+                        // A task just made moves once it is read (a moment).
+                        enabled: panel.canEdit && (panel.making || !panel.fresh)
+                        model: choices.map(l => panel.theme.plain(l.tasks ? l.name : l.name + "  ·  " + panel.sioul.text("task-list-greyed")))
+                        currentIndex: panel.detail ? Math.max(0, choices.findIndex(l => l.id === panel.detail.list)) : 0
+                        // Where each is kept, its icon beside it: this device only, or a server.
+                        whereKept: choices.map(l => l.kept || null)
+                        onActivated: index => {
+                            const list = listChoice.choices[index]
+                            if (!list.tasks || list.id === panel.detail.list) {
+                                listChoice.currentIndex = Math.max(0, listChoice.choices.findIndex(l => l.id === panel.detail.list))
+                                return
+                            }
+                            // A new task is made there, once it has its title.
+                            if (panel.making)
+                                panel.chooseList(list.id)
+                            else
+                                panel.moveTo(list, false)
                         }
-                        // A new task is made there, once it has its title.
-                        if (panel.making)
-                            panel.chooseList(list.id)
-                        else
-                            panel.moveTo(list, false)
+
+                        delegate: ItemDelegate {
+                            required property var modelData
+                            required property int index
+
+                            width: listChoice.width
+                            text: panel.theme.plain(modelData.replace(/&/g, "&&"))
+                            enabled: listChoice.choices[index] ? listChoice.choices[index].tasks : true
+                            highlighted: listChoice.highlightedIndex === index
+                            // Where it is kept, before it (PlainComboBox's `whereKept`).
+                            icon.name: listChoice.whereKept[index] ? (listChoice.whereKept[index].here ? "drive-harddisk" : "folder-cloud") : ""
+                            icon.color: panel.theme.text
+                            Accessible.description: listChoice.whereKept[index] ? listChoice.whereKept[index].words : ""
+                        }
                     }
-
-                    delegate: ItemDelegate {
-                        required property var modelData
-                        required property int index
-
-                        width: listChoice.width
-                        text: panel.theme.plain(modelData.replace(/&/g, "&&"))
-                        enabled: listChoice.choices[index] ? listChoice.choices[index].tasks : true
-                        highlighted: listChoice.highlightedIndex === index
-                        // Where it is kept, before it (PlainComboBox's `whereKept`).
-                        icon.name: listChoice.whereKept[index] ? (listChoice.whereKept[index].here ? "drive-harddisk" : "folder-cloud") : ""
-                        icon.color: panel.theme.text
-                        Accessible.description: listChoice.whereKept[index] ? listChoice.whereKept[index].words : ""
+                    // What it is for: the hours it comes in (docs/areas.md). A new task's, preset
+                    // from the hours and its list (`area_preset`) and said so, until set by hand;
+                    // a task's with none of its own shows what its tags say, faintly.
+                    Label {
+                        text: panel.sioul.text("task-field-area")
+                        color: panel.theme.muted
+                        Layout.maximumWidth: 120
+                        Layout.alignment: Qt.AlignLeft | Qt.AlignTop
+                        Layout.topMargin: 10
+                        wrapMode: Text.Wrap
                     }
-                }
-                // What it is for: the hours it comes in (docs/areas.md). A new task's, preset
-                // from the hours and its list (`area_preset`) and said so, until set by hand;
-                // a task's with none of its own shows what its tags say, faintly.
-                Label {
-                    text: panel.sioul.text("task-field-area")
-                    color: panel.theme.muted
-                    Layout.maximumWidth: 120
-                    Layout.alignment: Qt.AlignLeft | Qt.AlignTop
-                    Layout.topMargin: 10
-                    wrapMode: Text.Wrap
-                }
-                Flow {
-                    id: taskArea
+                    Flow {
+                        id: taskArea
 
-                    readonly property string own: panel.detail !== null ? (panel.detail.edit.area || "") : ""
-                    readonly property var on: (taskArea.own !== "" ? taskArea.own : (panel.detail !== null ? panel.detail.area_tags : "")).split("+")
+                        readonly property string own: panel.detail !== null ? (panel.detail.edit.area || "") : ""
+                        readonly property var on: (taskArea.own !== "" ? taskArea.own : (panel.detail !== null ? panel.detail.area_tags : "")).split("+")
 
-                    objectName: "taskArea"
-                    Layout.fillWidth: true
-                    enabled: panel.canEdit
-                    spacing: 4
+                        objectName: "taskArea"
+                        Layout.fillWidth: true
+                        enabled: panel.canEdit
+                        spacing: 4
 
-                    Repeater {
-                        model: ["work", "admin", "leisure"]
+                        Repeater {
+                            model: ["work", "admin", "leisure"]
 
-                        delegate: CheckBox {
-                            required property string modelData
+                            delegate: CheckBox {
+                                required property string modelData
 
-                            objectName: "taskArea:" + modelData
-                            text: panel.sioul.text("area-" + modelData)
-                            checked: taskArea.on.indexOf(modelData) >= 0
-                            // Faint only on a task made whose domain its tags give; never on a new task's form,
-                            // a blank profile's included (review F7).
-                            opacity: taskArea.own === "" && !panel.fresh ? 0.6 : 1
-                            onToggled: {
-                                const was = taskArea.on
-                                // Set by hand: a list chosen next no longer presets it.
-                                panel.areaByHand = true
-                                panel.change("area", ["work", "admin", "leisure"].filter(a => a === modelData ? checked : was.indexOf(a) >= 0).join("+"))
+                                objectName: "taskArea:" + modelData
+                                text: panel.sioul.text("area-" + modelData)
+                                checked: taskArea.on.indexOf(modelData) >= 0
+                                // Faint only on a task made whose domain its tags give; never on a new task's form,
+                                // a blank profile's included (review F7).
+                                opacity: taskArea.own === "" && !panel.fresh ? 0.6 : 1
+                                onToggled: {
+                                    const was = taskArea.on
+                                    // Set by hand: a list chosen next no longer presets it.
+                                    panel.areaByHand = true
+                                    panel.change("area", ["work", "admin", "leisure"].filter(a => a === modelData ? checked : was.indexOf(a) >= 0).join("+"))
+                                }
                             }
                         }
+                        Label {
+                            visible: taskArea.own === ""
+                            text: panel.sioul.text("task-area-tags")
+                            font.pixelSize: 12
+                            color: panel.theme.muted
+                        }
+                        // Preset, and why: the list decides who can see the task.
+                        Label {
+                            objectName: "taskAreaPreset"
+                            visible: panel.fresh && (panel.detail.area_preset === true || panel.detail.area_from === "tags") && !panel.areaByHand
+                            width: taskArea.width
+                            text: panel.sioul.text(panel.detail && panel.detail.area_from === "tags" ? "task-new-area-said-tags" : panel.detail && panel.detail.area_how === "list" ? "task-new-area-said-list" : "task-new-area-said")
+                            textFormat: Text.PlainText
+                            wrapMode: Text.Wrap
+                            font.pixelSize: 12
+                            color: panel.theme.muted
+                        }
                     }
-                    Label {
-                        visible: taskArea.own === ""
-                        text: panel.sioul.text("task-area-tags")
-                        font.pixelSize: 12
-                        color: panel.theme.muted
-                    }
-                    // Preset, and why: the list decides who can see the task.
-                    Label {
-                        objectName: "taskAreaPreset"
-                        visible: panel.fresh && (panel.detail.area_preset === true || panel.detail.area_from === "tags") && !panel.areaByHand
-                        width: taskArea.width
-                        text: panel.sioul.text(panel.detail && panel.detail.area_from === "tags" ? "task-new-area-said-tags" : panel.detail && panel.detail.area_how === "list" ? "task-new-area-said-list" : "task-new-area-said")
-                        textFormat: Text.PlainText
-                        wrapMode: Text.Wrap
-                        font.pixelSize: 12
-                        color: panel.theme.muted
-                    }
+                }
+                CardClose {
+                    Layout.alignment: Qt.AlignTop
+                    sioul: panel.sioul
+                    theme: panel.theme
+                    onClicked: panel.closed()
                 }
             }
             RowLayout {
@@ -812,6 +825,13 @@ Panel {
                         if (panel.editing)
                             panel.moreShown = true
                     }
+                }
+                CardClose {
+                    visible: !(panel.form && panel.detail !== null)
+                    Layout.alignment: Qt.AlignTop
+                    sioul: panel.sioul
+                    theme: panel.theme
+                    onClicked: panel.closed()
                 }
             }
             // The appointment it prepares, at the top with when to leave (composed tasks §7.2): opened by
@@ -2523,8 +2543,14 @@ Panel {
                 }
             }
 
-            // Something new tied to it, or a tie to something that exists.
+            // Something new tied to it, or a tie to something that exists; nothing
+            // before it is made. (A Flow places only what is shown by its own
+            // `visible`, so hiding it never changes its height.)
             Flow {
+                id: taskFoot
+
+                objectName: "taskFoot"
+                visible: taskFoot.implicitHeight > 0
                 Layout.fillWidth: true
                 Layout.topMargin: 6
                 spacing: 6
@@ -2545,10 +2571,6 @@ Panel {
                         panel.sioul.deleteTask(panel.uid)
                         panel.closed()
                     }
-                }
-                Button {
-                    text: panel.sioul.text("ui-close")
-                    onClicked: panel.closed()
                 }
             }
         }

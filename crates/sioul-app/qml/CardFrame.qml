@@ -4,9 +4,10 @@
 // Every card's three parts (the unified agenda, part 3): the head, kept in
 // view while the card scrolls (its mark, its title as plain text with Edit
 // beside it, when, where it comes from, one quiet line of its state, and the
-// reason in Edit's place where nothing can be changed here); the body, the
-// kind's own; the foot, the kind's own actions, then Close. A card opened
-// from another says so at its top, "‹ Doctor", which goes back to it.
+// reason in Edit's place where nothing can be changed here), its ✕ at the
+// top right (CardClose.qml); the body, the kind's own; the foot, the kind's
+// own actions, gone when none applies, the body taking its room. A card
+// opened from another says so at its top, "‹ Doctor", which goes back to it.
 
 import QtQuick
 import QtQuick.Controls.Basic
@@ -29,7 +30,7 @@ Panel {
     property string when: ""
     property string from: ""
     property string stateLine: ""
-    // The kind's body, under the head; the kind's actions, in the foot before Close.
+    // The kind's body, under the head; the kind's actions, in the foot.
     default property alias body: bodyColumn.data
     property alias actions: actionsRow.data
 
@@ -94,6 +95,12 @@ Panel {
                 icon.color: frame.theme.text
                 onClicked: frame.editAsked()
             }
+            CardClose {
+                Layout.alignment: Qt.AlignTop
+                sioul: frame.sioul
+                theme: frame.theme
+                onClicked: frame.host.close()
+            }
         }
         Label {
             visible: frame.when !== ""
@@ -133,6 +140,7 @@ Panel {
         ScrollView {
             id: scroll
 
+            objectName: "cardBody"
             Layout.fillWidth: true
             Layout.fillHeight: true
             contentWidth: availableWidth
@@ -145,22 +153,16 @@ Panel {
                 spacing: 8
             }
         }
-        RowLayout {
+        // The kind's actions: none applying, the row is gone and the body
+        // reaches the card's bottom. (A Flow places only the actions shown
+        // by their own `visible`, so hiding it never changes its height.)
+        Flow {
+            id: actionsRow
+
+            objectName: "cardActions"
+            visible: actionsRow.implicitHeight > 0
             Layout.fillWidth: true
             spacing: 6
-
-            Flow {
-                id: actionsRow
-
-                Layout.fillWidth: true
-                spacing: 6
-            }
-            Button {
-                objectName: "cardClose"
-                Layout.alignment: Qt.AlignBottom
-                text: frame.sioul.text("ui-close")
-                onClicked: frame.host.close()
-            }
         }
     }
 }

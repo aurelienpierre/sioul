@@ -30,6 +30,8 @@ Each icon's name, with its key, shows when the pointer rests on it, when the key
 
 **On each page**, the ⚙ at the end of the first row holds that page's own settings, each with a sentence on what it changes; they are saved at once. What belongs to Sioul as a whole is in **Settings**, in tabs across the page: Display, Hours, What reaches you, Words, Reminders, Pauses, Sharing, Devices, Invoices and AI agents. How long text reads (the font, its size and the space between lines) is in Settings ▸ Display. A right click, the Menu key, or a long press on a touch screen, on anything gives what is not in view.
 
+**A card** shows one thing: a message, a note, a task, an appointment, a contact, a bookmark, a supply. It closes with the **✕** at its top right, or with Escape and Back. Its foot holds that thing's own actions only, and a card that has none gives its whole height to what it shows.
+
 ### Keys
 
 Everything works from the keyboard: Tab to move, Enter to choose, Escape to go back. Wherever a keyboard is attached (a computer, a tablet with its keyboard), the status line names the main keys when nothing else needs its room; never without one, a phone held upright or sideways included.

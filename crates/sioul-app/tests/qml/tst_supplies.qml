@@ -21,6 +21,7 @@ import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import QtTest
 import "../../qml"
+import "cardcheck.js" as CardCheck
 
 Item {
     id: root
@@ -365,6 +366,24 @@ Item {
             compare(card.problem, "supplies-number-unreadable")
             compare(card.asking, "count")
             card.close()
+        }
+
+        // A supply's card closes by its ✕ at its top right (DialogHead.qml), no foot under
+        // it; a new supply's form keeps Cancel and Save, and no ✕.
+        function test_a_supply_s_card_closes_by_its_cross() {
+            page.open("stamps")
+            const card = page.card.item
+            tryVerify(() => card.opened)
+            verify(!card.footer.visible, "no foot")
+            compare(CardCheck.problems(card.contentItem.parent, { body: card.contentItem }), [])
+            CardCheck.all(card.header, c => c.visible === true && CardCheck.cross(c, "ui-close"))[0].clicked()
+            tryVerify(() => !card.opened)
+            page.startNew()
+            const fresh = page.card.item
+            tryVerify(() => fresh.opened)
+            verify(fresh.footer.visible, "Cancel and Save")
+            compare(CardCheck.all(fresh.header, c => c.visible === true && CardCheck.cross(c, "ui-close")).length, 0, "no ✕ on a form not made")
+            fresh.close()
         }
 
         // Its items, first expired first, the used up folded; an item's details and its count;

@@ -105,6 +105,13 @@ SafeDialog {
     width: Math.min(card.reading ? 900 : 600, (parent ? card.roomWidth : 600) - 2 * card.theme.gap)
     height: Math.min(implicitHeight, (parent ? card.roomHeight : 800) - 2 * card.theme.gap)
     title: card.theme.plain(card.mark ? card.mark.title : "")
+    // Its title, and the card's ✕ at the top right: the foot keeps Remove alone.
+    header: DialogHead {
+        sioul: card.sioul
+        theme: card.theme
+        title: card.title
+        onCloseAsked: card.close()
+    }
 
     contentItem: ScrollView {
         id: scroll
@@ -366,10 +373,6 @@ SafeDialog {
                 }
                 Item {
                     Layout.fillWidth: true
-                }
-                Button {
-                    text: card.sioul.text("ui-close")
-                    onClicked: card.close()
                 }
             }
         }

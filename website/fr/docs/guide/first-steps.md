@@ -30,6 +30,8 @@ Le nom de chaque icône, avec sa touche, s’affiche quand le pointeur s’y arr
 
 **Sur chaque page**, le ⚙ au bout de la première ligne contient les réglages propres à cette page, chacun avec une phrase sur ce qu’il change ; ils sont enregistrés aussitôt. Ce qui concerne Sioul tout entier est dans **Paramètres**, en onglets en travers de la page : Affichage, Heures, Ce qui vous joint, Mots, Rappels, Pauses, Partage, Appareils, Factures et Agents d’IA. La lecture du texte long (la police, sa taille et l’interligne) est dans Paramètres ▸ Affichage. Un clic droit, la touche Menu, ou un appui long sur un écran tactile, sur n’importe quel élément donne ce qui n’est pas en vue.
 
+**Une fiche** montre une seule chose : un courriel, une note, une tâche, un rendez-vous, un contact, un signet, un stock. Elle se ferme par le **✕** en haut à droite, ou avec Échap et Retour. Son pied ne porte que les actions propres à cette chose, et une fiche qui n’en a aucune donne toute sa hauteur à ce qu’elle montre.
+
 ### Touches {#keys}
 
 Tout se fait au clavier : Tab pour se déplacer, Entrée pour choisir, Échap pour revenir. Partout où un clavier est branché (un ordinateur, une tablette avec son clavier), la ligne d’état rappelle les principales touches quand rien d’autre n’a besoin de sa place ; jamais sans clavier, un téléphone tenu droit ou de côté compris.

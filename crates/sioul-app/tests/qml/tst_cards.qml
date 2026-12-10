@@ -19,6 +19,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtTest
 import "../../qml"
+import "cardcheck.js" as CardCheck
 
 Item {
     id: root
@@ -2096,6 +2097,45 @@ Item {
         // The objects a card keeps alive (Later 9 of the review of 3a2fbd4): the
         // host with an appointment's card open, then a meal's, within the counts
         // measured on 28 October 2026 and a tenth more.
+        // Every card closes by its ✕ at its top right (CardClose.qml), with no Close
+        // with words left at its foot; a card with no action of its own (a call's)
+        // has no foot, its body down to the card's bottom; on a computer and a phone.
+        function test_every_card_closes_by_its_cross_at_its_top_right() {
+            for (const compact of [false, true]) {
+                shell.compact = compact
+                try {
+                    const host = makeHost()
+                    host.show({ kind: "event", srcKey: "/c/dentist.ics", srcStart: 4000000000 })
+                    wait(20)
+                    compare(CardCheck.problems(host.eventCard), [], "an appointment's card, compact " + compact)
+                    host.show({ kind: "meal", srcDate: "2096-10-01", srcKey: "meal:1" })
+                    wait(20)
+                    compare(CardCheck.problems(host.needCard), [], "a meal's card, compact " + compact)
+                    host.show({ kind: "dated", datedKind: "letter", srcKey: "caf-1" })
+                    wait(20)
+                    compare(CardCheck.problems(host.datedCard), [], "a date asked's card, compact " + compact)
+                    host.show({ kind: "call", srcKey: "sioul:call/phone-1:1793000000000-in" })
+                    const call = root.all(host, c => c.objectName === "callCard")[0]
+                    tryVerify(() => call !== undefined && call.there)
+                    wait(20)
+                    verify(!root.find(call, "cardActions").visible, "a call's card has no foot")
+                    compare(CardCheck.problems(call, { body: root.find(call, "cardBody") }), [], "a call's card, compact " + compact)
+                    host.show({ kind: "step", owner: "t1" })
+                    wait(50)
+                    compare(CardCheck.problems(host.taskPanel), [], "a task's card, compact " + compact)
+                    // Its form: the ✕ beside where it goes, at the top still.
+                    host.taskPanel.editing = true
+                    wait(20)
+                    compare(CardCheck.problems(host.taskPanel), [], "a task's form, compact " + compact)
+                    // Its ✕ closes it, as its Close did.
+                    CardCheck.all(host.taskPanel, c => c.visible === true && CardCheck.cross(c, "ui-close"))[0].clicked()
+                    verify(!host.open, "the ✕ closes the card")
+                } finally {
+                    shell.compact = false
+                }
+            }
+        }
+
         function test_the_cards_stay_within_their_budget() {
             const host = makeHost()
             host.show({ kind: "event", srcKey: "/c/dentist.ics", srcStart: 4000000000 })

@@ -902,6 +902,7 @@ Item {
                 Panel {
                     id: cardPanel
 
+                    objectName: "contactCard"
                     theme: page.theme
 
                     ColumnLayout {
@@ -909,12 +910,13 @@ Item {
                         spacing: 10
 
                         // The whole card scrolls, its client's part and its ties included; only Edit and
-                        // Close stay under it. Kept under it, the ties (twelve rows at most) took the card's
+                        // Delete stay under it, gone on a card of a book you only read. Kept under it, the ties (twelve rows at most) took the card's
                         // own room: on a phone its scroll view was left a quarter of the screen, its view
                         // cut through the opening hours' buttons.
                         ScrollView {
                             id: cardScroll
 
+                            objectName: "contactCardBody"
                             Layout.fillWidth: true
                             Layout.fillHeight: true
                             contentWidth: availableWidth
@@ -940,7 +942,7 @@ Item {
                                 width: cardScroll.availableWidth
                                 spacing: 10
 
-                                // Their picture, their name, what they do.
+                                // Their picture, their name, what they do; the card's ✕ at the top right (CardClose.qml).
                                 RowLayout {
                                     Layout.fillWidth: true
                                     spacing: 14
@@ -1012,6 +1014,12 @@ Item {
                                                 }
                                             }
                                         }
+                                    }
+                                    CardClose {
+                                        Layout.alignment: Qt.AlignTop
+                                        sioul: page.sioul
+                                        theme: page.theme
+                                        onClicked: page.open("")
                                     }
                                 }
 
@@ -1434,11 +1442,12 @@ Item {
                             }
                         }
                         RowLayout {
+                            objectName: "contactCardFoot"
+                            visible: page.person !== null && !page.person.read_only
                             Layout.fillWidth: true
                             spacing: page.theme.gap
 
                             Button {
-                                visible: page.person !== null && !page.person.read_only
                                 text: page.sioul.text("ui-edit")
                                 onClicked: {
                                     page.formNow().load(page.person)
@@ -1449,7 +1458,6 @@ Item {
                             // closed; none on a card of a book you only read.
                             Button {
                                 objectName: "contactCardDelete"
-                                visible: page.person !== null && !page.person.read_only
                                 text: page.sioul.text("ui-delete")
                                 onClicked: {
                                     // Its file read before the card closes (`open("")` empties it).
@@ -1460,10 +1468,6 @@ Item {
                             }
                             Item {
                                 Layout.fillWidth: true
-                            }
-                            Button {
-                                text: page.sioul.text("ui-close")
-                                onClicked: page.open("")
                             }
                         }
                     }

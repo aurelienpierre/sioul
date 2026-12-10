@@ -82,6 +82,8 @@ fn main() {
         "qml/DoseMark.qml",
         "qml/CardHost.qml",
         "qml/CardFrame.qml",
+        "qml/CardClose.qml",
+        "qml/DialogHead.qml",
         "qml/EventCard.qml",
         "qml/Directions.qml",
         "qml/AddressLine.qml",

@@ -1152,429 +1152,445 @@ Item {
                 color: page.theme.muted
             }
 
-            GridLayout {
+            // The note's head across the card, its ✕ at the top right (CardClose.qml);
+            // its text, and what is tied to it beside it or under it.
+            ColumnLayout {
                 visible: page.note !== null
                 anchors.fill: parent
-                columns: page.narrow ? 1 : 2
-                columnSpacing: page.theme.gap
-                rowSpacing: page.theme.gap
+                spacing: 8
 
-                ColumnLayout {
+                RowLayout {
                     Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    spacing: 8
+                    spacing: 6
 
-                    RowLayout {
+                    // Its title and path, cut in the room left: never asking their one-line width.
+                    ColumnLayout {
                         Layout.fillWidth: true
-                        spacing: 6
+                        Layout.preferredWidth: 0
+                        spacing: 0
 
-                        // Its title and path, cut in the room left: never asking their one-line width.
-                        ColumnLayout {
+                        Label {
+                            objectName: "noteTitle"
+                            Layout.fillWidth: true
+                            text: page.note ? page.note.title : ""
+                            textFormat: Text.PlainText
+                            font.pixelSize: 20
+                            elide: Text.ElideRight
+                            color: page.theme.text
+                        }
+                        // Its path and its tags: a long path loses its middle, never its
+                        // file's name nor its tags, and never widens the panel.
+                        Label {
                             Layout.fillWidth: true
                             Layout.preferredWidth: 0
-                            spacing: 0
-
-                            Label {
-                                objectName: "noteTitle"
-                                Layout.fillWidth: true
-                                text: page.note ? page.note.title : ""
-                                textFormat: Text.PlainText
-                                font.pixelSize: 20
-                                elide: Text.ElideRight
-                                color: page.theme.text
+                            text: page.note ? page.note.path + (page.note.tags.length > 0 ? "  ·  #" + page.note.tags.join("  #") : "") : ""
+                            textFormat: Text.PlainText
+                            elide: Text.ElideMiddle
+                            font.pixelSize: 12
+                            color: page.theme.muted
+                        }
+                    }
+                    // A picture, a PDF, a sound, an office document: also with the desktop's own application.
+                    Button {
+                        objectName: "noteOpenElsewhere"
+                        visible: page.kind !== "text"
+                        flat: true
+                        text: page.sioul.text("note-open-elsewhere")
+                        icon.name: "document-open"
+                        icon.color: page.theme.text
+                        onClicked: Qt.openUrlExternally(page.note.url)
+                    }
+                    Button {
+                        objectName: "noteEdit"
+                        visible: page.kind === "text"
+                        text: page.editing ? page.sioul.text("note-read") : page.sioul.text("ui-edit")
+                        icon.name: page.editing ? "view-hidden" : "document-edit"
+                        icon.color: page.theme.text
+                        // Back to reading once saved, where the reading view was; a text that
+                        // could not be saved stays in the editor, the line under the page says why.
+                        onClicked: {
+                            if (!page.editing) {
+                                page.editing = true
+                                return
                             }
-                            // Its path and its tags: a long path loses its middle, never its
-                            // file's name nor its tags, and never widens the panel.
-                            Label {
-                                Layout.fillWidth: true
-                                Layout.preferredWidth: 0
-                                text: page.note ? page.note.path + (page.note.tags.length > 0 ? "  ·  #" + page.note.tags.join("  #") : "") : ""
-                                textFormat: Text.PlainText
-                                elide: Text.ElideMiddle
-                                font.pixelSize: 12
-                                color: page.theme.muted
-                            }
-                        }
-                        // A picture, a PDF, a sound, an office document: also with the desktop's own application.
-                        Button {
-                            objectName: "noteOpenElsewhere"
-                            visible: page.kind !== "text"
-                            flat: true
-                            text: page.sioul.text("note-open-elsewhere")
-                            icon.name: "document-open"
-                            icon.color: page.theme.text
-                            onClicked: Qt.openUrlExternally(page.note.url)
-                        }
-                        Button {
-                            objectName: "noteEdit"
-                            visible: page.kind === "text"
-                            text: page.editing ? page.sioul.text("note-read") : page.sioul.text("ui-edit")
-                            icon.name: page.editing ? "view-hidden" : "document-edit"
-                            icon.color: page.theme.text
-                            // Back to reading once saved, where the reading view was; a text that
-                            // could not be saved stays in the editor, the line under the page says why.
-                            onClicked: {
-                                if (!page.editing) {
-                                    page.editing = true
-                                    return
-                                }
-                                page.save()
-                                if (page.dirty)
-                                    return
-                                page.editing = false
-                                page.reload()
-                            }
-                        }
-                        Button {
-                            visible: page.editing
-                            enabled: page.dirty
-                            text: page.sioul.text("note-save")
-                            highlighted: true
-                            onClicked: page.save()
+                            page.save()
+                            if (page.dirty)
+                                return
+                            page.editing = false
+                            page.reload()
                         }
                     }
-
-                    // On a phone and in a narrow window, the outline folds at the top of
-                    // the note, closed until opened; a long one scrolls in a third of the
-                    // page. A heading chosen there, it closes, as a menu does, and the
-                    // note's text, given back its room, shows that heading.
-                    Fold {
-                        id: outlineFold
-
-                        objectName: "outlineFold"
-                        visible: page.outlined && page.narrow
-                        Layout.fillWidth: true
-                        theme: page.theme
-                        title: page.sioul.text("note-outline")
-                        titleSize: 14
-                        framed: false
-
-                        ScrollView {
-                            Layout.fillWidth: true
-                            Layout.maximumHeight: Math.round(page.height / 3)
-                            implicitHeight: foldOutline.implicitHeight
-                            contentWidth: availableWidth
-                            clip: true
-
-                            NoteOutline {
-                                id: foldOutline
-
-                                width: parent.width
-                                theme: page.theme
-                                headings: page.narrow ? page.outline : []
-                                current: page.readHeading
-                                onChosen: heading => {
-                                    outlineFold.open = false
-                                    page.wanted = { heading: heading }
-                                }
-                            }
-                        }
-                    }
-
-                    // An office document: what Sioul does with it, in one line.
-                    Label {
-                        objectName: "noteFileSaid"
-                        visible: page.kind === "document"
-                        Layout.fillWidth: true
-                        text: page.sioul.text("note-file-elsewhere")
-                        textFormat: Text.PlainText
-                        wrapMode: Text.Wrap
-                        color: page.theme.muted
-                    }
-                    Item {
-                        visible: page.kind === "document"
-                        Layout.fillHeight: true
-                    }
-
-                    // A newer version came while you typed: said calmly, your text left as it is.
-                    Label {
-                        visible: page.newer && page.dirty
-                        Layout.fillWidth: true
-                        text: page.sioul.text("note-newer-came")
-                        textFormat: Text.PlainText
-                        wrapMode: Text.Wrap
-                        font.pixelSize: 13
-                        color: page.theme.muted
-                    }
-
-                    // A picture, fitted to the page, at most its own size; read at
-                    // the screen's width at most (a photo of 12 megapixels read
-                    // whole held 48 MB), not again as the window is resized.
-                    Flickable {
-                        visible: page.kind === "image"
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        clip: true
-                        contentWidth: picture.width
-                        contentHeight: picture.height
-                        ScrollBar.vertical: ScrollBar {}
-
-                        Image {
-                            id: picture
-
-                            width: Math.min(parent.parent.width, picture.implicitWidth > 0 ? picture.implicitWidth : parent.parent.width)
-                            sourceSize.width: Math.ceil(Screen.width * Screen.devicePixelRatio)
-                            source: page.kind === "image" ? page.note.url : ""
-                            fillMode: Image.PreserveAspectFit
-                            asynchronous: true
-                        }
-                    }
-                    Loader {
-                        active: page.kind === "pdf"
-                        visible: active
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        sourceComponent: PdfView {
-                            source: page.note.url
-                            sioul: page.sioul
-                            theme: page.theme
-                            window: page.window
-                        }
-                    }
-                    Loader {
-                        active: page.kind === "audio"
-                        visible: active
-                        Layout.fillWidth: true
-                        sourceComponent: AudioPlayer {
-                            source: page.note.url
-                            sioul: page.sioul
-                            theme: page.theme
-                        }
-                    }
-                    Item {
-                        visible: page.kind === "audio"
-                        Layout.fillHeight: true
-                    }
-
-                    // The note's blocks given to the list: read again (its file changed),
-                    // the block at the top stays where it was; another note, from its top.
-                    ListPlace {
-                        id: readPlace
-
-                        view: readList
-                        source: page.blocks
-                        key: "key"
-                        scope: page.path
-                    }
-                    // The note as read: a list of its blocks, only those in sight (and a
-                    // little around) laid out, each delegate used again for the next
-                    // block scrolled to. The whole note selected (Ctrl+A): its ground in
-                    // the selection's colour.
-                    ScrollView {
-                        id: readView
-
-                        objectName: "noteReadView"
-                        visible: !page.editing && page.kind === "text"
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        clip: true
-                        background: Rectangle {
-                            color: page.wholeSelected ? Qt.alpha(page.theme.selection, 0.3) : "transparent"
-                            radius: page.theme.radius
-                        }
-
-                        ListView {
-                            id: readList
-
-                            objectName: "noteReadList"
-                            model: readPlace.rows
-                            reuseItems: true
-                            cacheBuffer: 600
-
-                            // A block: one text item, nothing else at work in it. Its text
-                            // depends on the width only when it holds a picture.
-                            delegate: TextEdit {
-                                id: block
-
-                                required property var modelData
-                                required property int index
-
-                                objectName: "noteBlock"
-                                width: readList.width
-                                // The space before the next block under it: a block brought to
-                                // the top shows its first line there.
-                                bottomPadding: page.gapBelow(block.index)
-                                readOnly: true
-                                selectByMouse: true
-                                // Pictures written the usual Markdown way, relative to the note.
-                                baseUrl: page.note && page.note.base ? page.note.base : ""
-                                textFormat: TextEdit.RichText
-                                wrapMode: TextEdit.Wrap
-                                // rich on purpose: Markdown made HTML in Rust (compose::note_blocks): HTML written in it shows as words, a picture from elsewhere as a link, a box of the checklist as a link that ticks it.
-                                text: page.blockText(block.modelData, page.itemFollowed(block.index), block.modelData.picture ? block.width - 8 : 0)
-                                color: page.theme.text
-                                font.family: page.theme.readingFamily || font.family
-                                font.pixelSize: page.theme.readingSize
-                                onLinkActivated: link => page.follow(link)
-                                Keys.onPressed: event => page.readingKey(event)
-                                // A click in a block ends the whole note's selection.
-                                onActiveFocusChanged: {
-                                    if (block.activeFocus)
-                                        page.wholeSelected = false
-                                }
-                                onCursorPositionChanged: {
-                                    if (block.activeFocus)
-                                        page.wholeSelected = false
-                                }
-
-                                HoverHandler {
-                                    cursorShape: parent.hoveredLink !== "" ? Qt.PointingHandCursor : Qt.IBeamCursor
-                                }
-                            }
-                        }
-                    }
-                    ScrollView {
-                        id: editView
-
-                        objectName: "noteEditView"
+                    Button {
                         visible: page.editing
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-
-                        TextArea {
-                            id: editor
-
-                            objectName: "noteEditor"
-                            // Its text given when Edit is pressed, taken back after (`onEditingChanged`).
-                            wrapMode: TextArea.Wrap
-
-                            // A field shows where it is: a border, darker when it has the focus.
-                            background: Rectangle {
-                                color: page.theme.field
-                                radius: page.theme.radius
-                                border.color: editor.activeFocus ? page.theme.focusEdge : page.theme.edge
-                                border.width: editor.activeFocus ? 2 : 1
-                            }
-                            // "monospace" is a family on Linux only: the theme names each system's own.
-                            font.family: page.theme.readingFamily || page.theme.mono
-                            font.pixelSize: page.theme.readingSize
-
-                            TextSpacing {
-                                document: editor.textDocument
-                                spacing: page.theme.readingSpacing
-                            }
-                            onTextChanged: {
-                                if (page.editing && page.note && editor.text !== page.note.text)
-                                    page.dirty = true
-                                // The outline follows the text after a pause, never at each key.
-                                if (page.editing)
-                                    outlinePause.restart()
-                            }
-
-                            Timer {
-                                id: outlinePause
-
-                                interval: 600
-                                onTriggered: page.editedOutline = JSON.parse(page.sioul.noteOutline(page.path, editor.text) || "[]")
-                            }
-                        }
+                        enabled: page.dirty
+                        text: page.sioul.text("note-save")
+                        highlighted: true
+                        onClicked: page.save()
+                    }
+                    // The card's ✕ at the top right (CardClose.qml): the note closes, saved, as Back closes it.
+                    CardClose {
+                        objectName: "noteClose"
+                        Layout.alignment: Qt.AlignTop
+                        sioul: page.sioul
+                        theme: page.theme
+                        onClicked: page.back()
                     }
                 }
 
-                // What is tied to it, and its unticked lines: beside the note, or under
-                // it on a narrow screen, a third of the height at most.
-                ScrollView {
-                    objectName: "noteSide"
-                    Layout.fillHeight: !page.narrow
-                    Layout.fillWidth: page.narrow
-                    Layout.maximumHeight: page.narrow ? Math.round(page.height / 3) : Number.POSITIVE_INFINITY
-                    Layout.preferredWidth: page.narrow ? -1 : 260
-                    contentWidth: availableWidth
-                    clip: true
+                GridLayout {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    columns: page.narrow ? 1 : 2
+                    columnSpacing: page.theme.gap
+                    rowSpacing: page.theme.gap
 
                     ColumnLayout {
-                        width: parent.width
-                        spacing: 10
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        spacing: 8
 
-                        // The note's outline first, where the column shows beside it.
-                        ColumnLayout {
-                            objectName: "outlineSide"
-                            visible: page.outlined && !page.narrow
-                            Layout.fillWidth: true
-                            spacing: 2
+                        // On a phone and in a narrow window, the outline folds at the top of
+                        // the note, closed until opened; a long one scrolls in a third of the
+                        // page. A heading chosen there, it closes, as a menu does, and the
+                        // note's text, given back its room, shows that heading.
+                        Fold {
+                            id: outlineFold
 
-                            Label {
-                                Layout.fillWidth: true
-                                text: page.sioul.text("note-outline")
-                                textFormat: Text.PlainText
-                                wrapMode: Text.Wrap
-                                font.weight: Font.DemiBold
-                                color: page.theme.text
-                                Accessible.role: Accessible.Heading
-                            }
-                            NoteOutline {
-                                Layout.fillWidth: true
-                                theme: page.theme
-                                headings: page.narrow ? [] : page.outline
-                                current: page.readHeading
-                                onChosen: heading => page.goToHeading(heading)
-                            }
-                        }
-                        Button {
-                            // Tied to an event: what is tied follows the ties as they change, the note's text unchanged.
-                            visible: page.note !== null && relatedList.items.some(r => r.kind === "event")
+                            objectName: "outlineFold"
+                            visible: page.outlined && page.narrow
                             Layout.fillWidth: true
-                            text: page.sioul.text("note-send-guests")
-                            icon.name: "mail-message-new"
-                            icon.color: page.theme.text
-                            onClicked: {
-                                const id = page.sioul.mailNote(page.path)
-                                if (id !== "")
-                                    page.window.openDraft(id)
-                            }
-                        }
-                        ThingActions {
-                            visible: page.source !== null
-                            sioul: page.sioul
                             theme: page.theme
-                            window: page.window
-                            source: page.source
-                        }
-                        RelatedList {
-                            id: relatedList
+                            title: page.sioul.text("note-outline")
+                            titleSize: 14
+                            framed: false
 
-                            Layout.fillWidth: true
-                            sioul: page.sioul
-                            theme: page.theme
-                            title: page.sioul.text("related-title")
-                            uri: page.source ? page.source.uri : ""
-                            onOpenThing: item => page.window.openThing(item)
+                            ScrollView {
+                                Layout.fillWidth: true
+                                Layout.maximumHeight: Math.round(page.height / 3)
+                                implicitHeight: foldOutline.implicitHeight
+                                contentWidth: availableWidth
+                                clip: true
+
+                                NoteOutline {
+                                    id: foldOutline
+
+                                    width: parent.width
+                                    theme: page.theme
+                                    headings: page.narrow ? page.outline : []
+                                    current: page.readHeading
+                                    onChosen: heading => {
+                                        outlineFold.open = false
+                                        page.wanted = { heading: heading }
+                                    }
+                                }
+                            }
                         }
+
+                        // An office document: what Sioul does with it, in one line.
                         Label {
-                            visible: page.note !== null && page.note.checkboxes.some(c => !c.done)
-                            text: page.sioul.text("note-open-lines")
-                            font.weight: Font.DemiBold
-                            color: page.theme.text
+                            objectName: "noteFileSaid"
+                            visible: page.kind === "document"
+                            Layout.fillWidth: true
+                            text: page.sioul.text("note-file-elsewhere")
+                            textFormat: Text.PlainText
+                            wrapMode: Text.Wrap
+                            color: page.theme.muted
                         }
-                        Repeater {
-                            model: page.note ? page.note.checkboxes.filter(c => !c.done) : []
+                        Item {
+                            visible: page.kind === "document"
+                            Layout.fillHeight: true
+                        }
 
-                            delegate: RowLayout {
-                                id: line
+                        // A newer version came while you typed: said calmly, your text left as it is.
+                        Label {
+                            visible: page.newer && page.dirty
+                            Layout.fillWidth: true
+                            text: page.sioul.text("note-newer-came")
+                            textFormat: Text.PlainText
+                            wrapMode: Text.Wrap
+                            font.pixelSize: 13
+                            color: page.theme.muted
+                        }
 
-                                required property var modelData
+                        // A picture, fitted to the page, at most its own size; read at
+                        // the screen's width at most (a photo of 12 megapixels read
+                        // whole held 48 MB), not again as the window is resized.
+                        Flickable {
+                            visible: page.kind === "image"
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            clip: true
+                            contentWidth: picture.width
+                            contentHeight: picture.height
+                            ScrollBar.vertical: ScrollBar {}
 
+                            Image {
+                                id: picture
+
+                                width: Math.min(parent.parent.width, picture.implicitWidth > 0 ? picture.implicitWidth : parent.parent.width)
+                                sourceSize.width: Math.ceil(Screen.width * Screen.devicePixelRatio)
+                                source: page.kind === "image" ? page.note.url : ""
+                                fillMode: Image.PreserveAspectFit
+                                asynchronous: true
+                            }
+                        }
+                        Loader {
+                            active: page.kind === "pdf"
+                            visible: active
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            sourceComponent: PdfView {
+                                source: page.note.url
+                                sioul: page.sioul
+                                theme: page.theme
+                                window: page.window
+                            }
+                        }
+                        Loader {
+                            active: page.kind === "audio"
+                            visible: active
+                            Layout.fillWidth: true
+                            sourceComponent: AudioPlayer {
+                                source: page.note.url
+                                sioul: page.sioul
+                                theme: page.theme
+                            }
+                        }
+                        Item {
+                            visible: page.kind === "audio"
+                            Layout.fillHeight: true
+                        }
+
+                        // The note's blocks given to the list: read again (its file changed),
+                        // the block at the top stays where it was; another note, from its top.
+                        ListPlace {
+                            id: readPlace
+
+                            view: readList
+                            source: page.blocks
+                            key: "key"
+                            scope: page.path
+                        }
+                        // The note as read: a list of its blocks, only those in sight (and a
+                        // little around) laid out, each delegate used again for the next
+                        // block scrolled to. The whole note selected (Ctrl+A): its ground in
+                        // the selection's colour.
+                        ScrollView {
+                            id: readView
+
+                            objectName: "noteReadView"
+                            visible: !page.editing && page.kind === "text"
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            clip: true
+                            background: Rectangle {
+                                color: page.wholeSelected ? Qt.alpha(page.theme.selection, 0.3) : "transparent"
+                                radius: page.theme.radius
+                            }
+
+                            ListView {
+                                id: readList
+
+                                objectName: "noteReadList"
+                                model: readPlace.rows
+                                reuseItems: true
+                                cacheBuffer: 600
+
+                                // A block: one text item, nothing else at work in it. Its text
+                                // depends on the width only when it holds a picture.
+                                delegate: TextEdit {
+                                    id: block
+
+                                    required property var modelData
+                                    required property int index
+
+                                    objectName: "noteBlock"
+                                    width: readList.width
+                                    // The space before the next block under it: a block brought to
+                                    // the top shows its first line there.
+                                    bottomPadding: page.gapBelow(block.index)
+                                    readOnly: true
+                                    selectByMouse: true
+                                    // Pictures written the usual Markdown way, relative to the note.
+                                    baseUrl: page.note && page.note.base ? page.note.base : ""
+                                    textFormat: TextEdit.RichText
+                                    wrapMode: TextEdit.Wrap
+                                    // rich on purpose: Markdown made HTML in Rust (compose::note_blocks): HTML written in it shows as words, a picture from elsewhere as a link, a box of the checklist as a link that ticks it.
+                                    text: page.blockText(block.modelData, page.itemFollowed(block.index), block.modelData.picture ? block.width - 8 : 0)
+                                    color: page.theme.text
+                                    font.family: page.theme.readingFamily || font.family
+                                    font.pixelSize: page.theme.readingSize
+                                    onLinkActivated: link => page.follow(link)
+                                    Keys.onPressed: event => page.readingKey(event)
+                                    // A click in a block ends the whole note's selection.
+                                    onActiveFocusChanged: {
+                                        if (block.activeFocus)
+                                            page.wholeSelected = false
+                                    }
+                                    onCursorPositionChanged: {
+                                        if (block.activeFocus)
+                                            page.wholeSelected = false
+                                    }
+
+                                    HoverHandler {
+                                        cursorShape: parent.hoveredLink !== "" ? Qt.PointingHandCursor : Qt.IBeamCursor
+                                    }
+                                }
+                            }
+                        }
+                        ScrollView {
+                            id: editView
+
+                            objectName: "noteEditView"
+                            visible: page.editing
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+
+                            TextArea {
+                                id: editor
+
+                                objectName: "noteEditor"
+                                // Its text given when Edit is pressed, taken back after (`onEditingChanged`).
+                                wrapMode: TextArea.Wrap
+
+                                // A field shows where it is: a border, darker when it has the focus.
+                                background: Rectangle {
+                                    color: page.theme.field
+                                    radius: page.theme.radius
+                                    border.color: editor.activeFocus ? page.theme.focusEdge : page.theme.edge
+                                    border.width: editor.activeFocus ? 2 : 1
+                                }
+                                // "monospace" is a family on Linux only: the theme names each system's own.
+                                font.family: page.theme.readingFamily || page.theme.mono
+                                font.pixelSize: page.theme.readingSize
+
+                                TextSpacing {
+                                    document: editor.textDocument
+                                    spacing: page.theme.readingSpacing
+                                }
+                                onTextChanged: {
+                                    if (page.editing && page.note && editor.text !== page.note.text)
+                                        page.dirty = true
+                                    // The outline follows the text after a pause, never at each key.
+                                    if (page.editing)
+                                        outlinePause.restart()
+                                }
+
+                                Timer {
+                                    id: outlinePause
+
+                                    interval: 600
+                                    onTriggered: page.editedOutline = JSON.parse(page.sioul.noteOutline(page.path, editor.text) || "[]")
+                                }
+                            }
+                        }
+                    }
+
+                    // What is tied to it, and its unticked lines: beside the note, or under
+                    // it on a narrow screen, a third of the height at most.
+                    ScrollView {
+                        objectName: "noteSide"
+                        Layout.fillHeight: !page.narrow
+                        Layout.fillWidth: page.narrow
+                        Layout.maximumHeight: page.narrow ? Math.round(page.height / 3) : Number.POSITIVE_INFINITY
+                        Layout.preferredWidth: page.narrow ? -1 : 260
+                        contentWidth: availableWidth
+                        clip: true
+
+                        ColumnLayout {
+                            width: parent.width
+                            spacing: 10
+
+                            // The note's outline first, where the column shows beside it.
+                            ColumnLayout {
+                                objectName: "outlineSide"
+                                visible: page.outlined && !page.narrow
                                 Layout.fillWidth: true
-                                spacing: 6
+                                spacing: 2
 
                                 Label {
                                     Layout.fillWidth: true
-                                    text: line.modelData.text
+                                    text: page.sioul.text("note-outline")
                                     textFormat: Text.PlainText
                                     wrapMode: Text.Wrap
+                                    font.weight: Font.DemiBold
                                     color: page.theme.text
+                                    Accessible.role: Accessible.Heading
                                 }
-                                ToolButton {
-                                    objectName: "noteLineTask"
-                                    icon.name: "task-new"
-                                    icon.color: page.theme.text
-                                    Accessible.name: page.sioul.text("note-make-task")
-                                    ToolTip.visible: hovered
-                                    ToolTip.text: page.sioul.text("note-make-task")
-                                    onClicked: {
-                                        const answer = JSON.parse(page.sioul.taskFromLine(page.path, line.modelData.line))
-                                        if (answer.uid)
-                                            page.window.openTask(answer.uid)
+                                NoteOutline {
+                                    Layout.fillWidth: true
+                                    theme: page.theme
+                                    headings: page.narrow ? [] : page.outline
+                                    current: page.readHeading
+                                    onChosen: heading => page.goToHeading(heading)
+                                }
+                            }
+                            Button {
+                                // Tied to an event: what is tied follows the ties as they change, the note's text unchanged.
+                                visible: page.note !== null && relatedList.items.some(r => r.kind === "event")
+                                Layout.fillWidth: true
+                                text: page.sioul.text("note-send-guests")
+                                icon.name: "mail-message-new"
+                                icon.color: page.theme.text
+                                onClicked: {
+                                    const id = page.sioul.mailNote(page.path)
+                                    if (id !== "")
+                                        page.window.openDraft(id)
+                                }
+                            }
+                            ThingActions {
+                                visible: page.source !== null
+                                sioul: page.sioul
+                                theme: page.theme
+                                window: page.window
+                                source: page.source
+                            }
+                            RelatedList {
+                                id: relatedList
+
+                                Layout.fillWidth: true
+                                sioul: page.sioul
+                                theme: page.theme
+                                title: page.sioul.text("related-title")
+                                uri: page.source ? page.source.uri : ""
+                                onOpenThing: item => page.window.openThing(item)
+                            }
+                            Label {
+                                visible: page.note !== null && page.note.checkboxes.some(c => !c.done)
+                                text: page.sioul.text("note-open-lines")
+                                font.weight: Font.DemiBold
+                                color: page.theme.text
+                            }
+                            Repeater {
+                                model: page.note ? page.note.checkboxes.filter(c => !c.done) : []
+
+                                delegate: RowLayout {
+                                    id: line
+
+                                    required property var modelData
+
+                                    Layout.fillWidth: true
+                                    spacing: 6
+
+                                    Label {
+                                        Layout.fillWidth: true
+                                        text: line.modelData.text
+                                        textFormat: Text.PlainText
+                                        wrapMode: Text.Wrap
+                                        color: page.theme.text
+                                    }
+                                    ToolButton {
+                                        objectName: "noteLineTask"
+                                        icon.name: "task-new"
+                                        icon.color: page.theme.text
+                                        Accessible.name: page.sioul.text("note-make-task")
+                                        ToolTip.visible: hovered
+                                        ToolTip.text: page.sioul.text("note-make-task")
+                                        onClicked: {
+                                            const answer = JSON.parse(page.sioul.taskFromLine(page.path, line.modelData.line))
+                                            if (answer.uid)
+                                                page.window.openTask(answer.uid)
+                                        }
                                     }
                                 }
                             }
