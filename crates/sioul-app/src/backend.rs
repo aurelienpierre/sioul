@@ -4115,6 +4115,8 @@ pub struct SioulRust {
     device_kind: QString,
     telephony: bool,
     keyboard: bool,
+    keyboard_room: i32,
+    tag_looks: QString,
     realtime: bool,
     away: bool,
     mode: QString,
