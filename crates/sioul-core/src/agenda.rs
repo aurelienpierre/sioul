@@ -1059,6 +1059,54 @@ pub fn guest_copy(text: &str, here: &[String]) -> bool {
     })
 }
 
+/// An address you may send an invitation from, and the mail account that
+/// sends it (`sending_addresses`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct SendingAddress {
+    /// In lower case.
+    pub address: String,
+    /// The mail account's id.
+    pub account: String,
+}
+
+/// The addresses you may send an invitation from, as the event form's From
+/// offers them where Sioul's own mail tells the guests (10 December 2026):
+/// each mail account's own address (`Account::syncs`), then the other
+/// addresses a calendar server lists for you beside it, its aliases
+/// (`calendar-user-address-set`, kept in `scheduling.toml`): those its own
+/// server lists, and those another account's server lists beside this
+/// account's address (the same person on one server, a calendar account kept
+/// apart from its mail). Each address once, with the first account that
+/// sends it; only mail addresses, never a principal's URL.
+pub fn sending_addresses(config: &crate::config::Config) -> Vec<SendingAddress> {
+    let mail_like = |a: &str| a.split_once('@').is_some_and(|(user, domain)| !user.is_empty() && domain.contains('.')) && !a.contains('/') && !a.contains(':');
+    let mut out: Vec<SendingAddress> = Vec::new();
+    let mut add = |address: &str, account: &str| {
+        let address = address.trim().trim_start_matches("mailto:").trim().to_lowercase();
+        if mail_like(&address) && !out.iter().any(|s| s.address == address) {
+            out.push(SendingAddress { address, account: account.to_string() });
+        }
+    };
+    let mail: Vec<&crate::config::Account> = config.accounts.iter().filter(|a| a.syncs()).collect();
+    for account in &mail {
+        if let Some(address) = account.address.as_deref() {
+            add(address, &account.id);
+        }
+    }
+    for account in &mail {
+        let Some(own) = account.address.as_deref().map(|a| a.trim().to_lowercase()).filter(|a| !a.is_empty()) else { continue };
+        for listed in std::iter::once(account.id.as_str()).chain(config.every_account().map(|a| a.id.as_str()).filter(|id| *id != account.id)) {
+            let known = account_addresses(config, listed);
+            if listed == account.id || known.contains(&own) {
+                for alias in &known {
+                    add(alias, &account.id);
+                }
+            }
+        }
+    }
+    out
+}
+
 /// The addresses the account `account` is known by, in lower case: its own
 /// address, and those its calendar server lists for it (`scheduling_path`).
 /// Empty for an account with neither (a calendar of this device's own).

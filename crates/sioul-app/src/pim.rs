@@ -589,6 +589,11 @@ struct CalendarChoice {
     color: Option<String>,
     /// Where it is kept: this device only, or a server (its icon, PlaceMark.qml).
     kept: sioul_core::vdir::Kept,
+    /// Where Sioul's own mail tells a meeting's guests (`organized::from_choices`):
+    /// the addresses its form's From offers, and the one it starts on; empty
+    /// where its server tells them.
+    senders: Vec<String>,
+    from: String,
 }
 
 /// The calendars an event can go into.
@@ -600,7 +605,13 @@ pub(crate) fn calendars() -> String {
     // the one chosen in Agenda ⚙ first.
     let default = agenda::default_calendar().map(|c| format!("{}/{}", c.account, c.id));
     writable.sort_by_key(|c| (default.as_deref() != Some(format!("{}/{}", c.account, c.id).as_str()), c.id == sioul_core::blocks::CALENDAR));
-    let choices: Vec<CalendarChoice> = writable.into_iter().map(|c| CalendarChoice { id: format!("{}/{}", c.account, c.id), name: c.label(&config, tr()), kept: c.kept(&config, tr()), color: c.color }).collect();
+    let choices: Vec<CalendarChoice> = writable
+        .into_iter()
+        .map(|c| {
+            let (senders, from) = crate::organized::from_choices(&c);
+            CalendarChoice { id: format!("{}/{}", c.account, c.id), name: c.label(&config, tr()), kept: c.kept(&config, tr()), color: c.color.clone(), senders, from }
+        })
+        .collect();
     json(&choices)
 }
 
@@ -1041,13 +1052,16 @@ fn write_event_with(key: &str, edit: &str, calendar: &str, events: &[sioul_core:
     // Its guests, as the form's "Invite…" field lists them (decision 7 of the event card):
     // absent from a form that shows no such field (an older window, the tests).
     let guests: Option<Vec<sioul_core::organizer::Guest>> = given.as_ref().and_then(|v| v.get("guests")).and_then(|g| serde_json::from_value(g.clone()).ok());
+    // The address its From chose, where Sioul's own mail tells the guests (`organized::from_choices`):
+    // absent from a form that shows no such field.
+    let from: Option<String> = given.as_ref().and_then(|v| v.get("from")).and_then(|f| f.as_str()).map(str::trim).filter(|f| !f.is_empty()).map(str::to_string);
     let mut edit: EventEdit = serde_json::from_str(edit).map_err(|e| e.to_string())?;
     // A series with guests never pauses: each time left out would be sent to every one of them.
     // The organizer's own address alone is no guest (`organized::cleaned`, as below): its
     // file's organizer, else the calendar's (review of the care-invites branch, B5).
     let first = ours(key).and_then(|p| crate::files::read_to_string(&p).ok());
     let kept_in = ours(key).and_then(|p| collection_of(&p)).or_else(|| vdir::collections(Kind::Calendars).into_iter().find(|c| format!("{}/{}", c.account, c.id) == calendar));
-    let by = crate::organized::organizer_address(first.as_deref(), kept_in.as_ref());
+    let by = crate::organized::organizer_address_from(first.as_deref(), kept_in.as_ref(), from.as_deref());
     if guests.as_ref().is_some_and(|g| !crate::organized::cleaned(g, by.as_deref()).is_empty()) {
         edit.pauses.clear();
     }
@@ -1121,7 +1135,7 @@ fn write_event_with(key: &str, edit: &str, calendar: &str, events: &[sioul_core:
     };
     // A meeting you organize, or an event given guests: through the organizer's door,
     // its guests told by its server or by a draft (decision 7 of the event card).
-    let by = crate::organized::organizer_address(before.as_deref(), collection_of(&path).as_ref());
+    let by = crate::organized::organizer_address_from(before.as_deref(), collection_of(&path).as_ref(), from.as_deref());
     let organizing = before.as_deref().is_some_and(|b| agenda::organized_meeting_at(&path, b, &own)) || guests.as_ref().is_some_and(|g| !crate::organized::cleaned(g, by.as_deref()).is_empty());
     if organizing {
         // Moved to another calendar with guests: the old one's server would cancel it for them (F2).
@@ -1130,7 +1144,7 @@ fn write_event_with(key: &str, edit: &str, calendar: &str, events: &[sioul_core:
             return Err(tr().text("event-move-with-others", None));
         }
         let collection = path.parent().and_then(|dir| vdir::collections(Kind::Calendars).into_iter().find(|c| c.dir == dir)).ok_or_else(|| tr().text("dav-no-calendar", None))?;
-        let mut plan = crate::organized::plan(&path, before.as_deref(), &text, guests.as_deref(), &collection)?;
+        let mut plan = crate::organized::plan_from(&path, before.as_deref(), &text, guests.as_deref(), &collection, from.as_deref())?;
         // A meeting's file holds what its guests may read alone: the form's time kept around
         // it, its costs and gain and your reminder go to your own file (review of 1e8551e, F5).
         if agenda::meeting_with_others(&plan.text, &own) {
@@ -1825,6 +1839,7 @@ pub(crate) fn invite_said(key: &str, edit: &str, calendar: &str) -> String {
     let asked = || -> Result<String, String> {
         let given = serde_json::from_str::<serde_json::Value>(edit).map_err(|e| e.to_string())?;
         let guests: Option<Vec<sioul_core::organizer::Guest>> = given.get("guests").and_then(|g| serde_json::from_value(g.clone()).ok());
+        let from: Option<String> = given.get("from").and_then(|f| f.as_str()).map(str::trim).filter(|f| !f.is_empty()).map(str::to_string);
         let edit: EventEdit = serde_json::from_value(given).map_err(|e| e.to_string())?;
         let zone = sioul_core::zone::current();
         let own = agenda::own_addresses();
@@ -1847,12 +1862,12 @@ pub(crate) fn invite_said(key: &str, edit: &str, calendar: &str) -> String {
                 (agenda::new_path(&target), None, agenda::new_event(&edit, &zone)?, target)
             }
         };
-        let by = crate::organized::organizer_address(before.as_deref(), Some(&collection));
+        let by = crate::organized::organizer_address_from(before.as_deref(), Some(&collection), from.as_deref());
         let organizing = before.as_deref().is_some_and(|b| agenda::organized_meeting_at(&path, b, &own)) || guests.as_ref().is_some_and(|g| !crate::organized::cleaned(g, by.as_deref()).is_empty());
         if !organizing {
             return Ok(String::new());
         }
-        Ok(crate::organized::plan(&path, before.as_deref(), &applied, guests.as_deref(), &collection)?.asked())
+        Ok(crate::organized::plan_from(&path, before.as_deref(), &applied, guests.as_deref(), &collection, from.as_deref())?.asked())
     };
     match asked() {
         Ok(ask) => json(&serde_json::json!({ "ask": ask })),

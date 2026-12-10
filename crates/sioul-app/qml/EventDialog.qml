@@ -169,6 +169,26 @@ SafeDialog {
     property int guestAt: -1
     // Saving tells someone (`inviteSaid`): asked once, then saved.
     property bool inviteConfirmed: false
+    // The calendar Save writes into ("account/id"), as `save` takes it.
+    readonly property string savedInto: {
+        const offered = dialog.calendars.length > 0 ? dialog.calendars[Math.max(0, calendar.currentIndex)].id : ""
+        return dialog.key !== "" && dialog.calendars.findIndex(c => c.id === dialog.currentCalendar) < 0 ? dialog.currentCalendar : offered
+    }
+    readonly property var savedCalendar: dialog.calendars.find(c => c.id === dialog.savedInto) || null
+    // Where Sioul's own mail tells the guests of a meeting not organized yet
+    // (`organized::from_choices`): the addresses its invitation may go from,
+    // the calendar's own first chosen (`fromDefault`); none where its server
+    // tells them, nor once the meeting is made (its organizer stays).
+    readonly property var senders: dialog.savedCalendar && !dialog.organized && !dialog.withOthers && dialog.guests.length > 0 ? (dialog.savedCalendar.senders || []) : []
+    readonly property string fromDefault: dialog.savedCalendar ? (dialog.savedCalendar.from || "") : ""
+    // The address chosen in From; "" while untouched.
+    property string from: ""
+    readonly property string fromChosen: dialog.senders.length === 0 ? "" : dialog.senders.indexOf(dialog.from) >= 0 ? dialog.from : dialog.fromDefault
+    // The box says the address chosen, whatever was pressed in it before (a binding would break at the first press).
+    function showFrom() {
+        fromBox.currentIndex = Math.max(0, dialog.senders.indexOf(dialog.fromChosen))
+    }
+    onFromChosenChanged: dialog.showFrom()
     property bool moreShown: false
     property string problem: ""
     // The clock its times are on (`EventEdit::clock`): "" the time zone shown
@@ -303,6 +323,7 @@ SafeDialog {
         }
         dialog.links = f.links || []
         dialog.guests = f.guests || dialog.guests
+        dialog.from = f.from || ""
         dialog.moreShown = true
     }
 
@@ -350,6 +371,7 @@ SafeDialog {
         dialog.guestSuggestions = []
         dialog.organized = false
         dialog.inviteConfirmed = false
+        dialog.from = ""
         dialog.calendars = JSON.parse(dialog.sioul.calendars() || "[]")
         dialog.zoneName = dialog.sioul.zoneName()
         dialog.clock = ""
@@ -617,7 +639,8 @@ SafeDialog {
             busy: dialog.busyTouched ? dialog.busy : null,
             geo: dialog.geo,
             links: dialog.links,
-            guests: dialog.guests
+            guests: dialog.guests,
+            from: dialog.fromChosen
         }
     }
 
@@ -1147,6 +1170,25 @@ SafeDialog {
                     wrapMode: Text.Wrap
                     font.pixelSize: 12
                     color: dialog.theme.muted
+                }
+                // The address the invitation goes from, where Sioul's own mail
+                // tells the guests and more than one is yours (10 December 2026).
+                Label {
+                    visible: fromBox.visible
+                    text: dialog.sioul.text("invite-from")
+                    color: dialog.theme.muted
+                }
+                PlainComboBox {
+                    id: fromBox
+
+                    objectName: "event-from"
+                    visible: dialog.senders.length > 1
+                    Layout.fillWidth: true
+                    model: dialog.senders
+                    // A new model puts the box back on its first: the address chosen said again.
+                    onModelChanged: dialog.showFrom()
+                    Accessible.name: dialog.sioul.text("invite-from")
+                    onActivated: index => dialog.from = dialog.senders[index]
                 }
                 Label {
                     objectName: "event-here-only"

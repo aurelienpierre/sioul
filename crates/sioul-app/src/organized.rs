@@ -41,8 +41,56 @@ use std::path::{Path, PathBuf};
 /// one `organizer_for` gives that calendar, as `plan` takes it; what the
 /// form's guests are cleaned of (`cleaned`).
 pub(crate) fn organizer_address(before: Option<&str>, calendar: Option<&Collection>) -> Option<String> {
+    organizer_address_from(before, calendar, None)
+}
+
+/// `organizer_address` with the form's From chosen (`from`, `chosen_organizer`).
+pub(crate) fn organizer_address_from(before: Option<&str>, calendar: Option<&Collection>, from: Option<&str>) -> Option<String> {
     let own = agenda::own_addresses();
-    before.and_then(organizer::organizer_of).map(|o| o.address).filter(|a| own.contains(&a.to_lowercase())).or_else(|| calendar.and_then(organizer_for).map(|o| o.address))
+    before
+        .and_then(organizer::organizer_of)
+        .map(|o| o.address)
+        .filter(|a| own.contains(&a.to_lowercase()))
+        .or_else(|| calendar.and_then(|c| from.and_then(|f| chosen_organizer(c, f)).or_else(|| organizer_for(c))).map(|o| o.address))
+}
+
+/// The addresses the event form's From offers for a meeting in `calendar`,
+/// and the one it starts on: where Sioul's own mail tells the guests
+/// (`server_for` gives `Teller::Drafts` for the organizer `organizer_for`
+/// gives), every address you may send it from (`agenda::sending_addresses`),
+/// that organizer first chosen; elsewhere none, its server telling the
+/// guests from the address it knows you by (10 December 2026).
+pub(crate) fn from_choices(calendar: &Collection) -> (Vec<String>, String) {
+    let Some(organizer) = organizer_for(calendar) else { return (Vec::new(), String::new()) };
+    if server_for(calendar, &organizer.address) != Teller::Drafts {
+        return (Vec::new(), String::new());
+    }
+    // Only those Sioul's own mail tells from there: one its server schedules for would be told by the server.
+    let mut senders: Vec<String> = agenda::sending_addresses(&crate::backend::load_config()).into_iter().map(|s| s.address).filter(|a| server_for(calendar, a) == Teller::Drafts).collect();
+    // The organizer it would take unasked is always among them, even with no mail account sending it.
+    if !senders.iter().any(|s| s.eq_ignore_ascii_case(&organizer.address)) {
+        senders.insert(0, organizer.address.to_lowercase());
+    }
+    (senders, organizer.address.to_lowercase())
+}
+
+/// You as the organizer of a new meeting in `calendar`, from the address
+/// the form's From chose: only where Sioul's own mail tells its guests
+/// (`from_choices`) and only an address offered there; none otherwise, so
+/// that the calendar's own choice holds (`organizer_for`). Your name from
+/// the account that sends it, else any.
+pub(crate) fn chosen_organizer(calendar: &Collection, from: &str) -> Option<Guest> {
+    let from = from.trim().trim_start_matches("mailto:").trim().to_lowercase();
+    if from.is_empty() {
+        return None;
+    }
+    if !from_choices(calendar).0.contains(&from) {
+        return None;
+    }
+    let config = crate::backend::load_config();
+    let account = agenda::sending_addresses(&config).into_iter().find(|s| s.address == from).and_then(|s| config.every_account().find(|a| a.id == s.account).cloned());
+    let name = account.and_then(|a| a.name).filter(|n| !n.trim().is_empty()).or_else(|| config.every_account().find_map(|a| a.name.clone().filter(|n| !n.trim().is_empty()))).unwrap_or_default();
+    Some(Guest { address: from, name })
 }
 
 /// You as the organizer of an event in `calendar`: the address its server
@@ -342,6 +390,13 @@ impl Plan {
 /// when this device keeps none while a stand-in of it is in your agendas
 /// (`children::held_elsewhere`): the lines are on another device.
 pub(crate) fn plan(path: &Path, before: Option<&str>, applied: &str, guests: Option<&[Guest]>, calendar: &Collection) -> Result<Plan, String> {
+    plan_from(path, before, applied, guests, calendar, None)
+}
+
+/// `plan` with the address the form's From chose (`from`): the organizer of
+/// a meeting not organized yet, where Sioul's own mail tells its guests
+/// (`chosen_organizer`); a meeting already yours keeps its organizer.
+pub(crate) fn plan_from(path: &Path, before: Option<&str>, applied: &str, guests: Option<&[Guest]>, calendar: &Collection, from: Option<&str>) -> Result<Plan, String> {
     let own = agenda::own_addresses();
     // Someone else's meeting, or a guest's copy another of your addresses keeps (TODO 5at): never organized here.
     if before.is_some_and(|b| (agenda::meeting_with_others(b, &own) && !agenda::organized_by_you(b, &own)) || agenda::guest_copy_at(path, b)) {
@@ -354,6 +409,7 @@ pub(crate) fn plan(path: &Path, before: Option<&str>, applied: &str, guests: Opt
     let organizer = before
         .and_then(organizer::organizer_of)
         .filter(|o| own.contains(&o.address.to_lowercase()))
+        .or_else(|| from.and_then(|f| chosen_organizer(calendar, f)))
         .or_else(|| organizer_for(calendar))
         .ok_or_else(|| tr().text("invite-no-address", None))?;
     let server = server_for(calendar, &organizer.address);
@@ -1172,6 +1228,62 @@ mod tests {
         agenda::own_addresses_here(None);
         crate::backend::TEST_CONFIG.with(|own| *own.borrow_mut() = None);
         let _ = std::fs::remove_dir_all(&calendar.dir);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The event form's From (10 December 2026): in a calendar of this
+    /// device's own, where Sioul's own mail tells the guests, every mail
+    /// account's address and an alias its server lists are offered, the
+    /// first account's chosen first; the address chosen becomes the
+    /// organizer, sent by the account that sends it (an alias by its
+    /// account); an address not offered is ignored, and a meeting already
+    /// organized keeps its organizer.
+    #[test]
+    fn the_form_s_from_chooses_the_organizer() {
+        sioul_core::config::stand_ins_only();
+        let dir = sioul_core::config::data_dir().join(format!("organized-from-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let config = dir.join("config.toml");
+        let account = |id: &str, address: &str| format!("\n[[account]]\nid = \"{id}\"\nkind = \"imap\"\naddress = \"{address}\"\nhost = \"imap.example.org\"\n");
+        std::fs::write(&config, format!("language = \"en\"\n{}{}", account("from-home", "camille@example.org"), account("from-work", "camille@work.example"))).unwrap();
+        // The work account's server lists an alias for it.
+        let scheduling = sioul_core::config::state_dir().join("dav").join("from-work").join("scheduling.toml");
+        std::fs::create_dir_all(scheduling.parent().unwrap()).unwrap();
+        std::fs::write(&scheduling, "auto = false\naddresses = [\"hello@work.example\"]\n").unwrap();
+        crate::backend::TEST_CONFIG.with(|own| *own.borrow_mut() = Some(config.clone()));
+        agenda::own_addresses_here(Some(&["camille@example.org", "camille@work.example", "hello@work.example"]));
+        agenda::open_organizer_door_here(true);
+        let calendar = vdir::create(Kind::Calendars, vdir::LOCAL, "Organized from", None, &["VEVENT"]).unwrap();
+        let (senders, first) = from_choices(&calendar);
+        assert_eq!(senders, ["camille@example.org", "camille@work.example", "hello@work.example"]);
+        assert_eq!(first, "camille@example.org", "the calendar's own choice first");
+        assert_eq!(crate::outbox::account_for("hello@work.example").map(|a| a.id).as_deref(), Some("from-work"), "an alias is sent by its account");
+        let path = calendar.dir.join("planning.ics");
+        let own = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:organized-from\r\nDTSTAMP:20991101T090000Z\r\nSEQUENCE:0\r\nDTSTART:20991110T090000Z\r\nDTEND:20991110T100000Z\r\nSUMMARY:Planning\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
+        vdir::write_item(&path, own).unwrap();
+        let anne = [Guest { address: "anne@example.net".into(), name: "Anne".into() }];
+        let organizer_of = |plan: &Plan| organizer::organizer_of(&plan.text).map(|o| o.address).unwrap_or_default();
+        let chosen = plan_from(&path, Some(own), own, Some(&anne), &calendar, Some("hello@work.example")).unwrap();
+        assert_eq!(organizer_of(&chosen), "hello@work.example", "the address chosen organizes it");
+        assert_eq!(organizer_address_from(Some(own), Some(&calendar), Some("hello@work.example")).as_deref(), Some("hello@work.example"));
+        let stranger = plan_from(&path, Some(own), own, Some(&anne), &calendar, Some("someone@example.net")).unwrap();
+        assert_eq!(organizer_of(&stranger), "camille@example.org", "an address not offered: the calendar's own");
+        // Made: its organizer stays, whatever the form says.
+        let written = write(&chosen).unwrap();
+        let made = std::fs::read_to_string(&path).unwrap();
+        let again = plan_from(&path, Some(&made), &made, Some(&anne), &calendar, Some("camille@example.org")).unwrap();
+        assert_eq!(organizer_of(&again), "hello@work.example");
+        for id in &written.drafts {
+            if let Some(d) = Draft::by_id(id) {
+                assert_eq!(d.account, "from-work", "the invitation goes from the alias's account");
+                d.discard();
+            }
+        }
+        agenda::open_organizer_door_here(false);
+        agenda::own_addresses_here(None);
+        crate::backend::TEST_CONFIG.with(|own| *own.borrow_mut() = None);
+        let _ = std::fs::remove_dir_all(&calendar.dir);
+        let _ = std::fs::remove_file(&scheduling);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

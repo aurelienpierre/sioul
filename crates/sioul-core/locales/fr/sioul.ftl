@@ -5370,6 +5370,7 @@ set-agenda-suggest-addresses-help = Les lieux déjà utilisés sont suggérés d
 # Réunions que vous organisez (5 novembre 2026) : inviter, déplacer, annuler.
 invite-field = Inviter…
 invite-guests = Invités
+invite-from = De
 invite-take-off = Retirer { $who } des invités
 invite-ask-drafts = Sioul envoie le message à { $who } par courriel, depuis votre adresse.
 invite-ask-served = Votre serveur prévient { $who } ; Sioul vérifie qu’il l’a fait, et l’envoie lui-même sinon.

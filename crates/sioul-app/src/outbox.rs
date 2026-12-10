@@ -70,13 +70,20 @@ fn now() -> i64 {
     sioul_core::zone::now().timestamp().as_second()
 }
 
-/// The account of yours that sends mail from `address`, the organizer's.
+/// The account of yours that sends mail from `address`, the organizer's:
+/// the one with that address, else the one an alias its server lists
+/// belongs to (`agenda::sending_addresses`, the event form's From).
 pub(crate) fn account_for(address: &str) -> Option<Account> {
     let address = address.trim();
     if address.is_empty() {
         return None;
     }
-    load_config().accounts.into_iter().find(|a| a.syncs() && a.address.as_deref().is_some_and(|x| x.trim().eq_ignore_ascii_case(address)))
+    let config = load_config();
+    if let Some(account) = config.accounts.iter().find(|a| a.syncs() && a.address.as_deref().is_some_and(|x| x.trim().eq_ignore_ascii_case(address))) {
+        return Some(account.clone());
+    }
+    let sending = sioul_core::agenda::sending_addresses(&config).into_iter().find(|s| s.address.eq_ignore_ascii_case(address))?;
+    config.accounts.into_iter().find(|a| a.id == sending.account && a.syncs())
 }
 
 /// A message made for the outbox: marked so, stamped now.

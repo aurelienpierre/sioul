@@ -5342,6 +5342,7 @@ set-agenda-suggest-addresses-help = Places you used before are suggested from th
 # Meetings you organize (5 November 2026): inviting, moving, cancelling.
 invite-field = Invite…
 invite-guests = Guests
+invite-from = From
 invite-take-off = Take { $who } off the guests
 invite-ask-drafts = Sioul sends { $who } the message by mail, from your address.
 invite-ask-served = Your server tells { $who }; Sioul checks that it did, and sends it itself if not.

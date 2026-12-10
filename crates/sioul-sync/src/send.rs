@@ -46,7 +46,9 @@ pub fn send_draft(config_path: &Path, account: &Account, password: &str, draft: 
 /// for, so that "Send marks the task done" finds them.
 pub fn send_draft_as(config_path: &Path, account: &Account, password: &str, draft: &Draft, tr: &Translator, moved: &mut Option<Moved>, sent: &mut Option<String>) -> Result<(), SyncError> {
     let (account, found) = with_smtp(account)?;
-    let outgoing = build_draft(&account, draft, tr, None).map_err(|e| e.into_sync(tr))?;
+    // The other addresses this account sends an invitation from (its aliases a calendar server lists).
+    let sends_as: Vec<String> = sioul_core::config::Config::load(config_path).map(|config| sioul_core::agenda::sending_addresses(&config).into_iter().filter(|s| s.account == account.id).map(|s| s.address).collect()).unwrap_or_default();
+    let outgoing = build_draft_with(&pgp::Keys::load(), &account, draft, tr, None, &sends_as).map_err(|e| e.into_sync(tr))?;
     *sent = sioul_core::compose::message_id_of(&outgoing.raw);
     send_and_keep(config_path, &account, found, password, &outgoing, moved)
 }
@@ -176,12 +178,24 @@ impl BuildError {
 /// `card`), encrypted to every recipient's key and to yours, your key handed
 /// to whom you write by an Autocrypt header. Nothing goes on the network.
 pub fn build_draft(account: &Account, draft: &Draft, tr: &Translator, card: Option<&CardAccess>) -> Result<Outgoing, BuildError> {
-    build_draft_with(&pgp::Keys::load(), account, draft, tr, card)
+    build_draft_with(&pgp::Keys::load(), account, draft, tr, card, &[])
 }
 
-fn build_draft_with(keys: &pgp::Keys, account: &Account, draft: &Draft, tr: &Translator, card: Option<&CardAccess>) -> Result<Outgoing, BuildError> {
+/// `build_draft` with the other addresses the account sends invitations
+/// from (`sends_as`, `agenda::sending_addresses`): an invitation whose
+/// organizer is one of them goes From that address, as its ORGANIZER
+/// (RFC 6047 §3; the event form's From, 10 December 2026). Every other
+/// message goes from the account's own address.
+fn build_draft_with(keys: &pgp::Keys, account: &Account, draft: &Draft, tr: &Translator, card: Option<&CardAccess>, sends_as: &[String]) -> Result<Outgoing, BuildError> {
     let name = account.name.clone().unwrap_or_default();
     let address = account.address.clone().unwrap_or_default();
+    let from_address = draft
+        .calendar
+        .as_deref()
+        .and_then(sioul_core::organizer::organizer_of)
+        .map(|o| o.address.trim().to_lowercase())
+        .filter(|o| sends_as.iter().any(|a| a.eq_ignore_ascii_case(o)))
+        .unwrap_or_else(|| address.clone());
     let date = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| i64::try_from(d.as_secs()).unwrap_or(0));
     // Your key, when you have one for this address: it signs; your own
     // certificate (your security key's on every device, as your computer read
@@ -314,7 +328,7 @@ fn build_draft_with(keys: &pgp::Keys, account: &Account, draft: &Draft, tr: &Tra
     } else {
         None
     };
-    compose::build_with(draft, (&name, &address), tr, date, protection.as_mut(), autocrypt.as_deref(), original.as_deref()).map_err(|e| match card.and_then(|c| c.failure()) {
+    compose::build_with(draft, (&name, &from_address), tr, date, protection.as_mut(), autocrypt.as_deref(), original.as_deref()).map_err(|e| match card.and_then(|c| c.failure()) {
         Some(failure) => BuildError::Card(failure),
         None => BuildError::Other(SyncError::Message(e)),
     })
@@ -777,6 +791,31 @@ mod tests {
         assert!(crate::hostclock::may_ask(&clock, account.login()).is_ok());
     }
 
+    /// An invitation whose organizer is an alias the account sends from (the
+    /// event form's From, 10 December 2026) goes From that alias, as its
+    /// ORGANIZER; one naming an address the account does not send from, and
+    /// every other message, From the account's own address.
+    #[test]
+    fn an_invitation_goes_from_the_alias_it_names_its_organizer() {
+        let mut account = Account::imap("home", "me@example.org", "mail.example.org", 993, Security::Tls, None);
+        account.name = Some("Ana".into());
+        let tr = Translator::new("en");
+        let keys = pgp::Keys::default();
+        let invitation = |organizer: &str| format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nMETHOD:REQUEST\r\nBEGIN:VEVENT\r\nUID:from-1\r\nDTSTAMP:20261210T120000Z\r\nDTSTART:20270115T090000Z\r\nDTEND:20270115T093000Z\r\nSUMMARY:Review\r\nORGANIZER;CN=Ana:mailto:{organizer}\r\nATTENDEE;RSVP=TRUE:mailto:jane@example.net\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n");
+        let from_line = |draft: &Draft, sends_as: &[String]| {
+            let built = build_draft_with(&keys, &account, draft, &tr, None, sends_as).unwrap();
+            String::from_utf8_lossy(&built.raw).lines().find(|l| l.starts_with("From:")).unwrap_or_default().to_string()
+        };
+        let aliases = vec!["hello@example.org".to_string()];
+        let mut draft = Draft { account: "home".into(), to: vec!["jane@example.net".into()], subject: "Invitation: Review".into(), body: "Review".into(), calendar: Some(invitation("hello@example.org")), ..Draft::default() };
+        assert!(from_line(&draft, &aliases).contains("<hello@example.org>"), "the alias it names");
+        assert!(from_line(&draft, &[]).contains("<me@example.org>"), "an alias the account is not known to send from: its own address");
+        draft.calendar = Some(invitation("someone@example.net"));
+        assert!(from_line(&draft, &aliases).contains("<me@example.org>"), "never an address of someone else");
+        draft.calendar = None;
+        assert!(from_line(&draft, &aliases).contains("<me@example.org>"), "a plain message: the account's address");
+    }
+
     /// Part 8, 10: Microsoft's servers file their own copy in Sent, as Gmail's do: no APPEND.
     #[test]
     fn microsoft_files_its_own_sent_copy() {
@@ -807,14 +846,14 @@ mod tests {
         draft.sign = true;
         let tr = Translator::new("en");
         // Not from the ten seconds' end: at Send, with the key.
-        assert!(matches!(build_draft_with(&keys, &account, &draft, &tr, None), Err(BuildError::CardNeeded(ident)) if ident == "0006:12345678"));
+        assert!(matches!(build_draft_with(&keys, &account, &draft, &tr, None, &[]), Err(BuildError::CardNeeded(ident)) if ident == "0006:12345678"));
         let readers = SoftReaders::with(vec![card]);
         let wrong = sioul_core::securitykey::Password::from("000000");
         let access = CardAccess::new(&readers, &wrong, &|| {});
-        assert!(matches!(build_draft_with(&keys, &account, &draft, &tr, Some(&access)), Err(BuildError::Card(CardError::WrongPin { left: 2 }))));
+        assert!(matches!(build_draft_with(&keys, &account, &draft, &tr, Some(&access), &[]), Err(BuildError::Card(CardError::WrongPin { left: 2 }))));
         let pin = sioul_core::securitykey::Password::from("123456");
         let access = CardAccess::new(&readers, &pin, &|| {});
-        let outgoing = build_draft_with(&keys, &account, &draft, &tr, Some(&access)).unwrap();
+        let outgoing = build_draft_with(&keys, &account, &draft, &tr, Some(&access), &[]).unwrap();
         let text = String::from_utf8_lossy(&outgoing.raw).to_string();
         assert!(text.contains("multipart/signed") && text.contains("Autocrypt: addr=me@example.org"), "{text}");
         // The signature checks out with the key's certificate, as a reader's would.
@@ -863,7 +902,7 @@ mod tests {
         draft.body = "Hello Jane.".into();
         draft.encrypt = true;
         let tr = Translator::new("en");
-        let outgoing = build_draft_with(&keys, &account, &draft, &tr, None).unwrap();
+        let outgoing = build_draft_with(&keys, &account, &draft, &tr, None, &[]).unwrap();
         let text = String::from_utf8_lossy(&outgoing.raw).to_string();
         assert!(text.contains("multipart/encrypted") && text.contains("Autocrypt: addr=me@example.org"), "{text}");
         // Encrypted to Jane's key and to yours, no other (`sioul_core::pgp`'s own
@@ -882,7 +921,7 @@ mod tests {
         assert!(opened.is_none() && view.security_key.as_deref() == Some("0006:12345678"), "{view:?}");
         // A recipient without a key: stopped and said, never sent to fewer.
         draft.to.push("Bob <bob@example.org>".into());
-        assert!(build_draft_with(&keys, &account, &draft, &tr, None).is_err());
+        assert!(build_draft_with(&keys, &account, &draft, &tr, None, &[]).is_err());
     }
 
     /// TODO §4 (10 November 2026): an encrypted message with recipients in
@@ -922,7 +961,7 @@ mod tests {
         let readers = SoftReaders::with(vec![card]);
         let pin = sioul_core::securitykey::Password::from("123456");
         let access = CardAccess::new(&readers, &pin, &|| {});
-        let outgoing = build_draft_with(&keys, &account, &draft, &tr, Some(&access)).unwrap();
+        let outgoing = build_draft_with(&keys, &account, &draft, &tr, Some(&access), &[]).unwrap();
         assert_eq!(readers.card("0006:12345678", |c| c.operations), Some(1), "signed once for every copy");
         assert_eq!(outgoing.recipients, vec!["jane@example.org".to_string(), "carol@example.org".to_string()], "Bcc gets no copy of the message for To and Cc");
         assert_eq!(outgoing.apart.iter().map(|a| a.recipient.as_str()).collect::<Vec<_>>(), vec!["bob@example.net", "dan@example.com"]);
@@ -960,18 +999,18 @@ mod tests {
         draft.to.clear();
         draft.cc.clear();
         draft.sign = false;
-        let alone = build_draft_with(&keys, &account, &draft, &tr, None).unwrap();
+        let alone = build_draft_with(&keys, &account, &draft, &tr, None, &[]).unwrap();
         assert!(alone.recipients.is_empty() && alone.apart.len() == 3, "{:?}", alone.recipients);
         assert_eq!(pgp::recipients_of(&alone.raw).len(), 1);
         assert!(names_me(&alone.raw));
         // A Bcc recipient without a key stops it, said, as one in To does.
         draft.bcc.push("eve@example.org".into());
-        assert!(build_draft_with(&keys, &account, &draft, &tr, None).is_err());
+        assert!(build_draft_with(&keys, &account, &draft, &tr, None, &[]).is_err());
         // Not encrypted: one message to everyone, no copy apart.
         draft.bcc.pop();
         draft.encrypt = false;
         draft.to = vec!["jane@example.org".into()];
-        let plain = build_draft_with(&keys, &account, &draft, &tr, None).unwrap();
+        let plain = build_draft_with(&keys, &account, &draft, &tr, None, &[]).unwrap();
         assert!(plain.apart.is_empty() && plain.recipients.len() == 5, "{:?}", plain.recipients);
     }
 
@@ -1096,7 +1135,7 @@ mod tests {
         let tr = Translator::new("en");
         let pin = sioul_core::securitykey::Password::from("123456");
         let access = CardAccess::new(readers, &pin, &|| {});
-        let outgoing = build_draft_with(&keys, &account, &draft, &tr, Some(&access)).unwrap();
+        let outgoing = build_draft_with(&keys, &account, &draft, &tr, Some(&access), &[]).unwrap();
         assert!(String::from_utf8_lossy(&outgoing.raw).contains("multipart/encrypted"));
         let sessions = SessionKeys::new();
         let unlock = Unlock::new(&|_| None, &sessions).with_card(&access);
@@ -1106,7 +1145,7 @@ mod tests {
         // A wrong PIN is said with its tries left, the card read again after.
         let wrong = sioul_core::securitykey::Password::from("654321");
         let refused = CardAccess::new(readers, &wrong, &|| {});
-        assert!(matches!(build_draft_with(&keys, &account, &draft, &tr, Some(&refused)), Err(BuildError::Card(CardError::WrongPin { left: 2 }))));
+        assert!(matches!(build_draft_with(&keys, &account, &draft, &tr, Some(&refused), &[]), Err(BuildError::Card(CardError::WrongPin { left: 2 }))));
         let after = sioul_core::securitykey::cards(readers).unwrap();
         assert_eq!(after[0].pin_tries, 2);
     }
@@ -1163,12 +1202,12 @@ mod tests {
         draft.sign = true;
         let tr = Translator::new("en");
         // Not from the ten seconds' end: only your key opens it, in its window.
-        assert!(matches!(build_draft_with(&keys, &account, &draft, &tr, None), Err(BuildError::OpenNeeded(ident)) if ident == "0006:12345678"));
+        assert!(matches!(build_draft_with(&keys, &account, &draft, &tr, None, &[]), Err(BuildError::OpenNeeded(ident)) if ident == "0006:12345678"));
         assert!(BuildError::OpenNeeded("x".into()).into_sync(&tr).detail().contains("window"));
         let readers = SoftReaders::with(vec![card]);
         let pin = sioul_core::securitykey::Password::from("123456");
         let access = CardAccess::new(&readers, &pin, &|| {});
-        let outgoing = build_draft_with(&keys, &account, &draft, &tr, Some(&access)).unwrap();
+        let outgoing = build_draft_with(&keys, &account, &draft, &tr, Some(&access), &[]).unwrap();
         assert_eq!(readers.card("0006:12345678", |c| c.operations), Some(2), "opened, then signed");
         let text = String::from_utf8_lossy(&outgoing.raw).to_string();
         assert!(text.contains("multipart/encrypted") && !text.contains("secret clause"), "{text}");
@@ -1181,16 +1220,16 @@ mod tests {
         assert_eq!(std::fs::read(&copy).unwrap(), sealed);
         // Its session key kept in memory: opened again without the key.
         draft.sign = false;
-        let again = build_draft_with(&keys, &account, &draft, &tr, None).unwrap();
+        let again = build_draft_with(&keys, &account, &draft, &tr, None, &[]).unwrap();
         assert!(as_jane_reads(&again.raw, &jane_keys).contains("The secret clause"));
         assert_eq!(readers.card("0006:12345678", |c| c.operations), Some(2), "the key not asked again");
         // Unencrypted: the answer goes, without the quote; a forward does not.
         draft.encrypt = false;
-        let plain = build_draft_with(&keys, &account, &draft, &tr, None).unwrap();
+        let plain = build_draft_with(&keys, &account, &draft, &tr, None, &[]).unwrap();
         let plain = String::from_utf8_lossy(&plain.raw).to_string();
         assert!(plain.contains("Fine by me.") && !plain.contains("secret clause") && !plain.contains("multipart/encrypted"), "{plain}");
         draft.kind = DraftKind::Forward;
-        assert!(matches!(build_draft_with(&keys, &account, &draft, &tr, None), Err(BuildError::Other(SyncError::Message(m))) if m == tr.text("pgp-forward-needs-encryption", None)));
+        assert!(matches!(build_draft_with(&keys, &account, &draft, &tr, None, &[]), Err(BuildError::Other(SyncError::Message(m))) if m == tr.text("pgp-forward-needs-encryption", None)));
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -1211,15 +1250,15 @@ mod tests {
         std::fs::write(&bobs, pgp::seal_message(LEASE.as_bytes(), &[&bob[0]]).unwrap()).unwrap();
         let account: Account = toml::from_str("id = \"me\"\naddress = \"me@example.org\"\nname = \"Me\"\n").unwrap();
         let tr = Translator::new("en");
-        let outgoing = build_draft_with(&keys, &account, &answer_to(&mine), &tr, None).unwrap();
+        let outgoing = build_draft_with(&keys, &account, &answer_to(&mine), &tr, None, &[]).unwrap();
         assert!(as_jane_reads(&outgoing.raw, &jane_keys).contains("The secret clause is on page four."));
         assert!(!String::from_utf8_lossy(&outgoing.raw).contains("secret clause"));
-        let unquoted = build_draft_with(&keys, &account, &answer_to(&bobs), &tr, None).unwrap();
+        let unquoted = build_draft_with(&keys, &account, &answer_to(&bobs), &tr, None, &[]).unwrap();
         let read = as_jane_reads(&unquoted.raw, &jane_keys);
         assert!(read.contains("Fine by me.") && !read.contains("secret clause"), "{read}");
         let mut forward = answer_to(&bobs);
         forward.kind = DraftKind::Forward;
-        assert!(matches!(build_draft_with(&keys, &account, &forward, &tr, None), Err(BuildError::Other(SyncError::Message(m))) if m == tr.text("pgp-forward-locked", None)));
+        assert!(matches!(build_draft_with(&keys, &account, &forward, &tr, None, &[]), Err(BuildError::Other(SyncError::Message(m))) if m == tr.text("pgp-forward-locked", None)));
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
