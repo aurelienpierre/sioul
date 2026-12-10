@@ -360,11 +360,11 @@ fn change(own: &mut Book, others: &[Book], logbook: &Logbook, wanted: &[Want], n
     }
     own.claims.retain(|c| if c.done == 0 { wanted.iter().any(|w| w.object == c.object) } else { done_counts(c, now) });
     for want in wanted {
-        match own.claims.iter_mut().find(|c| c.object == want.object && c.done == 0) {
-            Some(claim) => claim.work.clone_from(&want.work),
-            // Done here already: never claimed again while that "done" counts.
-            None if own.claims.iter().any(|c| c.object == want.object && done_counts(c, now)) => {}
-            None => own.claims.push(Claim { object: want.object.clone(), at: now, done: 0, work: want.work.clone() }),
+        if let Some(claim) = own.claims.iter_mut().find(|c| c.object == want.object && c.done == 0) {
+            claim.work.clone_from(&want.work);
+        } else if !own.claims.iter().any(|c| c.object == want.object && done_counts(c, now)) {
+            // Never claimed again while a "done" here still counts.
+            own.claims.push(Claim { object: want.object.clone(), at: now, done: 0, work: want.work.clone() });
         }
     }
     own.seen = others.iter().filter(|b| b.claims.iter().any(|c| c.done == 0)).map(|b| (b.device.clone(), b.beat)).collect();
