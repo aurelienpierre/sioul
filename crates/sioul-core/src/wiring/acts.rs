@@ -129,10 +129,29 @@ pub struct Act {
     /// reads the line without it.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub was: String,
+    /// An automatic reply owed while your devices settle which one sends it
+    /// (`OWED`, written when it was planned: an older Sioul reads it as a
+    /// reply sent, and neither answers that sender again nor takes that
+    /// message over); and, on a line of its own whose act is "", how it
+    /// ended (`SENT`, `FAILED`, `GIVEN_UP`, `ELSEWHERE`). Read together
+    /// (`Acts::of`), the owed line says how it ended.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub owed: String,
     /// The device whose log it is in (its file's name), as read; never written.
     #[serde(skip)]
     pub device: String,
 }
+
+/// An automatic reply owed, not sent yet (`Act::owed`).
+pub const OWED: &str = "owed";
+/// An owed reply sent.
+pub const SENT: &str = "sent";
+/// An owed reply the sending server refused, or that could not be written.
+pub const FAILED: &str = "failed";
+/// An owed reply no device could send within a day, or whose account went.
+pub const GIVEN_UP: &str = "given-up";
+/// An owed reply another device sent, or the rule turned off meanwhile: nothing to say.
+pub const ELSEWHERE: &str = "elsewhere";
 
 /// The act of a line that says a paper's mark "not checked" came off for
 /// good (`result` names the paper): an antivirus read it clean, or its file
@@ -213,6 +232,14 @@ impl Acts {
     /// From lines already read, oldest first.
     pub fn of(mut all: Vec<Act>) -> Acts {
         all.sort_by_key(|a| a.at);
+        // An owed reply's line says how it ended, by its device's later line (the last).
+        let ends: std::collections::HashMap<(String, String, String), String> = all.iter().filter(|a| a.act.is_empty() && !a.owed.is_empty()).map(|a| ((a.device.clone(), a.rule.clone(), a.object.clone()), a.owed.clone())).collect();
+        for act in all.iter_mut().filter(|a| a.owed == OWED) {
+            if let Some(end) = ends.get(&(act.device.clone(), act.rule.clone(), act.object.clone())) {
+                act.wrote = end == SENT;
+                act.owed.clone_from(end);
+            }
+        }
         let pair = |a: &Act| (a.rule.clone(), a.object.clone());
         let touched = all.iter().filter(|a| a.pending.is_empty()).map(pair).collect();
         let undone = all.iter().filter(|a| a.undone).map(pair).collect();
@@ -290,8 +317,10 @@ impl Acts {
 
     /// A rule's acts, newest first, `limit` at most, each with whether it
     /// was undone since: what it did lately.
+    /// An owed reply still owed, or sent by another device (whose own line
+    /// says it), is not among them.
     pub fn lately(&self, rule: &str, limit: usize) -> Vec<(&Act, bool)> {
-        self.all.iter().rev().filter(|a| a.rule == rule && !a.undone && !a.act.is_empty() && a.pending.is_empty()).take(limit).map(|a| (a, self.undone(rule, &a.object))).collect()
+        self.all.iter().rev().filter(|a| a.rule == rule && !a.undone && !a.act.is_empty() && a.pending.is_empty() && a.owed != OWED && a.owed != ELSEWHERE).take(limit).map(|a| (a, self.undone(rule, &a.object))).collect()
     }
 
     /// A rule's refusals waiting to be tried again, newest first: what the
@@ -354,5 +383,28 @@ mod tests {
         let done = Acts::of(vec![paper(1, "p1"), paper(1, "p2"), mark(2, "p1", true, false, "phone"), mark(3, "p1", false, true, "desk")]);
         assert!(done.to_take_back("desk").is_empty(), "taken back once");
         let _ = std::fs::remove_dir_all(&folder);
+    }
+
+    /// An automatic reply owed while the devices settle which one sends it:
+    /// its line, written when it was planned, counts as touched and as a
+    /// reply to that sender (an older Sioul reads it as sent), stays out of
+    /// what the rule did lately while owed, and says how it ended once its
+    /// device's later line says it; another device's line never ends it.
+    #[test]
+    fn an_owed_reply_says_how_it_ended() {
+        let owed = |device: &str| Act { at: 1, rule: "away".into(), object: "mid:m@example.org".into(), act: "reply".into(), result: "sender:s".into(), wrote: true, depth: 1, owed: OWED.into(), device: device.into(), ..Act::default() };
+        let end = |device: &str, how: &str| Act { at: 2, rule: "away".into(), object: "mid:m@example.org".into(), result: "sender:s".into(), owed: how.into(), device: device.into(), ..Act::default() };
+        let line = serde_json::to_string(&Act { device: String::new(), ..owed("") }).unwrap();
+        assert_eq!(line, r#"{"at":1,"rule":"away","object":"mid:m@example.org","act":"reply","result":"sender:s","wrote":true,"depth":1,"owed":"owed"}"#);
+        let waiting = Acts::of(vec![owed("phone"), end("desk", SENT)]);
+        assert!(waiting.touched("away", "mid:m@example.org"));
+        assert!(waiting.all[0].wrote && waiting.all[0].owed == OWED, "another device's line ends nothing here");
+        assert!(waiting.lately("away", 5).is_empty(), "owed: not said as done");
+        let sent = Acts::of(vec![owed("phone"), end("phone", SENT)]);
+        assert!(sent.all[0].wrote && sent.lately("away", 5).len() == 1);
+        let lost = Acts::of(vec![owed("phone"), end("phone", GIVEN_UP)]);
+        assert!(!lost.all[0].wrote && lost.lately("away", 5).len() == 1, "said as not sent");
+        let elsewhere = Acts::of(vec![owed("phone"), end("phone", ELSEWHERE)]);
+        assert!(!elsewhere.all[0].wrote && elsewhere.lately("away", 5).is_empty(), "the other device's line says it");
     }
 }
