@@ -470,7 +470,7 @@ fn settle_owed(path: &Path, account: &Account, here: &OwedHere, sharing: &Sharin
                 let mut wanted: Vec<crate::claims::Want> = Vec::new();
                 for reply in owed.replies.iter().filter(|r| running(*r)) {
                     if !wanted.iter().any(|w| w.object == reply.sender_key) {
-                        wanted.push(crate::claims::Want { object: reply.sender_key.clone(), work: serde_json::to_value(reply).ok() });
+                        wanted.push(crate::claims::Want { object: reply.sender_key.clone(), work: serde_json::to_value(reply).ok(), after: 0 });
                     }
                 }
                 match logbook.pass(&wanted, now) {

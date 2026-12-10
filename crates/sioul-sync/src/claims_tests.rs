@@ -4,8 +4,8 @@
 //! The logbook of claims on objects (`claims`), with devices as they run: a
 //! computer whose sync app sends its page within a minute and that pulls
 //! each minute, a laptop at rest pulling every ten minutes, a phone that
-//! pulls, passes and sends at its quarter-hour step, clocks two minutes
-//! apart, a sync app that lags, a device asleep overnight, one that stops
+//! pulls, passes and sends at its quarter-hour step (or every 35 minutes,
+//! stretched by the system), clocks minutes or an hour apart, a sync app that lags, a device asleep overnight, one that stops
 //! for good, one that hears nothing. Each device has its own copy of the
 //! folder; the server's copy is a folder of its own; a page reaches the
 //! server and the others' copies only as each device's pace carries it.
@@ -90,11 +90,14 @@ impl Dev {
 struct World {
     root: PathBuf,
     devs: Vec<Dev>,
+    /// The pace a device asks for (`Logbook::every`), when its steps come at
+    /// another (`Dev::every`); else its steps' own.
+    paces: BTreeMap<&'static str, i64>,
 }
 
 impl World {
     fn new(name: &str, devs: Vec<Dev>) -> World {
-        World { root: base(name), devs }
+        World { root: base(name), devs, paces: BTreeMap::new() }
     }
 
     fn server(&self) -> PathBuf {
@@ -106,7 +109,8 @@ impl World {
     }
 
     fn logbook(&self, dev: &Dev) -> Logbook {
-        Logbook { folder: self.folder(dev.id), key: KEY, device: dev.id.to_string(), name: dev.name.to_string(), every: dev.every, kept: self.root.join(format!("{}.kept.json", dev.id)) }
+        let every = self.paces.get(dev.id).copied().unwrap_or(dev.every);
+        Logbook { folder: self.folder(dev.id), key: KEY, device: dev.id.to_string(), name: dev.name.to_string(), every, kept: self.root.join(format!("{}.kept.json", dev.id)) }
     }
 
     fn pull(&self, dev: &Dev) {
@@ -151,7 +155,7 @@ impl World {
     fn pass(&mut self, i: usize, t: i64) {
         let logbook = self.logbook(&self.devs[i]);
         let now = T0 + t + self.devs[i].offset;
-        let wanted: Vec<Want> = self.devs[i].wants.iter().map(|o| Want { object: o.to_string(), work: Some(serde_json::json!({"for": o})) }).collect();
+        let wanted: Vec<Want> = self.devs[i].wants.iter().map(|o| Want { object: o.to_string(), work: Some(serde_json::json!({"for": o})), after: 0 }).collect();
         let passed = logbook.pass(&wanted, now).unwrap();
         let mut wrote = passed.wrote;
         let dev = &mut self.devs[i];
@@ -211,18 +215,18 @@ fn a_claim_taken_is_respected() {
 }
 
 /// Desk, laptop and phone all want one object at once, their first looks
-/// and clocks apart in every way tried, their pages carried at their own
-/// paces (a sync app within a minute or two, pulls each minute or every ten,
-/// a phone at its step): one act, always, within two hours.
+/// apart in every way tried, their clocks up to an hour apart either way,
+/// their pages carried at their own paces (a sync app within a minute or
+/// two, pulls each minute or every ten, a phone at its step): one act,
+/// always, within two hours.
 #[test]
 fn devices_as_they_run_act_once() {
     let firsts = [0, MINUTE, 5 * MINUTE, 7 * MINUTE + 30, 14 * MINUTE + 30];
-    let offsets = [-SKEW, 0, SKEW];
     let mut tried = 0;
     for (a, fa) in firsts.iter().enumerate() {
         for fb in firsts.iter().skip(a % 2) {
-            for oa in offsets {
-                for ob in offsets {
+            for oa in [-HOUR, -5 * MINUTE, 0, 5 * MINUTE, HOUR] {
+                for ob in [-5 * MINUTE, SKEW, HOUR] {
                     let fc = (fa + fb) % (15 * MINUTE);
                     let mut world = World::new(&format!("as-they-run-{tried}"), vec![
                         Dev::desk().with(|d| {
@@ -249,7 +253,61 @@ fn devices_as_they_run_act_once() {
             }
         }
     }
-    assert!(tried > 50);
+    assert!(tried > 300);
+}
+
+/// The review's case of 11 December 2026 (N1): the laptop's clock five
+/// minutes ahead of the desk's (or behind it, or an hour either way), the
+/// laptop pulling at rest every ten minutes, the desk taking over what is
+/// left behind. The laptop owes a reply and claims its sender; the desk,
+/// whose fresh pages of the laptop say a time to come, never takes its work
+/// over while it answers: one act, the laptop's. Both owing it: one act too.
+#[test]
+fn clocks_apart_never_act_twice() {
+    for offset in [5 * MINUTE, -5 * MINUTE, HOUR, -HOUR] {
+        for both in [false, true] {
+            let mut world = World::new(&format!("clocks-{offset}-{both}"), vec![
+                Dev::desk().with(|d| {
+                    d.first = MINUTE;
+                    d.takes_over = true;
+                    if both {
+                        d.wants = vec![X];
+                    }
+                }),
+                Dev::laptop().with(|d| {
+                    d.offset = offset;
+                    d.wants = vec![X];
+                }),
+            ]);
+            world.run(0, 4 * HOUR);
+            let acts = world.acts(X);
+            assert_eq!(acts.len(), 1, "offset {offset}, both {both}: {acts:?}");
+            assert!(acts[0].1 <= 2 * HOUR, "offset {offset}, both {both}: {acts:?}");
+            if !both {
+                assert_eq!(acts[0].0, "laptop", "offset {offset}: never taken over while it answers");
+            }
+        }
+    }
+}
+
+/// A phone whose steps the system stretches to 35 minutes, alone with an
+/// idle desk that passes at its watcher's pace (the review's N4): its pace
+/// said in its page follows its steps, so it neither starts over at each
+/// step nor holds its work out of reach; it acts, once, within three hours.
+#[test]
+fn a_phone_stepping_slowly_still_acts() {
+    for gap in [31 * MINUTE, 35 * MINUTE, 46 * MINUTE] {
+        let mut world = World::new(&format!("slow-phone-{gap}"), vec![Dev::desk().with(|d| d.takes_over = true), Dev::phone().with(|d| {
+            d.every = gap;
+            d.wants = vec![X];
+        })]);
+        // The phone still asks for its quarter of an hour: its steps alone come later.
+        world.paces.insert(world.devs[1].id, 15 * MINUTE);
+        world.run(0, 4 * HOUR);
+        let acts = world.acts(X);
+        assert_eq!(acts.len(), 1, "steps {gap}: {acts:?}");
+        assert!(acts[0].1 <= 3 * HOUR, "steps {gap}: {acts:?}");
+    }
 }
 
 /// A sync app that sends the laptop's page twenty-five minutes late, and a
@@ -339,19 +397,19 @@ fn a_device_deaf_one_way_never_doubles() {
 #[test]
 fn a_tie_goes_to_one_device() {
     let claim = |at| Claim { object: X.into(), at, done: 0, work: None };
-    let book = |id: &str, at, seen: &[(&str, i64)]| Book { format: FORMAT, device: id.into(), name: id.into(), beat: 100, every: COMPUTER_EVERY, up: 100 - CARRY, claims: vec![claim(at)], seen: seen.iter().map(|(d, s)| (d.to_string(), *s)).collect(), pad: String::new() };
+    let book = |id: &str, at, seen: &[(&str, i64)]| Book { format: FORMAT, device: id.into(), name: id.into(), beat: 100, every: COMPUTER_EVERY, up: 100 - CARRY, claims: vec![claim(at)], seen: seen.iter().map(|(d, s)| (d.to_string(), *s)).collect(), pad: String::new(), heard: 100 };
     let books = [book("a", 100, &[("b", 100)]), book("b", 100, &[("a", 100)])];
-    assert_eq!(standing(&books, "a", X, 100), Standing::Act);
-    assert_eq!(standing(&books, "b", X, 100), Standing::Elsewhere("a".into()));
+    assert_eq!(standing(&books, "a", X, 0, 100), Standing::Act);
+    assert_eq!(standing(&books, "b", X, 0, 100), Standing::Elsewhere("a".into()));
     let books = [book("a", 100, &[("b", 100)]), book("b", 99, &[("a", 100)])];
-    assert_eq!(standing(&books, "a", X, 100), Standing::Elsewhere("b".into()));
-    assert_eq!(standing(&books, "b", X, 100), Standing::Act);
+    assert_eq!(standing(&books, "a", X, 0, 100), Standing::Elsewhere("b".into()));
+    assert_eq!(standing(&books, "b", X, 0, 100), Standing::Act);
     // Not acknowledged by a device that answers: wait.
     let books = [book("a", 100, &[]), book("b", 200, &[])];
-    assert_eq!(standing(&books, "a", X, 100), Standing::Waiting);
+    assert_eq!(standing(&books, "a", X, 0, 100), Standing::Waiting);
     // A claim far older than `most` holds nobody back, its device answering or not.
     let books = [book("a", 100 - most(COMPUTER_EVERY) - 1, &[("b", 100)]), book("b", 100, &[("a", 100)])];
-    assert_eq!(standing(&books, "b", X, 100), Standing::Act);
+    assert_eq!(standing(&books, "b", X, 0, 100), Standing::Act);
 }
 
 /// A stop between the "done" and the act itself: the act is lost, never done
@@ -363,7 +421,7 @@ fn a_stop_between_the_claim_and_the_act_acts_once() {
         d.wants = vec![X];
     })]);
     let desk = world.logbook(&world.devs[0]);
-    let x = [Want { object: X.into(), work: None }];
+    let x = [Want { object: X.into(), work: None, after: 0 }];
     assert_eq!(desk.pass(&x, T0).unwrap().standing[X], Standing::Waiting, "not before it answered for `CARRY`");
     assert_eq!(desk.pass(&x, T0 + CARRY).unwrap().standing[X], Standing::Act, "nobody else answers");
     desk.done(&[X.to_string()], T0 + CARRY).unwrap();
@@ -381,7 +439,7 @@ fn a_stop_between_the_claim_and_the_act_acts_once() {
 fn a_long_page_leaves_the_oldest_works_out() {
     let root = base("long");
     let logbook = Logbook { folder: root.clone(), key: KEY, device: "0a".into(), name: "desk".into(), every: COMPUTER_EVERY, kept: root.join("kept.json") };
-    let wanted: Vec<Want> = (0..150).map(|n| Want { object: format!("sender:{n:032}"), work: Some(serde_json::json!({"text": "x".repeat(2000)})) }).collect();
+    let wanted: Vec<Want> = (0..150).map(|n| Want { object: format!("sender:{n:032}"), work: Some(serde_json::json!({"text": "x".repeat(2000)})), after: 0 }).collect();
     logbook.pass(&wanted, T0).unwrap();
     let size = std::fs::metadata(page(&root, "0a")).unwrap().len();
     assert!(size <= crate::share::SMALL_FILE, "{size}");

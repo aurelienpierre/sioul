@@ -17,18 +17,29 @@
 //!
 //! A page says the device (the sharing's own id, `share::Here::id`, a UUID
 //! made once per machine), its name, when it last wrote its page (`beat`),
-//! how often it looks again (`every`) and since when it answers without a
-//! break (`up`); its claims: an object's UID, when it was claimed (`at`),
+//! how often it looks again (`every`: the pace asked of it, or the pace its
+//! passes really come at when slower, `Logbook::pace`) and since when it
+//! answers without a break (`up`); its claims: an object's UID, when it was claimed (`at`),
 //! when the act was done (`done`), and the work itself (`work`, sealed with
 //! the page) so that another device can do it if this one goes away; and, of
 //! each other device that holds claims, the last version of its page this
 //! one read (`seen`: that page's `beat`), its acknowledgement. A device that
 //! may act on what the others act on writes its page at each of its passes.
 //!
+//! No device ever compares another device's times with its own clock: each
+//! keeps, for every other page, when it first read that page's current beat
+//! (on its own clock, `Book::heard`, kept in its own copy, never shared), and
+//! judges how long ago that device spoke from it; a time a page states (a
+//! claim, a "done") is aged on that page's own clock, from its beat, plus the
+//! time since that beat was first read here (`age`). Clocks hours apart then
+//! read alike; a page whose beat is ahead of this clock (`ahead`) counts as
+//! fresh, and its work is never taken over.
+//!
 //! How every device reads the logbook (`standing`):
-//! - an object done by any device within `DONE_KEPT` is done: never again;
-//! - a claim holds while its device answers (its beat within `lapse` of its
-//!   `every`) and for `most` at the longest after it was made;
+//! - an object done by any device within `DONE_KEPT` (and since the time
+//!   the one who asks gives, `Want::after`) is done: never again;
+//! - a claim holds while its device answers (its beat first read here within
+//!   `lapse` of its `every`) and for `most` at the longest after it was made;
 //! - among the claims that hold, the earliest made wins, ties to the smaller
 //!   device id; the others wait;
 //! - the winner acts only once every other device that answers acknowledged
@@ -97,6 +108,11 @@ const MOST: usize = 200;
 /// here), so that the sealed page stays under `share::SMALL_FILE`.
 const PAGE_MOST: usize = 40 << 10;
 
+/// The slowest pace a device says it looks at, from the time between its
+/// own passes (`Logbook::pace`): a longer silence is a silence (asleep,
+/// switched off), not its pace.
+const PACE_MOST: i64 = 2 * 3600;
+
 /// A device's page of the logbook.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Book {
@@ -127,6 +143,37 @@ pub struct Book {
     /// The file's size changed at each writing (`share::pad_for`): read by nobody.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub pad: String,
+    /// When this version of the page (its `beat`) was first read here, on
+    /// this device's clock; for this device's own page, its beat. Never
+    /// written into the page: each reader keeps its own (`Kept::heard`).
+    #[serde(skip)]
+    pub heard: i64,
+}
+
+/// This device's own copy of its page, with what it keeps of the others
+/// (`Logbook::kept`, never shared).
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+struct Kept {
+    #[serde(flatten)]
+    book: Book,
+    /// Of each other device, the beat of its page last read here, and when
+    /// that beat was first read (this device's clock).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    heard: BTreeMap<String, Heard>,
+    /// When this device last wrote its page (its clock, as it was: its beat
+    /// may be ahead of it after a clock set back).
+    #[serde(default)]
+    wrote: i64,
+    /// When it last passed (its clock): the time between two passes is its pace.
+    #[serde(default)]
+    passed: i64,
+}
+
+/// Another device's page as last read here: its beat, first read then.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+struct Heard {
+    beat: i64,
+    at: i64,
 }
 
 /// A claim on one object, or its "done".
@@ -154,6 +201,10 @@ fn is_zero(n: &i64) -> bool {
 pub struct Want {
     pub object: String,
     pub work: Option<serde_json::Value>,
+    /// A "done" counts only from then on (this device's clock): one older
+    /// is of another round (an automatic reply a day later, for a rule that
+    /// answers once a day); 0, any.
+    pub after: i64,
 }
 
 /// Where an object stands for one device.
@@ -185,21 +236,35 @@ pub fn most(every: i64) -> i64 {
     2 * lapse(every)
 }
 
-/// Whether a device answers, as its page says at `now`: its beat within its
-/// `lapse`; a beat far ahead of `now` (a clock set wrong) holds nothing.
+/// How long before `now` (this device's clock) `book`'s device did what its
+/// page dates `t` (its own clock): from `t` to its beat on its clock, then
+/// the time since that beat was first read here. Never one clock against
+/// the other; a page's delay on its way only makes it look younger.
+pub fn age(book: &Book, t: i64, now: i64) -> i64 {
+    (book.beat - t) + (now - book.heard)
+}
+
+/// Whether `book`'s beat is ahead of this device's clock at `now` by more
+/// than two clocks may differ: its clock is set otherwise.
+pub fn ahead(book: &Book, now: i64) -> bool {
+    book.beat - now > SKEW
+}
+
+/// Whether a device answers, as its page reads at `now`: its beat first
+/// read here within its `lapse`; a beat ahead of this clock counts as fresh.
 pub fn answering(book: &Book, now: i64) -> bool {
-    let since = now - book.beat;
-    book.beat != 0 && since <= lapse(book.every) && since >= -SKEW
+    book.beat != 0 && (now - book.heard <= lapse(book.every) || ahead(book, now))
 }
 
 /// Whether another device's claim still holds its object at `now`.
 fn holds(book: &Book, claim: &Claim, now: i64) -> bool {
-    claim.done == 0 && answering(book, now) && (-SKEW..=most(book.every)).contains(&(now - claim.at))
+    claim.done == 0 && answering(book, now) && age(book, claim.at, now) <= most(book.every)
 }
 
-/// Whether a "done" still counts at `now`.
-fn done_counts(claim: &Claim, now: i64) -> bool {
-    claim.done != 0 && now - claim.done <= DONE_KEPT && claim.done - now <= LAPSE
+/// Whether a "done" of `book` still counts at `now`, and was done at
+/// `after` or later (this device's clock; 0: whenever).
+fn done_counts(book: &Book, claim: &Claim, after: i64, now: i64) -> bool {
+    claim.done != 0 && age(book, claim.done, now) <= DONE_KEPT && now - age(book, claim.done, now) >= after
 }
 
 /// Whether every other device that answers acknowledged `own`'s claim made
@@ -211,9 +276,10 @@ pub fn acknowledged(books: &[Book], own: &Book, at: i64, now: i64) -> bool {
     books.iter().filter(|b| b.device != own.device && answering(b, now)).all(|other| other.seen.get(&own.device).is_some_and(|seen| *seen >= at))
 }
 
-/// Where `object` stands for `device`, as every page of the logbook says at `now`.
-pub fn standing(books: &[Book], device: &str, object: &str, now: i64) -> Standing {
-    if let Some(book) = books.iter().find(|b| b.claims.iter().any(|c| c.object == object && done_counts(c, now))) {
+/// Where `object` stands for `device`, as every page of the logbook says at
+/// `now`, a "done" counting from `after` on (`Want::after`).
+pub fn standing(books: &[Book], device: &str, object: &str, after: i64, now: i64) -> Standing {
+    if let Some(book) = books.iter().find(|b| b.claims.iter().any(|c| c.object == object && done_counts(b, c, after, now))) {
         return Standing::Done(book.name.clone());
     }
     let own = books.iter().find(|b| b.device == device);
@@ -325,33 +391,33 @@ fn write(folder: &Path, key: &[u8; 32], book: &Book) -> Result<(), String> {
 }
 
 /// This device's page changed for one pass at `now`, without writing it.
-/// - After a silence the others may have stopped waiting for (its last beat
-///   more than its `lapse` less `CARRY` ago), or a claim near the end of its
-///   `most`: its claims made anew, behind whatever the others claimed since.
+/// - After a silence the others may have stopped waiting for (`silent`), or
+///   a claim near the end of its `most` (at the pace `every` its last page
+///   said, or the one it says now when shorter): its claims made anew,
+///   behind whatever the others claimed since.
 /// - Its claims on what it no longer wants given back; its "done" past
 ///   `DONE_KEPT` dropped.
 /// - What it wants and has not claimed, claimed (whoever holds it: the
-///   earliest claim wins), each with its work as given.
+///   earliest claim wins), each with its work as given; one done here
+///   since the want's `after` is not claimed again.
 /// - Of each other device that holds claims, the version of its page read
 ///   now (`seen`).
 /// - Every claim kept, then the newest "done", `MOST` in all.
 ///
 /// Returns whether anything changed.
-fn change(own: &mut Book, others: &[Book], logbook: &Logbook, wanted: &[Want], now: i64) -> bool {
+fn change(own: &mut Book, others: &[Book], wanted: &[Want], silent: bool, every: i64, now: i64) -> bool {
     let before = (own.claims.clone(), own.seen.clone());
-    let every = logbook.every;
-    let silent = own.beat != 0 && was_silent(own, every, now);
     for claim in own.claims.iter_mut().filter(|c| c.done == 0) {
         if silent || now - claim.at > most(every) - CARRY - SKEW || claim.at - now > SKEW {
             claim.at = now;
         }
     }
-    own.claims.retain(|c| if c.done == 0 { wanted.iter().any(|w| w.object == c.object) } else { done_counts(c, now) });
+    let mine = own.clone();
+    own.claims.retain(|c| if c.done == 0 { wanted.iter().any(|w| w.object == c.object) } else { done_counts(&mine, c, 0, now) });
     for want in wanted {
         if let Some(claim) = own.claims.iter_mut().find(|c| c.object == want.object && c.done == 0) {
             claim.work.clone_from(&want.work);
-        } else if !own.claims.iter().any(|c| c.object == want.object && done_counts(c, now)) {
-            // Never claimed again while a "done" here still counts.
+        } else if !mine.claims.iter().any(|c| c.object == want.object && done_counts(&mine, c, want.after, now)) {
             own.claims.push(Claim { object: want.object.clone(), at: now, done: 0, work: want.work.clone() });
         }
     }
@@ -363,61 +429,127 @@ fn change(own: &mut Book, others: &[Book], logbook: &Logbook, wanted: &[Want], n
     (own.claims.clone(), own.seen.clone()) != before
 }
 
-/// Whether `own` comes back at `now` from a silence the others may have
-/// stopped waiting for (its last beat more than its `lapse` less `CARRY`
-/// ago), or from a clock set back.
-fn was_silent(own: &Book, every: i64, now: i64) -> bool {
-    now - own.beat > lapse(own.every.max(every)) - CARRY - SKEW || own.beat - now > SKEW
+/// Whether this device comes back at `now` from a silence the others may
+/// have stopped waiting for: its last page written more than the `lapse` of
+/// the pace that page said, less `CARRY`, ago (its own clock, as it was when
+/// it wrote), or its clock set back since.
+fn silent(kept: &Kept, now: i64) -> bool {
+    let wrote = if kept.wrote != 0 { kept.wrote } else { kept.book.beat };
+    wrote != 0 && (now - wrote > lapse(kept.book.every) - CARRY - SKEW || wrote - now > SKEW)
+}
+
+/// Each other page's `heard`: when its current beat was first read here
+/// (`Kept::heard`, `now` for a beat not read before); the devices no longer
+/// in the logbook forgotten. A time ahead of this clock (set back since)
+/// starts again from `now`.
+fn hear(heard: &mut BTreeMap<String, Heard>, others: &mut [Book], now: i64) {
+    heard.retain(|device, _| others.iter().any(|b| &b.device == device));
+    for book in others.iter_mut() {
+        let last = heard.entry(book.device.clone()).or_insert(Heard { beat: book.beat, at: now });
+        if last.beat != book.beat || last.at > now {
+            *last = Heard { beat: book.beat, at: now };
+        }
+        book.heard = last.at;
+    }
 }
 
 impl Logbook {
-    /// This device's page: its own copy, else the folder's.
-    fn own(&self, books: &[Book]) -> Book {
-        crate::files::read_to_string(&self.kept)
-            .ok()
-            .and_then(|text| serde_json::from_str::<Book>(&text).ok())
-            .filter(|b| b.device == self.device)
-            .or_else(|| books.iter().find(|b| b.device == self.device).cloned())
-            .unwrap_or_else(|| Book { device: self.device.clone(), ..Book::default() })
+    /// This device's own copy of its page, with what it keeps of the
+    /// others; the folder's copy of its page when that one is later (its
+    /// state folder restored from an older backup), what it keeps of the
+    /// others kept.
+    fn own(&self, books: &[Book]) -> Kept {
+        let kept = crate::files::read_to_string(&self.kept).ok().and_then(|text| serde_json::from_str::<Kept>(&text).ok()).filter(|k| k.book.device == self.device);
+        let folder = books.iter().find(|b| b.device == self.device);
+        let mut kept = match (kept, folder) {
+            (Some(kept), Some(folder)) if folder.beat > kept.book.beat => Kept { book: folder.clone(), ..kept },
+            (Some(kept), _) => kept,
+            (None, Some(folder)) => Kept { book: folder.clone(), ..Kept::default() },
+            (None, None) => Kept { book: Book { device: self.device.clone(), ..Book::default() }, ..Kept::default() },
+        };
+        kept.book.heard = kept.book.beat;
+        kept
     }
 
-    /// The page written: its own copy first, then the folder's.
-    fn keep(&self, own: &mut Book, now: i64) -> Result<(), String> {
-        if own.beat == 0 || own.up == 0 || was_silent(own, self.every, now) {
+    /// The pace this device says it looks at (`Book::every`), at a pass at
+    /// `now`: the one asked of it (`Logbook::every`), or slower, the time
+    /// since its last pass when its passes come further apart (a phone whose
+    /// steps the system stretches); a slower pace said once comes back down
+    /// by halves. A pass right after another (another account's, the same
+    /// round) or after a silence longer than `PACE_MOST` says nothing of it.
+    /// Whether this pass counts for the pace.
+    fn pace(&self, kept: &Kept, now: i64) -> (i64, bool) {
+        let said = if kept.book.every > 0 { kept.book.every } else { self.every };
+        let gap = now - kept.passed;
+        if kept.passed != 0 && gap < BEAT_AT_MOST && gap >= 0 {
+            return (said, false);
+        }
+        let coming_down = (said + self.every) / 2;
+        let gap = if kept.passed != 0 && gap <= PACE_MOST { gap } else { 0 };
+        (self.every.max(gap).max(coming_down), true)
+    }
+
+    /// Its own copy written (never shared).
+    fn save(&self, kept: &Kept) -> Result<(), String> {
+        if let Some(parent) = self.kept.parent() {
+            let _ = crate::files::create_dir_all(parent);
+        }
+        let plain = serde_json::to_string(&Kept { book: Book { pad: String::new(), ..kept.book.clone() }, ..kept.clone() }).map_err(|e| e.to_string())?;
+        crate::files::write(&self.kept, plain).map_err(|e| e.to_string())
+    }
+
+    /// The page written at `now`: its own copy first, then the folder's.
+    /// Back from a silence (`silent`), or new, it answers again from `now` on.
+    fn keep(&self, kept: &mut Kept, silent: bool, now: i64) -> Result<(), String> {
+        let own = &mut kept.book;
+        if own.beat == 0 || own.up == 0 || silent {
             own.up = now;
         }
         own.format = FORMAT;
         own.name = self.name.clone();
-        own.every = self.every;
-        own.beat = if own.beat == 0 { now } else { now.max(own.beat + 1) };
-        if let Some(parent) = self.kept.parent() {
-            let _ = crate::files::create_dir_all(parent);
+        if own.every <= 0 {
+            own.every = self.every;
         }
-        let plain = serde_json::to_string(&Book { pad: String::new(), ..own.clone() }).map_err(|e| e.to_string())?;
-        crate::files::write(&self.kept, plain).map_err(|e| e.to_string())?;
-        write(&self.folder, &self.key, own)
+        own.beat = if own.beat == 0 { now } else { now.max(own.beat + 1) };
+        own.heard = own.beat;
+        kept.wrote = now;
+        self.save(kept)?;
+        write(&self.folder, &self.key, &kept.book)
     }
 
     /// One pass of this device over `wanted`, every object it intends to act
     /// on (all of them, not only this pass's: a claim on an object no longer
-    /// wanted is given back): its page changed (`change`), then written when
-    /// it changed or its beat is `BEAT_AT_MOST` old (a device that may act on
-    /// what the others act on says at each pass that it answers, so that
-    /// they wait for its word); where each wanted object stands after it,
-    /// and the others' work left behind (`Passed::orphans`).
+    /// wanted is given back): when each other page's beat was first read
+    /// noted (`hear`); its pace (`pace`); its page changed (`change`), then
+    /// written when it changed or it was written `BEAT_AT_MOST` ago (a device
+    /// that may act on what the others act on says at each pass that it
+    /// answers, so that they wait for its word), its own copy at each pass;
+    /// where each wanted object stands after it, and the others' work left
+    /// behind (`Passed::orphans`).
     pub fn pass(&self, wanted: &[Want], now: i64) -> Result<Passed, String> {
         let books = read(&self.folder, &self.key);
-        let mut own = self.own(&books);
-        let others: Vec<Book> = books.into_iter().filter(|b| b.device != self.device).collect();
-        let changed = change(&mut own, &others, self, wanted, now);
-        let due = now - own.beat >= BEAT_AT_MOST || now < own.beat;
-        let wrote = changed || due || own.name != self.name || own.every != self.every;
+        let mut kept = self.own(&books);
+        let mut others: Vec<Book> = books.into_iter().filter(|b| b.device != self.device).collect();
+        hear(&mut kept.heard, &mut others, now);
+        let silent = kept.book.beat != 0 && silent(&kept, now);
+        let (every, counts) = self.pace(&kept, now);
+        let said = if kept.book.every > 0 { kept.book.every } else { every };
+        let changed = change(&mut kept.book, &others, wanted, silent, said.min(every), now);
+        let last = if kept.wrote != 0 { kept.wrote } else { kept.book.beat };
+        let due = now - last >= BEAT_AT_MOST || now < last;
+        let wrote = changed || due || kept.book.name != self.name || kept.book.every != every;
+        if counts {
+            kept.passed = now;
+        }
         if wrote {
-            self.keep(&mut own, now)?;
+            kept.book.every = every;
+            self.keep(&mut kept, silent, now)?;
+        } else {
+            self.save(&kept)?;
         }
         let mut all = others;
-        all.push(own);
-        let standing = wanted.iter().map(|w| (w.object.clone(), standing(&all, &self.device, &w.object, now))).collect();
+        all.push(kept.book);
+        let standing = wanted.iter().map(|w| (w.object.clone(), standing(&all, &self.device, &w.object, w.after, now))).collect();
         let orphans = orphans(&all, &self.device, wanted, now);
         Ok(Passed { standing, wrote, orphans })
     }
@@ -427,30 +559,34 @@ impl Logbook {
     /// done twice. Their work goes with the claim.
     pub fn done(&self, objects: &[String], now: i64) -> Result<(), String> {
         let books = read(&self.folder, &self.key);
-        let mut own = self.own(&books);
+        let mut kept = self.own(&books);
         for object in objects {
-            match own.claims.iter_mut().find(|c| &c.object == object && c.done == 0) {
+            match kept.book.claims.iter_mut().find(|c| &c.object == object && c.done == 0) {
                 Some(claim) => {
                     claim.done = now;
                     claim.work = None;
                 }
-                None => own.claims.push(Claim { object: object.clone(), at: now, done: now, work: None }),
+                None => kept.book.claims.push(Claim { object: object.clone(), at: now, done: now, work: None }),
             }
         }
-        self.keep(&mut own, now)
+        self.keep(&mut kept, false, now)
     }
 }
 
-/// The work of the claims that no longer hold, on objects nobody did and
-/// nobody else holds, that `device` does not claim itself.
+/// The work of the claims that no longer hold, on objects nobody did since
+/// they were claimed and nobody else holds, that `device` does not claim
+/// itself; never from a page whose beat is ahead of this clock (`ahead`: its
+/// silence cannot be told).
 fn orphans(books: &[Book], device: &str, wanted: &[Want], now: i64) -> Vec<(String, serde_json::Value)> {
     let mut out: Vec<(String, serde_json::Value)> = Vec::new();
-    for book in books.iter().filter(|b| b.device != device) {
+    for book in books.iter().filter(|b| b.device != device && !ahead(b, now)) {
         for claim in book.claims.iter().filter(|c| c.done == 0 && !holds(book, c, now)) {
             let Some(work) = &claim.work else { continue };
             let object = claim.object.as_str();
+            // Claimed then, on this device's clock: a "done" before it was of another round.
+            let claimed = now - age(book, claim.at, now);
             let taken = wanted.iter().any(|w| w.object == object)
-                || books.iter().any(|b| b.claims.iter().any(|c| c.object == object && (done_counts(c, now) || (b.device != device && holds(b, c, now)))))
+                || books.iter().any(|b| b.claims.iter().any(|c| c.object == object && (done_counts(b, c, claimed, now) || (b.device != device && holds(b, c, now)))))
                 || out.iter().any(|(o, _)| o == object);
             if !taken {
                 out.push((object.to_string(), work.clone()));
