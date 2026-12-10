@@ -53,6 +53,9 @@ Panel {
     // Fields changed after the making, before the reading: saved once it is read.
     property bool unsaved: false
     readonly property var card: panel.detail ? panel.detail.card : null
+    // Its line among what did not reach its server, read with its details; null when it has none.
+    // (A page's stand-in for Sioul without it: none.)
+    readonly property var refused: panel.uid !== "" && panel.detail !== null && typeof panel.sioul.refusedOf === "function" ? JSON.parse(panel.sioul.refusedOf("sioul:task/" + panel.uid) || "null") : null
     // Its writes under way or failed (backend `taskwrites`, `taskSaves`: {saving, problem,
     // failed, to}): every change is written off the window's thread, on the task's own line.
     readonly property var save: panel.uid !== "" && typeof panel.sioul.taskSaves === "string" && panel.sioul.taskSaves !== "" ? (JSON.parse(panel.sioul.taskSaves)[panel.uid] || null) : null
@@ -630,6 +633,30 @@ Panel {
 
             width: scroll.availableWidth
             spacing: 10
+
+            // Not on its server yet (docs/client.md, "What did not reach its server"): one calm
+            // line, and Why, its card with the cause and the ways out (RefusedCard.qml).
+            RowLayout {
+                objectName: "taskRefused"
+                visible: !panel.making && panel.refused !== null
+                Layout.fillWidth: true
+                spacing: 6
+
+                Label {
+                    text: panel.sioul.text("refused-item-line") + "  ·"
+                    textFormat: Text.PlainText
+                    color: panel.theme.muted
+                }
+                Link {
+                    objectName: "taskRefusedWhy"
+                    theme: panel.theme
+                    text: panel.sioul.text("refused-item-why")
+                    onActivated: refusedCard.now().showEntry(panel.refused)
+                }
+                Item {
+                    Layout.fillWidth: true
+                }
+            }
 
             // Where it goes and what it is for, first (the test report of 30 November 2026): the list
             // decides who can see it, a list being shareable; what it is for, the hours it comes in.
@@ -2568,6 +2595,18 @@ Panel {
 
     // A step's menu (a right click, a long press), made the first time: its
     // details, or one place earlier or later among its task's steps.
+    // Its card among what did not reach its server: the cause and the ways out (RefusedCard.qml).
+    Later {
+        id: refusedCard
+
+        sourceComponent: Component {
+            RefusedCard {
+                sioul: panel.sioul
+                theme: panel.theme
+            }
+        }
+    }
+
     Later {
         id: stepMenu
 

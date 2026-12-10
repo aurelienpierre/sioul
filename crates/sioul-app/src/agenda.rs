@@ -872,6 +872,8 @@ pub(crate) fn setup(said: &std::collections::BTreeMap<String, crate::busytime::D
     let matrix = sioul_core::agendas::Matrix::of(&config, &agendas);
     let collections = sioul_core::vdir::collections(sioul_core::vdir::Kind::Calendars);
     let kept = kept_hidden();
+    // The calendars and lists holding an item that did not reach its server: their "Synced" leads to its line.
+    let refused: std::collections::BTreeSet<String> = sioul_core::refused::Log::load(&sioul_sync::unsent::log_path()).entries.iter().filter(|e| e.place == sioul_core::refused::Place::Calendars).map(|e| format!("{}/{}", e.account, e.collection)).collect();
     let rows: Vec<serde_json::Value> = agendas
         .iter()
         .map(|a| {
@@ -935,6 +937,8 @@ pub(crate) fn setup(said: &std::collections::BTreeMap<String, crate::busytime::D
                 "synced": synced.short,
                 "synced_full": synced.full,
                 "synced_warn": synced.warn,
+                // Its items that did not reach its server: "Which item…" opens their lines (RefusedLog.qml).
+                "refused": collection.is_some_and(|c| refused.contains(&format!("{}/{}", c.account, c.id))),
                 // Who sees it, as its server last answered on this device (none yet: null); asked again once the page shows.
                 "shared_with": crate::servers::last_sharing(&a.id),
                 // A calendar of busy blocks Sioul keeps for your availability (Agenda ⚙ ▸ Your availability), and for which.

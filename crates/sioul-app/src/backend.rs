@@ -1111,6 +1111,24 @@ pub mod qobject {
         #[qinvokable]
         fn put_back_copy(self: Pin<&mut Sioul>, file: &QString, into: &QString) -> QString;
 
+        /// What did not reach its server, item by item (`refused::log_json`): all (""), an
+        /// account's ("<account>"), or one calendar's or list's ("<account>/<id>"). JSON lines.
+        #[qinvokable]
+        fn refused_log(self: &Sioul, filter: &QString) -> QString;
+
+        /// One line of that log, by its key (`refused::entry_json`); "{}" once it left.
+        #[qinvokable]
+        fn refused_entry(self: &Sioul, key: &QString) -> QString;
+
+        /// An item's line, by its file or its address ("sioul:task/<UID>"); "" when it has none.
+        #[qinvokable]
+        fn refused_of(self: &Sioul, item: &QString) -> QString;
+
+        /// A way out taken for a line (`refused::act`): "" once done, said on the status
+        /// line with Undo where one exists; else what went wrong.
+        #[qinvokable]
+        fn refused_act(self: Pin<&mut Sioul>, key: &QString, way: &QString, arg: &QString) -> QString;
+
         /// A copy written in clear where a "Save" dialog answered `url`; what went wrong, else "".
         #[qinvokable]
         fn save_removed_copy(self: Pin<&mut Sioul>, file: &QString, url: &QString) -> QString;
@@ -7570,6 +7588,22 @@ impl qobject::Sioul {
 
     fn removed_copies(&self) -> QString {
         QString::from(&crate::servers::copies())
+    }
+
+    fn refused_log(&self, filter: &QString) -> QString {
+        QString::from(&crate::refused::log_json(&filter.to_string()))
+    }
+
+    fn refused_entry(&self, key: &QString) -> QString {
+        QString::from(&crate::refused::entry_json(&key.to_string()))
+    }
+
+    fn refused_of(&self, item: &QString) -> QString {
+        QString::from(&crate::refused::of_item(&item.to_string()))
+    }
+
+    fn refused_act(self: Pin<&mut Self>, key: &QString, way: &QString, arg: &QString) -> QString {
+        QString::from(&crate::refused::act(&self.qt_thread(), &self.shared(), &key.to_string(), &way.to_string(), &arg.to_string()))
     }
 
     fn put_back_copy(self: Pin<&mut Self>, file: &QString, into: &QString) -> QString {

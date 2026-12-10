@@ -993,13 +993,23 @@ ColumnLayout {
                             textFormat: Text.PlainText
                             wrapMode: Text.Wrap
                             color: one.modelData.synced_warn === true ? setup.theme.warm : setup.theme.muted
-                            Accessible.description: one.modelData.synced_full || ""
+                            // An item of it did not reach its server: the words lead to its line (RefusedLog.qml).
+                            font.underline: one.modelData.refused === true
+                            Accessible.role: one.modelData.refused === true ? Accessible.Button : Accessible.StaticText
+                            Accessible.description: (one.modelData.synced_full || "") + (one.modelData.refused === true ? " " + setup.sioul.text("refused-agenda-line") : "")
 
-                            ToolTip.visible: syncedHover.hovered && (one.modelData.synced_full || "") !== text
-                            ToolTip.text: setup.theme.plain(one.modelData.synced_full || "")
+                            ToolTip.visible: syncedHover.hovered && ((one.modelData.synced_full || "") !== text || one.modelData.refused === true)
+                            ToolTip.text: setup.theme.plain((one.modelData.synced_full || "") + (one.modelData.refused === true ? "\n" + setup.sioul.text("refused-agenda-line") : ""))
 
                             HoverHandler {
                                 id: syncedHover
+
+                                cursorShape: one.modelData.refused === true ? Qt.PointingHandCursor : Qt.ArrowCursor
+                            }
+                            TapHandler {
+                                objectName: "agendaRowRefused"
+                                enabled: one.modelData.refused === true
+                                onTapped: refusedLog.now().show(one.modelData.id)
                             }
                         }
 
@@ -1118,6 +1128,19 @@ ColumnLayout {
                 sioul: setup.sioul
                 theme: setup.theme
                 onRemoved: setup.read()
+            }
+        }
+    }
+
+    // What did not reach its server, a list's items (RefusedLog.qml): from its "Synced".
+    Later {
+        id: refusedLog
+
+        sourceComponent: Component {
+            RefusedLog {
+                sioul: setup.sioul
+                theme: setup.theme
+                onClosed: setup.read()
             }
         }
     }

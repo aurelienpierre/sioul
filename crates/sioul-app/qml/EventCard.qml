@@ -296,6 +296,29 @@ CardFrame {
     why: card.there ? card.event.why || "" : ""
     onEditAsked: card.edit()
 
+    // Not on its server yet (docs/client.md, "What did not reach its server"): one calm
+    // line, and Why, its card with the cause and the ways out (RefusedCard.qml).
+    RowLayout {
+        objectName: "eventRefused"
+        visible: card.refused !== null
+        Layout.fillWidth: true
+        spacing: 6
+
+        Label {
+            text: card.sioul.text("refused-item-line") + "  ·"
+            textFormat: Text.PlainText
+            color: card.theme.muted
+        }
+        Link {
+            objectName: "eventRefusedWhy"
+            theme: card.theme
+            text: card.sioul.text("refused-item-why")
+            onActivated: refusedCard.now().showEntry(card.refused)
+        }
+        Item {
+            Layout.fillWidth: true
+        }
+    }
     // A series that pauses: its next pause, and when it resumes (`series::pause_line`).
     Label {
         objectName: "eventPauseLine"
@@ -1255,6 +1278,22 @@ CardFrame {
 
     // The message that brought its invitation, while it is in your mail (`invitationOf`); "" for none.
     readonly property string invitation: card.there && card.event.with_others === true ? card.sioul.invitationOf(card.event.key) : ""
+
+    // Its line among what did not reach its server, read with the event; null when it has none.
+    // (A page's stand-in for Sioul without it: none.)
+    readonly property var refused: card.there && typeof card.sioul.refusedOf === "function" ? JSON.parse(card.sioul.refusedOf(card.event.key) || "null") : null
+
+    // Its card among what did not reach its server: the cause and the ways out (RefusedCard.qml).
+    Later {
+        id: refusedCard
+
+        sourceComponent: Component {
+            RefusedCard {
+                sioul: card.sioul
+                theme: card.theme
+            }
+        }
+    }
 
     // A meeting you organize deleted, the whole of it or one time: who hears of it. Made the first time.
     Later {

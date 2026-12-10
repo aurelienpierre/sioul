@@ -1967,6 +1967,33 @@ Item {
                 }
             }
         }
+        // Its items that did not reach this server, item by item (RefusedLog.qml): a quiet
+        // line, no count, read as the card is made.
+        RowLayout {
+            id: refusedLine
+
+            readonly property bool holds: service.modelData.service !== "mail" && typeof page.sioul.refusedLog === "function" && JSON.parse(page.sioul.refusedLog(service.modelData.id) || "[]").length > 0
+
+            objectName: "accountRefused"
+            visible: refusedLine.holds
+            Layout.fillWidth: true
+            Layout.leftMargin: 28
+            spacing: 8
+
+            Label {
+                Layout.fillWidth: true
+                text: page.sioul.text("refused-account-line")
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: page.theme.text
+            }
+            Button {
+                objectName: "accountRefusedOpen"
+                flat: true
+                text: page.sioul.text("refused-open-log")
+                onClicked: refusedLog.now().show(service.modelData.id)
+            }
+        }
         // Its password, given again whatever its status says, so that nobody is
         // ever locked out (9 December 2026: a Yahoo account said its password was
         // refused, and nothing here let it be given again). Prominent when it is
@@ -2227,6 +2254,18 @@ Item {
                         color: cell.index % 2 === 0 ? page.theme.muted : page.theme.text
                     }
                 }
+            }
+        }
+    }
+
+    // What did not reach an account's server, item by item (RefusedLog.qml).
+    Later {
+        id: refusedLog
+
+        sourceComponent: Component {
+            RefusedLog {
+                sioul: page.sioul
+                theme: page.theme
             }
         }
     }

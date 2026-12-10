@@ -228,6 +228,8 @@ mod plainsync;
 mod projects;
 // Settings ▸ What reaches you, in words, and a person's sheet (docs/attention.md).
 mod reaches;
+// What did not reach its server, item by item: its log and each line's card (docs/client.md).
+mod refused;
 mod remind;
 mod replies;
 mod reviews;
