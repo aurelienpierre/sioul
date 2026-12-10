@@ -1266,18 +1266,28 @@ pub(crate) async fn standard_folders(session: &mut Imap, account: &Account, list
     Ok(listed)
 }
 
-/// The server name of the folder for `role`; made, with `name`, when the server has none.
-pub(crate) async fn role_folder(session: &mut Imap, account: &Account, role: Role, name: &str) -> Result<String, SyncError> {
+/// The server name of the folder for `role`, as this device knows the
+/// server's folders, else as the server lists them now; none when it has
+/// none. Never made: what a rule asks (`filters::target`).
+pub(crate) async fn existing_role_folder(session: &mut Imap, account: &Account, role: Role) -> Result<Option<String>, SyncError> {
     let everywhere = sioul_core::words::folders_everywhere();
     if let Some(folder) = standing(&folders(&account.id), role, &everywhere) {
-        return Ok(folder.name.clone());
+        return Ok(Some(folder.name.clone()));
     }
     let listed = list(session).await?;
-    if let Some(folder) = standing(&listed, role, &everywhere) {
-        let name = folder.name.clone();
+    let found = standing(&listed, role, &everywhere).map(|f| f.name.clone());
+    if found.is_some() {
         save(&account.id, &listed)?;
-        return Ok(name);
     }
+    Ok(found)
+}
+
+/// The server name of the folder for `role`; made, with `name`, when the server has none.
+pub(crate) async fn role_folder(session: &mut Imap, account: &Account, role: Role, name: &str) -> Result<String, SyncError> {
+    if let Some(found) = existing_role_folder(session, account, role).await? {
+        return Ok(found);
+    }
+    let listed = list(session).await?;
     // Under the inbox where the server keeps its folders there ("INBOX.Trash").
     let under_inbox = listed.iter().any(|f| f.name.to_ascii_uppercase().starts_with("INBOX."));
     let name = if under_inbox { format!("INBOX.{name}") } else { name.to_string() };

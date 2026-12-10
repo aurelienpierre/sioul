@@ -390,3 +390,34 @@ fn a_scan_at_the_top_of_letters_is_no_record() {
     assert!(!desk.records().join("letters").join("dropped.pdf").exists(), "never in Sioul's records");
     assert!(desk.read("letters/letters.toml").contains("caf"), "the list itself comes");
 }
+
+/// Mail's filters fold into the rules only once every other device that
+/// counts runs the rules' phase 7 (`filters_as_rules`): alone, at once; a
+/// device whose Sioul is older keeps them as written until it says 7.
+#[test]
+fn filters_fold_once_every_device_runs_phase_seven() {
+    let base = scratch("filters-as-rules");
+    let folder = base.join("Sync").join("Sioul");
+    let key = quick_key(&folder, "four words make a passphrase").unwrap();
+    let (desk, phone) = (Device::new(&base, "desk"), Device::new(&base, "phone"));
+    let says = |d: &Device, wiring: u32| {
+        let id = d.c.id.clone();
+        crate::devices::change_at(&crate::devices::own_path(&d.c.roots.state), Some((folder.as_path(), &key)), NOW / 1000, |e| {
+            e.id = id;
+            e.kind = crate::devices::COMPUTER.into();
+            e.wiring = wiring;
+        })
+        .unwrap();
+    };
+    let open = |d: &Device| filters_as_rules(&folder, &key, &d.c.memory, &d.c.id, NOW);
+    assert!(open(&desk), "alone: nothing to wait for");
+    says(&desk, u32::from(sioul_core::wiring::declare::PHASE));
+    says(&phone, 0);
+    assert!(!open(&desk), "an older Sioul on the phone keeps the filters as written");
+    assert!(open(&phone), "the phone's own gate looks at the others alone");
+    says(&phone, FILTERS_AS_RULES - 1);
+    assert!(!open(&desk));
+    says(&phone, FILTERS_AS_RULES);
+    assert!(open(&desk) && open(&phone));
+    let _ = std::fs::remove_dir_all(&base);
+}
