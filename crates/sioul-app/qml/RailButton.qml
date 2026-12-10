@@ -71,6 +71,11 @@ Button {
     checked: rail.current
     Accessible.name: rail.name
     Accessible.description: rail.keys
+    // A place is a page's tab, the one shown selected; a check box it was said before (accessibility
+    // pass 1). An action of the rail (New, Refresh) stays a button.
+    Accessible.role: rail.place ? Accessible.PageTab : Accessible.Button
+    Accessible.selectable: rail.place
+    Accessible.selected: rail.place && rail.current
     // Qt's own tip, where the window gives none: half a second, at once after a long press.
     ToolTip.delay: rail.held ? 0 : 500
 
