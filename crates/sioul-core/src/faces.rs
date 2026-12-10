@@ -239,7 +239,10 @@ pub fn said_none(folder: &Path, name: &str) -> bool {
 
 /// The mark kept when the web said `name` has no picture.
 pub fn none_mark(folder: &Path, name: &str) -> PathBuf {
-    folder.join(format!("{name}.none"))
+    // ".none2" since 10 December 2026: the icons' search then learned to follow a
+    // refusing page's redirects and to try a sender's own host first, so every
+    // "none" written before (".none") is asked again, once.
+    folder.join(format!("{name}.none2"))
 }
 
 fn older_than(path: &Path, age: Duration) -> bool {
