@@ -221,6 +221,10 @@ struct Row {
     /// The preset it was made from, or is, as Sioul ships it: what "Put back as the preset has it" writes.
     #[serde(rename = "presetRule", skip_serializing_if = "Option::is_none")]
     preset_rule: Option<serde_json::Value>,
+    /// A preset kept on every device by its own module (`declare::EVERYWHERE_PRESETS`): its card
+    /// shows it and changes nothing.
+    #[serde(rename = "ownWay", skip_serializing_if = "std::ops::Not::not")]
+    own_way: bool,
 }
 
 /// A preset's rule as Sioul ships it, by the preset's id.
@@ -502,6 +506,32 @@ pub(crate) fn view(shared: &Shared) -> String {
         mark_preset(&mut row, &rule, &preset.rule);
         out.rows.push(row);
     }
+    // What every device keeps alike (phase 8, `declare::EVERYWHERE_PRESETS`): do-not-disturb's
+    // reasons, whose switches stay where they always were (opened there, one place for each
+    // setting), and a series' pauses, whose switch is here. Their module keeps them: the card
+    // shows them, nothing in it changes, and they record no act to take back.
+    for preset in declare::presets().into_iter().filter(|p| declare::EVERYWHERE_PRESETS.contains(&p.id)) {
+        let mut row = row_of(&preset.rule, &names);
+        row.on = sioul_core::wiring::call::preset_on(&config, preset.id);
+        row.preset = preset.id.to_string();
+        row.sentence = tr().own(&format!("rule-preset-{}", preset.id)).unwrap_or(row.sentence);
+        // Kept by its module, not the engine's: no problem of the engine's to say.
+        row.problem = String::new();
+        row.own_way = true;
+        if let Some(key) = declare::old_switch(preset.id) {
+            row.kind = "kept";
+            row.mark = "kept";
+            row.mark_text = if row.on { tr().text("rules-kept-dnd", None) } else { format!("{} {}", tr().text("rules-kept-dnd", None), tr().text("rules-kept-off", None)) };
+            row.open = Some(Open { kind: "settings:attention.dnd".into(), uri: String::new(), key: key.into() });
+            row.open_text = tr().text("rules-open-dnd", None);
+        } else {
+            row.kind = "preset";
+            row.switchable = true;
+            mark_preset(&mut row, &preset.rule, &preset.rule);
+            row.mark_text = format!("{} {}", row.mark_text, tr().text(declare::EVERYWHERE, None));
+        }
+        out.rows.push(row);
+    }
     json(&out)
 }
 
@@ -578,6 +608,12 @@ pub(crate) fn switch_many(qt: &QtThread, shared: &Arc<Shared>, rules: Vec<String
 
 /// A preset the engine runs, on or off in its one place (`config::set_preset`), every view of rules told.
 fn preset_switched(id: &str, on: bool) -> Result<(), String> {
+    // A preset whose switch is the one it always had (do-not-disturb's reasons): that switch, one truth.
+    if let Some(key) = declare::old_switch(id) {
+        sioul_core::config::set_value(&crate::backend::config_path(), key, &sioul_core::config::SettingValue::Bool(on))?;
+        sioul_core::changes::said(sioul_core::changes::Kind::Rules);
+        return Ok(());
+    }
     let config = load_config();
     let mut set = sioul_core::wiring::call::preset_settings(&config, id);
     // Turned on again: from now on every device, as the settings travel (`wiring::engine::turned_on`).

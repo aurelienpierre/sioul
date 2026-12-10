@@ -232,10 +232,26 @@ pub fn preset_settings(config: &Config, id: &str) -> PresetSettings {
     config.presets.get(id).cloned().unwrap_or_default()
 }
 
-/// Whether a preset of the engine is on, as your settings say.
+/// Whether a preset of the engine is on, as your settings say. A preset
+/// kept on every device that has a switch from before (`declare::old_switch`:
+/// do-not-disturb's reasons) is that switch: one truth, which an older Sioul
+/// reads too.
 pub fn preset_on(config: &Config, id: &str) -> bool {
+    if let Some(on) = declare::old_switch(id).and_then(|key| old_switch_on(config, key)) {
+        return on;
+    }
     let set = preset_settings(config, id);
     set.on.unwrap_or(!declare::OFF_UNTIL_SAID.contains(&id)) && (id != MISSED_CALL_TASK || set.ways.as_ref().is_none_or(|w| !w.is_empty()))
+}
+
+/// A switch from before a preset kept it (`declare::old_switch`), by its key.
+pub fn old_switch_on(config: &Config, key: &str) -> Option<bool> {
+    match key {
+        "dnd.pauses" => Some(config.dnd.pauses),
+        "dnd.sleep" => Some(config.dnd.sleep),
+        "dnd.focus" => Some(config.dnd.focus),
+        _ => None,
+    }
 }
 
 /// The rule a preset of the engine runs, as your settings say it: "missed-call-task" for the ways you chose.

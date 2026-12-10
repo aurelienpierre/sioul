@@ -15,7 +15,8 @@
 //! source only when it knows it, at a version at least as new as the one the
 //! series notes (`X-SIOUL-PAUSED-VERSION`), and leaves the times of every
 //! other source as they are. A settings file that does not read changes
-//! nothing: no round runs.
+//! nothing: no round runs. Nor does one while the preset "series-paused" is
+//! off (`series::kept`, the Rules page).
 
 use crate::backend::{QtThread, Shared, json, load_config, tr};
 use sioul_core::series::{self, Source};
@@ -103,6 +104,11 @@ pub(crate) fn keep_paused_here(why: &str) -> usize {
 fn round(why: &str) -> usize {
     // Settings that do not read change nothing (F27).
     let Some(config) = crate::backend::config_read() else { return 0 };
+    // The preset "series-paused" turned off on the Rules page (phase 8): no new pause is written and
+    // none is taken back; the times left out stay as they are, each put back by hand if you wish.
+    if !sioul_core::series::kept(&config) {
+        return 0;
+    }
     let zone = sioul_core::zone::current();
     let today = sioul_core::zone::now().date();
     let days = series::Days::of(&config, &zone);

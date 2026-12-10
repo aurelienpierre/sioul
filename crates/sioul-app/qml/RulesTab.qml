@@ -336,7 +336,8 @@ ColumnLayout {
                 tab.sioul.reminderOpened(row.open.kind, row.open.uri || "", row.open.key || "")
             return
         }
-        editorLater.now().edit(row.rule, (tab.view.readOnly && row.kind === "own") || row.unknown === true, row)
+        // A preset its own module keeps on every device (a series' pauses): shown, nothing changed in its card.
+        editorLater.now().edit(row.rule, (tab.view.readOnly && row.kind === "own") || row.unknown === true || row.ownWay === true, row)
     }
 
     // A row's menu, at a point of the row (a right click, a long press) or under it (the keyboard).

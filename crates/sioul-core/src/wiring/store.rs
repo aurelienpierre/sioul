@@ -845,6 +845,10 @@ impl Rule {
         if !declare::available(self.needs) {
             return Some("rules-problem-newer");
         }
+        // A state kept on every device (do-not-disturb, a series' pauses) is its preset's alone, for now.
+        if declare::everywhere(&self.then.kind, &self.then.action) {
+            return Some("rules-problem-everywhere");
+        }
         let Some(kind) = declare::of(&self.when.kind) else { return Some("rules-problem-no-when") };
         let Some(event) = kind.event(&self.when.event) else { return Some("rules-problem-no-when") };
         if !declare::available(event.phase) {

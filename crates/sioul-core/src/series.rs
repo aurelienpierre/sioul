@@ -537,6 +537,19 @@ pub fn keep(text: &str, days: &Days, from: i64, to: i64, zone: &TimeZone) -> Opt
     (out != text).then_some(out)
 }
 
+/// The preset that keeps the series' pauses (`series-paused`, phase 8: a
+/// state every device keeps alike, `wiring::declare::EVERYWHERE`): whether
+/// it is on, as the Rules page says (`[presets.series-paused] on`, on unless
+/// said, as the pauses always were kept). Off, no device of phase 8 writes a
+/// pause nor takes one back; an older Sioul, which cannot know the switch,
+/// keeps them as before.
+pub fn kept(config: &Config) -> bool {
+    crate::wiring::call::preset_on(config, SERIES_PAUSED)
+}
+
+/// The preset's id (`wiring::declare::EVERYWHERE_PRESETS`).
+pub const SERIES_PAUSED: &str = "series-paused";
+
 /// Every source a series names, those it pauses for and those it noted times or a version for.
 pub fn all_sources(text: &str, zone: &TimeZone) -> Vec<Source> {
     let mut out = sources_of(text);
