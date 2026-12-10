@@ -24,7 +24,8 @@
 //!   `PATIENCE` identical refusals in a row, the item is tried again at a
 //!   longer interval, up to once a day; it is never dropped, and its entry
 //!   says when it is tried next. A sync that skips it says its refusal all
-//!   the same.
+//!   the same. A busy server (429, 503) is the exception: it paces Sioul
+//!   itself (Retry-After), so its refusals are noted without a longer wait.
 //! - **Kept on this device only** (`Entry::held`): never sent again while
 //!   said so; the item stays, its entry with it, marked.
 //! - **What it means** (`cause`) and **the ways out that apply** (`ways`),
@@ -238,7 +239,10 @@ impl Log {
         entry.same = if same { entry.same + 1 } else { 1 };
         entry.tries += 1;
         entry.last = now;
-        entry.next = now + wait_after(entry.same);
+        // A busy server (429, 503) sets its own pace through the sync's wait
+        // (Retry-After): its refusals are noted, never lengthened here, so the
+        // item goes as soon as the server takes work again.
+        entry.next = if matches!(refusal.status, 429 | 503) { now } else { now + wait_after(entry.same) };
         // "Keep mine" goes once: refused again, it is asked again.
         entry.mine = false;
         let Refusal { account, place, collection, file, uid, what, title, tried, status, words, request } = refusal;

@@ -6159,7 +6159,7 @@ mod tests {
             if ours {
                 counted.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             }
-            ours.then_some(Fault::Status(503))
+            ours.then_some(Fault::Status(500))
         });
         for _ in 0..refused::PATIENCE {
             sync_with(&client(), &account).unwrap();
@@ -6169,7 +6169,7 @@ mod tests {
         assert_eq!(puts.load(std::sync::atomic::Ordering::Relaxed), refused::PATIENCE as usize, "waits: not sent");
         let [(Kind::Calendars, id, SyncError::Said(code, detail))] = report.failed.as_slice() else { panic!("{:?}", report.failed) };
         assert_eq!((id.as_str(), *code), ("plan", crate::said::WAITING));
-        assert!(detail.starts_with("Waits (PUT ") && detail.ends_with(": 503)"), "{detail}");
+        assert!(detail.starts_with("Waits (PUT ") && detail.ends_with(": 500)"), "{detail}");
         let key = "calendars/refused-wait/plan/waits.ics";
         let entry = refused::Log::load(&refused::Log::path(&state_dir())).get(key).cloned().unwrap();
         assert_eq!((entry.tries, entry.next - entry.last), (refused::PATIENCE, 3600));
