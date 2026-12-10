@@ -280,6 +280,8 @@ pub(crate) fn page(id: &str) -> String {
         "born": person.born.map(|d| d.to_string()).unwrap_or_default(),
         "lives_with": person.lives_with == Some(true),
         "agents": me || person.agents,
+        // Their health, by its own switch, shown while they are open: it reaches agents only then (docs/persons.md).
+        "agents_health": !me && person.agents_health,
         "holds_papers": person.relation().holds_papers(),
         "of": of,
         "papers": papers,
@@ -603,6 +605,23 @@ pub(crate) fn set_agents(id: &str, on: bool) -> String {
     persons::change(&Persons::default_path(), |store| {
         if let Some(person) = store.get_mut(id) {
             person.agents = on;
+        }
+    })
+    .err()
+    .unwrap_or_default()
+}
+
+/// The switch "Health reaches AI agents" on a person's page, under "Open to
+/// AI agents" (docs/persons.md): their health papers and the health and
+/// dentist events of their agendas reach an agent only while both are on.
+/// Returns what went wrong, else "".
+pub(crate) fn set_agents_health(id: &str, on: bool) -> String {
+    if id == persons::ME {
+        return String::new();
+    }
+    persons::change(&Persons::default_path(), |store| {
+        if let Some(person) = store.get_mut(id) {
+            person.agents_health = on;
         }
     })
     .err()
@@ -1073,6 +1092,16 @@ mod tests {
         assert_eq!((offered[0]["uid"].as_str(), offered[0]["of"].as_str()), (Some("card-wren"), Some("Wren B.")));
         assert_eq!(link_card(&wren, "card-wren", false), "");
         assert_eq!(of_card("card-wren"), "null");
+        // Health, by its own switch: off until turned on, and shown on only while the person is open too.
+        assert_eq!(page_of(&wren)["agents_health"], false, "off until turned on");
+        assert_eq!(set_agents(&wren, true), "");
+        assert_eq!(set_agents_health(&wren, true), "");
+        assert_eq!(page_of(&wren)["agents_health"], true, "open, and health on");
+        assert!(Persons::load(&Persons::default_path()).get(&wren).is_some_and(|p| p.agents && p.agents_health));
+        assert_eq!(set_agents_health(&wren, false), "");
+        assert_eq!(page_of(&wren)["agents_health"], false);
+        assert_eq!(set_agents_health(ME, true), "");
+        assert_eq!(page_of(ME)["agents_health"], false, "your own page has no such switch");
     }
 
     /// Phase 2's paths, on a test's own folders: a letter for whom its block

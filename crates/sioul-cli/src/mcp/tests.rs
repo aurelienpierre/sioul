@@ -303,7 +303,7 @@ const PERSON_WORDS: &[&str] = &["Quorvelle", "Fenwright", "Saltmarrow", "Tinderh
 /// Old texts read already (`names_read`), so that "Gorsebeck" stays text.
 fn persons_fixture(store: &Path) {
     use sioul_core::papers::{Kind as PaperKind, Paper, Wallet};
-    let persons = "format = 1\nnames_read = 1\n\n[person.p-quorvelle]\nname = \"Quorvelle\"\nfull_name = \"Quorvelle Fenwright\"\nrelation = \"child\"\nborn = 2014-05-12\nagents = false\n\n[person.p-odile]\nname = \"Odile\"\nrelation = \"parent\"\nborn = 1941-02-03\nlives_with = true\ncards = [\"c-mossgrave\"]\nagents = true\n\n[person.p-tilda]\nname = \"Tilda\"\nrelation = \"child\"\nagents = true\n";
+    let persons = "format = 1\nnames_read = 1\n\n[person.p-quorvelle]\nname = \"Quorvelle\"\nfull_name = \"Quorvelle Fenwright\"\nrelation = \"child\"\nborn = 2014-05-12\nagents = false\n\n[person.p-odile]\nname = \"Odile\"\nrelation = \"parent\"\nborn = 1941-02-03\nlives_with = true\ncards = [\"c-mossgrave\"]\nagents = true\n\n[person.p-tilda]\nname = \"Tilda\"\nrelation = \"child\"\nagents = true\n\n[person.p-wren]\nname = \"Wren\"\nrelation = \"child\"\nagents = true\nagents_health = true\n\n[person.p-bryn]\nname = \"Bryn\"\nrelation = \"child\"\nagents = false\nagents_health = true\n";
     let path = sioul_core::persons::Persons::default_path();
     std::fs::create_dir_all(path.parent().unwrap()).unwrap();
     std::fs::write(&path, persons).unwrap();
@@ -361,7 +361,7 @@ fn household_agendas(config: &Path) {
         format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:{uid}\r\nDTSTAMP:20261001T000000Z\r\nDTSTART:{}\r\nDTEND:{}\r\nSUMMARY:{title}\r\n{extra}END:VEVENT\r\nEND:VCALENDAR\r\n", at(hour), at(hour + 1))
     };
     let mut said = String::new();
-    for (id, name, whose) in [("quorvelle", "Quorvelle's agenda", "whose = \"child\"\nname = \"Quorvelle\"\n"), ("tilda", "Tilda's agenda", "whose = \"child\"\nname = \"Tilda\"\nperson = \"p-tilda\"\n")] {
+    for (id, name, whose) in [("quorvelle", "Quorvelle's agenda", "whose = \"child\"\nname = \"Quorvelle\"\n"), ("tilda", "Tilda's agenda", "whose = \"child\"\nname = \"Tilda\"\nperson = \"p-tilda\"\n"), ("wren", "Wren's agenda", "whose = \"child\"\nname = \"Wren\"\nperson = \"p-wren\"\naccess = \"read\"\n"), ("bryn", "Bryn's agenda", "whose = \"child\"\nname = \"Bryn\"\nperson = \"p-bryn\"\naccess = \"read\"\n")] {
         vdir::prepare(Kind::Calendars, account, id, name, None).unwrap();
         let state = vdir::state_path(account, Kind::Calendars, id);
         let mut read_only = vdir::State::load(&state);
@@ -374,6 +374,11 @@ fn household_agendas(config: &Path) {
     vdir::store_item(&root.join("quorvelle/recital.ics"), &event("quorvelle-recital", "Mirrowvale piano recital", 15, "")).unwrap();
     vdir::store_item(&root.join("tilda/fair.ics"), &event("tilda-fair", "Tilda school fair", 16, &format!("X-SIOUL-CONCEPT;VALUE=URI:{}\r\n", sioul_core::holders::Kind::School.concept()))).unwrap();
     vdir::store_item(&root.join("tilda/dentist.ics"), &event("tilda-dentist", "Brightmere dentist", 17, &format!("X-SIOUL-CONCEPT;VALUE=URI:{}\r\n", sioul_core::holders::Kind::Dentist.concept()))).unwrap();
+    // A child open to agents with health on: the dentist's appointment comes; a closed child with health on: nothing comes.
+    // Their agendas are said read only (`access`): one event alone would read as availability only (`agendas::carries_details`).
+    let dentist = format!("X-SIOUL-CONCEPT;VALUE=URI:{}\r\n", sioul_core::holders::Kind::Dentist.concept());
+    vdir::store_item(&root.join("wren/dentist.ics"), &event("wren-dentist", "Hollowfern dentist", 17, &dentist)).unwrap();
+    vdir::store_item(&root.join("bryn/dentist.ics"), &event("bryn-dentist", "Cindervale dentist", 17, &dentist)).unwrap();
     // Today, early: the opened child's swimming, which the agents' day names as hers (second review, item 2).
     let today = |h: i8, m: i8| Zoned::now().date().at(h, m, 0, 0).to_zoned(zone.clone()).unwrap().with_time_zone(jiff::tz::TimeZone::UTC).strftime("%Y%m%dT%H%M%SZ").to_string();
     vdir::store_item(&root.join("tilda/swim.ics"), &format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:tilda-swim\r\nDTSTAMP:20261001T000000Z\r\nDTSTART:{}\r\nDTEND:{}\r\nSUMMARY:Tilda swimming\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n", today(0, 10), today(0, 40))).unwrap();
@@ -1571,7 +1576,7 @@ fn a_closed_person_is_never_shown() {
     assert!(found.iter().any(|p| p["uri"] == "sioul:person/p-tilda" && p["agendas"] == json!(["household/tilda"])), "{listed}");
     let said = listed.to_string();
     assert!(!said.contains("1941") && !said.contains("born") && !said.contains("lives_with") && !said.contains("cards"), "{listed}");
-    assert_eq!(listed["structuredContent"]["kept_from_agents"], 1, "the closed child, counted");
+    assert_eq!(listed["structuredContent"]["kept_from_agents"], 2, "the closed children, counted");
     let papers = call(&mut server, "papers", json!({}));
     let shown = &papers["structuredContent"]["papers"];
     let odile = shown.as_array().unwrap().iter().find(|p| p["uri"] == "sioul:paper/p-odile-id").unwrap_or_else(|| panic!("the opened parent's paper comes: {papers}"));
@@ -1584,6 +1589,39 @@ fn a_closed_person_is_never_shown() {
         assert!(text(&refused).contains("kept from agents"), "{tool}: {}", text(&refused));
         never(&refused, tool);
     }
+}
+
+/// A person's health reaches an agent only when the person is open **and**
+/// their own switch for health is on (the owner's standing rule of 9
+/// December 2026, docs/persons.md): a child is no special case. The opened
+/// child with the switch off keeps their dentist's appointment from agents
+/// (`a_closed_person_is_never_shown`); the opened child with the switch on
+/// gives it; the closed child with the switch on gives nothing. No tool turns
+/// either switch on: the profile's settings and the persons' store stay as
+/// they were.
+#[test]
+fn a_persons_health_reaches_agents_by_their_own_switch() {
+    let _ = home();
+    let mut server = server();
+    let agenda = call(&mut server, "agenda", json!({ "days": 3 }));
+    assert!(text(&agenda).contains("Hollowfern dentist"), "open, health on: it comes: {}", text(&agenda));
+    assert!(!agenda.to_string().contains("Cindervale") && !agenda.to_string().contains("Brightmere"), "closed, or health off: kept: {agenda}");
+    let found = call(&mut server, "get_event", json!({ "event": "sioul:event/wren-dentist" }));
+    assert!(found["isError"] != true, "{found}");
+    for uri in ["sioul:event/bryn-dentist", "sioul:event/tilda-dentist"] {
+        let refused = call(&mut server, "get_event", json!({ "event": uri }));
+        assert!(refused["isError"] == true && text(&refused).contains("kept from agents"), "{uri}: {refused}");
+    }
+    // Neither switch is an agent's: no setting holds them, no tool writes the persons' store.
+    let store = sioul_core::persons::Persons::default_path();
+    let before = std::fs::read(&store).unwrap();
+    for (key, file) in [("persons.p-tilda.agents_health", "config.toml"), ("agents_health", "persons.toml"), ("person.p-bryn.agents", "persons.toml")] {
+        let refused = call(&mut server, "edit_config", json!({ "action": "set", "file": file, "key": key, "body": "true" }));
+        assert!(refused["isError"] == true, "{key} in {file}: {refused}");
+    }
+    let tools = ask(&mut server, "tools/list", json!({}));
+    assert!(!tools.to_string().contains("agents_health"), "no tool takes the switch: {tools}");
+    assert_eq!(std::fs::read(&store).unwrap(), before, "the persons' store as it was");
 }
 
 /// A folder of 600 messages, more than a first look reads in the window
@@ -2116,7 +2154,7 @@ fn health_never_reaches_an_agent() {
     }
     // Counted among what was left out, never named: the errands and their steps.
     let list = call(&mut server, "list_tasks", json!({ "view": "list" }));
-    assert!(list["structuredContent"]["kept_from_agents"].as_u64().unwrap() >= 6 && text(&list).contains("health, which agents never see"), "{list}");
+    assert!(list["structuredContent"]["kept_from_agents"].as_u64().unwrap() >= 6 && text(&list).contains("health kept from agents"), "{list}");
     assert!(text(&list).contains("Find the rent receipt") && text(&list).contains("Saturday errands"), "the rest still comes");
     let now = call(&mut server, "list_tasks", json!({ "view": "now" }));
     let cards = |field: &str| now["structuredContent"][field].as_array().cloned().unwrap_or_default();

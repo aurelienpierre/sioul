@@ -121,8 +121,8 @@ impl Consent {
 
     /// Keeps what is a person's from agents whatever its projects
     /// (`persons::Persons::kept_from_agents`, docs/persons.md): the papers
-    /// of a person not opened to agents, others' health papers whatever the
-    /// switch, and the closed persons' own addresses. Each tool counts them
+    /// of a person not opened to agents, the health papers of a person whose
+    /// health is not open to agents, and the closed persons' own addresses. Each tool counts them
     /// among what it left out, never which.
     pub fn keep_persons(&mut self, kept: impl IntoIterator<Item = String>) {
         self.persons.extend(kept);
@@ -134,19 +134,21 @@ impl Consent {
     }
 
     /// Keeps the agendas of persons kept from agents (`closed`, by place:
-    /// `persons::Persons::closed_agendas`): their events and tasks; and in a
-    /// child's agenda (`children`, by place), open or not, the events and
-    /// tasks of the health and dentist kinds (`holders::kind_of`) as health,
-    /// with the stand-ins of yours that point at them (`RELATED-TO`), whatever
-    /// the switch (docs/persons.md). Each tool counts them among what it left
+    /// `persons::Persons::closed_agendas`): their events and tasks; and in an
+    /// agenda whose person's health is kept from agents (`health_kept`, by
+    /// place: `persons::Persons::health_kept_agendas`, a child's as anyone's),
+    /// the events and tasks of the health and dentist kinds
+    /// (`holders::kind_of`) as health, with the stand-ins of yours that point
+    /// at them (`RELATED-TO`), until the person's own switch for health
+    /// opens them (docs/persons.md). Each tool counts them among what it left
     /// out, never which.
-    pub fn keep_agendas(&mut self, loaded: &Loaded, closed: &BTreeSet<String>, children: &BTreeSet<String>) {
-        if closed.is_empty() && children.is_empty() {
+    pub fn keep_agendas(&mut self, loaded: &Loaded, closed: &BTreeSet<String>, health_kept: &BTreeSet<String>) {
+        if closed.is_empty() && health_kept.is_empty() {
             return;
         }
         let collections = crate::vdir::collections(crate::vdir::Kind::Calendars);
         let dirs = |places: &BTreeSet<String>| -> BTreeSet<std::path::PathBuf> { collections.iter().filter(|c| places.contains(&crate::agendas::place(c))).map(|c| c.dir.clone()).collect() };
-        let (closed, children) = (dirs(closed), dirs(children));
+        let (closed, health_kept) = (dirs(closed), dirs(health_kept));
         let folder = |key: &str| std::path::Path::new(key).parent().map(std::path::Path::to_path_buf);
         let health_kind = |key: &str| crate::files::read_to_string(key).ok().and_then(|text| crate::holders::kind_of(&text)).is_some_and(|k| matches!(k, crate::holders::Kind::Health | crate::holders::Kind::Dentist));
         let mut health_uids: BTreeSet<String> = BTreeSet::new();
@@ -155,7 +157,7 @@ impl Consent {
             if closed.contains(&dir) {
                 self.persons.insert(links::event_uri(&event.uid));
             }
-            if children.contains(&dir) && health_kind(&event.key) {
+            if health_kept.contains(&dir) && health_kind(&event.key) {
                 self.health.insert(links::event_uri(&event.uid));
                 health_uids.insert(event.uid.clone());
             }
@@ -165,11 +167,11 @@ impl Consent {
             if closed.contains(&dir) {
                 self.persons.insert(links::task_uri(&task.uid));
             }
-            if children.contains(&dir) && health_kind(&task.key) {
+            if health_kept.contains(&dir) && health_kind(&task.key) {
                 self.health.insert(links::task_uri(&task.uid));
             }
         }
-        // Your stand-ins of a child's health or dentist event: health too.
+        // Your stand-ins of a health or dentist event kept so (a child's, say): health too.
         for event in loaded.events.iter().filter(|e| e.related.iter().any(|r| health_uids.contains(&r.uid))) {
             self.health.insert(links::event_uri(&event.uid));
         }

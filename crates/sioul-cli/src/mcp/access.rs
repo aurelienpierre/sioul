@@ -41,30 +41,31 @@ pub fn of(s: &Session, loaded: &Loaded) -> Consent {
     // What another shares for its availability alone never reaches an agent (several agendas, part 4).
     consent.keep_private(&loaded.events);
     // What is a person's (docs/persons.md): each person is closed until opened on their
-    // page; others' health papers never reach an agent, whatever the switch.
+    // page; their health papers reach an agent only when their switch for health is on too.
     consent.keep_persons(kept_for_persons(s, loaded));
     // For clients' sake (docs/clients.md): a client follows what its cards and projects are
     // kept from; what the person set; invoices that reveal care.
     let for_clients = sioul_core::clients::protect::kept_for_agents(&s.config, loaded, &consent);
     consent.keep_persons(for_clients);
-    // A closed person's agendas, and a child's health and dentist events whatever the switch.
-    let (closed, children) = agendas_for_persons(s);
-    consent.keep_agendas(loaded, &closed, &children);
+    // A closed person's agendas, and the health and dentist events of an agenda whose
+    // person's health is not open to agents (a child's as anyone's).
+    let (closed, health_kept) = agendas_for_persons(s);
+    consent.keep_agendas(loaded, &closed, &health_kept);
     consent
 }
 
-/// The agendas kept for the persons' sake, by place, and the children's
-/// agendas, by place, whose health and dentist events never reach an agent
-/// (`persons::Persons::closed_agendas`, `Consent::keep_agendas`).
+/// The agendas kept for the persons' sake, by place, and the agendas, by
+/// place, whose health and dentist events are kept from agents until their
+/// person's switch for health opens them (`persons::Persons::closed_agendas`,
+/// `persons::Persons::health_kept_agendas`, `Consent::keep_agendas`).
 fn agendas_for_persons(s: &Session) -> (std::collections::BTreeSet<String>, std::collections::BTreeSet<String>) {
-    use sioul_core::agendas::{self, Whose};
+    use sioul_core::agendas;
     use sioul_core::persons::Persons;
     let papers = s.config.records_root().and_then(|root| sioul_core::papers::Wallet::load(&root).ok()).map(|w| w.papers).unwrap_or_default();
     let own: Vec<String> = s.config.every_account().filter_map(|a| a.name.clone()).collect();
     let persons = Persons::as_read(&Persons::default_path(), &s.config.agenda.calendars, &papers, &own);
     let all: Vec<agendas::Agenda> = agendas::all(&s.config).into_iter().map(|a| a.with_persons(&persons)).collect();
-    let children = all.iter().filter(|a| a.whose == Whose::Child).map(|a| a.id.clone()).collect();
-    (persons.closed_agendas(&all), children)
+    (persons.closed_agendas(&all), persons.health_kept_agendas(&all))
 }
 
 /// The agendas an agent may see and set (`agenda_settings`), with the
@@ -127,14 +128,14 @@ pub fn for_mail(s: &Session, index: MailIndex) -> (Consent, MailIndex) {
 pub fn left_out(count: usize) -> Option<String> {
     (count > 0).then(|| {
         let things = if count == 1 { "1 more thing belongs".to_string() } else { format!("{count} more things belong") };
-        format!("({things} to projects the person keeps from agents, to no project while those are kept from agents, to a work or school account kept from agents, or to someone of the household kept from agents, or are health, which agents never see: left out on purpose. Do not guess what they are; ask the person if it matters.)")
+        format!("({things} to projects the person keeps from agents, to no project while those are kept from agents, to a work or school account kept from agents, or to someone of the household kept from agents, or are health kept from agents: left out on purpose. Do not guess what they are; ask the person if it matters.)")
     })
 }
 
 /// A thing the agent asked for by its address, kept from agents.
 pub fn kept(what: &str) -> String {
     format!(
-        "{what} is kept from agents: it belongs to a project the person has not opened to agents, to no project while things outside projects are closed to them, to a work or school account kept from agents, or to someone of the household the person has not opened to agents, or it is health, which agents never see. Sioul neither reads nor writes it for an agent. The person opens a project on its page in Sioul; work and school accounts in Settings ▸ AI agents; someone of the household on their page in Contacts."
+        "{what} is kept from agents: it belongs to a project the person has not opened to agents, to no project while things outside projects are closed to them, to a work or school account kept from agents, or to someone of the household the person has not opened to agents, or it is health kept from agents. Sioul neither reads nor writes it for an agent. The person opens a project on its page in Sioul; work and school accounts in Settings ▸ AI agents; someone of the household, and their health, on their page in Contacts."
     )
 }
 

@@ -372,6 +372,10 @@ pub mod qobject {
         #[qinvokable]
         fn set_person_agents(self: Pin<&mut Sioul>, id: &QString, on: bool) -> QString;
 
+        /// "Health reaches AI agents" on a person's page; returns what went wrong, else "".
+        #[qinvokable]
+        fn set_person_agents_health(self: Pin<&mut Sioul>, id: &QString, on: bool) -> QString;
+
         /// A card linked to a person, or taken off them; returns what went wrong, else "".
         #[qinvokable]
         fn link_person_card(self: Pin<&mut Sioul>, id: &QString, uid: &QString, linked: bool) -> QString;
@@ -6391,6 +6395,10 @@ impl qobject::Sioul {
 
     fn set_person_agents(self: Pin<&mut Self>, id: &QString, on: bool) -> QString {
         QString::from(&crate::persons::set_agents(&id.to_string(), on))
+    }
+
+    fn set_person_agents_health(self: Pin<&mut Self>, id: &QString, on: bool) -> QString {
+        QString::from(&crate::persons::set_agents_health(&id.to_string(), on))
     }
 
     fn link_person_card(self: Pin<&mut Self>, id: &QString, uid: &QString, linked: bool) -> QString {

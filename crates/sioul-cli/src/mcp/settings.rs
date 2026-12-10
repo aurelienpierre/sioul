@@ -323,9 +323,14 @@ pub(super) fn agenda_settings(s: &Session, args: &Args) -> Result<Answer, String
         }
         "whose" => {
             let whose = if value.is_empty() { None } else { Some(Whose::parse(&value).ok_or_else(|| "whose is yours, child, parent, partner, someone or shared; nothing was changed.".to_string())?) };
-            // A child's health and dentist events never reach an agent (`Consent::keep_agendas`): an agent never makes a child's agenda anyone else's.
+            // A person's health and dentist events reach an agent only by that person's own switches
+            // (`Consent::keep_agendas`, `persons::Persons::health_kept_agendas`): an agent never makes
+            // a person's agenda anyone else's, which would take it out from under those switches.
             if agenda.whose == Whose::Child && whose != Some(Whose::Child) {
                 return Err("A child's agenda stays a child's for agents: the person changes whose it is in Agenda ⚙ ▸ Your agendas. Nothing was changed.".into());
+            }
+            if matches!(agenda.whose, Whose::Parent | Whose::Partner | Whose::Someone) && whose != Some(agenda.whose) {
+                return Err("This agenda is someone's own and stays theirs for agents: what reaches an agent of it follows that person's switches. The person changes whose it is in Agenda ⚙ ▸ Your agendas. Nothing was changed.".into());
             }
             AgendaChange::Field("whose", whose.map(|w| w.id().to_string()).unwrap_or_default())
         }
