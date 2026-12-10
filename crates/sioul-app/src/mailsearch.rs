@@ -276,8 +276,9 @@ fn with_faces(shared: &Shared, mut rows: Vec<Row>) -> Vec<Row> {
     // Sent and not delivered: the report tied to it (`view::undelivered`).
     let undelivered = view::undelivered(&sioul_core::links::LocalLinks::load(&sioul_core::links::LocalLinks::default_path()));
     for row in &mut rows {
+        let asks = crate::faces::asks(&row.item.spam, row.item.trust_level, false, row.role);
         let item = &mut row.item;
-        item.face = if item.spam.is_empty() && item.trust_level != "forged" { crate::faces::picture(shared, &faces, &item.address) } else { faces.picture(&item.address) };
+        item.face = crate::faces::row_picture(shared, &faces, &item.address, asks);
         item.undelivered = undelivered.get(&item.uri).cloned().unwrap_or_default();
     }
     rows
