@@ -36,7 +36,21 @@ pub(crate) fn faces(shared: &Shared) -> Arc<Faces> {
     faces
 }
 
-/// The picture beside `address`, as a file URL, "" for its initials; what is
+/// Whether a row may ask the web for its sender's picture: never for spam,
+/// forged or hostile mail, nor for anything in a Junk or Trash folder (review
+/// of 10 December, F4); a stranger's site is never asked either (`Faces::wanted`).
+pub(crate) fn asks(spam: &str, trust_level: &str, hostile: bool, role: sioul_core::folders::Role) -> bool {
+    use sioul_core::folders::Role;
+    spam.is_empty() && trust_level != "forged" && !hostile && !matches!(role, Role::Junk | Role::Trash)
+}
+
+/// The picture beside `address`, as a URL, "" for its initials; when the row
+/// `asks`, what is missing noted for the next tick.
+pub(crate) fn row_picture(shared: &Shared, faces: &Faces, address: &str, asks: bool) -> String {
+    if asks { picture(shared, faces, address) } else { faces.picture(address) }
+}
+
+/// The picture beside `address`, as a URL, "" for its initials; what is
 /// missing noted, for the next tick.
 pub(crate) fn picture(shared: &Shared, faces: &Faces, address: &str) -> String {
     if faces.wanted(address).is_some()
@@ -123,5 +137,37 @@ pub(crate) fn with_face(reading: &str, shared: &Shared) -> String {
             value.to_string()
         }
         _ => reading.to_string(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use sioul_core::folders::Role;
+
+    /// Nothing in Junk or Trash, spam, forged or hostile asks the web for its
+    /// sender's picture (review of 10 December, F4), in the mailbox, a folder
+    /// or a search alike: they all go through `asks` and `row_picture`. Mail
+    /// elsewhere from someone let in is noted for the next tick.
+    #[test]
+    fn junk_and_spam_ask_the_web_nothing() {
+        let shared = Shared::default();
+        let mut faces = Faces { gravatar: true, ..Faces::default() };
+        faces.senders.known = sioul_core::porch::SenderList::parse("ana@example.org\n");
+        let ana = "ana@example.org";
+        for (spam, trust, hostile, role, what) in [
+            ("", "verified", false, Role::Junk, "in Junk"),
+            ("", "verified", false, Role::Trash, "in Trash"),
+            ("your provider: spam", "verified", false, Role::Inbox, "spam"),
+            ("", "forged", false, Role::Inbox, "forged"),
+            ("", "verified", true, Role::Inbox, "hostile"),
+        ] {
+            assert!(!asks(spam, trust, hostile, role), "{what}");
+            row_picture(&shared, &faces, ana, asks(spam, trust, hostile, role));
+            assert!(shared.faces_wanted.lock().unwrap().is_empty(), "{what}: nothing noted for the web");
+        }
+        assert!(asks("", "verified", false, Role::Inbox));
+        row_picture(&shared, &faces, ana, true);
+        assert!(shared.faces_wanted.lock().unwrap().contains(ana), "the inbox: asked at the next tick");
     }
 }

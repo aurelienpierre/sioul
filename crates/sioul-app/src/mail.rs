@@ -286,8 +286,8 @@ pub(crate) fn mailbox_pages(config: &Config, ask: &sioul_core::mailbox::Ask, hid
     // Each row's picture; asked of the web only for mail neither spam, forged nor hostile.
     let faces = crate::faces::faces(shared);
     for row in &mut page.rows {
-        let asks = row.spam.is_empty() && row.trust_level != "forged" && !row.hostile;
-        row.face = if asks { crate::faces::picture(shared, &faces, &row.address) } else { faces.picture(&row.address) };
+        let asks = crate::faces::asks(&row.spam, row.trust_level, row.hostile, row.role);
+        row.face = crate::faces::row_picture(shared, &faces, &row.address, asks);
     }
     let hidden = hidden_parts(config, &ask);
     MailboxPages { texts: page_texts(&page, &ask, &shown, &hidden), indexing: page.indexing, made: started.elapsed() }
@@ -844,7 +844,8 @@ pub(crate) fn views(shared: &Shared) -> MailViews {
         // Each row's picture; asked of the web only for mail neither spam nor forged.
         let faces = crate::faces::faces(shared);
         for item in &mut listed.items {
-            item.face = if item.spam.is_empty() && item.trust_level != "forged" { crate::faces::picture(shared, &faces, &item.address) } else { faces.picture(&item.address) };
+            let asks = crate::faces::asks(&item.spam, item.trust_level, false, listed.role);
+            item.face = crate::faces::row_picture(shared, &faces, &item.address, asks);
         }
         // Sent and not delivered: the report tied to it (`view::undelivered`).
         view::mark_undelivered(&mut listed.items, &view::undelivered(&sioul_core::links::LocalLinks::load(&sioul_core::links::LocalLinks::default_path())));
