@@ -68,6 +68,7 @@ extern "C" void sioul_string_free(char *text);
 // Something shared to Sioul, or the files copied for it (crates/sioul-app/src/outside.rs).
 extern "C" void sioul_handed();
 extern "C" void sioul_keyboard(bool attached);
+extern "C" void sioul_keyboard_room(int points);
 // A mail attachment saved where you chose, or not (crates/sioul-app/src/attachments.rs): JSON.
 extern "C" void sioul_attachment_saved(const char *json);
 extern "C" void sioul_sign_in_returned(const char *json);
@@ -965,6 +966,14 @@ extern "C" JNIEXPORT void JNICALL Java_com_aurelienpierre_sioul_ShareActivity_na
 extern "C" JNIEXPORT void JNICALL Java_com_aurelienpierre_sioul_StepService_nativeKeyboard(JNIEnv *, jclass, jboolean attached)
 {
     sioul_keyboard(attached == JNI_TRUE);
+}
+
+// KeyboardRoom.java's side: the room the on-screen keyboard takes at the
+// window's bottom, in Qt's points, 0 when it is down (devicekind.rs; main.qml
+// leaves it). On Android's main thread.
+extern "C" JNIEXPORT void JNICALL Java_com_aurelienpierre_sioul_KeyboardRoom_nativeRoom(JNIEnv *, jclass, jint points)
+{
+    sioul_keyboard_room(points);
 }
 
 // AttachmentSave.java's side: a mail attachment copied where Android's

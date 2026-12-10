@@ -1288,6 +1288,21 @@ SioulWindow {
         id: sioul
     }
 
+    // The phone's on-screen keyboard (KeyboardRoom.java, devicekind.rs): its
+    // room left at the bottom of the window while it is up, as the system
+    // bars' is (Qt's safe area, which every page, dialog and popup leaves), so
+    // that the text being written (a mail's body, a note in edit mode, any
+    // field low on the screen) stays above it; its caret follows, a TextArea
+    // in a ScrollView keeping its cursor in view. Qt 6.11 never says the
+    // keyboard's height to a window drawn edge to edge (docs/android.md).
+    Connections {
+        target: sioul
+
+        function onKeyboardRoomChanged() {
+            frame.Overlay.overlay.parent.SafeArea.additionalMargins.bottom = Math.max(0, sioul.keyboardRoom)
+        }
+    }
+
     // Settings ▸ What reaches you, once made (ReachesTab.qml): for the pictures' steps.
     function reachesTab(): var {
         const find = item => {

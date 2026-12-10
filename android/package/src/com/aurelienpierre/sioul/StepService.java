@@ -258,6 +258,8 @@ public final class StepService extends Service
             case "keyboard":
                 // A hardware keyboard attached now; Rust told of each change from here on (devicekind.rs).
                 watchKeyboard(context);
+                // And the on-screen keyboard's room, which the window leaves above it (KeyboardRoom.java).
+                KeyboardRoom.watch(context);
                 return keyboard(context.getResources().getConfiguration()) ? "true" : "false";
             case "sms-app":
                 // The phone's SMS app, for Settings ▸ Devices ▸ this phone's card ▸ On your computers.

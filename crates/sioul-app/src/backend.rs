@@ -116,6 +116,9 @@ pub mod qobject {
         #[qproperty(bool, telephony)]
         // Whether a hardware keyboard is attached, followed live on Android (devicekind.rs): the keys' hint.
         #[qproperty(bool, keyboard)]
+        // The room the phone's on-screen keyboard takes at the window's bottom, in points, 0 when
+        // it is down (devicekind.rs, KeyboardRoom.java): main.qml leaves it under every page.
+        #[qproperty(i32, keyboard_room)]
         #[qproperty(bool, realtime)]
         // Put away on a phone (in the background): the pages' clocks and reloads stop until it is back.
         #[qproperty(bool, away)]

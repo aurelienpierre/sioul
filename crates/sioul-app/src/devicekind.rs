@@ -142,6 +142,33 @@ fn keyboard_changed(attached: bool) -> bool {
     true
 }
 
+/// The on-screen keyboard's room, in points, as last said (`sioul_keyboard_room`).
+static KEYBOARD_ROOM: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(0);
+
+/// The on-screen keyboard came, went or changed its height (KeyboardRoom.java):
+/// the window told when it differs from what it leaves. Whether it differed.
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+fn keyboard_room_changed(points: i32) -> bool {
+    let points = points.max(0);
+    if KEYBOARD_ROOM.swap(points, Ordering::SeqCst) == points {
+        return false;
+    }
+    let window = WINDOW.lock().ok().and_then(|w| w.clone());
+    if let Some(qt) = window {
+        let _ = qt.queue(move |mut sioul| sioul.as_mut().set_keyboard_room(points));
+    }
+    true
+}
+
+/// KeyboardRoom.java's side (android/main.cpp): the room the on-screen
+/// keyboard takes, in points. On Android's main thread.
+#[cfg(target_os = "android")]
+// SAFETY: no other symbol of the program has this name.
+#[unsafe(no_mangle)]
+pub extern "C" fn sioul_keyboard_room(points: i32) {
+    let _ = std::panic::catch_unwind(|| keyboard_room_changed(points));
+}
+
 /// StepService.java's side (android/main.cpp): the configuration changed, a
 /// hardware keyboard attached or not then. On Android's main thread.
 #[cfg(target_os = "android")]
@@ -181,6 +208,15 @@ mod tests {
         assert!(keyboard_changed(false), "a keyboard taken away");
         assert!(!keyboard_changed(false), "the same again: nothing told");
         assert!(keyboard_changed(true));
+    }
+
+    /// The on-screen keyboard's room is told once per change, never below nothing.
+    #[test]
+    fn the_keyboard_s_room_is_told_once_per_change() {
+        assert!(keyboard_room_changed(280), "the keyboard came");
+        assert!(!keyboard_room_changed(280), "the same again: nothing told");
+        assert!(keyboard_room_changed(0), "it went");
+        assert!(!keyboard_room_changed(-5), "never below nothing");
     }
 
     /// On a computer the kind is a computer unless you say otherwise, and
