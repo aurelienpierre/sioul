@@ -536,6 +536,13 @@ pub(crate) fn view(shared: &Shared) -> String {
     json(&out)
 }
 
+/// Where a setting's link opens: Mail ⚙ for a setting of the Mail page
+/// (`mail-settings:<key>`, which Settings does not hold, review M2), else
+/// Settings or the page whose ⚙ holds it (`settings:<key>`).
+fn door_of(mail: &[String], key: &str) -> String {
+    if mail.iter().any(|k| k == key) { format!("mail-settings:{key}") } else { format!("settings:{key}") }
+}
+
 /// What Sioul's modules keep by themselves (`declare::RUN_ELSEWHERE`,
 /// `BESIDE_ITS_OWN`): a row each, marked kept (↗), as a project's routes are.
 /// Its sentence is its preset's; its switch, greyed, says whether it runs, read
@@ -543,6 +550,7 @@ pub(crate) fn view(shared: &Shared) -> String {
 /// setting, or its details, or nothing when it is part of Sioul with no switch.
 /// Never chosen, removed nor copied into the list: no format changes.
 fn kept_by_module(config: &Config, names: &words::Names) -> Vec<Row> {
+    let mail: Vec<String> = sioul_core::settings::for_view("mail", config, tr(), &[], None).into_iter().map(|s| s.key).collect();
     declare::presets()
         .into_iter()
         .filter_map(|preset| {
@@ -569,7 +577,7 @@ fn kept_by_module(config: &Config, names: &words::Names) -> Vec<Row> {
             }
             row.mark_text = text;
             if let Some(key) = kept.open {
-                row.open = Some(Open { kind: format!("settings:{key}"), uri: String::new(), key: key.into() });
+                row.open = Some(Open { kind: door_of(&mail, key), uri: String::new(), key: key.into() });
                 row.open_text = tr().text("rules-open-setting", None);
             }
             Some(row)

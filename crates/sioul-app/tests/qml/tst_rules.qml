@@ -624,6 +624,9 @@ Item {
             view.rows.push({ id: "preset:wait-over-told", kind: "kept", preset: "wait-over-told", ownWay: true, on: false, switchable: false, when: "When a task is done", whenKey: "task/is-done", whenOrder: 3000, conditions: "", then: "tell you", thenKey: "none/tell", thenName: "tell you", mark: "kept", markText: "Sioul's own, kept by its module: its switch is where this row leads. It is off where it is kept.",
                 sentence: "When a step is done and its wait is over, you are told once.", problem: "", unknown: false, lately: [], rule: {},
                 open: { kind: "settings:reminders.waits", uri: "", key: "reminders.waits" }, openText: "Open its setting" })
+            view.rows.push({ id: "preset:spam-leaves-list", kind: "kept", preset: "spam-leaves-list", ownWay: true, on: true, switchable: false, when: "When you say a message is spam", whenKey: "message/is-said-spam", whenOrder: 0, conditions: "", then: "leave its list", thenKey: "message/leave-list", thenName: "leave its list", mark: "kept", markText: "Sioul's own, kept by its module: its switch is where this row leads.",
+                sentence: "When you say a message from a list is spam, Sioul also leaves that list.", problem: "", unknown: false, lately: [], rule: {},
+                open: { kind: "mail-settings:mail.leave_on_spam", uri: "", key: "mail.leave_on_spam" }, openText: "Open its setting" })
             view.rows.push({ id: "preset:bigger-task-closes", kind: "kept", preset: "bigger-task-closes", ownWay: true, on: true, switchable: false, when: "When a task is done", whenKey: "task/is-done", whenOrder: 3000, conditions: "", then: "mark it done", thenKey: "task/mark-done", thenName: "mark it done", mark: "kept", markText: "Always on, part of Sioul, kept by its module.",
                 sentence: "When the last step of a task is done, the bigger task is done too.", problem: "", unknown: false, lately: [], rule: {} })
             mock.answered("rules-view ", JSON.stringify(view))
@@ -644,8 +647,11 @@ Item {
             mock.calls = []
             mouseClick(find(tab.line("preset:wait-over-told"), "ruleWords"))
             compare([calls("reminderOpened")[0].kind, calls("reminderOpened")[0].key].join("|"), "settings:reminders.waits|reminders.waits")
+            // A setting of Mail ⚙ opens there, never in Settings (review M2).
+            mouseClick(find(tab.line("preset:spam-leaves-list"), "ruleWords"))
+            compare(calls("reminderOpened")[1].kind, "mail-settings:mail.leave_on_spam")
             mouseClick(find(tab.line("preset:bigger-task-closes"), "ruleWords"))
-            compare(calls("reminderOpened").length, 1, "nothing to open: part of Sioul")
+            compare(calls("reminderOpened").length, 2, "nothing to open: part of Sioul")
             verify(!editor() || !editor().opened, "no card of its own")
             tab.anchorId = tab.shown[0].id
             tab.chooseTo(tab.shown.length - 1)
