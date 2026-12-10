@@ -103,6 +103,7 @@ Flow {
 
                 sioul: actions.sioul
                 window: actions.window
+                kindIcons: actions.theme.kindIcons
                 source: actions.source
             }
         }

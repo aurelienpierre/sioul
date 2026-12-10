@@ -1663,6 +1663,11 @@ pub mod qobject {
         #[qinvokable]
         fn search_things(self: &Sioul, query: &QString, kind: &QString, from: &QString) -> QString;
 
+        /// Every kind of thing Sioul knows and ties (`links::object_kinds`), by
+        /// id, as JSON: what "Add" and "Link to…" offer on every card.
+        #[qinvokable]
+        fn thing_kinds(self: &Sioul) -> QString;
+
         /// The address of a thing known by its file or id: "mail" (a message's file), "note", "task", "event", "contact".
         #[qinvokable]
         fn uri_of(self: &Sioul, kind: &QString, id: &QString) -> QString;
@@ -8086,6 +8091,11 @@ impl qobject::Sioul {
         let line = work::unlink(&self.qt_thread(), &self.shared(), &from.to_string(), &to.to_string());
         self.as_mut().set_status(QString::from(&line));
         QString::from(&line)
+    }
+
+    fn thing_kinds(&self) -> QString {
+        let kinds: Vec<&str> = sioul_core::links::object_kinds().map(sioul_core::chain::kind_id).collect();
+        QString::from(&json(&kinds))
     }
 
     fn search_things(&self, query: &QString, kind: &QString, from: &QString) -> QString {

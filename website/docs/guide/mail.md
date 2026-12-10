@@ -80,7 +80,7 @@ A message that borrows the name of a bank, a public service or your own domain, 
 Above the message, each with its word (on a computer, a row too narrow for them all goes on a second line; on a phone, those it has no room for wait in its **⋮**, with their words, Reply, Archive and Delete staying in the row):
 
 - **Reply**, **Reply to all** (only when there are others to answer), **Forward**;
-- **Add ▾** (a task, an event, a note, a reply, the sender to your contacts) and **Link to…** (anything else: a task, a note, a project);
+- **Add ▾** (a task, an event, a note, the sender to your contacts; **Reply** answers) and **Link to…** (anything Sioul keeps: a task, a note, a project, a paper, a letter, a payment…);
 - **Archive** (absent from the archive itself), **Delete**, **Junk**;
 - **Unsubscribe**, on a newsletter or a list's message that says how to leave it ([below](#unsubscribing)).
 

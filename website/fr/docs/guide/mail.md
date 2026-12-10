@@ -80,7 +80,7 @@ Un courriel qui emprunte le nom d’une banque, d’un service public ou de votr
 Au-dessus du courriel, chacune avec son mot (sur un ordinateur, une ligne trop étroite pour toutes passe sur une deuxième ; sur un téléphone, celles qui n’y ont pas de place attendent dans son **⋮**, avec leurs mots, Répondre, Archiver et Supprimer restant sur la ligne) :
 
 - **Répondre**, **Répondre à tous** (seulement quand il y a d’autres personnes à qui répondre), **Transférer** ;
-- **Ajouter ▾** (une tâche, un événement, une note, une réponse, l’expéditeur dans vos contacts) et **Lier à…** (tout le reste : une tâche, une note, un projet) ;
+- **Ajouter ▾** (une tâche, un événement, une note, l’expéditeur dans vos contacts ; **Répondre** répond) et **Lier à…** (tout ce que Sioul garde : une tâche, une note, un projet, un papier, un courrier, un paiement…) ;
 - **Archiver** (absent des archives elles-mêmes), **Supprimer**, **Indésirable** ;
 - **Se désabonner**, sur une infolettre ou le courriel d’une liste qui dit comment la quitter ([plus bas](#unsubscribing)).
 

@@ -22,7 +22,9 @@ SafeDialog {
 
     signal chosen(var item)
     property var found: []
-    readonly property var kinds: ["", "task", "event", "mail", "note", "contact", "budget", "project", "site"]
+    // All, then every kind Sioul ties (`sioul.thingKinds`, `links::object_kinds`):
+    // the one list "Add" offers among too, never one kept here.
+    readonly property var kinds: [""].concat(typeof picker.sioul.thingKinds === "function" ? JSON.parse(picker.sioul.thingKinds() || "[]") : [])
 
     // `kind`: what to look among first ("task", "event", "project"…), else all.
     function show(source, kind) {

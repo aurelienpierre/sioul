@@ -80,6 +80,15 @@ pub enum Kind {
     Other,
 }
 
+/// Every kind of thing Sioul knows and ties, in `chain::KINDS`' order,
+/// without what lies outside it (a web page, a file, any other link): the
+/// kinds "Link to…" offers, and "Add" offers among (ThingActions.qml). The
+/// one list: a kind declared later in `Kind` and `chain::KINDS` is offered
+/// on every card with no change to any of them.
+pub fn object_kinds() -> impl Iterator<Item = Kind> {
+    crate::chain::KINDS.into_iter().filter(|k| !matches!(k, Kind::Web | Kind::File | Kind::Other))
+}
+
 /// The kind of thing an address names.
 pub fn kind_of(uri: &str) -> Kind {
     if uri.starts_with("mid:") {
@@ -831,6 +840,21 @@ impl World<'_> {
         }
         for project in self.projects {
             push(Kind::Project, &project.title, &project.id, 0, project_uri(&project.id));
+        }
+        for draft in self.drafts {
+            push(Kind::Draft, &draft.subject, &draft.to.join(", "), 0, draft_uri(&draft.id));
+        }
+        // What the tie index names in stores of its own (papers, letters,
+        // contracts, invoices, movements, persons, clients, calls), so that
+        // "Link to…" finds every kind it offers (`object_kinds`).
+        if let Some(ties) = self.ties {
+            for (address, named) in ties.index.all_named() {
+                let k = kind_of(address);
+                if matches!(k, Kind::Task | Kind::Event | Kind::Mail | Kind::Note | Kind::Contact | Kind::Site | Kind::Project | Kind::Draft | Kind::Budget) {
+                    continue;
+                }
+                push(k, &named.title, &named.detail, named.when.unwrap_or(0), address.to_string());
+            }
         }
         // The events apart: a repeating one is read from its file, by its times to come, matching alone.
         let now = crate::zone::now().timestamp().as_second();

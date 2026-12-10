@@ -3047,16 +3047,11 @@ pub(crate) fn search_things(shared: &Shared, query: &str, kind: &str, from: &str
     let loaded = loaded(shared);
     let world = loaded.world();
     let turns = kind == "occurrence";
+    // Any kind Sioul ties (`links::object_kinds`), by its id; a project by its old name too.
     let kind = match kind {
-        "task" => Some(LinkKind::Task),
-        "event" | "occurrence" => Some(LinkKind::Event),
-        "mail" => Some(LinkKind::Mail),
-        "note" => Some(LinkKind::Note),
-        "contact" => Some(LinkKind::Contact),
-        "budget" => Some(LinkKind::Budget),
-        "project" | "case" => Some(LinkKind::Project),
-        "site" => Some(LinkKind::Site),
-        _ => None,
+        "occurrence" => Some(LinkKind::Event),
+        "case" => Some(LinkKind::Project),
+        _ => links::object_kinds().find(|k| sioul_core::chain::kind_id(*k) == kind),
     };
     let linked: BTreeSet<String> = world.related(from).into_iter().map(|r| r.uri).collect();
     let mut found = if turns { world.search_events(query, from, 40, TURNS_OFFERED) } else { world.search(query, kind, from, 40) };

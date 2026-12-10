@@ -246,6 +246,27 @@ fn rows_columns_and_cross_ties() {
     assert!(v.cross.iter().all(|c| !v.things[c.from].collection && !v.things[c.to].collection), "{:?}", v.cross);
 }
 
+/// "Link to…" and "Add" offer every kind Sioul ties, from the one list
+/// (`links::object_kinds`): every kind of `chain::KINDS` but what lies
+/// outside Sioul (web pages, files, other links), each with its words in
+/// every language. A kind declared later is offered with no change to a card.
+#[test]
+fn every_kind_is_offered_to_tie_with_its_words() {
+    let offered: Vec<Kind> = links::object_kinds().collect();
+    for kind in KINDS {
+        assert_eq!(offered.contains(&kind), !matches!(kind, Kind::Web | Kind::File | Kind::Other), "{kind:?}");
+    }
+    for kind in [Kind::Task, Kind::Event, Kind::Mail, Kind::Note, Kind::Contact, Kind::Paper, Kind::Letter, Kind::Contract, Kind::Invoice, Kind::Movement, Kind::Bookmark, Kind::Supply, Kind::Person, Kind::Site, Kind::Project] {
+        assert!(offered.contains(&kind), "{kind:?} offered");
+    }
+    for (language, text) in crate::i18n::LANGUAGES {
+        for kind in &offered {
+            let id = format!("link-kind-{}", kind_id(*kind));
+            assert!(text.contains(&format!("\n{id} = ")), "{language}: {id}");
+        }
+    }
+}
+
 /// Every kind and every sentence of the chain in each language's own file.
 #[test]
 fn the_chain_s_words() {

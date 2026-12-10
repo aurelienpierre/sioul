@@ -1005,6 +1005,11 @@ impl TieIndex {
         found.map(|&n| self.address(n))
     }
 
+    /// Every thing its stores name (`Named`), with its address.
+    pub fn all_named(&self) -> impl Iterator<Item = (&str, &Named)> + '_ {
+        self.named.iter().map(|(&node, named)| (self.address(node), named))
+    }
+
     /// What its stores name a thing by (`Named`), by its address.
     pub fn named(&self, address: &str) -> Option<&Named> {
         self.node(address).and_then(|n| self.named.get(&n))
