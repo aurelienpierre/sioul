@@ -71,6 +71,13 @@ Ce qui existe, et ce qui le teste, à part de ce qui n’a pas été essayé :
 - **Ce que vérifient les tests automatiques** : les tests QML mènent des pages au clavier seul (le tableau des règles parcouru et une règle faite au clavier, les onglets des vues), disposent les pages à la largeur d’un téléphone sans rien au-delà de son bord, et lisent les noms que certains contrôles donnent aux lecteurs d’écran.
 - **Ce qui n’est pas encore consigné** : aucun essai avec des technologies d’assistance (lecteurs d’écran, contrôle par contacteur ou par la voix, agrandissement de l’écran), ni avec des personnes handicapées. Tant qu’il n’y en a pas, rien n’est affirmé de la façon dont Sioul fonctionne avec elles.
 
+### Aider à essayer l’accessibilité de Sioul {#help-test-accessibility}
+
+Sioul est fait pour les personnes à qui l’administratif coûte le plus, et personne qui dépend d’une technologie d’assistance ne l’a encore essayé. Si vous utilisez un lecteur d’écran (Orca sous Linux, NVDA sous Windows, TalkBack sous Android), l’agrandissement de l’écran ou un grand texte, le contrôle par contacteur ou par la voix, ou une disposition de clavier autre que QWERTY (AZERTY, BÉPO, Dvorak…), votre essai est celui qui manque à cette page.
+
+- **Comment** : [installez Sioul](install.md) sur un appareil dont vous vous servez, essayez ce que vous feriez de toute façon (lire le Porche, votre boîte de réception pour tout ce qui demande votre attention ; ajouter une tâche ; faire une règle), et dites ce qui a marché et ce qui n’a pas marché dans [un ticket sur GitHub](https://github.com/aurelienpierre/sioul/issues/new) : votre système et sa version, la technologie d’assistance et sa version, ce que vous avez essayé, ce que vous attendiez, et ce qui s’est passé. Les tickets sont publics : laissez de côté tout ce qui est personnel, et toute image qui montre le message de quelqu’un.
+- **Ce qui suit** : chaque essai est consigné sur cette page et sur [Ce qui est construit](status.md), ce qui marche et ce qui ne marche pas, avec la date et l’installation, et ce qui est corrigé est dit dans les notes de version. Rien n’est affirmé au-delà de ce que montrent les essais.
+
 ## Où s’arrêtent les vérifications {#limits}
 
 - Les vrais services changent sans prévenir : un serveur qui répond autrement que sa doublure ne se découvre qu’à l’usage, et c’est dit sur la [page d’état](status.md).

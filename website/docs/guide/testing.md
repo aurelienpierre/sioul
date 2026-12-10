@@ -71,6 +71,13 @@ What exists, and what tests it, kept apart from what has not been tried:
 - **What the automated tests check**: the QML tests drive pages by keys alone (the Rules table browsed and a rule made with the keyboard, the view switchers' tabs), lay pages out at a phone's width with nothing past its edge, and read the names some controls give screen readers.
 - **What is not on record yet**: no trial with assistive technologies (screen readers, switch or voice control, magnification), nor with disabled users. Until there is one, nothing is claimed of how Sioul works with them.
 
+### Help test Sioul's accessibility {#help-test-accessibility}
+
+Sioul is made for people whom admin costs most, and it has not yet been tried by anyone who relies on assistive technology. If you use a screen reader (Orca on Linux, NVDA on Windows, TalkBack on Android), screen magnification or large text, switch or voice control, or a keyboard layout other than QWERTY (AZERTY, BÉPO, Dvorak…), your trial is the one this page lacks.
+
+- **How**: [install Sioul](install.md) on a device you use, try what you would do anyway (read the Porch, your inbox for everything that needs your attention; add a task; make a rule), and say what worked and what did not in [an issue on GitHub](https://github.com/aurelienpierre/sioul/issues/new): your system and its version, the assistive technology and its version, what you tried, what you expected, and what happened. Issues are public: leave out anything personal, and any picture that shows someone's message.
+- **What happens next**: each trial is recorded on this page and on [What is built](status.md), what works and what does not, with the date and the setup, and what is fixed is said in the release notes. Nothing more is claimed than what the trials show.
+
 ## Where the checks stop {#limits}
 
 - Real services change without notice: a server that answers differently from its stand-in is found only in use, and said on the [status page](status.md).
