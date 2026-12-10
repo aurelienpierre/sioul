@@ -101,7 +101,7 @@ pub struct Entry {
     /// The server's own words, short; "" when it gave none.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub words: String,
-    /// The request, as "PUT <address>": the small print.
+    /// The request, as `PUT <address>`: the small print.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub request: String,
     /// When it was first refused, and last tried (Unix seconds).
@@ -274,7 +274,7 @@ impl Log {
     }
 
     /// The entries of an account, or of one of its folders, or all ("").
-    /// `filter`: "", "<account>", or "<account>/<folder>".
+    /// `filter`: `""`, `"<account>"`, or `"<account>/<folder>"`.
     pub fn of(&self, filter: &str) -> Vec<&Entry> {
         let (account, collection) = filter.split_once('/').map_or((filter, None), |(a, c)| (a, Some(c)));
         self.entries.iter().filter(|e| account.is_empty() || (e.account == account && collection.is_none_or(|c| e.collection == c))).collect()

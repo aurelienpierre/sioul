@@ -2175,8 +2175,10 @@ Item {
         // 6 November 2026 with its participants and Invite…, and a meal's Every day
         // and Had it: 151 and 178 before them. Again on 6 December 2026, each fold's
         // caret drawn as an icon (Caret.qml, an item more than its letter was): 179; and
-        // "Add new ▾" drawn as its icon, words and caret (ThingActions.qml): 181.
-        readonly property int event: 165
+        // "Add new ▾" drawn as its icon, words and caret (ThingActions.qml): 181. Again
+        // on 10 December 2026 with the categories' icons and the line of what did not
+        // reach its server (made only when there is one): 182.
+        readonly property int event: 170
         readonly property int both: 204
         readonly property int phoneWithTask: 677
     }

@@ -298,25 +298,32 @@ CardFrame {
 
     // Not on its server yet (docs/client.md, "What did not reach its server"): one calm
     // line, and Why, its card with the cause and the ways out (RefusedCard.qml).
-    RowLayout {
-        objectName: "eventRefused"
-        visible: card.refused !== null
+    // Made only when the event has such a line: an empty card keeps its objects few.
+    Loader {
+        active: card.refused !== null
+        visible: active
         Layout.fillWidth: true
-        spacing: 6
 
-        Label {
-            text: card.sioul.text("refused-item-line") + "  ·"
-            textFormat: Text.PlainText
-            color: card.theme.muted
-        }
-        Link {
-            objectName: "eventRefusedWhy"
-            theme: card.theme
-            text: card.sioul.text("refused-item-why")
-            onActivated: refusedCard.now().showEntry(card.refused)
-        }
-        Item {
-            Layout.fillWidth: true
+        sourceComponent: Component {
+            RowLayout {
+                objectName: "eventRefused"
+                spacing: 6
+
+                Label {
+                    text: card.sioul.text("refused-item-line") + "  ·"
+                    textFormat: Text.PlainText
+                    color: card.theme.muted
+                }
+                Link {
+                    objectName: "eventRefusedWhy"
+                    theme: card.theme
+                    text: card.sioul.text("refused-item-why")
+                    onActivated: refusedCard.now().showEntry(card.refused)
+                }
+                Item {
+                    Layout.fillWidth: true
+                }
+            }
         }
     }
     // A series that pauses: its next pause, and when it resumes (`series::pause_line`).
