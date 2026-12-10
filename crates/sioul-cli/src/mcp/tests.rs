@@ -893,6 +893,11 @@ fn rules_written_by_agents_stay_within_what_is_open_to_them() {
     assert!(text(&closed).contains("closed to agents"), "{closed}");
     let hides = call(&mut server, "edit_rule", json!({"action": "add", "rule": {"when": {"type": "message", "event": "arrives", "if": [{"field": "project", "test": "is", "value": ["housing"]}]}, "then": {"type": "message", "action": "mark-read"}}}));
     assert_eq!(hides["isError"], true, "never what reaches the person: {hides}");
+    // Nor a rule that acts on the server, sends or deletes (phase 7): an agent cannot even propose one, let alone turn it on.
+    for then in [json!({"type": "message", "action": "auto-reply"}), json!({"type": "message", "action": "trash"}), json!({"type": "message", "action": "move-to-folder", "with": {"folder": "Old"}})] {
+        let sends = call(&mut server, "edit_rule", json!({"action": "add", "rule": {"when": {"type": "message", "event": "arrives", "if": [{"field": "project", "test": "is", "value": ["housing"]}]}, "then": then}}));
+        assert_eq!(sends["isError"], true, "{sends}");
+    }
     let declines = call(&mut server, "edit_rule", json!({"action": "add", "rule": {"when": {"type": "call", "event": "rings", "if": [{"field": "project", "test": "is", "value": ["housing"]}]}, "then": {"type": "call", "action": "decline"}}}));
     assert_eq!(declines["isError"], true, "never a call declined: {declines}");
 
