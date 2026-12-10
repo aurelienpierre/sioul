@@ -776,6 +776,11 @@ impl<'a> Engine<'a> {
                     }
                     lines.push(Act { at: now_ms, rule: act.rule.clone(), object: act.object.clone(), result: act.result.clone(), taken: true, ..Act::default() });
                 }
+                // Nothing this device could put back (a notice told, a server's act, an act
+                // this Sioul does not know): taken all the same, never asked again.
+                Err(e) if e == "rules-act-no-undo" => {
+                    lines.push(Act { at: now_ms, rule: act.rule.clone(), object: act.object.clone(), result: act.result.clone(), taken: true, ..Act::default() });
+                }
                 Err(e) => problems.push(e),
             }
         }

@@ -1137,3 +1137,21 @@ fn an_act_on_the_server_or_unknown_is_never_said_put_back() {
     let failed = Act { at: 1, rule: "r".into(), object: "mid:m1@friend.example".into(), act: "reply".into(), result: "k".into(), ..Act::default() };
     assert!(undo(&failed, &desk.place(), Some(&desk.places()), &|_| None, 2).is_err());
 }
+
+/// A notice told (a "tell" act, which no declaration records) undone on
+/// another device: taken here once, nothing to put back, never a problem at
+/// each pass.
+#[test]
+fn a_notice_undone_elsewhere_is_taken_once_without_a_problem() {
+    crate::config::stand_ins_only();
+    let base = scratch("tell-taken");
+    let (desk, phone) = (Device::new(&base, "desk"), Device::new(&base, "phone"));
+    let told = Act { at: 1, rule: "r".into(), object: "mid:m1@friend.example".into(), act: "tell".into(), result: "notice:m1".into(), wrote: true, depth: 1, ..Act::default() };
+    super::acts::append(&phone.place().log(), std::slice::from_ref(&told)).unwrap();
+    super::acts::append(&desk.place().log(), &[Act { at: 2, undone: true, back: true, act: String::new(), wrote: false, depth: 0, ..told.clone() }]).unwrap();
+    phone.receive_acts(&desk);
+    assert_eq!(Acts::read(&phone.acts).to_take_back("phone").len(), 1);
+    let engine = phone.engine(&[], Scanned::Clean);
+    assert_eq!(engine.take_back(), Ok(Vec::new()), "nothing put back, no problem");
+    assert!(Acts::read(&phone.acts).to_take_back("phone").is_empty(), "taken: never asked again");
+}

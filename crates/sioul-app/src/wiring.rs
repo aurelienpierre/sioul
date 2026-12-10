@@ -320,8 +320,10 @@ fn lately(acts: &Acts, rule: &str, names: &words::Names) -> Vec<Lately> {
             };
             // A call's time added to its person's task has no Undo of its own (the task is yours to edit);
             // nor what a rule did on the server at a fetch (a reply sent cannot be taken back, a message
-            // moved is put back by the fetch's own Undo, in the status line).
-            Lately { line, undo: state == State::Done && act.wrote && act.act != "joined" && !declare::at_fetch_act(&act.act), not_this: state == State::Waiting, object: act.object.clone(), act }
+            // moved is put back by the fetch's own Undo, in the status line); nor an act no declaration
+            // records (a notice told now): nothing to put back.
+            let undoable = act.act != "joined" && !declare::at_fetch_act(&act.act) && declare::recording(&act.act).is_some();
+            Lately { line, undo: state == State::Done && act.wrote && undoable, not_this: state == State::Waiting, object: act.object.clone(), act }
         })
         .collect()
 }
@@ -1489,8 +1491,9 @@ mod tests {
     #[test]
     fn a_server_act_has_no_undo_and_no_past() {
         let act = |name: &str, wrote: bool| Act { at: 1, rule: "r".into(), object: format!("mid:{name}@example.org#arrives-home"), act: name.into(), result: format!("x-{name}"), wrote, depth: 1, ..Act::default() };
-        let acts = Acts::of(vec![act("reply", true), act("reply", false), act("mail-trash", true), act("mail-move-to-folder", true), act("task", true)]);
+        let acts = Acts::of(vec![act("reply", true), act("reply", false), act("mail-trash", true), act("tell", true), act("task", true)]);
         let lines = lately(&acts, "r", &words::Names::default());
+        // A notice told has no Undo either: nothing to put back.
         assert_eq!(lines.len(), 5);
         for line in &lines {
             assert_eq!(line.undo, line.act.act == "task", "{}", line.act.act);
