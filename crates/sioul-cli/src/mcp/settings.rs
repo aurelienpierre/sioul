@@ -343,6 +343,12 @@ pub(super) fn agenda_settings(s: &Session, args: &Args) -> Result<Answer, String
                 AgendaChange::Person(String::new(), String::new())
             } else {
                 let person = person_named(&persons, agenda.whose, &value)?;
+                // Never to someone whose health reaches agents: the agenda's health and dentist
+                // events would follow that person's switch, never one turned on for them (review
+                // of the care-invites branch, A1). The person moves it in Agenda ⚙ ▸ Your agendas.
+                if person.id != agenda.person_id && persons.health_open(&person.id) {
+                    return Err(format!("{}'s health reaches agents: an agent never gives them another agenda, whose health would then reach agents too. The person changes whose it is in Agenda ⚙ ▸ Your agendas. Nothing was changed.", one_line(&person.name)));
+                }
                 AgendaChange::Person(person.id.clone(), person.name.clone())
             }
         }
