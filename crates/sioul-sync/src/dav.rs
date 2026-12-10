@@ -2782,7 +2782,7 @@ enum Sent {
 /// A server's answer that asked to wait (`SyncError::Wait` with its status),
 /// as the item's refusal for the log; any other error as it was.
 #[allow(clippy::too_many_arguments)]
-fn waited(error: SyncError, kind: Kind, dir: &Path, listed: &Listed, file: &str, text: &str, tried: Tried, request: &str) -> Result<Sent, SyncError> {
+fn logged_wait(error: SyncError, kind: Kind, dir: &Path, listed: &Listed, file: &str, text: &str, tried: Tried, request: &str) -> Result<Sent, SyncError> {
     match error {
         SyncError::Wait { status, .. } if status > 0 => Ok(Sent::Waited(error, logged(kind, dir, listed, file, text, tried, status, "", request))),
         error => Err(error),
@@ -2815,7 +2815,7 @@ fn send_known(client: &Client, kind: Kind, dir: &Path, listed: &Listed, item: &I
             }
             let answer = match client.send("DELETE", &url, &[("If-Match", &item.etag)], None) {
                 Ok(answer) => answer,
-                Err(e) => return waited(e, kind, dir, listed, &item.file, "", Tried::Remove, &format!("DELETE {url}")),
+                Err(e) => return logged_wait(e, kind, dir, listed, &item.file, "", Tried::Remove, &format!("DELETE {url}")),
             };
             return Ok(match answer.status {
                 200..=299 | 404 => {
@@ -2871,7 +2871,7 @@ fn send_known(client: &Client, kind: Kind, dir: &Path, listed: &Listed, item: &I
     let etag = if mine { fetch(client, kind, &listed.url, std::slice::from_ref(&item.href))?.into_iter().map(|(_, etag, _)| etag).find(|e| !e.is_empty()).unwrap_or_else(|| item.etag.clone()) } else { item.etag.clone() };
     let answer = match client.send("PUT", &url, &[("If-Match", &etag), ("Content-Type", kind.media_type())], Some(&text)) {
         Ok(answer) => answer,
-        Err(e) => return waited(e, kind, dir, listed, &item.file, &text, Tried::Change, &format!("PUT {url}")),
+        Err(e) => return logged_wait(e, kind, dir, listed, &item.file, &text, Tried::Change, &format!("PUT {url}")),
     };
     Ok(match answer.status {
         200..=299 => {
