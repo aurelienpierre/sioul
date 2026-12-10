@@ -1612,6 +1612,15 @@ fn a_persons_health_reaches_agents_by_their_own_switch() {
         let refused = call(&mut server, "get_event", json!({ "event": uri }));
         assert!(refused["isError"] == true && text(&refused).contains("kept from agents"), "{uri}: {refused}");
     }
+    // Nor is either opened by moving an agenda: an agent never gives the opened child with
+    // health off's agenda to the one with health on, whose switch would then let its dentist
+    // through; the configuration stays as it was.
+    let moved = call(&mut server, "agenda_settings", json!({ "action": "set", "agenda": "household/tilda", "field": "person", "value": "sioul:person/p-wren" }));
+    assert!(moved["isError"] == true && text(&moved).contains("health reaches agents"), "{moved}");
+    let config: toml::Table = toml::from_str(&std::fs::read_to_string(&home().config).unwrap()).unwrap();
+    assert_eq!(config["agenda"]["calendars"]["household/tilda"]["person"].as_str(), Some("p-tilda"), "nothing written");
+    let agenda = call(&mut server, "agenda", json!({ "days": 3 }));
+    assert!(!agenda.to_string().contains("Brightmere"), "still kept: {agenda}");
     // Neither switch is an agent's: no setting holds them, no tool writes the persons' store.
     let store = sioul_core::persons::Persons::default_path();
     let before = std::fs::read(&store).unwrap();
