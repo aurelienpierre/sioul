@@ -632,9 +632,11 @@ pub(crate) fn watch_command(s: &Session) -> Result<(), String> {
         let time = sioul_core::zone::now().strftime("%H:%M").to_string();
         match result {
             Ok(report) if report.new.is_empty() => {
-                // Nothing new, but a filter's failure to try again, or another device's mark to look at again.
+                // Nothing new, but a filter's failure to try again, another device's mark to look at again,
+                // or this device's word in the logbook of claims (an automatic reply rule on, sharing set up).
                 let config = Config::load(&s.config_path).unwrap_or_default();
-                if let Some(account) = config.account(&id).filter(|a| !report.first && sioul_sync::filters::due(a)) {
+                let keyed = || secret::named(sioul_sync::share::KEY_NAME).ok().flatten().is_some();
+                if let Some(account) = config.account(&id).filter(|a| !report.first && sioul_sync::filters::due(&config, a, keyed)) {
                     filter_on_server(s, &config, account, &[]);
                 }
             }

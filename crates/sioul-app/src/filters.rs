@@ -546,7 +546,7 @@ pub(crate) fn after_fetch(account: &Account, new: &[PathBuf], first: bool) -> Fi
     }
     let said = folded.unwrap_or_default();
     // An automatic reply still owed is looked at once no rule acts on this account any more: given up, said.
-    if first || !(sioul_sync::filters::acts_on(&config, account) || sioul_sync::filters::due(account)) {
+    if first || !(sioul_sync::filters::acts_on(&config, account) || sioul_sync::filters::due(&config, account, keyed)) {
         return Filtered { said, ..Filtered::default() };
     }
     let Ok(password) = sioul_sync::secret::password(account) else {
@@ -584,6 +584,18 @@ pub(crate) fn after_fetch(account: &Account, new: &[PathBuf], first: bool) -> Fi
         lines.push(tr().text("rules-replies-no-keywords", Some(&args)));
     }
     Filtered { acted: done.acted.len(), problem: failures(&done).unwrap_or_default(), tell: done.to_tell(), said: lines.join(" "), trashed, claims_written: done.claims_written }
+}
+
+/// Whether `account`'s filters are due for another pass at its watcher's
+/// report, new mail or not (`sioul_sync::filters::due`): something waits,
+/// or this device's word in the logbook of claims is.
+pub(crate) fn due(account: &Account) -> bool {
+    sioul_sync::filters::due(&load_config(), account, keyed)
+}
+
+/// Whether the sharing's key is read here: the logbook of claims opens.
+fn keyed() -> bool {
+    matches!(crate::share::vault(), Some((_, Some(_))))
 }
 
 /// This device's sharing for what must be done once across your devices

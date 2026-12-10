@@ -723,12 +723,25 @@ fn still_numbered(places: &[ImapOrigin], validity: u32) -> BTreeSet<u32> {
     places.iter().filter(|p| p.validity == validity).map(|p| p.uid).collect()
 }
 
-/// Whether messages of `account` are due for another look here (another
-/// device's mark to see through; a failure to try again, ten minutes after
-/// the last try at least): its next fetch runs the filters for them, new mail or not.
-pub fn due(account: &Account) -> bool {
-    let now = jiff::Timestamp::now().as_second();
-    Waiting::load(&Waiting::path()).messages.iter().any(|w| w.account == account.id && w.due(now)) || Owed::of_account(&Owed::path(), &account.id)
+/// Whether `account`'s filters are due for another pass here, new mail or
+/// not, at the mail watcher's next report (every five minutes, IDLE's
+/// renewal, or at the account's slower pace): another device's mark to see
+/// through; a failure to try again, ten minutes after the last try at
+/// least; an automatic reply owed here; or, with sharing set up, its key
+/// read (`keyed`, asked last) and an automatic reply rule on, this device's
+/// word in the logbook of claims (`claims`), which acknowledges the others'
+/// claims and takes over what a device left behind, even while no mail comes.
+pub fn due(config: &Config, account: &Account, keyed: impl FnOnce() -> bool) -> bool {
+    let shared = crate::share::Here::load(&state_dir());
+    let shares = shared.folder_path().is_some() && !shared.id.is_empty();
+    let replies = fetch::server_rules_here(config).iter().any(|r| r.then.action == "auto-reply");
+    due_in(&Waiting::path(), &Owed::path(), account, shares && replies, keyed, jiff::Timestamp::now().as_second())
+}
+
+/// `due`, the waiting and owed lists in `waiting` and `owed`, with sharing
+/// set up and an automatic reply rule on here (`speaks`), at `now`.
+fn due_in(waiting: &Path, owed: &Path, account: &Account, speaks: bool, keyed: impl FnOnce() -> bool, now: i64) -> bool {
+    Waiting::load(waiting).messages.iter().any(|w| w.account == account.id && w.due(now)) || Owed::of_account(owed, &account.id) || (speaks && keyed())
 }
 
 /// The plans done on `account`'s inbox, in one session: with `claim`, each
@@ -1498,17 +1511,24 @@ mod tests {
 
     /// Two messages of one sender while an away rule is on, fetched two
     /// minutes apart by the desk (its sync app sends its page within a
-    /// minute, it pulls each minute, its watcher passes every five) and the
-    /// phone (it pulls, passes and sends at its quarter-hour step). Each owes
-    /// a reply and sends none at the fetch; its line says owed, which an
-    /// older device reads as a reply sent. The desk claims first; the phone
-    /// sees the claim and acknowledges it; the desk sends once it answered a
-    /// quarter of an hour, and the phone gives its reply up. One reply in
-    /// all, said once in the rule's history.
+    /// minute, it pulls each minute, its watcher reports every five minutes,
+    /// IDLE's renewal, or every fifteen at a slower pace, and passes when
+    /// `due` says so) and the phone (it pulls, passes and sends at its
+    /// quarter-hour step). Each owes a reply and sends none at the fetch; its
+    /// line says owed, which an older device reads as a reply sent. The desk
+    /// claims first; the phone sees the claim and acknowledges it; the desk
+    /// sends once it answered a quarter of an hour, and the phone gives its
+    /// reply up. One reply in all, said once in the rule's history.
     #[test]
     fn one_automatic_reply_across_two_devices() {
+        for desk_every in [5, 15] {
+            one_reply_across_two_devices(desk_every);
+        }
+    }
+
+    fn one_reply_across_two_devices(desk_every: i64) {
         use sioul_core::wiring::fetch::REPLY;
-        let base = std::env::temp_dir().join(format!("sioul-filters-claims-{}", std::process::id()));
+        let base = std::env::temp_dir().join(format!("sioul-filters-claims-{desk_every}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
         let walk = Walk::new(&base);
         let account = walk.account();
@@ -1519,7 +1539,7 @@ mod tests {
             let at = jiff::Timestamp::from_second(t0 + m * 60).unwrap();
             walk.carry(DESK, SERVER);
             walk.carry(SERVER_PHONE, DESK);
-            for (id, fetched, every, offset) in [(DESK, 0, 5, 0), (PHONE, 2, 15, 2)] {
+            for (id, fetched, every, offset) in [(DESK, 0, desk_every, 0), (PHONE, 2, 15, 2)] {
                 if m == fetched {
                     let (done, lines, owed) = replies_and_acts(&account, Done { acted: vec![walk.job(fetched as usize)], ..Done::default() }, at, true, |_| panic!("nothing sent at the fetch"));
                     assert_eq!(done.replies, 0);
@@ -1532,6 +1552,10 @@ mod tests {
                     assert_eq!(Owed::load(&walk.owed(id)).replies.len(), 1, "one per sender");
                 }
                 if m < offset || (m - offset) % every != 0 {
+                    continue;
+                }
+                // The desk at its watcher's report, new mail or not: its pass when `due` says so.
+                if id == DESK && !walk.due(id, &account, at.as_second()) {
                     continue;
                 }
                 if id == PHONE {
@@ -1550,7 +1574,7 @@ mod tests {
                 }
             }
         }
-        assert_eq!(sent, 1, "one reply across both devices");
+        assert_eq!(sent, 1, "one reply across both devices, the desk every {desk_every} minutes");
         let acts = acts::Acts::of(record);
         assert_eq!(acts.lately("away", 10).len(), 1, "said once in the rule's history: {:?}", acts.all);
         assert_eq!(acts.lately("away", 10)[0].0.device, DESK);
@@ -1588,7 +1612,8 @@ mod tests {
         walk.carry(PHONE, SERVER_PHONE);
         for m in 1..120_i64 {
             walk.carry(SERVER_PHONE, DESK);
-            if m % 5 != 0 {
+            // The desk owes nothing and gets no mail: its watcher's report every five minutes, its pass as `due` says.
+            if m % 5 != 0 || !walk.due(DESK, &account, t0 + m * 60) {
                 continue;
             }
             let mut done = Done::default();
@@ -1683,6 +1708,26 @@ mod tests {
         let _ = std::fs::remove_dir_all(&base);
     }
 
+    /// A pass is due at the watcher's report with no new mail while this
+    /// device speaks in the logbook of claims (sharing set up, an automatic
+    /// reply rule on) and its key is read; the key is not asked for
+    /// otherwise; a reply owed here makes it due whatever the sharing.
+    #[test]
+    fn a_pass_is_due_while_this_device_speaks_in_the_logbook() {
+        let base = std::env::temp_dir().join(format!("sioul-filters-due-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let walk = Walk::new(&base);
+        let account = walk.account();
+        let (waiting, owed) = (base.join("waiting.toml"), base.join("replies.toml"));
+        let now = 1_800_000_000;
+        assert!(!due_in(&waiting, &owed, &account, false, || panic!("the key is not asked for"), now));
+        assert!(!due_in(&waiting, &owed, &account, true, || false, now), "its key not read: it has nothing to say");
+        assert!(due_in(&waiting, &owed, &account, true, || true, now), "no mail, nothing owed: its word all the same");
+        Owed::add(&owed, vec![OwedReply::of("home", "mid:m0@friend.example#arrives-home", &walk.reply(0), now)]);
+        assert!(due_in(&waiting, &owed, &account, false, || false, now), "a reply owed here");
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
     const DESK: &str = "0a000000-0000-4000-8000-000000000001";
     const PHONE: &str = "0b000000-0000-4000-8000-000000000002";
     const SERVER: &str = "server";
@@ -1724,6 +1769,12 @@ mod tests {
 
         fn owed(&self, id: &str) -> PathBuf {
             self.base.join(id).join("replies.toml")
+        }
+
+        /// Whether a pass is due for `id` at `now`, sharing set up, its key
+        /// read and the away rule on (`due`): what the watcher's report asks.
+        fn due(&self, id: &str, account: &Account, now: i64) -> bool {
+            due_in(&self.base.join(id).join("waiting.toml"), &self.owed(id), account, !self.rules.is_empty(), || true, now)
         }
 
         fn here<'a>(&'a self, acts: &'a acts::Acts) -> OwedHere<'a> {
