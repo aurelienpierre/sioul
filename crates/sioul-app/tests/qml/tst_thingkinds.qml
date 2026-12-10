@@ -7,7 +7,10 @@
 // and a task alike; Add offers the kinds the window makes from that thing,
 // and a message's Add no message (Reply does that). A kind the list gains
 // later ("garden", made up here) is offered to link with no change to any
-// card, and stays out of Add, which cannot make it. Run by tools/qml-test.sh.
+// card, and stays out of Add, which cannot make it. Link to's kinds are one
+// list on phones and computers alike: beside the results on a computer,
+// above them on a phone, where it scrolls and each row is a fingertip tall.
+// Run by tools/qml-test.sh.
 
 import QtQuick
 import QtQuick.Controls.Basic
@@ -91,9 +94,29 @@ Item {
             return out
         }
 
-        // The kinds' chips of an open picker, by their words.
+        // The kinds' list of an open picker, and the kinds it offers ("all" for "").
+        function kindList(picker) {
+            const found = all(picker.contentItem, i => i.objectName === "linkKinds")
+            verify(found.length === 1, "one list of kinds")
+            return found[0]
+        }
         function chips(picker) {
-            return all(picker.contentItem, i => i instanceof Button && String(i.text).indexOf("link-kind-") === 0).map(b => String(b.text).slice("link-kind-".length))
+            const model = kindList(picker).model
+            const out = []
+            for (let i = 0; i < model.length; ++i)
+                out.push(model[i] === "" ? "all" : model[i])
+            return out
+        }
+        // One kind's row, made where the list scrolls to it.
+        function kindRow(picker, kind) {
+            const list = kindList(picker)
+            list.positionViewAtIndex(picker.kinds.indexOf(kind === "all" ? "" : kind), ListView.Contain)
+            let row = null
+            tryVerify(() => {
+                row = all(list.contentItem, i => i.objectName === "linkKind:" + kind)[0] || null
+                return row !== null
+            })
+            return row
         }
 
         function source(kind) {
@@ -103,6 +126,7 @@ Item {
         function cleanup() {
             mock.kinds = ["task", "event", "mail", "draft", "note", "contact", "person", "budget", "project", "paper", "contract", "letter", "invoice", "movement", "client", "site", "call", "bookmark", "supply", "text"]
             mock.made = []
+            testTheme.touch = false
         }
 
         function test_link_to_offers_every_kind_from_every_card() {
@@ -114,6 +138,44 @@ Item {
                 compare(shown, ["all"].concat(mock.kinds), "from a " + from + ": all, then every kind")
                 picker.close()
             }
+        }
+
+        // A computer: the kinds in a column beside the results, every kind a row, a click looks among it.
+        function test_kinds_are_a_list_beside_the_results_on_a_computer() {
+            const picker = createTemporaryObject(pickerComponent, root)
+            picker.show(source("mail"), "")
+            tryCompare(picker, "opened", true)
+            verify(picker.wide, "a computer's dialog is wide")
+            const list = kindList(picker)
+            compare(list.count, mock.kinds.length + 1)
+            tryVerify(() => list.height > 0 && list.width > 0 && list.width < picker.contentItem.width / 2, "a column beside the results")
+            const row = kindRow(picker, "paper")
+            verify(row.height >= 32)
+            mouseClick(row)
+            compare(picker.kind, "paper")
+            verify(row.highlighted, "the kind chosen stands out")
+            verify(all(picker.contentItem, i => i instanceof Button && String(i.text).indexOf("link-kind-") === 0).length === 0, "no chips")
+            picker.close()
+        }
+
+        // A phone: the same list above the results, a few rows high, scrolling; each row a fingertip tall.
+        function test_kinds_are_a_list_that_scrolls_on_a_phone() {
+            testTheme.touch = true
+            const picker = createTemporaryObject(pickerComponent, root)
+            picker.show(source("note"), "")
+            tryCompare(picker, "opened", true)
+            picker.width = 380
+            tryVerify(() => !picker.wide, "a phone's dialog is narrow")
+            const list = kindList(picker)
+            compare(list.count, mock.kinds.length + 1)
+            tryVerify(() => Math.abs(list.width - picker.contentItem.width) < 1, "as wide as the dialog, above the results")
+            verify(list.height <= 44 * 3.5 + 1, "a few rows high: " + list.height)
+            verify(list.contentHeight > list.height, "it scrolls to every kind")
+            const row = kindRow(picker, "text")
+            verify(row.height >= 44, "a fingertip tall: " + row.height)
+            mouseClick(row)
+            compare(picker.kind, "text")
+            picker.close()
         }
 
         function test_add_offers_what_the_window_makes() {

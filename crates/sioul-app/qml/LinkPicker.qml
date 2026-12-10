@@ -2,7 +2,10 @@
 // Copyright © 2026 Aurélien Pierre
 
 // "Link to…": finds anything, by a few words of its title, of one kind or
-// all, and ties it to the thing open. What is already tied says so.
+// all, and ties it to the thing open. What is already tied says so. The
+// kinds are one list, the same on every device: beside the results where the
+// dialog is wide, above them on a phone, where it scrolls and each row stays
+// a fingertip tall.
 
 pragma ComponentBehavior: Bound
 
@@ -25,6 +28,10 @@ SafeDialog {
     // All, then every kind Sioul ties (`sioul.thingKinds`, `links::object_kinds`):
     // the one list "Add" offers among too, never one kept here.
     readonly property var kinds: [""].concat(typeof picker.sioul.thingKinds === "function" ? JSON.parse(picker.sioul.thingKinds() || "[]") : [])
+    // The kinds beside the results, else above them (a phone held upright).
+    readonly property bool wide: picker.width >= 520
+    // A kind's row: a fingertip tall on a touch screen, a line's height with a mouse.
+    readonly property int kindHeight: picker.theme.touch ? 44 : 32
 
     // `kind`: what to look among first ("task", "event", "project"…), else all.
     function show(source, kind) {
@@ -48,6 +55,12 @@ SafeDialog {
 
     function grab(path) {
         picker.contentItem.grabToImage(result => result.saveToFile(path))
+    }
+
+    // Looked among one kind, or all ("").
+    function chooseKind(kind) {
+        picker.kind = kind
+        picker.search()
     }
 
     function chooseFirst() {
@@ -97,94 +110,120 @@ SafeDialog {
                     picker.choose(picker.found[0])
             }
         }
-        // One kind, or all.
-        Flow {
-            Layout.fillWidth: true
-            spacing: 4
-
-            Repeater {
-                model: picker.kinds
-
-                delegate: Button {
-                    id: chip
-
-                    required property string modelData
-
-                    flat: picker.kind !== chip.modelData
-                    highlighted: picker.kind === chip.modelData
-                    padding: 6
-                    text: picker.sioul.text(chip.modelData === "" ? "link-kind-all" : "link-kind-" + chip.modelData)
-                    font.pixelSize: 13
-                    onClicked: {
-                        picker.kind = chip.modelData
-                        picker.search()
-                    }
-                }
-            }
-        }
-        ListView {
-            id: results
-
+        // One kind, or all: one list, beside the results or above them.
+        GridLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            clip: true
-            model: picker.found
-            ScrollBar.vertical: ScrollBar {}
+            columns: picker.wide ? 2 : 1
+            columnSpacing: 8
+            rowSpacing: 8
 
-            delegate: ItemDelegate {
-                id: thing
+            ListView {
+                id: kindList
 
-                required property var modelData
+                objectName: "linkKinds"
+                Layout.preferredWidth: picker.wide ? 180 : -1
+                Layout.fillWidth: !picker.wide
+                Layout.fillHeight: picker.wide
+                // On a phone, three rows and a half: the half says the list goes on.
+                Layout.preferredHeight: picker.wide ? -1 : Math.min(kindList.contentHeight, picker.kindHeight * 3.5)
+                clip: true
+                model: picker.kinds
+                currentIndex: Math.max(0, picker.kinds.indexOf(picker.kind))
+                boundsBehavior: Flickable.StopAtBounds
+                ScrollBar.vertical: ScrollBar {}
+                Accessible.role: Accessible.List
 
-                width: results.width - 12
-                padding: 6
-                Accessible.name: thing.modelData.title
-                enabled: !thing.modelData.linked
-                onClicked: picker.choose(thing.modelData)
-                Keys.onReturnPressed: picker.choose(thing.modelData)
+                delegate: ItemDelegate {
+                    id: kindRow
 
-                contentItem: RowLayout {
-                    spacing: 8
+                    required property string modelData
+                    required property int index
 
-                    Icon {
-                        iconName: picker.theme.kindIcons[thing.modelData.kind] || "insert-link"
-                        size: 16
-                    }
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: 0
-
-                        Label {
-                            Layout.fillWidth: true
-                            text: thing.modelData.title
-                            textFormat: Text.PlainText
-                            elide: Text.ElideRight
-                            color: picker.theme.text
-                        }
-                        Label {
-                            Layout.fillWidth: true
-                            text: [picker.sioul.text("link-kind-" + thing.modelData.kind), thing.modelData.detail, thing.modelData.when].filter(t => t !== "").join("  ·  ")
-                            textFormat: Text.PlainText
-                            elide: Text.ElideRight
-                            font.pixelSize: 12
-                            color: picker.theme.muted
-                        }
-                    }
-                    Label {
-                        visible: thing.modelData.linked
-                        text: picker.sioul.text("link-already")
-                        font.pixelSize: 12
-                        color: picker.theme.accent
-                    }
+                    objectName: "linkKind:" + (kindRow.modelData === "" ? "all" : kindRow.modelData)
+                    width: kindList.width - 8
+                    height: picker.kindHeight
+                    padding: 6
+                    highlighted: picker.kind === kindRow.modelData
+                    text: picker.sioul.text(kindRow.modelData === "" ? "link-kind-all" : "link-kind-" + kindRow.modelData)
+                    font.pixelSize: 14
+                    Accessible.role: Accessible.ListItem
+                    Accessible.name: kindRow.text
+                    Accessible.selected: kindRow.highlighted
+                    onClicked: picker.chooseKind(kindRow.modelData)
+                    Keys.onReturnPressed: picker.chooseKind(kindRow.modelData)
                 }
             }
-        }
-        Label {
-            visible: picker.found.length === 0
-            Layout.fillWidth: true
-            text: picker.sioul.text("link-nothing")
-            wrapMode: Text.Wrap
-            color: picker.theme.muted
+            ColumnLayout {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                spacing: 8
+
+                ListView {
+                    id: results
+
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    clip: true
+                    model: picker.found
+                    ScrollBar.vertical: ScrollBar {}
+
+                    delegate: ItemDelegate {
+                        id: thing
+
+                        required property var modelData
+
+                        width: results.width - 12
+                        padding: 6
+                        Accessible.name: thing.modelData.title
+                        enabled: !thing.modelData.linked
+                        onClicked: picker.choose(thing.modelData)
+                        Keys.onReturnPressed: picker.choose(thing.modelData)
+
+                        contentItem: RowLayout {
+                            spacing: 8
+
+                            Icon {
+                                iconName: picker.theme.kindIcons[thing.modelData.kind] || "insert-link"
+                                size: 16
+                            }
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                spacing: 0
+
+                                Label {
+                                    Layout.fillWidth: true
+                                    text: thing.modelData.title
+                                    textFormat: Text.PlainText
+                                    elide: Text.ElideRight
+                                    color: picker.theme.text
+                                }
+                                Label {
+                                    Layout.fillWidth: true
+                                    text: [picker.sioul.text("link-kind-" + thing.modelData.kind), thing.modelData.detail, thing.modelData.when].filter(t => t !== "").join("  ·  ")
+                                    textFormat: Text.PlainText
+                                    elide: Text.ElideRight
+                                    font.pixelSize: 12
+                                    color: picker.theme.muted
+                                }
+                            }
+                            Label {
+                                visible: thing.modelData.linked
+                                text: picker.sioul.text("link-already")
+                                font.pixelSize: 12
+                                color: picker.theme.accent
+                            }
+                        }
+                    }
+                }
+                Label {
+                    visible: picker.found.length === 0
+                    Layout.fillWidth: true
+                    text: picker.sioul.text("link-nothing")
+                    wrapMode: Text.Wrap
+                    color: picker.theme.muted
+                }
+            }
         }
     }
 

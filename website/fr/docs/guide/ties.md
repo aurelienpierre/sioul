@@ -26,6 +26,11 @@ Tout dans Sioul est lié à d’autres choses : une tâche faite à partir d�
 
 Chaque ouverture repart de cette chose. **Échap**, ou Retour sur Android, ramène là où vous étiez.
 
+
+## Lier deux choses à la main {#link-to}
+
+**Lier à…** ouvre une recherche. Tapez quelques mots du titre d’une chose, puis choisissez-la : les deux sont liées. La liste des types à côté des résultats (au-dessus sur un téléphone, où elle défile) restreint la recherche à un type, ou à **Tout** : une tâche, un événement, un courriel, un brouillon, une note, un contact, une personne, un budget, un projet, un papier, un contrat, un courrier, une facture, un paiement, un client, un site, un appel. Ce qui est déjà lié le dit.
+
 ## Ce qu’elle montre {#what-it-shows}
 
 Chaque chose vient par sa chaîne de liens la plus forte depuis votre point de départ, et chaque ligne dit en mots comment elle est liée à la précédente : « Annoncé par » sur un message, puis « A donné » sur la tâche qui en a été faite. Un lien fait à la main, une tâche faite à partir d’un courriel, une réponse, une étape, un rendez-vous lient fortement ; être dans le même projet, un expéditeur, une mention un peu moins ; les seuls mots d’un projet, ou un client par son nom, le moins. Chaque étape après la première compte un peu moins.

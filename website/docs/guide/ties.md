@@ -26,6 +26,10 @@ Everything in Sioul is tied to other things: a task made from a message, a payme
 
 Each opening starts afresh from that thing. **Escape**, or Back on Android, returns where you were.
 
+## Tying two things by hand {#link-to}
+
+**Link to…** opens a search. Type a few words of a thing's title, then choose it: the two are tied. The list of kinds beside the results (above them on a phone, where it scrolls) narrows the search to one kind, or **All**: a task, an event, a message, a draft, a note, a contact, a person, a budget, a project, a paper, a contract, a letter, an invoice, a payment, a client, a site, a call. What is tied already says so.
+
 ## What it shows {#what-it-shows}
 
 Each thing comes by its strongest chain of ties from where you started, and each line says in words how it is tied to the one before: "Told by" on a message, then "Made into" on the task made from it. A tie you made by hand, a task made from a message, a reply, a step, an appointment tie strongly; being in the same project, a sender, a mention less; a project's words alone, or a client by name, least. Each step after the first counts a little less.
