@@ -403,7 +403,7 @@ const AT_FETCH: ActionDecl = ActionDecl { id: "", group: "self", params: &[STOP]
 pub const AT_FETCH_ACTIONS: &[&str] = &["move-to-folder", "archive", "junk", "mark-read", "flag", "keyword", "trash", "auto-reply"];
 
 /// Whether an act of the record is one a rule did on a message's server
-/// (`fetch::acts_of`: "mail-<action>", "reply"): none has an Undo in the
+/// (`fetch::acts_of`: `"mail-<action>"`, `"reply"`): none has an Undo in the
 /// rule's history (a sent reply cannot be taken back; mail a rule put in the
 /// trash comes back from the status line of the device that acted).
 pub fn at_fetch_act(act: &str) -> bool {

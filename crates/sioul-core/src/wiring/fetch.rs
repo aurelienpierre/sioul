@@ -306,7 +306,7 @@ pub fn acts_of(plan: &Plan, at_ms: i64, sent: bool) -> Vec<Act> {
 
 /// The object a rule's act on a message's server is recorded under: the
 /// message, on the account it came to (`objects::moment_object`,
-/// "mid:<id>#arrives-<account>"), so that a message sent to two of your
+/// `"mid:<id>#arrives-<account>"`), so that a message sent to two of your
 /// addresses is acted on in each account, as a filter did, while the
 /// per-sender limit of automatic replies still answers it once.
 pub fn object_of(card: &crate::card::Card) -> Option<String> {
