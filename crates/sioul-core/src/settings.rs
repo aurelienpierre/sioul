@@ -584,7 +584,7 @@ pub fn for_view(view: &str, config: &Config, tr: &Translator, lists: &[(String, 
             // Where a new event goes, chosen here (until then the first that takes events).
             let writable: Vec<Choice> = crate::vdir::collections(crate::vdir::Kind::Calendars)
                 .into_iter()
-                .filter(|c| !c.read_only && c.holds("VEVENT") && !crate::agendas::is_mirror(config, &c.account, &c.id))
+                .filter(|c| !c.read_only && c.takes("VEVENT") && !crate::agendas::is_mirror(config, &c.account, &c.id))
                 .map(|c| Choice { value: SettingValue::Text(format!("{}/{}", c.account, c.id)), label: c.label(config, tr) })
                 .collect();
             let s = b.push("agenda.calendar", "agenda-calendar", Kind::Choice, SettingValue::Text(config.agenda.calendar.clone().unwrap_or_default()));
@@ -633,7 +633,7 @@ pub fn for_view(view: &str, config: &Config, tr: &Translator, lists: &[(String, 
             // Where a task pinned to a time goes, as an event (docs/tasks.md, "Pinned to a time").
             let calendars: Vec<Choice> = crate::vdir::collections(crate::vdir::Kind::Calendars)
                 .into_iter()
-                .filter(|c| !c.read_only && c.holds("VEVENT") && !crate::agendas::is_mirror(config, &c.account, &c.id))
+                .filter(|c| !c.read_only && c.takes("VEVENT") && !crate::agendas::is_mirror(config, &c.account, &c.id))
                 .map(|c| Choice { value: SettingValue::Text(format!("{}/{}", c.account, c.id)), label: c.label(config, tr) })
                 .collect();
             let s = b.push("tasks.blocks", "task-blocks", Kind::Choice, SettingValue::Text(config.tasks.blocks.clone().unwrap_or_default()));

@@ -1780,7 +1780,7 @@ pub fn all(zone: &TimeZone) -> Vec<Task> {
 /// agents' tools choose it alike; else a writable list made for tasks, then
 /// one that also takes them, then one that does not say.
 pub fn default_list() -> Option<Collection> {
-    let writable: Vec<Collection> = lists().into_iter().filter(|c| !c.read_only).collect();
+    let writable: Vec<Collection> = lists().into_iter().filter(|c| !c.read_only && c.takes("VTODO")).collect();
     let chosen = crate::config::Config::load(&crate::config::default_path()).ok().and_then(|c| c.tasks.list).filter(|l| !l.trim().is_empty());
     if let Some(found) = chosen.and_then(|place| writable.iter().find(|c| format!("{}/{}", c.account, c.id) == place).cloned()) {
         return Some(found);

@@ -571,7 +571,7 @@ pub fn add_event(s: &Session, args: &Args) -> Result<Answer, String> {
     let calendar = match args.text("calendar")? {
         Some(id) => vdir::collections(vdir::Kind::Calendars)
             .into_iter()
-            .find(|c| format!("{}/{}", c.account, c.id) == id && !c.read_only && c.holds("VEVENT"))
+            .find(|c| format!("{}/{}", c.account, c.id) == id && !c.read_only && c.takes("VEVENT"))
             .ok_or_else(|| format!("No calendar “{}” takes events here (account/id).", one_line(&id)))?,
         None => agenda::default_calendar().ok_or_else(|| s.tr.text("dav-no-calendar", None))?,
     };

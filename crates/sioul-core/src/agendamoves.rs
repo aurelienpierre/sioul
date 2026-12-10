@@ -77,7 +77,7 @@ pub fn targets(from: &Collection, held: &Held, config: &Config) -> Vec<Collectio
         .into_iter()
         .filter(|c| c.dir != from.dir && c.account != vdir::SUBSCRIBED && known(&c.account))
         .filter(|c| !c.read_only && !vdir::server_read_only(&c.account, &c.id) && !crate::agendas::is_mirror(config, &c.account, &c.id))
-        .filter(|c| (held.events == 0 || c.holds("VEVENT")) && (held.tasks == 0 || c.holds("VTODO")))
+        .filter(|c| (held.events == 0 || c.takes("VEVENT")) && (held.tasks == 0 || c.takes("VTODO")))
         .filter(|c| crate::capabilities::provider_of_collection(config.account(&c.account), c) != crate::capabilities::Provider::GoogleTasks)
         .collect();
     let first: Vec<String> = [config.agenda.calendar.as_deref(), config.tasks.list.as_deref()].into_iter().flatten().map(str::to_string).collect();

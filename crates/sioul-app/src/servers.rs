@@ -466,7 +466,7 @@ pub(crate) fn copies() -> String {
             serde_json::json!({ "file": c.file, "name": c.name, "when": when, "line": line, "events": c.events, "tasks": c.tasks })
         })
         .collect();
-    let into: Vec<serde_json::Value> = copy_targets(&config).iter().map(|c| serde_json::json!({ "id": agendas::place(c), "label": c.label(&config, tr()), "events": c.holds("VEVENT"), "tasks": c.holds("VTODO") })).collect();
+    let into: Vec<serde_json::Value> = copy_targets(&config).iter().map(|c| serde_json::json!({ "id": agendas::place(c), "label": c.label(&config, tr()), "events": c.takes("VEVENT"), "tasks": c.takes("VTODO") })).collect();
     json(&serde_json::json!({ "copies": copies, "into": into }))
 }
 

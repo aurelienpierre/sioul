@@ -759,9 +759,9 @@ pub(crate) fn remove_routine(id: &str) -> String {
 pub(crate) fn writable_lists() -> Vec<ListChoice> {
     let config = load_config();
     let choice = |c: Collection, tasks: bool| ListChoice { pending: vdir::State::load(&c.state_path()).pending, id: format!("{}/{}", c.account, c.id), name: c.label(&config, tr()), kept: c.kept(&config, tr()), color: c.color, tasks };
-    let mut lists: Vec<ListChoice> = tasks::lists().into_iter().filter(|c| !c.read_only).map(|c| choice(c, true)).collect();
+    let mut lists: Vec<ListChoice> = tasks::lists().into_iter().filter(|c| !c.read_only && c.takes("VTODO")).map(|c| choice(c, true)).collect();
     // The calendars that keep no task (Google's, event-only ones): greyed, never hidden.
-    lists.extend(vdir::collections(Kind::Calendars).into_iter().filter(|c| !c.read_only && !c.holds("VTODO")).map(|c| choice(c, false)));
+    lists.extend(vdir::collections(Kind::Calendars).into_iter().filter(|c| !c.read_only && !c.takes("VTODO")).map(|c| choice(c, false)));
     lists
 }
 

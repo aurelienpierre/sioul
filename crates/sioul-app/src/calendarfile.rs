@@ -165,7 +165,7 @@ fn event_view(event: &agenda::FileEvent, zone: &jiff::tz::TimeZone) -> EventView
 
 /// The calendar ("account/id") among those that can take an event.
 fn calendar_of(id: &str) -> Option<Collection> {
-    vdir::collections(Kind::Calendars).into_iter().find(|c| !c.read_only && c.holds("VEVENT") && format!("{}/{}", c.account, c.id) == id)
+    vdir::collections(Kind::Calendars).into_iter().find(|c| !c.read_only && c.takes("VEVENT") && format!("{}/{}", c.account, c.id) == id)
 }
 
 /// The UIDs of the file shown that `calendar` holds already, as a JSON list.

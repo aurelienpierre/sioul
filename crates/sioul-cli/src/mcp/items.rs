@@ -99,7 +99,7 @@ fn calendar_named(id: &str, s: &Session) -> Result<Collection, String> {
     }
     vdir::collections(Kind::Calendars)
         .into_iter()
-        .find(|c| format!("{}/{}", c.account, c.id) == id && !c.read_only && c.holds("VEVENT"))
+        .find(|c| format!("{}/{}", c.account, c.id) == id && !c.read_only && c.takes("VEVENT"))
         .ok_or_else(|| format!("No calendar “{}” takes events here (account/id).", one_line(id)))
 }
 

@@ -262,7 +262,7 @@ pub fn task_to_event(task: &Task, others: &[Task], blocks: &[PathBuf], edit: &Ev
     if edit.title.trim().is_empty() {
         return Err(Refused::Word("event-no-title"));
     }
-    if target.read_only || !target.holds("VEVENT") {
+    if target.read_only || !target.takes("VEVENT") {
         return Err(Refused::Word("dav-no-calendar"));
     }
     let text = crate::agenda::new_event(edit, zone)?;

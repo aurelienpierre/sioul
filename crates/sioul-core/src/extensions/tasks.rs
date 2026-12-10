@@ -274,7 +274,7 @@ pub fn address_key(address: &str) -> String {
 pub fn writable(list: &vdir::Collection, config: &crate::config::Config) -> bool {
     use crate::capabilities::{Provider, provider_of_collection};
     list.kind == vdir::Kind::Calendars
-        && list.holds("VTODO")
+        && list.takes("VTODO")
         && !list.read_only
         && list.account != vdir::SUBSCRIBED
         && list.dir.present_dir()

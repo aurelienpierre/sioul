@@ -1119,7 +1119,7 @@ pub fn invited_as(text: &str, here: &[String], fallback: &str) -> String {
 fn writable_calendars() -> Vec<Collection> {
     // Never a calendar of busy blocks Sioul keeps for your availability.
     let mirrors = crate::availability::mirror_places();
-    vdir::collections(Kind::Calendars).into_iter().filter(|c| !c.read_only && c.holds("VEVENT") && !mirrors.iter().any(|(a, id)| *a == c.account && *id == c.id)).collect()
+    vdir::collections(Kind::Calendars).into_iter().filter(|c| !c.read_only && c.takes("VEVENT") && !mirrors.iter().any(|(a, id)| *a == c.account && *id == c.id)).collect()
 }
 
 /// The calendar where the copy of a meeting one of your addresses organizes
@@ -1597,11 +1597,7 @@ pub fn guard_organized(path: &Path, new: Option<&str>) -> Result<(), Refusal> {
         return Err(Refusal::WithOthers);
     }
     let Some(read_only) = vdir::calendar_read_only(path) else { return Err(Refusal::WithOthers) };
-    if new.is_some()
-        && let Some(components) = vdir::calendar_components(path)
-        && !components.is_empty()
-        && !components.iter().any(|c| c.eq_ignore_ascii_case("VEVENT"))
-    {
+    if new.is_some() && vdir::calendar_takes(path, "VEVENT") == Some(false) {
         return Err(Refusal::TasksOnly);
     }
     let old = crate::files::read_to_string(path).ok();
@@ -1629,15 +1625,12 @@ pub fn guard(path: &Path, change: Change) -> Result<(), Refusal> {
     let Some(read_only) = read_only else { return Ok(()) };
     // Never an event where tasks only go, nor a task where events only go:
     // its server would refuse it at every sync, and say it to nobody here.
-    if let Change::Write(new) = change
-        && let Some(components) = vdir::calendar_components(path)
-        && !components.is_empty()
-    {
-        let holds = |component: &str| components.iter().any(|c| c.eq_ignore_ascii_case(component));
-        if holds_event(new) && !holds("VEVENT") {
+    // What the calendar declares decides, as for the views that offer it (`Collection::takes`).
+    if let Change::Write(new) = change {
+        if holds_event(new) && vdir::calendar_takes(path, "VEVENT") == Some(false) {
             return Err(Refusal::TasksOnly);
         }
-        if new.lines().any(|line| line.trim().eq_ignore_ascii_case("BEGIN:VTODO")) && !holds("VTODO") {
+        if new.lines().any(|line| line.trim().eq_ignore_ascii_case("BEGIN:VTODO")) && vdir::calendar_takes(path, "VTODO") == Some(false) {
             return Err(Refusal::EventsOnly);
         }
     }
@@ -4623,6 +4616,42 @@ mod tests {
         assert!(!vdir::collections(Kind::Calendars).into_iter().any(|c| c.id == empty_list.id && c.holds("VEVENT")), "a list holding no event takes none");
         let _ = std::fs::remove_dir_all(&empty_list.dir);
         for c in [calendar, both, list] {
+            let _ = std::fs::remove_dir_all(&c.dir);
+        }
+    }
+
+    /// A calendar is offered for a new event exactly when its save takes one:
+    /// what it declares decides both, never what it holds besides (the
+    /// invitations run of 10 December 2026: a task list holding two events
+    /// was offered in the event form, then refused at Save).
+    #[test]
+    fn a_calendar_offered_for_an_event_takes_it_at_save() {
+        crate::config::stand_ins_only();
+        let event = |uid: &str| format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:{uid}\r\nDTSTART:20991023T090000Z\r\nDTEND:20991023T100000Z\r\nSUMMARY:{uid}\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n");
+        let task = |uid: &str| format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VTODO\r\nUID:{uid}\r\nSUMMARY:{uid}\r\nEND:VTODO\r\nEND:VCALENDAR\r\n");
+        let tasks_only = vdir::create(Kind::Calendars, vdir::LOCAL, "Takes tasks", None, &["VTODO"]).unwrap();
+        let events_only = vdir::create(Kind::Calendars, vdir::LOCAL, "Takes events", None, &["VEVENT"]).unwrap();
+        // A list of this device's own said to take tasks, holding stray events (another device's, an import).
+        let strays = vdir::create(Kind::Calendars, vdir::LOCAL, "Takes tasks, holds events", None, &["VTODO"]).unwrap();
+        std::fs::write(strays.dir.join("stray-1.ics"), event("stray-1")).unwrap();
+        std::fs::write(strays.dir.join("stray-2.ics"), task("stray-2")).unwrap();
+        // A server's calendar saying it takes events alone, holding a stray task.
+        let server = vdir::create_as(Kind::Calendars, "kinds-server", "events", "Server events", None, &["VEVENT"]).unwrap();
+        std::fs::write(server.dir.join("stray-3.ics"), task("stray-3")).unwrap();
+        let read = |made: &Collection| vdir::collections(Kind::Calendars).into_iter().find(|c| c.dir == made.dir).expect("listed");
+        for (made, events, tasks) in [(&tasks_only, false, true), (&events_only, true, false), (&strays, false, true), (&server, true, false)] {
+            let listed = read(made);
+            assert_eq!((listed.takes("VEVENT"), listed.takes("VTODO")), (events, tasks), "{}: what it declares", listed.name);
+            let event_saved = guard(&listed.dir.join("new-event.ics"), Change::Write(&event("new-event")));
+            assert_eq!(event_saved.is_ok(), listed.takes("VEVENT"), "{}: offered for an event exactly when Save takes it ({event_saved:?})", listed.name);
+            let task_saved = guard(&listed.dir.join("new-task.ics"), Change::Write(&task("new-task")));
+            assert_eq!(task_saved.is_ok(), listed.takes("VTODO"), "{}: offered for a task exactly when Save takes it ({task_saved:?})", listed.name);
+        }
+        // What it holds besides still shows: the stray event is read, never hidden (F3).
+        assert!(read(&strays).holds("VEVENT") && read(&server).holds("VTODO"));
+        assert!(!writable_calendars().iter().any(|c| c.dir == strays.dir || c.dir == tasks_only.dir), "never offered for an event");
+        assert!(writable_calendars().iter().any(|c| c.dir == events_only.dir) && writable_calendars().iter().any(|c| c.dir == server.dir));
+        for c in [tasks_only, events_only, strays, server] {
             let _ = std::fs::remove_dir_all(&c.dir);
         }
     }

@@ -397,7 +397,7 @@ pub enum Place {
 pub fn place_for(chosen: &str, list_account: &str, calendars: &[Collection], events: Option<&str>) -> Place {
     let local = list_account.is_empty() || list_account == vdir::LOCAL;
     let own = |c: &Collection| if local { c.account == vdir::LOCAL } else { c.account == list_account };
-    let writable = |c: &&Collection| !c.read_only && c.holds("VEVENT") && own(c);
+    let writable = |c: &&Collection| !c.read_only && c.takes("VEVENT") && own(c);
     let at = |place: &str| calendars.iter().filter(writable).find(|c| format!("{}/{}", c.account, c.id) == place).cloned();
     if let Some(found) = Some(chosen).filter(|c| !c.is_empty()).and_then(at) {
         return Place::Found(found);

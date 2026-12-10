@@ -122,7 +122,7 @@ fn make_event(task: &Task, others: &[Task], block: &str, edit: &str, calendar: &
     let edit: EventEdit = serde_json::from_str(edit).map_err(|e| e.to_string())?;
     let target = vdir::collections(Kind::Calendars)
         .into_iter()
-        .find(|c| !c.read_only && c.holds("VEVENT") && format!("{}/{}", c.account, c.id) == calendar)
+        .find(|c| !c.read_only && c.takes("VEVENT") && format!("{}/{}", c.account, c.id) == calendar)
         .or_else(agenda::default_calendar)
         .ok_or_else(|| tr().text("dav-no-calendar", None))?;
     if others.iter().any(|t| t.status.is_open() && t.parent() == Some(uid)) {

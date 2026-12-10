@@ -308,7 +308,7 @@ pub(crate) fn mirror_candidates(config: &Config, account: &str) -> Vec<Collectio
     let named: BTreeSet<(String, String)> = config.agenda.availabilities.iter().flat_map(|a| a.mirrors.iter().map(|m| (m.account.clone(), m.calendar.clone()))).collect();
     vdir::collections(Kind::Calendars)
         .into_iter()
-        .filter(|c| c.account == account && !c.read_only && c.holds("VEVENT") && on_server(c).is_some())
+        .filter(|c| c.account == account && !c.read_only && c.takes("VEVENT") && on_server(c).is_some())
         .filter(|c| !named.contains(&(c.account.clone(), c.id.clone())) && c.items().is_empty())
         .collect()
 }

@@ -1209,7 +1209,7 @@ fn import_events(s: &Session, plan: &Plan_, existing: &[Task], dry_run: bool, zo
         let calendar = || {
             vdir::collections(Kind::Calendars)
                 .into_iter()
-                .find(|c| !c.read_only && c.holds("VEVENT") && format!("{}/{}", c.account, c.id) == wanted)
+                .find(|c| !c.read_only && c.takes("VEVENT") && format!("{}/{}", c.account, c.id) == wanted)
                 .or_else(sioul_core::agenda::default_calendar)
                 .ok_or_else(|| s.tr.text("dav-no-calendar", None))
         };

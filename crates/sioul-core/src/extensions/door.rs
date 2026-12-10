@@ -497,7 +497,7 @@ pub struct Done {
 /// reaches the person; who may write it is apart): the door writes past it
 /// (`agenda::as_extension_door`), and the picker says so under the calendar chosen.
 pub fn writable(calendar: &vdir::Collection) -> bool {
-    calendar.kind == vdir::Kind::Calendars && calendar.holds("VEVENT") && closed(calendar, &crate::agendas::read_config()).is_none()
+    calendar.kind == vdir::Kind::Calendars && calendar.takes("VEVENT") && closed(calendar, &crate::agendas::read_config()).is_none()
 }
 
 /// Why the door cannot write into a calendar that holds events, as the

@@ -595,7 +595,7 @@ struct CalendarChoice {
 pub(crate) fn calendars() -> String {
     let config = load_config();
     // Those that take events: a task list is the task views' (21 October 2026).
-    let mut writable: Vec<Collection> = vdir::collections(Kind::Calendars).into_iter().filter(|c| !c.read_only && c.holds("VEVENT")).collect();
+    let mut writable: Vec<Collection> = vdir::collections(Kind::Calendars).into_iter().filter(|c| !c.read_only && c.takes("VEVENT")).collect();
     // The one made for time blocks last: a new event goes elsewhere first (docs/tasks.md, "Pinned to a time");
     // the one chosen in Agenda ⚙ first.
     let default = agenda::default_calendar().map(|c| format!("{}/{}", c.account, c.id));
@@ -883,7 +883,7 @@ pub(crate) fn move_event_file(path: &Path, to: &Collection) -> Result<PathBuf, S
     if crate::files::read_to_string(path).is_ok_and(|t| with_others(&t)) {
         return Err(tr().text("event-move-with-others", None));
     }
-    if to.read_only || !to.holds("VEVENT") {
+    if to.read_only || !to.takes("VEVENT") {
         return Err(tr().text("dav-no-calendar", None));
     }
     let moved = agenda::new_path(to);
@@ -1104,7 +1104,7 @@ fn write_event_with(key: &str, edit: &str, calendar: &str, events: &[sioul_core:
             }
             let target = vdir::collections(Kind::Calendars)
                 .into_iter()
-                .find(|c| !c.read_only && c.holds("VEVENT") && format!("{}/{}", c.account, c.id) == calendar)
+                .find(|c| !c.read_only && c.takes("VEVENT") && format!("{}/{}", c.account, c.id) == calendar)
                 .or_else(agenda::default_calendar)
                 .ok_or_else(|| tr().text("dav-no-calendar", None))?;
             let text = agenda::new_event(&edit, &zone)?;
@@ -1649,7 +1649,7 @@ fn google(calendar: &Collection) -> bool {
 /// calendar) goes into: that one, when it can be written and is no Google
 /// calendar; else the calendar for new events, never a Google one.
 fn leg_calendar(appointment: &Collection) -> Option<Collection> {
-    if !appointment.read_only && appointment.holds("VEVENT") && !google(appointment) {
+    if !appointment.read_only && appointment.takes("VEVENT") && !google(appointment) {
         return Some(appointment.clone());
     }
     agenda::default_calendar().filter(|c| !google(c))
@@ -1841,7 +1841,7 @@ pub(crate) fn invite_said(key: &str, edit: &str, calendar: &str) -> String {
             None => {
                 let target = vdir::collections(Kind::Calendars)
                     .into_iter()
-                    .find(|c| !c.read_only && c.holds("VEVENT") && format!("{}/{}", c.account, c.id) == calendar)
+                    .find(|c| !c.read_only && c.takes("VEVENT") && format!("{}/{}", c.account, c.id) == calendar)
                     .or_else(agenda::default_calendar)
                     .ok_or_else(|| tr().text("dav-no-calendar", None))?;
                 (agenda::new_path(&target), None, agenda::new_event(&edit, &zone)?, target)

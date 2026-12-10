@@ -369,7 +369,7 @@ fn event_change(path: &Path, before: &str, asked: &Asked, zone: &jiff::tz::TimeZ
     }
     let mut change = Written::default();
     if let Some(list) = &asked.list {
-        let Some(target) = vdir::collections(Kind::Calendars).into_iter().find(|c| !c.read_only && c.holds("VEVENT") && format!("{}/{}", c.account, c.id) == *list) else { return Err("batch-left-no-events-there".into()) };
+        let Some(target) = vdir::collections(Kind::Calendars).into_iter().find(|c| !c.read_only && c.takes("VEVENT") && format!("{}/{}", c.account, c.id) == *list) else { return Err("batch-left-no-events-there".into()) };
         if path.parent() != Some(target.dir.as_path()) {
             let name = path.file_name().map(PathBuf::from).unwrap_or_else(|| PathBuf::from(format!("{}.ics", vdir::new_name())));
             change.moved.push((path.to_path_buf(), target.dir.join(name), text));

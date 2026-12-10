@@ -112,6 +112,23 @@ impl Collection {
         self.components.is_empty() || self.components.iter().any(|c| c.eq_ignore_ascii_case(component))
     }
 
+    /// Whether a new item of this kind may go into it ("VEVENT", "VTODO"):
+    /// what it declares, its server's `supported-calendar-component-set`, or
+    /// for a calendar of this device's own what Sioul wrote when it made it.
+    /// It is the one reading the writers' guard makes (`calendar_takes`):
+    /// a calendar is offered for a new event only when its save takes it.
+    /// What it holds besides (`holds`: a stray event in a task list) still
+    /// shows, but takes nothing new, since its server would refuse it (the
+    /// invitations run of 10 December 2026: a task list holding two events
+    /// was offered in the event form, then refused at Save).
+    pub fn takes(&self, component: &str) -> bool {
+        if self.kind != Kind::Calendars {
+            return self.holds(component);
+        }
+        let declared = marks_of(&self.state_path()).components;
+        if declared.is_empty() { self.holds(component) } else { declares(&declared, component) }
+    }
+
     /// A calendar that takes both events and tasks: it shows in the agenda
     /// and among the task lists, and says so (`label`).
     pub fn takes_both(&self) -> bool {
@@ -1655,6 +1672,18 @@ pub fn calendar_read_only(path: &Path) -> Option<bool> {
 /// made without saying); None when `path` is no file of a calendar's folder.
 pub fn calendar_components(path: &Path) -> Option<Vec<String>> {
     calendar_marks(path).map(|(_, components)| components)
+}
+
+/// Whether the calendar whose folder holds `path` takes a new item of this
+/// kind ("VEVENT", "VTODO"), by what it declares alone (`Collection::takes`
+/// reads the same); None when `path` is no file of a calendar's folder.
+pub fn calendar_takes(path: &Path, component: &str) -> Option<bool> {
+    calendar_marks(path).map(|(_, declared)| declared.is_empty() || declares(&declared, component))
+}
+
+/// Whether a calendar's declared kinds name this one.
+fn declares(declared: &[String], component: &str) -> bool {
+    declared.iter().any(|c| c.eq_ignore_ascii_case(component))
 }
 
 /// Whether the server of the calendar whose folder holds `path` keeps it

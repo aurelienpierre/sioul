@@ -1085,7 +1085,7 @@ pub fn new_for(all: &[Task], event: &EventFile, rid: Option<&str>, refs: &[Event
 /// left tied to nothing. The event's file with the change.
 pub fn appointment_for(all: &[Task], uid: &str, edit: &agenda::EventEdit, calendar: &crate::vdir::Collection, keeps_links: &dyn Fn(&str) -> bool, now: &Zoned) -> Result<(Change, PathBuf), Refused> {
     let zone = now.time_zone().clone();
-    if calendar.read_only || !calendar.holds("VEVENT") {
+    if calendar.read_only || !calendar.takes("VEVENT") {
         return Err(Refused("dav-no-calendar"));
     }
     if edit.title.trim().is_empty() {
