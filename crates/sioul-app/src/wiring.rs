@@ -532,7 +532,49 @@ pub(crate) fn view(shared: &Shared) -> String {
         }
         out.rows.push(row);
     }
+    out.rows.extend(kept_by_module(&config, &names));
     json(&out)
+}
+
+/// What Sioul's modules keep by themselves (`declare::RUN_ELSEWHERE`,
+/// `BESIDE_ITS_OWN`): a row each, marked kept (↗), as a project's routes are.
+/// Its sentence is its preset's; its switch, greyed, says whether it runs, read
+/// from its module's own switch (`call::kept_by_module`); the row opens that
+/// setting, or its details, or nothing when it is part of Sioul with no switch.
+/// Never chosen, removed nor copied into the list: no format changes.
+fn kept_by_module(config: &Config, names: &words::Names) -> Vec<Row> {
+    declare::presets()
+        .into_iter()
+        .filter_map(|preset| {
+            let kept = sioul_core::wiring::call::kept_by_module(config, &preset)?;
+            let mut row = row_of(&preset.rule, names);
+            row.kind = "kept";
+            row.mark = "kept";
+            row.on = kept.on;
+            row.switchable = false;
+            row.preset = preset.id.to_string();
+            row.own_way = true;
+            // It runs as its module does: no problem of the engine's to say.
+            row.problem = String::new();
+            row.sentence = tr().own(&format!("rule-preset-{}", preset.id)).unwrap_or(row.sentence);
+            let mut text = match kept.switch {
+                Some(_) => tr().text("rules-kept-module", None),
+                None => tr().text("rules-kept-always", None),
+            };
+            if kept.switch.is_none() && kept.open.is_some() {
+                text = format!("{text} {}", tr().text("rules-kept-details", None));
+            }
+            if !kept.on {
+                text = format!("{text} {}", tr().text("rules-kept-off", None));
+            }
+            row.mark_text = text;
+            if let Some(key) = kept.open {
+                row.open = Some(Open { kind: format!("settings:{key}"), uri: String::new(), key: key.into() });
+                row.open_text = tr().text("rules-open-setting", None);
+            }
+            Some(row)
+        })
+        .collect()
 }
 
 // ---------------------------------------------------------------- presets

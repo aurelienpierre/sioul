@@ -154,3 +154,41 @@ fn what_stays_its_module_s_is_never_offered() {
         assert!(!declare::available(declare::of(kind).unwrap().action(action).unwrap().phase), "{kind}/{action}");
     }
 }
+
+/// Item 7: what Sioul's modules keep by themselves is legible on the Rules
+/// page. Each preset still kept by its module (`RUN_ELSEWHERE`, and the
+/// codes' notice beside its own) is a ↗ row: its sentence named in English
+/// and French, whether it runs read from its module's own switch, its row
+/// opening that switch (or its details), never a preset of the engine's.
+#[test]
+fn each_preset_its_module_keeps_is_a_kept_row_with_its_sentence() {
+    let presets = declare::presets();
+    let fresh = Config::default();
+    let (en, fr) = (crate::i18n::Translator::new("en"), crate::i18n::Translator::new("fr"));
+    for id in declare::RUN_ELSEWHERE.iter().chain(declare::BESIDE_ITS_OWN) {
+        let preset = presets.iter().find(|p| p.id == *id).unwrap_or_else(|| panic!("{id} is a preset"));
+        let kept = call::kept_by_module(&fresh, preset).unwrap_or_else(|| panic!("{id} is kept by its module"));
+        assert!(!preset.offered, "{id} is never offered as a rule");
+        for tr in [&en, &fr] {
+            let sentence = tr.own(&format!("rule-preset-{id}")).unwrap_or_default();
+            assert!(sentence.len() > 20 && !sentence.contains("rule-preset"), "{id}: a sentence of its own, {sentence:?}");
+        }
+        // Its switch read where its module keeps it; none: part of Sioul, always on.
+        match kept.switch {
+            Some(key) => assert_eq!(Some(kept.on), call::module_switch_on(&fresh, key), "{id}: {key} read"),
+            None => assert!(kept.on, "{id}: always on"),
+        }
+        assert_eq!(kept.open, preset.setting.or_else(|| preset.params.first().map(|p| p.key)), "{id}");
+    }
+    // What the engine runs, and what every device keeps, are rows of their own.
+    for preset in presets.iter().filter(|p| declare::BY_ENGINE.contains(&p.id) || declare::EVERYWHERE_PRESETS.contains(&p.id)) {
+        assert_eq!(call::kept_by_module(&fresh, preset), None, "{}", preset.id);
+    }
+    // Turned off in its module, its row says so.
+    let off = settings("[reminders]\nwaits = false\n[mail]\nleave_on_spam = false\n[spam]\nproven = \"nothing\"\n");
+    for id in ["wait-over-told", "spam-leaves-list", "proven-mail-brought-back"] {
+        let preset = presets.iter().find(|p| p.id == id).unwrap();
+        assert!(call::kept_by_module(&fresh, preset).unwrap().on, "{id} on as shipped");
+        assert!(!call::kept_by_module(&off, preset).unwrap().on, "{id} off as said");
+    }
+}

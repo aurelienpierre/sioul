@@ -616,6 +616,44 @@ Item {
             mock.answered("rules-view ", JSON.stringify(mock.view))
         }
 
+        // What Sioul's modules keep by themselves: ↗ rows, their switch greyed, opening their
+        // module's setting, or nothing when part of Sioul with no switch; never chosen nor
+        // removed. At a phone's width (nothing past its edge) and a computer's.
+        function test_sioul_s_own_behaviours_kept_in_their_module() {
+            const view = JSON.parse(JSON.stringify(mock.view))
+            view.rows.push({ id: "preset:wait-over-told", kind: "kept", preset: "wait-over-told", ownWay: true, on: false, switchable: false, when: "When a task is done", whenKey: "task/is-done", whenOrder: 3000, conditions: "", then: "tell you", thenKey: "none/tell", thenName: "tell you", mark: "kept", markText: "Sioul's own, kept by its module: its switch is where this row leads. It is off where it is kept.",
+                sentence: "When a step is done and its wait is over, you are told once.", problem: "", unknown: false, lately: [], rule: {},
+                open: { kind: "settings:reminders.waits", uri: "", key: "reminders.waits" }, openText: "Open its setting" })
+            view.rows.push({ id: "preset:bigger-task-closes", kind: "kept", preset: "bigger-task-closes", ownWay: true, on: true, switchable: false, when: "When a task is done", whenKey: "task/is-done", whenOrder: 3000, conditions: "", then: "mark it done", thenKey: "task/mark-done", thenName: "mark it done", mark: "kept", markText: "Always on, part of Sioul, kept by its module.",
+                sentence: "When the last step of a task is done, the bigger task is done too.", problem: "", unknown: false, lately: [], rule: {} })
+            mock.answered("rules-view ", JSON.stringify(view))
+            for (const width of [412, 1000]) {
+                tab.width = width
+                waitForRendering(tab)
+                for (const id of ["preset:wait-over-told", "preset:bigger-task-closes"]) {
+                    verify(tab.line(id) !== null, id + " at " + width)
+                    verify(!tab.canSwitch(tab.shown.find(r => r.id === id)), "its switch is its module's")
+                }
+                if (width === 412)
+                    compare(past(tab, []), [], "nothing past a phone's edge")
+                else
+                    verify(find(tab.line("preset:wait-over-told"), "ruleSwitch").visible && !find(tab.line("preset:wait-over-told"), "ruleSwitch").enabled && !find(tab.line("preset:wait-over-told"), "ruleSwitch").checked, "off in its module, greyed")
+            }
+            tab.width = Qt.binding(() => root.width)
+            waitForRendering(tab)
+            mock.calls = []
+            mouseClick(find(tab.line("preset:wait-over-told"), "ruleWords"))
+            compare([calls("reminderOpened")[0].kind, calls("reminderOpened")[0].key].join("|"), "settings:reminders.waits|reminders.waits")
+            mouseClick(find(tab.line("preset:bigger-task-closes"), "ruleWords"))
+            compare(calls("reminderOpened").length, 1, "nothing to open: part of Sioul")
+            verify(!editor() || !editor().opened, "no card of its own")
+            tab.anchorId = tab.shown[0].id
+            tab.chooseTo(tab.shown.length - 1)
+            verify(tab.chosen.length > 0 && tab.chosen.every(r => r.kind !== "kept"), "never chosen")
+            tab.chooseNone()
+            mock.answered("rules-view ", JSON.stringify(mock.view))
+        }
+
         // A preset's details in its card; Save sends the preset's rule (its id `preset:<id>`).
         function test_a_preset_s_parameters_open_in_the_editor() {
             tab.openRow(tab.shown.find(r => r.id === "preset:payment-refused-task"))

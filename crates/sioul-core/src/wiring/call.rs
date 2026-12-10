@@ -254,6 +254,43 @@ pub fn old_switch_on(config: &Config, key: &str) -> Option<bool> {
     }
 }
 
+/// A preset its own module keeps (`declare::RUN_ELSEWHERE`, `BESIDE_ITS_OWN`),
+/// as the Rules page shows it (↗): whether it runs, read from its module's own
+/// switch (`Preset::setting`), and the setting its row opens (its switch, else
+/// the first of its parameters). No switch: it is part of Sioul, always on
+/// (`switch` none), and its row may open nothing.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct KeptByModule {
+    pub on: bool,
+    pub switch: Option<&'static str>,
+    pub open: Option<&'static str>,
+}
+
+/// What `KeptByModule` says of a preset its own module keeps; none for one
+/// the engine runs or one kept on every device.
+pub fn kept_by_module(config: &Config, preset: &declare::Preset) -> Option<KeptByModule> {
+    if !declare::RUN_ELSEWHERE.contains(&preset.id) && !declare::BESIDE_ITS_OWN.contains(&preset.id) {
+        return None;
+    }
+    let on = preset.setting.and_then(|key| module_switch_on(config, key)).unwrap_or(true);
+    let open = preset.setting.or_else(|| preset.params.first().map(|p| p.key));
+    Some(KeptByModule { on, switch: preset.setting, open })
+}
+
+/// A module's own switch for what a preset says, by its key: on when the
+/// module does what the preset says (the spam filter moving spam into Junk,
+/// proven mail brought back...). None for a key it does not know.
+pub fn module_switch_on(config: &Config, key: &str) -> Option<bool> {
+    match key {
+        "spam.actions" => Some(config.spam.actions().spam == crate::spam::Action::Move),
+        "spam.proven" => Some(config.spam.proven() == crate::spam::vouched::Proven::BringBack),
+        "reminders.mail" => Some(config.reminders.mail),
+        "mail.leave_on_spam" => Some(config.mail.leave_on_spam()),
+        "reminders.waits" => Some(config.reminders.waits),
+        _ => None,
+    }
+}
+
 /// The rule a preset of the engine runs, as your settings say it: "missed-call-task" for the ways you chose.
 pub fn preset_rule(config: &Config, preset: &declare::Preset) -> Rule {
     let mut rule = preset.rule.clone();

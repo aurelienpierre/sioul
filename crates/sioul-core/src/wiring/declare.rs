@@ -2011,7 +2011,7 @@ const PRESETS: &[PresetDecl] = &[
 
 /// Presets the engine could run but whose own module runs them already:
 /// a rule made from one would tell twice.
-const BESIDE_ITS_OWN: &[&str] = &["codes-told"];
+pub const BESIDE_ITS_OWN: &[&str] = &["codes-told"];
 
 /// Presets whose own module runs them, which a rule of yours would now do a
 /// second time (what you keep needs no condition since phase 3): never
