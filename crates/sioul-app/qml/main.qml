@@ -1721,7 +1721,7 @@ SioulWindow {
             property string doneUid: ""
             // A page is shown at one tick and saved at the next, since an image is
             // taken at the next frame.
-            readonly property var steps: ({ "actions": grabber.actions, "pim": grabber.pim, "pgp": grabber.pgp, "tasks": grabber.tasks, "move": grabber.move, "links": grabber.links, "projects": grabber.projects, "map": grabber.map, "duplicates": grabber.duplicates, "sites": grabber.sites, "quiet": grabber.quiet, "folders": grabber.folders, "notes": grabber.notes, "collections": grabber.collections, "health": grabber.health, "movetask": grabber.movetask, "google": grabber.google, "batch-a": grabber.batchA, "export": grabber.exportCsv, "noantivirus": grabber.noAntivirus, "share": grabber.share, "share-join": grabber.shareJoin, "share-two": grabber.shareTwo, "parameters": grabber.parameters, "closed-on": grabber.closedOn, "closed-off": grabber.closedOff, "papers": grabber.papers, "budget": grabber.budget, "energy": grabber.energy, "day": grabber.day, "bitwarden-key": grabber.bitwardenKey, "bitwarden-passkey": grabber.bitwardenPasskey, "bitwarden-choose": grabber.bitwardenChoose, "bitwarden-wait": grabber.bitwardenWait, "tray": grabber.traySteps, "areas": grabber.areas, "presets": grabber.presets, "ownership": grabber.ownership, "zoom": grabber.zoom, "accounts": grabber.accounts, "account-tabs": grabber.accountTabs, "batch-11": grabber.batch11, "contracts": grabber.contracts, "bank": grabber.bankSteps, "porch-money": grabber.porchMoney, "porch-notices": grabber.porchNotices, "letters": grabber.lettersSteps, "letters-act": grabber.lettersAct, "demo": grabber.demo, "phone": grabber.phone, "drag": grabber.dragSteps, "taskform": grabber.taskForm, "tiles": grabber.tilesSteps, "review": grabber.review, "site-open": grabber.siteOpen, "site-quit": grabber.siteQuit, "site-during": grabber.siteDuring, "site-share": grabber.siteShare, "site-devices": grabber.siteDevices, "site-colour": grabber.siteColour, "rail": grabber.railSteps, "pauses": grabber.pauseSteps, "blocks": grabber.blockSteps, "unsubscribe": grabber.unsubscribeSteps, "leave-spam": grabber.leaveSpamSteps, "attention": grabber.attentionSteps, "line": grabber.lineSteps, "compose": grabber.composeSteps, "share-panel": grabber.sharePanel, "join": grabber.joinSteps, "share-send": grabber.shareSend, "spam": grabber.spamSteps, "mail-search": grabber.mailSearchSteps, "mail-filters": grabber.mailFilterSteps, "rules": grabber.rulesSteps, "security-key": grabber.securityKeySteps, "health-gpg": grabber.healthGpgSteps, "calls": grabber.callsSteps, "words": grabber.wordsSteps, "texts": grabber.textsSteps, "ai": grabber.aiSteps, "projects-file": grabber.projectsFileSteps, "attachments": grabber.attachmentSteps, "memory": grabber.memorySteps, "rest": grabber.restSteps, "rest-shared": grabber.restSharedSteps, "notes-shared": grabber.notesSharedSteps, "microsoft": grabber.microsoftSteps, "reach": grabber.reachSteps, "steps": grabber.stepSteps, "checklist": grabber.checklistSteps, "composed": grabber.composedSteps, "pair": grabber.pairSteps, "agenda": grabber.agendaSteps, "cards": grabber.cardSteps, "taskviews": grabber.taskViewSteps, "mail-open": grabber.mailOpenSteps, "mailbox": grabber.mailboxSteps, "mailbox-measure": grabber.mailboxMeasureSteps, "speed": grabber.speedSteps, "window-reads": grabber.speedSteps, "safe-area": grabber.safeAreaSteps, "budgets-page": grabber.budgetsPageSteps, "money-tabs": grabber.moneyTabSteps, "shell": grabber.shellSteps, "views": grabber.viewsSteps, "chain": grabber.chainSteps, "letters-page": grabber.lettersPageSteps, "persons": grabber.personsSteps, "crud": grabber.crudSteps, "availability": grabber.availabilitySteps, "topics": grabber.topicSteps, "timeline": grabber.timelineSteps, "eventcard": grabber.eventCardSteps, "invite": grabber.inviteSteps, "contact-address": grabber.contactAddressSteps, "hours": grabber.hoursSteps, "ties": grabber.tiesSteps, "invoices": grabber.invoicesSteps, "address-books": grabber.addressBookSteps, "contact-card": grabber.contactCardSteps, "phones": grabber.phonesSteps, "calendars": grabber.calendarSteps, "storage": grabber.storageSteps, "downloads": grabber.downloadSteps, "bookmarks": grabber.bookmarkSteps, "household": grabber.householdSteps, "notes-find": grabber.notesFindSteps, "search-tabs": grabber.searchTabSteps, "extension-log": grabber.extensionLogSteps, "extension-tasks": grabber.extensionTaskSteps, "tour": grabber.tourTicks, "tour-pages": grabber.tourTicks, "tour-panels": grabber.tourTicks, "tour-settings": grabber.tourTicks, "tour-reach": grabber.tourTicks, "tour-accounts": grabber.tourTicks, "tour-cards": grabber.tourTicks, "tour-health": grabber.tourTicks })[sioul.grabSteps()] || grabber.pages
+            readonly property var steps: ({ "actions": grabber.actions, "pim": grabber.pim, "pgp": grabber.pgp, "tasks": grabber.tasks, "move": grabber.move, "links": grabber.links, "projects": grabber.projects, "map": grabber.map, "duplicates": grabber.duplicates, "sites": grabber.sites, "quiet": grabber.quiet, "folders": grabber.folders, "notes": grabber.notes, "collections": grabber.collections, "health": grabber.health, "movetask": grabber.movetask, "google": grabber.google, "batch-a": grabber.batchA, "export": grabber.exportCsv, "noantivirus": grabber.noAntivirus, "share": grabber.share, "share-join": grabber.shareJoin, "share-two": grabber.shareTwo, "parameters": grabber.parameters, "closed-on": grabber.closedOn, "closed-off": grabber.closedOff, "papers": grabber.papers, "budget": grabber.budget, "energy": grabber.energy, "day": grabber.day, "bitwarden-key": grabber.bitwardenKey, "bitwarden-passkey": grabber.bitwardenPasskey, "bitwarden-choose": grabber.bitwardenChoose, "bitwarden-wait": grabber.bitwardenWait, "tray": grabber.traySteps, "areas": grabber.areas, "presets": grabber.presets, "ownership": grabber.ownership, "zoom": grabber.zoom, "accounts": grabber.accounts, "account-tabs": grabber.accountTabs, "batch-11": grabber.batch11, "contracts": grabber.contracts, "bank": grabber.bankSteps, "porch-money": grabber.porchMoney, "porch-notices": grabber.porchNotices, "letters": grabber.lettersSteps, "letters-act": grabber.lettersAct, "demo": grabber.demo, "phone": grabber.phone, "drag": grabber.dragSteps, "taskform": grabber.taskForm, "tiles": grabber.tilesSteps, "review": grabber.review, "site-open": grabber.siteOpen, "site-quit": grabber.siteQuit, "site-during": grabber.siteDuring, "site-share": grabber.siteShare, "site-devices": grabber.siteDevices, "site-colour": grabber.siteColour, "rail": grabber.railSteps, "pauses": grabber.pauseSteps, "blocks": grabber.blockSteps, "unsubscribe": grabber.unsubscribeSteps, "leave-spam": grabber.leaveSpamSteps, "attention": grabber.attentionSteps, "line": grabber.lineSteps, "compose": grabber.composeSteps, "share-panel": grabber.sharePanel, "join": grabber.joinSteps, "share-send": grabber.shareSend, "spam": grabber.spamSteps, "mail-search": grabber.mailSearchSteps, "mail-filters": grabber.mailFilterSteps, "rules": grabber.rulesSteps, "security-key": grabber.securityKeySteps, "health-gpg": grabber.healthGpgSteps, "calls": grabber.callsSteps, "words": grabber.wordsSteps, "texts": grabber.textsSteps, "ai": grabber.aiSteps, "projects-file": grabber.projectsFileSteps, "attachments": grabber.attachmentSteps, "memory": grabber.memorySteps, "rest": grabber.restSteps, "rest-shared": grabber.restSharedSteps, "notes-shared": grabber.notesSharedSteps, "microsoft": grabber.microsoftSteps, "reach": grabber.reachSteps, "steps": grabber.stepSteps, "checklist": grabber.checklistSteps, "composed": grabber.composedSteps, "pair": grabber.pairSteps, "agenda": grabber.agendaSteps, "cards": grabber.cardSteps, "taskviews": grabber.taskViewSteps, "mail-open": grabber.mailOpenSteps, "mailbox": grabber.mailboxSteps, "mailbox-measure": grabber.mailboxMeasureSteps, "speed": grabber.speedSteps, "window-reads": grabber.speedSteps, "safe-area": grabber.safeAreaSteps, "budgets-page": grabber.budgetsPageSteps, "money-tabs": grabber.moneyTabSteps, "shell": grabber.shellSteps, "views": grabber.viewsSteps, "chain": grabber.chainSteps, "letters-page": grabber.lettersPageSteps, "persons": grabber.personsSteps, "crud": grabber.crudSteps, "availability": grabber.availabilitySteps, "topics": grabber.topicSteps, "timeline": grabber.timelineSteps, "eventcard": grabber.eventCardSteps, "invite": grabber.inviteSteps, "contact-address": grabber.contactAddressSteps, "hours": grabber.hoursSteps, "ties": grabber.tiesSteps, "invoices": grabber.invoicesSteps, "address-books": grabber.addressBookSteps, "contact-card": grabber.contactCardSteps, "phones": grabber.phonesSteps, "calendars": grabber.calendarSteps, "storage": grabber.storageSteps, "downloads": grabber.downloadSteps, "bookmarks": grabber.bookmarkSteps, "household": grabber.householdSteps, "notes-find": grabber.notesFindSteps, "search-tabs": grabber.searchTabSteps, "extension-log": grabber.extensionLogSteps, "extension-tasks": grabber.extensionTaskSteps, "inv-make": grabber.invMakeSteps, "inv-look": grabber.invLookSteps, "inv-answer": grabber.invAnswerSteps, "inv-move": grabber.invMoveSteps, "inv-cancel": grabber.invCancelSteps, "tour": grabber.tourTicks, "tour-pages": grabber.tourTicks, "tour-panels": grabber.tourTicks, "tour-settings": grabber.tourTicks, "tour-reach": grabber.tourTicks, "tour-accounts": grabber.tourTicks, "tour-cards": grabber.tourTicks, "tour-health": grabber.tourTicks })[sioul.grabSteps()] || grabber.pages
             // The documentation's pictures, on the demo profile (tools/demo/screenshots.sh):
             // each place as it is used, a weekday afternoon. Run again on the profile
             // without hours (make-demo.py --no-hours), where everything comes at once:
@@ -7921,6 +7921,211 @@ SioulWindow {
                     open.close()
             }
 
+            // The invitations' scripted run (branch invitations-run only, never landed): its
+            // plan read from plan.json beside the pictures' folder (QML_XHR_ALLOW_FILE_READ=1);
+            // each act is the window's own (the event form's Save and its question, the card's
+            // Delete, the reader's Accept), its pictures and what it said written to the log
+            // as "inv: …" lines. SIOUL_GRAB_STEPS=inv-make, inv-look, inv-answer, inv-move, inv-cancel.
+            readonly property var invPlan: {
+                if (["inv-make", "inv-look", "inv-answer", "inv-move", "inv-cancel"].indexOf(sioul.grabSteps()) < 0)
+                    return null
+                const asked = new XMLHttpRequest()
+                const path = grabber.folder + "/../plan.json"
+                asked.open("GET", "file://" + path, false)
+                asked.send()
+                try {
+                    return JSON.parse(asked.responseText)
+                } catch (e) {
+                    console.warn("inv: no plan at " + path + ": " + e)
+                    return null
+                }
+            }
+            property var invKeys: ({})
+            function invLog(what, value) {
+                console.warn("inv: " + new Date().toISOString() + " " + what + (value === undefined ? "" : " " + (typeof value === "string" ? value : JSON.stringify(value))))
+            }
+            // A step that holds the list for `seconds`, Refresh pressed every `every` seconds (0: never).
+            function invWait(seconds, every) {
+                let begun = 0
+                let last = 0
+                return () => {
+                    const now = Date.now()
+                    if (begun === 0) {
+                        begun = now
+                        last = now
+                        grabber.invLog("wait", seconds + " s")
+                    }
+                    if (every > 0 && now - last >= every * 1000) {
+                        last = now
+                        sioul.syncNow()
+                    }
+                    if (now - begun < seconds * 1000)
+                        return "again"
+                    begun = 0
+                    return undefined
+                }
+            }
+            // Each event's card opened on its day, pictured, its key kept and its card said in the log.
+            function invCards(tag) {
+                const plan = grabber.invPlan
+                let out = [() => window.page = 4, () => agendaPage.showDay(plan.day), () => {}, () => {}, () => grabber.invLog("shown", agendaPage.titledItems(plan.title))]
+                for (const e of plan.events)
+                    out = out.concat([
+                        () => {
+                            cardHost.close()
+                            grabber.invLog("open " + e.name, agendaPage.openTitledIn(plan.title, e.calendar))
+                        },
+                        () => {},
+                        () => {},
+                        () => {
+                            const card = cardHost.eventCard
+                            if (card === null || !card.there) {
+                                grabber.invLog("card " + e.name, "none")
+                                return
+                            }
+                            const keys = Object.assign({}, grabber.invKeys)
+                            keys[e.name] = { key: card.event.key, start: card.event.start }
+                            grabber.invKeys = keys
+                            grabber.invLog("card " + e.name, card.event)
+                            grabber.saveCounted(tag + "-" + e.name + "-card", cardHost)
+                        }])
+                return out.concat([() => cardHost.close()])
+            }
+            // The form's Save, its question pictured and answered Save, as a press would.
+            function invSave(tag) {
+                return [
+                    () => agendaPage.eventForm().save(),
+                    () => {},
+                    () => {},
+                    () => {
+                        const asked = agendaPage.eventForm().inviteQuestion
+                        grabber.invLog(tag + " asked", asked.visible === true)
+                        if (asked.visible)
+                            grabber.savePopup(asked, tag + "-asked")
+                    },
+                    () => {
+                        const form = agendaPage.eventForm()
+                        if (form.inviteQuestion.visible) {
+                            form.inviteQuestion.close()
+                            form.inviteQuestion.confirmed()
+                        }
+                    },
+                    () => {},
+                    () => {
+                        const form = agendaPage.eventForm()
+                        grabber.invLog(tag + " saved", { open: form.visible, problem: form.problem, status: sioul.status })
+                        if (form.visible)
+                            grabber.savePopup(form, tag + "-still-open")
+                    }
+                ]
+            }
+            readonly property var invMakeSteps: {
+                const plan = grabber.invPlan
+                if (!plan)
+                    return [() => window.close()]
+                let out = [() => grabber.invLog("plan", plan), () => sioul.syncNow(), grabber.invWait(plan.settle || 60, 20), () => window.page = 4]
+                for (const e of plan.events)
+                    out = out.concat([
+                        () => agendaPage.newEvent(plan.day),
+                        () => {},
+                        () => {
+                            const form = agendaPage.eventForm()
+                            form.fill(plan.title, plan.from, plan.to, "")
+                            grabber.invLog("make " + e.name + " calendar", form.chooseCalendar(e.calendar))
+                            for (const g of e.guests)
+                                form.addGuest(g)
+                            grabber.invLog("make " + e.name + " form", form.form())
+                        },
+                        () => {},
+                        () => grabber.savePopup(agendaPage.eventForm(), "make-" + e.name + "-form")
+                    ], grabber.invSave("make-" + e.name))
+                return out.concat([() => sioul.syncNow(), grabber.invWait(plan.after || 120, 30)], grabber.invCards("made"), [() => window.close()])
+            }
+            readonly property var invLookSteps: {
+                const plan = grabber.invPlan
+                if (!plan)
+                    return [() => window.close()]
+                return [() => grabber.invLog("plan", plan), () => sioul.syncNow(), grabber.invWait(plan.settle || 60, 20)].concat(grabber.invCards("look"), [() => window.close()])
+            }
+            readonly property var invAnswerSteps: {
+                const plan = grabber.invPlan
+                if (!plan)
+                    return [() => window.close()]
+                let out = [() => grabber.invLog("plan", plan), () => sioul.syncNow(), grabber.invWait(plan.settle || 60, 20), () => window.page = 2]
+                for (const a of plan.answers || [])
+                    out = out.concat([
+                        () => mailPage.openKey = a.key,
+                        () => {},
+                        () => {},
+                        () => grabber.save("answer-" + a.name + "-reader"),
+                        () => {
+                            if (plan.dry)
+                                grabber.invLog("answer " + a.name + " (dry, not sent)", a.key)
+                            else
+                                sioul.answerInvitation(a.key, a.answer)
+                        },
+                        grabber.invWait(15, 0),
+                        () => {
+                            grabber.invLog("answered " + a.name, sioul.status)
+                            grabber.save("answer-" + a.name + "-after")
+                        }
+                    ])
+                return out.concat([() => sioul.syncNow(), grabber.invWait(plan.after || 120, 30)], grabber.invCards("answered"), [() => window.close()])
+            }
+            readonly property var invMoveSteps: {
+                const plan = grabber.invPlan
+                if (!plan)
+                    return [() => window.close()]
+                let out = [() => grabber.invLog("plan", plan), () => sioul.syncNow(), grabber.invWait(plan.settle || 60, 20)].concat(grabber.invCards("before-move"))
+                for (const e of plan.events)
+                    out = out.concat([
+                        () => {
+                            const kept = grabber.invKeys[e.name]
+                            grabber.invLog("move " + e.name, kept || "no card")
+                            if (kept)
+                                agendaPage.eventForm().edit(kept.key, "")
+                        },
+                        () => {},
+                        () => {},
+                        () => {
+                            const form = agendaPage.eventForm()
+                            if (!form.visible)
+                                return
+                            form.fill(plan.title, plan.moveFrom, plan.moveTo, "")
+                            grabber.invLog("move " + e.name + " form", form.form())
+                            grabber.savePopup(form, "move-" + e.name + "-form")
+                        }
+                    ], grabber.invSave("move-" + e.name))
+                return out.concat([() => sioul.syncNow(), grabber.invWait(plan.after || 120, 30)], grabber.invCards("moved"), [() => window.close()])
+            }
+            readonly property var invCancelSteps: {
+                const plan = grabber.invPlan
+                if (!plan)
+                    return [() => window.close()]
+                let out = [() => grabber.invLog("plan", plan), () => sioul.syncNow(), grabber.invWait(plan.settle || 60, 20)].concat(grabber.invCards("before-cancel"), [() => window.page = 4])
+                for (const e of plan.events)
+                    out = out.concat([
+                        () => {
+                            cardHost.close()
+                            grabber.invLog("cancel " + e.name + " open", agendaPage.openTitledIn(plan.title, e.calendar))
+                        },
+                        () => {},
+                        () => {},
+                        () => {
+                            const card = cardHost.eventCard
+                            if (card === null || !card.there) {
+                                grabber.invLog("cancel " + e.name, "no card")
+                                return
+                            }
+                            grabber.invLog("cancel " + e.name + " said", sioul.deleteSaid(card.event.key, card.event.start, false))
+                            card.deleteNow(false)
+                        },
+                        () => {},
+                        () => grabber.invLog("cancel " + e.name + " done", sioul.status)
+                    ])
+                return out.concat([() => sioul.syncNow(), grabber.invWait(plan.after || 120, 30)], grabber.invCards("cancelled"), [() => window.close()])
+            }
+
             interval: 1500
             running: folder !== ""
             repeat: true
@@ -7929,8 +8134,9 @@ SioulWindow {
                     grabber.stop()
                     return
                 }
-                grabber.steps[grabber.step]()
-                grabber.step += 1
+                // A step that answers "again" is run at the next tick too (the invitations' waits).
+                if (grabber.steps[grabber.step]() !== "again")
+                    grabber.step += 1
             }
         }
         }

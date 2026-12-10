@@ -756,6 +756,33 @@ Item {
         }
     }
 
+    // For the invitations' scripted run: the first thing shown titled `words` in the calendar
+    // `collection` ("account/id"), opened in its card; whether one was found.
+    function openTitledIn(words, collection) {
+        for (let i = 0; i < page.shown.days.length; i++) {
+            const day = page.shown.days[i]
+            for (const placed of day.timed || []) {
+                const source = placed.item.source || {}
+                const from = source.Calendar || source
+                if ((placed.item.title || "").indexOf(words) === 0 && from.collection === collection) {
+                    page.openRow(timeline.rowOf(placed, day, i))
+                    return true
+                }
+            }
+        }
+        return false
+    }
+
+    // For the invitations' scripted run: what is shown titled `words`, as JSON, for the log.
+    function titledItems(words) {
+        const found = []
+        for (const day of page.shown.days)
+            for (const placed of day.timed || [])
+                if ((placed.item.title || "").indexOf(words) === 0)
+                    found.push(placed.item)
+        return JSON.stringify(found)
+    }
+
     function typePlace(text) {
         eventDialog.now().edit("", page.iso(page.anchor))
         eventDialog.now().typePlace(text)

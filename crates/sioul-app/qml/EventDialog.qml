@@ -570,6 +570,14 @@ SafeDialog {
         dialog.moreShown = true
     }
 
+    // For the invitations' scripted run: the calendar chosen by its id ("account/id"); its index, -1 when not offered.
+    function chooseCalendar(id) {
+        const at = dialog.calendars.findIndex(c => c.id === id)
+        if (at >= 0)
+            calendar.currentIndex = at
+        return at
+    }
+
     function save() {
         // An event of a calendar not offered (read only) stays where it is.
         const offered = dialog.calendars.length > 0 ? dialog.calendars[Math.max(0, calendar.currentIndex)].id : ""
