@@ -207,6 +207,15 @@ pub struct Entry {
     /// field unknown to it passed over.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub rules: u32,
+    /// The phase of the rules its Sioul runs (`sioul_core::wiring::declare::PHASE`):
+    /// 7 from a build where mail's filters are rules and a rule acts on the
+    /// server (10 December 2026), 0 from an older one. The filters fold into
+    /// the rules' list only once every other device that counts says 7 at
+    /// least (`share::filters_as_rules`): until then an older Sioul keeps
+    /// running the filters as they are written. An older Sioul reads the
+    /// entry as before, the field unknown to it passed over.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub wiring: u32,
     /// Whether its Sioul has the store of cards not one person
     /// (`share::APART`, `sioul_core::duplicates::NotTheSame`): 1 from a
     /// build that has it (28 November 2026), 0 from an older one (0.1.0, up

@@ -46,6 +46,9 @@ pub struct Seen<'a> {
     /// The amount it states, "12.34", when Sioul reads it as about money
     /// (`payments::detect`): what a planned movement takes.
     pub amount: Option<String>,
+    /// What now is for when it is read (`fetch::moments_now`): "days-off",
+    /// "work"…; filled by whoever reads a rule that asks (`moment`).
+    pub moments: Vec<&'static str>,
 }
 
 impl Seen<'_> {
@@ -78,7 +81,7 @@ pub fn seen<'a>(judged: &'a Triaged, senders: &Senders, store: Option<&ProjectSt
     };
     let money = kinds.iter().any(|k| matches!(*k, "payment-received" | "payment-made" | "order" | "bill" | "refund"));
     let amount = money.then(|| crate::payments::detect(words, &judged.card)).flatten().and_then(|p| p.amount).map(|a| format!("{:.2}", a.money.cents() as f64 / 100.0));
-    Seen { judged, facts, projects, topic, kinds, cards, tasks: Vec::new(), amount }
+    Seen { judged, facts, projects, topic, kinds, cards, tasks: Vec::new(), amount, moments: Vec::new() }
 }
 
 /// Its projects, its home first: the Porch's lane, then every project a
@@ -233,6 +236,7 @@ fn holds_one(c: &Condition, seen: &Seen, message: &Message) -> bool {
         ("topic", _) => among(&|v| seen.topic.as_deref() == Some(v)),
         ("project", _) => among(&|v| seen.projects.iter().any(|p| p == v)),
         ("kind", _) => among(&|v| seen.kinds.contains(&v)),
+        ("moment", _) => among(&|v| seen.moments.contains(&v)),
         ("for-task", "exists") => !seen.tasks.is_empty(),
         ("for-task", "missing") => seen.tasks.is_empty(),
         ("amount", test) => {

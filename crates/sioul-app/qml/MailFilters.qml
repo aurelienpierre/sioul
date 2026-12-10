@@ -8,7 +8,9 @@
 // each field once its kind is chosen; every change saved at once, as every
 // setting. "Try it" counts what a filter takes in the inboxes now; "Run
 // them on the inboxes…" says first what would change, then waits ten
-// seconds with Undo. On a phone, the same in one column.
+// seconds with Undo. On a phone, the same in one column. Once the filters
+// are rules (10 December 2026, `migrate::fold_here`), the page is a flat
+// link to the rules on mail; until then it says when they become rules.
 
 pragma ComponentBehavior: Bound
 
@@ -48,6 +50,8 @@ ColumnLayout {
     property Item editorItem: null
     readonly property var locale: Qt.locale(filters.sioul.text("qt-locale"))
     readonly property bool narrow: filters.width < 460
+    // The filters are rules now: the page leads to them.
+    readonly property bool folded: filters.shown.folded === true
 
     // The list read again; a filter a search just made (`open`), opened in the editor.
     function read() {
@@ -305,6 +309,34 @@ ColumnLayout {
         color: filters.theme.muted
     }
 
+    // The filters are rules now, in the same order: a flat link to them, on mail.
+    Label {
+        objectName: "filtersFolded"
+        visible: filters.folded
+        Layout.fillWidth: true
+        text: filters.sioul.text("mail-filters-moved")
+        textFormat: Text.PlainText
+        wrapMode: Text.Wrap
+    }
+    Link {
+        objectName: "filtersOpenRules"
+        visible: filters.folded
+        Layout.fillWidth: true
+        theme: filters.theme
+        text: filters.sioul.text("mail-filters-open-rules")
+        onActivated: filters.sioul.reminderOpened("settings:rules.mail", "", "")
+    }
+    // Filters left: they become rules once every device runs this version.
+    Label {
+        objectName: "filtersFoldWaiting"
+        visible: !filters.folded && filters.shown.filters.length > 0
+        Layout.fillWidth: true
+        text: filters.sioul.text("mail-filters-fold-waiting")
+        textFormat: Text.PlainText
+        wrapMode: Text.Wrap
+        color: filters.theme.muted
+    }
+
     // Narrowed to one address, when there are several.
     RowLayout {
         visible: filters.shown.accounts.length > 1 && filters.shown.filters.length > 0
@@ -325,7 +357,7 @@ ColumnLayout {
     }
 
     Label {
-        visible: filters.shown.filters.length === 0 || !filters.shown.filters.some(f => filters.shownHere(f))
+        visible: !filters.folded && (filters.shown.filters.length === 0 || !filters.shown.filters.some(f => filters.shownHere(f)))
         Layout.fillWidth: true
         text: filters.sioul.text(filters.shown.filters.length === 0 ? "filter-ui-none" : "filter-ui-none-here")
         wrapMode: Text.Wrap
@@ -483,6 +515,7 @@ ColumnLayout {
     }
 
     Button {
+        visible: !filters.folded
         flat: true
         implicitWidth: implicitContentWidth + leftPadding + rightPadding
         text: "+  " + filters.sioul.text("filter-ui-add")

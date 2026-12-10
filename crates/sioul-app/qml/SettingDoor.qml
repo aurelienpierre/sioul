@@ -44,7 +44,8 @@ QtObject {
 
     function open(key) {
         if (key === "rules" || key.startsWith("rules.")) {
-            door.window.showRules()
+            // "rules.mail": the list narrowed to what happens to a message as it arrives (Mail ▸ ⚙ ▸ Filters' link).
+            door.window.showRules(key === "rules.mail" ? "message/arrives" : "")
             return
         }
         const view = door.sioul.settingPage(key) || ""

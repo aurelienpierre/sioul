@@ -2296,6 +2296,19 @@ pub(crate) fn legs_as_steps() -> bool {
     offered
 }
 
+/// Whether mail's filters may fold into the rules' list here: every other
+/// device that counts runs the rules' phase 7 (`share::filters_as_rules`);
+/// no sharing set up, no other Sioul is known here; a sharing whose folder
+/// is not here yet says no. Asked after a fetch while filters are left
+/// (`filters::fold_when_ready`), never once they are folded.
+pub(crate) fn filters_as_rules() -> bool {
+    match vault() {
+        None => true,
+        Some((_, None)) => false,
+        Some((id, Some((folder, key)))) => share::filters_as_rules(&folder, &key, &memory_path(), &id, jiff::Timestamp::now().as_millisecond()),
+    }
+}
+
 /// `legs_as_steps` as the sharing's job last found it (a small file of this
 /// device's), never the folder; with no sharing set up, offered, and said so
 /// for `sioul mcp` (its job never runs then).

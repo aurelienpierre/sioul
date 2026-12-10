@@ -326,6 +326,11 @@ pub fn then_part(rule: &Rule, names: &Names, tr: &Translator) -> String {
                 )
             })
         }
+        // An automatic reply: how often at most, never its whole text.
+        ("message", "auto-reply") => {
+            let days = crate::wiring::fetch::days_of(rule);
+            said(tr, &id, Some(&args(&[("same", same.into()), ("days", days.to_string()), ("count", tr.count(usize::try_from(days).unwrap_or(7), false, false))])))
+        }
         ("movement", "plan") => {
             let direction = param("direction").and_then(Param::text).unwrap_or_else(|| "debit".into());
             let budget = param("budget").and_then(Param::text).map(|b| names.budgets.get(&b).cloned().unwrap_or(b)).unwrap_or_default();
@@ -341,6 +346,8 @@ pub fn then_part(rule: &Rule, names: &Names, tr: &Translator) -> String {
             said(tr, &id, Some(&args(&pairs)))
         }
     };
+    // A rule that ends the later ones on the server, as a mail filter's "stop" did.
+    let main = main.map(|main| if declare::at_fetch(&then.kind, &then.action) && crate::wiring::fetch::stops(rule) { format!("{main}{}", tr.text("rule-do-then-stop", None)) } else { main });
     main.unwrap_or_else(|| {
         // An action this Sioul has no phrase for: its name, and its parameters by their names.
         let name = said(tr, &format!("rules-action-{}-{}", then.kind, then.action), None).unwrap_or_else(|| then.action.clone());

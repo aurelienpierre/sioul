@@ -423,6 +423,20 @@ pub fn legs_as_steps(folder: &Path, key: &[u8; 32], memory: &Path, computer: &st
     present(folder, key, computer, &state, now_ms).iter().all(|(_, entry, _)| entry.as_ref().is_some_and(|e| e.legs >= LEGS_AS_STEPS))
 }
 
+/// What a device's entry says once mail's filters are rules in its Sioul (`devices::Entry::wiring`).
+pub const FILTERS_AS_RULES: u32 = 7;
+
+/// Whether mail's filters may fold into the rules' list
+/// (`sioul_core::wiring::migrate::fold_here`): every other device that
+/// counts (`present`) says in its sealed entry that its Sioul runs the
+/// rules' phase 7 (`devices::Entry::wiring`); none counting, none is harmed.
+/// A device whose entry does not read, or known by its records alone,
+/// counts as an older one, which keeps the filters as written.
+pub fn filters_as_rules(folder: &Path, key: &[u8; 32], memory: &Path, computer: &str, now_ms: i64) -> bool {
+    let state = Memory::load(memory, computer);
+    present(folder, key, computer, &state, now_ms).iter().all(|(_, entry, _)| entry.as_ref().is_some_and(|e| e.wiring >= FILTERS_AS_RULES))
+}
+
 /// A device of the sharing, as the move of Sioul's lists says it: its id, its name, its kind.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Named {

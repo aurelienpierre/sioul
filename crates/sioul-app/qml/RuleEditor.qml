@@ -1048,7 +1048,7 @@ SafeDialog {
                             things: param.modelData.choices ? param.modelData.choices : form.choices[param.modelData.value] || []
                             value: param.given === undefined || param.fromIt ? [] : Array.isArray(param.given) ? param.given : [param.given]
                             name: param.modelData.name
-                            onEdited: (value, until) => form.setParam(param.modelData.id, value.length === 0 ? undefined : param.modelData.value === "number" ? Number(value[0]) : value[0])
+                            onEdited: (value, until) => form.setParam(param.modelData.id, value.length === 0 ? undefined : param.modelData.value === "number" ? Number(value[0]) : param.modelData.value === "flag" ? true : value[0])
                         }
                         RuleCombo {
                             sioul: form.sioul
