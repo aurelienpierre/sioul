@@ -184,7 +184,7 @@ pub(crate) fn view() -> String {
         form: rules::form(tr()),
         open,
         note,
-        folded: config.mail.filters.is_empty() && sioul_core::wiring::store::Rules::load(&sioul_core::wiring::store::path()).unwrap_or_default().rules.iter().any(|r| r.origin.starts_with("mail-filter/")),
+        folded: folded(&config, &sioul_core::wiring::store::Rules::load(&sioul_core::wiring::store::path()).unwrap_or_default()),
     };
     serde_json::to_string(&view).unwrap_or_default()
 }
@@ -230,6 +230,57 @@ pub(crate) fn new_from(given: &str) -> String {
         *opened = Some((filters.len() - 1, note));
     }
     String::new()
+}
+
+/// Whether mail's filters are rules now (`migrate::fold_here`): none left
+/// in the configuration, and folded ones in the rules' list.
+fn folded(config: &Config, rules: &sioul_core::wiring::store::Rules) -> bool {
+    config.mail.filters.is_empty() && rules.rules.iter().any(|r| r.origin.starts_with("mail-filter/"))
+}
+
+/// "Make it a filter…" once the filters are rules: the search's conditions
+/// as a new rule's draft, for the rule's editor (JSON {rule, note}), which
+/// saves it last in the list, after the folded filters, as a new filter came
+/// last before. "" before the fold: a filter is made as before (`new_from`),
+/// which the fold takes in its place.
+pub(crate) fn rule_from_search(given: &str) -> String {
+    let config = load_config();
+    if !folded(&config, &sioul_core::wiring::store::Rules::load(&sioul_core::wiring::store::path()).unwrap_or_default()) {
+        return String::new();
+    }
+    let given: Given = match serde_json::from_str(given) {
+        Ok(given) => given,
+        Err(e) => return serde_json::json!({ "error": e.to_string() }).to_string(),
+    };
+    let ids: Vec<String> = config.accounts.iter().filter(|a| a.syncs()).map(|a| a.id.clone()).collect();
+    let (rule, left_out) = rule_of_search(given, &ids);
+    let note = if left_out { tr().text("filter-from-search-left", None) } else { String::new() };
+    serde_json::json!({ "rule": rule, "note": note }).to_string()
+}
+
+/// A new rule's draft from a search (`from_search`, then as a filter folds,
+/// `migrate::folded`): "a message arrives" with its conditions, its addresses
+/// a condition; on once saved; its action the search's first, else one to
+/// choose. A search asking one condition of several on some addresses alone
+/// cannot be one rule: its addresses are left out (said). And whether some
+/// of the search was left out.
+fn rule_of_search(given: Given, ids: &[String]) -> (sioul_core::wiring::store::Rule, bool) {
+    let acted = !given.actions.is_empty();
+    let (mut filter, mut left_out) = from_search(given, ids);
+    if !filter.accounts.is_empty() && filter.join == Join::Any && filter.conditions.len() > 1 {
+        filter.accounts.clear();
+        left_out = true;
+    }
+    filter.enabled = true;
+    filter.stop = false;
+    let mut rule = sioul_core::wiring::migrate::folded(&[filter], 0).into_iter().next().unwrap_or_default();
+    rule.id = String::new();
+    rule.origin = String::new();
+    rule.on = true;
+    if !acted {
+        rule.then = sioul_core::wiring::store::Then::default();
+    }
+    (rule, left_out)
 }
 
 /// A filter from a search's conditions, and whether some were left out. A
@@ -558,6 +609,32 @@ pub(crate) fn untold(config: &Config, arrivals: Vec<Triaged>, senders: &Senders)
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Once the filters are rules, "Make it a filter…" drafts a rule from the
+    /// search: its conditions, its address a condition, an action to choose;
+    /// before, none (a filter is made as before).
+    #[test]
+    fn a_search_becomes_a_rule_once_filters_are_rules() {
+        let given = |json: &str| serde_json::from_str::<Given>(json).unwrap();
+        let ids = ["home".to_string(), "work".to_string()];
+        let (rule, left_out) = rule_of_search(given(r#"{"conditions":[{"field":"from","test":"contains","value":"shop.example.org"},{"field":"account","test":"is","value":"work"}],"match":"all"}"#), &ids);
+        assert!(!left_out && rule.on && rule.id.is_empty() && rule.origin.is_empty());
+        assert_eq!((rule.when.kind.as_str(), rule.when.event.as_str()), ("message", "arrives"));
+        let fields: Vec<(&str, Vec<String>)> = rule.when.conditions.iter().map(|c| (c.field.as_str(), c.value.clone())).collect();
+        assert_eq!(fields, [("from", vec!["shop.example.org".to_string()]), ("account", vec!["work".to_string()])]);
+        assert!(rule.then.action.is_empty(), "its action to choose");
+        // One of several on one address alone: the address left out, said.
+        let (rule, left_out) = rule_of_search(given(r#"{"conditions":[{"field":"from","test":"contains","value":"a.example"},{"field":"subject","test":"contains","value":"b"},{"field":"account","test":"is","value":"work"}],"match":"any"}"#), &ids);
+        assert!(left_out && rule.when.join == sioul_core::wiring::store::Join::Any && rule.when.conditions.iter().all(|c| c.field != "account"));
+        // Before the fold: no draft, a filter as before.
+        let mut config = Config::default();
+        let mut rules = sioul_core::wiring::store::Rules::default();
+        assert!(!folded(&config, &rules));
+        rules.rules.push(sioul_core::wiring::store::Rule { origin: "mail-filter/0/0".into(), ..Default::default() });
+        assert!(folded(&config, &rules));
+        config.mail.filters.push(Filter::default());
+        assert!(!folded(&config, &rules), "filters still waiting to fold");
+    }
 
     #[test]
     fn the_editor_and_the_configuration_say_the_same() {

@@ -763,8 +763,22 @@ SioulWindow {
 
     // The search's "Make it a filter…" (MailSearch.qml): a new mail filter with
     // its conditions ({conditions, match}, as the filters write them), last in
-    // the list, its editor open in Mail ▸ ⚙ to choose what it does.
+    // the list, its editor open in Mail ▸ ⚙ to choose what it does. Once the
+    // filters are rules, a new rule instead: the rule's editor, filled with the
+    // search, which saves it last in the list, after the folded filters.
     function newFilterFrom(conditions) {
+        const asRule = sioul.ruleFromSearch(conditions)
+        if (asRule !== "") {
+            const draft = JSON.parse(asRule)
+            if (draft.error) {
+                sioul.status = draft.error
+                return
+            }
+            ruleEditor.now().edit(draft.rule)
+            if (draft.note)
+                sioul.status = draft.note
+            return
+        }
         const problem = sioul.newMailFilter(conditions)
         if (problem !== "") {
             sioul.status = problem
