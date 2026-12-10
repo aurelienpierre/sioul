@@ -36,26 +36,27 @@ Panel {
 
     signal editAsked
 
+    // Named by its title: the card takes the focus as it opens, and a screen reader said an
+    // empty panel (accessibility pass 1).
+    Accessible.name: frame.title
+
     ColumnLayout {
         anchors.fill: parent
         spacing: 8
 
-        // The card you came from, one level deep.
-        Label {
+        // The card you came from, one level deep: a link, reached by Tab and followed by Enter or
+        // Space too (it was words a screen reader could not reach; accessibility pass 1).
+        Link {
             objectName: "cardBack"
             visible: frame.host.previous !== null && !frame.host.window.compact
             Layout.fillWidth: true
+            theme: frame.theme
             text: "‹  " + (frame.host.previous ? frame.host.previous.title || "" : "")
-            textFormat: Text.PlainText
+            name: frame.sioul.text("ui-back")
+            Accessible.description: frame.host.previous ? frame.host.previous.title || "" : ""
+            wrapMode: Text.NoWrap
             elide: Text.ElideRight
-            color: frame.theme.accent
-            Accessible.role: Accessible.Button
-            Accessible.name: frame.sioul.text("ui-back")
-
-            TapHandler {
-                cursorShape: Qt.PointingHandCursor
-                onTapped: frame.host.back()
-            }
+            onActivated: frame.host.back()
         }
         RowLayout {
             Layout.fillWidth: true
@@ -79,6 +80,9 @@ Panel {
             Label {
                 objectName: "cardTitle"
                 Layout.fillWidth: true
+                // The card's heading for a screen reader, which can go from heading to heading.
+                Accessible.role: Accessible.Heading
+                Accessible.name: frame.title
                 text: frame.title
                 textFormat: Text.PlainText
                 font.pixelSize: 20
