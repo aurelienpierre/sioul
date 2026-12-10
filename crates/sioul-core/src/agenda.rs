@@ -247,7 +247,23 @@ pub fn mark_answers(events: &mut [Occurrence], own: &[String]) {
     }
 }
 
-/// Parses an iCalendar object.
+/// Your own answer to an event's invitation, for its card (`people`, as
+/// `participants` reads them; "needs-action" while unanswered): none on a
+/// meeting you organize, where every guest is someone you invite, your other
+/// addresses too (the invitations run of 10 December 2026: the card of the
+/// person's own meeting said "You have not answered yet" because each guest
+/// was one of their addresses); on a guest's copy, the answer of the address that copy
+/// answers for (`Occurrence::answering_as`); else the first of yours (`own`)
+/// among its guests. None either for an event with no one else.
+pub fn own_answer(event: &Occurrence, people: &[Participant], own: &[String]) -> String {
+    if !event.with_others || event.organized {
+        return String::new();
+    }
+    let you: &[String] = if event.answering_as.is_empty() { own } else { &event.answering_as };
+    people.iter().find(|p| !p.organizer && you.iter().any(|a| a.trim().eq_ignore_ascii_case(p.address.trim()))).map(|p| p.answer.clone()).unwrap_or_default()
+}
+
+/// Parses an iCalendar object./// Parses an iCalendar object.
 pub fn parse(text: &str) -> Option<ICalendar> {
     match Parser::new(text).entry() {
         Entry::ICalendar(calendar) => Some(calendar),
@@ -4959,6 +4975,35 @@ mod tests {
         };
         assert!(!declined(&["me@example.org"]), "your work address declining is a guest's answer to the meeting you organize");
         assert!(declined(&["me@work.example"]), "on the work calendar's copy it is yours");
+    }
+
+    /// Your own answer on an event's card (`own_answer`): none on a meeting you
+    /// organize, even when every guest is one of your addresses (the invitations
+    /// run of 10 December 2026); a guest's copy gives the answer of the address
+    /// it answers for; someone else's invitation, yours.
+    #[test]
+    fn your_own_meeting_asks_no_answer_of_you() {
+        crate::config::stand_ins_only();
+        let own: Vec<String> = ["me@cloud.example", "me@mail.example", "me@work.example"].iter().map(|a| a.to_string()).collect();
+        let guests = "ORGANIZER;CN=Me:mailto:me@cloud.example\r\nATTENDEE;PARTSTAT=NEEDS-ACTION;RSVP=TRUE:mailto:me@mail.example\r\nATTENDEE;PARTSTAT=TENTATIVE;RSVP=TRUE:mailto:me@work.example\r\n";
+        let calendar = vdir::create(Kind::Calendars, vdir::LOCAL, "Own answer", None, &["VEVENT"]).unwrap();
+        let path = calendar.dir.join("review-1.ics");
+        let text = review(guests);
+        std::fs::write(&path, &text).unwrap();
+        let read = file_occurrences_as(&path, &calendar, 1_793_000_000, 1_793_300_000, &TimeZone::UTC, &own);
+        let o = read.first().expect("read");
+        assert!(o.with_others && o.organized, "a meeting you organize: {o:?}");
+        assert_eq!(own_answer(o, &participants(&text), &own), "", "no answer asked of the organizer");
+        // A guest's copy kept by the work address: that address's answer.
+        let copy = Occurrence { with_others: true, organized: false, answering_as: vec!["me@work.example".into()], ..o.clone() };
+        assert_eq!(own_answer(&copy, &participants(&text), &own), "tentative");
+        // Someone else's invitation: your answer, "needs-action" while none.
+        let invited = review("ORGANIZER:mailto:boss@example.org\r\nATTENDEE;PARTSTAT=NEEDS-ACTION:mailto:me@mail.example\r\n");
+        let theirs = Occurrence { with_others: true, organized: false, answering_as: Vec::new(), ..o.clone() };
+        assert_eq!(own_answer(&theirs, &participants(&invited), &own), "needs-action");
+        // An event of yours alone: nothing to answer.
+        assert_eq!(own_answer(&Occurrence { with_others: false, organized: false, ..o.clone() }, &participants(&invited), &own), "");
+        let _ = std::fs::remove_dir_all(&calendar.dir);
     }
 
     /// The one rule (`may_change`): a calendar you only read refuses all; a

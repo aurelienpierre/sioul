@@ -316,7 +316,10 @@ fn event_card_as(shared: &Shared, key: &str, start: i64, own: &dyn Fn() -> Vec<S
     let text = crate::files::read_to_string(&path).unwrap_or_default();
     let own_addresses = own();
     let loaded = crate::work::loaded(shared);
-    let people: Vec<serde_json::Value> = agenda::participants(&text)
+    let participants = agenda::participants(&text);
+    // Invited: your own answer, as you gave it (none yet: "needs-action"); none on a meeting you organize.
+    let own_answer = agenda::own_answer(&o, &participants, &own_addresses);
+    let people: Vec<serde_json::Value> = participants
         .into_iter()
         .map(|p| {
             // By its contact's name when a card holds the address, else the name the event gives, else the address.
@@ -326,8 +329,6 @@ fn event_card_as(shared: &Shared, key: &str, start: i64, own: &dyn Fn() -> Vec<S
             serde_json::json!({ "name": name, "address": p.address, "answer": p.answer, "organizer": p.organizer, "optional": p.optional, "contact": contact.map(|c| c.key.clone()).unwrap_or_default(), "you": you })
         })
         .collect();
-    // Invited: your own answer, as you gave it (none yet: "needs-action").
-    let own_answer = if o.with_others { people.iter().find(|p| p["you"] == true && p["organizer"] == false).and_then(|p| p["answer"].as_str()).unwrap_or_default().to_string() } else { String::new() };
     let geo = agenda::geo_of(&text).map(|(lat, lon)| agenda::geo_value(lat, lon)).unwrap_or_default();
     // Its agenda free as a whole (its one switch, Busy time, its server's mark among what decides it;
     // review of edef0091, F1): no event of it marks you busy, and its own Busy is not offered.
