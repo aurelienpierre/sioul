@@ -28,7 +28,10 @@ pub(crate) fn faces(shared: &Shared) -> Arc<Faces> {
         return faces.clone();
     }
     let config = load_config();
-    let faces = Arc::new(Faces::new(&sioul_core::contacts::all(), config.mail.gravatar(), sioul_core::words::Words::of(&config).brands.shared.clone(), sioul_core::reach::region(&config)));
+    let mut faces = Faces::new(&sioul_core::contacts::all(), config.mail.gravatar(), sioul_core::words::Words::of(&config).brands.shared.clone(), sioul_core::reach::region(&config));
+    // Who you let in: only their sites are asked for an icon (`Faces::let_in`).
+    faces.senders = sioul_core::porch::Senders::load(&config);
+    let faces = Arc::new(faces);
     *kept = Some((Instant::now(), faces.clone()));
     faces
 }
@@ -84,7 +87,7 @@ pub(crate) fn tick(qt: &QtThread, shared: &Arc<Shared>) {
                         Err(_) => break,
                     },
                     Some(Wanted::Icon(domain)) => {
-                        match sioul_sync::favicon::fetch(&format!("https://{domain}/"), &faces.icons) {
+                        match sioul_sync::favicon::fetch(&format!("https://{domain}/"), &faces.folder) {
                             Ok(_) => came = true,
                             Err(_) => said_none(&faces.folder, &domain),
                         }
