@@ -902,6 +902,8 @@ sioul-sync/src/blobs.rs	change	1	crate::share::write_atomically(&path, format!("
 
 # sioul-sync/src/claims.rs: the shared logbook of which device acts on an object (sharing folder, sealed): no item.
 sioul-sync/src/claims.rs	write	1	crate::share::write_atomically(&path, sealed(pad)?.as_bytes())
+# sioul-sync/src/claims.rs: this device's own copy of its page of that logbook (state, never shared): no item.
+sioul-sync/src/claims.rs	keep	1	crate::files::write(&self.kept, plain)
 
 # sioul-sync/src/dav.rs:
 #   save: the sync's state (no item).

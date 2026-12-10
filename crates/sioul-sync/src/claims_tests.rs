@@ -1,222 +1,394 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright © 2026 Aurélien Pierre
 
-//! The logbook of claims on objects (`claims`): two devices with a fake
-//! shared folder, a claim taken and respected, a lapse at half an hour, a
-//! device that stops answering, a tie, a stop between the claim and the act.
+//! The logbook of claims on objects (`claims`), with devices as they run: a
+//! computer whose sync app sends its page within a minute and that pulls
+//! each minute, a laptop at rest pulling every ten minutes, a phone that
+//! pulls, passes and sends at its quarter-hour step, clocks two minutes
+//! apart, a sync app that lags, a device asleep overnight, one that stops
+//! for good, one that hears nothing. Each device has its own copy of the
+//! folder; the server's copy is a folder of its own; a page reaches the
+//! server and the others' copies only as each device's pace carries it.
 
 use super::*;
 
 const KEY: [u8; 32] = [11u8; 32];
-/// Two devices' ids, the desk's the smaller.
-const DESK: &str = "0a000000-0000-4000-8000-000000000001";
-const PHONE: &str = "0b000000-0000-4000-8000-000000000002";
-const SENDER: &str = "sender:0123456789abcdef0123456789abcdef";
+const X: &str = "sender:0123456789abcdef0123456789abcdef";
+const Y: &str = "sender:fedcba9876543210fedcba9876543210";
+const MINUTE: i64 = 60;
+const HOUR: i64 = 3600;
+/// The simulated time's start on the devices' clocks.
+const T0: i64 = 1_800_000_000;
 
-fn folder(name: &str) -> PathBuf {
+fn base(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("sioul-claims-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     dir
 }
 
-/// A device's view of the logbook at a pass: its folder, its id, how often it
-/// looks again, when its last exchange ran.
-fn device(folder: &Path, id: &str, every: i64, exchanged: i64) -> Logbook {
-    let name = if id == DESK { "desk" } else { "phone" };
-    Logbook { folder: folder.to_path_buf(), key: KEY, device: id.to_string(), name: name.to_string(), every, exchanged }
+fn page(folder: &Path, id: &str) -> PathBuf {
+    folder.join("leases").join(PART).join(format!("{id}.lease"))
 }
 
-fn wanted() -> Vec<String> {
-    vec![SENDER.to_string()]
+fn copy(from: &Path, to: &Path) {
+    if let Ok(bytes) = std::fs::read(from) {
+        let _ = std::fs::create_dir_all(to.parent().unwrap());
+        std::fs::write(to, bytes).unwrap();
+    }
 }
 
-fn stand(logbook: &Logbook, now: i64) -> Standing {
-    logbook.pass(&wanted(), now).unwrap().standing.get(SENDER).cloned().unwrap()
+/// One device as it runs.
+struct Dev {
+    id: &'static str,
+    name: &'static str,
+    /// Its pass's pace (seconds), and when its first pass comes.
+    every: i64,
+    first: i64,
+    /// Its clock's error (seconds).
+    offset: i64,
+    /// It pulls the others' pages from the server this often; 0: at each pass, just before it.
+    pull: i64,
+    /// Its page reaches the server this long after it wrote it.
+    push: i64,
+    /// It never pulls (its sync broken that way).
+    deaf: bool,
+    /// It runs nothing within these times (asleep, gone: `i64::MAX`).
+    away: (i64, i64),
+    /// What it wants now.
+    wants: Vec<&'static str>,
+    /// It takes over another's work left behind.
+    takes_over: bool,
+    /// What it did, and when (simulated seconds).
+    acted: Vec<(&'static str, i64)>,
+    queue: Vec<(i64, Vec<u8>)>,
+    pulled: i64,
 }
 
-/// A claim taken by the desk is respected by the phone; the desk acts only
-/// once an exchange carried its claim and `SETTLE` went by; once done, the
-/// phone never acts, and a later pass of the desk does not act again.
+impl Dev {
+    fn new(id: &'static str, name: &'static str, every: i64, pull: i64, push: i64) -> Dev {
+        Dev { id, name, every, first: 0, offset: 0, pull, push, deaf: false, away: (0, 0), wants: Vec::new(), takes_over: false, acted: Vec::new(), queue: Vec::new(), pulled: i64::MIN / 2 }
+    }
+
+    fn desk() -> Dev {
+        Dev::new("0a000000-0000-4000-8000-000000000001", "desk", COMPUTER_EVERY, MINUTE, MINUTE)
+    }
+
+    fn laptop() -> Dev {
+        Dev::new("0c000000-0000-4000-8000-000000000003", "laptop", COMPUTER_EVERY, 10 * MINUTE, 2 * MINUTE)
+    }
+
+    fn phone() -> Dev {
+        Dev::new("0b000000-0000-4000-8000-000000000002", "phone", 15 * MINUTE, 0, 0)
+    }
+
+    fn with(mut self, f: impl FnOnce(&mut Dev)) -> Dev {
+        f(&mut self);
+        self
+    }
+}
+
+struct World {
+    root: PathBuf,
+    devs: Vec<Dev>,
+}
+
+impl World {
+    fn new(name: &str, devs: Vec<Dev>) -> World {
+        World { root: base(name), devs }
+    }
+
+    fn server(&self) -> PathBuf {
+        self.root.join("server")
+    }
+
+    fn folder(&self, id: &str) -> PathBuf {
+        self.root.join(id)
+    }
+
+    fn logbook(&self, dev: &Dev) -> Logbook {
+        Logbook { folder: self.folder(dev.id), key: KEY, device: dev.id.to_string(), name: dev.name.to_string(), every: dev.every, kept: self.root.join(format!("{}.kept.json", dev.id)) }
+    }
+
+    fn pull(&self, dev: &Dev) {
+        for other in self.devs.iter().filter(|o| o.id != dev.id) {
+            copy(&page(&self.server(), other.id), &page(&self.folder(dev.id), other.id));
+        }
+    }
+
+    /// Every device run from `from` to `until` (simulated seconds), every thirty seconds.
+    fn run(&mut self, from: i64, until: i64) {
+        let mut t = from;
+        while t < until {
+            for i in 0..self.devs.len() {
+                let (away, deaf, pull, every, first) = { let d = &self.devs[i]; (d.away, d.deaf, d.pull, d.every, d.first) };
+                if (away.0..away.1).contains(&t) {
+                    continue;
+                }
+                let server = self.server();
+                let id = self.devs[i].id;
+                // What it wrote reaches the server at its pace.
+                let due: Vec<Vec<u8>> = { let d = &mut self.devs[i]; let (now, later): (Vec<_>, Vec<_>) = d.queue.drain(..).partition(|(at, _)| *at <= t); d.queue = later; now.into_iter().map(|(_, b)| b).collect() };
+                for bytes in due {
+                    let _ = std::fs::create_dir_all(page(&server, id).parent().unwrap());
+                    std::fs::write(page(&server, id), bytes).unwrap();
+                }
+                if !deaf && pull > 0 && t - self.devs[i].pulled >= pull {
+                    self.pull(&self.devs[i]);
+                    self.devs[i].pulled = t;
+                }
+                if t < first || (t - first) % every != 0 {
+                    continue;
+                }
+                if !deaf && pull == 0 {
+                    self.pull(&self.devs[i]);
+                }
+                self.pass(i, t);
+            }
+            t += 30;
+        }
+    }
+
+    fn pass(&mut self, i: usize, t: i64) {
+        let logbook = self.logbook(&self.devs[i]);
+        let now = T0 + t + self.devs[i].offset;
+        let wanted: Vec<Want> = self.devs[i].wants.iter().map(|o| Want { object: o.to_string(), work: Some(serde_json::json!({"for": o})) }).collect();
+        let passed = logbook.pass(&wanted, now).unwrap();
+        let mut wrote = passed.wrote;
+        let dev = &mut self.devs[i];
+        for (object, standing) in &passed.standing {
+            let object: &'static str = if object == X { X } else { Y };
+            match standing {
+                Standing::Act => {
+                    logbook.done(&[object.to_string()], now).unwrap();
+                    wrote = true;
+                    dev.acted.push((object, t));
+                    dev.wants.retain(|o| *o != object);
+                }
+                Standing::Done(_) => dev.wants.retain(|o| *o != object),
+                _ => {}
+            }
+        }
+        if dev.takes_over {
+            for (object, work) in passed.orphans {
+                assert_eq!(work, serde_json::json!({"for": object}), "the work comes with the claim");
+                let object: &'static str = if object == X { X } else { Y };
+                if !dev.wants.contains(&object) {
+                    dev.wants.push(object);
+                }
+            }
+        }
+        if wrote && let Ok(bytes) = std::fs::read(page(&logbook.folder, dev.id)) {
+            dev.queue.push((t + dev.push, bytes));
+        }
+    }
+
+    fn acts(&self, object: &str) -> Vec<(&'static str, i64)> {
+        self.devs.iter().flat_map(|d| d.acted.iter().filter(|(o, _)| *o == object).map(move |(_, at)| (d.name, *at))).collect()
+    }
+}
+
+impl Drop for World {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.root);
+    }
+}
+
+/// The desk claims first and acts once its claim was acknowledged by the
+/// phone, which answers; the phone, wanting the same a few minutes later,
+/// waits and then finds it done. Within the hour.
 #[test]
 fn a_claim_taken_is_respected() {
-    let dir = folder("respected");
-    let t = 1_800_000_000;
-    // The desk claims: nobody held it, it waits for its claim to go out.
-    assert_eq!(stand(&device(&dir, DESK, COMPUTER_EVERY, t - 30), t), Standing::Settling);
-    // The phone sees the desk's claim: it waits and claims nothing.
-    assert_eq!(stand(&device(&dir, PHONE, 900, t), t + 10), Standing::Elsewhere("desk".into()));
-    let pages = read(&dir, &KEY);
-    assert!(pages.iter().all(|b| b.device == DESK), "the phone wrote no claim: {pages:?}");
-    // The desk's exchange carried it at t + 60; it acts SETTLE later, not before.
-    assert_eq!(stand(&device(&dir, DESK, COMPUTER_EVERY, t + 60), t + 60 + SETTLE - 1), Standing::Settling);
-    assert_eq!(stand(&device(&dir, DESK, COMPUTER_EVERY, t + 60), t + 60 + SETTLE), Standing::Act);
-    // Done: said before the act itself; nobody acts again.
-    device(&dir, DESK, COMPUTER_EVERY, t + 60).done(&wanted(), t + 400).unwrap();
-    assert_eq!(stand(&device(&dir, PHONE, 900, t + 400), t + 500), Standing::Done("desk".into()));
-    assert_eq!(stand(&device(&dir, DESK, COMPUTER_EVERY, t + 400), t + 500), Standing::Done("desk".into()));
-    // Not wanted any more: the "done" stays its time, then goes.
-    device(&dir, DESK, COMPUTER_EVERY, t + 400).pass(&[], t + 600).unwrap();
-    assert_eq!(standing(&read(&dir, &KEY), PHONE, SENDER, t + 400 + DONE_KEPT), Standing::Done("desk".into()));
-    assert_eq!(standing(&read(&dir, &KEY), PHONE, SENDER, t + 401 + DONE_KEPT), Standing::Free);
-    // Another key reads nothing: a stranger's pages do not count.
-    assert!(read(&dir, &[1u8; 32]).is_empty());
-    let _ = std::fs::remove_dir_all(&dir);
+    let mut world = World::new("respected", vec![Dev::desk().with(|d| d.wants = vec![X]), Dev::phone().with(|d| {
+        d.first = 4 * MINUTE;
+        d.wants = vec![X];
+    })]);
+    world.run(0, 4 * HOUR);
+    let acts = world.acts(X);
+    assert_eq!(acts.len(), 1, "{acts:?}");
+    assert_eq!(acts[0].0, "desk");
+    assert!(acts[0].1 <= HOUR, "{acts:?}");
+    assert!(world.devs[1].acted.is_empty() && world.devs[1].wants.is_empty(), "the phone found it done");
 }
 
-/// The half hour asked for: a claim whose device said nothing since lapses thirty
-/// minutes after its last word (a phone, whose looks are fifteen minutes
-/// apart, still responding by its own pace until then), and the next device
-/// takes the object.
+/// Desk, laptop and phone all want one object at once, their first looks
+/// and clocks apart in every way tried, their pages carried at their own
+/// paces (a sync app within a minute or two, pulls each minute or every ten,
+/// a phone at its step): one act, always, within two hours.
 #[test]
-fn a_claim_lapses_at_thirty_minutes() {
-    let dir = folder("lapse");
-    let t = 1_800_000_000;
-    assert_eq!(stand(&device(&dir, PHONE, 900, t - 1), t), Standing::Settling);
-    assert_eq!(stand(&device(&dir, DESK, COMPUTER_EVERY, t), t + LAPSE), Standing::Elsewhere("phone".into()));
-    // Lapsed: the desk claims it and settles.
-    assert_eq!(stand(&device(&dir, DESK, COMPUTER_EVERY, t), t + LAPSE + 1), Standing::Settling);
-    assert_eq!(stand(&device(&dir, DESK, COMPUTER_EVERY, t + LAPSE + 30), t + LAPSE + 30 + SETTLE), Standing::Act);
-    // The phone, back, comes from a silence: it claims anew, later than the desk, and waits.
-    assert_eq!(stand(&device(&dir, PHONE, 900, t + LAPSE + 60), t + LAPSE + 90), Standing::Elsewhere("desk".into()));
-    let _ = std::fs::remove_dir_all(&dir);
-}
-
-/// A device that stops answering: a computer looks every five minutes
-/// while it holds a claim; silent for two of its looks and the clocks'
-/// skew, the others stop waiting for it, well before the half hour. A claim
-/// renewed by its looks holds as long as it keeps looking.
-#[test]
-fn a_device_that_stops_answering_gives_its_objects_up() {
-    let dir = folder("silent");
-    let t = 1_800_000_000;
-    assert_eq!(stand(&device(&dir, DESK, COMPUTER_EVERY, t - 1), t), Standing::Settling);
-    // Looking every five minutes, its claim holds past the half hour.
-    for k in 1..=8 {
-        stand(&device(&dir, DESK, COMPUTER_EVERY, t + k * 300 - 10), t + k * 300);
-    }
-    assert_eq!(stand(&device(&dir, PHONE, 900, t), t + 8 * 300 + 60), Standing::Elsewhere("desk".into()), "renewed: still held after forty minutes");
-    // Then the desk goes quiet.
-    let last = t + 8 * 300;
-    assert_eq!(stand(&device(&dir, PHONE, 900, t), last + silent(COMPUTER_EVERY)), Standing::Elsewhere("desk".into()));
-    assert_eq!(stand(&device(&dir, PHONE, 900, t), last + silent(COMPUTER_EVERY) + 1), Standing::Settling, "the phone takes it over");
-    // The desk wakes: it comes back from a silence, claims anew and waits for the phone.
-    assert!(returning(last, COMPUTER_EVERY, last + silent(COMPUTER_EVERY) + 60));
-    assert_eq!(stand(&device(&dir, DESK, COMPUTER_EVERY, last + 30), last + silent(COMPUTER_EVERY) + 60), Standing::Elsewhere("phone".into()));
-    let _ = std::fs::remove_dir_all(&dir);
-}
-
-/// Copies a device's page from one folder to another, as a sync app does.
-fn carry(from: &Path, to: &Path, id: &str) {
-    let (src, dst) = (folder_of(from).join(format!("{id}.lease")), folder_of(to).join(format!("{id}.lease")));
-    if let Ok(bytes) = std::fs::read(&src) {
-        std::fs::create_dir_all(dst.parent().unwrap()).unwrap();
-        std::fs::write(&dst, bytes).unwrap();
-    }
-}
-
-/// Two devices claim one object before either sees the other's claim, each
-/// in its own copy of the folder: once the pages crossed, one acts, the
-/// other waits. At the same second, the smaller id; else the earliest
-/// claim, whatever the ids.
-#[test]
-fn a_tie_goes_to_one_device() {
-    let base = folder("tie");
-    let (desk_dir, phone_dir) = (base.join("desk"), base.join("phone"));
-    let t = 1_800_000_000;
-    for (desk_at, phone_at, winner) in [(t, t, DESK), (t + 20, t, PHONE), (t, t + 20, DESK)] {
-        let _ = std::fs::remove_dir_all(&base);
-        assert_eq!(stand(&device(&desk_dir, DESK, COMPUTER_EVERY, 0), desk_at), Standing::Settling);
-        assert_eq!(stand(&device(&phone_dir, PHONE, 900, 0), phone_at), Standing::Settling);
-        carry(&desk_dir, &phone_dir, DESK);
-        carry(&phone_dir, &desk_dir, PHONE);
-        let later = t + 60 + SETTLE;
-        let desk = stand(&device(&desk_dir, DESK, COMPUTER_EVERY, t + 60), later);
-        let phone = stand(&device(&phone_dir, PHONE, 900, t + 60), later);
-        let (won, lost) = if winner == DESK { (&desk, &phone) } else { (&phone, &desk) };
-        assert_eq!(*won, Standing::Act, "{desk_at} {phone_at}");
-        assert!(matches!(lost, Standing::Elsewhere(_)), "{desk_at} {phone_at}: {lost:?}");
-    }
-    let _ = std::fs::remove_dir_all(&base);
-}
-
-/// A device that stops between its claim and its act (a crash, the window
-/// closed): started again within its pace, it acts once, as planned; after
-/// a silence the others may have taken over, it claims anew, settles again
-/// and acts once. Never twice, never lost while it wants it.
-#[test]
-fn a_stop_between_the_claim_and_the_act_acts_once() {
-    let dir = folder("crash");
-    let t = 1_800_000_000;
-    let mut acted = 0;
-    let mut act = |logbook: &Logbook, now: i64| {
-        if stand(logbook, now) == Standing::Act {
-            logbook.done(&wanted(), now).unwrap();
-            acted += 1;
-        }
-    };
-    act(&device(&dir, DESK, COMPUTER_EVERY, t - 30), t);
-    act(&device(&dir, DESK, COMPUTER_EVERY, t + 60), t + 60);
-    // Stopped for ten minutes, past what the others wait for: back, it claims anew.
-    let back = t + 60 + 600;
-    act(&device(&dir, DESK, COMPUTER_EVERY, t + 60), back);
-    let claim = read(&dir, &KEY).into_iter().find(|b| b.device == DESK).unwrap().claims.into_iter().find(|c| c.object == SENDER).unwrap();
-    assert_eq!((claim.at, claim.published), (back, 0), "claimed anew after the silence");
-    for m in 1..=12 {
-        act(&device(&dir, DESK, COMPUTER_EVERY, back + m * 60 - 5), back + m * 60);
-    }
-    assert_eq!(acted, 1);
-    // Started again within its pace: it acts once too.
-    let dir2 = folder("crash-short");
-    let mut acted = 0;
-    let mut act = |logbook: &Logbook, now: i64| {
-        if stand(logbook, now) == Standing::Act {
-            logbook.done(&wanted(), now).unwrap();
-            acted += 1;
-        }
-    };
-    act(&device(&dir2, DESK, COMPUTER_EVERY, t - 30), t);
-    act(&device(&dir2, DESK, COMPUTER_EVERY, t + 60), t + 60);
-    for m in 0..10 {
-        act(&device(&dir2, DESK, COMPUTER_EVERY, t + 60), t + 60 + SETTLE + m * 60);
-    }
-    assert_eq!(acted, 1);
-    let _ = std::fs::remove_dir_all(&dir);
-    let _ = std::fs::remove_dir_all(&dir2);
-}
-
-/// Two devices, each with its own copy of the folder, a sync carrying each
-/// page a minute late, both looking each minute and exchanging each minute:
-/// twelve objects wanted by both at odd times, a few minutes apart or in
-/// the same minute. Each object is acted on exactly once.
-#[test]
-fn two_devices_act_once_on_each_object() {
-    let base = folder("walk");
-    let (desk_dir, phone_dir) = (base.join("desk"), base.join("phone"));
-    let t = 1_800_000_000;
-    let objects: Vec<String> = (0..12).map(|n| format!("sender:{n:032x}")).collect();
-    // When each device first wants each object, minutes from the start.
-    let wants = |n: usize, phone: bool| -> i64 { if phone { ((n * 7) % 5) as i64 } else { ((n * 3) % 4) as i64 } };
-    let mut done_by: BTreeMap<String, Vec<&str>> = BTreeMap::new();
-    for m in 0..40_i64 {
-        let now = t + m * 60;
-        // What the sync brought: the other's page as it was a minute ago.
-        carry(&desk_dir, &phone_dir, DESK);
-        carry(&phone_dir, &desk_dir, PHONE);
-        for (dir, id) in [(&desk_dir, DESK), (&phone_dir, PHONE)] {
-            let logbook = device(dir, id, if id == DESK { COMPUTER_EVERY } else { 60 }, now - 5);
-            let wanted: Vec<String> = objects.iter().enumerate().filter(|(n, o)| wants(*n, id == PHONE) <= m && !done_by.get(*o).is_some_and(|by| by.contains(&id))).map(|(_, o)| o.clone()).collect();
-            let passed = logbook.pass(&wanted, now).unwrap();
-            let acting: Vec<String> = passed.standing.iter().filter(|(_, s)| **s == Standing::Act).map(|(o, _)| o.clone()).collect();
-            if !acting.is_empty() {
-                logbook.done(&acting, now).unwrap();
-                for o in acting {
-                    done_by.entry(o).or_default().push(id);
+fn devices_as_they_run_act_once() {
+    let firsts = [0, MINUTE, 5 * MINUTE, 7 * MINUTE + 30, 14 * MINUTE + 30];
+    let offsets = [-SKEW, 0, SKEW];
+    let mut tried = 0;
+    for (a, fa) in firsts.iter().enumerate() {
+        for fb in firsts.iter().skip(a % 2) {
+            for oa in offsets {
+                for ob in offsets {
+                    let fc = (fa + fb) % (15 * MINUTE);
+                    let mut world = World::new(&format!("as-they-run-{tried}"), vec![
+                        Dev::desk().with(|d| {
+                            d.first = *fa;
+                            d.wants = vec![X];
+                        }),
+                        Dev::laptop().with(|d| {
+                            d.first = *fb;
+                            d.offset = oa;
+                            d.wants = vec![X];
+                        }),
+                        Dev::phone().with(|d| {
+                            d.first = fc;
+                            d.offset = ob;
+                            d.wants = vec![X];
+                        }),
+                    ]);
+                    world.run(0, 4 * HOUR);
+                    let acts = world.acts(X);
+                    assert_eq!(acts.len(), 1, "firsts {fa} {fb} {fc}, clocks {oa} {ob}: {acts:?}");
+                    assert!(acts[0].1 <= 2 * HOUR, "firsts {fa} {fb} {fc}, clocks {oa} {ob}: {acts:?}");
+                    tried += 1;
                 }
             }
         }
     }
-    for object in &objects {
-        assert_eq!(done_by.get(object).map_or(0, Vec::len), 1, "{object}: {:?}", done_by.get(object));
+    assert!(tried > 50);
+}
+
+/// A sync app that sends the laptop's page twenty-five minutes late, and a
+/// desk that pulls only every ten minutes: the act comes later, once.
+#[test]
+fn a_lagging_sync_only_makes_it_later() {
+    for first in [0, 3 * MINUTE, 9 * MINUTE] {
+        let mut world = World::new(&format!("lagging-{first}"), vec![
+            Dev::desk().with(|d| {
+                d.pull = 10 * MINUTE;
+                d.first = first;
+                d.wants = vec![X];
+            }),
+            Dev::laptop().with(|d| {
+                d.push = 25 * MINUTE;
+                d.wants = vec![X];
+            }),
+        ]);
+        world.run(0, 6 * HOUR);
+        assert_eq!(world.acts(X).len(), 1, "first {first}: {:?}", world.acts(X));
     }
-    let _ = std::fs::remove_dir_all(&base);
+}
+
+/// The phone claims a sender (its work with it) while the desk answers,
+/// then goes for good before the desk acknowledged it: the desk waits while
+/// the phone's claim holds, then takes its work over and acts, once, within
+/// the phone's lapse and a pass or two.
+#[test]
+fn a_device_that_stops_answering_leaves_its_work() {
+    let mut world = World::new("stops", vec![
+        Dev::desk().with(|d| {
+            d.wants = vec![Y];
+            d.takes_over = true;
+        }),
+        Dev::phone().with(|d| {
+            d.first = 30;
+            d.wants = vec![X];
+            d.away = (2 * MINUTE, i64::MAX);
+        }),
+    ]);
+    world.run(0, 3 * HOUR);
+    let acts = world.acts(X);
+    assert_eq!(acts.len(), 1, "{acts:?}");
+    assert_eq!(acts[0].0, "desk");
+    assert!(acts[0].1 >= lapse(15 * MINUTE), "never before the phone's claim lapsed: {acts:?}");
+    assert!(acts[0].1 <= lapse(15 * MINUTE) + 30 * MINUTE, "{acts:?}");
+}
+
+/// The laptop yields to the desk, then sleeps thirteen hours, a reply still
+/// owed: when it wakes, the desk's "done" is still there, and it never acts.
+#[test]
+fn a_device_asleep_overnight_never_acts_again() {
+    let mut world = World::new("overnight", vec![Dev::desk().with(|d| d.wants = vec![X]), Dev::laptop().with(|d| {
+        d.first = MINUTE;
+        d.wants = vec![X];
+        d.away = (6 * MINUTE, 13 * HOUR);
+    })]);
+    world.run(0, 16 * HOUR);
+    let acts = world.acts(X);
+    assert_eq!(acts.len(), 1, "{acts:?}");
+    assert!(world.devs[1].wants.is_empty(), "the laptop found it done when it woke");
+}
+
+/// The laptop hears nothing (its pulls broken) while its own page still
+/// reaches the others; it and the desk want one sender: it acts alone, the
+/// desk waits for an acknowledgement that never comes and finds it done.
+#[test]
+fn a_device_deaf_one_way_never_doubles() {
+    for first in [0, MINUTE, 6 * MINUTE] {
+        let mut world = World::new(&format!("deaf-{first}"), vec![
+            Dev::desk().with(|d| {
+                d.first = first;
+                d.wants = vec![X];
+            }),
+            Dev::laptop().with(|d| {
+                d.deaf = true;
+                d.wants = vec![X];
+            }),
+        ]);
+        world.run(0, 6 * HOUR);
+        assert_eq!(world.acts(X).len(), 1, "first {first}: {:?}", world.acts(X));
+    }
+}
+
+/// Two claims made the same second: the smaller device id first, on both;
+/// one made a second earlier wins whatever the ids.
+#[test]
+fn a_tie_goes_to_one_device() {
+    let claim = |at| Claim { object: X.into(), at, done: 0, work: None };
+    let book = |id: &str, at, seen: &[(&str, i64)]| Book { format: FORMAT, device: id.into(), name: id.into(), beat: 100, every: COMPUTER_EVERY, up: 100 - CARRY, claims: vec![claim(at)], seen: seen.iter().map(|(d, s)| (d.to_string(), *s)).collect(), pad: String::new() };
+    let books = [book("a", 100, &[("b", 100)]), book("b", 100, &[("a", 100)])];
+    assert_eq!(standing(&books, "a", X, 100), Standing::Act);
+    assert_eq!(standing(&books, "b", X, 100), Standing::Elsewhere("a".into()));
+    let books = [book("a", 100, &[("b", 100)]), book("b", 99, &[("a", 100)])];
+    assert_eq!(standing(&books, "a", X, 100), Standing::Elsewhere("b".into()));
+    assert_eq!(standing(&books, "b", X, 100), Standing::Act);
+    // Not acknowledged by a device that answers: wait.
+    let books = [book("a", 100, &[]), book("b", 200, &[])];
+    assert_eq!(standing(&books, "a", X, 100), Standing::Waiting);
+    // A claim far older than `most` holds nobody back, its device answering or not.
+    let books = [book("a", 100 - most(COMPUTER_EVERY) - 1, &[("b", 100)]), book("b", 100, &[("a", 100)])];
+    assert_eq!(standing(&books, "b", X, 100), Standing::Act);
+}
+
+/// A stop between the "done" and the act itself: the act is lost, never done
+/// twice (the device that stopped and the other both find it done).
+#[test]
+fn a_stop_between_the_claim_and_the_act_acts_once() {
+    let mut world = World::new("stop", vec![Dev::desk().with(|d| d.wants = vec![X]), Dev::laptop().with(|d| {
+        d.first = 2 * MINUTE;
+        d.wants = vec![X];
+    })]);
+    let desk = world.logbook(&world.devs[0]);
+    let x = [Want { object: X.into(), work: None }];
+    assert_eq!(desk.pass(&x, T0).unwrap().standing[X], Standing::Waiting, "not before it answered for `CARRY`");
+    assert_eq!(desk.pass(&x, T0 + CARRY).unwrap().standing[X], Standing::Act, "nobody else answers");
+    desk.done(&[X.to_string()], T0 + CARRY).unwrap();
+    world.devs[0].queue.push((CARRY + MINUTE, std::fs::read(page(&desk.folder, desk.device.as_str())).unwrap()));
+    // The desk stopped there: what it wanted it still wants after a restart.
+    world.devs[0].first = CARRY + 5 * MINUTE;
+    world.run(CARRY, 3 * HOUR);
+    assert!(world.acts(X).is_empty(), "{:?}", world.acts(X));
+    assert!(world.devs.iter().all(|d| d.wants.is_empty()), "both found it done");
+}
+
+/// A page with many claims and long works stays under the small files'
+/// limit: the oldest claims' works are left out, every claim kept.
+#[test]
+fn a_long_page_leaves_the_oldest_works_out() {
+    let root = base("long");
+    let logbook = Logbook { folder: root.clone(), key: KEY, device: "0a".into(), name: "desk".into(), every: COMPUTER_EVERY, kept: root.join("kept.json") };
+    let wanted: Vec<Want> = (0..150).map(|n| Want { object: format!("sender:{n:032}"), work: Some(serde_json::json!({"text": "x".repeat(2000)})) }).collect();
+    logbook.pass(&wanted, T0).unwrap();
+    let size = std::fs::metadata(page(&root, "0a")).unwrap().len();
+    assert!(size <= crate::share::SMALL_FILE, "{size}");
+    let books = read(&root, &KEY);
+    assert_eq!(books[0].claims.len(), 150);
+    assert!(books[0].claims.iter().any(|c| c.work.is_some()) && books[0].claims.iter().any(|c| c.work.is_none()));
+    // Another key reads nothing.
+    assert!(read(&root, &[12u8; 32]).is_empty());
+    let _ = std::fs::remove_dir_all(&root);
 }
