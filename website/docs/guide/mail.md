@@ -225,6 +225,8 @@ The conditions are the ones [mail filters](#filters) use, in the same words.
 
 ### Filters {#filters}
 
+**Filters become rules.** Once every device that shares your rules runs this version, your filters become rules of the Rules page, in the same order, and keep acting on the server at each fetch; this part of the ⚙ then holds one line and a link to them, and rules can also move a message to the trash or send an automatic reply ([Rules](rules.md#on-the-server)). Until then, the filters work as below.
+
 Filters act on new mail as it arrives, on its server: into a folder, archived, to spam, flagged, marked read, to the trash, or with a keyword. They are in the Mail page's ⚙, under **Filters**: one list for all your addresses, each filter in a sentence.
 
 <figure markdown="span">

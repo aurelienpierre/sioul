@@ -225,6 +225,8 @@ Les conditions sont celles des [filtres des courriels](#filters), avec les même
 
 ### Filtres {#filters}
 
+**Les filtres deviennent des règles.** Dès que chaque appareil qui partage vos règles a cette version, vos filtres deviennent des règles de la page Règles, dans le même ordre, et continuent d’agir sur le serveur à chaque relève ; cette partie du ⚙ ne contient alors qu’une ligne et un lien vers elles, et les règles peuvent aussi mettre un courriel à la corbeille ou envoyer une réponse automatique ([Règles](rules.md#on-the-server)). D’ici là, les filtres fonctionnent comme ci-dessous.
+
 Les filtres agissent sur chaque courriel qui arrive, sur son serveur : dans un dossier, archivé, en indésirable, suivi, marqué comme lu, à la corbeille, ou avec un mot-clé. Ils sont dans le ⚙ de la page Courriels, sous **Filtres** : une seule liste pour toutes vos adresses, chaque filtre en une phrase.
 
 <figure markdown="span">
@@ -233,7 +235,7 @@ Les filtres agissent sur chaque courriel qui arrive, sur son serveur : dans un
 </figure>
 
 - **Ajouter un filtre** l’ouvre sur place, avec une condition et une action. Choisissez ce que lit la condition (De, À, Cc, Répondre à, Objet, Texte, Partout, une pièce jointe, son type, qui est l’expéditeur pour vous, une infolettre ou une liste, le jour ou l’heure d’arrivée, la taille), comment elle compare (contient, ne contient pas, est, n’est pas ; avant, après, entre ; plus gros, plus petit), et ce qu’elle cherche. **Ajouter une condition** pour une autre ; à partir de deux, choisissez si **toutes les conditions sont vraies** ou si **l’une d’elles est vraie**. La casse et les accents ne comptent pas, comme dans la recherche.
-- **Alors** : le déplacer dans un dossier, l’archiver, le marquer comme indésirable, le suivre, le marquer comme lu, le mettre à la corbeille, ou lui ajouter un mot-clé. **Ajouter une action** pour une autre. Les filtres ne transfèrent pas les courriels et n’y répondent pas.
+- **Alors** : le déplacer dans un dossier, l’archiver, le marquer comme indésirable, le suivre, le marquer comme lu, le mettre à la corbeille, ou lui ajouter un mot-clé. **Ajouter une action** pour une autre. Les filtres ne transfèrent pas les courriels et n’y répondent pas ; une règle peut y répondre ([Règles](rules.md#on-the-server)).
 - **Une phrase** dit le filtre à mesure que vous le composez, et ce qui manque s’il manque quelque chose : « Choisissez le dossier où il déplace les courriels. » Chaque changement est gardé aussitôt.
 - Repliés sous une ligne : **Sur quelles adresses** il agit (toutes, ou certaines), et **Une fois qu’il agit, les filtres suivants ne sont pas demandés**.
 - **L’essayer sur les boîtes de réception** compte ce qu’il prend dans vos boîtes de réception maintenant, lu ou non, et en nomme quelques-uns.
