@@ -112,11 +112,23 @@ Item {
                     Layout.fillWidth: true
                     flat: true
                     highlighted: filter.chosen === one.modelData.id
-                    contentItem: Label {
-                        text: one.modelData.name
-                        textFormat: Text.PlainText
-                        elide: Text.ElideRight
-                        color: filter.theme.text
+                    // Its icon and colour, as every list shows the topic (docs/looks.md).
+                    contentItem: Item {
+                        implicitWidth: topicChip.implicitWidth
+                        implicitHeight: topicChip.implicitHeight
+
+                        TagChip {
+                            id: topicChip
+
+                            anchors.left: parent.left
+                            anchors.verticalCenter: parent.verticalCenter
+                            theme: filter.theme
+                            kind: "topic"
+                            key: one.modelData.id
+                            name: one.modelData.name
+                            framed: false
+                            pixelSize: 14
+                        }
                     }
                     onClicked: {
                         filter.picked(one.modelData.id)

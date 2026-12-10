@@ -2544,6 +2544,14 @@ Item {
         return loud !== "" ? loud : topic
     }
 
+    // The topic's look, when a row's quiet word is its topic (docs/looks.md): its icon
+    // before the word, its colour on it, if chosen; null else (a louder word, no topic).
+    function topicLook(row) {
+        if (!row || row.undelivered || row.spam || row.trust_level === "forged" || row.flag || !row.topic_id || row.topic_why === "maybe")
+            return null
+        return page.theme.tagLook("topic", row.topic_id)
+    }
+
     // A computer's row: one line, its marks, the dot, who, the subject, its quiet marks, the time.
     Component {
         id: oneLine
@@ -2703,13 +2711,23 @@ Item {
                         iconName: "mail-flag"
                         size: 14
                     }
+                    TagChip {
+                        objectName: "rowTopicIcon"
+                        visible: !boxRow.narrow && page.topicLook(boxRow.model) !== null && page.topicLook(boxRow.model).icon !== ""
+                        theme: page.theme
+                        kind: "topic"
+                        key: boxRow.model.topic_id || ""
+                        framed: false
+                        quiet: true
+                        pixelSize: 12
+                    }
                     Label {
                         objectName: "rowWord"
                         visible: text !== "" && !boxRow.narrow
                         text: page.quietWord(boxRow.model)
                         textFormat: Text.PlainText
                         font.pixelSize: 12
-                        color: boxRow.model.trust_level === "forged" || boxRow.model.undelivered ? page.theme.forged : page.theme.muted
+                        color: boxRow.model.trust_level === "forged" || boxRow.model.undelivered ? page.theme.forged : page.topicLook(boxRow.model) !== null && page.topicLook(boxRow.model).colour !== "" ? page.theme.tagColour(page.topicLook(boxRow.model).colour) : page.theme.muted
                     }
                     // Flagged, or in the junk: your word, Spam or Not spam, the row changing
                     // at once; made only for such a row.
@@ -2755,6 +2773,15 @@ Item {
                                 Layout.fillWidth: true
                                 spacing: 8
 
+                                TagChip {
+                                    visible: page.topicLook(boxRow.model) !== null && page.topicLook(boxRow.model).icon !== ""
+                                    theme: page.theme
+                                    kind: "topic"
+                                    key: boxRow.model.topic_id || ""
+                                    framed: false
+                                    quiet: true
+                                    pixelSize: 12
+                                }
                                 Label {
                                     id: narrowWord
 
@@ -2970,11 +2997,27 @@ Item {
                     anchors.right: parent.right
                     anchors.top: phoneSubject.bottom
                     anchors.topMargin: 2
+                    // Room for its topic's icon (docs/looks.md), drawn at its left.
+                    leftPadding: phoneTopicIcon.visible ? phoneTopicIcon.width + 4 : 0
                     text: page.quietWord(phoneRow.model)
                     textFormat: Text.PlainText
                     elide: Text.ElideRight
                     font.pixelSize: 12
-                    color: phoneRow.model.trust_level === "forged" || phoneRow.model.undelivered ? page.theme.forged : page.theme.muted
+                    color: phoneRow.model.trust_level === "forged" || phoneRow.model.undelivered ? page.theme.forged : page.topicLook(phoneRow.model) !== null && page.topicLook(phoneRow.model).colour !== "" ? page.theme.tagColour(page.topicLook(phoneRow.model).colour) : page.theme.muted
+
+                    TagChip {
+                        id: phoneTopicIcon
+
+                        visible: page.topicLook(phoneRow.model) !== null && page.topicLook(phoneRow.model).icon !== ""
+                        anchors.left: parent.left
+                        anchors.verticalCenter: parent.verticalCenter
+                        theme: page.theme
+                        kind: "topic"
+                        key: phoneRow.model.topic_id || ""
+                        framed: false
+                        quiet: true
+                        pixelSize: 12
+                    }
                 }
             }
         }

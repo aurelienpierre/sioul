@@ -1194,39 +1194,19 @@ Panel {
                 Repeater {
                     model: panel.detail ? panel.detail.edit.categories : []
 
-                    delegate: Rectangle {
+                    // Each with its icon and colour, if given (TagChip.qml, docs/looks.md).
+                    delegate: TagChip {
                         id: tag
 
                         required property string modelData
 
-                        implicitWidth: tagRow.implicitWidth + 12
-                        implicitHeight: tagRow.implicitHeight + 4
-                        radius: height / 2
-                        color: "transparent"
-                        border.color: panel.theme.line
-
-                        Row {
-                            id: tagRow
-
-                            anchors.centerIn: parent
-                            spacing: 2
-
-                            Label {
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: "#" + tag.modelData
-                                textFormat: Text.PlainText
-                                font.pixelSize: 13
-                                color: panel.theme.text
-                            }
-                            ToolButton {
-                                visible: panel.form && panel.canEdit && panel.keeps("categories")
-                                implicitWidth: 22
-                                implicitHeight: 22
-                                text: "×"
-                                Accessible.name: panel.sioul.textWith("task-tag-remove", "tag", tag.modelData)
-                                onClicked: panel.change("categories", panel.detail.edit.categories.filter(c => c !== tag.modelData))
-                            }
-                        }
+                        theme: panel.theme
+                        kind: "category"
+                        name: tag.modelData
+                        prefix: "#"
+                        removable: panel.form && panel.canEdit && panel.keeps("categories")
+                        removeName: panel.sioul.textWith("task-tag-remove", "tag", tag.modelData)
+                        onRemoveAsked: panel.change("categories", panel.detail.edit.categories.filter(c => c !== tag.modelData))
                     }
                 }
                 PlainComboBox {

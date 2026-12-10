@@ -343,6 +343,23 @@ ColumnLayout {
         }
     }
 
+    // A type's tags with their icons and colours (TagLooksSettings.qml, docs/looks.md):
+    // Tasks ⚙ and Agenda ⚙'s categories.
+    Loader {
+        active: field.setting.kind === "taglooks"
+        visible: active
+        Layout.fillWidth: true
+
+        sourceComponent: Component {
+            TagLooksSettings {
+                sioul: field.sioul
+                theme: field.theme
+                kind: field.setting.value
+                about: field.setting.help
+            }
+        }
+    }
+
     // Mail's topics (TopicsSettings.qml): the list, their seeds and rules, the groups Sioul noticed.
     Loader {
         active: field.setting.kind === "topics"
@@ -1564,7 +1581,7 @@ ColumnLayout {
 
     Label {
         // The blocks say their sentence first themselves.
-        visible: text !== "" && field.setting.kind !== "spam" && field.setting.kind !== "filters" && field.setting.kind !== "agendas" && field.setting.kind !== "addressbooks" && field.setting.kind !== "availability" && field.setting.kind !== "conflicts" && field.setting.kind !== "topics" && field.setting.kind !== "leavespam" && field.setting.kind !== "invoicing" && field.setting.kind !== "needs" && field.setting.kind !== "textssending" && field.setting.kind !== "mapsearch"
+        visible: text !== "" && field.setting.kind !== "spam" && field.setting.kind !== "filters" && field.setting.kind !== "agendas" && field.setting.kind !== "addressbooks" && field.setting.kind !== "availability" && field.setting.kind !== "conflicts" && field.setting.kind !== "topics" && field.setting.kind !== "taglooks" && field.setting.kind !== "leavespam" && field.setting.kind !== "invoicing" && field.setting.kind !== "needs" && field.setting.kind !== "textssending" && field.setting.kind !== "mapsearch"
         Layout.fillWidth: true
         text: field.setting.kind === "note" ? field.setting.help.split("\n").filter(line => line !== "").map(line => "•  " + line).join("\n") : field.setting.help
         textFormat: Text.PlainText

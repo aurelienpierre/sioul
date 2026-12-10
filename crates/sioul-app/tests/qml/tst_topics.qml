@@ -249,6 +249,8 @@ Item {
             // The offered presets side by side once the Flow has placed them.
             tryVerify(() => named(page, "topicPreset:phone-internet").x > named(page, "topicPreset:bank").x || named(page, "topicPreset:phone-internet").y > named(page, "topicPreset:bank").y)
             verify(named(page, "topicRow:choir") !== null && named(page, "topicRow:tax") !== null)
+            // Each topic's icon and colour, by the one editing block (docs/looks.md).
+            verify(named(page, "topicLook:choir") !== null && named(page, "topicLook:choir").visible)
             mouseClick(named(page, "topicRemove:tax"))
             compare(mock.asked[0], ["remove", "tax"])
             // A topic Sioul knows, started in one tap.

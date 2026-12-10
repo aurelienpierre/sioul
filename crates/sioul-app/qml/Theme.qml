@@ -85,7 +85,31 @@ QtObject {
     // hover and the chosen row in both themes; `tints`: the same hues, quiet,
     // under an address's letter, the window's own text on each 10:1 light and
     // 4.5:1 at least dark (tst_mailbox.qml measures all of it).
-    readonly property var accents: dark ? ["#4a9fd8", "#e69f00", "#12b583", "#f2665f", "#7cc6ef", "#d88ab5", "#e0d43c", "#a3a3a3"] : ["#0072b2", "#a86e00", "#00805d", "#9c2a00", "#d1335f", "#b0508a", "#8a7c00", "#6e6e6e"]
+    readonly property var accents: dark ? ["#4a9fd8", "#e69f00", "#12b583", "#f2665f", "#7cc6ef", "#d88ab5", "#e0d43c", "#a3a3a3"] : theme.tagPalette
+    // The same hues as `accents` on light pages: the palette a tag's colour is
+    // chosen from (TagLookEditor.qml), kept as written; drawn on a dark page as
+    // the dark accent of its place (`tagColour`).
+    readonly property var tagPalette: ["#0072b2", "#a86e00", "#00805d", "#9c2a00", "#d1335f", "#b0508a", "#8a7c00", "#6e6e6e"]
+    // Tags' looks (docs/looks.md), as the shared settings keep them
+    // (`sioul.tagLooks`, which main.qml gives): {type: {key: {icon, colour, coloured}}}.
+    property var tagLooks: ({})
+
+    // A tag's key: a topic's id as it is, any other tag's name trimmed and in lower case.
+    function tagKey(kind, name) {
+        const said = String(name === undefined || name === null ? "" : name).trim()
+        return kind === "topic" ? said : said.toLowerCase()
+    }
+    // A tag's look, {icon, colour, coloured}; null for none (its name alone, in the text's colour).
+    function tagLook(kind, name) {
+        const set = theme.tagLooks ? theme.tagLooks[kind] : undefined
+        const look = set ? set[theme.tagKey(kind, name)] : undefined
+        return look && (look.icon !== "" || look.colour !== "") ? look : null
+    }
+    // A tag's colour as drawn: a palette's colour as this theme's accent of its place, any other as chosen.
+    function tagColour(colour) {
+        const at = theme.tagPalette.indexOf(String(colour).toLowerCase())
+        return at >= 0 ? theme.accents[at] : colour
+    }
     readonly property var tints: dark ? ["#2e4d60", "#664d12", "#1a5442", "#6a2e2c", "#405b68", "#614653", "#646028", "#4e4f4d"] : ["#c7e0ee", "#ecdfc7", "#c7e3db", "#edd5cc", "#f6d0d4", "#eed8e5", "#e5e2c7", "#dfdfdf"]
     // A phone held upright: narrower margins and spacing (main.qml says when).
     property bool compact: false

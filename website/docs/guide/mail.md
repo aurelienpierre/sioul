@@ -123,6 +123,8 @@ A topic is a quiet word on a message, such as Health, Tax or Choir: a way to loo
 
 Topics and projects are independent: a project is something to complete, a topic a standing part of life.
 
+**Icons and colours.** A topic may show an icon before its name, and a colour if you want one: in the Mail page's ⚙, **Topics**, **Icon and colour…** beside each. Search the icons by a word (bank, package, invoice…) and pick one, or **No icon**; the colour is off until you turn it on, then the palette comes first, any colour after. The icon shows wherever the topic does: the mail's rows, the reader, the Topic filter. A topic Sioul started from what it knows (Bank, Orders and deliveries…) comes with an icon you may change or take away. Every device shows the same.
+
 ### Unsubscribing {#unsubscribing}
 
 A newsletter or a list's message that says how to leave it has **Unsubscribe** above it. One click, and ten seconds later Sioul does what the list asks:
@@ -319,6 +321,8 @@ What it does with each verdict and the thresholds travel to your other devices w
 ## Why it works this way {#why-it-works-this-way}
 
 **Topics are words on your mail, never places it goes.** Filing by hand costs and fails: in personal Gmail accounts, about half the labels people make end with fewer than three conversations (Grevet et al. 2014), and finding a message through folders took longer than searching for it, without heavy filers finding more (Whittaker et al. 2011). So a topic is a filter over the one mailbox, a word on the row and a search condition: a wrong word costs nothing while the message stays where it was, and a conversation stays whole.
+
+**A topic is its name first; colour stays a choice.** By default a topic is its name, in the text's colour. An icon helps whoever reads shapes faster than words, and never stands alone; a colour is yours to add, so that the colours that already mean something (an address's, a calendar's) keep their meaning.
 
 **They start from what you already have.** Your folders and your contacts' categories are the best record of the topics you keep, and the senders Sioul can prove carry most of a topic: a sorter of web mail placed most messages by their sender alone (Grbovic et al. 2014). So the first topics come from your folders, your categories and the senders of a bank, a tax office or a health insurer that Sioul knows; your word on a message or a sender comes first, and nothing asks you to review anything.
 

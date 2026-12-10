@@ -123,6 +123,8 @@ Un thème est un mot discret sur un courriel, comme Santé, Impôts ou Chorale�
 
 Les thèmes et les projets sont indépendants : un projet est une chose à mener à bien, un thème une part durable de la vie.
 
+**Icônes et couleurs.** Un thème peut montrer une icône avant son nom, et une couleur si vous en voulez une : dans le ⚙ de la page Courriel, **Thèmes**, **Icône et couleur…** à côté de chacun. Cherchez une icône par un mot (banque, colis, facture…) et choisissez-la, ou **Pas d’icône** ; la couleur reste éteinte tant que vous ne l’allumez pas, puis la palette vient d’abord, toute autre couleur ensuite. L’icône se montre partout où le thème se montre : les lignes du courrier, le lecteur, le filtre par thème. Un thème que Sioul a commencé à partir de ce qu’il connaît (Banque, Commandes et livraisons…) vient avec une icône que vous pouvez changer ou retirer. Chaque appareil montre la même chose.
+
 ### Se désabonner {#unsubscribing}
 
 Une infolettre ou le courriel d’une liste qui dit comment la quitter a **Se désabonner** au-dessus. Un clic, et dix secondes plus tard Sioul fait ce que la liste demande :
@@ -319,6 +321,8 @@ Ce qu’il fait de chaque avis et les seuils voyagent vers vos autres appareils 
 ## Pourquoi cela fonctionne ainsi {#why-it-works-this-way}
 
 **Les thèmes sont des mots sur votre courrier, jamais des endroits où il va.** Classer à la main coûte et échoue : dans les comptes Gmail personnels, environ la moitié des libellés créés finissent avec moins de trois conversations (Grevet et al. 2014), et retrouver un courriel par les dossiers prenait plus de temps que le chercher, sans que les grands classeurs en retrouvent davantage (Whittaker et al. 2011). Un thème est donc un filtre sur la même boîte, un mot sur la ligne et une condition de recherche : un mot erroné ne coûte rien tant que le courriel reste où il était, et une conversation reste entière.
+
+**Un thème est d’abord son nom ; la couleur reste un choix.** Par défaut, un thème est son nom, de la couleur du texte. Une icône aide qui lit les formes plus vite que les mots, et n’est jamais seule ; une couleur, c’est à vous de l’ajouter, pour que les couleurs qui veulent déjà dire quelque chose (celle d’une adresse, d’un calendrier) gardent leur sens.
 
 **Ils partent de ce que vous avez déjà.** Vos dossiers et les catégories de vos contacts disent le mieux quels thèmes vous tenez, et les expéditeurs que Sioul peut prouver portent l’essentiel d’un thème : un tri du courrier en ligne plaçait la plupart des messages d’après leur seul expéditeur (Grbovic et al. 2014). Les premiers thèmes viennent donc de vos dossiers, de vos catégories et des expéditeurs d’une banque, des impôts ou d’une mutuelle que Sioul connaît ; votre mot sur un courriel ou un expéditeur passe d’abord, et rien ne vous demande de vérifier quoi que ce soit.
 

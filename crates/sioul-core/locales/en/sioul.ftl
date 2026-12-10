@@ -13213,3 +13213,19 @@ rules-replies-sent = { $count ->
         [one] An automatic reply was sent. A sent reply cannot be taken back.
        *[other] { $count } automatic replies were sent. A sent reply cannot be taken back.
     }
+set-category-looks = Categories' icons and colours
+set-category-looks-help = Tasks and events share their categories. Each may show an icon before its name, and a colour if you want one; with neither, it is its name alone, in the text's colour.
+looks-none = No category yet: give one to a task, and it shows here.
+look-edit = Icon and colour…
+look-title = Icon and colour: { $name }
+look-name = Name
+look-rename = Rename
+look-icon = Icon
+look-no-icon = No icon
+look-no-icon-chosen = No icon
+look-search = Search the icons (bank, package, invoice…)
+look-none-found = No icon found for these words.
+look-colour = Colour
+look-swatch = Colour { $number }
+look-custom = Another colour
+look-hard-to-read = This colour may be hard to read on this page.

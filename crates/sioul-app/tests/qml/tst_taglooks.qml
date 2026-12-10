@@ -1,0 +1,176 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright © 2026 Aurélien Pierre
+
+// Tags' looks (docs/looks.md): the chip every list shows (TagChip.qml),
+// monochrome and without an icon by default; the one editing block
+// (TagLookEditor.qml) and the categories' block that opens it
+// (TagLooksSettings.qml), at a phone's width and a computer's. A stand-in
+// for Sioul keeps the looks as the shared settings would and gives them back
+// to the theme. Run by tools/qml-test.sh.
+
+import QtQuick
+import QtQuick.Controls.Basic
+import QtTest
+import "../../qml"
+
+Item {
+    id: root
+
+    width: 1280
+    height: 800
+
+    Theme {
+        id: testTheme
+    }
+
+    // Made up: no real tag of anyone's.
+    QtObject {
+        id: mock
+
+        property var asked: []
+
+        function text(key) {
+            return key
+        }
+        function textWith(key, name, value) {
+            return key + ":" + value
+        }
+        function taskChoices(keep) {
+            return JSON.stringify({ projects: [], kinds: [], categories: ["Errands", "Garden"] })
+        }
+        function iconSearch(query) {
+            return query === "bank" ? JSON.stringify([{ name: "view-bank", folder: "actions", coloured: false }, { name: "view-bank-add", folder: "actions", coloured: false }]) : "[]"
+        }
+        // As the settings would: kept, and given back to the theme (`tag_looks`).
+        function setTagLook(kind, name, icon, colour) {
+            mock.asked = mock.asked.concat([[kind, name, icon, colour]])
+            const looks = JSON.parse(JSON.stringify(testTheme.tagLooks || {}))
+            looks[kind] = looks[kind] || {}
+            const key = testTheme.tagKey(kind, name)
+            if (icon === "" && colour === "")
+                delete looks[kind][key]
+            else
+                looks[kind][key] = { icon: icon, colour: colour, coloured: false }
+            testTheme.tagLooks = looks
+            return ""
+        }
+    }
+
+    Component {
+        id: chipComponent
+
+        TagChip {
+            theme: testTheme
+            kind: "category"
+            name: "Errands"
+        }
+    }
+
+    Component {
+        id: editorComponent
+
+        TagLookEditor {
+            sioul: mock
+            theme: testTheme
+            kind: "category"
+            name: "Errands"
+            width: 400
+        }
+    }
+
+    Component {
+        id: blockComponent
+
+        TagLooksSettings {
+            sioul: mock
+            theme: testTheme
+            kind: "category"
+        }
+    }
+
+    TestCase {
+        name: "TagLooks"
+        when: windowShown
+
+        function named(item, name) {
+            if (item === null || item === undefined)
+                return null
+            if (item.objectName === name)
+                return item
+            const kids = (item.children || []).concat(item.contentItem && item.contentItem !== item ? [item.contentItem] : [])
+            for (let i = 0; i < kids.length; ++i) {
+                const found = named(kids[i], name)
+                if (found !== null)
+                    return found
+            }
+            return null
+        }
+
+        function init() {
+            testTheme.tagLooks = ({})
+            mock.asked = []
+        }
+
+        // No look: its name alone, in the text's colour, its edge the theme's line.
+        function test_a_tag_is_monochrome_without_an_icon_by_default() {
+            const chip = createTemporaryObject(chipComponent, root)
+            verify(!named(chip, "tagIcon").visible, "no icon")
+            compare(chip.tint, testTheme.text, "the text's colour")
+            compare(chip.border.color, testTheme.line)
+        }
+
+        // A look: the icon before the name, the colour on the edge and the name; a
+        // palette's colour drawn as this theme's accent; the same look whatever the case.
+        function test_a_look_shows_its_icon_and_colour() {
+            testTheme.tagLooks = ({ category: { errands: { icon: "package", colour: "#0072b2", coloured: false } } })
+            const chip = createTemporaryObject(chipComponent, root, { name: "ERRANDS" })
+            verify(named(chip, "tagIcon").visible)
+            compare(String(named(chip, "tagIcon").source), "qrc:/tags/package.svg")
+            compare(chip.tint, Qt.color(testTheme.accents[0]))
+        }
+
+        // The block: icons found by words, one chosen, "No icon"; the colour off,
+        // then a palette's; each written at once.
+        function test_the_editing_block_writes_each_choice() {
+            const editor = createTemporaryObject(editorComponent, root)
+            const search = named(editor, "lookSearch")
+            search.text = "bank"
+            editor.search()
+            tryVerify(() => named(editor, "lookIcon:view-bank") !== null)
+            named(editor, "lookIcon:view-bank").clicked()
+            compare(mock.asked[0], ["category", "Errands", "view-bank", ""])
+            compare(editor.icon, "view-bank")
+            verify(!named(editor, "lookColour").checked, "the colour off by default")
+            named(editor, "lookColour").toggle()
+            named(editor, "lookColour").toggled()
+            tryVerify(() => named(editor, "lookSwatch:2") !== null && named(editor, "lookSwatch:2").visible)
+            named(editor, "lookSwatch:2").clicked()
+            compare(mock.asked[1], ["category", "Errands", "view-bank", testTheme.tagPalette[2]])
+            named(editor, "lookNoIcon").clicked()
+            compare(mock.asked[2], ["category", "Errands", "", testTheme.tagPalette[2]])
+        }
+
+        // Tasks ⚙ and Agenda ⚙'s block, on a phone and a computer: the categories in
+        // use, each with "Icon and colour…", which opens the one editing block.
+        function test_the_categories_block_opens_the_editor_at_both_widths() {
+            for (const width of [412, 1280]) {
+                const block = createTemporaryObject(blockComponent, root, { width: width })
+                tryVerify(() => named(block, "tagLooksRow:Errands") !== null && named(block, "tagLooksRow:Garden") !== null)
+                const edit = named(block, "tagLooksEdit:Garden")
+                verify(edit.x + edit.width <= width + 1, "within the width: " + width)
+                edit.clicked()
+                let dialog = null
+                for (let i = 0; i < block.data.length; ++i) {
+                    if (block.data[i] && block.data[i].objectName === "tagLookDialog")
+                        dialog = block.data[i]
+                }
+                verify(dialog !== null)
+                tryCompare(dialog, "opened", true)
+                compare(dialog.name, "Garden")
+                verify(named(dialog.contentItem, "lookSearch") !== null, "the one editing block")
+                dialog.close()
+                tryCompare(dialog, "visible", false)
+            }
+        }
+    }
+}

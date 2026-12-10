@@ -84,6 +84,10 @@ fn main() {
         "qml/CardFrame.qml",
         "qml/CardClose.qml",
         "qml/DialogHead.qml",
+        "qml/TagChip.qml",
+        "qml/TagLookEditor.qml",
+        "qml/TagLookDialog.qml",
+        "qml/TagLooksSettings.qml",
         "qml/EventCard.qml",
         "qml/Directions.qml",
         "qml/AddressLine.qml",
@@ -390,6 +394,8 @@ fn main() {
     builder
         // The Breeze icons Sioul uses, for systems without them (tools/bundle-icons.py).
         .qrc("icons/icons.qrc")
+        // Breeze's whole set, for the icons tags take (tools/bundle-tag-icons.py, docs/looks.md).
+        .qrc("tag-icons/tag-icons.qrc")
         // Sioul's own icon, for its windows (tools/make-icons.py).
         .qrc("app.qrc")
         // The symbols the system's fonts may lack (tools/make-symbols-font.py).

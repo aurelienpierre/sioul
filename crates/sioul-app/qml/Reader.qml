@@ -846,6 +846,18 @@ Panel {
                             Layout.fillWidth: true
                             spacing: 6
 
+                            // Its icon and colour, as every list shows the topic (docs/looks.md).
+                            TagChip {
+                                id: readerTopicChip
+
+                                objectName: "readerTopicChip"
+                                visible: reader.topicWords !== "" && readerTopicChip.look !== null && readerTopicChip.look.icon !== ""
+                                theme: reader.theme
+                                kind: "topic"
+                                key: reader.item ? reader.item.topic_id || "" : ""
+                                framed: false
+                                quiet: true
+                            }
                             Label {
                                 visible: text !== ""
                                 Layout.fillWidth: true

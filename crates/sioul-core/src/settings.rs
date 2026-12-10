@@ -123,6 +123,12 @@ pub enum Kind {
     /// list, each topic's seeds and senders' rules, Rename and Remove, the
     /// groups Sioul noticed with "Name it" (docs/topics.md). Nothing in `value`.
     Topics,
+    /// The looks of a type's tags, the window's own block (`TagLooksSettings.qml`,
+    /// docs/looks.md): each tag of the type in `value` ("category") with its
+    /// icon and colour, and "Icon and colour…", which opens the one editing
+    /// block. The window reads and writes them itself (`tag_looks`, `set_tag_look`).
+    #[serde(rename = "taglooks")]
+    TagLooks,
     /// Invoices, the window's own block (`InvoiceSettings.qml`): the country's
     /// preset first, then what it asks, the rest under "More"; the books'
     /// settings; the e-invoicing platform. The window reads and writes them
@@ -598,6 +604,10 @@ pub fn for_view(view: &str, config: &Config, tr: &Translator, lists: &[(String, 
             // What is typed in a place sent to suggest addresses (5 November 2026): on unless said off.
             b.push("agenda.suggest_addresses", "agenda-suggest-addresses", Kind::Bool, SettingValue::Bool(config.agenda.suggests_addresses()));
             // The time zone is Settings ▸ Hours' (it decides today and every time said, on every page).
+            b.group = tr.text("set-category-looks", None);
+            // Events' and tasks' categories, their icons and colours (docs/looks.md): one set for
+            // both, Tasks ⚙'s too (its key there "looks.category").
+            b.push("looks.category.events", "category-looks", Kind::TagLooks, SettingValue::Text(crate::looks::CATEGORY.to_string()));
         }
         "tasks" => {
             let office = config.office_hours().iter().map(|w| WindowValue { day: w.day.clone(), start: w.start.clone(), end: w.end_text(), minutes: 0 }).collect();
@@ -647,6 +657,9 @@ pub fn for_view(view: &str, config: &Config, tr: &Translator, lists: &[(String, 
             let tasks = &crate::words::Words::of(config).tasks;
             b.push("quiet.work", "quiet-work", Kind::Words, SettingValue::Texts(tasks.work.clone()));
             b.push("quiet.personal", "quiet-personal", Kind::Words, SettingValue::Texts(tasks.personal.clone()));
+            // Tasks' and events' categories, their icons and colours (docs/looks.md): one set for both.
+            b.group = tr.text("set-category-looks", None);
+            b.push("looks.category", "category-looks", Kind::TagLooks, SettingValue::Text(crate::looks::CATEGORY.to_string()));
             // GitHub's issues come through its extension now (Settings ▸ Extensions):
             // where Sioul's own connector was on, one line that invites, with Enable,
             // which moves its list, its switches and its token there (docs/github.md).
@@ -1817,7 +1830,7 @@ mod tests {
         // beside how far back) and under them (the AI's key).
         assert_eq!(keys("account:a"), vec!["account.a.area", "account.a.history_weeks", "account.a.fetch_minutes", "account.a.shield", "account.a.shield_ai"]);
         assert_eq!(keys("accounts"), vec!["fetch_minutes", "ai_key"]);
-        assert_eq!(keys("tasks"), vec!["office_hours", "tasks.kind", "tasks.estimate", "tasks.list", "tasks.new_area", "tasks.blocks", "tasks.block_alarms", "reminders.waits", "planning.start", "planning.window_days", "planning.even_days", "planning.gain_slots", "quiet.work", "quiet.personal"]);
+        assert_eq!(keys("tasks"), vec!["office_hours", "tasks.kind", "tasks.estimate", "tasks.list", "tasks.new_area", "tasks.blocks", "tasks.block_alarms", "reminders.waits", "planning.start", "planning.window_days", "planning.even_days", "planning.gain_slots", "quiet.work", "quiet.personal", "looks.category"]);
         assert_eq!(for_view("tasks", &config, &tr, &[("acct/plan".into(), "Plan".into())], None).iter().find(|s| s.key == "tasks.list").unwrap().choices.len(), 2);
         // A lane's help holds no setting: the senders you know are Porch ⚙'s alone, the
         // automatic senders' words Settings ▸ Words'.

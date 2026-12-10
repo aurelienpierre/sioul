@@ -1274,6 +1274,8 @@ SioulWindow {
         readingFamily: sioul.reading ? JSON.parse(sioul.reading).family : ""
         readingSize: sioul.reading ? JSON.parse(sioul.reading).size : 16
         readingSpacing: sioul.reading ? JSON.parse(sioul.reading).spacing : 1.5
+        // Tags' looks, as the shared settings keep them (docs/looks.md).
+        tagLooks: sioul.tagLooks ? JSON.parse(sioul.tagLooks) : ({})
         // The menu of the fields you type in (FieldMenu.qml), in your language.
         fieldWords: ({ cut: sioul.text("ui-cut"), copy: sioul.text("ui-copy"), paste: sioul.text("ui-paste"), selectAll: sioul.text("ui-select-all") })
 

@@ -51,6 +51,21 @@ ColumnLayout {
 
     spacing: 8
     Component.onCompleted: page.read()
+
+    // A topic's icon and colour, and its name (docs/looks.md): the one block every type's tags use.
+    TagLookDialog {
+        id: lookDialog
+
+        sioul: page.sioul
+        theme: page.theme
+        onRenameAsked: newName => {
+            page.problem = page.sioul.renameTopic(lookDialog.key, newName)
+            if (page.problem === "") {
+                lookDialog.name = newName.trim()
+                page.read()
+            }
+        }
+    }
     onVisibleChanged: if (visible) page.read()
 
     // An act said in the status line (with Undo) has changed the list: read it again.
@@ -102,6 +117,18 @@ ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 6
 
+                // Its icon and colour, as every list shows it (TagChip.qml, docs/looks.md).
+                TagChip {
+                    id: topicChip
+
+                    objectName: "topicChip:" + topic.modelData.id
+                    visible: page.renaming !== topic.modelData.id && topicChip.look !== null
+                    theme: page.theme
+                    kind: "topic"
+                    key: topic.modelData.id
+                    name: ""
+                    framed: false
+                }
                 Label {
                     visible: page.renaming !== topic.modelData.id
                     Layout.fillWidth: true
@@ -137,6 +164,12 @@ ColumnLayout {
                             newName.forceActiveFocus()
                         }
                     }
+                }
+                Button {
+                    objectName: "topicLook:" + topic.modelData.id
+                    flat: true
+                    text: page.sioul.text("look-edit")
+                    onClicked: lookDialog.edit("topic", topic.modelData.name, topic.modelData.id, true)
                 }
                 Button {
                     objectName: "topicRemove:" + topic.modelData.id

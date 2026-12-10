@@ -13657,3 +13657,19 @@ rules-replies-sent = { $count ->
         [one] Une réponse automatique a été envoyée. Une réponse envoyée ne se reprend pas.
        *[other] { $count } réponses automatiques ont été envoyées. Une réponse envoyée ne se reprend pas.
     }
+set-category-looks = Icônes et couleurs des catégories
+set-category-looks-help = Les tâches et les événements partagent leurs catégories. Chacune peut montrer une icône avant son nom, et une couleur si vous en voulez une ; sans l’une ni l’autre, c’est son nom seul, de la couleur du texte.
+looks-none = Pas encore de catégorie : donnez-en une à une tâche, et elle apparaît ici.
+look-edit = Icône et couleur…
+look-title = Icône et couleur : { $name }
+look-name = Nom
+look-rename = Renommer
+look-icon = Icône
+look-no-icon = Pas d’icône
+look-no-icon-chosen = Pas d’icône
+look-search = Chercher une icône (banque, colis, facture…)
+look-none-found = Aucune icône pour ces mots.
+look-colour = Couleur
+look-swatch = Couleur { $number }
+look-custom = Une autre couleur
+look-hard-to-read = Cette couleur risque d’être difficile à lire sur cette page.

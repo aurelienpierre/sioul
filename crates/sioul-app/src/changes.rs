@@ -115,7 +115,11 @@ fn emit(mut sioul: std::pin::Pin<&mut crate::backend::qobject::Sioul>, kind: Kin
         Kind::Links => sioul.as_mut().links_changed(),
         Kind::Sites => sioul.as_mut().sites_changed(),
         Kind::Projects => sioul.as_mut().projects_changed(),
-        Kind::Topics => sioul.as_mut().topics_changed(),
+        Kind::Topics => {
+            sioul.as_mut().topics_changed();
+            // The tags' looks are kept in the same settings (docs/looks.md).
+            sioul.as_mut().set_tag_looks(cxx_qt_lib::QString::from(&crate::backend::tag_looks_json()));
+        }
         Kind::Invoices | Kind::Issued => sioul.as_mut().invoices_changed(),
         Kind::Supplies => sioul.as_mut().supplies_changed(),
         Kind::Rules => sioul.as_mut().rules_changed(),

@@ -119,6 +119,9 @@ pub mod qobject {
         // The room the phone's on-screen keyboard takes at the window's bottom, in points, 0 when
         // it is down (devicekind.rs, KeyboardRoom.java): main.qml leaves it under every page.
         #[qproperty(i32, keyboard_room)]
+        // Tags' looks (docs/looks.md): {type: {key: {icon, colour, coloured}}}, as the shared
+        // settings keep them (`tag_looks_json`); read again as the settings change (changes.rs).
+        #[qproperty(QString, tag_looks)]
         #[qproperty(bool, realtime)]
         // Put away on a phone (in the background): the pages' clocks and reloads stop until it is back.
         #[qproperty(bool, away)]
@@ -1662,6 +1665,18 @@ pub mod qobject {
         /// Things to tie `from` to, matching `query`, of `kind` ("" for all), as JSON.
         #[qinvokable]
         fn search_things(self: &Sioul, query: &QString, kind: &QString, from: &QString) -> QString;
+
+        /// A tag's look set (`looks::set`, docs/looks.md): its type ("topic",
+        /// "category", "note", "bookmark"), its name (a topic's id), an icon's
+        /// name or "" for none, a colour "#rrggbb" or "" for none. Returns what
+        /// went wrong, else "".
+        #[qinvokable]
+        fn set_tag_look(self: Pin<&mut Sioul>, kind: &QString, name: &QString, icon: &QString, colour: &QString) -> QString;
+
+        /// The bundled icons whose words begin with those typed (`looks::search_icons`),
+        /// at most 120, as JSON: [{name, folder, coloured}].
+        #[qinvokable]
+        fn icon_search(self: &Sioul, query: &QString) -> QString;
 
         /// Every kind of thing Sioul knows and ties (`links::object_kinds`), by
         /// id, as JSON: what "Add" and "Link to…" offer on every card.
@@ -4720,6 +4735,22 @@ pub(crate) fn storage_move_now(qt: &QtThread) {
 }
 
 /// How long text reads, for the window's theme; and whether the places show their names.
+/// Tags' looks for the window (`tag_looks`): {type: {key: {icon, colour,
+/// coloured}}}, a preset topic's suggested icon included (`looks::looks`).
+pub(crate) fn tag_looks_json() -> String {
+    let config = load_config();
+    let mut all = serde_json::Map::new();
+    for kind in sioul_core::looks::KINDS {
+        let mut set = serde_json::Map::new();
+        for (key, look) in sioul_core::looks::looks(&config, kind) {
+            let coloured = look.icon.as_deref().and_then(sioul_core::looks::icon_entry).is_some_and(|i| i.coloured);
+            set.insert(key, serde_json::json!({ "icon": look.icon.unwrap_or_default(), "colour": look.colour.unwrap_or_default(), "coloured": coloured }));
+        }
+        all.insert(kind.to_string(), serde_json::Value::Object(set));
+    }
+    serde_json::Value::Object(all).to_string()
+}
+
 pub(crate) fn reading_json() -> String {
     let config = load_config();
     let reading = config.reading;
@@ -6091,6 +6122,7 @@ impl qobject::Sioul {
         self.as_mut().set_telephony(crate::devicekind::telephony());
         let keyboard = crate::devicekind::keyboard_now(&self.qt_thread());
         self.as_mut().set_keyboard(keyboard);
+        self.as_mut().set_tag_looks(QString::from(&tag_looks_json()));
         self.as_mut().set_mode(QString::from(&mode_json()));
         // A phone's site screen asks the window's vault for a login (sitefill.rs): a request
         // that waited for the window while Android had ended Sioul is told now.
@@ -8091,6 +8123,23 @@ impl qobject::Sioul {
         let line = work::unlink(&self.qt_thread(), &self.shared(), &from.to_string(), &to.to_string());
         self.as_mut().set_status(QString::from(&line));
         QString::from(&line)
+    }
+
+    fn set_tag_look(mut self: Pin<&mut Self>, kind: &QString, name: &QString, icon: &QString, colour: &QString) -> QString {
+        let said = |text: String| (!text.trim().is_empty()).then_some(text);
+        let look = sioul_core::looks::TagLook { icon: said(icon.to_string()), colour: said(colour.to_string()) };
+        match sioul_core::looks::set(&config_path(), &kind.to_string(), &name.to_string(), &look) {
+            Ok(()) => {
+                self.as_mut().set_tag_looks(QString::from(&tag_looks_json()));
+                QString::default()
+            }
+            Err(e) => QString::from(&e),
+        }
+    }
+
+    fn icon_search(&self, query: &QString) -> QString {
+        let found: Vec<serde_json::Value> = sioul_core::looks::search_icons(&query.to_string(), 120).into_iter().map(|i| serde_json::json!({ "name": i.name, "folder": i.folder, "coloured": i.coloured })).collect();
+        QString::from(&serde_json::Value::Array(found).to_string())
     }
 
     fn thing_kinds(&self) -> QString {
