@@ -154,7 +154,7 @@ Item {
             verify(picker.wide, "a computer's dialog is wide")
             const list = kindList(picker)
             compare(list.count, mock.kinds.length + 1)
-            tryVerify(() => list.height > 0 && list.width > 0 && list.width < picker.contentItem.width / 2, "a column beside the results")
+            tryVerify(() => list.height > 0 && list.width > 0 && list.width < picker.contentItem.width / 2, 5000, "a column beside the results")
             const row = kindRow(picker, "paper")
             verify(row.height >= 32)
             mouseClick(row)
@@ -171,10 +171,10 @@ Item {
             picker.show(source("note"), "")
             tryCompare(picker, "opened", true)
             picker.width = 380
-            tryVerify(() => !picker.wide, "a phone's dialog is narrow")
+            tryVerify(() => !picker.wide, 5000, "a phone's dialog is narrow")
             const list = kindList(picker)
             compare(list.count, mock.kinds.length + 1)
-            tryVerify(() => Math.abs(list.width - picker.contentItem.width) < 1, "as wide as the dialog, above the results")
+            tryVerify(() => Math.abs(list.width - picker.contentItem.width) < 1, 5000, "as wide as the dialog, above the results")
             verify(list.height <= 44 * 3.5 + 1, "a few rows high: " + list.height)
             verify(list.contentHeight > list.height, "it scrolls to every kind")
             const row = kindRow(picker, "text")
@@ -195,7 +195,7 @@ Item {
                 mouseClick(kindRow(picker, kind))
                 compare(picker.found.length, 1, kind)
                 compare(picker.found[0].kind, kind)
-                tryVerify(() => all(picker.contentItem, i => i instanceof ItemDelegate && i.Accessible.name === picker.found[0].title).length === 1, "its row: " + kind)
+                tryVerify(() => all(picker.contentItem, i => i instanceof ItemDelegate && i.Accessible.name === picker.found[0].title).length === 1, 5000, "its row: " + kind)
             }
             picker.close()
         }

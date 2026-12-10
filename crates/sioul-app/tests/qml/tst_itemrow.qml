@@ -58,7 +58,7 @@ Item {
             testTheme.tagLooks = { category: { health: { icon: "love", colour: "", coloured: false } } }
             for (const width of [412, 1280]) {
                 const row = createTemporaryObject(rowComponent, root, { width: width, compact: width < 600, tags: ["Health", "Errands"] })
-                tryVerify(() => all(row, c => c.objectName === "tagChip").length === 2, "two chips at " + width)
+                tryVerify(() => all(row, c => c.objectName === "tagChip").length === 2, 5000, "two chips at " + width)
                 const shown = all(row, c => c.objectName === "tagChip")
                 compare(shown.map(c => c.name), ["Health", "Errands"])
                 compare(shown[0].iconName, "love", "its look's icon")
