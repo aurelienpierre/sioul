@@ -14,7 +14,7 @@ window tints a one-colour icon with its text colour, light or dark; an icon
 drawn in colours of its own (Breeze's applications, documents) is shown as
 drawn. It writes:
 
-- crates/sioul-app/tag-icons/tag-icons.qrc, which lists them;
+- crates/sioul-app/tag-icons/tags.qrc, which lists them;
 - crates/sioul-core/data/breeze-icons.tsv: each icon's name, its Breeze
   folder (actions, places, status, apps…) and whether it is drawn in colours
   of its own. sioul-core's build.rs makes the search's index from it
@@ -102,5 +102,5 @@ INDEX.write_text(
 qrc = ['<!DOCTYPE RCC><RCC version="1.0">', '<qresource prefix="/tags">']
 qrc += [f"    <file>{name}.svg</file>" for name in sorted(found)]
 qrc += ["</qresource>", "</RCC>", ""]
-(OUT / "tag-icons.qrc").write_text("\n".join(qrc), encoding="utf-8")
+(OUT / "tags.qrc").write_text("\n".join(qrc), encoding="utf-8")
 print(f"{len(found)} icons from {BASE}: {raw / 1e6:.1f} MB as files, {packed / 1e6:.1f} MB compressed as Qt's resources keep them")

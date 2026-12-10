@@ -415,11 +415,11 @@ mod tests {
         assert!(std::fs::read_to_string(&path).unwrap().contains("a-newer-icon"));
     }
 
-    /// Every icon of the index is bundled in the window (tag-icons.qrc), and only those.
+    /// Every icon of the index is bundled in the window (tag-icons/tags.qrc), and only those.
     #[test]
     fn every_icon_of_the_index_is_bundled() {
         let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../sioul-app/tag-icons");
-        let qrc = std::fs::read_to_string(folder.join("tag-icons.qrc")).unwrap();
+        let qrc = std::fs::read_to_string(folder.join("tags.qrc")).unwrap();
         for icon in icons() {
             assert!(qrc.contains(&format!("<file>{}.svg</file>", icon.name)), "{} listed", icon.name);
             assert!(folder.join(format!("{}.svg", icon.name)).is_file(), "{} bundled", icon.name);

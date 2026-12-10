@@ -395,7 +395,7 @@ fn main() {
         // The Breeze icons Sioul uses, for systems without them (tools/bundle-icons.py).
         .qrc("icons/icons.qrc")
         // Breeze's whole set, for the icons tags take (tools/bundle-tag-icons.py, docs/looks.md).
-        .qrc("tag-icons/tag-icons.qrc")
+        .qrc("tag-icons/tags.qrc")
         // Sioul's own icon, for its windows (tools/make-icons.py).
         .qrc("app.qrc")
         // The symbols the system's fonts may lack (tools/make-symbols-font.py).
