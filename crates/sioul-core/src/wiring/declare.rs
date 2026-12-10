@@ -402,6 +402,14 @@ const AT_FETCH: ActionDecl = ActionDecl { id: "", group: "self", params: &[STOP]
 /// `filters`, `fetch::plans`), never by the engine's arrival pass.
 pub const AT_FETCH_ACTIONS: &[&str] = &["move-to-folder", "archive", "junk", "mark-read", "flag", "keyword", "trash", "auto-reply"];
 
+/// Whether an act of the record is one a rule did on a message's server
+/// (`fetch::acts_of`: "mail-<action>", "reply"): none has an Undo in the
+/// rule's history (a sent reply cannot be taken back; mail a rule put in the
+/// trash comes back from the status line of the device that acted).
+pub fn at_fetch_act(act: &str) -> bool {
+    act == "reply" || act.strip_prefix("mail-").is_some_and(|a| AT_FETCH_ACTIONS.contains(&a))
+}
+
 /// Whether `action` of `kind` is done at each fetch, on the message's server.
 pub fn at_fetch(kind: &str, action: &str) -> bool {
     kind == "message" && AT_FETCH_ACTIONS.contains(&action)
@@ -450,7 +458,7 @@ const MESSAGE: TypeDecl = TypeDecl {
         later("folder", &[test("is", Value::Text)], 8),
         // What now is for when it is read (`fetch`: at its fetch), as the clock says it: your days off
         // under way, work, admin, leisure… (the word of 9 December 2026: the agenda knows the holidays).
-        FieldDecl { id: "moment", tests: CHOICE_TESTS, choices: MOMENTS, open: false, proof: false, phase: 7 },
+        FieldDecl { id: "moment", tests: CHOICE_TESTS, choices: MESSAGE_MOMENTS, open: false, proof: false, phase: 7 },
     ],
     actions: &[
         ActionDecl {
@@ -505,7 +513,7 @@ const MESSAGE: TypeDecl = TypeDecl {
         ActionDecl { id: "junk", ..AT_FETCH },
         ActionDecl { id: "mark-read", writes: Writes::MailMark, ..AT_FETCH },
         ActionDecl { id: "flag", writes: Writes::MailMark, ..AT_FETCH },
-        ActionDecl { id: "keyword", params: &[param("name", Value::Text, true), STOP], writes: Writes::MailMark, refuses: &["rules-refused-no-keywords"], ..AT_FETCH },
+        ActionDecl { id: "keyword", params: &[param("name", Value::Text, true), STOP], writes: Writes::MailMark, refuses: &["rules-refused-server-keywords"], ..AT_FETCH },
         // Into the account's Trash on its server, kept there as the server keeps it: never a message the
         // Porch holds (`engine::held`); undone from the status line while it is still in the Trash.
         ActionDecl { id: "trash", writes: Writes::Trash, undo: true, refuses: &["rules-refused-held"], ..AT_FETCH },
@@ -1281,7 +1289,19 @@ pub const MOMENTS: &[Choice] = &[
     Choice { id: "meals", phase: 6 },
     Choice { id: "sleep", phase: 6 },
     Choice { id: "pause", phase: 6 },
-    // A stretch of your days off under way (`vacations::DaysOff`: what you typed, the holidays that count).
+];
+
+/// What now is for, as a message's condition reads it (phase 7): the
+/// clock's moments, and a stretch of your days off under way
+/// (`vacations::DaysOff`: what you typed, the holidays that count). Days off
+/// never "begin" as a moment of the clock, which does not offer them.
+pub const MESSAGE_MOMENTS: &[Choice] = &[
+    Choice { id: "work", phase: 6 },
+    Choice { id: "admin", phase: 6 },
+    Choice { id: "leisure", phase: 6 },
+    Choice { id: "meals", phase: 6 },
+    Choice { id: "sleep", phase: 6 },
+    Choice { id: "pause", phase: 6 },
     Choice { id: "days-off", phase: 7 },
 ];
 

@@ -342,23 +342,35 @@ pub struct Folded {
 
 /// The filters folded into `rules` (`folded`), before the first rule of
 /// yours that acts on the server, so that they keep running first as they
-/// did; a rule another device folded already (the same id) left as it is.
+/// did; a rule another device folded already (the same id) left as it is,
+/// but moved into its place: every folded rule present, by its filter's
+/// place (`fetch::folded_place`), so that the list reads in one order on
+/// every device (a rule that arrives from another device is appended at the
+/// end of the list).
 pub fn fold(rules: &mut Rules, filters: &[crate::rules::Filter], now: i64) -> Result<Vec<Rule>, String> {
     let mut added = Vec::new();
-    let place = rules.rules.iter().position(crate::wiring::fetch::on_server).unwrap_or(rules.rules.len());
-    for (n, rule) in folded(filters, now).into_iter().enumerate() {
+    for rule in folded(filters, now) {
         if rules.get(&rule.id).is_some() {
             continue;
         }
         let id = rules.put(rule, now)?;
-        if let Some(at) = rules.rules.iter().position(|r| r.id == id) {
-            let put = rules.rules.remove(at);
-            let to = (place + n).min(rules.rules.len());
-            rules.rules.insert(to, put.clone());
-            added.push(put);
+        if let Some(put) = rules.get(&id) {
+            added.push(put.clone());
         }
     }
+    place_folded(rules);
     Ok(added)
+}
+
+/// The folded rules of `rules`, taken out and put back in one block, in
+/// their filters' order, before the first other rule that acts on the
+/// server (the end of the list when there is none).
+fn place_folded(rules: &mut Rules) {
+    let (mut taken, kept): (Vec<Rule>, Vec<Rule>) = std::mem::take(&mut rules.rules).into_iter().partition(|r| crate::wiring::fetch::folded_place(r).is_some());
+    rules.rules = kept;
+    taken.sort_by_key(|r| crate::wiring::fetch::folded_place(r).unwrap_or_default());
+    let place = rules.rules.iter().position(crate::wiring::fetch::on_server).unwrap_or(rules.rules.len());
+    rules.rules.splice(place..place, taken);
 }
 
 /// The fold on this device, once every device that counts runs phase 7
@@ -367,11 +379,19 @@ pub fn fold(rules: &mut Rules, filters: &[crate::rules::Filter], now: i64) -> Re
 /// `[[mail.filter]]` emptied (a filter a newer Sioul wrote stays). None when
 /// there is nothing to fold or it is not time yet.
 pub fn fold_here(config: &crate::config::Config, config_path: &std::path::Path, open: bool, now: i64) -> Result<Option<Folded>, String> {
+    fold_at(config, config_path, &crate::wiring::store::path(), open, now)
+}
+
+/// `fold_here` on the rules' list at `rules_path`. The rules are written
+/// first, the filters emptied after: stopped between the two, the next
+/// fold finds every rule there (the same ids), adds none, and empties the
+/// filters.
+pub fn fold_at(config: &crate::config::Config, config_path: &std::path::Path, rules_path: &std::path::Path, open: bool, now: i64) -> Result<Option<Folded>, String> {
     let filters = config.mail.filters.clone();
     if !open || filters.iter().all(|f| f.unknown()) {
         return Ok(None);
     }
-    let added = Rules::change(&crate::wiring::store::path(), |rules| fold(rules, &filters, now)).and_then(|r| r)?;
+    let added = Rules::change(rules_path, |rules| fold(rules, &filters, now)).and_then(|r| r)?;
     let kept: Vec<crate::rules::Filter> = filters.iter().filter(|f| f.unknown()).cloned().collect();
     crate::config::set_filters(config_path, &kept)?;
     Ok(Some(Folded { added, filters }))
@@ -380,7 +400,12 @@ pub fn fold_here(config: &crate::config::Config, config_path: &std::path::Path, 
 /// A fold taken back: the filters written again as they were, the rules it
 /// added removed while they are as it wrote them (one changed since stays).
 pub fn unfold_here(config_path: &std::path::Path, folded: &Folded) -> Result<(), String> {
-    Rules::change(&crate::wiring::store::path(), |rules| {
+    unfold_at(config_path, &crate::wiring::store::path(), folded)
+}
+
+/// `unfold_here` on the rules' list at `rules_path`.
+pub fn unfold_at(config_path: &std::path::Path, rules_path: &std::path::Path, folded: &Folded) -> Result<(), String> {
+    Rules::change(rules_path, |rules| {
         for rule in &folded.added {
             if rules.get(&rule.id).is_some_and(|now| same(now, rule)) {
                 rules.remove(&rule.id);

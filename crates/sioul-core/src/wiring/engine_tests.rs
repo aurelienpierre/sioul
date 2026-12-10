@@ -1254,4 +1254,21 @@ fn a_delayed_report_leaves_the_message_unmarked() {
     let (kinds, marked) = report_on_sent("dsn-delayed", &[], &report);
     assert!(!kinds.contains(&"bounce"), "{kinds:?}");
     assert_eq!(marked, None);
+
+/// What a rule did on the server at a fetch is never "put back" from the
+/// rules' history: a reply sent cannot be taken back, and a message moved
+/// is put back from the fetch's own Undo. An act no declaration records is
+/// refused too, never said done.
+#[test]
+fn an_act_on_the_server_or_unknown_is_never_said_put_back() {
+    crate::config::stand_ins_only();
+    let base = scratch("no-undo");
+    let desk = Device::new(&base, "desk");
+    for name in ["reply", "mail-trash", "mail-move-to-folder", "mail-archive", "a-name-no-rule-knows"] {
+        let act = Act { at: 1, rule: "r".into(), object: "mid:m1@friend.example".into(), act: name.into(), result: "x".into(), wrote: true, ..Act::default() };
+        assert_eq!(undo(&act, &desk.place(), Some(&desk.places()), &|_| None, 2).err().as_deref(), Some("rules-act-no-undo"), "{name}");
+    }
+    // A failed reply, written down but not done, has no Undo either.
+    let failed = Act { at: 1, rule: "r".into(), object: "mid:m1@friend.example".into(), act: "reply".into(), result: "k".into(), ..Act::default() };
+    assert!(undo(&failed, &desk.place(), Some(&desk.places()), &|_| None, 2).is_err());
 }

@@ -396,7 +396,8 @@ impl Engine<'_> {
             "trash" if engine::held(seen.judged) => return Err("rules-refused-held"),
             "auto-reply" => {
                 let now_ms = self.now.timestamp().as_millisecond();
-                let to = crate::wiring::fetch::reply_refused(seen.judged, seen, &self.own, &self.acts, crate::wiring::fetch::days_of(call.rule), now_ms)?;
+                let written_to = seen.judged.card.account.as_deref().and_then(|a| self.config.account(a)).and_then(|a| a.address.clone()).unwrap_or_default();
+                let to = crate::wiring::fetch::reply_refused(seen.judged, seen, &self.own, &written_to, &self.acts, crate::wiring::fetch::days_of(call.rule), now_ms)?;
                 crate::wiring::fetch::sender_key(&to)
             }
             "move-to-folder" => format!("folder:{}", call.rule.then.with.get("folder").and_then(Param::text).unwrap_or_default()),
@@ -518,14 +519,25 @@ pub struct Undoing<'u> {
 
 /// What one act wrote, put back while it is as the rule left it, by the
 /// Undo its action declares (`declare::recording`). Whether it was put back,
-/// or is gone already; an act of an action that declares none, true.
+/// or is gone already. An act no Undo is declared for (a rule's act on a
+/// message's server, a sent reply, an act this Sioul does not know) is
+/// refused (`rules-act-no-undo`): nothing is written, nothing said undone.
 pub fn put_back(act: &Act, undoing: &Undoing) -> Result<bool, String> {
+    // What a rule did on the server at a fetch (a reply sent, a message
+    // moved) is not put back from here: nothing would happen on the server.
+    if declare::at_fetch_act(&act.act) {
+        return Err("rules-act-no-undo".into());
+    }
     if act.act.is_empty() || (!act.wrote && !matches!(act.act.as_str(), "paper" | "paper-kept" | "joined")) {
         return Ok(true);
     }
-    match declare::recording(&act.act).and_then(|a| a.back) {
-        Some(back) => back(act, undoing),
-        None => Ok(true),
+    match declare::recording(&act.act) {
+        Some(declared) => match declared.back {
+            Some(back) => back(act, undoing),
+            // Declared with nothing to put back (a notice told): nothing written to take back.
+            None => Ok(true),
+        },
+        None => Err("rules-act-no-undo".into()),
     }
 }
 

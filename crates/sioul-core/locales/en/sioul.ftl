@@ -11345,6 +11345,7 @@ rules-private-preview-summary = Would change { $changed } object(s); { $left } l
 rules-private-preview-more = And { $count } more, not listed here.
 rules-act-put-back = Undone: put back as it was. The rule leaves that one alone from now on.
 rules-act-kept = It changed since, so it stays as it is. The rule leaves that one alone from now on.
+rules-act-no-undo = Sioul cannot put this back from here, so nothing was changed.
 rules-also-past = { $n ->
         [one] Also for this message, once
        *[other] Also for these { $n } messages, once each
@@ -13138,6 +13139,7 @@ rules-refused-automatic = A robot, a mailing list, a newsletter or spam sent it,
 rules-refused-not-to-you = None of your addresses is among its recipients: an automatic reply never answers it.
 rules-refused-replied = Its sender had an automatic reply within the period already: one is enough.
 rules-refused-no-keywords = This mail server keeps no keywords: Sioul cannot make sure one device alone answers, so it sends nothing.
+rules-refused-server-keywords = This mail server keeps no keywords, so none can be added there.
 rules-refused-at-fetch = It acts on the server as mail arrives, at each fetch: never on mail already here.
 rule-do-message-auto-reply = { $same ->
         [no] answer its message with an automatic reply, at most once per sender every { $days } days
@@ -13145,7 +13147,10 @@ rule-do-message-auto-reply = { $same ->
     }
 rule-do-then-stop = , then stop
 rule-preset-name-away-reply = Away: automatic reply to any message that is not a newsletter, while you are on days off
-rule-act-reply = { $Subject }: an automatic reply sent to its sender. A sent reply cannot be taken back.
+rule-act-reply = { $wrote ->
+        [no] { $Subject }: the automatic reply could not be sent.
+       *[yes] { $Subject }: an automatic reply sent to its sender. A sent reply cannot be taken back.
+    }
 rule-act-mail-trash = { $Subject }: moved to the trash, where the server keeps it.
 rules-reply-default =
     Hello,
@@ -13163,6 +13168,11 @@ rules-trash-done = { $count ->
         [one] A rule moved one message to the trash.
        *[other] Rules moved { $count } messages to the trash.
     }
+rules-replies-failed = { $count ->
+        [one] An automatic reply could not be sent.
+       *[other] { $count } automatic replies could not be sent.
+    }
+rules-replies-no-keywords = The server of { $account } keeps no keywords: Sioul cannot make sure one device alone answers, so no automatic reply goes from there.
 rules-replies-sent = { $count ->
         [one] An automatic reply was sent. A sent reply cannot be taken back.
        *[other] { $count } automatic replies were sent. A sent reply cannot be taken back.
