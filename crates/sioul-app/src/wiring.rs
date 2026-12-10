@@ -565,7 +565,15 @@ fn kept_by_module(config: &Config, names: &words::Names) -> Vec<Row> {
             // It runs as its module does: no problem of the engine's to say.
             row.problem = String::new();
             row.sentence = tr().own(&format!("rule-preset-{}", preset.id)).unwrap_or(row.sentence);
+            // A bigger task closed, a preparation set aside (`call::OWN_SWITCH`): their switch is
+            // their own, here; the module still does it, so the card shows it and changes nothing.
+            let own = sioul_core::wiring::call::OWN_SWITCH.contains(&preset.id);
+            if own {
+                row.kind = "preset";
+                row.switchable = true;
+            }
             let mut text = match kept.switch {
+                _ if own => tr().text("rules-kept-own-switch", None),
                 Some(_) => tr().text("rules-kept-module", None),
                 None => tr().text("rules-kept-always", None),
             };

@@ -1021,7 +1021,7 @@ pub fn update_task(s: &Session, args: &Args) -> Result<Answer, String> {
     // Done for good (a repeating one's turn comes back open), its bigger tasks with it when it
     // was the last step, as far as agents may change them (docs/tasks.md, "Composed tasks"):
     // worked out before anything is written.
-    let closing = if task.status != Status::Completed && sioul_core::composed::done_for_good(&text) {
+    let closing = if task.status != Status::Completed && sioul_core::composed::done_for_good(&text) && sioul_core::composed::closes_bigger(&s.config) {
         Some(closing_allowed(&desk.consent, &tasks::all(&zone), &task.uid, &now).map_err(|r| r.said(&s.tr))?)
     } else {
         None

@@ -824,6 +824,17 @@ pub fn stand(task: &Task, text: &str, appointment: &Appointment, seen: Option<cr
 /// writers keep a line they do not know), and sees a dropped step.
 pub const SET_ASIDE: &str = "X-SIOUL-SET-ASIDE";
 
+/// The preset of an appointment's preparation set aside once it is over
+/// (D.1), kept here.
+pub const PREPARATION_SET_ASIDE: &str = "preparation-set-aside";
+
+/// Whether an appointment over sets its preparation aside: its preset's own
+/// switch (`[presets.preparation-set-aside] on`, on unless said off, turned
+/// on the Rules page). Off, nothing is set aside, closed nor given back.
+pub fn sets_aside(config: &crate::config::Config) -> bool {
+    crate::wiring::call::preset_on(config, PREPARATION_SET_ASIDE)
+}
+
 /// What closes by itself once an appointment is over (composed tasks §7.5,
 /// the unified agenda's part 6): the open steps of what prepares it that come
 /// before it are set aside (`CANCELLED`, never `COMPLETED`: Sioul never says you

@@ -270,6 +270,11 @@ pub struct KeptByModule {
 /// screening of calls (E.1), decided in Java before the phone rings.
 pub const KEPT_ALSO: &[&str] = &["calls-screened"];
 
+/// Presets kept by their module whose switch is their own (`[presets.<id>]
+/// on`, on unless said), turned on the Rules page: a bigger task closed with
+/// its last step (B.4), an appointment's preparation set aside (D.1).
+pub const OWN_SWITCH: &[&str] = &[crate::composed::BIGGER_TASK_CLOSES, crate::pairs::PREPARATION_SET_ASIDE];
+
 /// What `KeptByModule` says of a preset its own module keeps; none for one
 /// the engine runs or one kept on every device.
 pub fn kept_by_module(config: &Config, preset: &declare::Preset) -> Option<KeptByModule> {
@@ -303,6 +308,8 @@ fn module_state(config: &Config, preset: &declare::Preset) -> (bool, Option<&'st
         "conflict-said" => (true, None, Some("conflicts")),
         // Always on; each phone's screening is its card's, in Devices.
         "calls-screened" => (true, None, Some("devices.calls")),
+        // Their switch is their own, on the Rules page (`OWN_SWITCH`).
+        id if OWN_SWITCH.contains(&id) => (preset_on(config, id), None, None),
         _ => match preset.setting {
             Some(key) => (module_switch_on(config, key).unwrap_or(true), Some(key), Some(key)),
             None => (true, None, preset.params.first().map(|p| p.key)),

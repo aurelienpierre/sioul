@@ -634,13 +634,16 @@ Item {
             view.rows.push({ id: "preset:spam-leaves-list", kind: "kept", preset: "spam-leaves-list", ownWay: true, on: true, switchable: false, when: "When you say a message is spam", whenKey: "message/is-said-spam", whenOrder: 0, conditions: "", then: "leave its list", thenKey: "message/leave-list", thenName: "leave its list", mark: "kept", markText: "Sioul's own, kept by its module: its switch is where this row leads.",
                 sentence: "When you say a message from a list is spam, Sioul also leaves that list.", problem: "", unknown: false, lately: [], rule: {},
                 open: { kind: "mail-settings:mail.leave_on_spam", uri: "", key: "mail.leave_on_spam" }, openText: "Open its setting" })
-            view.rows.push({ id: "preset:bigger-task-closes", kind: "kept", preset: "bigger-task-closes", ownWay: true, on: true, switchable: false, when: "When a task is done", whenKey: "task/is-done", whenOrder: 3000, conditions: "", then: "mark it done", thenKey: "task/mark-done", thenName: "mark it done", mark: "kept", markText: "Always on, part of Sioul, kept by its module.",
-                sentence: "When the last step of a task is done, the bigger task is done too.", problem: "", unknown: false, lately: [], rule: {} })
+            view.rows.push({ id: "preset:github-mail", kind: "kept", preset: "github-mail", ownWay: true, on: true, switchable: false, when: "When a message arrives", whenKey: "message/arrives", whenOrder: 0, conditions: "from anyone at github.com", then: "tie it to a task", thenKey: "message/tie-to-task", thenName: "tie it to a task", mark: "kept", markText: "Always on, part of Sioul, kept by its module.",
+                sentence: "When GitHub mails about an issue or a pull request you follow as a task, the message is tied to that task.", problem: "", unknown: false, lately: [], rule: {} })
+            // A bigger task closed with its last step: kept by its module, its switch its own, here.
+            view.rows.push({ id: "preset:bigger-task-closes", kind: "preset", preset: "bigger-task-closes", ownWay: true, on: true, switchable: true, when: "When a task is done", whenKey: "task/is-done", whenOrder: 3000, conditions: "", then: "mark it done", thenKey: "task/mark-done", thenName: "mark it done", mark: "kept", markText: "Sioul's own, kept by its module; its switch is this row's.",
+                sentence: "When the last step of a task is done, the bigger task is done too.", problem: "", unknown: false, lately: [], rule: { id: "preset:bigger-task-closes", on: true, preset: "bigger-task-closes", when: { type: "task", event: "is-done", if: [] }, then: { type: "task", action: "mark-done", with: {} } } })
             mock.answered("rules-view ", JSON.stringify(view))
             for (const width of [412, 1000]) {
                 tab.width = width
                 waitForRendering(tab)
-                for (const id of ["preset:wait-over-told", "preset:bigger-task-closes"]) {
+                for (const id of ["preset:wait-over-told", "preset:github-mail"]) {
                     verify(tab.line(id) !== null, id + " at " + width)
                     verify(!tab.canSwitch(tab.shown.find(r => r.id === id)), "its switch is its module's")
                 }
@@ -657,9 +660,14 @@ Item {
             // A setting of Mail ⚙ opens there, never in Settings (review M2).
             mouseClick(find(tab.line("preset:spam-leaves-list"), "ruleWords"))
             compare(calls("reminderOpened")[1].kind, "mail-settings:mail.leave_on_spam")
-            mouseClick(find(tab.line("preset:bigger-task-closes"), "ruleWords"))
+            mouseClick(find(tab.line("preset:github-mail"), "ruleWords"))
             compare(calls("reminderOpened").length, 2, "nothing to open: part of Sioul")
             verify(!editor() || !editor().opened, "no card of its own")
+            // A bigger task closed: its switch here, turned as a preset's (review, B.4).
+            const bigger = find(tab.line("preset:bigger-task-closes"), "ruleSwitchNarrow")
+            verify(bigger.visible && bigger.checked && tab.canSwitch(tab.shown.find(r => r.id === "preset:bigger-task-closes")))
+            mouseClick(bigger)
+            compare([calls("setPresetOn")[0].id, calls("setPresetOn")[0].on].join("|"), "bigger-task-closes|false")
             tab.anchorId = tab.shown[0].id
             tab.chooseTo(tab.shown.length - 1)
             verify(tab.chosen.length > 0 && tab.chosen.every(r => r.kind !== "kept"), "never chosen")

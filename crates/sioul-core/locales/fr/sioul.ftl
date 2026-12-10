@@ -11720,6 +11720,7 @@ rules-kept-dnd = Son interrupteur est dans Ce qui vous joint, sous « Ne pas d
 rules-open-dnd = Ouvrir Ce qui vous joint
 rules-kept-module = Propre à Sioul, gardé par son module : son interrupteur est là où mène cette ligne.
 rules-kept-module-off = Éteint dans son module.
+rules-kept-own-switch = Propre à Sioul, gardé par son module ; son interrupteur est celui de cette ligne.
 rules-kept-always = Toujours actif, propre à Sioul, gardé par son module.
 rules-kept-details = Ses détails sont là où mène cette ligne.
 rules-open-setting = Ouvrir son réglage

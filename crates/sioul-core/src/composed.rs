@@ -510,6 +510,16 @@ pub fn done_for_good(text: &str) -> bool {
     tasks::task_of_text(text, &crate::zone::current()).is_some_and(|t| t.status == Status::Completed)
 }
 
+/// The preset of a bigger task closed with its last step (B.4), kept here.
+pub const BIGGER_TASK_CLOSES: &str = "bigger-task-closes";
+
+/// Whether a bigger task closes with its last step: its preset's own switch
+/// (`[presets.bigger-task-closes] on`, on unless said off, turned on the Rules
+/// page). Off, a step done closes nothing above it.
+pub fn closes_bigger(config: &crate::config::Config) -> bool {
+    crate::wiring::call::preset_on(config, BIGGER_TASK_CLOSES)
+}
+
 /// Those bigger tasks marked done (`closing_with`).
 pub fn close_with(tasks: &[Task], done: &str, now: &Zoned) -> Result<Change, Refusal> {
     let zone = crate::zone::current();

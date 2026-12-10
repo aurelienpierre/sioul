@@ -707,7 +707,7 @@ fn set_status(s: &Session, wanted: &str, status: Status) -> Result<(), String> {
     let used = if used.is_empty() { used } else { format!(" {}", one_line(&used)) };
     // Its bigger task, without an estimate of its own, done with its last step (docs/tasks.md, "Composed tasks");
     // only a step done for good: a repeating one's turn comes back open, and closes nothing.
-    if status == Status::Completed && sioul_core::composed::done_for_good(&text) {
+    if status == Status::Completed && sioul_core::composed::done_for_good(&text) && sioul_core::composed::closes_bigger(&s.config) {
         let closing = sioul_core::composed::close_with(&desk.loaded.tasks, &task.uid, &sioul_core::zone::now()).map_err(|r| r.said(&s.tr))?;
         if !closing.is_empty() {
             closing.write()?;

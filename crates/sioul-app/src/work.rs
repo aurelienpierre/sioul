@@ -992,6 +992,8 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
         crate::servers::availability_upkeep(&qt, &shared);
         // An appointment over: the steps before it drop quietly, its task closes once none is left (`pairs::closing`).
         let mut moved = moved;
+        // Its preset turned off on the Rules page: nothing set aside, closed nor given back.
+        let closing_from = closing_from.filter(|_| sioul_core::pairs::sets_aside(&load_config()));
         let closed = closing_from.map(|from| sioul_core::pairs::closing_with(&desk.loaded.tasks, &desk.loaded.events, from, &now, local)).unwrap_or_default();
         if !closed.is_empty()
             && let Ok(files) = closed.write()
@@ -2121,6 +2123,7 @@ pub(crate) fn set_status_said(qt: &QtThread, shared: &Arc<Shared>, uid: &str, st
     let for_good = step_was.as_ref().and_then(|(path, _)| crate::files::read_to_string(path).ok()).is_some_and(|text| sioul_core::composed::done_for_good(&text));
     if status == Status::Completed
         && for_good
+        && sioul_core::composed::closes_bigger(&load_config())
         && let Ok(closing) = sioul_core::composed::close_with(&before.loaded.tasks, uid, &sioul_core::zone::now())
         && !closing.is_empty()
         && let Ok(mut files) = closing.write()

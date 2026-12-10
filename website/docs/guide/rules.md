@@ -91,7 +91,7 @@ The rules that already exist elsewhere in Sioul are rows of the same table, said
 - **a budget's mail rules**, the mail that becomes a line of a budget;
 - **Mail's filters**, kept in Mail ⚙ ▸ Filters, where their order is kept too;
 - **a topic's senders**, "Always this topic for this sender", kept in Mail ⚙ ▸ Topics.
-- **Sioul's own behaviours kept in their module**: what Sioul does by itself its own way, each said as a rule (the plan that fills your days, the spam filter's moves, new mail told, a repeating task's next turn, an event's reminder…). One with a switch shows it, greyed, and its row opens that setting; one without is always on, part of Sioul, and its row opens nothing, or its details where it has some.
+- **Sioul's own behaviours kept in their module**: what Sioul does by itself its own way, each said as a rule (the plan that fills your days, the spam filter's moves, new mail told, a repeating task's next turn, an event's reminder…). One with a switch shows it, greyed, and its row opens that setting; one without is always on, part of Sioul, and its row opens nothing, or its details where it has some. Two have their switch on their own row, on until you turn it off: **a bigger task is done with its last step** and **an appointment over sets its preparation aside**.
 
 Their switch shows whether they are on, greyed: it is turned where they are kept. Their row opens the place that keeps them, where they are changed as before and run as before. Nothing of them is copied into the table.
 
