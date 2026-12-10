@@ -170,6 +170,7 @@
 //! - [`agentwrites`]: what an AI agent changed, said in the window with Undo.
 //! - [`appointments`]: a task made an appointment, an appointment made a task, as the person says.
 //! - [`vdir`]: address books and calendars on disk: one folder per collection, one file per item.
+//! - [`refused`]: what did not reach its server, item by item: one log for every synced type, its causes and its ways out.
 //! - [`lines`]: content lines, the text format that vCard and iCalendar share.
 //! - [`phones`]: phone numbers, compared rather than rewritten.
 //! - [`places`]: where postal addresses are, to show contacts on a map.
@@ -352,6 +353,8 @@ pub mod projectview;
 // Routes that make a task of each message they take (docs/notes-folder.md, "Routes that make tasks").
 pub mod routetasks;
 pub mod reading;
+// What did not reach its server, item by item (docs/client.md, "What did not reach its server").
+pub mod refused;
 pub mod rules;
 pub mod stars;
 pub mod screening;

@@ -68,6 +68,7 @@
 //! ## Contacts, calendars and other services
 //!
 //! - [`dav`]: contacts and calendars on a server (CardDAV, CalDAV), synced both ways with the folders on disk.
+//! - [`unsent`]: the ways out of what did not reach its server, on this device's copies and sync states.
 //! - [`google`]: Google's calendars and contacts, signed in with OAuth 2.0.
 //! - [`google_tasks`]: Google Tasks, over its REST API.
 //! - [`bitwarden`]: a Bitwarden vault, read only: logins and their one-time codes, to fill a site's form.
@@ -186,6 +187,7 @@ pub mod trigger;
 // texts: their lines sealed at rest (SMS phase b, docs/texts.md).
 pub mod textseal;
 pub mod shield_ai;
+pub mod unsent;
 pub mod unsubscribe;
 pub mod verify;
 pub mod weather;
@@ -296,6 +298,10 @@ pub mod said {
     /// pass (a server error, 404, 507…): by its title, the server's status
     /// after it; sent again at each sync.
     pub const NOT_TAKEN: &str = "sync-said-not-taken";
+    /// An item refused the same way several times, now tried again at a
+    /// longer interval (`sioul_core::refused::wait_after`): by its title,
+    /// the request and the server's status after it.
+    pub const WAITING: &str = "sync-said-waiting";
     /// No folder of that name on this account (the name follows).
     pub const NO_FOLDER: &str = "sync-said-no-folder";
     /// A calendar, a task list or an address book named by the person that

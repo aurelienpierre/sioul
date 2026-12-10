@@ -36,6 +36,7 @@ use crate::files::Probe as _;
 use crate::SyncError;
 use crate::fetch::{Control, Parked};
 use sioul_core::config::{Account, state_dir};
+use sioul_core::refused::{self, Tried};
 use sioul_core::vdir::{self, ItemState, Kind, State};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -2351,11 +2352,31 @@ fn local_files(dir: &Path, kind: Kind) -> BTreeSet<String> {
 #[allow(clippy::too_many_arguments)]
 fn push(client: &Client, kind: Kind, dir: &Path, listed: &Listed, state: &mut State, state_path: &Path, refetch: &mut BTreeSet<String>, report: &mut Report) -> Result<Option<SyncError>, SyncError> {
     let mut refused = None;
+    // What did not reach its server, item by item (`sioul_core::refused`): read once, its
+    // changes written once at the end; an item kept here only, or waiting after the same
+    // refusal several times, is not sent now (its refusal said all the same).
+    let log = Logged::read(dir, listed);
+    let mut met = Met::default();
     let mut i = 0;
     while i < state.items.len() {
         let sent = report.sent;
-        match send_known(client, kind, dir, listed, &state.items[i], refetch, report)? {
+        let file = state.items[i].file.clone();
+        match log.waiting(&file) {
+            Some(Some(e)) => {
+                refused.get_or_insert(e);
+                report.passing += usize::from(log.passing(&file));
+                i += 1;
+                continue;
+            }
+            Some(None) => {
+                i += 1;
+                continue;
+            }
+            None => {}
+        }
+        match send_known(client, kind, dir, listed, &state.items[i], log.mine(&file), refetch, report)? {
             Sent::Deleted => {
+                met.went.push(file);
                 state.items.remove(i);
                 state.save(state_path).map_err(SyncError::Disk)?;
                 continue;
@@ -2370,12 +2391,32 @@ fn push(client: &Client, kind: Kind, dir: &Path, listed: &Listed, state: &mut St
             Sent::Refused(e) => {
                 refused.get_or_insert(e);
             }
+            Sent::Answered(e, refusal) => {
+                met.refused.push(refusal);
+                refused.get_or_insert(e);
+                i += 1;
+                continue;
+            }
+        }
+        // As its server last agreed now (sent, or the server's version taken): its entry goes.
+        if log.has(&file) && unchanged(&dir.join(&file), &state.items[i]) {
+            met.went.push(file);
         }
         i += 1;
     }
     let known: BTreeSet<String> = state.items.iter().map(|i| i.file.clone()).collect();
-    for file in local_files(dir, kind).into_iter().filter(|f| !known.contains(f)) {
+    let here = local_files(dir, kind);
+    for file in here.iter().filter(|f| !known.contains(*f)).cloned() {
         let path = dir.join(&file);
+        match log.waiting(&file) {
+            Some(Some(e)) => {
+                refused.get_or_insert(e);
+                report.passing += usize::from(log.passing(&file));
+                continue;
+            }
+            Some(None) => continue,
+            None => {}
+        }
         // Noted before it is read: a change made meanwhile is seen next time.
         let (size, mtime) = crate::files::metadata(&path).map(|m| stamp(&m)).unwrap_or_default();
         let text = match read_text(&path) {
@@ -2414,10 +2455,12 @@ fn push(client: &Client, kind: Kind, dir: &Path, listed: &Listed, state: &mut St
                 continue;
             }
             state.items.push(adopt(dir, listed, &file, &text, theirs, report)?);
+            met.went.push(file);
             continue;
         }
         match answer.status {
             200..=299 => {
+                met.went.push(file.clone());
                 report.sent += 1;
                 let etag = answer.etag.unwrap_or_default();
                 if etag.is_empty() {
@@ -2432,9 +2475,11 @@ fn push(client: &Client, kind: Kind, dir: &Path, listed: &Listed, state: &mut St
             // server holds comes at the pull, and yours is set aside then if it differs.
             412 => {
                 refetch.insert(path_key(&href));
+                met.went.push(file.clone());
                 state.items.push(ItemState { href: path_key(&href), file, ..ItemState::default() });
             }
             status if refused_for_good(status) => {
+                met.refused.push(logged(kind, dir, listed, &file, &text, Tried::Send, status, &answer.body, &format!("PUT {href}")));
                 refused.get_or_insert(refusal(listed, &text, &format!("PUT {href}"), status, &answer.body));
             }
             // Passing (5xx, 429, 507…): not yet known there, sent again at the next sync, said by
@@ -2442,13 +2487,114 @@ fn push(client: &Client, kind: Kind, dir: &Path, listed: &Listed, state: &mut St
             // address was said, on the account's line alone).
             status => {
                 report.passing += 1;
+                met.refused.push(logged(kind, dir, listed, &file, &text, Tried::Send, status, &answer.body, &format!("PUT {href}")));
                 let title = summary_of(&text);
                 let title = if title.is_empty() { uid_of(&text).unwrap_or_else(|| file.clone()) } else { title };
                 refused.get_or_insert(SyncError::Said(crate::said::NOT_TAKEN, format!("{title} (PUT {href}: {status})")));
             }
         }
     }
+    // An entry whose item is no longer here, nor known to its server, leaves by itself.
+    let present: BTreeSet<String> = here.into_iter().chain(state.items.iter().map(|i| i.file.clone())).collect();
+    log.write(met, &present);
     Ok(refused)
+}
+
+/// What a push of one collection met, for the log (`sioul_core::refused`).
+#[derive(Default)]
+struct Met {
+    /// Refused by its server this time.
+    refused: Vec<refused::Refusal>,
+    /// Taken by its server, or agreed with it again: their entries go.
+    went: Vec<String>,
+}
+
+/// The log of what did not reach its server, as one collection's push reads it.
+struct Logged {
+    path: PathBuf,
+    place: refused::Place,
+    account: String,
+    collection: String,
+    /// This collection's entries, by file.
+    entries: BTreeMap<String, refused::Entry>,
+    now: i64,
+}
+
+impl Logged {
+    fn read(dir: &Path, listed: &Listed) -> Logged {
+        let path = refused::Log::path(&state_dir());
+        let place = if listed.kind == Kind::Contacts { refused::Place::Contacts } else { refused::Place::Calendars };
+        // The folder is <kind's root>/<account>/<collection>.
+        let account = dir.parent().and_then(Path::file_name).map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        let entries = refused::Log::load(&path).entries.into_iter().filter(|e| e.place == place && e.account == account && e.collection == listed.id).map(|e| (e.file.clone(), e)).collect();
+        Logged { path, place, account, collection: listed.id.clone(), entries, now: jiff::Timestamp::now().as_second() }
+    }
+
+    /// Not sent now: kept here only (`Some(None)`: nothing said, the person chose it), or
+    /// waiting after the same refusal several times (`Some(Some(e))`: its refusal said again).
+    fn waiting(&self, file: &str) -> Option<Option<SyncError>> {
+        let entry = self.entries.get(file).filter(|e| !e.due(self.now))?;
+        if entry.held {
+            return Some(None);
+        }
+        let title = if entry.title.is_empty() { entry.file.clone() } else { entry.title.clone() };
+        Some(Some(SyncError::Said(crate::said::WAITING, format!("{title} ({}: {})", entry.request, entry.status))))
+    }
+
+    /// Whether its last refusal was one that may pass (`refused_for_good` false).
+    fn passing(&self, file: &str) -> bool {
+        self.entries.get(file).is_some_and(|e| !refused_for_good(e.status))
+    }
+
+    fn has(&self, file: &str) -> bool {
+        self.entries.contains_key(file)
+    }
+
+    /// "Keep mine": its change sent over the server's present version.
+    fn mine(&self, file: &str) -> bool {
+        self.entries.get(file).is_some_and(|e| e.mine)
+    }
+
+    /// What the push met, written once; the entries of items gone from both
+    /// sides let go. Nothing to write, nothing read again.
+    fn write(&self, met: Met, present: &BTreeSet<String>) {
+        let stale = self.entries.keys().any(|f| !present.contains(f));
+        if met.refused.is_empty() && !met.went.iter().any(|f| self.entries.contains_key(f)) && !stale {
+            return;
+        }
+        let now = self.now;
+        let done = refused::change(&self.path, |log| {
+            for refusal in met.refused {
+                log.refused(refusal, now);
+            }
+            for file in &met.went {
+                log.went(&refused::key(self.place, &self.account, &self.collection, file));
+            }
+            log.settle(self.place, &self.account, &self.collection, |e| present.contains(&e.file));
+        });
+        if let Err(e) = done {
+            eprintln!("sioul: what did not reach its server: {e}");
+        }
+    }
+}
+
+/// A refusal of one item, as the log keeps it: its type and title, what was
+/// tried, the server's status and own words, and the request.
+#[allow(clippy::too_many_arguments)]
+fn logged(kind: Kind, dir: &Path, listed: &Listed, file: &str, text: &str, tried: Tried, status: u16, body: &str, request: &str) -> refused::Refusal {
+    refused::Refusal {
+        account: dir.parent().and_then(Path::file_name).map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(),
+        place: if kind == Kind::Contacts { refused::Place::Contacts } else { refused::Place::Calendars },
+        collection: listed.id.clone(),
+        file: file.to_string(),
+        uid: uid_of(text).unwrap_or_default(),
+        what: if text.is_empty() { String::new() } else { kind_word(kind, text).to_string() },
+        title: if text.is_empty() { String::new() } else { title_of(kind, text) },
+        tried,
+        status,
+        words: server_words(body).unwrap_or_default(),
+        request: request.to_string(),
+    }
 }
 
 /// What the server refused of an item, said plainly (never "the server
@@ -2597,13 +2743,18 @@ enum Sent {
     Agreed(ItemState),
     /// As it was: unchanged, or to read again at the pull.
     Kept,
-    /// Refused by the server, or unreadable here.
+    /// Unreadable here.
     Refused(SyncError),
+    /// Refused by its server: said, and kept in the log (`sioul_core::refused`).
+    Answered(SyncError, refused::Refusal),
 }
 
 /// One item known to the server, sent if it changed here, deleted there if
 /// deleted here. A file whose size and time are as noted is not read.
-fn send_known(client: &Client, kind: Kind, dir: &Path, listed: &Listed, item: &ItemState, refetch: &mut BTreeSet<String>, report: &mut Report) -> Result<Sent, SyncError> {
+/// `mine`: "Keep mine" was asked for it (`sioul_core::refused::Way::KeepMine`),
+/// its change sent over the version its server holds now, read first.
+#[allow(clippy::too_many_arguments)]
+fn send_known(client: &Client, kind: Kind, dir: &Path, listed: &Listed, item: &ItemState, mine: bool, refetch: &mut BTreeSet<String>, report: &mut Report) -> Result<Sent, SyncError> {
     let path = dir.join(&item.file);
     let url = absolute(&listed.url, &item.href);
     let unreadable = |e: std::io::Error| Sent::Refused(SyncError::Disk(format!("{}: {e}", path.display())));
@@ -2633,7 +2784,7 @@ fn send_known(client: &Client, kind: Kind, dir: &Path, listed: &Listed, item: &I
                     refetch.insert(path_key(&url));
                     Sent::Kept
                 }
-                status => Sent::Refused(SyncError::Server(format!("DELETE {url}: {status}"))),
+                status => Sent::Answered(SyncError::Server(format!("DELETE {url}: {status}")), logged(kind, dir, listed, &item.file, "", Tried::Remove, status, &answer.body, &format!("DELETE {url}"))),
             });
         }
         Err(e) => return Ok(unreadable(e)),
@@ -2673,7 +2824,9 @@ fn send_known(client: &Client, kind: Kind, dir: &Path, listed: &Listed, item: &I
     };
     // What is kept is what is sent, its own form included.
     let hash = vdir::content_hash(text.as_bytes());
-    let answer = client.send("PUT", &url, &[("If-Match", &item.etag), ("Content-Type", kind.media_type())], Some(&text))?;
+    // "Keep mine": over the version its server holds now, its ETag read first; none read, as last agreed.
+    let etag = if mine { fetch(client, kind, &listed.url, std::slice::from_ref(&item.href))?.into_iter().map(|(_, etag, _)| etag).find(|e| !e.is_empty()).unwrap_or_else(|| item.etag.clone()) } else { item.etag.clone() };
+    let answer = client.send("PUT", &url, &[("If-Match", &etag), ("Content-Type", kind.media_type())], Some(&text))?;
     Ok(match answer.status {
         200..=299 => {
             report.sent += 1;
@@ -2690,11 +2843,11 @@ fn send_known(client: &Client, kind: Kind, dir: &Path, listed: &Listed, item: &I
             refetch.insert(path_key(&url));
             Sent::Kept
         }
-        status if refused_for_good(status) => Sent::Refused(refusal(listed, &text, &format!("PUT {url}"), status, &answer.body)),
+        status if refused_for_good(status) => Sent::Answered(refusal(listed, &text, &format!("PUT {url}"), status, &answer.body), logged(kind, dir, listed, &item.file, &text, Tried::Change, status, &answer.body, &format!("PUT {url}"))),
         // Passing (5xx, 429, 507…): changed here still, sent again at the next sync.
         status => {
             report.passing += 1;
-            Sent::Refused(SyncError::Server(format!("PUT {url}: {status}")))
+            Sent::Answered(SyncError::Server(format!("PUT {url}: {status}")), logged(kind, dir, listed, &item.file, &text, Tried::Change, status, &answer.body, &format!("PUT {url}")))
         }
     })
 }
@@ -4202,8 +4355,8 @@ mod tests {
             let (mut report, mut refetch) = (Report::default(), BTreeSet::new());
             for name in &names {
                 let item = ItemState { href: format!("/cal/home/{name}"), file: name.clone(), etag: "\"e1\"".into(), hash: vdir::content_hash(event(name, "Lesson").as_bytes()), ..ItemState::default() };
-                let sent = send_known(&client(), Kind::Calendars, &home, &listed, &item, &mut refetch, &mut report).unwrap();
-                assert!(!matches!(sent, Sent::Deleted | Sent::Refused(_)), "{name}");
+                let sent = send_known(&client(), Kind::Calendars, &home, &listed, &item, false, &mut refetch, &mut report).unwrap();
+                assert!(!matches!(sent, Sent::Deleted | Sent::Refused(_) | Sent::Answered(..)), "{name}");
             }
         };
         push();
@@ -5886,6 +6039,97 @@ mod tests {
         let later = sync_with(&client(), &account).unwrap();
         assert!(later.failed.is_empty() && later.problems.is_empty(), "{later:?}");
         assert!(dav.items("plan").contains_key("other-name.ics"), "sent again, taken");
+    }
+
+    /// What did not reach its server, item by item (`sioul_core::refused`):
+    /// a new task its server answers 500 is kept in the log with its title,
+    /// what was tried and the status; kept on this device only, it is not
+    /// sent, even once its server would take it, and nothing is said of its
+    /// list; sent as a new item, it goes under a fresh address and a fresh
+    /// UID, and its line leaves the log once its server takes it.
+    #[test]
+    fn a_refused_item_is_logged_kept_here_and_sent_as_new() {
+        let account = account("refused-log");
+        let (dav, home) = Dav::start(&["plan"]);
+        dav.holds("plan", &["VTODO"]);
+        Homes { calendars: Some(home), contacts: None }.save(&account.id).unwrap();
+        sync_with(&client(), &account).unwrap();
+        let task = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VTODO\r\nUID:refused-1\r\nDTSTAMP:20261030T174138Z\r\nSUMMARY:Do the laundry\r\nEND:VTODO\r\nEND:VCALENDAR\r\n";
+        std::fs::write(folder("refused-log", "plan").join("held.ics"), task).unwrap();
+        let refusing = Arc::new(std::sync::atomic::AtomicBool::new(true));
+        let puts = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let (refuse, counted) = (Arc::clone(&refusing), Arc::clone(&puts));
+        dav.fault(move |r: &stand_in::Request| {
+            let ours = r.method == "PUT" && r.path.starts_with("/cal/plan/");
+            if ours {
+                counted.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            }
+            (ours && refuse.load(std::sync::atomic::Ordering::Relaxed)).then_some(Fault::Status(500))
+        });
+        sync_with(&client(), &account).unwrap();
+        let log = refused::Log::load(&refused::Log::path(&state_dir()));
+        let entry = log.get("calendars/refused-log/plan/held.ics").cloned().unwrap_or_else(|| panic!("{log:?}"));
+        assert_eq!((entry.what.as_str(), entry.title.as_str(), entry.uid.as_str(), entry.tried, entry.status, entry.tries), ("task", "Do the laundry", "refused-1", Tried::Send, 500, 1));
+        assert!(entry.request.starts_with("PUT ") && entry.request.ends_with("/cal/plan/held.ics"), "{}", entry.request);
+        // Kept on this device only: never sent, nothing said, even once its server would take it.
+        crate::unsent::keep_here(&entry.key(), true).unwrap();
+        refusing.store(false, std::sync::atomic::Ordering::Relaxed);
+        let before = puts.load(std::sync::atomic::Ordering::Relaxed);
+        let report = sync_with(&client(), &account).unwrap();
+        assert_eq!(puts.load(std::sync::atomic::Ordering::Relaxed), before, "kept here: not sent");
+        assert!(report.failed.is_empty(), "{:?}", report.failed);
+        assert!(dav.items("plan").is_empty());
+        assert!(refused::Log::load(&refused::Log::path(&state_dir())).get(&entry.key()).is_some_and(|e| e.held), "its line stays, marked");
+        // Sent as a new item: a fresh address and a fresh UID (a server error at a new item).
+        crate::unsent::keep_here(&entry.key(), false).unwrap();
+        let renewed = crate::unsent::renew(&entry.key()).unwrap();
+        assert!(!renewed.from.exists() && renewed.to.exists() && renewed.to != renewed.from);
+        assert_eq!(renewed.uid_was, "refused-1");
+        let fresh = std::fs::read_to_string(&renewed.to).unwrap();
+        assert!(!fresh.contains("UID:refused-1") && fresh.contains("SUMMARY:Do the laundry"), "{fresh}");
+        let new_name = renewed.to.file_name().unwrap().to_string_lossy().into_owned();
+        let report = sync_with(&client(), &account).unwrap();
+        assert!(report.failed.is_empty(), "{:?}", report.failed);
+        assert_eq!(dav.items("plan").keys().cloned().collect::<Vec<_>>(), [new_name.clone()], "its new address");
+        assert!(refused::Log::load(&refused::Log::path(&state_dir())).entries.iter().all(|e| e.account != "refused-log"), "taken: its line left");
+    }
+
+    /// The same refusal three times, and the item waits an hour before its
+    /// next try: not sent at the next sync, its list still said as failed,
+    /// with the words that say it is tried less often; "Try again now" sends it.
+    #[test]
+    fn an_item_refused_the_same_way_waits_longer_and_is_still_said() {
+        let account = account("refused-wait");
+        let (dav, home) = Dav::start(&["plan"]);
+        dav.holds("plan", &["VTODO"]);
+        Homes { calendars: Some(home), contacts: None }.save(&account.id).unwrap();
+        sync_with(&client(), &account).unwrap();
+        let task = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VTODO\r\nUID:waits-1\r\nDTSTAMP:20261030T174138Z\r\nSUMMARY:Waits\r\nEND:VTODO\r\nEND:VCALENDAR\r\n";
+        std::fs::write(folder("refused-wait", "plan").join("waits.ics"), task).unwrap();
+        let puts = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let counted = Arc::clone(&puts);
+        dav.fault(move |r: &stand_in::Request| {
+            let ours = r.method == "PUT" && r.path.starts_with("/cal/plan/");
+            if ours {
+                counted.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            }
+            ours.then_some(Fault::Status(503))
+        });
+        for _ in 0..refused::PATIENCE {
+            sync_with(&client(), &account).unwrap();
+        }
+        assert_eq!(puts.load(std::sync::atomic::Ordering::Relaxed), refused::PATIENCE as usize);
+        let report = sync_with(&client(), &account).unwrap();
+        assert_eq!(puts.load(std::sync::atomic::Ordering::Relaxed), refused::PATIENCE as usize, "waits: not sent");
+        let [(Kind::Calendars, id, SyncError::Said(code, detail))] = report.failed.as_slice() else { panic!("{:?}", report.failed) };
+        assert_eq!((id.as_str(), *code), ("plan", crate::said::WAITING));
+        assert!(detail.starts_with("Waits (PUT ") && detail.ends_with(": 503)"), "{detail}");
+        let key = "calendars/refused-wait/plan/waits.ics";
+        let entry = refused::Log::load(&refused::Log::path(&state_dir())).get(key).cloned().unwrap();
+        assert_eq!((entry.tries, entry.next - entry.last), (refused::PATIENCE, 3600));
+        crate::unsent::retry(key).unwrap();
+        sync_with(&client(), &account).unwrap();
+        assert_eq!(puts.load(std::sync::atomic::Ordering::Relaxed), refused::PATIENCE as usize + 1, "tried again now");
     }
 
     /// F1: a calendar the server fails on, or whose connection drops, does

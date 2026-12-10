@@ -63,6 +63,7 @@
 use crate::files::Probe as _;
 use crate::SyncError;
 use crate::remote::{Item, Limits, Login, Server, encode_path};
+use sioul_core::refused::{self, Tried};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -735,7 +736,25 @@ pub(crate) fn step_with(state: &Path, pair: &Pair, login: &Login, device: &str, 
     }) {
         eprintln!("plain: {refused}");
     }
-    let mut work = Work { state, server: &server, pair, outcome: &mut outcome, folders: tree.folders.keys().cloned().collect(), journal: &mut journal, device, now_ms, done_deleted: BTreeSet::new(), done_moved: BTreeSet::new(), relist: false, skip: BTreeSet::new() };
+    let log_path = refused::Log::path(state);
+    let unsent = refused::Log::load(&log_path).entries.into_iter().filter(|e| e.place == refused::Place::Files && e.collection == pair.name).map(|e| (e.file.clone(), e)).collect();
+    let mut work = Work {
+        state,
+        server: &server,
+        pair,
+        outcome: &mut outcome,
+        folders: tree.folders.keys().cloned().collect(),
+        journal: &mut journal,
+        device,
+        now_ms,
+        done_deleted: BTreeSet::new(),
+        done_moved: BTreeSet::new(),
+        relist: false,
+        skip: BTreeSet::new(),
+        unsent,
+        refusals: Vec::new(),
+        went: Vec::new(),
+    };
     for (from, to, by_sioul) in &moves {
         work.move_there(from, to, *by_sioul, &mut there, here.get(to));
     }
@@ -806,6 +825,24 @@ pub(crate) fn step_with(state: &Path, pair: &Pair, login: &Login, device: &str, 
         }
     }
     let (done_deleted, done_moved, relist) = (std::mem::take(&mut work.done_deleted), std::mem::take(&mut work.done_moved), work.relist);
+    // What did not reach the server, written once: this step's refusals, the files agreed
+    // since, and those neither here nor known there any more let go.
+    let (refusals, went, unsent) = (std::mem::take(&mut work.refusals), std::mem::take(&mut work.went), std::mem::take(&mut work.unsent));
+    let kept: BTreeSet<String> = here.keys().chain(work.journal.files.keys()).cloned().collect();
+    if !refusals.is_empty() || went.iter().any(|k| unsent.contains_key(k)) || unsent.keys().any(|k| !kept.contains(k)) {
+        let name = pair.name.clone();
+        if let Err(e) = refused::change(&log_path, |log| {
+            for refusal in refusals {
+                log.refused(refusal, now);
+            }
+            for key in &went {
+                log.went(&refused::key(refused::Place::Files, &name, &name, key));
+            }
+            log.settle(refused::Place::Files, &name, &name, |e| kept.contains(&e.file));
+        }) {
+            eprintln!("plain: {e}");
+        }
+    }
     // Sioul's acts the server confirmed, let go; the others kept for the next step.
     let mut finished: BTreeSet<usize> = BTreeSet::new();
     let mut expanded: BTreeMap<usize, Vec<(String, String)>> = BTreeMap::new();
@@ -880,6 +917,11 @@ struct Work<'a> {
     relist: bool,
     /// Names left for the next step (a move that could not be asked).
     skip: BTreeSet<String>,
+    /// What did not reach the server, this folder's entries, by key (`sioul_core::refused`).
+    unsent: BTreeMap<String, refused::Entry>,
+    /// Refused this step, and agreed this step: written to the log once, at the end.
+    refusals: Vec<refused::Refusal>,
+    went: Vec<String>,
 }
 
 impl Work<'_> {
@@ -903,6 +945,32 @@ impl Work<'_> {
         let there = if there == key { String::new() } else { there.to_string() };
         self.journal.files.insert(key.to_string(), Seen { size: file.size, time: file.time, sha1, etag: etag.to_string(), here, there });
         self.journal.stuck.remove(key);
+        self.went.push(key.to_string());
+    }
+
+    /// A refusal of the server's, kept in the log of what did not reach it.
+    fn refused(&mut self, key: &str, tried: Tried, status: u16, request: &str) {
+        let what = match self.pair.name.as_str() {
+            "papers" => "paper",
+            "letters" => "letter",
+            _ => "note",
+        };
+        let title = key.rsplit('/').next().unwrap_or(key);
+        let title = title.rsplit_once('.').map_or(title, |(stem, _)| stem).to_string();
+        let name = self.pair.name.clone();
+        self.refusals.push(refused::Refusal { account: name.clone(), place: refused::Place::Files, collection: name, file: key.to_string(), what: what.into(), title, tried, status, request: request.to_string(), ..refused::Refusal::default() });
+    }
+
+    /// Not sent now: kept on this device only, or waiting after the same
+    /// refusal several times (said among the problems all the same).
+    fn held_back(&mut self, key: &str) -> bool {
+        let now = self.now_ms / 1000;
+        let Some(entry) = self.unsent.get(key).filter(|e| !e.due(now)) else { return false };
+        if !entry.held {
+            let line = format!("{key}: {}: {}", entry.request, entry.status);
+            self.outcome.problems.push(line);
+        }
+        true
     }
 
     /// The folders of `key` made there, those not there yet.
@@ -934,8 +1002,12 @@ impl Work<'_> {
         if bytes.len() as u64 != file.size || self.waits(file.size) {
             return;
         }
+        if self.held_back(key) {
+            return;
+        }
         let sha1 = sha1.cloned().unwrap_or_else(|| sha1_bytes(&bytes));
         let seen_etag = seen.clone().unwrap_or_default();
+        let tried = if seen.is_some() { Tried::Change } else { Tried::Send };
         if self.journal.stuck.get(key).is_some_and(|stuck| stuck.sha1 == sha1 && stuck.etag == seen_etag) {
             self.outcome.stuck.push(key.to_string());
             return;
@@ -966,11 +1038,15 @@ impl Work<'_> {
                     Ok(_) => {
                         self.journal.stuck.insert(key.to_string(), Stuck { sha1, etag: seen_etag });
                         self.outcome.stuck.push(key.to_string());
+                        self.refused(key, tried, 412, &format!("PUT {}", self.pair.file_url(&name)));
                     }
                     Err(e) => self.problem(key, e),
                 }
             }
-            Ok((status, _)) => self.problem(key, format!("PUT: {status}")),
+            Ok((status, _)) => {
+                self.refused(key, tried, status, &format!("PUT {}", self.pair.file_url(&name)));
+                self.problem(key, format!("PUT: {status}"));
+            }
             Err(failed) => self.problem(key, failed.words),
         }
     }
@@ -1171,7 +1247,10 @@ impl Work<'_> {
                 self.outcome.removed_there += 1;
             }
             Ok(412) => self.relist = true,
-            Ok(status) => self.problem(key, format!("DELETE: {status}")),
+            Ok(status) => {
+                self.refused(key, Tried::Remove, status, &format!("DELETE {}", self.pair.file_url(real)));
+                self.problem(key, format!("DELETE: {status}"));
+            }
             Err(e) => self.problem(key, e),
         }
     }
