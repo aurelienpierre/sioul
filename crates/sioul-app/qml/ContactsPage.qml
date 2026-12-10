@@ -799,6 +799,11 @@ Item {
                     width: list.width - 12
                     padding: 10
                     highlighted: page.openKey === row.modelData.key || (page.selecting && page.selected[row.modelData.key] === true)
+                    // Its words for a screen reader, which heard nothing of the row (accessibility pass 1):
+                    // its title and name, then its line (an address, a number).
+                    Accessible.name: [[row.modelData.title || "", row.modelData.name || ""].filter(t => t !== "").join(" "), row.modelData.detail || ""].filter(t => t !== "").join(", ")
+                    Accessible.selectable: page.selecting
+                    Accessible.selected: page.selecting && page.selected[row.modelData.key] === true
                     onClicked: {
                         if (page.selecting)
                             page.select(row.modelData.key, page.selected[row.modelData.key] !== true)
