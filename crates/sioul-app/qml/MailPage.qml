@@ -2355,7 +2355,12 @@ Item {
                         checkable: viewLine.modelData.kind !== "folders"
                         checked: page.viewChosen(viewLine.modelData)
                         leftPadding: viewLine.modelData.kind === "address" ? 18 : 10
-                        onTriggered: page.chooseView(viewLine.modelData)
+                        // A click toggles a checkable item and breaks its binding: the
+                        // tick is bound again, so it follows the view chosen, never the click.
+                        onTriggered: {
+                            page.chooseView(viewLine.modelData)
+                            viewLine.checked = Qt.binding(() => page.viewChosen(viewLine.modelData))
+                        }
                         ToolTip.visible: hovered && viewLine.modelData.kind === "threads"
                         ToolTip.text: page.sioul.text("set-mail-threads-help")
                         ToolTip.delay: 600
