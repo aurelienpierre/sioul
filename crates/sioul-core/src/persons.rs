@@ -12,7 +12,7 @@
 //! one, `me`, with nothing to fill.
 //!
 //! **The store**, `$XDG_DATA_HOME/sioul/persons.toml`, beside `links.toml`
-//! (format 1; every table keeps what a later version writes), each person a
+//! (format 2; every table keeps what a later version writes), each person a
 //! table named by its id, so that each of its fields travels on its own (an
 //! array's element would travel whole: two devices changing two fields of
 //! one person at once would lose one):
@@ -27,7 +27,13 @@
 //! born = 2014-05-12
 //! lives_with = true
 //! agents = false
+//! agents_health = false
 //! ```
+//!
+//! Format 2 (10 December 2026) adds `agents_health`, the switch "Health
+//! reaches AI agents": a format 1 file reads with it off, as nothing to
+//! migrate is written, and an older Sioul keeps it as written (`other`), so
+//! that the sharing carries it unchanged through a device still on 0.1.0.
 //!
 //! It travels in the settings part, each field of each person an entry, once
 //! every other device says it has the store (`sioul_sync::share::PERSONS`).
@@ -47,8 +53,13 @@
 //! is read so counts until corrected; nothing is written but the persons.
 //!
 //! **Agents**: each person is closed to AI agents until opened (`agents`);
-//! their papers are left out and counted, and others' health papers never
-//! reach an agent, whatever the switch (`kept_from_agents`).
+//! their papers are left out and counted. Their health (health papers, the
+//! health and dentist events and tasks of their agendas) reaches an agent
+//! only when they are open **and** their own switch for health is on
+//! (`agents_health`, off until turned on on their page): a switch set case by
+//! case, never a refusal written into Sioul (the owner's standing rule of 9
+//! December 2026, docs/persons.md). Sioul never turns either on by itself,
+//! and no agent can (`kept_from_agents`, `health_kept_agendas`).
 
 use crate::links::{self, Kind, LocalLinks};
 use crate::papers::Paper;
@@ -60,7 +71,7 @@ use std::path::{Path, PathBuf};
 /// The store's file, in Sioul's data folder.
 pub const FILE: &str = "persons.toml";
 /// The store's format.
-pub const FORMAT: u32 = 1;
+pub const FORMAT: u32 = 2;
 /// What `names_read` says once old texts were read on this device.
 pub const NAMES_READ: u32 = 1;
 /// What `circle_told` says once the notice that your people have a line of
@@ -157,6 +168,13 @@ pub struct Person {
     /// Open to AI agents; closed until opened on the person's page.
     #[serde(default)]
     pub agents: bool,
+    /// Their health reaches AI agents (format 2): their health papers, the
+    /// health and dentist events and tasks of their agendas. Off until turned
+    /// on on the person's page, and of no effect while the person is closed
+    /// (`health_open`). Not written while off: an older Sioul reads the file
+    /// as before, and keeps it as written when it is on (`other`).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub agents_health: bool,
     /// The last hand-over line said on a child's page (16, then 18): each
     /// said once, on every device (`handover`).
     #[serde(default, skip_serializing_if = "is_zero_u8")]
@@ -632,11 +650,18 @@ impl Persons {
         letters.iter().filter(|(id, addressee)| self.letter_for(id, addressee, local, own).iter().any(|p| !open(p))).map(|(id, _)| links::letter_uri(id)).collect()
     }
 
+    /// Whether a person's health reaches AI agents: open to agents and their
+    /// switch for health on (`Person::agents_health`). You always: your own
+    /// health follows its own rules (docs/mcp.md).
+    pub fn health_open(&self, id: &str) -> bool {
+        id == ME || self.get(id).is_some_and(|p| p.agents && p.agents_health)
+    }
+
     /// What never reaches an AI agent, by address (docs/mcp.md): the papers
     /// for a person not opened to agents, or for a name that is nobody's (a
     /// paper of two, when either is); health papers (a health card, a health
-    /// cover) of anyone but you, whatever the switch; and the closed persons'
-    /// own addresses. You are always open.
+    /// cover) of anyone whose health is not open to agents (`health_open`);
+    /// and the closed persons' own addresses. You are always open.
     pub fn kept_from_agents(&self, papers: &[Paper], local: &LocalLinks, own: &[String]) -> BTreeSet<String> {
         let open = |id: &str| id == ME || self.get(id).is_some_and(|p| p.agents);
         let mut kept: BTreeSet<String> = self.persons.iter().filter(|p| !open(&p.id)).map(|p| uri(&p.id)).collect();
@@ -644,7 +669,7 @@ impl Persons {
             let holders = self.holders_of(paper, local, own);
             let health = paper.kind.family() == "health";
             let closed = !holders.texts.is_empty() || holders.persons.iter().any(|id| !open(id));
-            if closed || (health && !holders.only_me()) {
+            if closed || (health && holders.persons.iter().any(|id| !self.health_open(id))) {
                 kept.insert(links::paper_uri(&paper.id));
             }
         }
@@ -813,6 +838,22 @@ impl Persons {
             .iter()
             .filter(|a| matches!(a.whose, Whose::Child | Whose::Partner | Whose::Parent | Whose::Someone))
             .filter(|a| a.person_id.is_empty() || self.get(&a.person_id).is_none_or(|p| !p.agents))
+            .map(|a| a.id.clone())
+            .collect()
+    }
+
+    /// The agendas whose health and dentist events and tasks are kept from AI
+    /// agents (docs/persons.md), by place: a child's, a partner's, another
+    /// parent's or someone's agenda whose person's health is not open to
+    /// agents (`health_open`), or that names nobody here. A child is no
+    /// special case: the child's own switches decide. Yours and those shared
+    /// with you by anyone else follow their own consent.
+    pub fn health_kept_agendas(&self, agendas: &[crate::agendas::Agenda]) -> BTreeSet<String> {
+        use crate::agendas::Whose;
+        agendas
+            .iter()
+            .filter(|a| matches!(a.whose, Whose::Child | Whose::Partner | Whose::Parent | Whose::Someone))
+            .filter(|a| a.person_id.is_empty() || a.person_id == ME || !self.health_open(&a.person_id))
             .map(|a| a.id.clone())
             .collect()
     }
@@ -1144,7 +1185,9 @@ mod tests {
         let written = std::fs::read_to_string(&path).unwrap();
         assert!(written.contains("born = 2014-05-12") && written.contains("since = 2019-06-01") && written.contains("[person.p1]") && !written.contains("id = "), "{written}");
         let again = Persons::read(&path).unwrap();
-        assert_eq!(again, persons, "{written}");
+        // Written in this version's format, everything else as it was read.
+        assert_eq!(again.format, FORMAT, "{written}");
+        assert_eq!(Persons { format: persons.format, ..again.clone() }, persons, "{written}");
         assert_eq!(again.other.get("later").and_then(|v| v.as_str()), Some("kept"));
         // A word a later version writes: unsaid here, kept as written.
         let later = Person { id: "p3".into(), relation: "co-resident".into(), ..Person::default() };
@@ -1346,6 +1389,74 @@ mod tests {
         let papers_kept: Vec<String> = kept.iter().filter(|u| u.starts_with("sioul:paper/")).map(|u| links::id_of(u)).collect();
         assert_eq!(papers_kept, ["joint", "lea-id", "odile-card", "stranger"]);
         assert!(kept.contains(&uri(&lea)) && !kept.contains(&uri(&odile)) && !kept.contains(&uri(ME)));
+    }
+
+    /// A person's health reaches agents by their own switch (the owner's
+    /// standing rule of 9 December 2026): kept while it is off, given once it
+    /// is on and the person is open, kept while the person is closed whatever
+    /// it says; a child's agenda follows the child's switches as anyone's.
+    #[test]
+    fn health_reaches_agents_by_the_person_s_own_switch() {
+        use crate::agendas::{Agenda, Said, Whose};
+        let mut persons = Persons::default();
+        let odile = persons.put(Person { name: "Odile".into(), relation: "parent".into(), agents: true, ..Person::default() });
+        let lea = persons.put(Person { name: "Léa".into(), relation: "child".into(), agents: true, agents_health: true, ..Person::default() });
+        let sam = persons.put(Person { name: "Sam".into(), relation: "child".into(), agents: false, agents_health: true, ..Person::default() });
+        let health = |id: &str, holder: &str| Paper { kind: crate::papers::Kind::HealthCard, ..paper(id, holder) };
+        let papers = [health("odile-card", "Odile"), health("lea-card", "Léa"), health("sam-card", "Sam"), health("my-card", ""), health("both", "Odile, Léa")];
+        let kept = persons.kept_from_agents(&papers, &LocalLinks::default(), &[]);
+        let papers_kept: Vec<String> = kept.iter().filter(|u| u.starts_with("sioul:paper/")).map(|u| links::id_of(u)).collect();
+        assert_eq!(papers_kept, ["both", "odile-card", "sam-card"], "switch off, or closed: kept; open with health on: given");
+        assert!(persons.health_open(&lea) && !persons.health_open(&odile) && !persons.health_open(&sam) && persons.health_open(ME));
+        let agenda = |id: &str, whose: Whose, person: &str| {
+            let collection = crate::vdir::Collection { kind: crate::vdir::Kind::Calendars, account: "a".into(), id: id.trim_start_matches("a/").into(), dir: PathBuf::from(format!("/nowhere/{id}")), name: id.into(), color: None, read_only: false, components: vec!["VEVENT".into()] };
+            let mut made = Agenda::of(&collection, &Said::default(), &crate::config::Config::default(), false, &|| true);
+            (made.id, made.whose, made.person_id) = (id.into(), whose, person.into());
+            made
+        };
+        let agendas = [agenda("a/lea", Whose::Child, &lea), agenda("a/sam", Whose::Child, &sam), agenda("a/odile", Whose::Parent, &odile), agenda("a/nobody", Whose::Child, ""), agenda("a/mine", Whose::Yours, ""), agenda("a/club", Whose::Shared, "")];
+        let health_kept: Vec<String> = persons.health_kept_agendas(&agendas).into_iter().collect();
+        assert_eq!(health_kept, ["a/nobody", "a/odile", "a/sam"], "a child is no special case: the child's own switches decide");
+    }
+
+    /// Format 2 adds `agents_health`: a format 1 file reads with it off and is
+    /// written back as format 2 without it while off; a file of format 2 read
+    /// by an older Sioul (a person as 0.1.0 reads it: the fields it knows,
+    /// the rest kept in `other`) is written back with the switch unchanged.
+    #[test]
+    fn the_health_switch_reads_off_from_format_1_and_survives_an_older_sioul() {
+        let dir = std::env::temp_dir().join(format!("sioul-persons-health-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join(FILE);
+        std::fs::write(&path, "format = 1\n\n[person.p-lea]\nname = \"Léa\"\nrelation = \"child\"\nagents = true\n").unwrap();
+        let mut store = Persons::read(&path).unwrap();
+        assert!(store.get("p-lea").is_some_and(|p| p.agents && !p.agents_health), "format 1: health off");
+        store.save(&path).unwrap();
+        let written = std::fs::read_to_string(&path).unwrap();
+        assert!(written.contains("format = 2") && !written.contains("agents_health"), "{written}");
+        store.get_mut("p-lea").unwrap().agents_health = true;
+        store.save(&path).unwrap();
+        let written = std::fs::read_to_string(&path).unwrap();
+        assert!(written.contains("agents_health = true"), "{written}");
+        // A person as an older Sioul reads it: the field it does not know kept as written.
+        #[derive(Serialize, Deserialize)]
+        struct Older {
+            #[serde(default)]
+            name: String,
+            #[serde(default)]
+            agents: bool,
+            #[serde(flatten)]
+            other: toml::Table,
+        }
+        #[derive(Serialize, Deserialize)]
+        struct OlderFile {
+            format: u32,
+            person: BTreeMap<String, Older>,
+        }
+        let older: OlderFile = toml::from_str(&written).unwrap();
+        let back = toml::to_string(&older).unwrap();
+        assert!(Persons::from(toml::from_str::<File>(&back).unwrap()).get("p-lea").is_some_and(|p| p.agents && p.agents_health), "{back}");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

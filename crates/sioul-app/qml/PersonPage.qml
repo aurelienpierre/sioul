@@ -539,6 +539,30 @@ Panel {
                     font.pixelSize: 12
                     color: page.theme.muted
                 }
+                // Their health, a switch of its own under it, while they are open (docs/persons.md):
+                // off until turned on, set case by case, never by Sioul nor by an agent.
+                Switch {
+                    objectName: "personAgentsHealth"
+                    visible: page.shown !== null && !page.shown.me && page.shown.agents === true
+                    Layout.topMargin: 4
+                    Layout.fillWidth: true
+                    text: page.sioul.text("person-agents-health")
+                    checked: page.shown !== null && page.shown.agents_health === true
+                    onToggled: {
+                        page.problem = page.sioul.setPersonAgentsHealth(page.personId, checked)
+                        page.reload()
+                    }
+                }
+                Label {
+                    objectName: "personAgentsHealthHelp"
+                    visible: page.shown !== null && !page.shown.me && page.shown.agents === true
+                    Layout.fillWidth: true
+                    text: page.sioul.text("person-agents-health-help")
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                    font.pixelSize: 12
+                    color: page.theme.muted
+                }
             }
         }
         RowLayout {

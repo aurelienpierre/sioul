@@ -65,7 +65,7 @@ pub fn papers(s: &Session, _args: &Args) -> Result<Answer, String> {
     let (consent, loaded) = consent(s);
     let today = sioul_core::zone::now().date();
     let before = wallet.papers.len();
-    // A paper is in no project unless tied to one; a closed person's, and others' health papers, are kept (`access::of`).
+    // A paper is in no project unless tied to one; a closed person's, and the health papers of one whose health is not open, are kept (`access::of`).
     let shown: Vec<&papers::Paper> = wallet.papers.iter().filter(|p| consent.allows(&links::paper_uri(&p.id))).collect();
     // Whom each is for, by address: the persons opened to agents, and you (`sioul:person/me`).
     let own: Vec<String> = s.config.every_account().filter_map(|a| a.name.clone()).collect();

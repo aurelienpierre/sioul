@@ -50,6 +50,8 @@ Item {
         signal linksChanged
 
         property var agents: []
+        property var health: []
+        property bool leaOpen: false
         property var opened: []
         // A person made elsewhere (an agenda's role, another device), when a test says so.
         property bool noe: false
@@ -76,7 +78,7 @@ Item {
                 return JSON.stringify({ id: "me", me: true, name: "persons-you", full_name: "", relation: "me", line: "", born: "", lives_with: false, agents: true, holds_papers: true, of: [], papers: [], cards: [] })
             return JSON.stringify({
                 id: "p-lea", me: false, name: "Léa", full_name: "Léa Martin", relation: "child",
-                line: "Child · 12 · lives with you", born: "2014-05-12", lives_with: true, agents: false, holds_papers: true, of: [],
+                line: "Child · 12 · lives with you", born: "2014-05-12", lives_with: true, agents: mock.leaOpen, agents_health: false, holds_papers: true, of: [],
                 papers: [{ id: "lea-id", title: "Identity card with a long name to wrap on a phone", kind_label: "Identity card", line: "valid until Monday 3 May 2027", standing: "valid", persons: ["p-lea"] },
                          { id: "lea-school", title: "School insurance", kind_label: "Insurance", line: "valid until Wednesday 30 June 2027: time to renew it", standing: "renew", persons: ["p-lea"] }],
                 cards: [{ uid: "c-lea", key: "/stand-in/lea.vcf", name: "Léa Martin", detail: "lea@example.org" }],
@@ -111,6 +113,10 @@ Item {
         }
         function setPersonAgents(id, on) {
             mock.agents.push(id + "=" + on)
+            return ""
+        }
+        function setPersonAgentsHealth(id, on) {
+            mock.health.push(id + "=" + on)
             return ""
         }
         function linkPersonCard(id, uid, linked) {
@@ -249,6 +255,22 @@ Item {
             agents.click()
             compare(mock.agents[mock.agents.length - 1], "p-lea=true")
             compare(past(person, []).join("; "), "", "nothing past 412 points")
+            verify(!find(person, "personAgentsHealth").visible, "health has its own switch, shown once the person is open")
+        }
+
+        // Health reaches agents by a switch of its own, under "Open to AI agents" (9 December 2026).
+        function test_an_open_person_s_health_has_its_own_switch() {
+            mock.leaOpen = true
+            person.personId = ""
+            person.personId = "p-lea"
+            waitForRendering(person)
+            const health = find(person, "personAgentsHealth")
+            verify(health.visible && !health.checked, "off until turned on")
+            verify(find(person, "personAgentsHealthHelp").visible, "what it means, under it")
+            health.click()
+            compare(mock.health[mock.health.length - 1], "p-lea=true")
+            compare(past(person, []).join("; "), "", "nothing past 412 points")
+            mock.leaOpen = false
         }
 
         // One of your people (20 November 2026): a line, the door to What reaches you, and each
