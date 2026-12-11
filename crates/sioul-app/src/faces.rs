@@ -75,8 +75,9 @@ pub(crate) fn picture(shared: &Shared, faces: &Faces, address: &str, file: &str)
     faces.picture(address)
 }
 
-/// Whether pictures from the web may come on the network this device is on.
-fn network_allows(config: &sioul_core::config::Config) -> bool {
+/// Whether pictures from the web may come on the network this device is on:
+/// the senders' pictures, and a message's own without a click (review S3).
+pub(crate) fn network_allows(config: &sioul_core::config::Config) -> bool {
     let metered = if cfg!(target_os = "android") { crate::spam::phone_power().metered } else { sioul_sync::power::kept_power().and_then(|p| p.metered) };
     config.mail.pictures_on(metered == Some(true))
 }

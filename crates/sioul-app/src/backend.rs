@@ -6152,7 +6152,11 @@ fn message_view(key: &str, fetched: HashMap<String, Vec<u8>>) -> Option<view::Me
         shown.images = world.config.mail.images();
         shown.images_trusted = shown.images_trusted && !matches!(shown.role, Some(sioul_core::folders::Role::Junk | sioul_core::folders::Role::Trash));
         shown.images_sender = shown.images_sender && shown.images_trusted && shown.sender_judgeable && !shown.from_address.is_empty();
-        shown.images_auto = shown.images_trusted && (shown.images == "always" || (shown.images == "ask" && shown.images_sender && world.config.mail.images_always_from(&shown.from_address)));
+        // Without a click only over the networks Mail's settings allow pictures on
+        // (`[mail] pictures_network`, as the faces); "Load them" still brings them.
+        shown.images_auto = shown.images_trusted
+            && (shown.images == "always" || (shown.images == "ask" && shown.images_sender && world.config.mail.images_always_from(&shown.from_address)))
+            && crate::faces::network_allows(&world.config);
         shown.unsubscribe = mail::unsubscribe_view(&world.config, &world.senders, &triaged);
         // Sent and not delivered: the delivery report tied to it, which the mark opens (`view::undelivered`).
         if !shown.uri.is_empty() {
