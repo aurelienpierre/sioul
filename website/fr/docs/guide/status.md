@@ -66,7 +66,7 @@ Sur un téléphone, des parties de Sioul manquent ou diffèrent : les sites ne
 | Les agendas, contacts et Google Tasks de Google | oui | oui | non | l’API Calendar de Google et Google Tasks |
 | Les [contacts](contacts.md) sur CardDAV, et la carte | oui | oui | Murena (Nextcloud), utilisé chaque jour | Radicale |
 | Les [notes](notes.md), à côté d’Obsidian et de Nextcloud Notes | oui | oui | utilisées chaque jour sur un ordinateur et un téléphone | des fichiers écrits comme chaque programme les écrit |
-| La liste à cocher d’une note, cochée pendant la lecture | oui | noui | inconnu | — |
+| La liste à cocher d’une note, cochée pendant la lecture | oui | oui | inconnu | — |
 
 ## Votre temps, vos appareils, votre attention {#attention}
 
@@ -81,11 +81,11 @@ Sur un téléphone, des parties de Sioul manquent ou diffèrent : les sites ne
 | Les notifications des autres applications retenues sur un téléphone Android | oui | oui | sur un téléphone (8 octobre 2026) | — |
 | Les [SMS](texts.md) lus sur un ordinateur | oui | oui | inconnu | — |
 | Un SMS répondu ou un MMS envoyé depuis un ordinateur, par le téléphone | oui | oui | jamais | — |
-| Un réveil qui ne sonne que sur un appareil | oui | noui | inconnu | — |
+| Un réveil qui ne sonne que sur un appareil | oui | oui | inconnu | — |
 | Le [partage entre vos appareils](sharing.md), par un dossier que votre application de synchronisation porte | oui | oui | entre un ordinateur et un téléphone, chaque jour ; eDrive de Murena sur un téléphone | un simulateur d’applications de synchronisation |
 | Le partage tenu à jour avec un Nextcloud par Sioul lui-même | oui | oui | pas sur un vrai serveur | les tests |
-| Ce que Sioul garde sur un ordinateur, scellé sur son disque | oui | noui | utilisé chaque jour sur un ordinateur Linux depuis le 28 novembre 2026 | — |
-| La même chose sur un téléphone ou une tablette, si vous le choisissez | oui | noui | pas encore utilisé sur un téléphone | un banc d’essai à la façon d’un téléphone, dans les tests |
+| Ce que Sioul garde sur un ordinateur, scellé sur son disque | oui | oui | utilisé chaque jour sur un ordinateur Linux depuis le 28 novembre 2026 | — |
+| La même chose sur un téléphone ou une tablette, si vous le choisissez | oui | oui | pas encore utilisé sur un téléphone | un banc d’essai à la façon d’un téléphone, dans les tests |
 
 ## L’argent, le travail et les papiers {#money}
 
@@ -93,10 +93,10 @@ Sur un téléphone, des parties de Sioul manquent ou diffèrent : les sites ne
 |---|---|---|---|---|
 | Les [budgets](budgets.md), les comptes bancaires et les exports de votre banque | oui | oui | inconnu | les tests |
 | Les [projets, le temps et les factures](time.md), avec Factur-X | oui | oui | inconnu | les factures de chaque pays vérifiées par un validateur extérieur (Mustang) dans les tests |
-| Les clients comme choses à part entière, scellés sur le disque d’un ordinateur | oui | noui | inconnu | — |
+| Les clients comme choses à part entière, scellés sur le disque d’un ordinateur | oui | oui | inconnu | — |
 | Les [papiers](papers.md), et leurs renouvellements | oui | oui | inconnu | — |
 | Les [stocks](supplies.md), et les tâches faites à partir des courriels d’une boutique | oui | oui | inconnu | — |
-| Les lots d’un stock (chaque lot ou boîte arrivé), son code lu dans une image ou par l’appareil photo d’un téléphone | oui | noui | inconnu | les tests |
+| Les lots d’un stock (chaque lot ou boîte arrivé), son code lu dans une image ou par l’appareil photo d’un téléphone | oui | oui | inconnu | les tests |
 
 ## Les règles {#rules}
 
@@ -116,7 +116,7 @@ Sur un téléphone, des parties de Sioul manquent ou diffèrent : les sites ne
 | Les sites sur un téléphone, dans un écran de Sioul ou dans votre navigateur | oui | oui | inconnu | — |
 | Les identifiants de Bitwarden, sur un ordinateur | oui | oui | un vrai coffre, utilisé chaque jour (6 octobre 2026) | les valeurs de test de Bitwarden |
 | Bitwarden ouvert avec une clé de sécurité sur un téléphone | non | non | — | — |
-| Les [signets](bookmarks.md), pages et listes capturées, sur un ordinateur | oui | noui | inconnu | les tests |
+| Les [signets](bookmarks.md), pages et listes capturées, sur un ordinateur | oui | oui | inconnu | les tests |
 | [Un agent d’IA](ai-agent.md) (`sioul mcp`) dans Claude Code, sous Linux | oui | oui | connexion essayée (10 novembre 2026) ; travail entier : utilisé chaque jour depuis, sur un ordinateur Linux. Qu’un projet fermé ne laisse rien dans aucune réponse, et que les codes et les numéros de compte restent masqués, n’a jamais été vérifié par un essai sur de vraies données | les tests du serveur MCP |
 | Le même dans Claude Desktop sous Windows | oui | oui | connexion essayée (8 décembre 2026 : ses outils listés, un outil de lecture a répondu). Une séance qui configurait Sioul par lui a trouvé des réglages qu’un agent ne pouvait pas changer ([ticket 3](https://github.com/aurelienpierre/sioul/issues/3), outils ajoutés dans la 0.2.6) ; travail entier depuis : pas essayé | — |
 | Le même dans Claude Desktop sous macOS, ou un autre client MCP | oui | oui | pas essayé | — |
@@ -130,7 +130,7 @@ Les extensions sont indépendantes et non officielles : ni Planity ni aucune p
 |---|---|---|---|---|
 | Les extensions, offertes par une liste reconnue à sa provenance, le dépôt des extensions sur GitHub (signée à la main jusqu’en décembre 2026) | oui | oui | la liste signée lue et vérifiée, sur un ordinateur et un téléphone ; la liste reconnue à sa provenance : inconnu | la provenance, les redirections, les empreintes et les numéros, face à un web simulé |
 | Les rendez-vous et les clients de Planity (Planity 0.2.5) | oui | oui | un vrai compte Planity Pro, sous Linux, Windows et Android, chaque jour depuis le 26 novembre 2026 ; Planity 0.2.5 sur le téléphone depuis le 8 décembre 2026 | des réponses enregistrées |
-| Un rendez-vous Planity lié à la fiche de sa cliente ou de son client | oui | noui | inconnu | — |
+| Un rendez-vous Planity lié à la fiche de sa cliente ou de son client | oui | oui | inconnu | — |
 | L’emploi du temps Skolengo (depuis Skolengo 0.1.0) | oui | oui | une vraie plateforme scolaire, sous Android et Windows, décembre 2026, sans problème signalé | des réponses enregistrées |
 | L’année scolaire entière de Skolengo et ses vacances, événements annulés gardés (Skolengo 0.2.0) | oui | oui | inconnu | des réponses enregistrées, et les vraies réponses du ministère pour deux académies |
 
