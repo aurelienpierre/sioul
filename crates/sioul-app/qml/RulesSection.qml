@@ -52,7 +52,6 @@ Rectangle {
     Accessible.name: [head.section.name, head.sioul.textCounted("rules-head-rules", head.count)].concat(head.off > 0 ? [head.sioul.textCounted("rules-head-off", head.off)] : []).concat([head.sioul.text(head.open ? "rules-head-open" : "rules-head-closed")]).join(", ")
     Accessible.onPressAction: head.toggled()
     Accessible.onToggleAction: head.toggled()
-    Accessible.onShowMenuAction: head.menuAsked(24, head.height)
 
     HoverHandler {
         id: hover
