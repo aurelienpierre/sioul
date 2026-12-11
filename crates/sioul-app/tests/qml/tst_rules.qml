@@ -459,13 +459,14 @@ Item {
             const first = tab.shown.filter(r => r.section === "message")[0].id
             table.goTo(lineOf(first))
             compare(tab.shown[table.current].id, first)
-            // The answer after the switch: that rule now off, last of its section's rows.
+            // The answer after a change made elsewhere: that rule now does something else, last of
+            // its section's rows.
             const view = JSON.parse(JSON.stringify(mock.view))
-            view.rows.find(r => r.id === first).on = false
+            Object.assign(view.rows.find(r => r.id === first), { on: false, then: "tie it to the project Zebra" })
             mock.answered("rules-view ", JSON.stringify(mock.sectioned(view)))
             const mail = tab.shown.filter(r => r.section === "message")
             compare(mail[mail.length - 1].id, first)
-            compare(tab.shown[table.current].id, first, "still on the rule switched")
+            compare(tab.shown[table.current].id, first, "still on the rule changed")
             mock.answered("rules-view ", JSON.stringify(mock.sectioned(mock.view)))
         }
 
@@ -543,6 +544,8 @@ Item {
             verify(tab.line("r1") === null && tab.shown.every(r => r.section !== "message"), "closed: its rows gone")
             verify(tab.head("message") !== null, "its head stays")
             compare(mock.numbers["rules-open.message"], 2, "remembered closed on this device")
+            // The lines made again: laid out before the next click lands on one.
+            waitForRendering(tab)
             mouseClick(tab.head("message"))
             verify(tab.line("r1") !== null)
             compare(mock.numbers["rules-open.message"], 1)
@@ -559,6 +562,7 @@ Item {
             keyClick(Qt.Key_Return, Qt.ShiftModifier)
             compare(openIds(), "reach", "Shift+Enter")
             tab.openAll(true)
+            waitForRendering(tab)
             mouseClick(tab.head("message"), 10, 10, Qt.RightButton)
             const menu = tab.headsMenu
             tryVerify(() => menu.opened)
@@ -578,6 +582,7 @@ Item {
             verify(tab.shown.length === 0 && tab.lines.length === 4 && tab.lines.every(l => l.head), "every head, no row")
             find(tab, "rulesOpenAll").activated()
             compare(tab.shown.length, 8)
+            waitForRendering(tab)
             mouseClick(tab.head("call"), 10, 10, Qt.RightButton)
             const menu = tab.headsMenu
             tryVerify(() => menu.opened)
@@ -1890,6 +1895,7 @@ Item {
             verify(fold.visible && !fold.open, "folded")
             compare(fold.title, "rules-presets-fold 2")
             const what = find(form.contentItem, "ruleWhat")
+            waitForRendering(form.contentItem)
             verify(fold.mapToItem(form.contentItem, 0, 0).y > what.mapToItem(form.contentItem, 0, 0).y, "at the foot, under what happens")
             fold.want(true)
             form.close()
@@ -1922,6 +1928,7 @@ Item {
         // "Add a rule under Mail…" in a section's menu: the card with mail chosen, its presets one
         // press away.
         function test_a_section_s_menu_adds_a_rule_about_its_type() {
+            waitForRendering(tab)
             mouseClick(tab.head("message"), 10, 10, Qt.RightButton)
             const menu = tab.headsMenu
             tryVerify(() => menu.opened)
