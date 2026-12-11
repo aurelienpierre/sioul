@@ -586,7 +586,7 @@ ColumnLayout {
         }
         if (tab.window && asked.said !== "") {
             tab.window.undoMore = { line: asked.said, more: tab.sioul.text("rules-landed-hidden") }
-            tab.window.undoShow = { line: asked.said, show: () => tab.showLanded(row.id) }
+            tab.window.undoShow = { line: asked.said, show: () => tab.showLanded(row.id), page: tab }
         }
     }
     function showLanded(id) {
@@ -651,6 +651,13 @@ ColumnLayout {
     Component.onCompleted: {
         tab.reload()
         tab.sioul.takePrivateRulePreviews()
+    }
+    // The page left within the status line's ten seconds: its "Show it" goes with it.
+    Component.onDestruction: {
+        if (tab.window && tab.window.undoShow && tab.window.undoShow.page === tab) {
+            tab.window.undoShow = null
+            tab.window.undoMore = null
+        }
     }
     // The rows moved (sorted, narrowed, read again): the keyboard stays on its rule.
     onShownChanged: table.follow()
