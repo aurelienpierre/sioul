@@ -485,7 +485,7 @@ mod tests {
                 None if self.answers.keys().any(|k| origin(k) == origin(url)) => Raw { status: 404, location: None, content_type: "text/html".into(), body: b"<html>Not found</html>".to_vec() },
                 None => return None,
             };
-            (raw.body.len() as u64 <= limit).then_some(raw)
+            (u64::try_from(raw.body.len()).unwrap_or(u64::MAX) <= limit).then_some(raw)
         }
         fn public(&self, host: &str) -> bool {
             public_name(host) && !self.private.iter().any(|p| p == host)
@@ -552,6 +552,27 @@ mod tests {
             .page("https://login.desk.example/auth/login/", r#"<link rel="shortcut icon" href="img/icon.png">"#)
             .file("https://login.desk.example/auth/login/img/icon.png", "image/png", PNG);
         assert_eq!(kept_bytes(&fetch_domain_with(&web, "desk.example", &dir).unwrap()), PNG);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A sender's host that does not answer; its registrable domain sends to
+    /// `www.`, whose page refuses programs (a 403) while its `/favicon.ico`
+    /// answers; the bare domain's `/favicon.ico` sends to the home page. The
+    /// host gives nothing, the domain gives the icon found where its page's
+    /// redirects led, kept under the domain's name.
+    #[test]
+    fn a_refusing_page_after_a_redirect_still_gives_its_icon() {
+        let dir = folder("refusing");
+        let web = Sites::default()
+            .moved("https://postbank-one.example/", "https://www.postbank-one.example/")
+            .moved("https://postbank-one.example/favicon.ico", "https://www.postbank-one.example/")
+            .status("https://www.postbank-one.example/", 403)
+            .file("https://www.postbank-one.example/favicon.ico", "image/x-icon", ICO);
+        assert!(fetch_domain_with(&web, "messages.postbank-one.example", &dir).is_err(), "the host does not answer");
+        assert!(cached(&dir, "messages.postbank-one.example").is_none());
+        let path = fetch_domain_with(&web, "postbank-one.example", &dir).unwrap();
+        assert_eq!(path, dir.join("postbank-one.example.ico"));
+        assert_eq!(kept_bytes(&path), ICO);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
