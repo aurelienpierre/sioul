@@ -2846,6 +2846,16 @@ pub mod qobject {
         #[qinvokable]
         fn rules_migrate_plan(self: &Sioul) -> QString;
 
+        /// A project's mail card over its rules (JSON: {blocks: [{id, on, lists, sentence,
+        /// rule, route}], others: [{id, on, sentence}], routes, readOnly}).
+        #[qinvokable]
+        fn project_mail(self: &Sioul, project: &QString) -> QString;
+
+        /// A block of a project's mail card written (its lists, JSON by field), or a new one
+        /// made (`id` empty), with Undo in the status line; {id, error} as JSON.
+        #[qinvokable]
+        fn set_project_mail(self: Pin<&mut Sioul>, project: &QString, id: &QString, lists: &QString) -> QString;
+
         /// The older settings converted into rules, as one act, said with Undo.
         #[qinvokable]
         fn rules_migrate(self: Pin<&mut Sioul>);
@@ -11225,6 +11235,14 @@ impl qobject::Sioul {
 
     fn rules_migrate_plan(&self) -> QString {
         QString::from(&crate::wiring::migrate_plan())
+    }
+
+    fn project_mail(&self, project: &QString) -> QString {
+        QString::from(&crate::wiring::project_mail(&self.shared(), &project.to_string()))
+    }
+
+    fn set_project_mail(self: Pin<&mut Self>, project: &QString, id: &QString, lists: &QString) -> QString {
+        QString::from(&crate::wiring::set_project_mail(&self.qt_thread(), &self.shared(), &project.to_string(), &id.to_string(), &lists.to_string()))
     }
 
     fn rules_migrate(self: Pin<&mut Self>) {

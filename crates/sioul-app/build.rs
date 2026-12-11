@@ -164,6 +164,7 @@ fn main() {
         "qml/ThingActions.qml",
         "qml/LinkPicker.qml",
         "qml/ProjectsPage.qml",
+        "qml/ProjectMail.qml",
         "qml/ProjectDialog.qml",
         "qml/TimePage.qml",
         "qml/TimeDialog.qml",

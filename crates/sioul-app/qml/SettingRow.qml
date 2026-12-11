@@ -32,9 +32,6 @@ ColumnLayout {
     signal save(string key, var value, var shown)
     // Another row of the panel asked for (a calendar of busy blocks opens Your availability).
     signal goTo(string key)
-    // A project's route asks for its form of a task made of each message
-    // (RouteTask.qml): its switch turned on, or its Change… (`route` as its row has it).
-    signal routeTask(var route)
     // What the panel shows changed behind its back (lists left, the vault locked): its rows read again.
     signal changedElsewhere()
     // The vault's state as the card that holds a "vault" row reads it ("locked", "unlocked"),
@@ -1403,186 +1400,22 @@ ColumnLayout {
         }
     }
 
-    // A project's routes: each a few lines, comma-separated words.
+    // A project's mail: its rules as blocks (ProjectMail.qml), edited here and on the Rules page alike.
     Loader {
         active: field.setting.kind === "routes"
         visible: active
         Layout.fillWidth: true
 
-        sourceComponent: Component {
-            ColumnLayout {
-                id: routesColumn
-
-                // The project's models of task, each in one line (`routetasks::models`), by id.
-                readonly property string projectId: field.setting.key.replace(/^project\./, "").replace(/\.routes$/, "")
-                readonly property var models: field.setting.kind === "routes" && field.sioul.routeModels !== undefined ? JSON.parse(field.sioul.routeModels(routesColumn.projectId) || "[]") : []
-
-                spacing: 8
-
-                Repeater {
-                    model: field.setting.kind === "routes" ? field.setting.value : []
-
-                    delegate: Rectangle {
-                        id: route
-
-                        required property var modelData
-                        required property int index
-
-                        // The model it makes, when it makes tasks: {id, name, summary, missing}; null for none.
-                        readonly property var makes: (route.modelData.makes || "") === "" ? null : (routesColumn.models.find(m => m.id === route.modelData.makes) || { id: route.modelData.makes, name: "", summary: "", missing: false })
-
-                        function changed(part, text) {
-                            const all = JSON.parse(JSON.stringify(field.setting.value))
-                            all[route.index][part] = text.split(",").map(t => t.trim()).filter(t => t !== "")
-                            field.save(field.setting.key, all, field.setting.value)
-                        }
-
-                        // It takes mail only, makes no task any more: its model stays on the project.
-                        function unmake() {
-                            const all = JSON.parse(JSON.stringify(field.setting.value))
-                            all[route.index].makes = ""
-                            field.save(field.setting.key, all, field.setting.value)
-                        }
-
-                        Layout.fillWidth: true
-                        implicitHeight: routeColumn.implicitHeight + 16
-                        radius: field.theme.radius
-                        color: "transparent"
-                        border.color: field.theme.line
-
-                        ColumnLayout {
-                            id: routeColumn
-
-                            anchors.fill: parent
-                            anchors.margins: 8
-                            spacing: 4
-
-                            RowLayout {
-                                Layout.fillWidth: true
-
-                                Label {
-                                    Layout.fillWidth: true
-                                    text: field.sioul.text("set-route") + " " + (route.index + 1)
-                                    color: field.theme.muted
-                                }
-                                ToolButton {
-                                    visible: route.modelData.retired !== true
-                                    text: "×"
-                                    Accessible.name: field.sioul.text("ui-delete")
-                                    onClicked: field.save(field.setting.key, field.setting.value.filter((r, i) => i !== route.index), field.setting.value)
-                                }
-                            }
-                            // A rule does its work now: changed there, its words shown here only.
-                            Label {
-                                objectName: "routeRetired"
-                                visible: route.modelData.retired === true
-                                Layout.fillWidth: true
-                                text: field.sioul.text("set-route-retired")
-                                textFormat: Text.PlainText
-                                wrapMode: Text.Wrap
-                                color: field.theme.muted
-                            }
-                            Link {
-                                objectName: "routeOpenRule"
-                                visible: route.modelData.retired === true
-                                Layout.fillWidth: true
-                                theme: field.theme
-                                text: field.sioul.text("set-route-open-rule")
-                                // The Rules page at this project's rules (`project.<id>.routes`), not the whole list.
-                                onActivated: field.sioul.reminderOpened("settings:rules.project:" + field.setting.key.replace(/^project\./, "").replace(/\.routes$/, ""), "", "")
-                            }
-                            Repeater {
-                                model: [["from_domains", "set-route-domains"], ["from_addresses", "set-route-addresses"], ["subject_contains", "set-route-subject"], ["text_contains", "set-route-text"], ["attachment_contains", "set-route-attachments"]]
-
-                                delegate: ColumnLayout {
-                                    id: part
-
-                                    required property var modelData
-
-                                    // Read-only where a rule does the route's work.
-                                    enabled: route.modelData.retired !== true
-                                    Layout.fillWidth: true
-                                    spacing: 1
-
-                                    Label {
-                                        text: field.sioul.text(part.modelData[1])
-                                        font.pixelSize: 12
-                                        color: field.theme.muted
-                                    }
-                                    TextField {
-                                        Layout.fillWidth: true
-                                        text: (route.modelData[part.modelData[0]] || []).join(", ")
-                                        placeholderText: field.sioul.text("set-route-comma")
-                                        onEditingFinished: {
-                                            if (text !== (route.modelData[part.modelData[0]] || []).join(", "))
-                                                route.changed(part.modelData[0], text)
-                                        }
-                                    }
-                                }
-                            }
-                            // Make a task of each message (docs/notes-folder.md, "Routes that make tasks"):
-                            // on, its form opens; made, what each task is in one line, Change… beside.
-                            WrapCheckBox {
-                                id: makesBox
-
-                                objectName: "routeMakes:" + route.index
-                                Layout.fillWidth: true
-                                text: field.sioul.text("routetasks-switch")
-                                checked: route.makes !== null
-                                onClicked: {
-                                    makesBox.checked = Qt.binding(() => route.makes !== null)
-                                    if (route.makes === null)
-                                        field.routeTask(route.modelData)
-                                    else
-                                        route.unmake()
-                                }
-                            }
-                            RowLayout {
-                                visible: route.makes !== null
-                                Layout.fillWidth: true
-                                spacing: 6
-
-                                Label {
-                                    objectName: "routeMakesLine:" + route.index
-                                    Layout.fillWidth: true
-                                    text: route.makes ? [route.makes.name, route.makes.summary].filter(t => t !== "").join(" · ") : ""
-                                    textFormat: Text.PlainText
-                                    wrapMode: Text.Wrap
-                                    font.pixelSize: 13
-                                    color: field.theme.text
-                                }
-                                Button {
-                                    objectName: "routeMakesChange:" + route.index
-                                    flat: true
-                                    text: field.sioul.text("supplies-change")
-                                    onClicked: field.routeTask(route.modelData)
-                                }
-                            }
-                            Label {
-                                objectName: "routeMakesMissing:" + route.index
-                                visible: route.makes !== null && route.makes.missing === true
-                                Layout.fillWidth: true
-                                text: field.sioul.text("routetasks-days-missing-line")
-                                wrapMode: Text.Wrap
-                                font.pixelSize: 13
-                                color: field.theme.muted
-                            }
-                        }
-                    }
-                }
-                Button {
-                    implicitWidth: implicitContentWidth + leftPadding + rightPadding
-                    flat: true
-                    text: "+  " + field.sioul.text("set-route-add")
-                    onClicked: field.save(field.setting.key, field.setting.value.concat([{ from_domains: [], from_addresses: [], subject_contains: [], text_contains: [], attachment_contains: [] }]), field.setting.value)
-                }
-            }
+        sourceComponent: ProjectMail {
+            sioul: field.sioul
+            theme: field.theme
+            project: field.setting.key.replace(/^project\./, "").replace(/\.routes$/, "")
         }
     }
 
     Label {
         // The blocks say their sentence first themselves.
-        visible: text !== "" && field.setting.kind !== "spam" && field.setting.kind !== "filters" && field.setting.kind !== "agendas" && field.setting.kind !== "addressbooks" && field.setting.kind !== "availability" && field.setting.kind !== "conflicts" && field.setting.kind !== "topics" && field.setting.kind !== "taglooks" && field.setting.kind !== "leavespam" && field.setting.kind !== "invoicing" && field.setting.kind !== "needs" && field.setting.kind !== "textssending" && field.setting.kind !== "mapsearch"
+        visible: text !== "" && field.setting.kind !== "routes" && field.setting.kind !== "spam" && field.setting.kind !== "filters" && field.setting.kind !== "agendas" && field.setting.kind !== "addressbooks" && field.setting.kind !== "availability" && field.setting.kind !== "conflicts" && field.setting.kind !== "topics" && field.setting.kind !== "taglooks" && field.setting.kind !== "leavespam" && field.setting.kind !== "invoicing" && field.setting.kind !== "needs" && field.setting.kind !== "textssending" && field.setting.kind !== "mapsearch"
         Layout.fillWidth: true
         text: field.setting.kind === "note" ? field.setting.help.split("\n").filter(line => line !== "").map(line => "•  " + line).join("\n") : field.setting.help
         textFormat: Text.PlainText

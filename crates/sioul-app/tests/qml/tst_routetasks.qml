@@ -3,11 +3,9 @@
 
 // Routes that make a task of each message (docs/notes-folder.md, "Routes
 // that make tasks"), at a phone's width, 412 points, on a stand-in for
-// Sioul. The routes' editor (SettingRow.qml's "routes" kind): "Make a task
-// of each message" on a route asks for its form, a route that makes tasks
-// says its model in one line with Change…, and says when its number of
-// business days is missing; off, the route keeps its words and makes
-// nothing. The form (RouteTask.qml): filled from a message (its sender, its
+// Sioul. A project's mail is a card over its rules since 11 December 2026
+// (ProjectMail.qml, tst_projects.qml); the form remains for a message's
+// "Make a task of mail like this…". The form (RouteTask.qml): filled from a message (its sender, its
 // subject's words between brackets, its project), the date asked filled
 // with 3, the title a message gets; saved, what it sends; "Also for the 2
 // messages already here" only when asked; a new project named in place;
@@ -77,22 +75,6 @@ Item {
     property var asked: []
     property var saved: []
 
-    Flickable {
-        anchors.fill: parent
-        contentHeight: row.implicitHeight
-
-        SettingRow {
-            id: row
-
-            width: root.width
-            setting: ({ key: "project.gift-cards.routes", kind: "routes", label: "set-routes", help: "set-routes-help", group: "", section: "", choices: [], min: 0, max: 0, step: 1, unit: "", value: root.routes })
-            sioul: mock
-            theme: testTheme
-            onRouteTask: route => root.asked.push(route)
-            onSave: (key, value, shown) => root.saved.push({ key: key, value: value })
-        }
-    }
-
     RouteTask {
         id: form
 
@@ -141,41 +123,6 @@ Item {
             root.asked = []
             root.saved = []
             form.close()
-            waitForRendering(row)
-        }
-
-        // A route that makes tasks: its box ticked, its model in one line, Change… beside.
-        function test_a_route_that_makes_tasks_says_its_model() {
-            tryVerify(() => find(row, "routeMakes:0") !== null)
-            verify(find(row, "routeMakes:0").checked)
-            verify(!find(row, "routeMakes:1").checked)
-            const line = find(row, "routeMakesLine:0")
-            verify(line.visible && line.text.indexOf("Send a gift card · Asked three business days after the mail") === 0, line.text)
-            verify(!find(row, "routeMakesMissing:0").visible)
-            // Written by hand without its number: said.
-            verify(find(row, "routeMakesMissing:2").visible)
-            compare(find(row, "routeMakesMissing:2").text, "routetasks-days-missing-line")
-            mouseClick(find(row, "routeMakesChange:0"))
-            compare(root.asked.length, 1)
-            compare(root.asked[0].id, "r1")
-        }
-
-        // Ticked on a route that makes none: its form asked for, nothing saved until it is;
-        // unticked on one that does: its words kept, `makes` taken off.
-        function test_the_box_asks_for_the_form_or_takes_makes_off() {
-            tryVerify(() => find(row, "routeMakes:1") !== null)
-            const box = find(row, "routeMakes:1")
-            mouseClick(box)
-            compare(root.asked.length, 1)
-            compare(root.asked[0].id, "r2")
-            verify(!box.checked, "ticked only once its form is saved")
-            compare(root.saved.length, 0)
-            mouseClick(find(row, "routeMakes:0"))
-            compare(root.saved.length, 1)
-            compare(root.saved[0].key, "project.gift-cards.routes")
-            compare(root.saved[0].value[0].makes, "")
-            compare(root.saved[0].value[0].from_addresses.join(","), "shop@example.org")
-            compare(root.saved[0].value[1].id, "r2", "the others as they were")
         }
 
         // From a message: its sender, its subject's words between brackets, its project; the
@@ -250,7 +197,6 @@ Item {
             tryVerify(() => form.opened)
             waitForRendering(form.contentItem)
             compare(past(form.contentItem, []).join("; "), "", "nothing past 412 points")
-            compare(past(row, []).join("; "), "", "the routes either")
         }
     }
 }

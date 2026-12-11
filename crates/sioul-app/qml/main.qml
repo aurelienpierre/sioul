@@ -788,6 +788,12 @@ SioulWindow {
         routeTask.now().forMail(key)
     }
 
+    // A face's rule in the one editor, part of it fixed (RuleEditor.qml's `editScoped`): a
+    // project's mail card's "More conditions…" and "Make a task of each message…".
+    function editRuleScoped(rule, scope) {
+        ruleEditor.now().editScoped(rule, scope)
+    }
+
     // A message's ⋮ ▸ "Make a rule from this…" (the reader's menu, the Porch's
     // row's): the rule's editor filled from the message (its sender's proven
     // domain, what Sioul recognises in it, its project; docs/rules.md), over
@@ -989,14 +995,15 @@ SioulWindow {
     // the Porch's row, a link, a reminder. Made the first time if need be.
     // The Rules page (RulesPage.qml): where Settings ▸ Rules led before, and every door to it.
     // `section`: one section opened and in view ("message"), nothing else closed; `words` searched
-    // for; `project`: one project's rules, by its id (RulesTab.qml's `showDoor`).
-    function showRules(section, words, project) {
+    // for; `project`: one project's rules, by its id; `rule`: that rule's card open (RulesTab.qml's
+    // `showDoor`).
+    function showRules(section, words, project, rule) {
         cardHost.leave()
         window.page = 19
-        if (section || words || project)
+        if (section || words || project || rule)
             Qt.callLater(() => {
                 if (window.rulesPage)
-                    window.rulesPage.table.showDoor(section || "", words || "", project || "")
+                    window.rulesPage.table.showDoor(section || "", words || "", project || "", rule || "")
             })
     }
 

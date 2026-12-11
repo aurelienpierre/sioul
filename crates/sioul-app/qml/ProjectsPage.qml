@@ -511,25 +511,25 @@ Item {
                     source: page.shown ? { uri: "sioul:project/" + encodeURIComponent(page.openId), kind: "project", key: page.openId, title: page.shown.title } : null
                 }
 
-                // The mail that comes here by itself: by sender, words, attachments; replies follow.
+                // The mail that comes here by itself: one block per rule that ties a message to this
+                // project, edited here or on the Rules page alike (ProjectMail.qml); replies follow.
                 BareButton {
-                    visible: page.shown !== null && page.routes.length > 0
+                    objectName: "projectMailFold"
+                    visible: page.shown !== null
                     flat: true
                     text: (page.routesShown ? "▾  " : "▸  ") + page.sioul.text("project-routes")
                     onClicked: page.routesShown = !page.routesShown
                 }
-                Repeater {
-                    model: page.routesShown && page.shown !== null ? page.routes : []
+                Loader {
+                    active: page.routesShown && page.shown !== null
+                    visible: active
+                    Layout.fillWidth: true
 
-                    delegate: SettingRow {
-                        required property var modelData
-
-                        Layout.fillWidth: true
-                        setting: modelData
+                    sourceComponent: ProjectMail {
                         sioul: page.sioul
                         theme: page.theme
-                        onSave: (key, value, shown) => page.saveRoutes(key, value, shown)
-                        onRouteTask: route => page.window.routeTaskFor(page.openId, route)
+                        window: page.window
+                        project: page.openId
                     }
                 }
 

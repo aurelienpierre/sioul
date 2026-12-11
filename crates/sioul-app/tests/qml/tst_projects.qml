@@ -307,4 +307,183 @@ Item {
             form.close()
         }
     }
+
+    // A project's mail card over its rules (ProjectMail.qml; design of 11 December 2026, part 10):
+    // a stand-in that answers as `projectMail` and `setProjectMail` do.
+    QtObject {
+        id: mailMock
+
+        signal rulesChanged
+
+        property var calls: []
+        property var card: ({ blocks: [], others: [], routes: 0, readOnly: false })
+        property var answer: ({ id: "m1", error: "" })
+
+        function text(key) { return key }
+        function textWith(key, name, value) { return key + ": " + value }
+        function projectMail(project) {
+            mailMock.calls.push({ what: "projectMail", project: project })
+            return JSON.stringify(mailMock.card)
+        }
+        function setProjectMail(project, id, lists) {
+            mailMock.calls.push({ what: "setProjectMail", project: project, id: id, lists: JSON.parse(lists) })
+            return JSON.stringify(mailMock.answer)
+        }
+        function setRuleOn(id, on) {
+            mailMock.calls.push({ what: "setRuleOn", id: id, on: on })
+        }
+        function removeRule(id) {
+            mailMock.calls.push({ what: "removeRule", id: id })
+        }
+        function reminderOpened(kind, uri, key) {
+            mailMock.calls.push({ what: "reminderOpened", kind: kind })
+        }
+    }
+
+    QtObject {
+        id: mailShell
+
+        property var asked: []
+        function editRuleScoped(rule, scope) {
+            mailShell.asked.push({ rule: rule, scope: scope })
+        }
+    }
+
+    Component {
+        id: mailComponent
+
+        ProjectMail {
+            width: root.width
+            sioul: mailMock
+            theme: testTheme
+            window: mailShell
+            project: "taxes"
+        }
+    }
+
+    TestCase {
+        name: "ProjectMail"
+        when: windowShown
+
+        readonly property var tieRule: ({ id: "m1", on: true, when: { type: "message", event: "arrives", if: [{ field: "sender-domain", test: "is", value: ["impots.example"] }] }, then: { type: "message", action: "tie-to-project", with: { project: "taxes" } } })
+
+        function init() {
+            mailMock.calls = []
+            mailMock.answer = { id: "m1", error: "" }
+            mailShell.asked = []
+            mailMock.card = {
+                blocks: [{ id: "m1", on: true, lists: { "sender-domain": ["impots.example"], subject: ["tax notice"] }, sentence: "When a message arrives from anyone at impots.example: tie it to the project Taxes.", rule: tieRule, route: false },
+                         { id: "route-r1", on: true, lists: { sender: ["notary@office.example"] }, sentence: "When a message arrives from notary@office.example: tie it to the project Taxes.", rule: Object.assign({}, tieRule, { id: "route-r1", origin: "project/taxes/route/r1" }), route: true }],
+                others: [{ id: "weekday", on: true, sentence: "When a message arrives on a Monday: tie it to the project Taxes." }],
+                routes: 1, readOnly: false }
+        }
+
+        function all(item, test, into) {
+            const found = into || []
+            if (!item)
+                return found
+            if (test(item))
+                found.push(item)
+            for (let i = 0; i < (item.children || []).length; ++i)
+                all(item.children[i], test, found)
+            return found
+        }
+        function named(item, name) {
+            return all(item, i => i.objectName === name)[0] || null
+        }
+        function made() {
+            const card = createTemporaryObject(mailComponent, root)
+            verify(card !== null)
+            waitForRendering(card)
+            return card
+        }
+        function writes() {
+            return mailMock.calls.filter(c => c.what === "setProjectMail")
+        }
+
+        // One block per rule, its lists as chips, the first two lists shown; a route's block too;
+        // a rule the card cannot say listed as its sentence, with Edit in Rules; the foot.
+        function test_blocks_chips_and_the_others() {
+            const card = made()
+            const first = named(card, "projectMailBlock:0")
+            verify(first !== null && named(card, "projectMailBlock:1") !== null)
+            compare(all(first, i => i.objectName === "projectMailChip").map(c => c.Accessible.name).join(","), "tax notice,impots.example", "the subject's words first, then the domain")
+            verify(!named(first, "projectMailList:sender").visible, "the other lists folded while empty")
+            verify(named(named(card, "projectMailBlock:1"), "projectMailList:sender").visible, "one filled: shown")
+            const other = named(card, "projectMailOther:weekday")
+            verify(other !== null)
+            named(other, "projectMailEditInRules").activated()
+            compare(mailMock.calls.filter(c => c.what === "reminderOpened").map(c => c.kind).join(","), "settings:rules.rule:weekday")
+            compare(named(card, "projectMailReplies").text, "project-mail-replies")
+            named(card, "projectMailAsRules").activated()
+            compare(mailMock.calls.filter(c => c.what === "reminderOpened")[1].kind, "settings:rules.project:taxes")
+        }
+
+        // A chip typed and entered changes the rule, its id kept; × takes one off; a comma enters.
+        function test_a_chip_changes_the_rule() {
+            const card = made()
+            const field = all(named(card, "projectMailBlock:0"), i => i.objectName === "projectMailField")[0]
+            field.text = "property tax"
+            field.accepted()
+            compare(writes().length, 1)
+            compare([writes()[0].project, writes()[0].id].join("|"), "taxes|m1", "the same rule")
+            compare(writes()[0].lists.subject.join(","), "tax notice,property tax")
+            compare(writes()[0].lists["sender-domain"].join(","), "impots.example", "the other lists as they were")
+            all(named(card, "projectMailBlock:0"), i => i.objectName === "projectMailChipRemove")[0].clicked()
+            compare(writes()[1].lists.subject.join(","), "", "taken off")
+        }
+
+        // "Another way mail comes here": a block with no rule yet, which makes its rule at its first
+        // chip; an empty one writes nothing.
+        function test_a_block_makes_its_rule_at_its_first_chip() {
+            const card = made()
+            named(card, "projectMailAdd").activated()
+            const block = named(card, "projectMailBlock:2")
+            verify(block !== null)
+            verify(!named(block, "projectMailSwitch").visible, "no rule yet: no switch")
+            const field = all(block, i => i.objectName === "projectMailField")[1]
+            field.text = "dgfip.example"
+            field.accepted()
+            compare(writes().length, 1)
+            compare([writes()[0].id, writes()[0].lists["sender-domain"].join(",")].join("|"), "|dgfip.example")
+            verify(!card.adding, "made: one of the rules now")
+        }
+
+        // A route not converted yet: its switch, Remove and a chip first convert it, by the same
+        // write, then act on its rule.
+        function test_a_route_s_block_is_converted_first() {
+            const card = made()
+            const block = named(card, "projectMailBlock:1")
+            card.switchTo(card.blocks[1], false)
+            compare(writes().map(w => w.id).join(","), "route-r1", "converted by its own lists")
+            compare(mailMock.calls.filter(c => c.what === "setRuleOn").map(c => c.id + ":" + c.on).join(","), "route-r1:false")
+            card.remove(card.blocks[0])
+            compare(writes().length, 1, "a rule already: nothing to convert")
+            compare(mailMock.calls.filter(c => c.what === "removeRule").map(c => c.id).join(","), "m1")
+            verify(block !== null)
+        }
+
+        // The menu: More conditions… and Make a task… open the rules' editor with what it does fixed.
+        function test_the_menu_opens_the_scoped_editor() {
+            const card = made()
+            card.moreConditions(card.blocks[0])
+            compare(mailShell.asked.length, 1)
+            compare([mailShell.asked[0].rule.id, mailShell.asked[0].scope.action.type, mailShell.asked[0].scope.action.action].join("|"), "m1|message|tie-to-project")
+            card.makeTask(card.blocks[0])
+            const task = mailShell.asked[1]
+            compare([task.rule.id, task.rule.then.type, task.rule.then.action, task.rule.then.with.project].join("|"), "|task|make|taxes")
+            compare(task.rule.when.if[0].value[0], "impots.example", "the block's own conditions")
+        }
+
+        // A refusal said in place; the card read again when the rules change anywhere.
+        function test_a_refusal_is_said_and_changes_read_again() {
+            const card = made()
+            mailMock.answer = { id: "", error: "rules-face-out-of-shape" }
+            card.add(card.blocks[0], "subject", "reminder")
+            compare(named(card, "projectMailRefused").text, "rules-face-out-of-shape")
+            const reads = mailMock.calls.filter(c => c.what === "projectMail").length
+            mailMock.rulesChanged()
+            compare(mailMock.calls.filter(c => c.what === "projectMail").length, reads + 1)
+        }
+    }
 }

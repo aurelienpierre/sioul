@@ -46,9 +46,11 @@ QtObject {
     function open(key) {
         if (key === "rules" || key.startsWith("rules.")) {
             // "rules.mail": Mail's section opened and in view (Mail ▸ ⚙ ▸ Filters' link);
-            // "rules.project:<id>": one project's rules, its name searched for (a project's page).
+            // "rules.project:<id>": Mail's section, the project's name searched for (a project's
+            // mail card); "rules.rule:<id>": that rule's card open (the card's "Edit in Rules").
             const project = key.startsWith("rules.project:") ? key.slice("rules.project:".length) : ""
-            door.window.showRules(key === "rules.mail" ? "message" : "", "", project)
+            const rule = key.startsWith("rules.rule:") ? key.slice("rules.rule:".length) : ""
+            door.window.showRules(key === "rules.mail" || project !== "" ? "message" : "", "", project, rule)
             return
         }
         const view = door.sioul.settingPage(key) || ""

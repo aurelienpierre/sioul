@@ -51,31 +51,35 @@ On a phone, the list of projects fills the screen, then the project you open; **
 
 ## Mail that comes here by itself {#mail-that-comes-here-by-itself}
 
-**Mail that comes here by itself**, on the project's page, unfolds the project's routes; **Add a route** starts one, and × takes one out. A message comes to the project when one route matches; every line filled in a route must match:
+**Mail that comes here by itself**, on the project's page, unfolds the ways mail comes to the project. Each way is a block; a message comes when one block matches ("or" between them), and in a block every line filled in must match:
 
-- **From the domains**: the sender's domain, or any of its subdomains;
-- **From the addresses**;
-- **Words in the subject**;
-- **Words in the text**;
-- **Words in an attachment's name** ("quote" takes `Quote_2026.pdf`).
+- **Its subject has**: words of the subject;
+- **From the domain**: the sender's domain, or any of its subdomains;
+- **From the address**;
+- **Its text has**: words of the text;
+- **An attachment's name has** ("quote" takes `Quote_2026.pdf`).
 
-Several words or domains on one line, separated by commas: any one of them. Words are matched whole, without case or accents; in an attachment's name, they are found anywhere in the name.
+A block shows the subject and the domain; **More** opens the other three. Each value is a chip: type it, then Enter or a comma adds it, and × takes it off. Several values on one line: any one of them. Words are matched whole, without case or accents; in an attachment's name, they are found anywhere in the name.
+
+Each block is a rule of the [Rules](rules.md) page, and this card is another way to see it: a change here is a change there, said in the status line with **Undo**, and a change there shows here. The block's switch turns its rule off and on. Its **⋮** offers **Make a task of each message…** ([below](#a-task-of-each-message)), **More conditions…**, which opens the rule's card for what a block cannot say (a date, what Sioul recognises in a message, "One of them is enough"), and **Remove**. **Another way mail comes here** adds a block, whose rule is made with its first value. A rule that brings mail here but that the card cannot show as a block is listed under the blocks as its sentence, with **Edit in Rules**. At the foot, **These as rules** opens the Rules page at this project's rules.
+
+The routes a project had before rules show as blocks too. The first change you make to one turns that project's routes into rules, all at once and with one **Undo**, as **Convert** does on the Rules page ([Older settings become rules](rules.md#older-settings)).
 
 A reply in a conversation of the project goes with it, and so does a message you tie to it by hand (**Link to…**): what you tie stays as you tied it, even a message the checks would set aside. Every routing keeps its reason, shown on request under **Why it is here** when you open the message from the Porch: "sender's domain: example.org".
 
-As it arrives, and each time the project's page shows it, mail is checked before a route files it ([above](#what-is-protected)): forged mail and mail that borrows a known name are set aside first, and a route on your client's address or domain does not file a message that failed the sender checks. The other way round, a project's route is stronger than a spam flag, so your client's real mail is not lost among spam, and Sioul's own spam filter leaves a project's conversations alone.
+As it arrives, and each time the project's page shows it, mail is checked before a block files it ([above](#what-is-protected)): forged mail and mail that borrows a known name are set aside first, and a block on your client's address or domain does not file a message that failed the sender checks. The other way round, a project's block is stronger than a spam flag, so your client's real mail is not lost among spam, and Sioul's own spam filter leaves a project's conversations alone.
 
 ### A task of each message {#a-task-of-each-message}
 
-A route can make a task of each message it takes: a shop's notification of a sale, "[New sale] Gift card 50 €", becomes the task "Gift card 50 €" in the project and in your plan, with the message one press away in its ties, everything to print in it. Nothing of the mail is copied into the task.
+A block can make a task of each message it takes: a shop's notification of a sale, "[New sale] Gift card 50 €", becomes the task "Gift card 50 €" in the project and in your plan, with the message one press away in its ties, everything to print in it. Nothing of the mail is copied into the task.
 
-- **Make a task of each message**, under a route, opens its form; from a message, **⋮ ▸ Make a task of mail like this…** opens the same form, filled with its sender and the words between brackets in its subject ("New sale"), in its project, or a new project you name there.
-- **The task**: its name ("Send a gift card"), words before its title ("Send:"), the list it goes into (your usual one unless you choose), **the date asked**, so many business days after the mail came (3 at first: a sale on Friday is asked for Wednesday), its first estimate, and the supplies each task will use ([Supplies](supplies.md)), which count as planned at once.
+- **Make a task of each message…**, in a block's ⋮, opens a rule's card that makes a task in this project from the same mail, named after its subject; choose its model there, or name **A new model of task**. From a message, **⋮ ▸ Make a task of mail like this…** opens a form filled with its sender and the words between brackets in its subject ("New sale"), in its project, or a new project you name there.
+- **The task's model**: its name ("Send a gift card"), words before its title ("Send:"), the list it goes into (your usual one unless you choose), **the date asked**, so many business days after the mail came (3 at first: a sale on Friday is asked for Wednesday), its first estimate, and the supplies each task will use ([Supplies](supplies.md)), which count as planned at once. The rule's card names a new model by its name, words, list and days; its estimate and supplies are set in the form a message opens, **Make a task of mail like this…**.
 - **Business days** are the days with working hours in your week (Monday to Friday when you set none), less your days off: the periods you typed, and public holidays once their calendar is subscribed ([Vacations and holidays](hours.md)). Before that calendar is subscribed, a public holiday counts as a business day.
 - **Once per message, on every device**: two of your devices that receive the same mail make one task. A task you deleted is never made again.
 - **Only mail the Porch lets in**: a forged "[New sale]" makes no task and plans no supplies; by its sender, only mail whose sender is proven ([above](#what-is-protected)). Mail you send yourself makes none.
-- **Mail already here makes nothing by itself**: once the route is saved, **Also for the 12 messages already here** makes theirs, once, when you ask.
-- Each task made is said once in the status line: "“Gift card 50 €” is in Work, made from a message, asked for Wednesday 25 November." Under the route, its line says what each task is, with **Change…**; untick the box and the route only files mail again.
+- **Mail already here makes nothing by itself**: on the rule's card, **Also for these 12 messages, once each**, ticked before saving, makes theirs, once.
+- Each task made is said once in the status line: "“Gift card 50 €” is in Work, made from a message, asked for Wednesday 25 November." The rule is under **Tasks** on the Rules page, where you change it or turn it off; the block goes on filing mail.
 
 ## Where projects live {#where-projects-live}
 

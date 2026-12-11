@@ -272,6 +272,7 @@ ColumnLayout {
         tab.settleSections()
         tab.findProject()
         tab.findSection()
+        tab.findRule()
         tab.land()
         if (tab.editor && tab.editor.opened && tab.editor.row)
             tab.editor.row = (tab.view.rows || []).find(r => r.id === tab.editor.row.id) || tab.editor.row
@@ -502,12 +503,30 @@ ColumnLayout {
     // name searched for once known.
     property string askedProject: ""
     property string askedSection: ""
-    function showDoor(section, words, project) {
+    property string askedRule: ""
+    function showDoor(section, words, project, rule) {
         tab.askedSection = section || ""
         tab.askedProject = project || ""
+        tab.askedRule = rule || ""
         tab.search(words || "")
         tab.findProject()
         tab.findSection()
+        tab.findRule()
+    }
+    // A rule asked for by its id (a project's mail card's "Edit in Rules"): its section opened, the
+    // keyboard on its row, its card open; waits for the list to hold it.
+    function findRule() {
+        const row = tab.askedRule !== "" ? (tab.view.rows || []).find(r => r.id === tab.askedRule) : undefined
+        if (!row)
+            return
+        tab.askedRule = ""
+        tab.search("")
+        tab.thenFilter = ""
+        tab.setOpen(row.section, true)
+        const at = tab.shown.findIndex(r => r.id === row.id)
+        if (at >= 0)
+            table.goTo(tab.lines.findIndex(l => !l.head && l.at === at))
+        tab.openRow(row)
     }
     function findSection() {
         if (tab.askedSection === "" || !(tab.view.sections || []).some(s => s.id === tab.askedSection))

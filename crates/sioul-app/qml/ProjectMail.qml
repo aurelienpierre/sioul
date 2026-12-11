@@ -1,0 +1,429 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright © 2026 Aurélien Pierre
+
+// A project's mail card: "Mail that comes here by itself", a face over the
+// rules (docs/rules.md, "Faces"; the design of 11 December 2026, §6). Each
+// block is one rule "when a message arrives … tie it to this project", one
+// row of Mail on the Rules page, shown as the five lists a route had: words
+// of its subject and the sender's domain first, then, folded while empty,
+// the sender's address, words of its text, words of an attachment's name.
+// Every list that is filled must hold; inside a list, any value is enough.
+// A value is typed and entered (Enter or a comma); × takes it off, and
+// Backspace in an empty field the last one. Each change is written at once
+// (`setProjectMail`), with Undo in the status line; a new block makes its
+// rule at its first value. The block's switch is its rule's; its menu ⋮:
+// Make a task of each message…, More conditions… (the rules' own editor,
+// what it does fixed to this project), Remove (Undo). A rule of the project
+// the card cannot say is listed as its sentence with Edit in Rules. A route
+// not converted yet shows as a block all the same: the first change made
+// here converts the project's routes, as Rules' Convert does, in the same
+// Undo. The foot says that replies follow, and "These as rules" opens Mail's
+// section of the Rules page, searched for the project. Shown on the
+// project's page (ProjectsPage.qml); read again when the rules change.
+
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import QtQuick.Controls.Basic
+import QtQuick.Layouts
+
+ColumnLayout {
+    id: card
+
+    objectName: "projectMail"
+
+    required property var sioul
+    required property var theme
+    // The window, for the rules' editor (main.qml's `editRuleScoped`); none in a test.
+    property var window: null
+    // The project, by its id.
+    property string project: ""
+    // A phone's width.
+    property bool narrow: width < 520
+
+    // What `projectMail` gives: {blocks: [{id, on, lists, sentence, rule, route}], others: [{id, on,
+    // sentence}], routes, readOnly}.
+    property var shown: ({ blocks: [], others: [], routes: 0, readOnly: false })
+    // A block being made, before its first value: shown, written at that value.
+    property bool adding: false
+    // What the last write refused, in words ("" none).
+    property string refused: ""
+
+    // The five lists, in their order: the first two always shown, the others folded while empty.
+    readonly property var lists: [
+        { field: "subject", text: "project-mail-subject" },
+        { field: "sender-domain", text: "project-mail-domain" },
+        { field: "sender", text: "project-mail-address" },
+        { field: "text", text: "project-mail-text" },
+        { field: "attachment", text: "project-mail-attachment" }
+    ]
+    readonly property var blocks: card.adding ? (card.shown.blocks || []).concat([{ id: "", on: true, lists: {}, sentence: "", rule: null, route: false }]) : (card.shown.blocks || [])
+
+    function reload() {
+        if (card.project === "")
+            return
+        card.shown = JSON.parse(card.sioul.projectMail(card.project) || "null") || { blocks: [], others: [], routes: 0, readOnly: false }
+    }
+
+    // A block's lists with one of them changed, written at once; a new block's rule made at its
+    // first value. Emptied, the block's rule goes (Remove, with its Undo).
+    function write(block, field, values) {
+        const lists = Object.assign({}, block.lists || {})
+        lists[field] = values
+        const empty = card.lists.every(l => (lists[l.field] || []).length === 0)
+        if (empty) {
+            if (block.id !== "")
+                card.remove(block)
+            card.adding = false
+            card.reload()
+            return
+        }
+        const answer = JSON.parse(card.sioul.setProjectMail(card.project, block.id, JSON.stringify(lists)) || "{}")
+        card.refused = answer.error || ""
+        if (block.id === "" && card.refused === "")
+            card.adding = false
+        card.reload()
+    }
+    function add(block, field, typed) {
+        const words = String(typed).split(",").map(w => w.trim()).filter(w => w !== "")
+        if (words.length === 0)
+            return
+        const values = ((block.lists || {})[field] || []).slice()
+        for (const w of words) {
+            if (!values.some(v => v.toLowerCase() === w.toLowerCase()))
+                values.push(w)
+        }
+        card.write(block, field, values)
+    }
+    function takeOff(block, field, at) {
+        card.write(block, field, ((block.lists || {})[field] || []).filter((v, i) => i !== at))
+    }
+    // A route not converted yet becomes its rule first (the same write, its lists as they are).
+    function converted(block) {
+        if (!block.route)
+            return true
+        const answer = JSON.parse(card.sioul.setProjectMail(card.project, block.id, JSON.stringify(block.lists || {})) || "{}")
+        card.refused = answer.error || ""
+        return card.refused === ""
+    }
+    function switchTo(block, on) {
+        if (card.converted(block))
+            card.sioul.setRuleOn(block.id, on)
+        card.reload()
+    }
+    function remove(block) {
+        if (card.converted(block))
+            card.sioul.removeRule(block.id)
+        card.reload()
+    }
+    // The rules' editor, what it does fixed (RuleEditor.qml's `editScoped`).
+    function moreConditions(block) {
+        if (card.window && block.rule)
+            card.window.editRuleScoped(block.rule, { action: { type: "message", action: "tie-to-project" } })
+    }
+    function makeTask(block) {
+        if (!card.window || !block.rule)
+            return
+        const draft = { id: "", on: true, when: JSON.parse(JSON.stringify(block.rule.when)), then: { type: "task", action: "make", with: { project: card.project, title: { from: "subject" } } } }
+        card.window.editRuleScoped(draft, { action: { type: "task", action: "make" } })
+    }
+    function editInRules(id) {
+        card.sioul.reminderOpened("settings:rules.rule:" + id, "", "")
+    }
+
+    spacing: card.theme.labelGap
+    onProjectChanged: {
+        card.adding = false
+        card.refused = ""
+        card.reload()
+    }
+    Component.onCompleted: card.reload()
+
+    Connections {
+        target: card.sioul
+
+        // A rule changed here, on the Rules page or on another device.
+        function onRulesChanged() {
+            card.reload()
+        }
+    }
+
+    Repeater {
+        model: card.blocks
+
+        delegate: ColumnLayout {
+            id: blockItem
+
+            required property var modelData
+            required property int index
+            // One of the last three lists filled: shown unfolded.
+            readonly property bool moreFilled: card.lists.slice(2).some(l => ((blockItem.modelData.lists || {})[l.field] || []).length > 0)
+            property bool moreOpen: false
+
+            objectName: "projectMailBlock:" + blockItem.index
+            Layout.fillWidth: true
+            spacing: card.theme.labelGap
+
+            // "or" between two blocks: any of them brings mail here.
+            Label {
+                visible: blockItem.index > 0
+                Layout.alignment: Qt.AlignHCenter
+                text: card.sioul.text("project-mail-or")
+                textFormat: Text.PlainText
+                color: card.theme.muted
+            }
+            Rectangle {
+                Layout.fillWidth: true
+                implicitHeight: inside.implicitHeight + 2 * card.theme.labelGap
+                radius: card.theme.radius
+                color: "transparent"
+                border.width: 1
+                border.color: card.theme.line
+
+                ColumnLayout {
+                    id: inside
+
+                    x: card.theme.labelGap
+                    y: card.theme.labelGap
+                    width: parent.width - 2 * card.theme.labelGap
+                    spacing: card.theme.labelGap
+
+                    Repeater {
+                        model: card.lists
+
+                        delegate: GridLayout {
+                            id: list
+
+                            required property var modelData
+                            required property int index
+                            readonly property var values: (blockItem.modelData.lists || {})[list.modelData.field] || []
+
+                            objectName: "projectMailList:" + list.modelData.field
+                            visible: list.index < 2 || blockItem.moreFilled || blockItem.moreOpen
+                            Layout.fillWidth: true
+                            columns: card.narrow ? 1 : 3
+                            columnSpacing: card.theme.labelGap
+                            rowSpacing: 2
+
+                            Label {
+                                Layout.preferredWidth: card.narrow ? -1 : 150
+                                Layout.alignment: Qt.AlignTop
+                                topPadding: 6
+                                text: card.sioul.text(list.modelData.text)
+                                textFormat: Text.PlainText
+                                wrapMode: Text.Wrap
+                                color: card.theme.muted
+                            }
+                            Flow {
+                                Layout.fillWidth: true
+                                spacing: 4
+
+                                Repeater {
+                                    model: list.values
+
+                                    delegate: Rectangle {
+                                        id: chip
+
+                                        required property string modelData
+                                        required property int index
+
+                                        objectName: "projectMailChip"
+                                        width: chipRow.implicitWidth + 8
+                                        height: chipRow.implicitHeight + 4
+                                        radius: height / 2
+                                        color: card.theme.button
+                                        Accessible.role: Accessible.StaticText
+                                        Accessible.name: chip.modelData
+
+                                        RowLayout {
+                                            id: chipRow
+
+                                            anchors.centerIn: parent
+                                            spacing: 2
+
+                                            Label {
+                                                leftPadding: 6
+                                                text: chip.modelData
+                                                textFormat: Text.PlainText
+                                                color: card.theme.text
+                                            }
+                                            ToolButton {
+                                                objectName: "projectMailChipRemove"
+                                                enabled: !card.shown.readOnly
+                                                text: "×"
+                                                implicitWidth: 28
+                                                implicitHeight: 28
+                                                Accessible.name: card.sioul.textWith("project-mail-take-off", "value", chip.modelData)
+                                                onClicked: card.takeOff(blockItem.modelData, list.modelData.field, chip.index)
+                                            }
+                                        }
+                                    }
+                                }
+                                TextField {
+                                    objectName: "projectMailField"
+                                    enabled: !card.shown.readOnly
+                                    width: Math.max(120, Math.min(220, implicitWidth))
+                                    placeholderText: "+"
+                                    Accessible.name: card.sioul.text(list.modelData.text)
+                                    onAccepted: {
+                                        const typed = text
+                                        text = ""
+                                        card.add(blockItem.modelData, list.modelData.field, typed)
+                                    }
+                                    onTextEdited: {
+                                        if (text.indexOf(",") >= 0) {
+                                            const typed = text
+                                            text = ""
+                                            card.add(blockItem.modelData, list.modelData.field, typed)
+                                        }
+                                    }
+                                    Keys.onPressed: event => {
+                                        if (event.key === Qt.Key_Backspace && text === "" && list.values.length > 0) {
+                                            card.takeOff(blockItem.modelData, list.modelData.field, list.values.length - 1)
+                                            event.accepted = true
+                                        }
+                                    }
+                                }
+                            }
+                            // The block's switch and menu, on its first line.
+                            RowLayout {
+                                visible: list.index === 0 && blockItem.modelData.id !== ""
+                                Layout.alignment: Qt.AlignTop | (card.narrow ? Qt.AlignLeft : Qt.AlignRight)
+                                spacing: 2
+
+                                Switch {
+                                    objectName: "projectMailSwitch"
+                                    enabled: !card.shown.readOnly
+                                    checked: blockItem.modelData.on
+                                    Accessible.name: blockItem.modelData.sentence
+                                    onToggled: card.switchTo(blockItem.modelData, checked)
+                                }
+                                ToolButton {
+                                    id: menuButton
+
+                                    objectName: "projectMailMenu"
+                                    enabled: !card.shown.readOnly
+                                    text: "⋮"
+                                    Accessible.name: card.sioul.text("ui-more")
+                                    onClicked: blockMenu.popup(menuButton, 0, menuButton.height)
+                                }
+                            }
+                        }
+                    }
+                    // The other three, folded while empty.
+                    BareButton {
+                        objectName: "projectMailMore"
+                        visible: !blockItem.moreFilled && !blockItem.moreOpen
+                        flat: true
+                        text: "▸  " + card.sioul.text("project-mail-more")
+                        onClicked: blockItem.moreOpen = true
+                    }
+                }
+            }
+
+            SioulMenu {
+                id: blockMenu
+
+                objectName: "projectMailBlockMenu"
+
+                MenuItem {
+                    objectName: "projectMailMakeTask"
+                    text: card.sioul.text("project-mail-make-task")
+                    enabled: card.window !== null
+                    onTriggered: card.makeTask(blockItem.modelData)
+                }
+                MenuItem {
+                    objectName: "projectMailMoreConditions"
+                    text: card.sioul.text("project-mail-more-conditions")
+                    enabled: card.window !== null
+                    onTriggered: card.moreConditions(blockItem.modelData)
+                }
+                MenuItem {
+                    objectName: "projectMailRemove"
+                    text: card.sioul.text("ui-remove")
+                    onTriggered: card.remove(blockItem.modelData)
+                }
+            }
+        }
+    }
+
+    // What the last write refused.
+    Label {
+        objectName: "projectMailRefused"
+        visible: card.refused !== ""
+        Layout.fillWidth: true
+        text: card.refused
+        textFormat: Text.PlainText
+        wrapMode: Text.Wrap
+        color: card.theme.warm
+    }
+
+    Link {
+        objectName: "projectMailAdd"
+        visible: !card.adding && !card.shown.readOnly
+        theme: card.theme
+        text: "+  " + card.sioul.text("project-mail-add")
+        onActivated: card.adding = true
+    }
+
+    // The rules of this project the card cannot say: their sentences, each edited on the Rules page.
+    Label {
+        visible: (card.shown.others || []).length > 0
+        Layout.fillWidth: true
+        Layout.topMargin: card.theme.labelGap
+        text: card.sioul.text("project-mail-others")
+        textFormat: Text.PlainText
+        wrapMode: Text.Wrap
+        color: card.theme.muted
+    }
+    Repeater {
+        model: card.shown.others || []
+
+        delegate: RowLayout {
+            id: other
+
+            required property var modelData
+
+            objectName: "projectMailOther:" + other.modelData.id
+            Layout.fillWidth: true
+            spacing: card.theme.labelGap
+
+            Label {
+                Layout.fillWidth: true
+                text: other.modelData.sentence
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: other.modelData.on ? card.theme.text : card.theme.muted
+            }
+            Link {
+                objectName: "projectMailEditInRules"
+                theme: card.theme
+                text: card.sioul.text("project-mail-edit-in-rules")
+                onActivated: card.editInRules(other.modelData.id)
+            }
+        }
+    }
+
+    // The foot: what the dropped module row said, once; then the whole view one press away.
+    RowLayout {
+        Layout.fillWidth: true
+        Layout.topMargin: card.theme.labelGap
+        spacing: card.theme.labelGap
+
+        Label {
+            objectName: "projectMailReplies"
+            Layout.fillWidth: true
+            text: card.sioul.text("project-mail-replies")
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            font.pixelSize: 13
+            color: card.theme.muted
+        }
+        Link {
+            objectName: "projectMailAsRules"
+            theme: card.theme
+            text: card.sioul.text("project-mail-as-rules")
+            onActivated: card.sioul.reminderOpened("settings:rules.project:" + card.project, "", "")
+        }
+    }
+}

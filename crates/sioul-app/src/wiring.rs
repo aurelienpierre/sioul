@@ -1364,6 +1364,149 @@ fn save_preset(qt: &QtThread, shared: &Arc<Shared>, id: &str, rule: &Rule) -> St
     json(&serde_json::json!({ "id": rule.id, "error": "", "section": section_of_rule(&preset.rule), "said": line }))
 }
 
+// ---------------------------------------------------------------- a project's mail card (design §6)
+
+/// One block of a project's mail card: one rule, its lists, its switch, its
+/// sentence and the rule itself (for "More conditions…"); `route`: a route
+/// not converted yet, which the card's first change converts.
+#[derive(Serialize)]
+struct CardBlock {
+    id: String,
+    on: bool,
+    lists: BTreeMap<String, Vec<String>>,
+    sentence: String,
+    rule: Rule,
+    route: bool,
+}
+
+/// A rule of the project's mail the card cannot say: its sentence, "Edit in Rules".
+#[derive(Serialize)]
+struct CardOther {
+    id: String,
+    on: bool,
+    sentence: String,
+}
+
+/// What a project's mail card shows.
+#[derive(Serialize, Default)]
+struct MailCard {
+    blocks: Vec<CardBlock>,
+    others: Vec<CardOther>,
+    /// Routes not converted yet, shown as blocks.
+    routes: usize,
+    /// The list is of a newer format: shown, never changed here.
+    #[serde(rename = "readOnly")]
+    read_only: bool,
+}
+
+/// What the card shows for a project (`faces::read`), its routes not
+/// converted yet as blocks too, each under the id its rule will take
+/// (`migrate::id_of`), so that a change made to it lands on that rule.
+fn mail_card(list: &Rules, read: &[readers::ReadRule], project: &str, names: &words::Names) -> MailCard {
+    use sioul_core::wiring::{faces, migrate};
+    let face = faces::Face::project(project);
+    let shown = faces::read(&face, list);
+    let mut card = MailCard { read_only: list.read_only(), ..MailCard::default() };
+    for block in shown.blocks {
+        let Some(rule) = list.get(&block.id).cloned() else { continue };
+        card.blocks.push(CardBlock { sentence: words::sentence(&rule, names, tr()), id: block.id, on: block.on, lists: block.lists, rule, route: false });
+    }
+    for id in shown.others {
+        let Some(rule) = list.get(&id) else { continue };
+        card.others.push(CardOther { id, on: rule.on, sentence: words::sentence(rule, names, tr()) });
+    }
+    let converted: BTreeSet<&str> = list.rules.iter().map(|r| r.origin.as_str()).filter(|o| !o.is_empty()).collect();
+    for read in read.iter().filter(|r| r.source.kind == "project-route" && r.source.project == project) {
+        let origin = read.rule.id.strip_prefix("read:").unwrap_or(&read.rule.id).to_string();
+        if converted.contains(origin.as_str()) {
+            continue;
+        }
+        let rule = Rule { id: migrate::id_of(&origin), origin, ..read.rule.clone() };
+        if let Some(block) = faces::block_of(&face, &rule) {
+            card.routes += 1;
+            card.blocks.push(CardBlock { sentence: words::sentence(&rule, names, tr()), id: block.id, on: block.on, lists: block.lists, rule, route: true });
+        }
+    }
+    card
+}
+
+/// A card's change, in one change of the list: the project's routes not
+/// converted yet converted first, as Rules' Convert does (their rules'
+/// ids worked out from where they come from, `migrate::apply`), then the
+/// block's lists written to its rule (`faces::write`; a new block's rule
+/// made). On a refusal, the conversion is taken back: nothing changes. The
+/// rule written (None: none left), the rule as it was, and the conversion,
+/// for one Undo.
+fn write_card(list: &mut Rules, read: &[readers::ReadRule], project: &str, id: &str, lists: &BTreeMap<String, Vec<String>>, names: &words::Names, at: i64) -> Result<(Option<String>, Option<Rule>, sioul_core::wiring::migrate::Applied), String> {
+    use sioul_core::wiring::{faces, migrate};
+    let own: Vec<readers::ReadRule> = read.iter().filter(|r| r.source.project == project && matches!(r.source.kind, "project-route" | "route-task")).cloned().collect();
+    let mut plan = migrate::plan(&own, list, names, tr());
+    // Only this project's routes: what an older Sioul saved stays for Rules' own Convert.
+    plan.updated.clear();
+    let applied = migrate::apply(list, &plan, at)?;
+    let before = list.get(id).cloned();
+    match faces::write(list, &faces::Face::project(project), id, lists, at) {
+        Ok(written) => Ok((written, before, applied)),
+        Err(e) => {
+            let _ = migrate::undo(list, &applied);
+            Err(e)
+        }
+    }
+}
+
+/// A project's mail card, as JSON (`MailCard`).
+pub(crate) fn project_mail(shared: &Shared, project: &str) -> String {
+    let config = load_config();
+    let list = rules().unwrap_or_default();
+    let projects = project_store(&config);
+    let read = sioul_core::wiring::migrate::read_here(&config);
+    json(&mail_card(&list, &read, project, &names(&config, projects.as_ref(), &list, Some(shared))))
+}
+
+/// A block of a project's mail card changed (its lists, JSON), or a new one
+/// made (`id` empty): said with one Undo, which puts the rule back as it was
+/// and takes back the conversion the change made. {id, error} as JSON.
+pub(crate) fn set_project_mail(qt: &QtThread, shared: &Arc<Shared>, project: &str, id: &str, given: &str) -> String {
+    let lists: BTreeMap<String, Vec<String>> = match serde_json::from_str(given) {
+        Ok(lists) => lists,
+        Err(e) => return json(&serde_json::json!({ "id": "", "error": say("rules-not-understood", &[("error", e.to_string())]) })),
+    };
+    let config = load_config();
+    // Every route named first, as Convert does: a converted rule names its route by its id alone.
+    if let Some(file) = project_store(&config).map(|s| s.file()).filter(|f| crate::files::exists(f)) {
+        let _ = sioul_core::projects::give_route_ids(&file);
+    }
+    let read = sioul_core::wiring::migrate::read_here(&config);
+    let projects = project_store(&config);
+    let done = Rules::change(&store::path(), |list| {
+        let names = names(&config, projects.as_ref(), list, Some(shared));
+        write_card(list, &read, project, id, &lists, &names, now())
+    })
+    .and_then(|r| r);
+    let (written, before, applied) = match done {
+        Ok(done) => done,
+        Err(e) => return json(&serde_json::json!({ "id": "", "error": worded(&e) })),
+    };
+    let Some(written) = written else { return json(&serde_json::json!({ "id": "", "error": "" })) };
+    let list = rules().unwrap_or_default();
+    let Some(saved) = list.get(&written).cloned() else { return json(&serde_json::json!({ "id": written, "error": "" })) };
+    let sentence = words::sentence(&saved, &names(&config, projects.as_ref(), &list, Some(shared)), tr());
+    let said = said_on_save(before.as_ref(), &saved, &sentence);
+    let back_id = written.clone();
+    crate::mail::offer_back(qt, shared, said, move |_, _| {
+        let undone = undo_save(&back_id, before.clone(), &saved);
+        if !undone.is_empty() || applied.count() == 0 {
+            return undone;
+        }
+        match sioul_core::wiring::migrate::undo_here(&load_config(), &applied) {
+            Ok(()) => String::new(),
+            Err(e) if e == "undo-too-late" => tr().text(&e, None),
+            Err(e) => worded(&e),
+        }
+    });
+    json(&serde_json::json!({ "id": written, "error": "" }))
+}
+
 /// What converting the older settings would do (`wiring::migrate::plan_here`), as JSON.
 pub(crate) fn migrate_plan() -> String {
     match sioul_core::wiring::migrate::plan_here(&load_config(), tr()) {
@@ -1895,6 +2038,60 @@ mod tests {
             assert_eq!(new_mail.open.as_ref().map(|o| o.kind.as_str()), Some("settings:attention.own"));
             assert_eq!(page_of("porch.voicemail_seconds", &config, tr()), Some("porch"));
         }
+    }
+
+    /// A project's mail card over the rules (part 10): its rules in shape
+    /// as blocks, its routes not converted yet as blocks under their rule's
+    /// id; the first change converts those routes and changes the rule,
+    /// keeping its id; a second converts nothing; a rule out of shape listed
+    /// apart; another project's never shown.
+    #[test]
+    fn the_project_s_mail_card_writes_its_rules() {
+        use sioul_core::projects::{Project, Route};
+        use sioul_core::wiring::migrate;
+        use sioul_core::wiring::store::{Condition, Join, Param, Then, When};
+        let route = Route { id: "r1".into(), from_domains: vec!["notary.example".into()], ..Route::default() };
+        let project = Project { id: "taxes".into(), title: "Taxes".into(), routes: vec![route], ..Project::default() };
+        let other = Project { id: "shop".into(), title: "Shop".into(), routes: vec![Route { id: "r2".into(), from_domains: vec!["shop.example".into()], ..Route::default() }], ..Project::default() };
+        let store = ProjectStore { root: std::env::temp_dir(), notes: std::env::temp_dir(), projects: vec![project, other], ties: Default::default() };
+        let read = readers::of_projects(&store);
+        let mapping = |id: &str, field: &str, test: &str, value: &str| Rule {
+            id: id.into(),
+            on: true,
+            when: When { kind: "message".into(), event: "arrives".into(), join: Join::All, conditions: vec![Condition { field: field.into(), test: test.into(), value: vec![value.into()], until: String::new() }] },
+            then: Then { kind: "message".into(), action: "tie-to-project".into(), with: BTreeMap::from([("project".to_string(), Param::Text("taxes".into()))]) },
+            ..Rule::default()
+        };
+        let mut list = Rules::default();
+        list.rules.push(mapping("m1", "sender-domain", "is", "impots.example"));
+        list.rules.push(mapping("weekday", "day", "is", "monday"));
+        let names = words::Names::default();
+        let card = mail_card(&list, &read, "taxes", &names);
+        let origin = "project/taxes/route/r1";
+        assert_eq!(card.blocks.iter().map(|b| (b.id.clone(), b.route)).collect::<Vec<_>>(), [("m1".to_string(), false), (migrate::id_of(origin), true)]);
+        assert_eq!((card.routes, card.others.len(), card.others[0].id.as_str()), (1, 1, "weekday"));
+        assert!(!card.blocks[0].sentence.is_empty());
+        // The first change: the route converted, the rule changed, its id kept.
+        let lists = BTreeMap::from([("subject".to_string(), vec!["notice".to_string()]), ("sender-domain".to_string(), vec!["impots.example".to_string()])]);
+        let (written, before, applied) = write_card(&mut list, &read, "taxes", "m1", &lists, &names, 1_796_000_000).unwrap();
+        assert_eq!((written.as_deref(), before.map(|b| b.id)), (Some("m1"), Some("m1".to_string())));
+        assert_eq!(applied.added.iter().map(|r| r.origin.as_str()).collect::<Vec<_>>(), [origin], "this project's route alone");
+        assert_eq!(list.get("m1").unwrap().when.conditions.len(), 2);
+        let card = mail_card(&list, &read, "taxes", &names);
+        assert_eq!((card.routes, card.blocks.len()), (0, 2), "one kind of block now");
+        // Again: nothing more converted. A route's block written by its rule's id.
+        let lists = BTreeMap::from([("sender-domain".to_string(), vec!["notary.example".to_string(), "office.example".to_string()])]);
+        let (written, _, applied) = write_card(&mut list, &read, "taxes", &migrate::id_of(origin), &lists, &names, 1_796_000_000).unwrap();
+        assert_eq!((written, applied.count()), (Some(migrate::id_of(origin)), 0));
+        // A new block: its rule at its first value; out of shape: refused, nothing converted.
+        let (made, before, _) = write_card(&mut list, &read, "taxes", "", &BTreeMap::from([("attachment".to_string(), vec!["invoice".to_string()])]), &names, 1_796_000_000).unwrap();
+        assert!(made.is_some() && before.is_none());
+        let rules_before = list.rules.clone();
+        assert_eq!(write_card(&mut list, &read, "taxes", "weekday", &lists, &names, 1_796_000_000).map(|_| ()), Err("rules-face-out-of-shape".to_string()));
+        assert_eq!(list.rules, rules_before);
+        // Another project's card: its own route alone.
+        let shop = mail_card(&list, &read, "shop", &names);
+        assert_eq!((shop.blocks.len(), shop.routes, shop.others.len()), (1, 1, 0));
     }
 
     /// A save says where the rule went (part 6): a change that took it to
