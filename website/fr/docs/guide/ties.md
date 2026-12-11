@@ -31,6 +31,19 @@ Chaque ouverture repart de cette chose. **Échap**, ou Retour sur Android, ramè
 
 **Lier à…** ouvre une recherche. Tapez quelques mots du titre d’une chose, puis choisissez-la : les deux sont liées. La liste des types à côté des résultats (au-dessus sur un téléphone, où elle défile) restreint la recherche à un type, ou à **Tout** : une tâche, un événement, un courriel, un brouillon, une note, un contact, une personne, un budget, un projet, un papier, un contrat, un courrier, une facture, un paiement, un client, un site, un appel, un signet, une fourniture, un SMS de la dernière semaine. Ce qui est déjà lié le dit.
 
+## Faire quelque chose de nouveau à partir d’une chose {#add}
+
+**Ajouter** sur chaque carte fait quelque chose de nouveau, déjà lié à la chose ouverte : chaque type que vous faites dans Sioul y est. Chacun part de ce que la chose lui donne, et le menu le dit quand il utilise quelque chose en particulier :
+
+- D’un **courriel** : une tâche de son sujet, avec son expéditeur et son projet ; une note qui le cite ; **l’expéditeur, dans vos contacts** (quand vous ne l’avez pas encore) ; **l’expéditeur, comme client** ; **la pièce jointe, comme papier** (vérifiée d’abord par votre antivirus) ; un contrat ; **un paiement, d’après ce que dit le message** (qui, combien, quel jour) ; **une facture à l’expéditeur** ; **une règle pour les courriels comme celui-ci** ; et un événement, une personne, un projet, un budget, une fourniture, un signet ou un site. Pas de courriel : **Répondre** le fait.
+- D’un **contact** : **un courriel à ce contact**, une tâche avec lui, **ce contact, comme personne dont vous gérez l’administratif**, **ce contact, comme client**, un contrat avec lui, **une facture à ce contact**, et le reste.
+- D’un **événement** : **une tâche pour le préparer**, à faire pour son jour ; une note pour lui ; un courriel à ses invités.
+- D’une **tâche** : un événement aussi long que son estimation ; un courriel à son sujet ; **du temps passé sur cette tâche**.
+- D’un **projet** : une tâche dedans ; **du temps passé sur ce projet**. D’un **client** : **une facture à ce client**.
+- Tout le reste part du titre de la chose, ou du lien seul pour ce qui porte le nom de quelqu’un (un contact, une personne, un site). Sioul n’invente rien.
+
+La nouvelle chose s’ouvre dans son propre formulaire, là où elle vit, prête à remplir : rien n’est fait avant que vous l’enregistriez, et une fois enregistrée, elle est liée à la chose d’où vous êtes parti. Un courrier papier ne se fait pas ici (son scan est lu d’abord : **Lier à…** le lie ensuite), ni un appel ou un SMS, qui viennent de votre téléphone.
+
 ## Ce qu’elle montre {#what-it-shows}
 
 Chaque chose vient par sa chaîne de liens la plus forte depuis votre point de départ, et chaque ligne dit en mots comment elle est liée à la précédente : « Annoncé par » sur un message, puis « A donné » sur la tâche qui en a été faite. Un lien fait à la main, une tâche faite à partir d’un courriel, une réponse, une étape, un rendez-vous lient fortement ; être dans le même projet, un expéditeur, une mention un peu moins ; les seuls mots d’un projet, ou un client par son nom, le moins. Chaque étape après la première compte un peu moins.

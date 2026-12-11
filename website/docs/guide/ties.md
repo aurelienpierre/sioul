@@ -30,6 +30,19 @@ Each opening starts afresh from that thing. **Escape**, or Back on Android, retu
 
 **Link to…** opens a search. Type a few words of a thing's title, then choose it: the two are tied. The list of kinds beside the results (above them on a phone, where it scrolls) narrows the search to one kind, or **All**: a task, an event, a message, a draft, a note, a contact, a person, a budget, a project, a paper, a contract, a letter, an invoice, a payment, a client, a site, a call, a bookmark, a supply, a text of the last week. What is tied already says so.
 
+## Making something new from a thing {#add}
+
+**Add** on any card makes something new, already tied to the thing open: every kind you make in Sioul is there. Each starts from what the thing gives for it, and the menu says so when it uses something in particular:
+
+- From a **message**: a task of its subject, with its sender and its project; a note quoting it; **the sender, to your contacts** (when you do not have them yet); **the sender, as a client**; **the attachment, as a paper** (checked by your antivirus first); a contract; **a payment, from what the message says** (who, how much, which day); **an invoice to the sender**; **a rule for mail like this one**; and an event, a person, a project, a budget, a supply, a bookmark or a site. No message: **Reply** does that.
+- From a **contact**: **a message to this contact**, a task with them, **this contact, as a person you do admin for**, **this contact, as a client**, a contract with them, **an invoice to this contact**, and the rest.
+- From an **event**: **a task to prepare it**, due on its day; a note for it; a message to its guests.
+- From a **task**: an event as long as its estimate; a message about it; **time spent on this task**.
+- From a **project**: a task in it; **time spent on this project**. From a **client**: **an invoice to this client**.
+- Anything else starts from the thing's title, or from nothing but the tie for something named after someone (a contact, a person, a site). Sioul invents nothing.
+
+The new thing opens in its own form, where it lives, ready to fill: nothing is made until you save it, and once saved it is tied to the thing you started from. A paper letter is not made here (its scan is read first: **Link to…** ties it then), nor a call or a text, which come from your phone.
+
 ## What it shows {#what-it-shows}
 
 Each thing comes by its strongest chain of ties from where you started, and each line says in words how it is tied to the one before: "Told by" on a message, then "Made into" on the task made from it. A tie you made by hand, a task made from a message, a reply, a step, an appointment tie strongly; being in the same project, a sender, a mention less; a project's words alone, or a client by name, least. Each step after the first counts a little less.
