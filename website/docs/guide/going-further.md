@@ -75,7 +75,7 @@ Sioul has no single "tag" for everything. It uses a few kinds of label, and each
 A topic is a quiet word on a message, such as Health, Tax or Choir. It is a way to look at your mail, never a folder: nothing moves, a conversation stays whole, and a wrong word costs nothing. A message has one topic at most.
 
 - **To start**, Sioul knows some topics (Bank, Taxes, Health, Phone and internet…) by the senders it can prove. Those that find five messages or more start by themselves, said once on the Porch; the others wait in the Mail page's ⚙, under **Topics**.
-- **To give one yourself**: **Topic…**, under the sender's line in the reader, in a message's menu, or above a selection. **New topic…** makes one and gives it in one act.
+- **To give one yourself**: in the reader, the small tag button at the end of the topic's line (**Choose a topic** when there is none); **Topic…** in a message's menu, or above a selection. **New topic…** makes one and gives it in one act.
 - **To teach a sender**: **Always <topic> for this sender**, or **Never…**, in the same menu.
 - **To look by topic**: the Topic filter, beside the filter by area, shows one topic's mail alone.
 

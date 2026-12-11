@@ -409,8 +409,8 @@ msgstr "**Pour commencer**, Sioul connaît quelques thèmes (Banque, Impôts, Sa
 
 #. item
 #: docs/guide/going-further.md:78
-msgid "**To give one yourself**: **Topic…**, under the sender's line in the reader, in a message's menu, or above a selection. **New topic…** makes one and gives it in one act."
-msgstr "**Pour en donner un vous-même** : **Thème…**, sous la ligne de l’expéditeur dans le lecteur, dans le menu d’un courriel, ou au-dessus d’une sélection. **Nouveau thème…** en crée un et le donne d’un seul geste."
+msgid "**To give one yourself**: in the reader, the small tag button at the end of the topic's line (**Choose a topic** when there is none); **Topic…** in a message's menu, or above a selection. **New topic…** makes one and gives it in one act."
+msgstr "**Pour en donner un vous-même** : dans le lecteur, le petit bouton en forme d’étiquette au bout de la ligne du thème (**Choisir un thème** quand il n’y en a pas) ; **Thème…** dans le menu d’un courriel, ou au-dessus d’une sélection. **Nouveau thème…** en crée un et le donne d’un seul geste."
 
 #. item
 #: docs/guide/going-further.md:79

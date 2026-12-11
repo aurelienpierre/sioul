@@ -93,6 +93,10 @@ Panel {
     // The header on two lines, the date and the recipients at the right of the sender's:
     // on a computer whose reader has the room; a phone, and a narrow window, stack them.
     readonly property bool wideHeader: !reader.theme.touch && !reader.theme.compact && headerColumn.width >= 560
+    // The topic chooser (TopicMenu.qml) under the control pressed, for this message or every copy of its row.
+    function chooseTopic(from) {
+        readerTopics.openAt(from, JSON.stringify([reader.item && reader.item.keys ? reader.item.keys.split("\n") : [reader.key]]), reader.key, reader.sureTopic)
+    }
     // What the shield says: the check's word, then what each check found (`view::checks`).
     readonly property string shieldWords: [reader.item && reader.item.trust ? reader.item.trust : "", reader.reading ? reader.reading.checks || "" : ""].filter(w => w !== "").join("\n")
     // The invitation the message carries, if any.
@@ -924,7 +928,7 @@ Panel {
                                 Layout.fillWidth: true
                             }
                         }
-                        // Its topic, quietly, and why; "Topic…" to give one, change it or take it off.
+                        // Its topic, quietly, and why; a small control to give one, change it or take it off.
                         RowLayout {
                             objectName: "readerTopic"
                             visible: reader.key !== "" && !reader.missing
@@ -943,24 +947,60 @@ Panel {
                                 framed: false
                                 quiet: true
                             }
+                            // As wide as its words, cut when the line is narrower: its control follows it.
                             Label {
+                                id: topicLabel
+
                                 visible: text !== ""
                                 Layout.fillWidth: true
                                 Layout.preferredWidth: 0
+                                Layout.maximumWidth: topicLabel.implicitWidth
                                 text: reader.topicWords
                                 textFormat: Text.PlainText
                                 elide: Text.ElideRight
                                 font.pixelSize: 13
                                 color: reader.theme.muted
                             }
+                            // The chooser, as Topic… opened it: from a small control on the line itself,
+                            // a flat icon the line's height with a tip and a name, or, with no topic yet,
+                            // a small "Choose a topic" link.
                             Button {
                                 id: topicButton
 
                                 objectName: "readerTopicButton"
+                                visible: reader.topicWords !== ""
                                 flat: true
+                                display: AbstractButton.IconOnly
+                                padding: 2
+                                implicitWidth: reader.theme.touch ? 36 : 22
+                                implicitHeight: reader.theme.touch ? 36 : 22
+                                icon.source: "qrc:/tags/tag-edit.svg"
+                                icon.width: 16
+                                icon.height: 16
+                                icon.color: reader.theme.muted
+                                text: reader.sioul.text("topic-change")
+                                Accessible.name: reader.sioul.text("topic-change")
+                                ToolTip.visible: topicButton.hovered
+                                ToolTip.text: reader.sioul.text("topic-change")
+                                ToolTip.delay: 400
+                                onClicked: reader.chooseTopic(topicButton)
+                            }
+                            Button {
+                                id: topicChoose
+
+                                objectName: "readerTopicChoose"
+                                visible: reader.topicWords === ""
+                                flat: true
+                                padding: 2
+                                leftPadding: 0
+                                rightPadding: 4
                                 font.pixelSize: 13
-                                text: reader.sioul.text("topic-menu")
-                                onClicked: readerTopics.openAt(topicButton, JSON.stringify([reader.item && reader.item.keys ? reader.item.keys.split("\n") : [reader.key]]), reader.key, reader.sureTopic)
+                                palette.buttonText: reader.theme.accent
+                                text: reader.sioul.text("topic-choose")
+                                onClicked: reader.chooseTopic(topicChoose)
+                            }
+                            Item {
+                                Layout.fillWidth: true
                             }
                             TopicMenu {
                                 id: readerTopics
