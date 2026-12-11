@@ -2595,6 +2595,8 @@ Item {
             bottomInset: 1
             Keys.onReturnPressed: page.clickRow(boxRow.index, boxRow.model.key, 0)
             Keys.onEnterPressed: page.clickRow(boxRow.index, boxRow.model.key, 0)
+            // Space opens it too, as on every other list's row.
+            Keys.onSpacePressed: page.clickRow(boxRow.index, boxRow.model.key, 0)
             Keys.onPressed: event => {
                 if (event.key === Qt.Key_Menu || (event.key === Qt.Key_F10 && (event.modifiers & Qt.ShiftModifier))) {
                     boxRow.Window.window.menuAt = boxRow.mapToItem(null, 24, boxRow.height / 2)

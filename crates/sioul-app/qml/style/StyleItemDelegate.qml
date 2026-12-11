@@ -53,6 +53,29 @@ T.ItemDelegate {
             view.currentIndex = at
     }
     // Up and Down moved the list's current row while a row held the focus: the focus follows it.
+    // Rows outside a ListView (a column of rows: what is coming, the Porch) move
+    // by Up and Down too: to the row before or after in the focus chain, never
+    // to a control that is not a row, never round from the last to the first;
+    // at either end the focus stays where it is, so the page cannot take the
+    // key and lose it. In a ListView, the view moves them.
+    Keys.onUpPressed: event => control.stepRow(event, false)
+    Keys.onDownPressed: event => control.stepRow(event, true)
+
+    function stepRow(event, forward) {
+        if (control.listedIn) {
+            event.accepted = false
+            return
+        }
+        const next = control.nextItemInFocusChain(forward)
+        if (next && next !== control && next.listedIn !== undefined && next.visible) {
+            const at = next.mapToItem(null, 0, 0).y
+            const here = control.mapToItem(null, 0, 0).y
+            if (forward ? at > here : at < here)
+                next.forceActiveFocus(forward ? Qt.TabFocusReason : Qt.BacktabFocusReason)
+        }
+        event.accepted = true
+    }
+
     ListView.onIsCurrentItemChanged: {
         const view = control.listedIn
         if (control.ListView.isCurrentItem && view && view.activeFocus && !control.activeFocus && control.visible)

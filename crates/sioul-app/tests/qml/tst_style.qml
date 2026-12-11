@@ -291,6 +291,25 @@ Item {
         }
     }
 
+    // Rows in a column, outside any ListView, as what is coming shows them.
+    Column {
+        id: rowColumn
+
+        y: 900
+
+        Repeater {
+            model: 3
+
+            StyleItemDelegate {
+                required property int index
+
+                objectName: "columnRow" + index
+                width: 200
+                text: "Row " + index
+            }
+        }
+    }
+
     TestCase {
         name: "Style"
         when: windowShown
@@ -479,6 +498,21 @@ Item {
                 verify(item(1).enabled, "then Copy")
             }
             menu.close()
+        }
+
+        function test_up_and_down_move_between_rows_outside_a_list() {
+            const first = findChild(rowColumn, "columnRow0")
+            const second = findChild(rowColumn, "columnRow1")
+            rowColumn.Window.window.requestActivate()
+            tryVerify(() => rowColumn.Window.window.active, 2000, "the test's window active")
+            first.forceActiveFocus(Qt.TabFocusReason)
+            tryVerify(() => first.activeFocus, 2000, "the first row has the focus")
+            keyClick(Qt.Key_Down)
+            verify(second.activeFocus, "Down moves to the next row")
+            keyClick(Qt.Key_Up)
+            verify(first.activeFocus, "Up moves back")
+            keyClick(Qt.Key_Up)
+            verify(first.activeFocus, "Up on the first row keeps the focus where it is")
         }
     }
 }
