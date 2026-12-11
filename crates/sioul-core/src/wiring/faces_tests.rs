@@ -218,6 +218,36 @@ fn budgets_mail_rules_fold_into_rules_that_propose() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// A shared file's mail rules are named by their ids: the same rule on
+/// every device whatever order its file holds them in; and taking them out
+/// reads the file again, so that a table moved, changed or added since the
+/// fold read it stays.
+#[test]
+fn a_budget_mail_rule_is_folded_by_its_id() {
+    let dir = scratch("budget-fold-ids");
+    let path = dir.join(crate::budget::LEDGER);
+    let a = "[[mail_rule]]\nid = 'a-1'\nbudget = 'home'\ndirection = 'debit'\nfrom_domains = ['phone.example']\n\n";
+    let b = "[[mail_rule]]\nid = 'b-2'\nbudget = 'home'\ndirection = 'credit'\ntext_contains = ['refund']\n\n";
+    let bare = "[[mail_rule]]\nid = 'c-3'\nbudget = 'home'\ndirection = 'debit'\n\n";
+    let later = "[[mail_rule]]\nid = 'd-4'\nbudget = 'home'\ndirection = 'debit'\nsubject_contains = ['invoice']\n\n";
+    let read = |text: &str| -> crate::budget::Ledger { toml::from_str(text).unwrap() };
+    let one = crate::wiring::migrate::mail_rules_folded(&read(&format!("{a}{b}{bare}")), 0);
+    let other = crate::wiring::migrate::mail_rules_folded(&read(&format!("{bare}{b}{a}")), 0);
+    assert_eq!(one.iter().map(|r| r.origin.as_str()).collect::<Vec<_>>(), ["budget/mail-rule/a-1", "budget/mail-rule/b-2"]);
+    let ids = |rules: &[Rule]| rules.iter().map(|r| r.id.clone()).collect::<std::collections::BTreeSet<String>>();
+    assert_eq!(ids(&one), ids(&other), "the same rules on a device whose file holds them in another order");
+    // The sharing rewrote the file between the fold's two writes: another order, one more rule.
+    std::fs::write(&path, format!("{bare}{later}{b}{a}")).unwrap();
+    crate::budget::take_mail_rules(&path, &ids(&one)).unwrap();
+    let left = crate::budget::Ledger::load_file(&path).unwrap();
+    assert_eq!(left.mail_rules.iter().map(|r| r.route.id.as_str()).collect::<Vec<_>>(), ["c-3", "d-4"], "only what was folded is taken");
+    // A table changed since is not the rule folded from it: it stays.
+    std::fs::write(&path, format!("{}{b}", a.replace("phone.example", "mobile.example"))).unwrap();
+    crate::budget::take_mail_rules(&path, &ids(&one)).unwrap();
+    assert_eq!(crate::budget::Ledger::load_file(&path).unwrap().mail_rules.len(), 1);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// A budget's mail card: its rules in the five lists, their way and the
 /// rest kept as they are; a new block proposes money out, of the message's
 /// amount; a rule of another budget is not shown.

@@ -454,10 +454,16 @@ pub struct MailRule {
     pub preset: Option<String>,
 }
 
-/// Where a budget's mail rule of the file is, as a rule converted from it
-/// says it (`Rule::origin`, `readers::of_mail_rules`): "budget/mail-rule/<at>".
-pub fn mail_rule_origin(at: usize) -> String {
-    format!("budget/mail-rule/{at}")
+/// Which budget's mail rule of the file a rule converted from it came from
+/// (`Rule::origin`, `readers::of_mail_rule`): "budget/mail-rule/<id>" by the
+/// id the sharing gives each one, the same on every device whatever order
+/// its file holds them in; "budget/mail-rule/<at>", its place in the file,
+/// for one without an id (a file never shared).
+pub fn mail_rule_origin(at: usize, rule: &MailRule) -> String {
+    match rule.route.id.trim() {
+        "" => format!("budget/mail-rule/{at}"),
+        id => format!("budget/mail-rule/{id}"),
+    }
 }
 
 /// A rule of the list that proposes a budget's line (`declare::proposes`),
@@ -503,7 +509,7 @@ pub fn mail_rule_of(rule: &crate::wiring::store::Rule) -> Option<MailRule> {
 /// that propose a line (`mail_rule_of`), in the list's order.
 pub fn mail_rules_of(ledger: &Ledger, rules: &crate::wiring::store::Rules) -> Vec<MailRule> {
     let converted: BTreeSet<&str> = rules.rules.iter().map(|r| r.origin.as_str()).filter(|o| !o.is_empty()).collect();
-    let mut out: Vec<MailRule> = ledger.mail_rules.iter().enumerate().filter(|(at, _)| !converted.contains(mail_rule_origin(*at).as_str())).map(|(_, r)| r.clone()).collect();
+    let mut out: Vec<MailRule> = ledger.mail_rules.iter().enumerate().filter(|(at, r)| !converted.contains(mail_rule_origin(*at, r).as_str())).map(|(_, r)| r.clone()).collect();
     out.extend(rules.rules.iter().filter_map(mail_rule_of));
     out
 }
@@ -1203,11 +1209,14 @@ fn write_ledger(path: &Path, doc: &DocumentMut) -> Result<(), String> {
     Ok(())
 }
 
-/// The budgets' mail rules at `at` (their places in the file) taken out of
-/// it, every other table, comment and line as it was: once they are rules of
-/// the list (`wiring::migrate::fold_mail_rules`). A place no longer there is
-/// passed over; nothing to take, nothing written.
-pub fn take_mail_rules(path: &Path, at: &[usize]) -> Result<(), String> {
+/// The budgets' mail rules folded into the rules `folded` (their ids) taken
+/// out of the file, every other table, comment and line as it was: once they
+/// are rules of the list (`wiring::migrate::fold_mail_rules`). Each table is
+/// read again under the file's lock and taken only if it still folds into
+/// one of those rules, its place and its words alike: a table the sharing
+/// moved, changed or added since is left where it is. Nothing to take,
+/// nothing written.
+pub fn take_mail_rules(path: &Path, folded: &BTreeSet<String>) -> Result<(), String> {
     crate::filelock::with_lock(path, || {
         let fail = |e: String| format!("{}: {e}", path.display());
         let text = match crate::files::read_list(path) {
@@ -1215,14 +1224,16 @@ pub fn take_mail_rules(path: &Path, at: &[usize]) -> Result<(), String> {
             Ok(None) => return Ok(()),
             Err(e) => return Err(fail(e.to_string())),
         };
-        let mut doc: DocumentMut = text.parse().map_err(|e: toml_edit::TomlError| fail(e.to_string()))?;
-        let Some(rules) = doc.get_mut("mail_rule").and_then(Item::as_array_of_tables_mut) else { return Ok(()) };
-        let mut places: Vec<usize> = at.iter().copied().filter(|a| *a < rules.len()).collect();
+        let now: Ledger = toml::from_str(&text).map_err(|e| fail(e.to_string()))?;
+        let places: Vec<usize> = crate::wiring::migrate::mail_rules_placed(&now).into_iter().filter(|(_, rule)| folded.contains(&rule.id)).map(|(at, _)| at).collect();
         if places.is_empty() {
             return Ok(());
         }
-        places.sort_unstable();
-        places.dedup();
+        let mut doc: DocumentMut = text.parse().map_err(|e: toml_edit::TomlError| fail(e.to_string()))?;
+        let Some(rules) = doc.get_mut("mail_rule").and_then(Item::as_array_of_tables_mut) else { return Ok(()) };
+        if rules.len() != now.mail_rules.len() {
+            return Ok(());
+        }
         for place in places.into_iter().rev() {
             rules.remove(place);
         }

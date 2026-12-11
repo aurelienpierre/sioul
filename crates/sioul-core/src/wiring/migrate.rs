@@ -336,40 +336,56 @@ pub fn folded(filters: &[crate::rules::Filter], now: i64) -> Vec<Rule> {
 }
 
 /// The budgets' mail rules as rules of the list (phase 10): each one the
-/// readers show (`readers::of_mail_rules`: one without a condition stays in
+/// readers show (`readers::of_mail_rule`: one without a condition stays in
 /// its file) with what it says (its budget, its way, its amount, its label,
 /// its preset) and as it worked, proposing its line among the money mail
 /// (`declare::proposes`). One marked `automatic` proposes too: that key was
 /// read by nothing, so no mail rule ever added a line without asking; a rule
 /// that plans by itself is the person's choice, made on the Rules page
-/// (`propose` off). Its id from its place and its words, the same on
-/// every device. With the places in the file each comes from.
-pub fn mail_rules_folded(ledger: &crate::budget::Ledger, now: i64) -> Vec<(usize, Rule)> {
+/// (`propose` off). Its origin from the mail rule's id (`budget::mail_rule_origin`),
+/// its id from that origin and its words, the same on every device. With
+/// the place in the file each comes from.
+pub fn mail_rules_placed(ledger: &crate::budget::Ledger) -> Vec<(usize, Rule)> {
     use crate::wiring::store::Param;
-    let read = crate::wiring::readers::of_mail_rules(ledger);
-    read.into_iter()
-        .filter_map(|r| {
+    ledger
+        .mail_rules
+        .iter()
+        .enumerate()
+        .filter_map(|(at, mail)| {
+            let r = crate::wiring::readers::of_mail_rule(at, mail)?;
             let origin = origin_of(&r);
-            let at: usize = origin.strip_prefix("budget/mail-rule/")?.parse().ok()?;
             let mut then = r.rule.then.clone();
             then.with.insert("propose".into(), Param::Flag(true));
             let id = id_of(&format!("{origin}\n{}", serde_json::to_string(&(&r.rule.when, &then)).unwrap_or_default()));
-            Some((at, Rule { id, on: true, since: now, origin, when: r.rule.when.clone(), then, ..Rule::default() }))
+            Some((at, Rule { id, on: true, origin, when: r.rule.when.clone(), then, ..Rule::default() }))
         })
         .collect()
 }
 
+/// `mail_rules_placed`, each rule made at `now`.
+pub fn mail_rules_folded(ledger: &crate::budget::Ledger, now: i64) -> Vec<Rule> {
+    mail_rules_placed(ledger).into_iter().map(|(_, rule)| Rule { since: now, ..rule }).collect()
+}
+
+/// One fold at a time in this process: each account's fetch ends on a
+/// thread of its own, and they end together.
+static FOLDING: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 /// The budgets' mail rules folded into the list, once every device that
 /// counts runs phase 10 (`open`: the sharing's word, `devices::Entry::wiring`;
 /// alone, open): the rules written first, then those mail rules taken out
-/// of the budgets' file (`budget::take_mail_rules`), so that a rule removed
-/// later stays removed. Stopped between the two, the next fold finds every
-/// rule there (the same ids), adds none, and takes them out. How many rules
-/// it added; none when there is nothing to fold or it is not time yet.
+/// of the budgets' file (`budget::take_mail_rules`, which reads each table
+/// again and takes only one that still folds into a rule written here), so
+/// that a rule removed later stays removed. Stopped between the two, the
+/// next fold finds every rule there (the same ids), adds none, and takes
+/// them out. One fold at a time (`FOLDING`): a second one waiting reads the
+/// file again and finds nothing left. How many rules it added; none when
+/// there is nothing to fold or it is not time yet.
 pub fn fold_mail_rules(records: &std::path::Path, rules_path: &std::path::Path, open: bool, now: i64) -> Result<Option<usize>, String> {
     if !open {
         return Ok(None);
     }
+    let _one = FOLDING.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let Ok(ledger) = crate::budget::Ledger::load(records) else { return Ok(None) };
     let folded = mail_rules_folded(&ledger, now);
     if folded.is_empty() {
@@ -377,7 +393,7 @@ pub fn fold_mail_rules(records: &std::path::Path, rules_path: &std::path::Path, 
     }
     let added = Rules::change(rules_path, |rules| {
         let mut added = 0;
-        for (_, rule) in &folded {
+        for rule in &folded {
             if rules.get(&rule.id).is_some() {
                 continue;
             }
@@ -387,8 +403,8 @@ pub fn fold_mail_rules(records: &std::path::Path, rules_path: &std::path::Path, 
         Ok::<usize, String>(added)
     })
     .and_then(|r| r)?;
-    let at: Vec<usize> = folded.iter().map(|(at, _)| *at).collect();
-    crate::budget::take_mail_rules(&records.join(crate::budget::LEDGER), &at)?;
+    let ids: std::collections::BTreeSet<String> = folded.into_iter().map(|rule| rule.id).collect();
+    crate::budget::take_mail_rules(&records.join(crate::budget::LEDGER), &ids)?;
     Ok(Some(added))
 }
 

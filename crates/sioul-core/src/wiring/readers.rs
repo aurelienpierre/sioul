@@ -129,31 +129,30 @@ pub fn of_projects(store: &ProjectStore) -> Vec<ReadRule> {
 /// The budgets' mail rules: "a message arrives … → plan a movement in this
 /// budget", its direction, its amount (the message's when none is fixed).
 pub fn of_mail_rules(ledger: &crate::budget::Ledger) -> Vec<ReadRule> {
-    ledger
-        .mail_rules
-        .iter()
-        .enumerate()
-        .filter_map(|(at, rule)| {
-            let when = when_of(&rule.route);
-            if when.conditions.is_empty() {
-                return None;
-            }
-            let direction = match rule.direction {
-                crate::budget::Direction::Credit => "credit",
-                crate::budget::Direction::Debit => "debit",
-            };
-            let mut pairs = vec![("budget", Param::Text(rule.budget.clone())), ("direction", Param::Text(direction.into()))];
-            pairs.push(("amount", rule.amount.map_or_else(|| Param::From { from: "amount".into() }, |m| Param::Text(format!("{:.2}", m.cents() as f64 / 100.0)))));
-            if let Some(label) = rule.label.as_ref().filter(|l| !l.trim().is_empty()) {
-                pairs.push(("label", Param::Text(label.clone())));
-            }
-            if let Some(preset) = rule.preset.as_ref().filter(|p| !p.trim().is_empty()) {
-                pairs.push(("preset", Param::Text(preset.clone())));
-            }
-            let then = Then { kind: "movement".into(), action: "plan".into(), with: with(&pairs) };
-            Some(ReadRule { rule: read(format!("read:budget/mail-rule/{at}"), when, then, true), source: Source { kind: "budget-mail-rule", edited: "budgets", budget: rule.budget.clone(), automatic: rule.automatic, ..Source::default() }, runs: "rules-runs-mail-rule" })
-        })
-        .collect()
+    ledger.mail_rules.iter().enumerate().filter_map(|(at, rule)| of_mail_rule(at, rule)).collect()
+}
+
+/// One budget's mail rule of the file, at its place `at`, named as
+/// `budget::mail_rule_origin` names it; none without a condition.
+pub fn of_mail_rule(at: usize, rule: &crate::budget::MailRule) -> Option<ReadRule> {
+    let when = when_of(&rule.route);
+    if when.conditions.is_empty() {
+        return None;
+    }
+    let direction = match rule.direction {
+        crate::budget::Direction::Credit => "credit",
+        crate::budget::Direction::Debit => "debit",
+    };
+    let mut pairs = vec![("budget", Param::Text(rule.budget.clone())), ("direction", Param::Text(direction.into()))];
+    pairs.push(("amount", rule.amount.map_or_else(|| Param::From { from: "amount".into() }, |m| Param::Text(format!("{:.2}", m.cents() as f64 / 100.0)))));
+    if let Some(label) = rule.label.as_ref().filter(|l| !l.trim().is_empty()) {
+        pairs.push(("label", Param::Text(label.clone())));
+    }
+    if let Some(preset) = rule.preset.as_ref().filter(|p| !p.trim().is_empty()) {
+        pairs.push(("preset", Param::Text(preset.clone())));
+    }
+    let then = Then { kind: "movement".into(), action: "plan".into(), with: with(&pairs) };
+    Some(ReadRule { rule: read(format!("read:{}", crate::budget::mail_rule_origin(at, rule)), when, then, true), source: Source { kind: "budget-mail-rule", edited: "budgets", budget: rule.budget.clone(), automatic: rule.automatic, ..Source::default() }, runs: "rules-runs-mail-rule" })
 }
 
 /// A filter's field as a rule's.
