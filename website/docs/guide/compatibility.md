@@ -256,7 +256,7 @@ $env:QT_LOGGING_RULES = "qml.info=true;js=false;qt.scenegraph.general=true;qt.rh
 & "$env:LOCALAPPDATA\Programs\Sioul\sioul-app.exe"
 ```
 
-Every line goes to `sioul.log`, the window's `qml:` lines too; web pages' console lines (`js:`: sign-in pages, captured sites) stay out, as they do without these settings. Started with its error output sent to a file of your own (`2> sioul-err.txt`, or `Start-Process … -RedirectStandardError`), Sioul writes there instead of `sioul.log`, the window's lines included; that file has no UTF-8 mark: read it with `Get-Content -Encoding UTF8`.
+Every line goes to `sioul.log`, the window's `qml:` lines too; web pages' console lines (`js:`: sign-in pages, captured sites) stay out, as they do without these settings. Started with its error output sent to a file of your own (`2> sioul-err.txt`, or `Start-Process … -RedirectStandardError`), Sioul writes there instead of `sioul.log`, the window's lines included. A new or empty file gets the UTF-8 mark too, so Notepad and `Get-Content` show its accents as written; a file that already holds lines (`2>>`) does not: read it with `Get-Content -Encoding UTF8`.
 
 Windows' own error reports stay on for Sioul (they hold no copy of its memory's heap). For a window that no longer answers: Task Manager ▸ Details ▸ right-click `sioul-app.exe` ▸ Create dump file, before you end it. A dump holds what Sioul held, your messages included: keep it on your computer. Each release has the programs' debug symbols beside its installer (`sioul-…-windows-symbols.zip`), which make a dump readable.
 

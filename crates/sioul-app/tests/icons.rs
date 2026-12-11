@@ -21,6 +21,12 @@
 //! bundled font Sioul Symbols (`symbols_lacking`): a system's fonts may lack
 //! it (Windows 7, 5 December 2026).
 //!
+//! And the window's C++ read its text as UTF-8 when it was compiled
+//! (`sioul_app::source_text_kept`): the QML's strings, carets among them,
+//! reach the window through C++ that qmlcachegen writes in UTF-8, and MSVC
+//! read it as Windows-1252 until it was told otherwise ("▸" showed as
+//! "â–¸" beside the mail folders, issue #5).
+//!
 //! Its own `main` (harness = false): Qt wants its application on the
 //! program's first thread, and the environment is set before anything reads
 //! it. Run it alone: `cargo test --release -p sioul-app --test icons`.
@@ -74,6 +80,11 @@ fn main() {
     wrong.extend(bundle_draws(crate_dir));
     wrong.extend(tinted_colour_icons(crate_dir));
     wrong.extend(symbols_lacking(crate_dir));
+    if !sioul_app::source_text_kept() {
+        wrong.push("the window's C++ was compiled with its text read in another code page than UTF-8: a caret \"▸\" written in the QML shows as \"â–¸\" (build.rs: MSVC's /utf-8)".into());
+    }
+    #[cfg(windows)]
+    wrong.extend(redirected_error_output_marked(&empty));
     let _ = std::fs::remove_dir_all(&empty);
 
     if wrong.is_empty() {
@@ -452,6 +463,52 @@ fn bundle_draws(crate_dir: &Path) -> Vec<String> {
                 }
             }
         }
+    }
+    wrong
+}
+
+/// The error output a terminal sends to a new file begins with UTF-8's mark
+/// on Windows (cpp/windowslog.cpp, `sioul_begin_utf8`), so that Notepad and
+/// PowerShell 5 read Qt's French "n'est pas installé" as written (issue #5):
+/// a new file under "Données" named "été.txt" is marked, and lines after the
+/// mark read back as UTF-8; a file that holds lines and a pipe are left as
+/// they are.
+#[cfg(windows)]
+fn redirected_error_output_marked(scratch: &Path) -> Vec<String> {
+    use std::io::{Read, Write};
+    use std::os::windows::io::AsRawHandle;
+    let mut wrong = Vec::new();
+    let folder = scratch.join("Données");
+    std::fs::create_dir_all(&folder).expect("a folder for the error output");
+    let path = folder.join("été.txt");
+    let line = "le module \"Qt.labs.platform\" n'est pas installé; .[Gmail].Messages envoyés\n";
+    let mut out = std::fs::File::create(&path).expect("a new file");
+    if !sioul_app::begin_utf8(out.as_raw_handle()) {
+        wrong.push(format!("{}: a new file for the error output is not marked as UTF-8", path.display()));
+    }
+    out.write_all(line.as_bytes()).expect("a line written");
+    drop(out);
+    let bytes = std::fs::read(&path).expect("the file read back");
+    if bytes != [&[0xEF, 0xBB, 0xBF][..], line.as_bytes()].concat() {
+        wrong.push(format!("{}: {:?}, not UTF-8's mark then the line", path.display(), String::from_utf8_lossy(&bytes)));
+    }
+    let again = std::fs::OpenOptions::new().append(true).open(&path).expect("the file opened again");
+    if sioul_app::begin_utf8(again.as_raw_handle()) {
+        wrong.push("a file that holds lines (2>>) was marked again".into());
+    }
+    drop(again);
+    if std::fs::read(&path).ok() != Some(bytes) {
+        wrong.push("a file that holds lines (2>>) was changed".into());
+    }
+    let (mut reader, writer) = std::io::pipe().expect("a pipe");
+    if sioul_app::begin_utf8(writer.as_raw_handle()) {
+        wrong.push("a pipe was marked as UTF-8".into());
+    }
+    drop(writer);
+    let mut read = Vec::new();
+    let _ = reader.read_to_end(&mut read);
+    if !read.is_empty() {
+        wrong.push(format!("a pipe got {read:?}"));
     }
     wrong
 }

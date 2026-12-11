@@ -278,6 +278,11 @@ unsafe extern "C" {
     /// messages written to the error output as it is; true when done.
     #[cfg(windows)]
     fn sioul_log_to_file(path: *const u16) -> bool;
+    /// On Windows, the file behind `handle` begun with UTF-8's byte order
+    /// mark when it is a file on a disk with nothing in it yet, at its start
+    /// (cpp/windowslog.cpp); true when marked.
+    #[cfg(windows)]
+    fn sioul_begin_utf8(handle: *mut std::ffi::c_void) -> bool;
     /// Sioul's own icon on its windows (cpp/appicon.cpp); once the application is made.
     #[cfg(not(target_os = "android"))]
     fn sioul_set_window_icon();
@@ -302,6 +307,10 @@ unsafe extern "C" {
     /// Sioul's symbols font, and the system's fonts and image formats read on
     /// a thread of their own (cpp/warmup.cpp); once the application is made.
     fn sioul_warm_up();
+    /// Whether the window's C++ was compiled with its text read as UTF-8
+    /// (cpp/sourcetext.cpp): qmlcachegen's C++, which carries the QML's
+    /// strings, is compiled beside it with the same options.
+    fn sioul_source_text_kept() -> bool;
     /// Sioul's overrides of the Basic style (cpp/style.cpp): Sioul's own
     /// Button, TextField and TextArea (qml/style/) wherever the engine would load
     /// the Basic style's. `engine` is the QQmlApplicationEngine; before its first load.
@@ -366,7 +375,8 @@ fn windows_log() {
         // `-RedirectStandardError`): it stays there, and Qt's messages go there
         // too, QML's `qml:` lines among them (never web pages' `js:`); Qt sent them to the
         // debugger's channel alone, a window program having no console (issue
-        // #5: none reached the file).
+        // #5: none reached the file). A file begun for it is marked as UTF-8,
+        // as the log is (cpp/windowslog.cpp, `sioul_begin_utf8`).
         // SAFETY: null asks for no file; before any thread writes.
         unsafe { sioul_log_to_file(std::ptr::null()) };
         return;
@@ -853,6 +863,29 @@ pub fn keeps_pdf(shown: &str, path: &std::path::Path) -> String {
 #[doc(hidden)]
 pub fn icon_theme() -> String {
     desktop::theme_in_use()
+}
+
+/// For the window's tests (tests/icons.rs): whether the window's C++ read
+/// its text as UTF-8 when it was compiled (cpp/sourcetext.cpp). The strings
+/// of the QML reach the window through C++ that qmlcachegen writes in UTF-8:
+/// read in Windows-1252, the caret "▸" of a folded section showed as "â–¸"
+/// (issue #5; build.rs gives MSVC `/utf-8`).
+#[doc(hidden)]
+pub fn source_text_kept() -> bool {
+    // SAFETY: a function of no arguments that compares two strings of its own.
+    unsafe { sioul_source_text_kept() }
+}
+
+/// For the window's tests on Windows (tests/icons.rs): the file behind
+/// `handle` begun with UTF-8's byte order mark as the error output a
+/// terminal sends to a file is (`2> sioul-err.txt`): only a file on a disk,
+/// empty, at its start; a pipe or a file that holds lines is left as it is.
+/// True when marked.
+#[doc(hidden)]
+#[cfg(windows)]
+pub fn begin_utf8(handle: std::os::windows::io::RawHandle) -> bool {
+    // SAFETY: the caller's open handle, only queried and written to for the call.
+    unsafe { sioul_begin_utf8(handle) }
 }
 
 /// For the test of attaching (tests/attach.rs): what a picture is here: its

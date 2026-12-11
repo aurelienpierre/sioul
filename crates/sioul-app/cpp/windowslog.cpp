@@ -31,6 +31,30 @@ void toFile(QtMsgType type, const QMessageLogContext &context, const QString &me
 }
 #endif
 
+// The file behind `handle` begun with UTF-8's byte order mark when it is a
+// file on a disk, empty, at its start: the error output a terminal sends to
+// a new file (`2> sioul-err.txt`, PowerShell's `Start-Process …
+// -RedirectStandardError`), as the log file is (lib.rs, `begin_log`).
+// Notepad and PowerShell 5's `Get-Content` then read Qt's French "n'est pas
+// installé" as written, where they showed "installÃ©" (issue #5). A pipe, the
+// console, or a file that holds lines (`2>>`) is left as it is. True when marked.
+extern "C" bool sioul_begin_utf8(void *handle)
+{
+#ifdef Q_OS_WIN
+    const HANDLE out = static_cast<HANDLE>(handle);
+    LARGE_INTEGER size{}, at{}, here{};
+    if (!out || out == INVALID_HANDLE_VALUE || GetFileType(out) != FILE_TYPE_DISK)
+        return false;
+    if (!GetFileSizeEx(out, &size) || size.QuadPart != 0 || !SetFilePointerEx(out, here, &at, FILE_CURRENT) || at.QuadPart != 0)
+        return false;
+    DWORD written = 0;
+    return WriteFile(out, "\xEF\xBB\xBF", 3, &written, nullptr) && written == 3;
+#else
+    (void)handle;
+    return false;
+#endif
+}
+
 // `path`: the log file, UTF-16, ending with a zero; null when the error
 // output was redirected already (`2> file`), which then stays as it is. Qt's
 // messages go to the error output in both cases, QML's `qml:` lines among
@@ -44,6 +68,9 @@ extern "C" bool sioul_log_to_file(const wchar_t *path)
             return false;
         std::setvbuf(stderr, nullptr, _IONBF, 0);
         SetStdHandle(STD_ERROR_HANDLE, reinterpret_cast<HANDLE>(_get_osfhandle(_fileno(stderr))));
+    } else {
+        // Redirected by a terminal: marked as UTF-8 when the file is new, before any line.
+        sioul_begin_utf8(GetStdHandle(STD_ERROR_HANDLE));
     }
     qInstallMessageHandler(toFile);
     // Web pages' console lines (the `js` category: sign-in pages, captured sites) never reach the file.

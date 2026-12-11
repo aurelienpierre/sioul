@@ -370,7 +370,7 @@ fn main() {
     // the clipboard, for Copy buttons; the sounds made as they play, through Qt's audio output;
     // Sioul's overrides of the Basic style (a flat button's outline, a field's fill).
     // Barcodes and QR codes read for supplies, from an image or the camera (ZXing-C++, `zxing` below).
-    let mut cpp = vec!["cpp/textspacing.h", "cpp/textspacing.cpp", "cpp/pdfwriter.h", "cpp/pdfwriter.cpp", "cpp/appicon.cpp", "cpp/warmup.cpp", "cpp/palette.cpp", "cpp/clipboard.cpp", "cpp/livesound.cpp", "cpp/style.cpp", "cpp/codereader.h", "cpp/codereader.cpp"];
+    let mut cpp = vec!["cpp/textspacing.h", "cpp/textspacing.cpp", "cpp/pdfwriter.h", "cpp/pdfwriter.cpp", "cpp/appicon.cpp", "cpp/warmup.cpp", "cpp/palette.cpp", "cpp/clipboard.cpp", "cpp/livesound.cpp", "cpp/style.cpp", "cpp/codereader.h", "cpp/codereader.cpp", "cpp/sourcetext.cpp"];
     if !android {
         cpp.push("cpp/webengine.cpp");
         // SIGTERM and its kin end Sioul as its window's close does.
@@ -397,6 +397,23 @@ fn main() {
         .qt_module("Quick")
         // The sounds made as they play (cpp/livesound.cpp).
         .qt_module("Multimedia");
+    // MSVC reads a source file without a byte order mark in the system's
+    // code page (Windows-1252 on the build machines), and qmlcachegen writes
+    // the QML's strings into its C++ as UTF-8: the caret "▸" of a folded
+    // section came out as "â–¸" in the Windows window (issue #5). `/utf-8`
+    // reads every file of the window's C++ as what it is, qmlcachegen's
+    // among them; GCC and Clang read UTF-8 already. cpp/sourcetext.cpp is
+    // the proof the window's tests check (`sioul_app::source_text_kept`).
+    let builder = if std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc") {
+        // SAFETY: one compiler option added to CXX-Qt's own builder; none of its settings changed.
+        unsafe {
+            builder.cc_builder(|cc| {
+                cc.flag("/utf-8");
+            })
+        }
+    } else {
+        builder
+    };
     // Qt Widgets on computers only: Plasma's system tray makes its menu of widgets
     // (cpp/application.cpp). A phone has no tray, and its build never carries them.
     let builder = if android { builder } else { builder.qt_module("Widgets") };

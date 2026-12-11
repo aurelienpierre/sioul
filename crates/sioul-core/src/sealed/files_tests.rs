@@ -126,6 +126,40 @@ fn folders_handles_renames_and_listings_through_paths() {
     let _ = std::fs::remove_dir_all(&base);
 }
 
+/// Names that are not ASCII, in the profile's own path as in what it holds
+/// (a Windows account whose name holds an "é" puts it in every folder of
+/// Sioul's), come back as written: sealed or in clear, read, listed and as
+/// text, never as Windows-1252 read from UTF-8 ("Ã©", issue #5). Run on the
+/// three systems of the CI, Windows among them, where paths travel as UTF-16.
+#[test]
+fn names_with_accents_come_back_as_written() {
+    let base = scratch("accents").join("Données été");
+    let (_store, _mounted) = mounted(&base.join("profil"));
+    let sent = base.join("profil/data/mail/acc/.[Gmail].Messages envoyés/cur");
+    let message = sent.join("été.eml");
+    files::create_dir_all(&sent).unwrap();
+    files::write(&message, "Subject: Réunion d'été\n").unwrap();
+    assert!(files::is_sealed(&message));
+    assert_eq!(files::read_to_string(&message).unwrap(), "Subject: Réunion d'été\n");
+    let names = |folder: &Path| files::read_dir(folder).unwrap().map(|e| e.unwrap().file_name().into_string().expect("a name in Unicode")).collect::<Vec<_>>();
+    assert_eq!(names(&sent), ["été.eml"]);
+    assert_eq!(names(&base.join("profil/data/mail/acc")), [".[Gmail].Messages envoyés"]);
+    let listed = files::read_dir(&sent).unwrap().next().unwrap().unwrap().path();
+    assert_eq!(listed, message, "the listed path, as written");
+    assert_eq!(listed.to_str(), message.to_str(), "as text, the same letters");
+    // Outside Sioul's folders: the system's file, its name as written.
+    let notes = base.join("Notes à côté");
+    let note = notes.join("Données.md");
+    files::create_dir_all(&notes).unwrap();
+    files::write(&note, "# Été\n").unwrap();
+    assert!(!files::is_sealed(&note));
+    assert_eq!(std::fs::read_to_string(&note).unwrap(), "# Été\n");
+    assert_eq!(names(&notes), ["Données.md"]);
+    let system: Vec<String> = std::fs::read_dir(&notes).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).collect();
+    assert_eq!(system, ["Données.md"], "the system lists it by the same name");
+    let _ = std::fs::remove_dir_all(base.parent().unwrap());
+}
+
 /// A listing names each entry as `std::fs::read_dir` does: the folder's path
 /// as the caller wrote it, joined with the entry's name, never the spelling
 /// the door routes by. On Windows that spelling made each `/` of a folder
