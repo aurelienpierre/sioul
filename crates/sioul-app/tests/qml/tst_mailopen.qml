@@ -313,7 +313,7 @@ Item {
             const shown = createTemporaryObject(readerComponent, root)
             shown.key = "/stand-in/mail/alice/cur/2"
             tryCompare(shown, "opening", false)
-            const link = find(shown, "readerLink")
+            const link = find(shown, "readerLinkTo")
             verify(link !== null, "the reader's Link to…")
             tryVerify(() => link.enabled, 5000, "enabled once the message has its address")
             fakeWindow.linked = []

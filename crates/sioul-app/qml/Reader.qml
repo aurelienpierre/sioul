@@ -387,7 +387,7 @@ Panel {
                     ActionButton {
                         id: linkButton
 
-                        objectName: "readerLink"
+                        objectName: "readerLinkTo"
                         theme: reader.theme
                         folds: reader.folds
                         rank: 6
