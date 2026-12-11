@@ -3617,6 +3617,17 @@ pub mod qobject {
         #[qinvokable]
         fn make_linked(self: Pin<&mut Sioul>, kind: &QString, from: &QString, key: &QString, start: f64) -> QString;
 
+        /// What a card's Add… offers on `source` (JSON {uri, kind, key, title,
+        /// …}), from the one table (`sioul_core::adding`): JSON [{kind, uses, words}].
+        #[qinvokable]
+        fn add_offers(self: &Sioul, source: &QString) -> QString;
+
+        /// What a new `kind` made from `source` starts with, by the same
+        /// table: JSON {kind, uses, tie, title, name, address, attachment,
+        /// minutes, project, task, client} (`work::add_fill`).
+        #[qinvokable]
+        fn add_fill(self: &Sioul, kind: &QString, source: &QString) -> QString;
+
         /// A task from a message. Returns {"uid"} or {"error"}.
         #[qinvokable]
         fn task_from_mail(self: Pin<&mut Sioul>, key: &QString) -> QString;
@@ -3968,9 +3979,10 @@ pub mod qobject {
         #[qsignal]
         fn scan_unavailable(self: Pin<&mut Sioul>, key: QString, index: i32, what: i32, name: QString, question: QString, action: QString);
 
-        /// An attachment was kept in the papers wallet: the form, to say what it is.
+        /// An attachment was kept in the papers wallet: the form, to say what
+        /// it is; the paper is tied to its message (`source`, its address) once saved.
         #[qsignal]
-        fn paper_kept(self: Pin<&mut Sioul>, file: QString, title: QString, kind: QString);
+        fn paper_kept(self: Pin<&mut Sioul>, file: QString, title: QString, kind: QString, source: QString);
 
         /// A file a site offered is placed (`downloads::done`): its held
         /// folder, its place, and the paper's or the letter's id.
@@ -4504,6 +4516,11 @@ pub(crate) fn say(id: &str, pairs: &[(&str, String)]) -> String {
         }
     }
     tr().text(id, Some(&args))
+}
+
+/// The id an answer of a form's save gives ({"id": …}); none when it gave a problem.
+fn made_id(answer: &str) -> Option<String> {
+    serde_json::from_str::<serde_json::Value>(answer).ok()?.get("id")?.as_str().filter(|id| !id.is_empty()).map(str::to_string)
 }
 
 pub(crate) fn json(value: &impl serde::Serialize) -> String {
@@ -5950,7 +5967,8 @@ fn checked_attachment(qt: &QtThread, shared: &Arc<Shared>, key: String, index: i
                     let _ = sioul_core::filelock::remove_wiping(&file);
                     match kept {
                         Ok((path, title, kind)) => {
-                            let _ = qt.queue(move |mut sioul| sioul.as_mut().paper_kept(QString::from(&path), QString::from(&title), QString::from(kind)));
+                            let source = work::uri_of("mail", &key);
+                            let _ = qt.queue(move |mut sioul| sioul.as_mut().paper_kept(QString::from(&path), QString::from(&title), QString::from(kind), QString::from(&source)));
                             noted(say("papers-kept", &[("name", name)]))
                         }
                         Err(e) => say("scan-error", &[("name", name), ("detail", e)]),
@@ -6340,7 +6358,16 @@ impl qobject::Sioul {
     }
 
     fn save_paper(self: Pin<&mut Self>, id: &QString, edit: &QString) -> QString {
-        QString::from(&crate::papers::save(&id.to_string(), &edit.to_string()))
+        let (id, edit) = (id.to_string(), edit.to_string());
+        match crate::papers::save_made(&id, &edit) {
+            Ok(made) => {
+                if id.is_empty() {
+                    work::tie_made(&self.qt_thread(), &self.shared(), &edit, &sioul_core::links::paper_uri(&made));
+                }
+                QString::default()
+            }
+            Err(e) => QString::from(&e),
+        }
     }
 
     fn remove_paper(self: Pin<&mut Self>, id: &QString) -> QString {
@@ -6372,7 +6399,12 @@ impl qobject::Sioul {
     }
 
     fn save_supply(self: Pin<&mut Self>, id: &QString, change: &QString, first: &QString, item: &QString) -> QString {
-        QString::from(&crate::supplies::save(&id.to_string(), &change.to_string(), &first.to_string(), &item.to_string()))
+        let change = change.to_string();
+        let answer = crate::supplies::save(&id.to_string(), &change, &first.to_string(), &item.to_string());
+        if id.is_empty() {
+            work::tie_made(&self.qt_thread(), &self.shared(), &change, &made_id(&answer).map(|id| sioul_core::links::supply_uri(&id)).unwrap_or_default());
+        }
+        QString::from(&answer)
     }
 
     fn supply_fields(&self) -> QString {
@@ -6464,7 +6496,12 @@ impl qobject::Sioul {
     }
 
     fn save_person(self: Pin<&mut Self>, id: &QString, edit: &QString) -> QString {
-        QString::from(&crate::persons::save(&id.to_string(), &edit.to_string()))
+        let edit = edit.to_string();
+        let answer = crate::persons::save(&id.to_string(), &edit);
+        if id.is_empty() {
+            work::tie_made(&self.qt_thread(), &self.shared(), &edit, &made_id(&answer).map(|id| sioul_core::links::person_uri(&id)).unwrap_or_default());
+        }
+        QString::from(&answer)
     }
 
     fn set_person_agents(self: Pin<&mut Self>, id: &QString, on: bool) -> QString {
@@ -7177,8 +7214,17 @@ impl qobject::Sioul {
     }
 
     fn save_contact(self: Pin<&mut Self>, key: &QString, edit: &QString) -> QString {
-        let answer = match pim::save_contact(&self.qt_thread(), &self.shared(), &key.to_string(), &edit.to_string()) {
-            Ok(key) => serde_json::json!({ "key": key }),
+        let edit = edit.to_string();
+        let answer = match pim::save_contact(&self.qt_thread(), &self.shared(), &key.to_string(), &edit) {
+            Ok(made) => {
+                // A new card made by Add…: tied to what it was made from, by its UID.
+                if key.is_empty()
+                    && let Some(uid) = crate::files::read_to_string(Path::new(&made)).ok().and_then(|text| text.lines().find_map(|l| l.strip_prefix("UID:").map(|u| u.trim().to_string())))
+                {
+                    work::tie_made(&self.qt_thread(), &self.shared(), &edit, &sioul_core::links::contact_uri(&uid));
+                }
+                serde_json::json!({ "key": made })
+            }
             Err(error) => serde_json::json!({ "error": error }),
         };
         QString::from(&answer.to_string())
@@ -8341,7 +8387,12 @@ impl qobject::Sioul {
     }
 
     fn save_budget(self: Pin<&mut Self>, id: &QString, edit: &QString) -> QString {
-        QString::from(&crate::projects::save_budget(&self.qt_thread(), &self.shared(), &id.to_string(), &edit.to_string()))
+        let edit = edit.to_string();
+        let answer = crate::projects::save_budget(&self.qt_thread(), &self.shared(), &id.to_string(), &edit);
+        if id.is_empty() {
+            work::tie_made(&self.qt_thread(), &self.shared(), &edit, &made_id(&answer).map(|id| sioul_core::links::budget_whole_uri(&id)).unwrap_or_default());
+        }
+        QString::from(&answer)
     }
 
     fn letters(&self) -> QString {
@@ -8579,7 +8630,16 @@ impl qobject::Sioul {
     }
 
     fn save_contract(self: Pin<&mut Self>, id: &QString, edit: &QString) -> QString {
-        QString::from(&crate::contracts::save(&id.to_string(), &edit.to_string()))
+        let (id, edit) = (id.to_string(), edit.to_string());
+        match crate::contracts::save_made(&id, &edit) {
+            Ok(made) => {
+                if id.is_empty() {
+                    work::tie_made(&self.qt_thread(), &self.shared(), &edit, &sioul_core::links::contract_uri(&made));
+                }
+                QString::default()
+            }
+            Err(e) => QString::from(&e),
+        }
     }
 
     fn remove_contract(self: Pin<&mut Self>, id: &QString) -> QString {
@@ -9381,7 +9441,9 @@ impl qobject::Sioul {
     }
 
     fn add_site(mut self: Pin<&mut Self>, edit: &QString) -> QString {
-        let answer = crate::sites::add(&edit.to_string());
+        let edit = edit.to_string();
+        let answer = crate::sites::add(&edit);
+        work::tie_made(&self.qt_thread(), &self.shared(), &edit, &made_id(&answer).map(|id| sioul_core::links::site_uri(&id)).unwrap_or_default());
         self.as_mut().sites_changed();
         QString::from(&answer)
     }
@@ -10075,7 +10137,12 @@ impl qobject::Sioul {
     }
 
     fn save_project(self: Pin<&mut Self>, id: &QString, edit: &QString) -> QString {
-        QString::from(&crate::projects::save(&self.qt_thread(), &self.shared(), &id.to_string(), &edit.to_string()))
+        let edit = edit.to_string();
+        let answer = crate::projects::save(&self.qt_thread(), &self.shared(), &id.to_string(), &edit);
+        if id.is_empty() {
+            work::tie_made(&self.qt_thread(), &self.shared(), &edit, &made_id(&answer).map(|id| sioul_core::links::project_uri(&id)).unwrap_or_default());
+        }
+        QString::from(&answer)
     }
 
     fn extensions_page(self: Pin<&mut Self>) {
@@ -10285,6 +10352,14 @@ impl qobject::Sioul {
 
     fn make_linked(self: Pin<&mut Self>, kind: &QString, from: &QString, key: &QString, start: f64) -> QString {
         QString::from(&work::make_linked(&self.qt_thread(), &self.shared(), &kind.to_string(), &from.to_string(), &key.to_string(), start))
+    }
+
+    fn add_offers(&self, source: &QString) -> QString {
+        QString::from(&work::add_offers(&self.shared(), &source.to_string()))
+    }
+
+    fn add_fill(&self, kind: &QString, source: &QString) -> QString {
+        QString::from(&work::add_fill(&self.shared(), &kind.to_string(), &source.to_string()))
     }
 
     fn task_from_mail(self: Pin<&mut Self>, key: &QString) -> QString {

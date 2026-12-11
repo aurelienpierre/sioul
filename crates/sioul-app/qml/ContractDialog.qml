@@ -24,6 +24,8 @@ SafeDialog {
     property var presets: []
     property string contractId: ""
     property string problem: ""
+    // A new contract's tie: the address of what Add… made it from, tied once it is saved ("" for none).
+    property string tie: ""
     // The notice was written by hand: a kind chosen after does not change it.
     property bool noticeTouched: false
 
@@ -31,6 +33,7 @@ SafeDialog {
 
     function begin(start) {
         form.contractId = ""
+        form.tie = start && start.tie ? start.tie : ""
         form.fill(start || {})
         form.noticeTouched = false
         form.open()
@@ -39,6 +42,7 @@ SafeDialog {
 
     function edit(contract) {
         form.contractId = contract.id
+        form.tie = ""
         form.fill(contract)
         form.noticeTouched = true
         form.open()
@@ -302,7 +306,8 @@ SafeDialog {
                             cancel: cancelField.text,
                             covers: coversArea.text,
                             notes: notesArea.text,
-                            ended: endedField.date
+                            ended: endedField.date,
+                            tie: form.contractId === "" ? form.tie : ""
                         }
                         form.problem = form.sioul.saveContract(form.contractId, JSON.stringify(edit))
                         if (form.problem === "") {

@@ -230,6 +230,17 @@ Item {
     }
 
     // The person's form: new (a name and a card perhaps), or theirs.
+    // A client's billing form from Add… (a message's sender, a contact): the
+    // profile of `reference` (a mail address, a name), found again by it.
+    function editClient(reference) {
+        profileForm.now().edit(reference)
+    }
+
+    // A person from Add…: their form, a contact's name and card when made from one, tied to `tie` once saved.
+    function startPerson(name, card, tie) {
+        page.personFormNow().begin(name || "", card || "", "", [], tie || "")
+    }
+
     function personFormNow() {
         const dialog = personForm.now()
         const household = JSON.parse(page.sioul.household() || "{}")
@@ -240,6 +251,7 @@ Item {
 
     function open(key) {
         if (key) {
+            page.tie = ""
             page.duplicatesShown = false
             page.personId = ""
         }
@@ -349,8 +361,13 @@ Item {
         return duplicatesLoader.item
     }
 
-    // A new card; `number` filled in when given (a call's line on the Porch, on a computer).
-    function startNew(number) {
+    // A new card made by Add…: the address of what it was made from, tied once saved ("" for none).
+    property string tie: ""
+
+    // A new card; `number` filled in when given (a call's line on the Porch, on a computer);
+    // `tie` the address of what Add… made it from, tied to it once saved.
+    function startNew(number, tie) {
+        page.tie = tie || ""
         page.duplicatesShown = false
         page.openKey = ""
         page.person = { name: "", emails: [{ label: "", value: "" }], phones: [{ label: "", value: number || "" }], org: "", title: "", addresses: [], birthday: "", notes: "", urls: [], categories: [], book: "", read_only: false, photo: "" }
@@ -1547,11 +1564,15 @@ Item {
                                 highlighted: true
                                 onClicked: {
                                     const made = page.openKey === ""
-                                    const answer = JSON.parse(page.sioul.saveContact(page.openKey, JSON.stringify(form.edit())))
+                                    const edited = form.edit()
+                                    if (made && page.tie !== "")
+                                        edited.tie = page.tie
+                                    const answer = JSON.parse(page.sioul.saveContact(page.openKey, JSON.stringify(edited)))
                                     if (answer.error) {
                                         page.problem = answer.error
                                         return
                                     }
+                                    page.tie = ""
                                     // A card made here: its row brought into view once the list holds it.
                                     if (made)
                                         listPlace.reveal(answer.key)

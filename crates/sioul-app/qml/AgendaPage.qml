@@ -683,9 +683,9 @@ Item {
         eventDialog.now().showRatings()
     }
 
-    // A new event made from something else: a message, a task.
-    function makeFrom(text, note, link) {
-        eventDialog.now().makeFrom(text, note, link, page.iso(page.wall(Date.now())))
+    // A new event made from something else: a message, a task (as long as its estimate, `minutes`).
+    function makeFrom(text, note, link, minutes) {
+        eventDialog.now().makeFrom(text, note, link, page.iso(page.wall(Date.now())), minutes || 0)
     }
 
     // A thing of the timeline tapped (a row: WeekPlanning.qml): its card, where you are.

@@ -209,6 +209,11 @@ Item {
     function showPresets() {
         list.showPresets()
     }
+    // A site to pin from Add… on a card: its form, the site tied to `tie` (an address) once pinned.
+    function startAdd(tie) {
+        adding.tie = tie || ""
+        adding.open()
+    }
     function showFilters() {
         list.showFilters()
     }
@@ -624,7 +629,10 @@ Item {
                 page.menuId = id
                 siteMenu.popup()
             }
-            onAddAsked: adding.open()
+            onAddAsked: {
+                adding.tie = ""
+                adding.open()
+            }
             onPinned: problem => {
                 page.problem = problem
                 page.reload()

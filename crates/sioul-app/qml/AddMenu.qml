@@ -2,10 +2,12 @@
 // Copyright © 2026 Aurélien Pierre
 
 // Something new, tied to the thing it is made from. One menu for every
-// card, built from the one list of the kinds Sioul ties (`sioul.thingKinds`,
-// `links::object_kinds`), as "Link to…" is: of those, the kinds the window
-// can make from this thing (`makes`), nothing else and no special entry. A
-// message makes no message here: Reply does that.
+// card, built from the one table of what Add… makes from what
+// (`sioul.addOffers`, sioul_core::adding): every kind a person makes, each
+// made from what the thing open gives for it (a message's sender as a
+// contact, its attachment as a paper, a contact to write to), its words
+// naming that when the table says so; any other pair starts from the
+// title and the tie. A message makes no message here: Reply does that.
 
 pragma ComponentBehavior: Bound
 
@@ -26,43 +28,25 @@ SioulMenu {
     property var source: null
     // The kind of thing it is made from ("mail", "event", "task"…), "" for none.
     readonly property string from: addMenu.source ? addMenu.source.kind : ""
-    // Every kind Sioul ties, in its order.
-    readonly property var kinds: typeof addMenu.sioul.thingKinds === "function" ? JSON.parse(addMenu.sioul.thingKinds() || "[]") : []
-    // Those offered from this thing.
-    readonly property var offered: addMenu.kinds.filter(kind => addMenu.makes(kind))
-
-    // Whether the window can make something new of `kind` from that thing
-    // (main.qml's `addLinked`): a task, an event, a note, a message, the
-    // sender of a message into the contacts. Any other kind is not made
-    // from a thing: it stays out of this menu, and in "Link to…".
-    function makes(kind) {
-        if (addMenu.source === null)
-            return false
-        if (kind === "task")
-            return addMenu.from !== "task"
-        if (kind === "event")
-            return true
-        if (kind === "note")
-            return addMenu.from !== "note"
-        if (kind === "mail")
-            return addMenu.from !== "mail"
-        if (kind === "contact")
-            return addMenu.from === "mail" && !!addMenu.source.address && !addMenu.source.known
-        return false
-    }
+    // What is offered from this thing, in the table's order: {kind, uses, words}.
+    readonly property var entries: addMenu.source !== null && typeof addMenu.sioul.addOffers === "function" ? JSON.parse(addMenu.sioul.addOffers(JSON.stringify(addMenu.source)) || "[]") : []
+    // The kinds offered, in that order.
+    readonly property var offered: addMenu.entries.map(e => e.kind)
+    // Icons of what is no kind of thing Sioul ties (NewMenu.qml's).
+    readonly property var ownIcons: ({ time: "chronometer-start", rule: "run-build" })
 
     title: addMenu.sioul.text("ui-add-new")
 
     Instantiator {
-        model: addMenu.offered
+        model: addMenu.entries
 
         delegate: MenuItem {
-            required property string modelData
+            required property var modelData
 
-            objectName: "add:" + modelData
-            text: addMenu.sioul.text("add-" + modelData)
-            icon.name: addMenu.kindIcons[modelData] || "list-add"
-            onTriggered: addMenu.window.addLinked(modelData, addMenu.source)
+            objectName: "add:" + modelData.kind
+            text: modelData.words
+            icon.name: addMenu.kindIcons[modelData.kind] || addMenu.ownIcons[modelData.kind] || "list-add"
+            onTriggered: addMenu.window.addLinked(modelData.kind, addMenu.source)
         }
 
         onObjectAdded: (index, object) => addMenu.insertItem(index, object)

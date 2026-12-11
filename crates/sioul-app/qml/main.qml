@@ -466,38 +466,95 @@ SioulWindow {
     }
 
     // Something new tied to `source` ({uri, kind, key, title, start, name,
-    // address}): made, then opened where it lives. A task opens as a new
-    // task's full form, its title and its tie given: made once its title is.
+    // address, trust}), as Add…'s one table says (sioul_core::adding, read
+    // through `sioul.addFill`): its form opened where that kind lives, filled
+    // from what the thing gives for it, and tied to it once made (each form's
+    // `tie`). A task opens as a new task's full form, its title and its tie
+    // given: made once its title is. What the table makes of each pair is
+    // written in docs/tasks.md, "What Add… makes from what".
     function addLinked(kind, source) {
+        const fill = JSON.parse(sioul.addFill(kind, JSON.stringify(source)) || "{}")
+        if (!fill.uses)
+            return
+        const linked = () => {
+            const made = JSON.parse(sioul.makeLinked(kind, source.uri, source.key || "", source.start || 0))
+            if (made.uid)
+                window.openTask(made.uid)
+            else if (made.path)
+                window.openNote(made.path)
+            else if (made.draft)
+                window.openDraft(made.draft)
+            else if (made.error)
+                sioul.status = made.error
+        }
         if (kind === "task") {
             cardHost.startNewTask(source)
-            return
+        } else if (kind === "event") {
+            window.page = 4
+            agendaPage.makeFrom(fill.title, "", fill.tie, fill.uses === "task" ? fill.minutes : 0)
+        } else if (kind === "mail" && fill.uses === "contact" && fill.address !== "") {
+            window.writeTo(fill.name ? fill.name + " <" + fill.address + ">" : fill.address)
+        } else if (kind === "mail" || kind === "note") {
+            linked()
+        } else if (kind === "contact" && fill.uses === "sender") {
+            sioul.addSender(fill.name, fill.address)
+        } else if (kind === "contact") {
+            window.page = 5
+            contactsPage.startNew("", fill.tie)
+        } else if (kind === "person") {
+            window.page = 5
+            // A contact's own card ties them as it is made (`card`): no second tie.
+            contactsPage.startPerson(fill.name, fill.uses === "contact" ? decodeURIComponent(fill.tie.slice("sioul:contact/".length)) : "", fill.uses === "contact" ? "" : fill.tie)
+        } else if (kind === "client") {
+            window.page = 5
+            contactsPage.editClient(fill.client)
+        } else if (kind === "project") {
+            window.page = 7
+            projectsPage.startNew(fill)
+        } else if (kind === "paper" && fill.uses === "attachment") {
+            // Checked by the antivirus first; its form follows (`onPaperKept`), tied to the message.
+            sioul.keepAttachmentAsPaper(source.key, fill.attachment)
+        } else if (kind === "paper") {
+            window.page = 13
+            papersPage.startNew(fill)
+        } else if (kind === "contract") {
+            window.page = 9
+            const prefill = fill.uses === "message" ? JSON.parse(sioul.contractFrom(fill.title, fill.name)) : { title: fill.title, party: fill.name }
+            prefill.tie = fill.tie
+            budgetsPage.startContract(prefill)
+        } else if (kind === "movement" && fill.uses === "message") {
+            // The message stays its source (PaymentForm.qml).
+            window.askPayment("mail", source.key, source.trust || "")
+        } else if (kind === "movement") {
+            window.page = 9
+            budgetsPage.startNew(fill)
+        } else if (kind === "budget") {
+            window.page = 9
+            budgetsPage.startBudget(fill)
+        } else if (kind === "invoice") {
+            const draft = JSON.parse(sioul.newInvoiceDraft(JSON.stringify({ client: fill.client })) || "{}")
+            if (draft.draft)
+                window.openInvoiceDraft(draft.draft)
+            else if (draft.error)
+                sioul.status = draft.error
+        } else if (kind === "supply") {
+            window.page = 17
+            if (window.suppliesPage)
+                suppliesPage.startNew(fill)
+        } else if (kind === "bookmark") {
+            window.page = 18
+            if (window.bookmarksPage)
+                bookmarksPage.startAdd(fill)
+        } else if (kind === "site") {
+            window.page = 3
+            if (window.sitesPage)
+                sitesPage.startAdd(fill.tie)
+        } else if (kind === "time") {
+            window.page = 8
+            timePage.startNew(fill)
+        } else if (kind === "rule") {
+            window.ruleFromMail(source.key)
         }
-        if (kind === "event") {
-            window.makeEvent(source.kind === "contact" ? "" : source.title, "", source.uri)
-            return
-        }
-        if (kind === "mail" && source.kind === "mail") {
-            window.compose("reply", source.key)
-            return
-        }
-        if (kind === "mail" && source.kind === "contact" && source.address) {
-            window.writeTo(source.name ? source.name + " <" + source.address + ">" : source.address)
-            return
-        }
-        if (kind === "contact") {
-            sioul.addSender(source.name || "", source.address)
-            return
-        }
-        const made = JSON.parse(sioul.makeLinked(kind, source.uri, source.key || "", source.start || 0))
-        if (made.uid)
-            window.openTask(made.uid)
-        else if (made.path)
-            window.openNote(made.path)
-        else if (made.draft)
-            window.openDraft(made.draft)
-        else if (made.error)
-            sioul.status = made.error
     }
 
     // Something new from the "New" menu: opened where that kind lives.
@@ -591,10 +648,10 @@ SioulWindow {
         }
 
 
-        // An attachment kept in the wallet: what it is, asked.
-        function onPaperKept(file, title, kind) {
+        // An attachment kept in the wallet: what it is, asked; tied to its message once saved.
+        function onPaperKept(file, title, kind, source) {
             window.page = 13
-            papersPage.startFrom(file, title, kind)
+            papersPage.startFrom(file, title, kind, source)
         }
 
         // A task done: "How was it?" beside the line that says so, gone with it; what it used

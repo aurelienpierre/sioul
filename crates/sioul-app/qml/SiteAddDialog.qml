@@ -40,6 +40,8 @@ SafeDialog {
     property string chosen: ""
     // What was refused (an address without https…): said here, the dialog kept open.
     property string problem: ""
+    // The address of what Add… made it from, tied once pinned ("" for none).
+    property string tie: ""
     readonly property var country: adding.offered.countries.find(c => c.code === adding.offered.country) || null
     readonly property var shownPresets: {
         const words = find.text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").split(/\s+/).filter(w => w !== "")
@@ -57,11 +59,12 @@ SafeDialog {
     // Pinned, it closes on the site; refused, it stays open with why, what you typed kept.
     function save() {
         const categories = siteCategories.text.split(",").map(c => c.trim()).filter(c => c !== "")
-        const made = JSON.parse(adding.sioul.addSite(JSON.stringify({ name: siteName.text.trim(), url: siteUrl.text.trim(), kind: adding.kinds[siteKind.currentIndex], area: adding.area, announced_by: adding.announced, categories: categories })))
+        const made = JSON.parse(adding.sioul.addSite(JSON.stringify({ name: siteName.text.trim(), url: siteUrl.text.trim(), kind: adding.kinds[siteKind.currentIndex], area: adding.area, announced_by: adding.announced, categories: categories, tie: adding.tie })))
         if (made.error) {
             adding.problem = made.error
             return
         }
+        adding.tie = ""
         adding.close()
         adding.added(made.id)
     }

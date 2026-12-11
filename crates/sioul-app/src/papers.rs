@@ -174,11 +174,15 @@ struct PaperEdit {
 }
 
 /// A paper saved: new when `id` is empty; returns what went wrong, else "".
+#[cfg(test)]
 pub(crate) fn save(id: &str, edit: &str) -> String {
-    match serde_json::from_str::<PaperEdit>(edit) {
-        Ok(edit) => save_edit(id, &edit).err().unwrap_or_default(),
-        Err(e) => e.to_string(),
-    }
+    save_made(id, edit).err().unwrap_or_default()
+}
+
+/// `save`, giving the paper's id (Add… ties a new one to what it was made from).
+pub(crate) fn save_made(id: &str, edit: &str) -> Result<String, String> {
+    let edit = serde_json::from_str::<PaperEdit>(edit).map_err(|e| e.to_string())?;
+    save_edit(id, &edit)
 }
 
 /// A paper saved from its form's fields: its id, or what went wrong.

@@ -24,6 +24,8 @@ SafeDialog {
     property var kinds: []
     property string paperId: ""
     property string problem: ""
+    // A new paper's tie: the address of what Add… made it from, tied once it is saved ("" for none).
+    property string tie: ""
     // Its file: a path, or the address a dialog just gave: file:// on a
     // computer, content:// on a phone (a document Android reads, copied when
     // saved: chosen.rs).
@@ -45,9 +47,11 @@ SafeDialog {
 
     signal saved
 
-    // A new paper, perhaps from a file (an attachment kept, a scan), perhaps for someone ("forIds").
-    function begin(file, title, kind, forIds) {
+    // A new paper, perhaps from a file (an attachment kept, a scan), perhaps for someone ("forIds"),
+    // perhaps tied to what it was made from (`tie`, an address: Add…, its message for an attachment).
+    function begin(file, title, kind, forIds, tie) {
         form.paperId = ""
+        form.tie = tie || ""
         form.readChoices()
         form.chosen = forIds && forIds.length > 0 ? forIds : ["me"]
         form.texts = []
@@ -66,6 +70,7 @@ SafeDialog {
     // A paper of the wallet, changed.
     function edit(paper) {
         form.paperId = paper.id
+        form.tie = ""
         form.readChoices()
         form.chosen = (paper.persons || []).length > 0 ? paper.persons : ((paper.texts || []).length > 0 ? [] : ["me"])
         form.texts = paper.texts || []
@@ -287,7 +292,7 @@ SafeDialog {
                     highlighted: true
                     text: form.sioul.text("ui-save")
                     onClicked: {
-                        const edit = { kind: form.kinds[kindChoice.currentIndex].id, title: titleField.text, file: form.file, issued: issuedField.date, until: untilField.date, for: form.chosen.length > 0 || form.texts.length > 0 ? form.chosen : ["me"], texts: form.texts, notes: notesArea.text, tags: tagsField.written() }
+                        const edit = { kind: form.kinds[kindChoice.currentIndex].id, title: titleField.text, file: form.file, issued: issuedField.date, until: untilField.date, for: form.chosen.length > 0 || form.texts.length > 0 ? form.chosen : ["me"], texts: form.texts, notes: notesArea.text, tags: tagsField.written(), tie: form.paperId === "" ? form.tie : "" }
                         form.problem = form.sioul.savePaper(form.paperId, JSON.stringify(edit))
                         if (form.problem === "") {
                             form.close()

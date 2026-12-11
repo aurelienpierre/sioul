@@ -44,12 +44,17 @@ SafeDialog {
     // The budget was taken out.
     signal removed
 
-    // `shown` is the budget's page, or null for a new one.
-    function edit(id, shown) {
+    // A new budget's tie: the address of what Add… made it from, tied once saved ("" for none).
+    property string tie: ""
+
+    // `shown` is the budget's page, or null for a new one; a new one made by
+    // Add… starts with `fill`'s title and its tie (`work::add_fill`).
+    function edit(id, shown, fill) {
         dialog.budgetId = id
+        dialog.tie = id === "" && fill ? fill.tie || "" : ""
         dialog.problem = ""
         dialog.removing = false
-        title.text = shown ? shown.card.title : ""
+        title.text = shown ? shown.card.title : (fill ? fill.title || "" : "")
         period.currentIndex = shown ? Math.max(0, dialog.periods.indexOf(shown.period_kind)) : 0
         target.text = shown && shown.target_cents !== 0 ? String(shown.target_cents / 100).replace(".", Qt.locale(dialog.sioul.text("qt-locale")).decimalPoint) : ""
         dialog.area = shown ? shown.area : ""
@@ -93,7 +98,8 @@ SafeDialog {
             starts_with: monthly && starts.currentIndex > 0 ? dialog.startChoices[starts.currentIndex].id : "",
             set_aside: dialog.area.split("+").indexOf("work") >= 0 ? share : 0,
             declare: declare.currentIndex === 0 ? "month" : "quarter",
-            person: dialog.personId
+            person: dialog.personId,
+            tie: dialog.budgetId === "" ? dialog.tie : ""
         }
         const answer = JSON.parse(dialog.sioul.saveBudget(dialog.budgetId, JSON.stringify(edit)))
         if (answer.error) {

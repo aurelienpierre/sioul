@@ -492,13 +492,18 @@ SafeDialog {
         placePause.restart()
     }
 
-    // A new event made from something: its title and notes given, the link kept.
-    function makeFrom(text, note, link, day) {
+    // A new event made from something: its title and notes given, the link kept;
+    // as long as `minutes` when given (a task's estimate, Add… on a task).
+    function makeFrom(text, note, link, day, minutes) {
         dialog.edit("", day)
         title.text = text
         notes.text = note
         dialog.links = link ? [link] : []
         dialog.moreShown = note !== ""
+        if (minutes > 0) {
+            dialog.keptLength = minutes
+            dialog.startMoved()
+        }
     }
 
     // A task made an appointment: the form a new event's, filled from the task

@@ -178,15 +178,13 @@ struct Edit {
     ended: String,
 }
 
-/// A contract saved (new when `id` is empty); returns what went wrong, else "".
-pub(crate) fn save(id: &str, edit: &str) -> String {
-    let edit: Edit = match serde_json::from_str(edit) {
-        Ok(e) => e,
-        Err(e) => return e.to_string(),
-    };
-    let Some(root) = load_config().records_root() else { return tr().text("papers-no-store", None) };
+/// A contract saved (new when `id` is empty): its id (Add… ties a new one
+/// to what it was made from), or what went wrong.
+pub(crate) fn save_made(id: &str, edit: &str) -> Result<String, String> {
+    let edit: Edit = serde_json::from_str(edit).map_err(|e| e.to_string())?;
+    let Some(root) = load_config().records_root() else { return Err(tr().text("papers-no-store", None)) };
     if edit.title.trim().is_empty() {
-        return tr().text("papers-no-title", None);
+        return Err(tr().text("papers-no-title", None));
     }
     let date = |text: &str| -> Result<Option<jiff::civil::Date>, String> {
         let text = text.trim();
@@ -194,7 +192,7 @@ pub(crate) fn save(id: &str, edit: &str) -> String {
     };
     let (started, renews, ended) = match (date(&edit.started), date(&edit.renews), date(&edit.ended)) {
         (Ok(a), Ok(b), Ok(c)) => (a, b, c),
-        (Err(e), _, _) | (_, Err(e), _) | (_, _, Err(e)) => return e,
+        (Err(e), _, _) | (_, Err(e), _) | (_, _, Err(e)) => return Err(e),
     };
     // Set over the contracts as the file holds them now, under its lock, which the sharing takes too.
     Contracts::change(&root, |contracts| {
@@ -216,10 +214,8 @@ pub(crate) fn save(id: &str, edit: &str) -> String {
             paper: old.paper.clone(),
             ended,
         };
-        contracts.put(contract);
+        contracts.put(contract)
     })
-    .err()
-    .unwrap_or_default()
 }
 
 pub(crate) fn remove(id: &str) -> String {

@@ -70,8 +70,12 @@ SafeDialog {
     // Something was saved: the page reads the supplies again.
     signal saved
 
-    // A new supply, its fields empty.
-    function begin() {
+    // A new supply's tie: the address of what Add… made it from, tied once made ("" for none).
+    property string tie: ""
+
+    // A new supply, its fields empty; from Add… (`fill`, `work::add_fill`), its name from the title and its tie.
+    function begin(fill) {
+        card.tie = fill ? fill.tie || "" : ""
         card.supplyId = ""
         card.shown = null
         card.reading = null
@@ -83,12 +87,15 @@ SafeDialog {
         card.lookedUp = ""
         card.fieldDefs = JSON.parse(card.sioul.supplyFields())
         card.fill()
+        if (fill && fill.title)
+            nameField.text = fill.title
         card.open()
         nameField.forceActiveFocus()
     }
 
     // A supply's card, by its id.
     function show(id) {
+        card.tie = ""
         card.supplyId = id
         card.historyAll = false
         card.reading = null
@@ -390,7 +397,7 @@ SafeDialog {
 
     // A new supply made of its form, with its first count (its first item, with what a code said of it).
     function make() {
-        const change = { name: nameField.text, category: categoryField.text, area: areaSwitches.value, unit: unitField.text, buy: buyField.text, sell: sellField.text, low_at: lowField.text, bought_by: boughtField.text, project: projectBox.choices[projectBox.currentIndex].id, ean: eanField.text, sku: skuField.text, packaging: packagingField.text, reference: referenceField.text, buy_vat: buyVatField.text, link: linkField.text, note: noteField.text, picture: card.freshPicture, fields: card.freshFields }
+        const change = { name: nameField.text, category: categoryField.text, area: areaSwitches.value, unit: unitField.text, buy: buyField.text, sell: sellField.text, low_at: lowField.text, bought_by: boughtField.text, project: projectBox.choices[projectBox.currentIndex].id, ean: eanField.text, sku: skuField.text, packaging: packagingField.text, reference: referenceField.text, buy_vat: buyVatField.text, link: linkField.text, note: noteField.text, picture: card.freshPicture, fields: card.freshFields, tie: card.tie }
         const item = {}
         if (card.freshItem.expiry)
             item.expiry = card.freshItem.expiry
@@ -402,6 +409,7 @@ SafeDialog {
             return
         }
         card.saved()
+        card.tie = ""
         card.supplyId = answer.id
         card.reading = null
         card.reload()

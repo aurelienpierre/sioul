@@ -49,16 +49,16 @@ Item {
         }
     }
 
-    // A new paper, from nothing.
-    function startNew() {
+    // A new paper, from nothing; from Add… (`fill`, `work::add_fill`), its title and its tie.
+    function startNew(fill) {
         page.reload()
-        paperDialog.now().begin("", "", "other")
+        paperDialog.now().begin("", fill ? fill.title : "", "other", undefined, fill ? fill.tie : "")
     }
 
-    // A paper made from a file kept (an attachment): what it is, asked.
-    function startFrom(file, title, kind) {
+    // A paper made from a file kept (an attachment): what it is, asked; tied to `tie` (its message) once saved.
+    function startFrom(file, title, kind, tie) {
         page.reload()
-        paperDialog.now().begin(file, title, kind)
+        paperDialog.now().begin(file, title, kind, undefined, tie || "")
     }
 
     // A paper of the wallet, its form open.

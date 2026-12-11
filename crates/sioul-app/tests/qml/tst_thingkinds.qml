@@ -1,15 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright © 2026 Aurélien Pierre
 
-// "Add" and "Link to…" on every card (AddMenu.qml, LinkPicker.qml): both
-// built from the one list of the kinds Sioul ties (`sioul.thingKinds`,
-// `links::object_kinds`). Link to offers every kind, from a message, a note
-// and a task alike; Add offers the kinds the window makes from that thing,
-// and a message's Add no message (Reply does that). A kind the list gains
-// later ("garden", made up here) is offered to link with no change to any
-// card, and stays out of Add, which cannot make it. Link to's kinds are one
-// list on phones and computers alike: beside the results on a computer,
-// above them on a phone, where it scrolls and each row is a fingertip tall.
+// "Add" and "Link to…" on every card (AddMenu.qml, LinkPicker.qml). Link
+// to is built from the one list of the kinds Sioul ties (`sioul.thingKinds`,
+// `links::object_kinds`) and offers every kind, from a message, a note and a
+// task alike. Add is built from the one table of what is made from what
+// (`sioul.addOffers`, sioul_core::adding, whose own tests check the table):
+// every entry it gives, in its order, in its words, and nothing else; a
+// message's Add every kind a person makes but a message (Reply does that).
+// A kind the list gains later ("garden", made up here) is offered to link
+// with no change to any card, and stays out of Add until the table makes
+// it. Link to's kinds are one list on phones and computers alike: beside
+// the results on a computer, above them on a phone, where it scrolls and
+// each row is a fingertip tall.
 // Run by tools/qml-test.sh.
 
 import QtQuick
@@ -52,6 +55,18 @@ Item {
         function searchThings(query, kind, from) {
             return JSON.stringify(query === "" ? [] : mock.named.filter(r => kind === "" || r.kind === kind))
         }
+        // The table's entries (`work::add_offers`), as sioul_core::adding gives them for a
+        // message from an unknown sender with an attachment, and for a task; the words made up.
+        readonly property var fromMail: ["task", "event", "note", "contact", "person", "client", "project", "paper", "contract", "movement", "budget", "invoice", "supply", "bookmark", "site", "rule"]
+        readonly property var fromTask: ["event", "mail", "note", "contact", "person", "project", "paper", "contract", "movement", "budget", "supply", "bookmark", "site", "time"]
+        readonly property var named_uses: ({ contact: "sender", paper: "attachment", client: "sender", invoice: "sender", movement: "message", rule: "message", task: "message", note: "message", contract: "message" })
+        property var asked: []
+        function addOffers(source) {
+            const from = JSON.parse(source)
+            mock.asked = mock.asked.concat([from.kind])
+            const kinds = from.kind === "mail" ? mock.fromMail : from.kind === "task" ? mock.fromTask : []
+            return JSON.stringify(kinds.map(k => ({ kind: k, uses: from.kind === "mail" ? (mock.named_uses[k] || "title") : "title", words: "words of " + k })))
+        }
     }
 
     // The window's side: what Add asks of it.
@@ -59,7 +74,7 @@ Item {
         id: windowStandIn
 
         function addLinked(kind, source) {
-            mock.made = mock.made.concat([kind])
+            mock.made = mock.made.concat([kind + ":" + source.kind])
         }
     }
 
@@ -132,6 +147,7 @@ Item {
         function cleanup() {
             mock.kinds = ["task", "event", "mail", "draft", "note", "contact", "person", "budget", "project", "paper", "contract", "letter", "invoice", "movement", "client", "site", "call", "bookmark", "supply", "text"]
             mock.made = []
+            mock.asked = []
             testTheme.touch = false
         }
 
@@ -200,17 +216,38 @@ Item {
             picker.close()
         }
 
-        function test_add_offers_what_the_window_makes() {
+        // The mail card's Add: every kind the table makes from a message, each an item
+        // named by its kind, in the table's words, asking the window for that kind.
+        function test_a_message_s_add_offers_every_kind_a_person_makes() {
             const fromMail = createTemporaryObject(menuComponent, root, { source: source("mail") })
-            compare(fromMail.offered, ["task", "event", "note", "contact"], "a message's Add: no message, Reply does that")
-            const fromNote = createTemporaryObject(menuComponent, root, { source: source("note") })
-            compare(fromNote.offered, ["task", "event", "mail"])
+            compare(fromMail.offered, mock.fromMail, "every kind the table makes from a message")
+            verify(fromMail.offered.indexOf("mail") < 0, "no message: Reply does that")
+            for (const never of ["draft", "call", "text", "letter"])
+                verify(fromMail.offered.indexOf(never) < 0, "never made by Add: " + never)
+            tryVerify(() => fromMail.count === mock.fromMail.length)
+            for (let i = 0; i < fromMail.count; ++i) {
+                const item = fromMail.itemAt(i)
+                compare(item.objectName, "add:" + mock.fromMail[i])
+                compare(item.text, "words of " + mock.fromMail[i], "the table's words")
+            }
+            // Each asks the window for its kind, made from the message.
+            for (let i = 0; i < fromMail.count; ++i)
+                fromMail.itemAt(i).triggered()
+            compare(mock.made, mock.fromMail.map(k => k + ":mail"))
+            // Asked of the table once per source, not once per item.
+            compare(mock.asked, ["mail"])
+        }
+
+        // From a task: what the table gives for a task (time spent on it, no task), in its order.
+        function test_a_task_s_add_follows_the_table() {
             const fromTask = createTemporaryObject(menuComponent, root, { source: source("task") })
-            compare(fromTask.offered, ["event", "mail", "note"])
-            // Each entry is a menu's item, named by its kind, and asks the window for it.
-            tryVerify(() => fromMail.count === 4)
-            fromMail.itemAt(0).triggered()
-            compare(mock.made, ["task"])
+            compare(fromTask.offered, mock.fromTask)
+            tryVerify(() => fromTask.count === mock.fromTask.length)
+            fromTask.itemAt(mock.fromTask.indexOf("time")).triggered()
+            compare(mock.made, ["time:task"])
+            // Nothing open: nothing offered, nothing asked.
+            const nothing = createTemporaryObject(menuComponent, root)
+            compare(nothing.offered, [])
         }
 
         // A kind the list gains later: offered to link with no change to a card; never in Add.
@@ -221,8 +258,8 @@ Item {
             tryCompare(picker, "opened", true)
             verify(chips(picker).indexOf("garden") >= 0, "the new kind in Link to")
             picker.close()
-            const menu = createTemporaryObject(menuComponent, root, { source: source("note") })
-            verify(menu.offered.indexOf("garden") < 0, "never in Add, which cannot make it")
+            const menu = createTemporaryObject(menuComponent, root, { source: source("mail") })
+            verify(menu.offered.indexOf("garden") < 0, "never in Add until the table makes it")
         }
     }
 }

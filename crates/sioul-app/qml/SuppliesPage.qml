@@ -40,10 +40,10 @@ Item {
         })
     }
 
-    // A new supply, its card empty.
-    function startNew() {
+    // A new supply, its card empty; from Add… (`fill`), its name and its tie.
+    function startNew(fill) {
         page.reload()
-        supplyCard.now().begin()
+        supplyCard.now().begin(fill || null)
     }
 
     // A supply's card, by its id.

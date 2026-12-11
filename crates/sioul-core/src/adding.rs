@@ -10,17 +10,17 @@
 //! later needs one row here (and its form in the window), nothing else.
 //!
 //! The table is data, read by the window (`offers`) and written out in
-//! docs/links.md, "What Add… makes from what".
+//! docs/tasks.md, "What Add… makes from what".
 
 use crate::links::Kind;
 use serde::{Deserialize, Serialize};
 
 /// What Add… can make, in the menu's order: every kind of thing Sioul ties
 /// that a person makes (`links::object_kinds`, without drafts, calls, texts
-/// and paper letters, docs/links.md says why), time spent and a rule.
+/// and paper letters, docs/tasks.md says why), time spent and a rule.
 pub const TARGETS: [&str; 18] = ["task", "event", "mail", "note", "contact", "person", "client", "project", "paper", "contract", "movement", "budget", "invoice", "supply", "bookmark", "site", "time", "rule"];
 
-/// The kinds Sioul ties that Add… never makes, and why (docs/links.md).
+/// The kinds Sioul ties that Add… never makes, and why (docs/tasks.md).
 pub const NEVER: [(Kind, &str); 4] = [
     // "A message" makes it: a draft is a message not sent yet.
     (Kind::Draft, "a message makes it"),
@@ -125,7 +125,7 @@ pub const TABLE: &[Row] = &[
     row(Kind::Contact, "person", Uses::Contact, When::Always, "add-person-contact"),
     row(Kind::Contact, "client", Uses::Contact, When::Always, "add-client-contact"),
     row(Kind::Contact, "contract", Uses::Contact, When::Always, "add-contract"),
-    row(Kind::Contact, "invoice", Uses::Contact, When::Address, "add-invoice-contact"),
+    row(Kind::Contact, "invoice", Uses::Contact, When::Always, "add-invoice-contact"),
     // From a client.
     row(Kind::Client, "invoice", Uses::Client, When::Always, "add-invoice-client"),
     // From an event.
@@ -284,8 +284,57 @@ mod tests {
         assert!(recipe(Kind::Task, "task", &Facts::default()).is_none());
         assert!(recipe(Kind::Note, "note", &Facts::default()).is_none());
         assert!(recipe(Kind::Client, "invoice", &Facts::default()).is_some());
-        assert!(recipe(Kind::Contact, "invoice", &Facts { address: true, ..Facts::default() }).is_some());
-        assert!(recipe(Kind::Contact, "invoice", &Facts::default()).is_none());
+        assert!(recipe(Kind::Contact, "invoice", &Facts::default()).is_some());
+        // A message to a contact with no mail address: about them, its recipients left to type.
+        assert_eq!(recipe(Kind::Contact, "mail", &Facts { address: true, ..Facts::default() }).unwrap().uses, Uses::Contact);
+        assert_eq!(recipe(Kind::Contact, "mail", &Facts::default()).unwrap().uses, Uses::Title);
+    }
+
+    /// Each kind Add… makes with an address of its own is tied as "Link to…"
+    /// ties it (`work::tie_made` calls the same `link`): into a task, which
+    /// syncs it to your other devices; from a message, never changed, into
+    /// Sioul's own file, read from both ends.
+    #[test]
+    fn what_add_makes_is_tied_where_link_to_ties() {
+        use crate::links::{Loaded, LocalLinks};
+        let dir = std::env::temp_dir().join(format!("sioul-adding-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let task_file = dir.join("t.ics");
+        std::fs::write(&task_file, "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VTODO\r\nUID:t\r\nSUMMARY:Renew the lease\r\nEND:VTODO\r\nEND:VCALENDAR\r\n").unwrap();
+        let task = crate::tasks::task_of_text(&std::fs::read_to_string(&task_file).unwrap(), &jiff::tz::TimeZone::UTC).map(|mut t| {
+            t.key = task_file.display().to_string();
+            t
+        });
+        let made = [
+            ("contact", crate::links::contact_uri("newcard")),
+            ("person", crate::links::person_uri("p-1")),
+            ("project", crate::links::project_uri("garden")),
+            ("paper", crate::links::paper_uri("p-2")),
+            ("contract", crate::links::contract_uri("c-1")),
+            ("movement", crate::links::movement_uri("m-1")),
+            ("budget", crate::links::budget_whole_uri("home")),
+            ("supply", crate::links::supply_uri("s-1")),
+            ("bookmark", crate::bookmarks::uri("abcdefgh23456789")),
+            ("site", crate::links::site_uri("bank")),
+        ];
+        let now = jiff::Zoned::now();
+        let message = "mid:lease@example.org";
+        for (kind, uri) in &made {
+            assert!(TARGETS.contains(kind), "{kind}");
+            let loaded = Loaded { tasks: task.clone().into_iter().collect(), ..Loaded::default() };
+            let written = loaded.tie("sioul:task/t", uri, &now).unwrap_or_else(|| panic!("{kind}: into the task"));
+            assert_eq!(written.kind, Kind::Task, "{kind}");
+            assert!(written.text.contains(&crate::links::id_of(uri)), "{kind}: {}", written.text);
+            assert_eq!(loaded.tie(message, uri, &now), None, "{kind}: a message holds no tie");
+            let mut local = LocalLinks::default();
+            local.add(message, uri, "link");
+            let tied = Loaded { local, ..Loaded::default() };
+            let world = tied.world();
+            assert!(world.related(message).iter().any(|r| r.uri == world.canonical(uri)), "{kind}: seen from the message");
+            assert!(world.related(uri).iter().any(|r| r.uri == message), "{kind}: seen from what was made");
+        }
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// Every entry's words are in every language Sioul speaks.

@@ -99,9 +99,14 @@ Item {
         })
     }
 
-    // The add form, opened (the demo's pictures).
-    function startAdd() {
+    // The add form, opened (the demo's pictures); from Add… (`fill`, `work::add_fill`),
+    // its title and its tie, the address typed by you.
+    function startAdd(fill) {
         addForm.begin(page.folder)
+        if (fill) {
+            titleField.text = fill.title || ""
+            addForm.tie = fill.tie || ""
+        }
     }
 
     function closeView() {
@@ -375,10 +380,13 @@ Item {
         property bool file: false
         property string chosen: ""
         property string problem: ""
+        // The address of what Add… made it from, tied once made ("" for none).
+        property string tie: ""
         // Asked, not answered yet (a PDF is read first): Add waits.
         property bool busy: false
 
         function begin(folder) {
+            addForm.tie = ""
             addForm.busy = false
             addForm.file = false
             addForm.chosen = ""
@@ -402,6 +410,7 @@ Item {
                 asked.address = addressField.text
             const file = addForm.file
             const now = captureNow.checked
+            const tie = addForm.tie
             addForm.busy = true
             page.call("add", { asked: JSON.stringify(asked) }, text => {
                 addForm.busy = false
@@ -409,6 +418,10 @@ Item {
                 addForm.problem = answer.problem
                 if (answer.problem !== "")
                     return
+                // Made by Add…: tied to what it was made from, as "Link to…" ties.
+                if (tie !== "" && answer.id)
+                    page.sioul.linkThings(tie, page.sioul.uriOf("bookmark", answer.id))
+                addForm.tie = ""
                 addForm.close()
                 page.reload(() => {
                     if (!file && now)

@@ -43,6 +43,8 @@ SafeDialog {
     property bool more: false
     // The values the form opened with, to send only what changed.
     property var started: ({})
+    // A new movement's ties: the address of what Add… made it from ([] for none).
+    property var ties: []
     readonly property var feeKinds: ["processor", "commission", "conversion", "contributions", "bank"]
 
     // The movement was added.
@@ -72,16 +74,21 @@ SafeDialog {
         return value === null || value === undefined ? "" : String(value)
     }
 
-    // From "New": which budget first.
-    function choose() {
+    // From "New": which budget first; from Add… (`fill`, `work::add_fill`), its title as the label and its tie.
+    function choose(fill) {
         dialog.begin(dialog.budgets.length > 0 ? dialog.budgets[0].id : "")
         dialog.choosing = true
         budgetChoice.currentIndex = 0
+        if (fill) {
+            label.text = fill.title || ""
+            dialog.ties = fill.tie ? [fill.tie] : []
+        }
     }
 
     // The form emptied and opened for `budget`.
     function begin(budget) {
         dialog.editing = null
+        dialog.ties = []
         dialog.choosing = false
         dialog.budget = budget
         dialog.recurring = false
@@ -146,7 +153,8 @@ SafeDialog {
             day: day.date,
             paid_on: paidElsewhere.checked ? paidOn.date : "",
             planned: planned.checked,
-            note: note.text.trim()
+            note: note.text.trim(),
+            ties: dialog.ties
         }
     }
 

@@ -60,9 +60,12 @@ Item {
         page.reload()
     }
 
-    // Time spent, noted by hand.
-    function startNew() {
-        timeDialog.now().begin(page.project)
+    // Time spent, noted by hand; from Add… (`fill`, `work::add_fill`), on its task, in its project.
+    function startNew(fill) {
+        if (fill)
+            timeDialog.now().begin(fill.project || "", fill.task || "")
+        else
+            timeDialog.now().begin(page.project)
     }
 
     // The period asked: made off the window's thread, shown when it comes (`timeView`).

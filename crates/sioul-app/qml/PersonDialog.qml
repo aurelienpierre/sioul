@@ -27,15 +27,19 @@ SafeDialog {
     // A card to link at once (a contact's "This is a person in your household…").
     property string card: ""
     property string problem: ""
+    // A new person's tie: the address of what Add… made them from, tied once saved ("" for none).
+    property string tie: ""
     property var chosenOf: []
 
     // Saved: the person's id.
     signal saved(string id)
 
-    // A new person, perhaps from a contact's card (its name, its UID), perhaps a child's other parent ("of": the children's ids).
-    function begin(name, card, relation, of) {
+    // A new person, perhaps from a contact's card (its name, its UID), perhaps a child's other parent ("of": the children's ids),
+    // perhaps tied to what Add… made them from (`tie`, an address).
+    function begin(name, card, relation, of, tie) {
         form.personId = ""
         form.card = card || ""
+        form.tie = tie || ""
         form.problem = ""
         nameField.text = name || ""
         fullField.text = ""
@@ -51,6 +55,7 @@ SafeDialog {
     function edit(person) {
         form.personId = person.id
         form.card = ""
+        form.tie = ""
         form.problem = ""
         nameField.text = person.name
         fullField.text = person.full_name || ""
@@ -188,7 +193,7 @@ SafeDialog {
                     highlighted: true
                     text: form.sioul.text("ui-save")
                     onClicked: {
-                        const edit = { name: nameField.text, full_name: fullField.text, relation: form.relation, born: bornField.date, lives_with: livesBox.checked, of: form.relation === "other-parent" ? form.chosenOf : [], card: form.card }
+                        const edit = { name: nameField.text, full_name: fullField.text, relation: form.relation, born: bornField.date, lives_with: livesBox.checked, of: form.relation === "other-parent" ? form.chosenOf : [], card: form.card, tie: form.personId === "" ? form.tie : "" }
                         const answer = JSON.parse(form.sioul.savePerson(form.personId, JSON.stringify(edit)) || "{}")
                         if (answer.error) {
                             form.problem = answer.error

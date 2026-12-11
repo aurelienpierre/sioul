@@ -125,9 +125,9 @@ Item {
 
     // A movement added by hand, from "New"; the bank accounts it may be on read
     // as it opens, whether or not the Budgets tab is made.
-    function startNew() {
+    function startNew(fill) {
         page.newAccounts = JSON.parse(page.sioul.bank()).accounts.map(a => ({ id: a.id, title: a.title }))
-        newMovement.now().choose()
+        newMovement.now().choose(fill || null)
     }
 
     property var newAccounts: []
@@ -235,6 +235,12 @@ Item {
     function startContract(prefill) {
         page.showTab(1)
         page.contractsNow().start(prefill)
+    }
+
+    // A new budget from Add… (`fill`, `work::add_fill`): its title and its tie.
+    function startBudget(fill) {
+        page.showTab(1)
+        newBudget.now().edit("", null, fill || null)
     }
 
     function openFirst() {

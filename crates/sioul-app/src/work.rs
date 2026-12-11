@@ -3105,7 +3105,7 @@ pub(crate) fn search_things(shared: &Shared, query: &str, kind: &str, from: &str
 }
 
 /// The address of a thing a page knows by its file or id: a message's file
-/// ("mail"), a note's path, a task's, an event's or a contact's UID.
+/// ("mail"), a note's path, a task's, an event's or a contact's UID, a bookmark's id.
 pub(crate) fn uri_of(kind: &str, id: &str) -> String {
     match kind {
         "mail" => message_card(id).and_then(|(path, card)| message_address(&path, &card)).unwrap_or_default(),
@@ -3115,6 +3115,7 @@ pub(crate) fn uri_of(kind: &str, id: &str) -> String {
         "contact" => links::contact_uri(id),
         "project" | "case" => links::project_uri(id),
         "site" => links::site_uri(id),
+        "bookmark" => sioul_core::bookmarks::uri(id),
         _ => id.to_string(),
     }
 }
@@ -3140,6 +3141,167 @@ pub(crate) fn make_linked(qt: &QtThread, shared: &Arc<Shared>, kind: &str, from:
         ("mail", _) => made("draft", draft_about(qt, shared, &loaded, &from)),
         _ => made("", String::new()),
     }
+}
+
+// Add… on every card (sioul_core::adding: one table, read here).
+
+/// The thing a card's Add… is opened on, as the window gives it
+/// ({uri, kind, key, title, start, name, address}).
+#[derive(serde::Deserialize, Default)]
+#[serde(default)]
+struct AddSource {
+    uri: String,
+    kind: String,
+    key: String,
+    title: String,
+    name: String,
+    address: String,
+}
+
+/// The source as given, its kind (by its address; by the kind given when it has none).
+fn add_source(source: &str) -> (AddSource, LinkKind) {
+    let source: AddSource = serde_json::from_str(source).unwrap_or_default();
+    let kind = if source.uri.is_empty() { links::object_kinds().find(|k| sioul_core::chain::kind_id(*k) == source.kind).unwrap_or(LinkKind::Other) } else { links::kind_of(&source.uri) };
+    (source, kind)
+}
+
+/// What the table asks of the thing open (`adding::Facts`): a message's
+/// sender, known or not, its attachments, whether a rule can start from it;
+/// a contact's mail address.
+fn add_facts(shared: &Shared, source: &AddSource, kind: LinkKind) -> sioul_core::adding::Facts {
+    let mut facts = sioul_core::adding::Facts::default();
+    match kind {
+        LinkKind::Mail => {
+            if let Some((_, card)) = message_card(&source.key) {
+                let loaded = loaded(shared);
+                let sender = card.from_address.as_deref().map(str::trim).unwrap_or_default();
+                facts.sender = !sender.is_empty();
+                facts.sender_known = facts.sender && contacts::by_address(&loaded.contacts, sender).is_some();
+                facts.attachment = !card.attachments.is_empty();
+                facts.rule = crate::wiring::offered(&source.key);
+            }
+        }
+        LinkKind::Contact => facts.address = add_contact(shared, &source.uri).is_some_and(|(_, address)| !address.is_empty()),
+        _ => {}
+    }
+    facts
+}
+
+/// A contact by its address: its name and its first mail address ("" for none).
+fn add_contact(shared: &Shared, uri: &str) -> Option<(String, String)> {
+    let loaded = loaded(shared);
+    let uid = links::id_of(uri);
+    let contact = loaded.contacts.iter().find(|c| c.uid == uid)?;
+    let address = contact.emails.iter().map(|e| e.value.trim()).find(|e| !e.is_empty()).unwrap_or_default().to_string();
+    Some((contact.name.clone(), address))
+}
+
+#[derive(Serialize)]
+struct AddOffer {
+    kind: &'static str,
+    uses: sioul_core::adding::Uses,
+    words: String,
+}
+
+/// What Add… offers on `source` (the card's thing, JSON), in the menu's
+/// order: the table's entries (`adding::offers`), each with its words.
+/// JSON [{kind, uses, words}].
+pub(crate) fn add_offers(shared: &Shared, source: &str) -> String {
+    let (source, kind) = add_source(source);
+    if source.uri.is_empty() && kind == LinkKind::Other {
+        return "[]".to_string();
+    }
+    let facts = add_facts(shared, &source, kind);
+    let offers: Vec<AddOffer> = sioul_core::adding::offers(kind, &facts).into_iter().map(|o| AddOffer { kind: o.kind, uses: o.uses, words: tr().text(&o.words, None) }).collect();
+    crate::backend::json(&offers)
+}
+
+/// What a new thing starts with (`add_fill`): the table's answer for the
+/// pair, then what the thing open gives for it. Fields the pair does not
+/// use stay empty.
+#[derive(Serialize, Default)]
+struct AddFill {
+    kind: String,
+    /// What the table says it is made from; none when the pair is never made.
+    uses: Option<sioul_core::adding::Uses>,
+    /// The address of the thing open: the new thing is tied to it once made.
+    tie: String,
+    /// The thing open's title (a message's subject), for the new thing's title.
+    title: String,
+    /// Someone's name and mail address: a sender, a contact.
+    name: String,
+    address: String,
+    /// Which attachment of the message (its place), -1 for none.
+    attachment: i32,
+    /// A task's estimate, in minutes.
+    minutes: u32,
+    /// A project's id; a task's UID.
+    project: String,
+    task: String,
+    /// The client to bill: a client's address, a mail address.
+    client: String,
+}
+
+/// What a new `kind` made from `source` starts with (JSON `AddFill`): the
+/// table's answer (`adding::recipe`) filled from the thing open.
+pub(crate) fn add_fill(shared: &Shared, kind: &str, source: &str) -> String {
+    use sioul_core::adding::Uses;
+    let (source, from) = add_source(source);
+    let facts = add_facts(shared, &source, from);
+    let mut fill = AddFill { kind: kind.to_string(), attachment: -1, ..AddFill::default() };
+    let Some(offer) = sioul_core::adding::recipe(from, kind, &facts) else { return crate::backend::json(&fill) };
+    fill.uses = Some(offer.uses);
+    let loaded = loaded(shared);
+    let world = loaded.world();
+    let uri = world.canonical(&source.uri);
+    let described = world.describe(&uri).title;
+    fill.tie = uri.clone();
+    fill.title = if described.trim().is_empty() || described == uri { source.title.clone() } else { described };
+    match offer.uses {
+        Uses::Tie => fill.title.clear(),
+        Uses::Sender | Uses::Message => {
+            match message_card(&source.key) {
+                Some((_, card)) => {
+                    fill.address = card.from_address.clone().unwrap_or_default();
+                    fill.name = card.from_name.clone().filter(|n| !n.trim().is_empty()).unwrap_or_else(|| fill.address.clone());
+                }
+                None => {
+                    fill.address = source.address.clone();
+                    fill.name = if source.name.trim().is_empty() { source.address.clone() } else { source.name.clone() };
+                }
+            }
+            fill.client = fill.address.clone();
+        }
+        Uses::Attachment => fill.attachment = 0,
+        Uses::Contact => {
+            let (name, address) = add_contact(shared, &uri).unwrap_or_else(|| (source.title.clone(), String::new()));
+            // Billed as "Bill this client" bills them: by their card.
+            fill.client = uri.clone();
+            fill.name = name;
+            fill.address = address;
+        }
+        Uses::Client => fill.client = uri.clone(),
+        Uses::Task => {
+            let uid = links::id_of(&uri);
+            fill.minutes = loaded.tasks.iter().find(|t| t.uid == uid).map_or(0, |t| t.estimate);
+            fill.project = world.related(&uri).into_iter().find(|r| r.kind == LinkKind::Project).map(|r| links::id_of(&r.uri)).unwrap_or_default();
+            fill.task = uid;
+        }
+        Uses::Project => fill.project = links::id_of(&uri),
+        Uses::Title | Uses::Event | Uses::Note => {}
+    }
+    crate::backend::json(&fill)
+}
+
+/// A thing just made by Add… (its form's JSON carries `tie`, the address of
+/// the thing it was made from): tied to that thing, as "Link to…" ties two
+/// things (`link`). Nothing for a form opened otherwise, or a thing not made.
+pub(crate) fn tie_made(qt: &QtThread, shared: &Arc<Shared>, edit: &str, made: &str) {
+    let tie = serde_json::from_str::<serde_json::Value>(edit).ok().and_then(|v| v.get("tie").and_then(|t| t.as_str()).map(str::to_string)).unwrap_or_default();
+    if tie.trim().is_empty() || made.trim().is_empty() {
+        return;
+    }
+    let _ = link(qt, shared, tie.trim(), made);
 }
 
 /// What a task made from `from` starts with: a message's subject, the message

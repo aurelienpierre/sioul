@@ -2414,7 +2414,7 @@ Item {
                 function show(item, index) {
                     rowMenuForm.target = item
                     rowMenuForm.index = index
-                    rowMenuForm.source = item.server ? null : { uri: page.sioul.uriOf("mail", item.key), kind: "mail", key: item.key, title: item.subject, name: item.who, address: item.address, known: false }
+                    rowMenuForm.source = item.server ? null : { uri: page.sioul.uriOf("mail", item.key), kind: "mail", key: item.key, title: item.subject, name: item.who, address: item.address, known: false, trust: item.trust_level || "" }
                     rowMenuForm.popup()
                 }
 

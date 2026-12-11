@@ -89,9 +89,9 @@ Item {
         page.reload()
     }
 
-    // A new project: its form.
-    function startNew() {
-        projectDialog.now().edit("", null)
+    // A new project: its form; from Add… (`fill`), its title and its tie.
+    function startNew(fill) {
+        projectDialog.now().edit("", null, fill || null)
     }
 
     // The open project's form (its Edit button); returns the form.

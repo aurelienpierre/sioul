@@ -30,11 +30,16 @@ SafeDialog {
     signal saved(string id)
     signal removed
 
-    // `page` is the project's page, or null for a new one.
-    function edit(id, page) {
+    // A new project's tie: the address of what Add… made it from, tied once saved ("" for none).
+    property string tie: ""
+
+    // `page` is the project's page, or null for a new one; a new one made by
+    // Add… starts with `fill`'s title and its tie (`work::add_fill`).
+    function edit(id, page, fill) {
         dialog.projectId = id
+        dialog.tie = id === "" && fill ? fill.tie || "" : ""
         dialog.problem = ""
-        title.text = page ? page.title : ""
+        title.text = page ? page.title : (fill ? fill.title || "" : "")
         isProject.checked = page ? page.for_client : true
         client.text = page ? page.client : ""
         rate.text = page && page.rate > 0 ? String(page.rate).replace(".", Qt.locale(dialog.sioul.text("qt-locale")).decimalPoint) : ""
@@ -67,7 +72,8 @@ SafeDialog {
             rate: hourly,
             budget: isProject.checked && budget.currentIndex > 0 ? dialog.budgets[budget.currentIndex - 1].id : "",
             area: dialog.area,
-            ai: openToAi.checked
+            ai: openToAi.checked,
+            tie: dialog.projectId === "" ? dialog.tie : ""
         }
         const answer = JSON.parse(dialog.sioul.saveProject(dialog.projectId, JSON.stringify(edit)))
         if (answer.error) {
