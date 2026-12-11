@@ -354,7 +354,7 @@ Item {
         // Chosen in Mail's own list: Mail's, its Back Mail's own.
         page.answer = null
         page.window.mailFrom = null
-        const item = page.listItems[index]
+        const item = page.listItems[index] && page.listItems[index].key === key ? page.listItems[index] : page.rowOf({ key: key })
         if (item && item.server) {
             page.bringing = key
             page.sioul.bringMessage(key)
@@ -611,6 +611,8 @@ Item {
 
     // The row's menu: on each address's copy of it, as one message.
     function actOnRow(item, action) {
+        if (!item)
+            return
         const keys = page.rowKeys(item)
         if (keys)
             page.sioul.actMany(JSON.stringify([keys]), action)
@@ -2190,6 +2192,9 @@ Item {
                 readonly property bool settles: page.settles(rowMenuForm.target)
 
                 function show(item, index) {
+                    // A row gone meanwhile: no menu for another.
+                    if (!item)
+                        return
                     rowMenuForm.target = item
                     rowMenuForm.index = index
                     rowMenuForm.source = item.server ? null : { uri: page.sioul.uriOf("mail", item.key), kind: "mail", key: item.key, title: item.subject, name: item.who, address: item.address, known: false, trust: item.trust_level || "" }
@@ -2315,6 +2320,16 @@ Item {
         const marks = row.marks && page.box !== null ? row.marks.split(",").map(i => (page.box.addresses[Number(i)] || {}).title).filter(t => !!t) : page.mixed && row.account ? [page.accountTitle(row.account)] : []
         const checked = row.trust_level !== "own" && row.trust_level !== "forged" ? row.trust || "" : ""
         return marks.concat([row.who, checked, row.subject]).concat(page.rowMarkWords(row)).concat([page.rowWord(row), row.time]).filter(t => !!t).join(", ")
+    }
+
+    // The page's own row for a drawn row, by its key, never by its place: a
+    // folder's list shows its new rows a moment later than the page has them
+    // (ListPlace.qml, held while the list moves), and a row's menu or its Spam
+    // and Not spam must act on the message it draws (review S6). Null once gone.
+    function rowOf(row) {
+        if (!row || !row.key)
+            return null
+        return page.listItems.find(r => r.key === row.key) || null
     }
 
     // A row's own data, as a plain object: a folder's array gives its object
@@ -2477,7 +2492,7 @@ Item {
             Keys.onPressed: event => {
                 if (event.key === Qt.Key_Menu || (event.key === Qt.Key_F10 && (event.modifiers & Qt.ShiftModifier))) {
                     boxRow.Window.window.menuAt = boxRow.mapToItem(null, 24, boxRow.height / 2)
-                    rowMenu.now().show(page.listItems[boxRow.index], boxRow.index)
+                    rowMenu.now().show(page.rowOf(boxRow.item), boxRow.index)
                     event.accepted = true
                 }
             }
@@ -2506,12 +2521,12 @@ Item {
             }
             onPressAndHold: {
                 boxRow.Window.window.menuAt = boxRow.mapToItem(null, boxRow.pressX, boxRow.pressY)
-                rowMenu.now().show(page.listItems[boxRow.index], boxRow.index)
+                rowMenu.now().show(page.rowOf(boxRow.item), boxRow.index)
             }
             TapHandler {
                 acceptedButtons: Qt.RightButton
                 acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-                onTapped: rowMenu.now().show(page.listItems[boxRow.index], boxRow.index)
+                onTapped: rowMenu.now().show(page.rowOf(boxRow.item), boxRow.index)
             }
             DragHandler {
                 id: boxDragger
@@ -2654,7 +2669,7 @@ Item {
                         visible: active
                         sourceComponent: Component {
                             SettleButtons {
-                                item: page.listItems[boxRow.index]
+                                item: page.rowOf(boxRow.item)
                             }
                         }
                     }
@@ -2731,7 +2746,7 @@ Item {
                                     visible: active
                                     sourceComponent: Component {
                                         SettleButtons {
-                                            item: page.listItems[boxRow.index]
+                                            item: page.rowOf(boxRow.item)
                                         }
                                     }
                                 }
@@ -2779,7 +2794,7 @@ Item {
             }
             onPressAndHold: {
                 phoneRow.Window.window.menuAt = phoneRow.mapToItem(null, phoneRow.pressX, phoneRow.pressY)
-                rowMenu.now().show(page.listItems[phoneRow.index], phoneRow.index)
+                rowMenu.now().show(page.rowOf(phoneRow.item), phoneRow.index)
             }
 
             // The address's accent on its left edge, drawn by the background's own

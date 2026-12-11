@@ -736,6 +736,26 @@ Item {
             mock.mailFolder = ""
         }
 
+        // A folder's row acts on the message it draws (review S6): new mail comes on top
+        // while the list holds its rows (a flick), the page's rows shift before the drawn
+        // ones do, and Not spam on a row still takes that row's message, as its menu does.
+        function test_a_folder_row_acts_on_its_own_message() {
+            const page = made()
+            const row = (n, subject) => ({ key: "/stand-in/mail/work/cur/1780000" + n + ".U7-" + n + ".sioul:2,S", uri: "mid:s6-" + n + "@example.org", who: "Ben", address: "ben@example.org", subject: subject, date: "09:00", unread: false, read: true, flagged: false, answered: false, attachments: false, trust_level: "verified", trust: "", checks: "", server: false, spam: "maybe spam" })
+            mock.mailFolder = JSON.stringify({ items: [row(1, "First flagged"), row(2, "Second flagged")], title: "Inbox", sentence: "", role: "inbox", more: false })
+            page.openFolder("work", "INBOX")
+            tryCompare(find(page, "folderList"), "count", 2)
+            tryVerify(() => rowItem(page, "Second flagged") !== null && find(rowItem(page, "Second flagged"), "rowNotSpam") !== null)
+            const second = rowItem(page, "Second flagged")
+            mock.mailFolder = JSON.stringify({ items: [row(0, "New flagged"), row(1, "First flagged"), row(2, "Second flagged")], title: "Inbox", sentence: "", role: "inbox", more: false })
+            compare(page.listItems[1].subject, "First flagged", "the page's rows shifted")
+            mock.acted = []
+            find(second, "rowNotSpam").clicked()
+            compare(mock.acted[mock.acted.length - 1].keys, [row(2, "").key])
+            compare(page.rowOf(second.item).subject, "Second flagged")
+            mock.mailFolder = ""
+        }
+
         // A row's subject hovered on a computer (11 December 2026): the start of its text,
         // asked once by its file, then its tooltip and its description for a screen
         // reader; a search's row found on its server says so and asks nothing; a hostile
