@@ -1448,9 +1448,10 @@ pub struct MessageView {
     /// so that nobody brings the pictures by writing an address they do not
     /// own. Unsigned mail and a domain's `p=none` still ask (review S1).
     pub images_sender: bool,
-    /// The message may have its pictures brought without asking: its sender
-    /// can be judged (`sender_judgeable`), and it lies neither in the junk nor
-    /// in the trash, nor set aside. Spam and forged mail ask, whatever the setting.
+    /// The message may have its pictures brought without asking: it is
+    /// neither forged nor unproven, set aside, spam (your filter's, left where
+    /// it lies, or your provider's), nor hostile, and it lies neither in the
+    /// junk nor in the trash. Those ask, whatever the setting.
     pub images_trusted: bool,
 }
 
@@ -1588,7 +1589,11 @@ pub fn message_from(
         images: "ask",
         images_auto: false,
         images_sender: triaged.trust == Trust::Verified,
-        images_trusted: triaged.trust != Trust::Forged && triaged.lane != Lane::SetAside && !triaged.reasons.iter().any(|r| matches!(r, Reason::Impersonation { .. } | Reason::NotAuthenticated)),
+        // Never for what the faces refuse too (`faces::asks`): forged, unproven, set aside,
+        // your own filter's spam left where it lies (Review), hostile mail (review S2).
+        images_trusted: triaged.trust != Trust::Forged
+            && !matches!(triaged.lane, Lane::SetAside | Lane::Review | Lane::Hostile)
+            && !triaged.reasons.iter().any(|r| r.is_spam() || matches!(r, Reason::Impersonation { .. } | Reason::NotAuthenticated)),
     })
 }
 
