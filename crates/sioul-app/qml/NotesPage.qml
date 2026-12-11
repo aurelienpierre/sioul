@@ -340,18 +340,24 @@ Item {
 
     // The space under block `index` of the note as read: the one Qt's rich
     // text leaves between two blocks of one document, the larger of the
-    // margins that meet. Above: a heading's own, none for a table nor for an
-    // item of a list drawn tight, else a paragraph's; under: none for an item
-    // its own words or a nested list end, else a paragraph's. None under the
-    // last. `kind` and `end`: the elements a block's first and last lines are
-    // drawn in (`compose::Block`). tst_notesblocks.qml holds it to the whole
-    // note's layout.
+    // margins that meet, as `Theme.spaced` sets them (docs/looks.md, "Long
+    // text"). Above: a heading's own (Qt's: 18, 16, 14, 12, 12 pixels for h1
+    // to h5), none for anything else: a paragraph, a list, a quote, code, a
+    // rule, h6; none at all before a table, which takes no margin above it.
+    // Under: none for an item its own words, a nested list end, a rule, h6 or
+    // a table; a heading's own (12; h5, 4); else a paragraph's
+    // (`Theme.paragraphGap`). None under the last. `kind` and `end`: the
+    // elements a block's first and last lines are drawn in
+    // (`compose::Block`). Measured with Qt 6.11 on 11 December 2026;
+    // tst_notesblocks.qml holds it to the whole note's layout.
     function gapBelow(index) {
         const next = readPlace.rows[index + 1]
         if (next === undefined || next.kind === "table")
             return 0
-        const above = ({ "h1": 18, "h2": 16, "h3": 14, "li": 0 })[next.kind]
-        return Math.max(above === undefined ? 12 : above, ["li", "ul", "ol"].indexOf(readPlace.rows[index].end) >= 0 ? 0 : 12)
+        const above = ({ "h1": 18, "h2": 16, "h3": 14, "h4": 12, "h5": 12 })[next.kind] || 0
+        const end = readPlace.rows[index].end
+        const under = ["li", "ul", "ol", "hr", "h6", "table"].indexOf(end) >= 0 ? 0 : ({ "h1": 12, "h2": 12, "h3": 12, "h4": 12, "h5": 4 })[end] || page.theme.paragraphGap
+        return Math.max(above, under)
     }
 
     // A block's rich text as drawn: links in the theme's colour (rich text
