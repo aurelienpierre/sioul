@@ -125,6 +125,15 @@ Item {
             menu.close()
         }
 
+        // A name with RFC 5322's specials is quoted, one person when pasted (review S9).
+        function test_a_name_with_a_comma_is_quoted() {
+            compare(both.quoted("Doe, Jane"), "\"Doe, Jane\"")
+            compare(both.quoted("J. \"JJ\" Doe"), "\"J. \\\"JJ\\\" Doe\"")
+            compare(both.quoted("support@bank.example <x@evil.example>"), "\"support@bank.example <x@evil.example>\"")
+            compare(both.quoted("a\\b"), "\"a\\\\b\"")
+            compare(both.quoted("Jane Doe"), "Jane Doe")
+        }
+
         function test_an_address_alone_offers_the_address() {
             mouseClick(bare, 5, 5, Qt.RightButton)
             const menu = menuOf(bare)

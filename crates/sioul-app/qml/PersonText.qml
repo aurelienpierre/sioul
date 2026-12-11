@@ -27,7 +27,14 @@ TextEdit {
     property real widest: Number.MAX_VALUE
 
     // "Name <address>", as a mail program writes it; the address alone without a name.
-    readonly property string both: person.name !== "" && person.address !== "" ? person.name + " <" + person.address + ">" : person.name || person.address
+    // A name holding a comma, a dot or another of RFC 5322's specials is quoted, its
+    // quotes and backslashes escaped: "Doe, Jane" <jane@example.org> is one person,
+    // pasted anywhere (review S9).
+    readonly property string both: person.name !== "" && person.address !== "" ? person.quoted(person.name) + " <" + person.address + ">" : person.name || person.address
+
+    function quoted(name) {
+        return /[()<>\[\]:;@\\,."]/.test(name) ? "\"" + name.replace(/\\/g, "\\\\").replace(/"/g, "\\\"") + "\"" : name
+    }
 
     // The words on the clipboard; where the system refuses them, they are selected, to copy by hand.
     function copy(words) {
