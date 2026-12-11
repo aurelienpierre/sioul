@@ -241,6 +241,7 @@ fn main() {
         "qml/RulesTab.qml",
         "qml/RuleEditor.qml",
         "qml/RulePresets.qml",
+        "qml/RulesSection.qml",
         "qml/RuleValue.qml",
         "qml/RuleCombo.qml",
         "qml/Household.qml",

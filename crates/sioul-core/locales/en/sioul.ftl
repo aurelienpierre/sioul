@@ -11340,6 +11340,20 @@ rules-kept-always-card = Always on: part of how Sioul works. Nothing to set.
 rules-section-sioul = What Sioul does by itself
 rules-section-reach = Notifications and what reaches you
 rules-section-add = Add a rule under { $name }…
+rules-head-rules = { $n ->
+    [one] 1 rule
+   *[other] { $n } rules
+}
+rules-head-off = { $n ->
+    [one] 1 off
+   *[other] { $n } off
+}
+rules-head-matched = { $matched } of { $count }
+rules-head-open = open
+rules-head-closed = closed
+rules-head-only = Open only this one
+rules-open-all = Open all
+rules-close-all = Close all
 rules-section-message = Mail
 rules-section-task = Tasks
 rules-section-event = Appointments

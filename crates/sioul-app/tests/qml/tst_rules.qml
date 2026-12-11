@@ -112,11 +112,40 @@ Item {
                   rule: { id: "preset:payment-refused-task", on: true, preset: "payment-refused-task", when: { type: "message", event: "arrives", if: [{ field: "kind", test: "is", value: ["bill"] }] }, then: { type: "task", action: "make", with: { model: "pay", days: 1 } } },
                   presetRule: { id: "preset:payment-refused-task", on: true, preset: "payment-refused-task", when: { type: "message", event: "arrives", if: [{ field: "kind", test: "is", value: ["bill"] }] }, then: { type: "task", action: "make", with: { model: "pay", days: 1 } } } }],
         })
+        // The page's sections, as `rulesView` gives them (design of 11 December 2026, §4.1).
+        readonly property var sections: [
+            { id: "sioul", name: "What Sioul does by itself", order: 0, add: "", type: "" },
+            { id: "reach", name: "Notifications and what reaches you", order: 1, add: "", type: "" },
+            { id: "message", name: "Mail", order: 2, add: "Add a rule under Mail…", type: "message" },
+            { id: "task", name: "Tasks", order: 3, add: "Add a rule under Tasks…", type: "task" },
+            { id: "call", name: "Calls", order: 4, add: "Add a rule under Calls…", type: "call" },
+            { id: "clock", name: "The clock", order: 5, add: "Add a rule under The clock…", type: "clock" }
+        ]
+        // A view given its sections, each row its own as the core works it out: what tells or
+        // decides what reaches you, what a module keeps, else the type of what happens.
+        function sectioned(view) {
+            const out = JSON.parse(JSON.stringify(view))
+            out.sections = mock.sections
+            for (const row of out.rows) {
+                if (!row.section)
+                    row.section = ["none/tell", "none/do-not-disturb", "call/decline"].includes(row.thenKey) ? "reach" : row.ownWay ? "sioul" : row.whenKey.split("/")[0]
+                row.sectionOrder = mock.sections.findIndex(s => s.id === row.section)
+            }
+            return out
+        }
+        // How the page was left on this device (`viewNumber`), never shared.
+        property var numbers: ({})
+        function viewNumber(name) {
+            return mock.numbers[name] || 0
+        }
+        function setViewNumber(name, value) {
+            mock.numbers[name] = value
+        }
         // The table, made off the window's thread: the last answer at once (`late`: none yet).
         property bool late: false
         function ask(kind, json) {
             mock.calls.push({ what: "ask", kind: kind })
-            return kind === "rules-view" && !mock.late ? JSON.stringify(mock.view) : ""
+            return kind === "rules-view" && !mock.late ? JSON.stringify(mock.sectioned(mock.view)) : ""
         }
         function rulesCatalogue() {
             return JSON.stringify(mock.catalogue)
@@ -290,6 +319,11 @@ Item {
             return mock.calls.filter(c => c.what === what)
         }
 
+        // The table's line of a rule, by its id (heads and rows walked as one list).
+        function lineOf(id) {
+            return tab.lines.findIndex(l => !l.head && l.row.id === id)
+        }
+
         function editor() {
             return tab.editor
         }
@@ -306,7 +340,15 @@ Item {
             tab.sortKey = "when"
             tab.sortUp = true
             tab.chooseNone()
+            mock.numbers = {}
+            tab.opened = {}
             tab.reload()
+            // Every section open: the tests below the sections' own read every row.
+            tab.openAll(true)
+            mock.numbers = {}
+            const table = find(tab, "rulesTable")
+            if (table)
+                table.head = ""
             // Every card of the tab closed (the editor, the starts, a question).
             for (const kid of tab.children) {
                 if (kid.item && typeof kid.item.close === "function")
@@ -337,17 +379,19 @@ Item {
 
         function test_one_row_per_rule_sorted_by_its_columns() {
             compare(tab.shown.length, 8)
-            compare(tab.shown.map(r => r.id).join(","), "r2,r1,r4,read:route:1,preset:payment-refused-task,r5,r3,preset:missed-call-task", "by what happens, then the conditions, then what it does")
+            compare(tab.shown.map(r => r.id).join(","), "r3,r2,r1,r4,read:route:1,preset:payment-refused-task,r5,preset:missed-call-task", "section by section; inside one, by what happens, then the conditions, then what it does")
             verify(!find(tab, "rulesHead").visible && find(tab, "rulesSortNarrow").visible, "a phone: the sort in a list")
             const row = tab.line("r1")
             verify(row !== null)
             compare(find(row, "ruleWords").text, "from anyone at impots.example → tie it to the project Taxes 2025", "two lines on a phone")
+            const mail = () => tab.shown.filter(r => r.section === "message")
             tab.sortBy("then")
-            compare(tab.shown[0].thenKey, "task/make", "make… before tie…")
+            compare(mail()[0].thenKey, "task/make", "make… before tie…, inside its section")
+            compare(tab.shown[0].id, "r3", "the sections keep their order")
             tab.sortBy("then")
-            compare(tab.shown[tab.shown.length - 1].thenKey, "task/make", "pressed again: the other way round")
+            compare(mail()[mail().length - 1].thenKey, "task/make", "pressed again: the other way round")
             tab.sortBy("on")
-            compare(tab.shown[tab.shown.length - 1].id, "r2", "the one off last")
+            compare(mail()[mail().length - 1].id, "r2", "the one off last")
             tab.sortBy("when")
             compare(find(tab.line("r4"), "ruleProblem").text, "The same as another rule: it does nothing more.", "a twin says it under its row")
             compare(find(tab.line("r4"), "ruleMarkNarrow").text, "=")
@@ -365,7 +409,7 @@ Item {
             compare(calls("ask").length, 1)
             compare(calls("ask")[0].kind, "rules-view")
             verify(!find(tab, "rulesNone").visible, "no \"no rule yet\" before the answer")
-            mock.answered("rules-view ", JSON.stringify(mock.view))
+            mock.answered("rules-view ", JSON.stringify(mock.sectioned(mock.view)))
             compare(tab.shown.length, 8)
             mock.answered("calls-view ", JSON.stringify({ rows: [] }))
             compare(tab.shown.length, 8, "another page's answer leaves the table")
@@ -405,15 +449,18 @@ Item {
             const table = find(tab, "rulesTable")
             find(tab, "rulesSearch").forceActiveFocus()
             keyClick(Qt.Key_Down)
-            compare(tab.shown[table.current].id, tab.shown[0].id)
-            const first = tab.shown[0].id
-            // The answer after the switch: that rule now off, last of the rows.
+            compare(table.head, "sioul", "Down from the search: the first head")
+            const first = tab.shown.filter(r => r.section === "message")[0].id
+            table.goTo(lineOf(first))
+            compare(tab.shown[table.current].id, first)
+            // The answer after the switch: that rule now off, last of its section's rows.
             const view = JSON.parse(JSON.stringify(mock.view))
             view.rows.find(r => r.id === first).on = false
-            mock.answered("rules-view ", JSON.stringify(view))
-            compare(tab.shown[tab.shown.length - 1].id, first)
+            mock.answered("rules-view ", JSON.stringify(mock.sectioned(view)))
+            const mail = tab.shown.filter(r => r.section === "message")
+            compare(mail[mail.length - 1].id, first)
             compare(tab.shown[table.current].id, first, "still on the rule switched")
-            mock.answered("rules-view ", JSON.stringify(mock.view))
+            mock.answered("rules-view ", JSON.stringify(mock.sectioned(mock.view)))
         }
 
         // The words and the two filters narrow the rows; accents and case aside.
@@ -441,21 +488,172 @@ Item {
             keyClick(Qt.Key_Down)
             const table = find(tab, "rulesTable")
             verify(table.activeFocus)
-            compare(table.current, 0)
+            compare(table.head, "sioul", "the first line: a head")
             keyClick(Qt.Key_Down)
-            compare(table.current, 1)
+            compare(table.head, "reach")
+            keyClick(Qt.Key_Down)
+            compare([table.head, tab.shown[table.current].id].join("|"), "|r3", "a head, then its rows")
+            keyClick(Qt.Key_Down)
+            keyClick(Qt.Key_Down)
+            compare(tab.shown[table.current].id, "r2")
             keyClick(Qt.Key_End)
             compare(table.current, 7)
-            keyClick(Qt.Key_Home)
+            table.goTo(lineOf("r2"))
             keyClick(Qt.Key_Space)
             compare(calls("setRuleOn").length, 1)
-            compare([calls("setRuleOn")[0].id, calls("setRuleOn")[0].on].join("|"), "r2|true", "the first row, off, turned on")
+            compare([calls("setRuleOn")[0].id, calls("setRuleOn")[0].on].join("|"), "r2|true", "the row, off, turned on")
             keyClick(Qt.Key_Return)
             tryVerify(() => editor().opened)
             compare(editor().draft.id, "r2")
             editor().close()
+            table.forceActiveFocus()
+            keyClick(Qt.Key_Home)
             keyClick(Qt.Key_Up)
-            verify(search.activeFocus, "Up from the first row: back to the search")
+            verify(search.activeFocus, "Up from the first line: back to the search")
+        }
+
+        // Which sections are open, by id, in the page's order.
+        function openIds() {
+            return tab.sectionsAll.filter(sec => tab.opened[sec.id] === true).map(sec => sec.id).join(",")
+        }
+
+        // A section's head (design of 11 December 2026, §4.2): its name, how many rules, how many
+        // are off, nothing else; the first two parts always there, a type only while it holds a row.
+        function test_heads_say_count_and_off() {
+            const mail = tab.head("message")
+            verify(mail !== null && mail.visible)
+            compare([mail.count, mail.off].join("|"), "6|1")
+            compare(find(mail, "rulesSectionCount").text, "6  ·  rules-head-off 1")
+            compare(mail.Accessible.name, "Mail, rules-head-rules 6, rules-head-off 1, rules-head-open")
+            const sioul = tab.head("sioul")
+            verify(sioul !== null && sioul.visible, "the first two parts are always there")
+            compare(find(sioul, "rulesSectionCount").text, "0")
+            verify(tab.head("task") === null, "a type with no row has no section")
+            compare(tab.lines.filter(l => l.head).map(l => l.section.id).join(","), "sioul,reach,message,call", "the parts first, then the types")
+            verify(mail.height >= 48, "a finger's height on a phone")
+            compare(past(tab, []).join("; "), "", "nothing past 412 points")
+        }
+
+        // A click on a head closes its section, another opens it; remembered on this device.
+        function test_sections_fold() {
+            mouseClick(tab.head("message"))
+            verify(tab.line("r1") === null && tab.shown.every(r => r.section !== "message"), "closed: its rows gone")
+            verify(tab.head("message") !== null, "its head stays")
+            compare(mock.numbers["rules-open.message"], 2, "remembered closed on this device")
+            mouseClick(tab.head("message"))
+            verify(tab.line("r1") !== null)
+            compare(mock.numbers["rules-open.message"], 1)
+        }
+
+        // Only this one open: Shift with a click, Shift+Enter on its head, its menu.
+        function test_open_only_this_one() {
+            mouseClick(tab.head("call"), 10, 10, Qt.LeftButton, Qt.ShiftModifier)
+            compare(openIds(), "call", "Shift with a click")
+            tab.openAll(true)
+            const table = find(tab, "rulesTable")
+            table.forceActiveFocus()
+            table.goTo(tab.lines.findIndex(l => l.head && l.section.id === "reach"))
+            keyClick(Qt.Key_Return, Qt.ShiftModifier)
+            compare(openIds(), "reach", "Shift+Enter")
+            tab.openAll(true)
+            mouseClick(tab.head("message"), 10, 10, Qt.RightButton)
+            const menu = tab.headsMenu
+            tryVerify(() => menu.opened)
+            const items = []
+            for (let i = 0; i < menu.count; i++)
+                items.push(menu.itemAt(i))
+            compare(items.map(i => i.objectName).join(","), "rulesHeadOnly,rulesHeadAll,rulesHeadNone,rulesHeadAdd")
+            compare(items[3].text, "Add a rule under Mail…")
+            items[0].triggered()
+            menu.close()
+            compare(openIds(), "message", "its menu")
+        }
+
+        // Open all, Close all: two flat links, and the head's menu.
+        function test_open_all_close_all() {
+            find(tab, "rulesCloseAll").activated()
+            verify(tab.shown.length === 0 && tab.lines.length === 4 && tab.lines.every(l => l.head), "every head, no row")
+            find(tab, "rulesOpenAll").activated()
+            compare(tab.shown.length, 8)
+            mouseClick(tab.head("call"), 10, 10, Qt.RightButton)
+            const menu = tab.headsMenu
+            tryVerify(() => menu.opened)
+            menu.itemAt(2).triggered()
+            menu.close()
+            compare(openIds(), "")
+            tab.openAll(true)
+        }
+
+        // The first time, the sections that hold a rule of yours are open, the others closed;
+        // then as this device left them.
+        function test_sections_remembered() {
+            mock.numbers = {}
+            tab.opened = {}
+            tab.reload()
+            compare(openIds(), "reach,message", "yours open, the others closed")
+            mock.numbers = { "rules-open.call": 1, "rules-open.message": 2 }
+            tab.opened = {}
+            tab.reload()
+            compare(openIds(), "reach,call", "as this device left them")
+            tab.openAll(true)
+        }
+
+        // The keyboard walks heads and rows as one list: Right opens a head, Left closes it, Left
+        // on a row goes to its head, Enter or Space opens or closes, the Menu key its menu.
+        function test_keyboard_walks_heads_and_rows() {
+            const table = find(tab, "rulesTable")
+            table.forceActiveFocus()
+            keyClick(Qt.Key_Home)
+            compare(table.head, "sioul")
+            keyClick(Qt.Key_Down)
+            compare(table.head, "reach")
+            keyClick(Qt.Key_Left)
+            verify(tab.opened.reach === false, "Left closes it")
+            keyClick(Qt.Key_Down)
+            compare(table.head, "message", "a closed section's rows are passed")
+            keyClick(Qt.Key_Down)
+            compare([table.head, tab.shown[table.current].id].join("|"), "|r2")
+            keyClick(Qt.Key_Left)
+            compare(table.head, "message", "Left on a row: its head")
+            keyClick(Qt.Key_Space)
+            verify(tab.opened.message === false, "Space closes it")
+            keyClick(Qt.Key_Return)
+            verify(tab.opened.message === true, "Enter opens it")
+            table.goTo(tab.lines.findIndex(l => l.head && l.section.id === "reach"))
+            keyClick(Qt.Key_Right)
+            verify(tab.opened.reach === true, "Right opens it")
+            keyClick(Qt.Key_Menu)
+            tryVerify(() => tab.headsMenu.opened)
+            compare(tab.headsMenu.section.id, "reach")
+            verify(!tab.headsMenu.itemAt(3).enabled, "no rule is added among the notifications from here")
+            tab.headsMenu.close()
+            compare(calls("setRuleOn").length + calls("setPresetOn").length, 0, "a head switches nothing")
+        }
+
+        // Several rows chosen across sections: a range skips heads; a section closed lets its rows go.
+        function test_rows_chosen_across_sections() {
+            const table = find(tab, "rulesTable")
+            table.forceActiveFocus()
+            table.goTo(lineOf("r3"))
+            keyClick(Qt.Key_Down, Qt.ShiftModifier)
+            compare(table.head, "message", "a head is never chosen")
+            keyClick(Qt.Key_Down, Qt.ShiftModifier)
+            compare(tab.chosen.map(r => r.id).join(","), "r3,r2")
+            tab.setOpen("message", false)
+            compare(tab.chosen.map(r => r.id).join(","), "r3", "let go once its section is closed")
+            tab.openAll(true)
+            tab.chooseNone()
+        }
+
+        // On a computer, the heads are bands across the same columns.
+        function test_sections_on_a_computer() {
+            tab.width = 1000
+            waitForRendering(tab)
+            const mail = tab.head("message")
+            compare(Math.round(mail.width), Math.round(find(tab, "rulesTable").width))
+            verify(find(tab, "rulesHead").visible, "the columns' heads once, above the first section")
+            tab.width = Qt.binding(() => root.width)
+            waitForRendering(tab)
         }
 
         // A row of yours: its switch, its card on a tap; Remove at the card's foot (Undo in the
@@ -585,7 +783,7 @@ Item {
             view.rows.push({ id: "preset:series-paused", kind: "preset", preset: "series-paused", ownWay: true, on: true, switchable: true, when: "When a day comes", whenKey: "clock/day-comes", whenOrder: 9001, conditions: "a holiday", then: "pause during", thenKey: "event/pause", thenName: "pause during", mark: "star", markText: "As its preset has it. Kept alike on every device at once. What you change by hand afterwards stands until its next start.",
                 sentence: "When vacations or holidays come, the events of a series that stop then are paused, on every device. A time you put back yourself stays put back, and one you left out yourself is never put back.", problem: "", unknown: false, lately: [],
                 rule: { id: "preset:series-paused", on: true, preset: "series-paused", when: { type: "clock", event: "day-comes", if: [] }, then: { type: "event", action: "pause", with: {} } } })
-            mock.answered("rules-view ", JSON.stringify(view))
+            mock.answered("rules-view ", JSON.stringify(mock.sectioned(view)))
             for (const width of [412, 1000]) {
                 tab.width = width
                 waitForRendering(tab)
@@ -620,7 +818,7 @@ Item {
             const toggle = find(tab.line("preset:series-paused"), "ruleSwitchNarrow")
             mouseClick(toggle)
             compare([calls("setPresetOn")[0].id, calls("setPresetOn")[0].on].join("|"), "series-paused|false")
-            mock.answered("rules-view ", JSON.stringify(mock.view))
+            mock.answered("rules-view ", JSON.stringify(mock.sectioned(mock.view)))
         }
 
         // What Sioul's modules keep by themselves: ↗ rows, their switch greyed, opening their
@@ -639,7 +837,7 @@ Item {
             // A bigger task closed with its last step: kept by its module, its switch its own, here.
             view.rows.push({ id: "preset:bigger-task-closes", kind: "preset", preset: "bigger-task-closes", ownWay: true, on: true, switchable: true, when: "When a task is done", whenKey: "task/is-done", whenOrder: 3000, conditions: "", then: "mark it done", thenKey: "task/mark-done", thenName: "mark it done", mark: "", markText: "Sioul's own, kept by its module; its switch is this row's.", cardNote: "Sioul's own, kept by its module; its switch is this row's.",
                 sentence: "When the last step of a task is done, the bigger task is done too.", problem: "", unknown: false, lately: [], rule: { id: "preset:bigger-task-closes", on: true, preset: "bigger-task-closes", when: { type: "task", event: "is-done", if: [] }, then: { type: "task", action: "mark-done", with: {} } } })
-            mock.answered("rules-view ", JSON.stringify(view))
+            mock.answered("rules-view ", JSON.stringify(mock.sectioned(view)))
             for (const width of [412, 1000]) {
                 tab.width = width
                 waitForRendering(tab)
@@ -661,7 +859,7 @@ Item {
             mouseClick(find(tab.line("preset:spam-leaves-list"), "ruleWords"))
             compare(calls("reminderOpened")[1].kind, "mail-settings:mail.leave_on_spam")
             compare(calls("reminderOpened").length, 2)
-            mock.answered("rules-view ", JSON.stringify(view))
+            mock.answered("rules-view ", JSON.stringify(mock.sectioned(view)))
             mock.calls = []
             const bigger = find(tab.line("preset:bigger-task-closes"), "ruleSwitchNarrow")
             verify(bigger.visible && bigger.checked && tab.canSwitch(tab.shown.find(r => r.id === "preset:bigger-task-closes")))
@@ -671,7 +869,7 @@ Item {
             tab.chooseTo(tab.shown.length - 1)
             verify(tab.chosen.length > 0 && tab.chosen.every(r => r.kind !== "kept"), "never chosen")
             tab.chooseNone()
-            mock.answered("rules-view ", JSON.stringify(mock.view))
+            mock.answered("rules-view ", JSON.stringify(mock.sectioned(mock.view)))
         }
 
         // A row with no door (design of 11 December 2026, B1): always on with nothing to set, it
@@ -681,7 +879,7 @@ Item {
             const view = JSON.parse(JSON.stringify(mock.view))
             view.rows.push({ id: "preset:github-mail", kind: "kept", preset: "github-mail", ownWay: true, on: true, switchable: false, when: "When a message arrives", whenKey: "message/arrives", whenOrder: 0, conditions: "from anyone at github.com", then: "tie it to a task", thenKey: "message/tie-to-task", thenName: "tie it to a task", mark: "", markText: "Always on, part of Sioul, kept by its module.", fixed: true, cardNote: "rules-kept-always-card",
                 sentence: "When GitHub mails about an issue or a pull request you follow as a task, the message is tied to that task.", problem: "", unknown: false, lately: [], rule: { id: "preset:github-mail", on: true, preset: "github-mail", when: { type: "message", event: "arrives", if: [{ field: "sender-domain", test: "is", value: ["github.com"] }] }, then: { type: "message", action: "tie-to-project", with: {} } } })
-            mock.answered("rules-view ", JSON.stringify(view))
+            mock.answered("rules-view ", JSON.stringify(mock.sectioned(view)))
             for (const width of [412, 1000]) {
                 tab.width = width
                 waitForRendering(tab)
@@ -706,7 +904,7 @@ Item {
             verify(!find(form.contentItem, "ruleOn").visible, "no switch in its card")
             verify(!find(form.footer, "ruleDuplicate").visible && !find(form.footer, "ruleRemove").visible)
             form.close()
-            mock.answered("rules-view ", JSON.stringify(mock.view))
+            mock.answered("rules-view ", JSON.stringify(mock.sectioned(mock.view)))
         }
 
 
@@ -1301,6 +1499,7 @@ Item {
             const table = find(tab, "rulesTable")
             verify(table.activeFocus)
             verify(!find(tab, "rulesChosenBar").visible, "nothing chosen: no bar")
+            table.goTo(lineOf("r2"))
             keyClick(Qt.Key_Down, Qt.ShiftModifier)
             keyClick(Qt.Key_Down, Qt.ShiftModifier)
             compare(tab.chosen.map(r => r.id).join(","), "r2,r1,r4")
@@ -1311,8 +1510,7 @@ Item {
             compare(find(tab, "rulesChosenCount").text, "rules-selected: 4")
             verify(find(tab, "rulesChosenPresets").visible, "a preset's row stays: said")
             keyClick(Qt.Key_Down, Qt.ControlModifier)
-            keyClick(Qt.Key_Down, Qt.ControlModifier)
-            compare(tab.shown[table.current].id, "r3", "Ctrl moves, the choice kept")
+            compare(tab.shown[table.current].id, "r5", "Ctrl moves, the choice kept")
             compare(tab.chosen.length, 4)
             keyClick(Qt.Key_Space, Qt.ControlModifier)
             compare(tab.chosen.length, 5, "Ctrl with Space adds the current row")
@@ -1336,7 +1534,7 @@ Item {
             ask.close()
             // Duplicate: your rules copied in one call.
             table.forceActiveFocus()
-            keyClick(Qt.Key_Home)
+            table.goTo(lineOf("r2"))
             keyClick(Qt.Key_Down, Qt.ShiftModifier)
             find(tab, "rulesChosenDuplicate").clicked()
             compare(calls("duplicateRules")[0].ids.join(","), "r2,r1")
@@ -1388,14 +1586,17 @@ Item {
             table.forceActiveFocus()
             keyClick(Qt.Key_Home)
             keyClick(Qt.Key_Delete)
+            compare(calls("removeRule").length, 0, "on a head: nothing removed")
+            table.goTo(lineOf("r2"))
+            keyClick(Qt.Key_Delete)
             compare(calls("removeRule").length, 1)
             compare(calls("removeRule")[0].id, "r2", "the row the keyboard is on")
-            table.current = tab.shown.findIndex(r => r.id === "preset:payment-refused-task")
+            table.pick(tab.shown.findIndex(r => r.id === "preset:payment-refused-task"))
             keyClick(Qt.Key_Delete)
             compare(calls("removeRule").length, 1, "a preset's row is never removed")
             compare(mock.status, "rules-select-presets-stay")
             // The row's menu by keyboard.
-            table.current = tab.shown.findIndex(r => r.id === "r1")
+            table.pick(tab.shown.findIndex(r => r.id === "r1"))
             keyClick(Qt.Key_Menu)
             const menu = tab.rowsMenu
             tryVerify(() => menu.opened)
@@ -1431,7 +1632,7 @@ Item {
             tryVerify(() => !menu.visible)
             // Enter opens the card; its switch turns the rule off at once, and Save keeps it off.
             table.forceActiveFocus()
-            table.current = tab.shown.findIndex(r => r.id === "r5")
+            table.pick(tab.shown.findIndex(r => r.id === "r5"))
             keyClick(Qt.Key_Return)
             const form = editor()
             tryVerify(() => form.opened)

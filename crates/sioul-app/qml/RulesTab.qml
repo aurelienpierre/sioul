@@ -98,16 +98,30 @@ ColumnLayout {
     readonly property var editor: editorLater.item
     // A row's menu (tests and the window's pictures).
     readonly property var rowsMenu: rowMenu
+    // A section's head's menu (tests).
+    readonly property var headsMenu: headMenu
     // The local-only report (also exercised by the Rules page's test).
     readonly property var previewDialog: privatePreviewDialog
 
     // What happens and what is done, each once, for the filters: {id, name, available}.
     readonly property var triggers: tab.distinct("whenKey", "when", "whenOrder")
     readonly property var actions: tab.distinct("thenKey", "thenName", "thenName")
-    // The rows the words and the filters keep, in the order chosen.
-    readonly property var shown: {
+    // The page's sections ({id, name, order, add, type}, `rulesView`'s, in their order), and which are
+    // open on this device, by id: remembered there (`viewNumber("rules-open.<id>")`: 1 open, 2
+    // closed), else open the first time when it holds a rule of yours (`settleSections`).
+    readonly property var sectionsAll: (tab.view.sections || []).slice().sort((a, b) => a.order - b.order)
+    property var opened: ({})
+    // The sections on the page: the first two always, a type's while it holds a row.
+    readonly property var sectionsShown: tab.sectionsAll.filter(s => s.id === "sioul" || s.id === "reach" || (tab.view.rows || []).some(r => r.section === s.id))
+    // The rows the words and the filters keep, whatever is open or closed.
+    readonly property var matching: {
         const words = tab.folded(tab.query.trim())
-        const kept = (tab.view.rows || []).filter(r => (tab.whenFilter === "" || r.whenKey === tab.whenFilter) && (tab.thenFilter === "" || r.thenKey === tab.thenFilter) && (words === "" || tab.folded([r.sentence, r.when, r.conditions, r.then, r.markText].join(" ")).includes(words)))
+        return (tab.view.rows || []).filter(r => (tab.whenFilter === "" || r.whenKey === tab.whenFilter) && (tab.thenFilter === "" || r.thenKey === tab.thenFilter) && (words === "" || tab.folded([r.sentence, r.when, r.conditions, r.then, r.markText].join(" ")).includes(words)))
+    }
+    // The rows shown: those kept in the sections open, section by section, in the order chosen
+    // inside each (the sections keep their order whatever column sorts).
+    readonly property var shown: {
+        const kept = tab.matching.filter(r => tab.opened[r.section] === true)
         const key = tab.sortKey
         const way = tab.sortUp ? 1 : -1
         const text = (a, b) => String(a).localeCompare(String(b))
@@ -126,7 +140,80 @@ ColumnLayout {
             }
         }
         // Ties in what happens, then in the words: the same order every time.
-        return kept.slice().sort((a, b) => way * by(a, b) || a.whenOrder - b.whenOrder || text(a.conditions, b.conditions) || text(a.then, b.then) || text(a.id, b.id))
+        return kept.slice().sort((a, b) => (a.sectionOrder - b.sectionOrder) || way * by(a, b) || a.whenOrder - b.whenOrder || text(a.conditions, b.conditions) || text(a.then, b.then) || text(a.id, b.id))
+    }
+    // What the table draws, line by line: each section's head, then its rows shown while it is
+    // open ({head: true, section} or {head: false, row, at: its place among the rows shown}).
+    readonly property var lines: {
+        const out = []
+        for (const section of tab.sectionsShown) {
+            out.push({ head: true, section: section })
+            if (tab.opened[section.id] !== true)
+                continue
+            for (let i = 0; i < tab.shown.length; i++)
+                if (tab.shown[i].section === section.id)
+                    out.push({ head: false, row: tab.shown[i], at: i })
+        }
+        return out
+    }
+
+    // Each section known once: open or closed as this device left it, else open when it holds a rule of yours.
+    function settleSections() {
+        const next = Object.assign({}, tab.opened)
+        let changed = false
+        for (const section of tab.view.sections || []) {
+            if (next[section.id] !== undefined)
+                continue
+            const kept = tab.sioul.viewNumber("rules-open." + section.id)
+            next[section.id] = kept === 1 ? true : kept === 2 ? false : (tab.view.rows || []).some(r => r.section === section.id && r.kind === "own")
+            changed = true
+        }
+        if (changed)
+            tab.opened = next
+    }
+    // A section opened or closed, remembered on this device (never shared).
+    function setOpen(id, open) {
+        tab.setOpenMany([id], open)
+    }
+    function setOpenMany(ids, open) {
+        const next = Object.assign({}, tab.opened)
+        for (const id of ids) {
+            next[id] = open
+            tab.sioul.setViewNumber("rules-open." + id, open ? 1 : 2)
+        }
+        tab.opened = next
+    }
+    function toggleSection(id) {
+        tab.setOpen(id, tab.opened[id] !== true)
+    }
+    // Only this one open, the others closed (Shift+click, Shift+Enter, "Open only this one").
+    function openOnly(id) {
+        tab.setOpenMany(tab.sectionsAll.filter(s => s.id !== id).map(s => s.id), false)
+        tab.setOpen(id, true)
+    }
+    function openAll(open) {
+        tab.setOpenMany(tab.sectionsAll.map(s => s.id), open)
+    }
+    // A section's rules and those of them that are off, for its head.
+    function countIn(id) {
+        return (tab.view.rows || []).filter(r => r.section === id).length
+    }
+    function offIn(id) {
+        return (tab.view.rows || []).filter(r => r.section === id && r.on === false).length
+    }
+    // A section's head, by its id (tests and the window's pictures).
+    function head(id) {
+        for (let i = 0; i < rowsRepeater.count; i++) {
+            const item = rowsRepeater.itemAt(i)
+            if (item && item.objectName === "rulesHead:" + id)
+                return item.head
+        }
+        return null
+    }
+    // The section a head's menu was opened on.
+    function menuForHead(section, item, x, y) {
+        headMenu.section = section
+        headMenu.popup(item, x, y)
     }
 
     // The table asked again, made off the window's thread: the last one made shows at once,
@@ -158,6 +245,7 @@ ColumnLayout {
             return
         tab.view = view
         tab.answered = true
+        tab.settleSections()
         tab.findProject()
         if (tab.editor && tab.editor.opened && tab.editor.row)
             tab.editor.row = (tab.view.rows || []).find(r => r.id === tab.editor.row.id) || tab.editor.row
@@ -363,7 +451,8 @@ ColumnLayout {
                 tab.sioul.status = tab.sioul.text("rules-select-presets-stay")
             return
         }
-        const row = tab.shown[table.current]
+        // On a section's head: nothing to remove.
+        const row = table.head === "" ? tab.shown[table.current] : null
         if (!row || tab.view.readOnly)
             return
         if (row.kind === "own")
@@ -421,6 +510,11 @@ ColumnLayout {
     // "Add a rule…": a new rule's card, generic at first (what happens, on any object).
     function add() {
         tab.edit(null)
+    }
+    // "Add a rule under …" in a section's menu: the card with that type chosen, its presets one press away.
+    function addAbout(type) {
+        editorLater.now().edit(null)
+        editorLater.now().pickType(type)
     }
 
     // A rule's row, by its id (tests and the window's pictures).
@@ -620,6 +714,33 @@ ColumnLayout {
             chosen: tab.whenFilter
             Accessible.name: tab.sioul.text("rules-filter-when")
             onPicked: id => tab.whenFilter = id
+        }
+        // Every section open, or every one closed: two flat links.
+        Row {
+            objectName: "rulesOpenClose"
+            height: searchField.height
+            spacing: tab.theme.labelGap
+
+            Link {
+                objectName: "rulesOpenAll"
+                anchors.verticalCenter: parent.verticalCenter
+                theme: tab.theme
+                text: tab.sioul.text("rules-open-all")
+                onActivated: tab.openAll(true)
+            }
+            Label {
+                anchors.verticalCenter: parent.verticalCenter
+                text: "·"
+                color: tab.theme.muted
+                Accessible.ignored: true
+            }
+            Link {
+                objectName: "rulesCloseAll"
+                anchors.verticalCenter: parent.verticalCenter
+                theme: tab.theme
+                text: tab.sioul.text("rules-close-all")
+                onActivated: tab.openAll(false)
+            }
         }
         RuleCombo {
             objectName: "rulesFilterThen"
@@ -845,7 +966,7 @@ ColumnLayout {
         id: table
 
         objectName: "rulesTable"
-        visible: tab.shown.length > 0
+        visible: tab.lines.length > 0
         Layout.fillWidth: true
         implicitHeight: rowsColumn.implicitHeight
         activeFocusOnTab: true
@@ -853,49 +974,99 @@ ColumnLayout {
         Accessible.name: tab.sioul.text("ui-rules")
         Accessible.description: tab.sioul.text("rules-select-help")
 
-        // The row the keyboard is on, by its place among the rows shown, and its rule.
+        // The row the keyboard is on, by its place among the rows shown, and its rule; or the head
+        // it is on, by its section's id ("" on a row).
         property int current: 0
         property string currentId: ""
+        property string head: ""
 
         onCurrentChanged: table.currentId = tab.shown[table.current] ? tab.shown[table.current].id : ""
 
-        // The rows moved: the keyboard on the same rule where it still shows, else within the rows.
+        // The rows moved: the keyboard on the same rule where it still shows, else within the rows;
+        // on a head while its section still shows, else on the first line.
         function follow() {
+            if (table.head !== "" && !tab.sectionsShown.some(s => s.id === table.head))
+                table.head = tab.lines.length > 0 && tab.lines[0].head ? tab.lines[0].section.id : ""
             const at = tab.shown.findIndex(r => r.id === table.currentId)
             table.current = at >= 0 ? at : Math.max(0, Math.min(tab.shown.length - 1, table.current))
             table.currentId = tab.shown[table.current] ? tab.shown[table.current].id : ""
         }
 
-        // From the search field: the first row.
+        // From the search field: the first line, a head or a row.
         function enter() {
-            table.current = 0
+            table.goTo(0)
             table.forceActiveFocus()
         }
-        function move(by) {
-            if (tab.shown.length === 0)
+        // The keyboard on a row, by its place among the rows shown (a click, a tap).
+        function pick(at) {
+            table.head = ""
+            table.current = at
+        }
+        // The keyboard's line among the table's lines (heads and rows).
+        function position() {
+            if (table.head !== "")
+                return tab.lines.findIndex(l => l.head && l.section.id === table.head)
+            return tab.lines.findIndex(l => !l.head && l.at === table.current)
+        }
+        // The keyboard on a line: a head, or a row.
+        function goTo(index) {
+            const line = tab.lines[Math.max(0, Math.min(tab.lines.length - 1, index))]
+            if (!line)
                 return
-            table.current = Math.max(0, Math.min(tab.shown.length - 1, table.current + by))
-            Qt.callLater(() => tab.reveal(rowsRepeater.itemAt(table.current)))
+            if (line.head) {
+                table.head = line.section.id
+            } else {
+                table.head = ""
+                table.current = line.at
+                table.currentId = line.row.id
+            }
+            Qt.callLater(() => tab.reveal(rowsRepeater.itemAt(table.position())))
+        }
+        // Heads and the rows of open sections walked as one list.
+        function move(by) {
+            if (tab.lines.length === 0)
+                return
+            table.goTo(Math.max(0, table.position()) + by)
         }
 
-        // Shift with an arrow: the rows passed are chosen; Ctrl with an arrow: moves, the choice kept.
+        // Shift with an arrow: the rows passed are chosen (a head never is); Ctrl with an arrow: moves, the choice kept.
         function step(by, modifiers) {
             if (modifiers & Qt.ShiftModifier) {
-                if (tab.anchorId === "" && tab.shown[table.current])
+                if (tab.anchorId === "" && table.head === "" && tab.shown[table.current])
                     tab.anchorId = tab.shown[table.current].id
                 table.move(by)
-                tab.chooseTo(table.current)
+                if (table.head === "")
+                    tab.chooseTo(table.current)
             } else {
                 table.move(by)
             }
         }
+        // The head the keyboard is on, as the page gives it ("" on a row).
+        function headSection() {
+            return tab.sectionsShown.find(s => s.id === table.head) || null
+        }
         Keys.onUpPressed: event => {
-            if (table.current === 0 && !(event.modifiers & (Qt.ShiftModifier | Qt.ControlModifier)))
+            if (table.position() <= 0 && !(event.modifiers & (Qt.ShiftModifier | Qt.ControlModifier)))
                 searchField.forceActiveFocus()
             else
                 table.step(-1, event.modifiers)
         }
         Keys.onDownPressed: event => table.step(1, event.modifiers)
+        // On a head: Right opens it, Left closes it. On a row: Left goes to its section's head.
+        Keys.onRightPressed: event => {
+            if (table.head !== "")
+                tab.setOpen(table.head, true)
+            event.accepted = table.head !== ""
+        }
+        Keys.onLeftPressed: event => {
+            if (table.head !== "") {
+                tab.setOpen(table.head, false)
+            } else if (tab.shown[table.current]) {
+                table.head = tab.shown[table.current].section
+                Qt.callLater(() => tab.reveal(rowsRepeater.itemAt(table.position())))
+            }
+            event.accepted = true
+        }
         Keys.onEscapePressed: event => {
             event.accepted = tab.chosen.length > 0
             tab.chooseNone()
@@ -905,9 +1076,18 @@ ColumnLayout {
                 tab.removeCurrent()
                 event.accepted = true
             } else if (event.key === Qt.Key_Menu || (event.key === Qt.Key_F10 && (event.modifiers & Qt.ShiftModifier))) {
-                const item = rowsRepeater.itemAt(table.current)
-                if (item)
+                const item = rowsRepeater.itemAt(table.position())
+                if (item && table.head !== "")
+                    tab.menuForHead(table.headSection(), item, 24, item.height)
+                else if (item)
                     tab.menuFor(tab.shown[table.current], item, 24, item.height)
+                event.accepted = true
+            } else if (table.head !== "" && (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space)) {
+                // A head: opened or closed; with Shift, opened alone.
+                if ((event.modifiers & Qt.ShiftModifier) && event.key !== Qt.Key_Space)
+                    tab.openOnly(table.head)
+                else
+                    tab.toggleSection(table.head)
                 event.accepted = true
             } else if (event.key === Qt.Key_Space && (event.modifiers & Qt.ControlModifier)) {
                 const row = tab.shown[table.current]
@@ -917,10 +1097,10 @@ ColumnLayout {
                 tab.chooseTo(table.current)
                 event.accepted = true
             } else if (event.key === Qt.Key_Home) {
-                table.move(-tab.shown.length)
+                table.goTo(0)
                 event.accepted = true
             } else if (event.key === Qt.Key_End) {
-                table.move(tab.shown.length)
+                table.goTo(tab.lines.length - 1)
                 event.accepted = true
             } else if (event.key === Qt.Key_PageUp) {
                 table.move(-10)
@@ -941,6 +1121,9 @@ ColumnLayout {
         onActiveFocusChanged: {
             if (activeFocus && table.current >= tab.shown.length)
                 table.current = Math.max(0, tab.shown.length - 1)
+            // No row shown (every section closed): the keyboard on the first head.
+            if (activeFocus && tab.shown.length === 0 && table.head === "" && tab.lines.length > 0)
+                table.head = tab.lines[0].section.id
         }
 
         ColumnLayout {
@@ -952,268 +1135,342 @@ ColumnLayout {
             Repeater {
                 id: rowsRepeater
 
-                model: tab.shown
+                model: tab.lines
 
-                // One rule: on a computer one line of five columns, on a phone the same in two lines.
-                delegate: Rectangle {
-                    id: line
+                // A section's head (RulesSection.qml), or one rule: on a computer one line of five
+                // columns, on a phone the same in two lines.
+                delegate: ColumnLayout {
+                    id: entry
 
                     required property var modelData
                     required property int index
-                    readonly property var row: line.modelData
-                    readonly property bool isCurrent: table.current === line.index
-                    readonly property bool on: line.row.on !== false
-                    readonly property bool chosen: tab.selected[line.row.id] === true
+                    readonly property bool isHead: entry.modelData.head === true
+                    // Its head, when it is one.
+                    readonly property var head: entry.isHead ? sectionHead : null
 
-                    objectName: "rule:" + line.row.id
+                    objectName: entry.isHead ? "rulesHead:" + entry.modelData.section.id : "rule:" + entry.modelData.row.id
                     Layout.fillWidth: true
-                    implicitHeight: lineColumn.implicitHeight + 2 * tab.theme.labelGap
-                    radius: tab.theme.radius
-                    color: line.chosen || (line.isCurrent && table.activeFocus) ? tab.theme.chosenTint : hover.hovered ? tab.theme.hover : "transparent"
-                    border.width: line.isCurrent && table.activeFocus ? 1 : 0
-                    border.color: tab.theme.focusEdge
-                    Accessible.role: Accessible.Row
-                    Accessible.selectable: tab.selectable(line.row)
-                    Accessible.selected: line.chosen
-                    Accessible.name: line.row.sentence + (line.row.markText ? ". " + line.row.markText : "") + (line.on ? "" : ". " + tab.sioul.text("rules-off"))
+                    spacing: 0
 
-                    HoverHandler {
-                        id: hover
+                    RulesSection {
+                        id: sectionHead
 
-                        cursorShape: Qt.PointingHandCursor
-                    }
-                    TapHandler {
-                        acceptedModifiers: Qt.NoModifier
-                        onTapped: {
-                            table.current = line.index
-                            if (tab.chosen.length > 0 && tab.narrow)
-                                tab.choose(line.row, !line.chosen)
-                            else
-                                tab.openRow(line.row)
+                        visible: entry.isHead
+                        sioul: tab.sioul
+                        theme: tab.theme
+                        narrow: tab.narrow
+                        section: entry.isHead ? entry.modelData.section : ({ id: "", name: "" })
+                        open: entry.isHead && tab.opened[entry.modelData.section.id] === true
+                        count: entry.isHead ? tab.countIn(entry.modelData.section.id) : 0
+                        off: entry.isHead ? tab.offIn(entry.modelData.section.id) : 0
+                        current: entry.isHead && table.head === entry.modelData.section.id && table.activeFocus
+                        onToggled: {
+                            table.head = sectionHead.section.id
+                            tab.toggleSection(sectionHead.section.id)
                         }
-                        // A long press: the row's menu, where the finger is.
-                        onLongPressed: {
-                            table.current = line.index
-                            tab.menuFor(line.row, line, point.position.x, point.position.y)
+                        onAlone: {
+                            table.head = sectionHead.section.id
+                            tab.openOnly(sectionHead.section.id)
                         }
-                    }
-                    // A right click: the row's menu.
-                    TapHandler {
-                        acceptedButtons: Qt.RightButton
-                        onTapped: (point, button) => {
-                            table.current = line.index
-                            tab.menuFor(line.row, line, point.position.x, point.position.y)
+                        onMenuAsked: (x, y) => {
+                            table.head = sectionHead.section.id
+                            tab.menuForHead(sectionHead.section, sectionHead, x, y)
                         }
                     }
-                    // A click with Ctrl chooses this row or lets it go; with Shift, every row from the last chosen.
-                    TapHandler {
-                        acceptedModifiers: Qt.ControlModifier
-                        onTapped: {
-                            table.current = line.index
-                            tab.choose(line.row, !line.chosen)
-                        }
-                    }
-                    TapHandler {
-                        acceptedModifiers: Qt.ShiftModifier
-                        onTapped: {
-                            table.current = line.index
-                            tab.chooseTo(line.index)
-                        }
-                    }
-                    // A line between rows.
+
                     Rectangle {
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        anchors.bottom: parent.bottom
-                        height: 1
-                        color: tab.theme.line
-                    }
+                        id: line
 
-                    ColumnLayout {
-                        id: lineColumn
+                        readonly property var row: entry.isHead ? ({}) : entry.modelData.row
+                        // Its place among the rows shown.
+                        readonly property int index: entry.isHead ? -1 : entry.modelData.at
+                        readonly property bool isCurrent: table.head === "" && table.current === line.index
+                        readonly property bool on: line.row.on !== false
+                        readonly property bool chosen: tab.selected[line.row.id] === true
 
-                        x: 0
-                        y: tab.theme.labelGap
-                        width: line.width
-                        spacing: 2
+                        visible: !entry.isHead
+                        Layout.fillWidth: true
+                        implicitHeight: lineColumn.implicitHeight + 2 * tab.theme.labelGap
+                        radius: tab.theme.radius
+                        color: line.chosen || (line.isCurrent && table.activeFocus) ? tab.theme.chosenTint : hover.hovered ? tab.theme.hover : "transparent"
+                        border.width: line.isCurrent && table.activeFocus ? 1 : 0
+                        border.color: tab.theme.focusEdge
+                        Accessible.role: Accessible.Row
+                        Accessible.selectable: tab.selectable(line.row)
+                        Accessible.selected: line.chosen
+                        Accessible.name: line.row.sentence + (line.row.markText ? ". " + line.row.markText : "") + (line.on ? "" : ". " + tab.sioul.text("rules-off"))
 
-                        // A computer: the five columns.
-                        RowLayout {
-                            visible: !tab.narrow
-                            Layout.fillWidth: true
-                            spacing: tab.cellGap
+                        HoverHandler {
+                            id: hover
 
-                            Item {
-                                Layout.preferredWidth: tab.widthOf("on")
-                                Layout.alignment: Qt.AlignTop
-                                implicitHeight: wideSwitch.implicitHeight
-                                ToolTip.visible: switchHover.hovered
-                                ToolTip.text: tab.sioul.text(line.row.kind === "kept" ? "rules-switch-kept" : "rules-switch")
-                                ToolTip.delay: 400
+                            cursorShape: Qt.PointingHandCursor
+                        }
+                        TapHandler {
+                            acceptedModifiers: Qt.NoModifier
+                            onTapped: {
+                                table.pick(line.index)
+                                if (tab.chosen.length > 0 && tab.narrow)
+                                    tab.choose(line.row, !line.chosen)
+                                else
+                                    tab.openRow(line.row)
+                            }
+                            // A long press: the row's menu, where the finger is.
+                            onLongPressed: {
+                                table.pick(line.index)
+                                tab.menuFor(line.row, line, point.position.x, point.position.y)
+                            }
+                        }
+                        // A right click: the row's menu.
+                        TapHandler {
+                            acceptedButtons: Qt.RightButton
+                            onTapped: (point, button) => {
+                                table.pick(line.index)
+                                tab.menuFor(line.row, line, point.position.x, point.position.y)
+                            }
+                        }
+                        // A click with Ctrl chooses this row or lets it go; with Shift, every row from the last chosen.
+                        TapHandler {
+                            acceptedModifiers: Qt.ControlModifier
+                            onTapped: {
+                                table.pick(line.index)
+                                tab.choose(line.row, !line.chosen)
+                            }
+                        }
+                        TapHandler {
+                            acceptedModifiers: Qt.ShiftModifier
+                            onTapped: {
+                                table.pick(line.index)
+                                tab.chooseTo(line.index)
+                            }
+                        }
+                        // A line between rows.
+                        Rectangle {
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.bottom: parent.bottom
+                            height: 1
+                            color: tab.theme.line
+                        }
 
-                                HoverHandler {
-                                    id: switchHover
+                        ColumnLayout {
+                            id: lineColumn
+
+                            x: 0
+                            y: tab.theme.labelGap
+                            width: line.width
+                            spacing: 2
+
+                            // A computer: the five columns.
+                            RowLayout {
+                                visible: !tab.narrow
+                                Layout.fillWidth: true
+                                spacing: tab.cellGap
+
+                                Item {
+                                    Layout.preferredWidth: tab.widthOf("on")
+                                    Layout.alignment: Qt.AlignTop
+                                    implicitHeight: wideSwitch.implicitHeight
+                                    ToolTip.visible: switchHover.hovered
+                                    ToolTip.text: tab.sioul.text(line.row.kind === "kept" ? "rules-switch-kept" : "rules-switch")
+                                    ToolTip.delay: 400
+
+                                    HoverHandler {
+                                        id: switchHover
+                                    }
+                                    // Every row's state; one kept elsewhere greyed, switched where it is kept.
+                                    Switch {
+                                        id: wideSwitch
+
+                                        objectName: "ruleSwitch"
+                                        // Greyed where it is not pressed here (a rule kept elsewhere); none at all
+                                        // for what is always on with nothing to set (its room kept).
+                                        visible: line.row.fixed !== true
+                                        opacity: enabled ? 1 : 0.45
+                                        enabled: tab.canSwitch(line.row)
+                                        focusPolicy: Qt.NoFocus
+                                        checked: line.on
+                                        Accessible.name: tab.switchText(line.row)
+                                        onToggled: {
+                                            table.pick(line.index)
+                                            tab.toggle(line.row)
+                                        }
+                                    }
                                 }
-                                // Every row's state; one kept elsewhere greyed, switched where it is kept.
-                                Switch {
-                                    id: wideSwitch
+                                Label {
+                                    objectName: "ruleWhen"
+                                    Layout.preferredWidth: tab.widthOf("when")
+                                    Layout.alignment: Qt.AlignTop
+                                    text: line.row.when
+                                    textFormat: Text.PlainText
+                                    wrapMode: Text.Wrap
+                                    color: line.on ? tab.theme.text : tab.theme.muted
+                                }
+                                Label {
+                                    objectName: "ruleConditions"
+                                    Layout.preferredWidth: tab.widthOf("conditions")
+                                    Layout.alignment: Qt.AlignTop
+                                    text: line.row.conditions || "—"
+                                    textFormat: Text.PlainText
+                                    wrapMode: Text.Wrap
+                                    color: line.on ? tab.theme.text : tab.theme.muted
+                                }
+                                Label {
+                                    objectName: "ruleThen"
+                                    Layout.preferredWidth: tab.widthOf("then")
+                                    Layout.alignment: Qt.AlignTop
+                                    text: line.row.then
+                                    textFormat: Text.PlainText
+                                    wrapMode: Text.Wrap
+                                    color: line.on ? tab.theme.text : tab.theme.muted
+                                }
+                                Label {
+                                    objectName: "ruleMark"
+                                    Layout.preferredWidth: tab.widthOf("mark")
+                                    Layout.alignment: Qt.AlignTop
+                                    horizontalAlignment: Text.AlignHCenter
+                                    text: tab.glyph(line.row.mark)
+                                    textFormat: Text.PlainText
+                                    color: line.row.mark === "twin" ? tab.theme.warm : tab.theme.accent
+                                    Accessible.name: line.row.markText || ""
+                                    ToolTip.visible: markHover.hovered && text !== ""
+                                    ToolTip.text: tab.theme.plain(line.row.markText || "")
+                                    ToolTip.delay: 300
 
-                                    objectName: "ruleSwitch"
-                                    // Greyed where it is not pressed here (a rule kept elsewhere); none at all
-                                    // for what is always on with nothing to set (its room kept).
-                                    visible: line.row.fixed !== true
-                                    opacity: enabled ? 1 : 0.45
+                                    HoverHandler {
+                                        id: markHover
+                                    }
+                                }
+                            }
+
+                            // A phone: what happens and the mark, then its conditions and what it does.
+                            RowLayout {
+                                visible: tab.narrow
+                                Layout.fillWidth: true
+                                spacing: tab.theme.labelGap
+
+                                // The check column: a row chosen for the bar's acts.
+                                CheckBox {
+                                    objectName: "ruleChoose"
+                                    // A row that cannot be chosen keeps the column's room, so that every switch lines up.
+                                    enabled: tab.selectable(line.row)
+                                    opacity: enabled ? 1 : 0
+                                    Accessible.ignored: !enabled
+                                    Layout.alignment: Qt.AlignTop
+                                    focusPolicy: Qt.NoFocus
+                                    checked: line.chosen
+                                    Accessible.name: tab.sioul.text("rules-select-row")
+                                    onClicked: {
+                                        table.pick(line.index)
+                                        tab.choose(line.row, !line.chosen)
+                                    }
+                                }
+                                Switch {
+                                    objectName: "ruleSwitchNarrow"
+                                    // Greyed where it is not pressed here (a rule kept elsewhere); none at all for
+                                    // what is always on with nothing to set, its room kept so that the rows line up.
+                                    opacity: line.row.fixed === true ? 0 : enabled ? 1 : 0.45
+                                    Accessible.ignored: line.row.fixed === true
                                     enabled: tab.canSwitch(line.row)
+                                    Layout.alignment: Qt.AlignTop
                                     focusPolicy: Qt.NoFocus
                                     checked: line.on
                                     Accessible.name: tab.switchText(line.row)
                                     onToggled: {
-                                        table.current = line.index
+                                        table.pick(line.index)
                                         tab.toggle(line.row)
                                     }
                                 }
-                            }
-                            Label {
-                                objectName: "ruleWhen"
-                                Layout.preferredWidth: tab.widthOf("when")
-                                Layout.alignment: Qt.AlignTop
-                                text: line.row.when
-                                textFormat: Text.PlainText
-                                wrapMode: Text.Wrap
-                                color: line.on ? tab.theme.text : tab.theme.muted
-                            }
-                            Label {
-                                objectName: "ruleConditions"
-                                Layout.preferredWidth: tab.widthOf("conditions")
-                                Layout.alignment: Qt.AlignTop
-                                text: line.row.conditions || "—"
-                                textFormat: Text.PlainText
-                                wrapMode: Text.Wrap
-                                color: line.on ? tab.theme.text : tab.theme.muted
-                            }
-                            Label {
-                                objectName: "ruleThen"
-                                Layout.preferredWidth: tab.widthOf("then")
-                                Layout.alignment: Qt.AlignTop
-                                text: line.row.then
-                                textFormat: Text.PlainText
-                                wrapMode: Text.Wrap
-                                color: line.on ? tab.theme.text : tab.theme.muted
-                            }
-                            Label {
-                                objectName: "ruleMark"
-                                Layout.preferredWidth: tab.widthOf("mark")
-                                Layout.alignment: Qt.AlignTop
-                                horizontalAlignment: Text.AlignHCenter
-                                text: tab.glyph(line.row.mark)
-                                textFormat: Text.PlainText
-                                color: line.row.mark === "twin" ? tab.theme.warm : tab.theme.accent
-                                Accessible.name: line.row.markText || ""
-                                ToolTip.visible: markHover.hovered && text !== ""
-                                ToolTip.text: tab.theme.plain(line.row.markText || "")
-                                ToolTip.delay: 300
-
-                                HoverHandler {
-                                    id: markHover
-                                }
-                            }
-                        }
-
-                        // A phone: what happens and the mark, then its conditions and what it does.
-                        RowLayout {
-                            visible: tab.narrow
-                            Layout.fillWidth: true
-                            spacing: tab.theme.labelGap
-
-                            // The check column: a row chosen for the bar's acts.
-                            CheckBox {
-                                objectName: "ruleChoose"
-                                // A row that cannot be chosen keeps the column's room, so that every switch lines up.
-                                enabled: tab.selectable(line.row)
-                                opacity: enabled ? 1 : 0
-                                Accessible.ignored: !enabled
-                                Layout.alignment: Qt.AlignTop
-                                focusPolicy: Qt.NoFocus
-                                checked: line.chosen
-                                Accessible.name: tab.sioul.text("rules-select-row")
-                                onClicked: {
-                                    table.current = line.index
-                                    tab.choose(line.row, !line.chosen)
-                                }
-                            }
-                            Switch {
-                                objectName: "ruleSwitchNarrow"
-                                // Greyed where it is not pressed here (a rule kept elsewhere); none at all for
-                                // what is always on with nothing to set, its room kept so that the rows line up.
-                                opacity: line.row.fixed === true ? 0 : enabled ? 1 : 0.45
-                                Accessible.ignored: line.row.fixed === true
-                                enabled: tab.canSwitch(line.row)
-                                Layout.alignment: Qt.AlignTop
-                                focusPolicy: Qt.NoFocus
-                                checked: line.on
-                                Accessible.name: tab.switchText(line.row)
-                                onToggled: {
-                                    table.current = line.index
-                                    tab.toggle(line.row)
-                                }
-                            }
-                            ColumnLayout {
-                                Layout.fillWidth: true
-                                // What the row leaves it: its words wrap, never widening the row.
-                                Layout.preferredWidth: 0
-                                spacing: 2
-
-                                RowLayout {
+                                ColumnLayout {
                                     Layout.fillWidth: true
-                                    spacing: tab.theme.labelGap
+                                    // What the row leaves it: its words wrap, never widening the row.
+                                    Layout.preferredWidth: 0
+                                    spacing: 2
 
-                                    Label {
+                                    RowLayout {
                                         Layout.fillWidth: true
-                                        Layout.preferredWidth: 0
-                                        text: line.row.when
+                                        spacing: tab.theme.labelGap
+
+                                        Label {
+                                            Layout.fillWidth: true
+                                            Layout.preferredWidth: 0
+                                            text: line.row.when
+                                            textFormat: Text.PlainText
+                                            wrapMode: Text.Wrap
+                                            font.weight: Font.DemiBold
+                                            color: line.on ? tab.theme.text : tab.theme.muted
+                                        }
+                                        Label {
+                                            objectName: "ruleMarkNarrow"
+                                            visible: text !== ""
+                                            Layout.alignment: Qt.AlignTop
+                                            text: tab.glyph(line.row.mark)
+                                            textFormat: Text.PlainText
+                                            color: line.row.mark === "twin" ? tab.theme.warm : tab.theme.accent
+                                            Accessible.name: line.row.markText || ""
+                                        }
+                                    }
+                                    Label {
+                                        objectName: "ruleWords"
+                                        Layout.fillWidth: true
+                                        text: (line.row.conditions ? line.row.conditions + " → " : "") + line.row.then
                                         textFormat: Text.PlainText
                                         wrapMode: Text.Wrap
-                                        font.weight: Font.DemiBold
+                                        font.pixelSize: 13
+                                        lineHeight: 1.15
                                         color: line.on ? tab.theme.text : tab.theme.muted
                                     }
-                                    Label {
-                                        objectName: "ruleMarkNarrow"
-                                        visible: text !== ""
-                                        Layout.alignment: Qt.AlignTop
-                                        text: tab.glyph(line.row.mark)
-                                        textFormat: Text.PlainText
-                                        color: line.row.mark === "twin" ? tab.theme.warm : tab.theme.accent
-                                        Accessible.name: line.row.markText || ""
-                                    }
-                                }
-                                Label {
-                                    objectName: "ruleWords"
-                                    Layout.fillWidth: true
-                                    text: (line.row.conditions ? line.row.conditions + " → " : "") + line.row.then
-                                    textFormat: Text.PlainText
-                                    wrapMode: Text.Wrap
-                                    font.pixelSize: 13
-                                    lineHeight: 1.15
-                                    color: line.on ? tab.theme.text : tab.theme.muted
                                 }
                             }
-                        }
 
-                        // Why it cannot run, or that another rule does it already: under the row, whole.
-                        Label {
-                            objectName: "ruleProblem"
-                            visible: text !== ""
-                            Layout.fillWidth: true
-                            Layout.leftMargin: tab.narrow ? 0 : tab.widthOf("on") + tab.cellGap
-                            text: line.row.problem || ((line.row.mark === "twin" || line.row.mark === "agent") ? line.row.markText : "")
-                            textFormat: Text.PlainText
-                            wrapMode: Text.Wrap
-                            font.pixelSize: 13
-                            color: tab.theme.warm
+                            // Why it cannot run, or that another rule does it already: under the row, whole.
+                            Label {
+                                objectName: "ruleProblem"
+                                visible: text !== ""
+                                Layout.fillWidth: true
+                                Layout.leftMargin: tab.narrow ? 0 : tab.widthOf("on") + tab.cellGap
+                                text: line.row.problem || ((line.row.mark === "twin" || line.row.mark === "agent") ? line.row.markText : "")
+                                textFormat: Text.PlainText
+                                wrapMode: Text.Wrap
+                                font.pixelSize: 13
+                                color: tab.theme.warm
+                            }
                         }
                     }
                 }
             }
+        }
+    }
+
+    // A section's head's menu: only this one open, all open, all closed; for a type, a new rule about it.
+    SioulMenu {
+        id: headMenu
+
+        objectName: "rulesHeadMenu"
+
+        property var section: null
+
+        MenuItem {
+            objectName: "rulesHeadOnly"
+            text: tab.sioul.text("rules-head-only")
+            onTriggered: tab.openOnly(headMenu.section.id)
+        }
+        MenuItem {
+            objectName: "rulesHeadAll"
+            text: tab.sioul.text("rules-open-all")
+            onTriggered: tab.openAll(true)
+        }
+        MenuItem {
+            objectName: "rulesHeadNone"
+            text: tab.sioul.text("rules-close-all")
+            onTriggered: tab.openAll(false)
+        }
+        MenuItem {
+            objectName: "rulesHeadAdd"
+            enabled: headMenu.section !== null && (headMenu.section.type || "") !== "" && !tab.view.readOnly
+            height: enabled ? implicitHeight : 0
+            visible: enabled
+            text: headMenu.section ? headMenu.section.add || "" : ""
+            onTriggered: tab.addAbout(headMenu.section.type)
         }
     }
 

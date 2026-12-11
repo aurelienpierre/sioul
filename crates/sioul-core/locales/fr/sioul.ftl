@@ -11787,6 +11787,20 @@ rules-kept-always-card = Toujours actif : cela fait partie du fonctionnement d
 rules-section-sioul = Ce que Sioul fait de lui-même
 rules-section-reach = Les notifications et ce qui vous parvient
 rules-section-add = Ajouter une règle sous « { $name } »…
+rules-head-rules = { $n ->
+    [one] 1 règle
+   *[other] { $n } règles
+}
+rules-head-off = { $n ->
+    [one] 1 éteinte
+   *[other] { $n } éteintes
+}
+rules-head-matched = { $matched } sur { $count }
+rules-head-open = ouverte
+rules-head-closed = fermée
+rules-head-only = N’ouvrir que celle-ci
+rules-open-all = Tout ouvrir
+rules-close-all = Tout fermer
 rules-section-message = Courriels
 rules-section-task = Tâches
 rules-section-event = Rendez-vous
