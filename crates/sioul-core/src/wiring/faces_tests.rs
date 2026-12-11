@@ -166,10 +166,11 @@ fn a_rule_a_newer_sioul_wrote_is_a_sentence() {
 /// The budgets' mail rules as written in the budgets' file (made up): one by
 /// a sender's domain and words of its subject, with a preset; one by words
 /// of its text, money in; one without a condition, which stays in its file.
-const MAIL_RULES: &str = "[[budget]]\nid = 'home'\ntitle = 'Home'\nperiod = 'month'\n\n[[mail_rule]]\nbudget = 'home'\ndirection = 'debit'\nfrom_domains = ['phone.example']\nsubject_contains = ['your bill']\npreset = 'phone'\n\n[[mail_rule]]\nbudget = 'home'\ndirection = 'credit'\ntext_contains = ['refund']\n\n[[mail_rule]]\nbudget = 'home'\ndirection = 'debit'\n";
+const MAIL_RULES: &str = "[[budget]]\nid = 'home'\ntitle = 'Home'\nperiod = 'month'\n\n[[mail_rule]]\nbudget = 'home'\ndirection = 'debit'\nfrom_domains = ['phone.example']\nsubject_contains = ['your bill']\npreset = 'phone'\n\n[[mail_rule]]\nbudget = 'home'\ndirection = 'credit'\ntext_contains = ['refund']\nautomatic = true\n\n[[mail_rule]]\nbudget = 'home'\ndirection = 'debit'\n";
 
 /// Folded once every device runs phase 10: each mail rule with a condition
-/// becomes a rule that proposes its line, saying all it said, read by the
+/// becomes a rule that proposes its line (one marked `automatic` too: no
+/// mail rule ever added a line by itself), saying all it said, read by the
 /// money mail exactly as the file's was; taken out of the file, the rule
 /// without a condition left there; a second fold adds nothing; a closed gate
 /// writes nothing.

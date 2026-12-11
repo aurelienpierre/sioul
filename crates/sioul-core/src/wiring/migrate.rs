@@ -339,9 +339,11 @@ pub fn folded(filters: &[crate::rules::Filter], now: i64) -> Vec<Rule> {
 /// readers show (`readers::of_mail_rules`: one without a condition stays in
 /// its file) with what it says (its budget, its way, its amount, its label,
 /// its preset) and as it worked, proposing its line among the money mail
-/// (`declare::proposes`), unless it said to add it without asking
-/// (`automatic`). Its id from its place and its words, the same on every
-/// device. With the places in the file each comes from.
+/// (`declare::proposes`). One marked `automatic` proposes too: that key was
+/// read by nothing, so no mail rule ever added a line without asking; a rule
+/// that plans by itself is the person's choice, made on the Rules page
+/// (`propose` off). Its id from its place and its words, the same on
+/// every device. With the places in the file each comes from.
 pub fn mail_rules_folded(ledger: &crate::budget::Ledger, now: i64) -> Vec<(usize, Rule)> {
     use crate::wiring::store::Param;
     let read = crate::wiring::readers::of_mail_rules(ledger);
@@ -350,9 +352,7 @@ pub fn mail_rules_folded(ledger: &crate::budget::Ledger, now: i64) -> Vec<(usize
             let origin = origin_of(&r);
             let at: usize = origin.strip_prefix("budget/mail-rule/")?.parse().ok()?;
             let mut then = r.rule.then.clone();
-            if !r.source.automatic {
-                then.with.insert("propose".into(), Param::Flag(true));
-            }
+            then.with.insert("propose".into(), Param::Flag(true));
             let id = id_of(&format!("{origin}\n{}", serde_json::to_string(&(&r.rule.when, &then)).unwrap_or_default()));
             Some((at, Rule { id, on: true, since: now, origin, when: r.rule.when.clone(), then, ..Rule::default() }))
         })
