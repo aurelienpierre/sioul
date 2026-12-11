@@ -1399,6 +1399,11 @@ pub struct MessageView {
     pub from_address: String,
     pub to: Vec<String>,
     pub cc: Vec<String>,
+    /// The sender, its name apart from its address, for the reader's copy menu.
+    pub sender: PersonView,
+    /// The recipients as `to` and `cc` name them, each name apart from its address.
+    pub to_people: Vec<PersonView>,
+    pub cc_people: Vec<PersonView>,
     /// The long date: "Thursday 1 October at 12:03".
     pub date: String,
     pub subject: String,
@@ -1431,6 +1436,24 @@ pub struct MessageView {
     /// report's address (`undelivered`), which its mark opens; the window fills it.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub undelivered: String,
+}
+
+/// One person a header names, as the reader shows and copies them: the
+/// name is "" when none is written, or when it only repeats the address
+/// (`"jane@example.org" <jane@example.org>`), so that nothing shows twice.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct PersonView {
+    pub name: String,
+    pub address: String,
+}
+
+impl PersonView {
+    pub fn of(name: Option<&str>, address: Option<&str>) -> PersonView {
+        let address = address.map(str::trim).unwrap_or_default().to_string();
+        let name = name.map(|n| n.trim().trim_matches(['"', '\'']).trim()).unwrap_or_default();
+        let name = if name.eq_ignore_ascii_case(&address) { String::new() } else { name.to_string() };
+        PersonView { name, address }
+    }
 }
 
 /// A part of a message's text (see `reading::Part`), with its rich text.
@@ -1509,6 +1532,9 @@ pub fn message_from(raw: &[u8], path: &std::path::Path, triaged: &Triaged, own: 
         from_address: address.clone().unwrap_or_default(),
         to: reading.to.iter().map(person).collect(),
         cc: reading.cc.iter().map(person).collect(),
+        sender: PersonView::of(triaged.card.from_name.as_deref(), triaged.card.from_address.as_deref()),
+        to_people: reading.to.iter().map(|p| PersonView::of(p.name.as_deref(), p.address.as_deref())).collect(),
+        cc_people: reading.cc.iter().map(|p| PersonView::of(p.name.as_deref(), p.address.as_deref())).collect(),
         date: triaged
             .card
             .date
@@ -2428,6 +2454,17 @@ host = "imap.example.com"
         let view = folder(&account, &sent, cards, &[], &[], crate::words::Words::builtin_ref(), FOLDER_PAGE, "", &tr, None, &Default::default(), None);
         assert_eq!(view.items[0].who, "To Me");
         assert!(view.items.iter().all(|i| !i.unread && i.trust_level == "own"));
+    }
+
+    /// The reader copies a name and an address apart (11 December 2026): a
+    /// name that only repeats its address is no name, so nothing shows twice.
+    #[test]
+    fn a_person_s_name_never_repeats_the_address() {
+        assert_eq!(PersonView::of(Some("Jane Doe"), Some("jane@example.org")), PersonView { name: "Jane Doe".into(), address: "jane@example.org".into() });
+        assert_eq!(PersonView::of(Some("Jane@Example.org"), Some("jane@example.org")).name, "");
+        assert_eq!(PersonView::of(Some("\"notices@bank.example\""), Some("notices@bank.example")).name, "");
+        assert_eq!(PersonView::of(None, Some(" jane@example.org ")), PersonView { name: String::new(), address: "jane@example.org".into() });
+        assert_eq!(PersonView::of(Some("Desk"), None), PersonView { name: "Desk".into(), address: String::new() });
     }
 
     /// "Flag only" in Mail's folders (decided 3 November 2026): a message your

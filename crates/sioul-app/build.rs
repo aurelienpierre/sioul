@@ -18,6 +18,10 @@ fn main() {
         "qml/PorchPage.qml",
         "qml/MailPage.qml",
         "qml/Reader.qml",
+        // One person a message names: selectable, and its menu of copies.
+        "qml/PersonText.qml",
+        // The recipients, the first ones and "+N" that opens them all.
+        "qml/PeopleLine.qml",
         "qml/Compose.qml",
         "qml/ComposeWindow.qml",
         "qml/BudgetsPage.qml",

@@ -399,6 +399,13 @@ ui-not-open = L’ouvrir hors fenêtre montre tout ce qui attend. Les codes s’
 ui-done = Terminé pour l’instant
 ui-copy = Copier
 ui-copied = Copié.
+person-copy-name = Copier le nom
+person-copy-address = Copier l’adresse
+person-copy-both = Copier « { $both } »
+people-more = { $n ->
+        [one] Tout le monde, avec une personne de plus
+       *[other] Tout le monde, avec { $count } personnes de plus
+    }
 ui-cut = Couper
 ui-paste = Coller
 ui-select-all = Tout sélectionner

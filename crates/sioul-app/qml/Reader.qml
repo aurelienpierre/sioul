@@ -76,6 +76,20 @@ Panel {
     readonly property bool waiting: reader.key === "" && reader.answerWords !== ""
     // Something to show: the message, that it is opening, that it is not here, or the opener's sentence.
     readonly property bool showing: reader.reading !== null || reader.opening || reader.missing || reader.waiting
+    // Who wrote, its name apart from its address (`view::PersonView`): "" for a name that
+    // only repeats the address. A reading of before has no `sender`: its name and address then.
+    readonly property var sender: {
+        const read = reader.reading
+        if (!read)
+            return { name: "", address: "" }
+        if (read.sender)
+            return read.sender
+        const same = (read.from_name || "").toLowerCase() === (read.from_address || "").toLowerCase()
+        return { name: same ? "" : read.from_name || "", address: read.from_address || "" }
+    }
+    // The recipients, each name apart from its address; from the joined words where none are given.
+    readonly property var toPeople: reader.reading ? reader.reading.to_people || reader.reading.to.map(t => ({ name: "", address: t })) : []
+    readonly property var ccPeople: reader.reading ? reader.reading.cc_people || reader.reading.cc.map(t => ({ name: "", address: t })) : []
     // The invitation the message carries, if any.
     property var invite: null
     // The sender's contact, by file; empty when the sender is not one.
@@ -764,14 +778,17 @@ Panel {
                                 tip: reader.reading ? reader.reading.checks : ""
                             }
                             // What the message says of itself is plain text: a "<" opens no tag.
-                            Label {
+                            // Selectable, and copied by its menu (PersonText.qml).
+                            PersonText {
+                                objectName: "readerSender"
                                 Layout.fillWidth: true
+                                sioul: reader.sioul
+                                theme: reader.theme
+                                name: reader.sender.name
+                                address: reader.sender.address
                                 text: reader.reading ? reader.reading.from_name : ""
-                                textFormat: Text.PlainText
                                 font.pixelSize: 18
                                 font.weight: Font.DemiBold
-                                elide: Text.ElideRight
-                                color: reader.theme.text
                             }
                             Icon {
                                 visible: reader.flagged
@@ -780,12 +797,27 @@ Panel {
                                 tip: reader.sioul.text("ui-flagged")
                             }
                         }
-                        Label {
+                        RowLayout {
                             Layout.fillWidth: true
-                            text: reader.reading ? reader.reading.from_address + (reader.item && reader.item.trust ? "  ·  " + reader.item.trust : "") : ""
-                            textFormat: Text.PlainText
-                            color: reader.item ? reader.trustColor(reader.item.trust_level) : reader.theme.muted
-                            elide: Text.ElideRight
+                            spacing: 0
+
+                            PersonText {
+                                objectName: "readerAddress"
+                                Layout.maximumWidth: parent.width
+                                sioul: reader.sioul
+                                theme: reader.theme
+                                name: reader.sender.name
+                                address: reader.sender.address
+                                text: reader.reading ? reader.reading.from_address : ""
+                                color: reader.item ? reader.trustColor(reader.item.trust_level) : reader.theme.muted
+                            }
+                            Label {
+                                Layout.fillWidth: true
+                                text: reader.item && reader.item.trust ? "  ·  " + reader.item.trust : ""
+                                textFormat: Text.PlainText
+                                color: reader.item ? reader.trustColor(reader.item.trust_level) : reader.theme.muted
+                                elide: Text.ElideRight
+                            }
                         }
                         // Sent and not delivered (9 December 2026): the delivery report tied to it
                         // (the preset "A delivery report is said on the message sent"), one tap away.
@@ -915,25 +947,27 @@ Panel {
                                 text: reader.sioul.text("ui-to")
                                 color: reader.theme.muted
                             }
-                            Label {
+                            PeopleLine {
+                                objectName: "readerTo"
                                 Layout.fillWidth: true
-                                text: reader.reading ? reader.reading.to.join(", ") : ""
-                                textFormat: Text.PlainText
-                                wrapMode: Text.Wrap
-                                color: reader.theme.text
+                                sioul: reader.sioul
+                                theme: reader.theme
+                                people: reader.toPeople
+                                shown: 3
                             }
                             Label {
                                 visible: reader.reading !== null && reader.reading.cc.length > 0
                                 text: reader.sioul.text("ui-cc")
                                 color: reader.theme.muted
                             }
-                            Label {
+                            PeopleLine {
+                                objectName: "readerCc"
                                 visible: reader.reading !== null && reader.reading.cc.length > 0
                                 Layout.fillWidth: true
-                                text: reader.reading ? reader.reading.cc.join(", ") : ""
-                                textFormat: Text.PlainText
-                                wrapMode: Text.Wrap
-                                color: reader.theme.text
+                                sioul: reader.sioul
+                                theme: reader.theme
+                                people: reader.ccPeople
+                                shown: 3
                             }
                             Label {
                                 text: reader.sioul.text("compose-date")
