@@ -869,8 +869,9 @@ def glossary(path: Path | None) -> list[tuple[str, str, list[str]]]:
     return terms
 
 
-def term_in(term: str, text: str) -> bool:
-    return bool(re.search(r"(?<!\w)%s(?!\w)" % re.escape(term), text, re.I))
+def term_in(term: str, text: str, exact: bool = False) -> bool:
+    """TERM as a word of TEXT; EXACT keeps its capitals (Sioul's words are names: Now, Hours, Pause)."""
+    return bool(re.search(r"(?<!\w)%s(?!\w)" % re.escape(term), text, 0 if exact else re.I))
 
 
 def problems(en: str, tr: str, kind: str, terms) -> tuple[list[str], list[str], list[str]]:
@@ -894,11 +895,11 @@ def problems(en: str, tr: str, kind: str, terms) -> tuple[list[str], list[str], 
     if en.count("\n") != tr.count("\n") and kind != "code":
         looks.append("a different number of lines")
     for english, translation, forbidden in terms:
-        if term_in(english, en) and translation and not term_in(translation, tr):
+        if translation and term_in(english, en, exact=True) and not term_in(translation, tr):
             words.append(f"'{english}' is '{translation}' in the glossary")
         for word in forbidden:
             if term_in(word, tr):
-                words.append(f"'{word}' is never used (say '{translation}')")
+                words.append(f"'{word}' is never used (say '{translation or english}')")
     return errors, words, looks
 
 
@@ -951,7 +952,7 @@ def todo(path: str, terms) -> list[dict]:
             "file": path, "context": e.msgctxt, "kind": e.comment, "english": e.msgid,
             "english_before": e.previous_msgid,             # what the old translation translated
             "translation_before": e.msgstr or None,         # to update rather than redo
-            "glossary": [{"en": a, "translation": b, "never": c} for a, b, c in terms if term_in(a, e.msgid)],
+            "glossary": [{"en": a, "translation": b or a, "never": c} for a, b, c in terms if term_in(a, e.msgid, exact=bool(b))],
         })
     for item in out:
         print(json.dumps(item, ensure_ascii=False))
@@ -988,7 +989,9 @@ def fill(path: str, answers: str) -> int:
 # The glossary: Sioul's own words, read from the glossary page's catalog (the
 # first column of its table), and the rules no page states.
 GLOSSARY_RULES = {
-    "fr": [("type", "type", ["genre"])],
+    # A kind of thing is « type », never « genre » (which is a gender); "type" the verb is
+    # « taper » or « saisir », so nothing asks « type » in every translation of "type".
+    "fr": [("type", "", ["genre"])],
 }
 
 
@@ -1001,8 +1004,8 @@ def write_glossary(lang: str) -> int:
     for english, translation, never in GLOSSARY_RULES.get(lang, []):
         lines.append(f"{english}\t{translation}\t{', '.join(never)}")
     word = re.compile(r"^\[\*\*(.+?)\*\*\]\([^)]*\)$")
-    english_article = re.compile(r"^(?:The|Your) ")
-    article = re.compile(r"^(?:Le |La |Les |L’|L'|Vos |Votre )")
+    english_article = re.compile(r"^The ")
+    article = re.compile(r"^(?:Le |La |Les |L’|L')")
     for (ctx, msgid), (msgstr, fuzzy) in table.items():
         if ctx != "column: Sioul's word" or fuzzy or not msgstr:
             continue

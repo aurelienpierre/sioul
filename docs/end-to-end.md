@@ -16,7 +16,7 @@ The path, in one table:
 | The words | `crates/sioul-core/locales/en/sioul.ftl`, `fr/sioul.ftl` | `stopped-at`, `stopped-done`, `stopped-title`, `stopped-hint`, `new-stopped`, `stopped-note`, `task-stopped` |
 | Your other devices | `crates/sioul-sync/src/share.rs` | `state/stopped.toml` in the part "time" |
 | The design note | `docs/tasks.md` | "Places", "Where you stopped" |
-| The user guide | `website/docs/guide/tasks.md`, `website/fr/docs/guide/tasks.md` | "Starting, and stopping"; « Commencer, et s’arrêter » |
+| The user guide | `website/docs/guide/tasks.md`, its French catalog `website/po/fr/guide/tasks.po` | "Starting, and stopping"; « Commencer, et s’arrêter » |
 
 ## 1. The core: the rule and the file
 `crates/sioul-core/src/stopped.rs` holds everything the feature decides: what a line is, where it is kept, and that an empty line means done. The module is declared in `crates/sioul-core/src/lib.rs` (`pub mod stopped;`), and its `//!` comment says what it is for and why, with the research behind it (a cue to resume cuts the time to get back into a task: Trafton et al. 2003; Leroy & Glomb 2018).
@@ -199,7 +199,7 @@ When another device leaves or clears the line, the exchange writes `stopped.toml
 ## 7. The documentation
 - **The design note**: `docs/tasks.md`, in "Places", the item "Where you stopped": what it does, where you meet it, the research behind it, and where it lives in the code (`sioul_core::stopped`, `StoppedCard.qml`). Design notes say why; their names lead from the code to them and back.
 - **The user guide, in English**: `website/docs/guide/tasks.md`, "Starting, and stopping", the paragraph **Where you stopped.**; and a line each in `porch.md` (what the Porch shows), `first-steps.md` (the **New ▾** menu) and `sharing.md` (what "Time" carries).
-- **The user guide, in French**: `website/fr/docs/guide/tasks.md`, « Commencer, et s’arrêter », the paragraph **Où vous en étiez.**, and the same lines in the same pages. Each French heading keeps the English page's anchor (`## Commencer, et s’arrêter {#starting-and-stopping}`), so that a link to `tasks.md#starting-and-stopping` works in both languages.
+- **The user guide, in French**: the same paragraphs in the catalogs of the same pages, `website/po/fr/guide/tasks.po` for « Commencer, et s’arrêter » and its paragraph **Où vous en étiez.**, after `python3 website/i18n.py update` ([translating.md](translating.md)). The French page is made from the English page and its catalog, its headings with the English anchors, so that a link to `tasks.md#starting-and-stopping` works in both languages.
 - **The comments**: the module's `//!`, the functions' `///`, the QML file's top comment: they make the [API reference](https://sioul.aurelienpierre.com/dev/api.html).
 
 ## Adding a feature: the checklist
@@ -212,7 +212,7 @@ When another device leaves or clears the line, the exchange writes `stopped.toml
 7. **The words**: every sentence in both `.ftl` files, at the same place, with French typography ([fluent.md](fluent.md#adding-a-message-in-both-languages)).
 8. **Your other devices**: state that must travel is a line in `stores_of` (`crates/sioul-sync/src/share.rs`), in the part it belongs to ([database.md](database.md)).
 9. **A phone**: if it must work while the window is away, Android starts it ([android-basics.md](android-basics.md#running-without-the-window)); say in [android.md](android.md) what was tried on a phone.
-10. **The user guide**, in English and in French, at the same place in each, with the same anchors; new pictures of the window with `tools/demo/screenshots.sh`.
+10. **The user guide**: the English page, then its catalogs (`python3 website/i18n.py update`, then the French of what changed, [translating.md](translating.md)), never a page under `website/fr/docs/`; new pictures of the window with `tools/demo/screenshots.sh`.
 11. **The checks**:
 
     | Command | What it checks |

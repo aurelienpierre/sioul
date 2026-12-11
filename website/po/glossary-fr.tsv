@@ -1,0 +1,17 @@
+# English	fr	never in fr (comma-separated)
+# Written by python3 website/i18n.py glossary fr, from website/po/fr/guide/glossary.po
+# (the first column of the glossary page's table) and GLOSSARY_RULES in website/i18n.py: edit those.
+type		genre
+Porch	Porche	
+Now	Maintenant	
+What reaches you	Ce qui vous joint	
+Free time	Temps libre	
+Pause	Pause	
+Ties	Liens	
+Hours	heures	
+How is today	Comment est aujourd’hui	
+Always through	Passent toujours	
+Done for now	Terminé pour l’instant	
+Work done for today	Travail fini pour aujourd’hui	
+Your people	Vos proches	
+Sites	sites	

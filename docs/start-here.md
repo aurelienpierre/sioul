@@ -7,6 +7,7 @@ The guides after it go further, one subject each:
 - **[Qt Quick and QML, as Sioul uses them](qt-quick.md)**: the pages, their properties and bindings, how they are made, desktop and phone.
 - **[The bridge: CXX-Qt](cxx-qt.md)**: how QML calls Rust, and how Rust's results come back.
 - **[Strings: Fluent](fluent.md)**: how every sentence is written, in English and French.
+- **[Translating the website](translating.md)**: the guide in English, its French in gettext catalogs, and how a change reaches both.
 - **[Android, as Sioul uses it](android-basics.md)**: the app, its processes, its services, and Java talking to Rust.
 - **[A feature, end to end](end-to-end.md)**: one small feature followed through every layer, and the checklist for adding one.
 
@@ -37,7 +38,7 @@ Sioul is one Cargo *workspace* (Cargo is Rust's build tool; a workspace is a set
 | `packaging/` | The Flatpak, AppImage, Windows and macOS files, used by `.github/workflows/release.yml`. |
 | `.github/workflows/` | `build.yml` (Linux, Windows, macOS), `android.yml` (the APK), `release.yml` (the packages), `pages.yml` (this website). |
 | `docs/` | The design notes and these guides; `docs/research/`, the research behind them. |
-| `website/` | The website: the user guide in English (`website/docs/`) and French (`website/fr/docs/`). Its "For developers" section is `docs/`, copied at each build by `website/build.sh`. |
+| `website/` | The website: the user guide in English (`website/docs/`), its French in gettext catalogs (`website/po/fr/`, [translating.md](translating.md)), made into pages at each build. Its "For developers" section is `docs/`, copied at each build by `website/build.sh`. |
 
 How the crates depend on each other:
 - **`sioul-core`** uses no other crate of Sioul's.
