@@ -193,6 +193,70 @@ struct View {
     count: usize,
     /// The projects' names by id: a door to one project's rules searches for its name (`settings:rules.project:<id>`).
     projects: BTreeMap<String, String>,
+    /// Every section the page can show, in its order: what Sioul does by itself, notifications and
+    /// what reaches you, then one per type of trigger (`sections`); a type's shows only with a row.
+    sections: Vec<Section>,
+}
+
+/// A section of the Rules page (design of 11 December 2026, §4.1): nothing
+/// stored, worked out from each row as the page is drawn.
+#[derive(Serialize, Debug, Clone, PartialEq, Eq)]
+struct Section {
+    id: String,
+    name: String,
+    order: usize,
+    /// "Add a rule about …" in its head's menu ("" for the first two parts: no rule is added there).
+    add: String,
+    /// The type a rule added from its head's menu watches ("" for the first two parts).
+    #[serde(rename = "type")]
+    kind: String,
+}
+
+/// What Sioul does by itself (read-only), first on the page.
+const SECTION_SIOUL: &str = "sioul";
+/// Notifications and what reaches you, second.
+const SECTION_REACH: &str = "reach";
+
+/// What tells you something or decides what reaches you: a notice, do-not-disturb, a call declined.
+const REACH_ACTIONS: &[&str] = &["none/tell", "none/do-not-disturb", "call/decline"];
+
+/// The page's sections in order: the two parts, then each type that can be a trigger, in the
+/// declarations' order.
+fn sections() -> Vec<Section> {
+    let mut out = vec![
+        Section { id: SECTION_SIOUL.into(), name: tr().text("rules-section-sioul", None), order: 0, add: String::new(), kind: String::new() },
+        Section { id: SECTION_REACH.into(), name: tr().text("rules-section-reach", None), order: 1, add: String::new(), kind: String::new() },
+    ];
+    for t in declare::TYPES.iter().filter(|t| !t.events.is_empty()) {
+        let name = tr().text(&format!("rules-section-{}", t.id), None);
+        let add = say("rules-section-add", &[("name", name.clone())]);
+        out.push(Section { id: t.id.into(), name, order: out.len(), add, kind: t.id.into() });
+    }
+    out
+}
+
+/// A row's section (design of 11 December 2026, §4.1), the first that holds: what tells or decides
+/// what reaches you, whoever keeps it; what a module keeps (and a series' pauses, which every
+/// device keeps); else the type of what happens: yours, a preset with a switch, an agent's, a
+/// setting read from another place.
+fn section_of(row: &Row) -> &'static str {
+    if REACH_ACTIONS.contains(&row.then_key.as_str()) {
+        return SECTION_REACH;
+    }
+    if row.own_way {
+        return SECTION_SIOUL;
+    }
+    let kind = row.when_key.split('/').next().unwrap_or_default();
+    declare::TYPES.iter().find(|t| t.id == kind).map_or(SECTION_SIOUL, |t| t.id)
+}
+
+/// Each row given its section and the section's place on the page.
+fn place_in_sections(rows: &mut [Row], sections: &[Section]) {
+    for row in rows {
+        let id = section_of(row);
+        row.section = id.to_string();
+        row.section_order = sections.iter().find(|s| s.id == id).map_or(usize::MAX, |s| s.order);
+    }
 }
 
 /// One row of the table: a rule of yours; a preset the rules' engine runs
@@ -263,6 +327,10 @@ struct Row {
     /// always on, its switch its own, or no page that changes it yet. "" for any other row.
     #[serde(rename = "cardNote", skip_serializing_if = "String::is_empty")]
     card_note: String,
+    /// Its section on the page (`section_of`) and that section's place.
+    section: String,
+    #[serde(rename = "sectionOrder")]
+    section_order: usize,
 }
 
 /// A preset's rule as Sioul ships it, by the preset's id.
@@ -583,6 +651,8 @@ pub(crate) fn view(shared: &Shared) -> String {
     }
     out.rows.extend(kept_by_module(&config, &names));
     out.projects = names.projects.clone();
+    out.sections = sections();
+    place_in_sections(&mut out.rows, &out.sections);
     json(&out)
 }
 
@@ -1776,6 +1846,55 @@ mod tests {
             assert_eq!(new_mail.open.as_ref().map(|o| o.kind.as_str()), Some("settings:attention.own"));
             assert_eq!(page_of("porch.voicemail_seconds", &config, tr()), Some("porch"));
         }
+    }
+
+    /// Each row knows its section (design of 11 December 2026, part 3): a
+    /// tell of yours, a preset that tells, a module's notice, a reason for
+    /// do-not-disturb and the screening of calls are notifications and what
+    /// reaches you; what a module keeps is what Sioul does by itself; a
+    /// preset with a switch, a rule of yours, an agent's and a budget's row
+    /// are under the type of what happens.
+    #[test]
+    fn each_row_has_its_section() {
+        let all = sections();
+        assert_eq!(all[0].id, "sioul");
+        assert_eq!(all[1].id, "reach");
+        assert!(all.iter().enumerate().all(|(i, s)| s.order == i && !s.name.is_empty() && !s.name.starts_with("rules-section")), "{all:?}");
+        assert!(all.iter().skip(2).all(|s| !s.add.is_empty() && s.kind == s.id));
+        let rule = |when: (&str, &str), then: (&str, &str)| Rule {
+            when: store::When { kind: when.0.into(), event: when.1.into(), ..store::When::default() },
+            then: store::Then { kind: then.0.into(), action: then.1.into(), ..store::Then::default() },
+            ..Rule::default()
+        };
+        let names = words::Names::default();
+        let mut rows = vec![
+            row_of(&rule(("letter", "arrives"), ("none", "tell")), &names),
+            row_of(&rule(("message", "arrives"), ("message", "tie-to-project")), &names),
+            row_of(&rule(("call", "is-missed"), ("task", "call-back")), &names),
+        ];
+        rows.extend(kept_by_module(&Config::default(), &names));
+        place_in_sections(&mut rows, &all);
+        let at = |id: &str| rows.iter().find(|r| r.preset == id).map(|r| r.section.as_str()).unwrap_or_else(|| panic!("{id}"));
+        assert_eq!(rows[0].section, "reach", "a tell of yours");
+        assert_eq!(rows[1].section, "message", "a mapping of yours");
+        assert_eq!(rows[2].section, "call", "a call's task");
+        assert_eq!(rows[2].section_order, all.iter().find(|s| s.id == "call").unwrap().order);
+        assert_eq!(at("new-mail-told"), "reach", "a module's notice");
+        assert_eq!(at("calls-screened"), "reach", "the screening of calls");
+        assert_eq!(at("github-mail"), "sioul", "what a module keeps");
+        assert_eq!(at(sioul_core::composed::BIGGER_TASK_CLOSES), "sioul", "its switch its own, still the module's");
+        // A preset the engine runs, under its type; one that tells, with the notifications.
+        let mut preset = row_of(&rule(("message", "arrives"), ("task", "make")), &names);
+        preset.kind = "preset";
+        let mut told = row_of(&rule(("paper", "renewal-nears"), ("none", "tell")), &names);
+        told.kind = "preset";
+        let mut dnd = row_of(&rule(("clock", "moment-begins"), ("none", "do-not-disturb")), &names);
+        dnd.own_way = true;
+        let mut kept = row_of(&rule(("message", "arrives"), ("movement", "plan")), &names);
+        kept.kind = "kept";
+        let mut more = vec![preset, told, dnd, kept];
+        place_in_sections(&mut more, &all);
+        assert_eq!(more.iter().map(|r| r.section.as_str()).collect::<Vec<_>>(), ["message", "reach", "reach", "message"]);
     }
 
     /// The row "tie it to the project of its conversation" leaves the page
