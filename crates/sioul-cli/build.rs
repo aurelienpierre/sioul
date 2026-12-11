@@ -9,10 +9,17 @@
 //! 2 MB (review of 8 December 2026, S5). The website publishes the same
 //! pages one Markdown file each, beneath `/ai/` and `/fr/ai/`, with an index
 //! per language (`website/build.sh`).
+//!
+//! The French pages are made here from the English pages and their gettext
+//! catalogs (`website/po/fr/`), by `website/i18n.py pages fr` into `OUT_DIR`,
+//! as the website's build makes them (docs/translating.md). It needs Python 3
+//! alone. Without Python, or if it fails, the build says so and bundles the
+//! French pages a website build left in `website/fr/docs/`, or none.
 
 use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::process::Command;
 
 struct Page {
     language: &'static str,
@@ -23,11 +30,16 @@ struct Page {
     content: String,
 }
 
-fn markdown_files(root: &Path) -> Vec<PathBuf> {
+/// The Markdown files under `root`, sorted; each watched by Cargo when `watch`
+/// (never pages made in `OUT_DIR` at each run: they would make every build
+/// run this script again).
+fn markdown_files(root: &Path, watch: bool) -> Vec<PathBuf> {
     let mut files = Vec::new();
     let mut pending = vec![root.to_path_buf()];
     while let Some(directory) = pending.pop() {
-        println!("cargo:rerun-if-changed={}", directory.display());
+        if watch {
+            println!("cargo:rerun-if-changed={}", directory.display());
+        }
         let Ok(entries) = fs::read_dir(&directory) else { continue };
         let mut entries: Vec<_> = entries.filter_map(Result::ok).collect();
         entries.sort_by_key(|entry| entry.file_name());
@@ -36,7 +48,9 @@ fn markdown_files(root: &Path) -> Vec<PathBuf> {
             if path.is_dir() {
                 pending.push(path);
             } else if path.extension().is_some_and(|extension| extension == "md") {
-                println!("cargo:rerun-if-changed={}", path.display());
+                if watch {
+                    println!("cargo:rerun-if-changed={}", path.display());
+                }
                 files.push(path);
             }
         }
@@ -61,7 +75,8 @@ fn content_without_front_matter(text: String) -> String {
 }
 
 fn add_tree(pages: &mut Vec<Page>, root: &Path, language: &'static str, prefix: &str, source_root: &str, skip: &str) {
-    for path in markdown_files(root) {
+    let made = env::var_os("OUT_DIR").is_some_and(|out| root.starts_with(out));
+    for path in markdown_files(root, !made) {
         let relative = path.strip_prefix(root).expect("collected under root");
         if !skip.is_empty() && relative.components().next().is_some_and(|part| part.as_os_str() == skip) {
             continue;
@@ -99,6 +114,52 @@ fn first_sentence(body: &str) -> String {
     if sentence.chars().count() > 140 { format!("{}…", sentence.chars().take(139).collect::<String>()) } else { sentence }
 }
 
+/// The French pages, made from the English and the catalogs into `OUT_DIR`;
+/// else `website/fr/docs/`, as a website build left it.
+fn french_pages(website: &Path) -> PathBuf {
+    println!("cargo:rerun-if-changed={}", website.join("i18n.py").display());
+    for file in po_files(&website.join("po/fr")) {
+        println!("cargo:rerun-if-changed={}", file.display());
+    }
+    let out = PathBuf::from(env::var_os("OUT_DIR").expect("Cargo sets OUT_DIR")).join("fr-docs");
+    let _ = fs::remove_dir_all(&out);
+    let script = website.join("i18n.py");
+    let mut tried = Vec::new();
+    for python in ["python3", "python"] {
+        match Command::new(python).arg(&script).args(["pages", "fr", "--into"]).arg(&out).output() {
+            Ok(done) if done.status.success() => return out,
+            Ok(done) => tried.push(format!("{python}: {}", String::from_utf8_lossy(&done.stderr).trim())),
+            Err(error) => tried.push(format!("{python}: {error}")),
+        }
+    }
+    println!(
+        "cargo:warning=the French documentation could not be made from website/po/fr/ ({}); `sioul docs` bundles {}",
+        tried.join("; "),
+        if website.join("fr/docs/index.md").is_file() { "the pages of the last website build, website/fr/docs/" } else { "no French page" }
+    );
+    website.join("fr/docs")
+}
+
+/// The catalogs under `root`, their folders watched by Cargo (a new catalog).
+fn po_files(root: &Path) -> Vec<PathBuf> {
+    let mut files = Vec::new();
+    let mut pending = vec![root.to_path_buf()];
+    while let Some(directory) = pending.pop() {
+        println!("cargo:rerun-if-changed={}", directory.display());
+        let Ok(entries) = fs::read_dir(&directory) else { continue };
+        for entry in entries.filter_map(Result::ok) {
+            let path = entry.path();
+            if path.is_dir() {
+                pending.push(path);
+            } else if path.extension().is_some_and(|extension| extension == "po") {
+                files.push(path);
+            }
+        }
+    }
+    files.sort();
+    files
+}
+
 fn main() {
     let manifest = PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").expect("Cargo sets the manifest directory"));
     let project = manifest.parent().and_then(Path::parent).expect("sioul-cli is in crates/");
@@ -126,7 +187,7 @@ fn main() {
         }
     }
 
-    add_tree(&mut pages, &website.join("fr/docs"), "Français", "/fr", "website/fr/docs", "");
+    add_tree(&mut pages, &french_pages(&website), "Français", "/fr", "website/fr/docs", "");
     pages.sort_by(|a, b| a.language.cmp(b.language).then_with(|| a.route.cmp(&b.route)));
 
     // One entry per page (`docs::Page`), its text included from its file.

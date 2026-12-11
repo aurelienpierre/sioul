@@ -8,3 +8,6 @@
 !/docs/dev/api.md
 # The French guide's pictures and styles, copied from docs/assets by build.sh.
 /fr/docs/assets/
+# The French pages, made by build.sh from the English pages and po/fr/ (i18n.py):
+# translate in po/fr/, never here.
+/fr/docs/**/*.md

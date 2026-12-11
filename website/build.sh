@@ -30,6 +30,10 @@
 #   website/build.sh serve       build, then show it at http://localhost:8000/
 #                                while you edit (run it again after changing ../docs)
 #
+# The French pages are made from the catalogs in website/po/fr/ by
+# website/i18n.py at each build (docs/translating.md); never edit fr/docs/*.md,
+# which git ignores.
+#
 # Needs Python 3.11 or newer, and Zensical: pip install zensical==0.0.67
 # --api and --api-only also need Rust (cargo), Qt 6's development files (the
 # window's crate builds its QML module even to be documented:
@@ -250,15 +254,18 @@ for entry in sorted(copied - in_nav):
     print(f"build.sh: {entry} is on the site but not in its navigation: add it to website/zensical.toml.", file=sys.stderr)
 PY
 
-    # The French guide (fr/) shares the pictures and styles: copied in at each
-    # build (git-ignored there). A French page missing beside an English one is
-    # said, so that none is forgotten.
+    # The French guide (fr/): each page is made from its English page and its
+    # catalog, website/po/fr/<page>.po (docs/translating.md), into fr/docs/,
+    # where git ignores it. A passage not translated yet, or changed in English
+    # since, shows in English, and the page says so in a notice; a page under
+    # half translated shows whole in English. The pictures and styles are
+    # shared, copied in at each build (git-ignored there too).
     rm -rf "$here/fr/docs/assets"
     cp -r "$here/docs/assets" "$here/fr/docs/assets"
-    for page in "$here"/docs/index.md "$here"/docs/privacy.md "$here"/docs/guide/*.md; do
-        french="$here/fr/docs/${page#"$here"/docs/}"
-        [ -f "$french" ] || echo "build.sh: no French page yet for docs/${page#"$here"/docs/}." >&2
-    done
+    if ! python3 "$here/i18n.py" pages fr; then
+        echo "build.sh: the French pages could not be made from website/po/fr/ (the lines above say why; python3 website/i18n.py pages fr runs this step alone)." >&2
+        exit 1
+    fi
 fi
 
 cd "$here"

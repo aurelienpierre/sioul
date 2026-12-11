@@ -32,6 +32,7 @@ Translating (these need polib, pip install polib==1.2.0, and gettext's msgmerge)
   i18n.py ci LANG                     the website workflow's checks (pages.yml)
 
 The cutter's own commands:
+  i18n.py list                        the English pages that are translated
   i18n.py roundtrip PAGE.md…          each page cut and put back together, byte for byte
   i18n.py pot EN.md OUT.pot           one page's messages (a template)
   i18n.py seed EN.md TRANSLATED.md OUT.po  pairs a page translated by hand with the
@@ -609,7 +610,8 @@ def make_pages(lang: str, into: Path) -> int:
         text, stats = make((DOCS / page).read_text(encoding="utf-8"), table, lang, page)
         target = into / page
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(text, encoding="utf-8")
+        with open(target, "w", encoding="utf-8", newline="\n") as out:   # "\n" on Windows too, as the English
+            out.write(text)
         totals[0] += stats["messages"]
         totals[1] += stats["english"]
         if stats["english"]:
@@ -1124,6 +1126,9 @@ def main(argv: list[str]) -> int:
                 print(f"{name}: the page does not come back as it was:\n" + "\n".join(diff[:12]))
         print(f"roundtrip: {len(args) - bad} of {len(args)} pages come back byte for byte.")
         return 1 if bad else 0
+    if command == "list":
+        print("\n".join(english_pages()))
+        return 0
     if command == "pages":
         lang = args[0]
         into = Path(args[args.index("--into") + 1]) if "--into" in args else WEBSITE / lang / "docs"

@@ -1,8 +1,11 @@
 # Le site de Sioul en français : le guide et la politique de confidentialité.
 # Les notes de conception, pour les développeurs, restent en anglais (zensical.toml).
 #
-# Construit par build.sh, après le site anglais, dans site/fr/ ; ses images et
-# ses styles sont copiés de docs/assets/ dans fr/docs/assets/ à chaque construction.
+# Construit par build.sh, après le site anglais, dans site/fr/ ; ses pages sont
+# faites à chaque construction, dans fr/docs/, à partir des pages anglaises et
+# des catalogues de po/fr/ (i18n.py, docs/translating.md) : on traduit dans
+# po/fr/, jamais dans fr/docs/. Ses images et ses styles sont copiés de
+# docs/assets/ dans fr/docs/assets/ à chaque construction.
 [project]
 site_name = "Sioul"
 site_url = "https://sioul.aurelienpierre.com/fr/"

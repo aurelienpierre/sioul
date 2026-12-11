@@ -645,12 +645,14 @@ mod tests {
         for said in [format!("{VERSIONS} dernières versions"), format!("{DAYS} derniers jours"), format!("pendant {SEALED_DAYS} jours")] {
             assert!(fr.contains(&said), "{said}: {fr}");
         }
-        // Every line of the guides giving the copies' 20 gives the pointers' 12 days too.
+        // Every line of the guides giving the copies' 20 gives the pointers' 12 days too. The
+        // French guide is its catalogs (website/po/fr/, docs/translating.md): a translation's
+        // lines are its msgstr's, as the page's were.
         for (guide, copies, pointers) in [
             ("website/docs/guide/notes.md", format!("last {VERSIONS}"), format!("{SEALED_DAYS} days")),
-            ("website/fr/docs/guide/notes.md", format!("{VERSIONS} dernières"), format!("{SEALED_DAYS} jours")),
+            ("website/po/fr/guide/notes.po", format!("{VERSIONS} dernières"), format!("{SEALED_DAYS} jours")),
             ("website/docs/guide/sharing.md", format!("last {VERSIONS}"), format!("for {SEALED_DAYS} days")),
-            ("website/fr/docs/guide/sharing.md", format!("{VERSIONS} dernières"), format!("pendant {SEALED_DAYS} jours")),
+            ("website/po/fr/guide/sharing.po", format!("{VERSIONS} dernières"), format!("pendant {SEALED_DAYS} jours")),
         ] {
             let text = read(guide);
             let lines: Vec<&str> = text.lines().filter(|l| l.contains(&copies)).collect();

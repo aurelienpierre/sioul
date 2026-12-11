@@ -216,6 +216,8 @@ python3 website/test_i18n.py                                  # the tool's own t
 ```
 A page the cutter does not give back byte for byte holds a construct it does not know yet: `roundtrip` shows the first lines that differ.
 
+The French pages are made, never written: `website/build.sh` makes each one from its English page and its catalog (`website/po/fr/guide/rules.po`) into `website/fr/docs/`, which git ignores (`python3 website/i18n.py pages fr` does this step alone). A passage not translated yet, or changed in English since, shows in English, and the page opens with a notice saying how many; a page less than half translated shows whole in English. The command line's build (`crates/sioul-cli/build.rs`) makes the same pages into its build folder for `sioul docs` and the MCP server's `docs` tool, with Python 3 alone; without Python it warns and bundles the pages of the last website build, or none. How to translate: [translating.md](translating.md).
+
 ## Releasing
 A release is a commit that raises the version and a tag `vX.Y.Z` on it, pushed to GitHub; everything else runs there. By hand, with standard tools:
 1. On `main`, equal to GitHub's (`git pull --ff-only`), with nothing uncommitted, and the checks below done (the website's version and date raised in a commit pushed first).
