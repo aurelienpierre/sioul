@@ -1,0 +1,3884 @@
+
+<!doctype html>
+<html lang="fr" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Quand chaque chose vous joint, en un seul endroit : les courriels, les appels et les messages des autres applications selon qui écrit, les notifications de Sioul selon ce qu’elles sont, à chaque moment de votre journée ; les personnes qui passent toujours, « Ne pas déranger » sur tous vos appareils, et la fiche d’une personne qui dit comment elle vous joint.">
+      
+      
+        <meta name="author" content="Aurélien Pierre">
+      
+      
+        <link rel="canonical" href="https://sioul.aurelienpierre.com/0.5.0/fr/guide/notifications.html">
+      
+      
+        <link rel="prev" href="./hours.html">
+      
+      
+        <link rel="next" href="./pauses.html">
+      
+      
+        
+          <link rel="alternate" href="/0.5.0/" hreflang="en">
+        
+          <link rel="alternate" href="/0.5.0/fr/" hreflang="fr">
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.svg">
+      <meta name="generator" content="zensical-0.0.67">
+    
+    
+      
+        <title>Ce qui vous joint, et quand - Sioul</title>
+      
+    
+    
+      
+        
+      
+      <link rel="stylesheet" href="../assets/stylesheets/modern/main.4ae390e2.min.css">
+      
+        
+          
+        
+        <link rel="stylesheet" href="../assets/stylesheets/modern/palette.96d1a7e4.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
+    
+      
+
+    
+    
+  
+  <meta name="robots" content="noindex">
+  
+  <link rel="icon" type="image/png" sizes="32x32" href="../assets/images/favicon-32.png">
+  <link rel="apple-touch-icon" href="../assets/images/apple-touch-icon.png">
+
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer" aria-label="Navigation"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#what-reaches-you-and-when" class="md-skip">
+          Aller au contenu
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+        <aside class="md-banner">
+          <div class="md-banner__inner md-grid md-typeset">
+            
+            <div class="sioul-version">Ce guide est celui de Sioul 0.5.0, publiée le 11 décembre 2026, tel qu’il était ce jour-là.
+      <a href="/fr/">Le guide de la version en développement</a> ·
+      <a href="https://github.com/aurelienpierre/sioul/releases/tag/v0.5.0" rel="noopener">Télécharger la 0.5.0</a>
+  <label class="sioul-version__choice" hidden>Version du guide
+    <select data-sioul-versions data-lang="fr"></select>
+  </label>
+  </div>
+  <script>
+  (function () {
+    var select = document.querySelector("[data-sioul-versions]");
+    if (!select || !window.fetch) return;
+    var french = select.getAttribute("data-lang") === "fr";
+    fetch("/versions.json").then(function (answer) {
+      return answer.ok ? answer.json() : Promise.reject();
+    }).then(function (versions) {
+      // The version this page belongs to: the folder its address starts with, else main (the root).
+      function split() {
+        var rest = location.pathname.replace(/^\//, ""), here = "";
+        versions.forEach(function (v) { if (v.path && rest.indexOf(v.path) === 0) here = v.path; });
+        return { here: here, page: rest.slice(here.length) };
+      }
+      var now = split();
+      versions.forEach(function (v) {
+        var option = document.createElement("option"), title = v.version;
+        if (!v.path) {
+          title = french ? "en développement (main)" : "in development (main)";
+        } else if (v.date) {
+          var day = new Date(v.date + "T12:00:00");
+          title += " (" + day.toLocaleDateString(french ? "fr-FR" : "en-GB", { day: "numeric", month: "long", year: "numeric" }) + ")";
+        }
+        option.value = v.path;
+        option.textContent = title;
+        option.selected = v.path === now.here;
+        select.appendChild(option);
+      });
+      select.parentNode.hidden = false;
+      select.addEventListener("change", function () {
+        var page = split().page;
+        var home = "/" + select.value + (page.indexOf("fr/") === 0 ? "fr/" : "");
+        var target = "/" + select.value + page;
+        fetch(target, { method: "HEAD" }).then(function (answer) {
+          location.href = answer.ok ? target : home;
+        }, function () { location.href = home; });
+      });
+    }).catch(function () {});
+  })();
+  </script>
+
+          </div>
+          
+        </aside>
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="En-tête">
+    <a href="./.." title="Sioul" class="md-header__button md-logo" aria-label="Sioul" data-md-component="logo">
+      
+  <img src="../assets/images/logo.svg" alt="Sioul">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer" aria-label="Navigation">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-menu" viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Sioul
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Ce qui vous joint, et quand
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Passer aux couleurs claires"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Passer aux couleurs claires" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun-moon" viewBox="0 0 24 24"><path d="M12 2v2M14.837 16.385a6 6 0 1 1-7.223-7.222c.624-.147.97.66.715 1.248a4 4 0 0 0 5.26 5.259c.589-.255 1.396.09 1.248.715M16 12a4 4 0 0 0-4-4M19 5l-1.256 1.256M20 12h2"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Passer aux couleurs sombres"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Passer aux couleurs sombres" for="__palette_2" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Couleurs comme le système les a"  type="radio" name="__palette" id="__palette_2">
+    
+      <label class="md-header__button md-icon" title="Couleurs comme le système les a" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-moon" viewBox="0 0 24 24"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+      <div class="md-header__option">
+  <div class="md-select">
+    
+    <button class="md-header__button md-icon" aria-label="Sélectionner la langue">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-languages" viewBox="0 0 24 24"><path d="m5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6"/></svg>
+    </button>
+    <div class="md-select__inner">
+      <ul class="md-select__list">
+        
+          <li class="md-select__item">
+            <a href="/0.5.0/" hreflang="en" class="md-select__link">
+              English
+            </a>
+          </li>
+        
+          <li class="md-select__item">
+            <a href="/0.5.0/fr/" hreflang="fr" class="md-select__link">
+              Français
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</div>
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search" aria-label="Recherche">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog" aria-label="Recherche">
+  <button type="button" class="md-search__button">
+    Recherche
+  </button>
+</div>
+      
+    
+    <div class="md-header__source">
+      
+        <a href="https://github.com/aurelienpierre/sioul" title="Aller au dépôt" class="md-source" rel="noopener">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    aurelienpierre/sioul
+  </div>
+</a>
+      
+    </div>
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="./.." title="Sioul" class="md-nav__button md-logo" aria-label="Sioul" data-md-component="logo">
+      
+  <img src="../assets/images/logo.svg" alt="Sioul">
+
+    </a>
+    Sioul
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/aurelienpierre/sioul" title="Aller au dépôt" class="md-source" rel="noopener">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    aurelienpierre/sioul
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_1" id="__nav_1_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Guide
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_1_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_1">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Guide
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Accueil
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_2" id="__nav_1_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  À propos de Sioul
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  À propos de Sioul
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./why.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Pourquoi Sioul fonctionne ainsi
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./how-it-is-built.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Comment Sioul est construit
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Fondé sur la recherche, et sur des refus
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./glossary.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les mots de Sioul
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_3" id="__nav_1_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Pour commencer
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Pour commencer
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./find-your-way.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Que voulez-vous faire ?
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./getting-started.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Pour commencer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./install.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Installer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./first-steps.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  La fenêtre et les connexions
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./going-further.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Aller plus loin
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./second-device.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Un deuxième appareil
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_4" id="__nav_1_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sioul pour…
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_4_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_4">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Sioul pour…
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-parents.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les parents
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./clients.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les consultants et indépendants
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-developers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les développeurs
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-coworking.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Le coworking
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-beauticians.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les esthéticiennes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-makers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les artisans et artistes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-health-professionals.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les soignants
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_5" id="__nav_1_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  La fenêtre
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_5_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_5">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  La fenêtre
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./porch.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Le Porche
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./mail.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les courriels
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./tasks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les tâches
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./agenda.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  L’agenda
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./contacts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les contacts et la carte
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./notes.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les notes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./projects.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les projets
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./supplies.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les stocks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./time.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Le temps et les factures
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./budgets.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les budgets et les comptes bancaires
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./papers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les papiers et les lettres
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./health.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  La santé
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./sites.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les sites
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./bookmarks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les signets
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./rules.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les règles : ce que fait Sioul quand quelque chose arrive
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./accounts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les comptes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./settings.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les paramètres
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_6" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_1_6" id="__nav_1_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Dans tout Sioul
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_6_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_1_6">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Dans tout Sioul
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./hours.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les heures : travail, démarches, loisirs, repas, sommeil
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Ce qui vous joint, et quand
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="notifications.html" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Ce qui vous joint, et quand
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+
+<nav class="md-nav md-nav--secondary" aria-label="Table des matières">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table des matières
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#one-place" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Une page
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#by-person" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        La règle habituelle
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="La règle habituelle">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#presets" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        D’où vous partez
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#your-exceptions" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Vos exceptions
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Vos exceptions">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#add-an-exception" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Ajouter une exception
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#who-is-on-which-list" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Qui est dans quel cercle
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#by-time" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Ce qui vient quand, en détail
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sioul-s-own" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Les avis de Sioul
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Les avis de Sioul">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#to-know-or-to-do" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        À savoir, ou à faire
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#doses" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Les prises
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-gathered-times" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Les heures de regroupement
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#exceptions" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Ce qui est propre à chaque personne et à chaque source
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Ce qui est propre à chaque personne et à chaque source">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#always-through" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Passent toujours
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#other-apps-on-a-phone" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Les notifications des autres applications, sur Android
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Les notifications des autres applications, sur Android">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#other-apps-by-time" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Les autres applications, selon le moment
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#other-apps-compared" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Comparé à d’autres façons de retenir les notifications
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#messages-on-your-computers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Sur vos ordinateurs
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#sites-events-health" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Les sites, les événements, les jours de Santé
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-button-and-its-card" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Le bouton et sa carte
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Le bouton et sa carte">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#reachable" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Joignable
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#let-everything-through" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Tout laisser passer
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#do-not-disturb-on-every-device" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Ne pas déranger sur tous vos appareils
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Ne pas déranger sur tous vos appareils">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-switch" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        L’interrupteur
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-turns-it-on-by-itself" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Ce qui l’active
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#busy" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Indisponible
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-each-system-does" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Ce que fait chaque système
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#both-ways" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Dans les deux sens
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#how-fast-your-other-devices-follow" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        En combien de temps vos autres appareils suivent
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-the-status-line-says" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Ce que dit la ligne d’état
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#a-persons-sheet" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        La fiche d’une personne
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="La fiche d’une personne">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#their-own-times" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Leurs propres heures
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-never-notifies" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Ce qui n’est jamais notifié
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-comes-through-anyway" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Ce qui passe quand même
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#calls" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Les appels
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#where-to-change-each-thing" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Où changer chaque chose
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#why-it-works-this-way" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Pourquoi cela fonctionne ainsi
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./pauses.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les pauses : temps libre et pause
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./calls.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les appels : qui peut sonner, et quand
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./texts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les SMS : lus et envoyés depuis votre ordinateur
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./ties.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les liens : la chaîne de chaque chose
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./sharing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Partager entre vos appareils
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./ai-agent.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Avec un agent d’IA
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_7" id="__nav_1_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Référence
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_7">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Référence
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./status.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Ce qui est construit, et jusqu’où c’est essayé
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./testing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Comment Sioul est testé
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./compatibility.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Fonctionne avec
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./without-sioul.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Votre administratif reste utilisable sans Sioul
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./every-app.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Toutes les applications qui lisent ce que vous gardez
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./privacy-security.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Vie privée et sécurité
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./security-plan.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Un plan de sécurité qu’on peut tenir
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./health-data.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Données de santé et hébergeur certifié
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./technical.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Côté technique
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://sioul.aurelienpierre.com/dev/index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Pour qui développe : les notes de conception (en anglais)
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../privacy.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Politique de confidentialité
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../terms.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Conditions d’utilisation
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../support.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Soutenir Sioul
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  
+                    
+                    
+                    
+                      
+                    
+                    
+                      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+                      <div class="md-sidebar-button__wrapper">
+                        <label class="md-sidebar-button" for="__toc"></label>
+                      </div>
+                    
+                  
+                  <div class="md-sidebar__inner">
+                    
+
+
+<nav class="md-nav md-nav--secondary" aria-label="Table des matières">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table des matières
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#one-place" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Une page
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#by-person" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        La règle habituelle
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="La règle habituelle">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#presets" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        D’où vous partez
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#your-exceptions" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Vos exceptions
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Vos exceptions">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#add-an-exception" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Ajouter une exception
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#who-is-on-which-list" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Qui est dans quel cercle
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#by-time" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Ce qui vient quand, en détail
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sioul-s-own" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Les avis de Sioul
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Les avis de Sioul">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#to-know-or-to-do" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        À savoir, ou à faire
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#doses" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Les prises
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-gathered-times" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Les heures de regroupement
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#exceptions" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Ce qui est propre à chaque personne et à chaque source
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Ce qui est propre à chaque personne et à chaque source">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#always-through" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Passent toujours
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#other-apps-on-a-phone" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Les notifications des autres applications, sur Android
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Les notifications des autres applications, sur Android">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#other-apps-by-time" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Les autres applications, selon le moment
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#other-apps-compared" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Comparé à d’autres façons de retenir les notifications
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#messages-on-your-computers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Sur vos ordinateurs
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#sites-events-health" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Les sites, les événements, les jours de Santé
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-button-and-its-card" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Le bouton et sa carte
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Le bouton et sa carte">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#reachable" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Joignable
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#let-everything-through" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Tout laisser passer
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#do-not-disturb-on-every-device" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Ne pas déranger sur tous vos appareils
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Ne pas déranger sur tous vos appareils">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-switch" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        L’interrupteur
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-turns-it-on-by-itself" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Ce qui l’active
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#busy" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Indisponible
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-each-system-does" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Ce que fait chaque système
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#both-ways" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Dans les deux sens
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#how-fast-your-other-devices-follow" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        En combien de temps vos autres appareils suivent
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-the-status-line-says" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Ce que dit la ligne d’état
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#a-persons-sheet" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        La fiche d’une personne
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="La fiche d’une personne">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#their-own-times" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Leurs propres heures
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-never-notifies" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Ce qui n’est jamais notifié
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-comes-through-anyway" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Ce qui passe quand même
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#calls" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Les appels
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#where-to-change-each-thing" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Où changer chaque chose
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#why-it-works-this-way" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Pourquoi cela fonctionne ainsi
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+  
+  
+
+
+<h1 id="what-reaches-you-and-when">Ce qui vous joint, et quand<a class="headerlink" href="#what-reaches-you-and-when" title="Permanent link">&para;</a></h1>
+<p>Sioul décide en un seul endroit quand chaque chose vous joint : les courriels, les appels et les messages des autres applications selon qui les écrit, les notifications de Sioul selon ce qu’elles sont, à chaque moment de votre journée. <strong>Paramètres ▸ Ce qui vous joint</strong> dit la règle habituelle une fois, en une phrase par cercle de personnes, et ne liste que ce que vous avez changé : vos exceptions. Ce qui peut venir maintenant vient ; le reste attend son moment, jamais perdu.</p>
+<p><strong>Sioul décide de ce qui passe, et quand. Le « Ne pas déranger » d’Android décide seulement si ce qui est passé fait du bruit.</strong></p>
+<figure>
+  <a href="../assets/screens/fr/settings-attention.png" title="Ouvrir l’image en grand"><img alt="Paramètres, Ce qui vous joint : en haut, la phrase pour maintenant et les trois états, Comme d’habitude choisi, avec Changer… ; La règle habituelle, sa liste Partir de sur Comme Sioul le fait maintenant et une phrase par cercle, comme « Vos contacts : quand vous ne dormez pas ; leurs courriels aux heures de travail et de démarches. », chacune avec ce qu’elle compte ; puis Vos exceptions, une phrase chacune avec Modifier et ✕, et Ajouter une exception…." loading="lazy" src="../assets/screens/fr/settings-attention.png" /></a>
+<br />
+<figcaption>Ce qui vous joint : la règle habituelle une fois, puis vos exceptions.</figcaption>
+</figure>
+<h2 id="one-place">Une page<a class="headerlink" href="#one-place" title="Permanent link">&para;</a></h2>
+<p>De haut en bas, sur un ordinateur comme sur un téléphone :</p>
+<ul>
+<li><strong>Maintenant</strong>, en une phrase : « Maintenant : loisirs, jusqu’à 22:00. Les courriels de vos expéditeurs sûrs arrivent tout de suite. »</li>
+<li><strong>Les trois états</strong>, Comme d’habitude, Ne pas déranger et Joignable, celui qui est actif choisi ; <strong>Changer…</strong> (sur un téléphone, un appui sur eux) ouvre la carte du bouton de la ligne d’état, où chacun s’appuie pour une durée (<a href="#the-button-and-its-card">plus bas</a>).</li>
+<li><strong>La règle habituelle</strong> : une phrase par cercle, et <strong>Partir de</strong> (<a href="#by-person">plus bas</a>).</li>
+<li><strong>Vos exceptions</strong> : ce qui diffère de la règle habituelle, une phrase chacune, et <strong>Ajouter une exception…</strong> (<a href="#your-exceptions">plus bas</a>).</li>
+<li><strong>« Ne pas déranger » se met tout seul</strong> : pendant le sommeil, pendant une pause, pendant une indisponibilité (<a href="#what-turns-it-on-by-itself">plus bas</a>).</li>
+<li><strong>Les autres applications de ce téléphone</strong> sur un téléphone, <strong>Les notifications sur cet ordinateur</strong> sur un ordinateur : ce que Sioul y retient des autres applications, et les heures de regroupement (<a href="#the-gathered-times">plus bas</a>).</li>
+<li>Repliés, à un appui : <strong>Qui est dans quel cercle</strong> (<a href="#who-is-on-which-list">plus bas</a>) et <strong>Ce qui vient quand, en détail</strong> (<a href="#by-time">plus bas</a>).</li>
+</ul>
+<p>Ce que vous réglez voyage avec vos paramètres vers vos autres appareils (<a href="sharing.html">Le partage</a>).</p>
+<h2 id="by-person">La règle habituelle<a class="headerlink" href="#by-person" title="Permanent link">&para;</a></h2>
+<p>Une phrase pour chaque cercle de personnes, pour leurs courriels, leurs appels et leurs messages (SMS et discussions des autres applications, sur un téléphone), comme Sioul le fait tant que vous ne le changez pas :</p>
+<ul>
+<li><strong>Passent toujours</strong> : toujours, même pendant « Ne pas déranger » ; leurs courriels montrés sans un mot la nuit et en pause.</li>
+<li><strong>Vos proches</strong> : quand vous ne dormez pas ; leurs appels toujours.</li>
+<li><strong>Sûrs</strong> : quand vous ne dormez pas.</li>
+<li><strong>Vos contacts</strong> : quand vous ne dormez pas ; leurs courriels aux heures de travail et de démarches.</li>
+<li><strong>Restreints</strong> : aux heures de travail.</li>
+<li><strong>Tous les autres</strong> : aux heures de travail et de démarches, regroupés en dehors ; leurs courriels aux heures de travail et de démarches. Leurs appels sont ceux du filtrage des appels, dit dans la même ligne quand un de vos téléphones filtre les appels (<a href="calls.html">Les appels</a>).</li>
+<li><strong>Bloqués</strong> : jamais.</li>
+</ul>
+<p>Sous chaque phrase, ce que le cercle compte : « 3 personnes », « 2 groupes et 5 personnes », « 312 fiches ». Rien à y régler : qui est dans un cercle, vos listes et vos carnets d’adresses le disent (<a href="#who-is-on-which-list">plus bas</a>).</p>
+<p>Les mots, les mêmes partout sur la page :</p>
+<ul>
+<li><strong>Toujours</strong> : à tout moment, la nuit, une pause et « Ne pas déranger » compris. Les courriels sont montrés sur le Porche sans un son la nuit et en pause.</li>
+<li><strong>Quand vous ne dormez pas</strong> : au travail, aux démarches, aux loisirs et aux repas ; retenus pendant le sommeil ou une pause ; pendant « Ne pas déranger », les courriels sont montrés sans un son, un message arrive dans le volet, en silence, un appel va vers la messagerie. En temps libre, les messages et les appels de vos personnes sûres arrivent encore.</li>
+<li><strong>Aux heures de travail et de démarches, regroupés en dehors</strong> (messages) : tout de suite aux heures de travail et de démarches ; aux loisirs et aux repas, à la prochaine heure de regroupement (09:00, 13:00 et 18:00 sauf si vous en réglez d’autres), avec les notifications automatiques des autres applications ; retenus pendant le sommeil, une pause ou le temps libre, et pendant « Ne pas déranger ». Le SMS d’un inconnu un samedi matin arrive à 13:00, pas le lundi.</li>
+<li><strong>Aux heures de travail et de démarches</strong>, <strong>aux heures de travail</strong>.</li>
+<li><strong>Montrés, jamais dits</strong> (courriels) : ils restent sur le Porche sans un mot.</li>
+<li><strong>Aux heures de regroupement</strong> (courriels, pendant le travail, les démarches, les loisirs et les repas) : montrés sur le Porche dès leur arrivée, et dits en une seule notification à la prochaine heure de regroupement (<a href="#the-gathered-times">plus bas</a>).</li>
+<li><strong>Jamais</strong> : un courriel gardé dans sa file, jamais dit ; un message retenu à tout moment, dans sa propre application, la carte Ce qui vous joint maintenant comptant ce que le téléphone retient ; un appel vers la messagerie.</li>
+</ul>
+<p>En dehors des moments d’un cercle, les courriels de vos expéditeurs sûrs attendent sur le Porche, montrés ; ceux des autres attendent hors de vue. Un message n’est notifié que lorsque ce à quoi il a été écrit, une adresse ou une application, est pour maintenant (<a href="hours.html">Les heures</a>).</p>
+<p><strong>Vos proches</strong> n’ont une phrase qu’une fois quelqu’un ajouté dans Contacts ▸ <a href="contacts.html#household">Vos proches</a> : toutes les personnes que vous y avez ajoutées, un enfant, une personne que vous aidez, un ou une partenaire, de la famille, quoi qu’elles soient pour vous, sauf l’autre parent d’un enfant et une personne dont le lien a pris fin. Rien à remplir : ce qu’elles sont pour vous les met sur la ligne, sur tous vos appareils, dès que vous les ajoutez ou leur liez une fiche. Leurs courriels et leurs messages arrivent comme ceux de vos expéditeurs sûrs tant que vous ne les changez pas ; leurs <strong>appels sonnent à tout moment</strong>, la nuit, en pause et pendant « Ne pas déranger » aussi : une personne de votre foyer qui appelle ne peut souvent pas attendre, quand un SMS peut attendre le matin.</p>
+<p>Le <strong>?</strong> à côté du titre dit comment la règle se lit : les moments et les couches, les trois états, ce qu’un téléphone retient.</p>
+<h3 id="presets">D’où vous partez<a class="headerlink" href="#presets" title="Permanent link">&para;</a></h3>
+<p><strong>Partir de</strong>, la seule liste de la règle :</p>
+<ul>
+<li><strong>Comme Sioul le fait maintenant</strong> : la règle ci-dessus.</li>
+<li><strong>Plus calme</strong> : les courriels de vos expéditeurs sûrs montrés, pas dits, aux loisirs et aux repas ; les messages de vos contacts et des groupes aux heures de regroupement aux loisirs et aux repas ; les messages de vos expéditeurs sûrs retenus en temps libre ; pendant « Ne pas déranger », tous les SMS retenus ; les rappels de dates, et les sites en temps réel, attendent aux loisirs et aux repas.</li>
+<li><strong>Plus joignable</strong> : les courriels de vos contacts tout de suite aux loisirs et aux repas ; ceux de tous les autres montrés aux loisirs ; les notifications automatiques des autres applications tout de suite au travail et aux démarches.</li>
+</ul>
+<p>Le départ choisi est gardé : une exception retirée y revient, et il ne change jamais de lui-même sous vos exceptions. Les phrases disent alors la règle de ce départ. Vos exceptions restent, des exceptions au nouveau départ ; celle que le départ règle autrement s’efface, et la page demande d’abord, en la nommant : « Partir de Plus calme remplace une de vos exceptions : Les courriels de vos personnes sûres : toujours. » Un départ ne change jamais les appels réglés pour un téléphone.</p>
+<h2 id="your-exceptions">Vos exceptions<a class="headerlink" href="#your-exceptions" title="Permanent link">&para;</a></h2>
+<p>Ce qui diffère de la règle habituelle, une phrase chacune, lue là où chaque chose est gardée :</p>
+<ul>
+<li>« Les courriels de vos contacts : quand vous ne dormez pas. »</li>
+<li>« Les messages de vos proches : toujours. »</li>
+<li>« Les personnes du groupe Famille : comme Sûrs. »</li>
+<li>« Appels et messages de Léa Martin : tout de suite pendant le sommeil ; comme d’habitude le reste du temps. » (les moments propres d’une personne)</li>
+<li>« Les appels, sur le téléphone du travail : comme un téléphone de travail : ils sonnent aux heures de travail. »</li>
+<li>« Signal ▸ Sam, sur ce téléphone : toujours. »</li>
+<li>« Les nouveaux courriels : jamais dits ; ils attendent sur le Porche. » et « Les infolettres et listes de diffusion : dites comme les autres courriels. »</li>
+</ul>
+<p><strong>Modifier</strong> ouvre l’exception dans sa carte ; <strong>✕</strong> la retire, ce que la ligne d’état dit avec <strong>Annuler</strong>, qui remet exactement ce qui y était. Retirer la table des appels d’un téléphone demande d’abord, sous sa ligne : elle emporte toute la table réglée sur ce téléphone, les lignes de ses groupes et ses interrupteurs. Ce que la carte ne sait pas dire, comme une table réglée case par case sur le téléphone, reste un choix à part dans la carte : enregistrée telle quelle, rien ne change. Sans aucune, la page dit que tout arrive comme le dit la règle habituelle.</p>
+<p>Tant que les courriels ou les messages de vos proches vont comme ceux de Sûrs (vous n’avez pas changé les leurs), une exception sur Sûrs le dit : « Les courriels de vos personnes sûres et vos proches : aux heures de travail. »</p>
+<p><strong>Là où une règle ne fait rien, la page le dit à cet endroit</strong>, dans la règle et sous une exception : sur un téléphone qui ne retient pas les messages des personnes, « Les messages des personnes ne sont pas retenus sur ce téléphone : ils arrivent tout de suite, quoi que disent les règles des messages. » ; là où Sioul ne filtre pas les appels, que les règles des appels n’y font rien ; sur un ordinateur, autant que les nouvelles de vos téléphones le disent, qu’aucun téléphone ne donne encore à Sioul l’accès aux notifications, ou qu’aucun ne filtre les appels.</p>
+<h3 id="add-an-exception">Ajouter une exception<a class="headerlink" href="#add-an-exception" title="Permanent link">&para;</a></h3>
+<figure>
+  <a href="../assets/screens/fr/attention-exception.png" title="Ouvrir l’image en grand"><img alt="La carte Ajouter une exception : quatre titres, chacun avec sa liste : Quoi (Les messages), De qui (Vos contacts), Où (Tous les appareils), Quand cela vous joint (Toujours) ; puis Annuler et Ajouter." loading="lazy" src="../assets/screens/fr/attention-exception.png" /></a>
+<br />
+<figcaption>Une carte, quatre choix.</figcaption>
+</figure>
+<p><strong>Ajouter une exception…</strong> ouvre une carte de quatre choix, chacun une liste sous son titre :</p>
+<ul>
+<li><strong>Quoi</strong> : courriels, appels et messages ; les courriels ; les appels ; les messages ; une application, ou une conversation d’une application, que Sioul connaît ici ; un des avis de Sioul (un rappel avant un événement, les prises, la pause pour bouger, les nouveaux courriels, les infolettres, les nouvelles de vos sites…).</li>
+<li><strong>De qui</strong> : n’importe qui ; un cercle ; un groupe de vos contacts ; <strong>une personne…</strong>, trouvée par son nom dans vos carnets d’adresses.</li>
+<li><strong>Où</strong> : tous les appareils, ou l’un d’eux.</li>
+<li><strong>Quand cela vous joint</strong> : les mots ci-dessus qui vont avec ce que vous avez choisi ; <strong>Vos propres moments…</strong> ouvre les neuf moments, chacun avec sa liste.</li>
+</ul>
+<p>Quand rien ne peut être choisi, la carte dit pourquoi : les courriels, appels et messages d’un cercle sont les mêmes sur tous les appareils ; le choix propre d’une application ou d’une conversation sur un appareil est gardé sur ce téléphone ; une table des appels est celle d’un téléphone. Une exception qui dit ce que dit déjà la règle habituelle n’est pas ajoutée, et la carte le dit. <strong>Entrée</strong> ajoute ou enregistre.</p>
+<figure>
+  <a href="../assets/screens/fr/attention-own-times.png" title="Ouvrir l’image en grand"><img alt="La même carte avec Vos propres moments choisis : sous Quand cela vous joint, les neuf moments (Travail, Démarches, Loisirs, Repas, Sommeil, Pause, Temps libre, Du temps pour vous, Ne pas déranger), chacun avec sa liste, comme Tout de suite ou Retenus." loading="lazy" src="../assets/screens/fr/attention-own-times.png" /></a>
+<br />
+<figcaption>Vos propres moments : une liste par moment.</figcaption>
+</figure>
+<p>Changer la règle d’un cercle est une exception aussi (« Sûrs : toujours ») : il n’y a pas de second tableau. Un groupe de vos contacts prend une liste (comme Sûrs, comme vos contacts, comme Restreints, bloqués) ; les appels sur un téléphone prennent une façon de ce téléphone (un téléphone de travail, un téléphone à vous, les deux, comme le fait Android).</p>
+<p><strong>La plus précise l’emporte</strong> : une conversation avant une personne, une personne avant une application, une application avant un groupe, un groupe avant un cercle ; un appareil avant tous les appareils. Vos propres moments ne décident que des moments que vous avez réglés ; aux autres, la ligne suivante décide.</p>
+<h3 id="who-is-on-which-list">Qui est dans quel cercle<a class="headerlink" href="#who-is-on-which-list" title="Permanent link">&para;</a></h3>
+<figure>
+  <a href="../assets/screens/fr/attention-circles.png" title="Ouvrir l’image en grand"><img alt="Ce qui vous joint, Qui est dans quel cercle déplié : « Toute personne de vos carnets d’adresses est parmi vos contacts, sans rien régler. » ; Passent toujours, l’interrupteur Les contacts en favori passent toujours, dans les deux sens, et sa liste, avec Ajouter vos expéditeurs sûrs et Ajouter un contact… ; vos proches par leur nom ; puis les listes Sûrs, Restreints et Bloqués." loading="lazy" src="../assets/screens/fr/attention-circles.png" /></a>
+<br />
+<figcaption>Qui est dans quel cercle, replié sous les exceptions.</figcaption>
+</figure>
+<ul>
+<li><strong>Vos contacts</strong>, c’est toute personne de vos carnets d’adresses, et quiconque vous avez laissé entrer depuis le tri : rien à régler.</li>
+<li><strong>Passent toujours</strong> : les personnes qui doivent toujours vous joindre (<a href="#always-through">plus bas</a>).</li>
+<li><strong>Vos proches</strong>, une fois quelqu’un ajouté : leurs noms, lus dans Contacts ▸ Vos proches, où vous les ajoutez ou les changez. Sioul reconnaît leurs courriels, leurs appels et leurs messages par les fiches qui leur sont liées. Sous un nom, la page dit ce qui tient cette personne hors de sa ligne : aucune fiche liée, ou aucune sur cet appareil, avec <strong>Lier une fiche…</strong>, qui ouvre sa page ; une fiche d’un carnet d’adresses que quelqu’un d’autre peut écrire, qui compte une fois que les groupes de ce carnet décident de qui peut vous joindre ; sa fiche, une adresse ou un numéro sur Restreints ou Bloqués, avec <strong>Comment ce contact vous joint</strong>, où cela se change.</li>
+<li><strong>Sûrs</strong>, <strong>Restreints</strong> et <strong>Bloqués</strong> : trois listes. Chaque ligne est une adresse, un numéro de téléphone (<code>+33 1 99 00 12 34</code>, écrit comme vous voulez), ou un motif avec <code>*</code> : <code>*@example.org</code> pour tout le monde là-bas, <code>+33899*</code> pour tout numéro qui commence ainsi. Personne n’est bloqué pour partager un serveur ou un domaine avec quelqu’un d’autre.</li>
+<li><strong>La liste d’une personne</strong> se choisit sur sa fiche (<a href="#a-persons-sheet">plus bas</a>), et <strong>celle d’un groupe</strong> est une de vos exceptions.</li>
+<li><strong>Adresses, numéros et domaines nommés comme contacts</strong> : une ligne, montrée seulement quand il y en a, pour ce qu’une version plus ancienne, une fiche ou un déblocage a nommé comme vos contacts hors de vos carnets d’adresses. Appuyez dessus pour les lire ; retirez-en un pour qu’il soit jugé comme tous les autres.</li>
+</ul>
+<p><strong>De la personne à la liste</strong> : le choix propre d’une personne vient d’abord (son adresse ou son numéro, puis sa fiche), puis ses groupes, puis un domaine ou le début d’un numéro ; puis vos contacts ; tout le reste est un inconnu. <strong>Vos proches</strong> passent avant tout cela sauf ce qui restreint : quelqu’un que vous avez mis à la main sur Sûrs ou Vos contacts est sur leur ligne dès que vous l’ajoutez à Vos proches, tandis que Restreints ou Bloqués, sur sa fiche, une adresse ou un numéro, le retient encore ; un groupe ou un domaine que vous avez bloqué le bloque encore. Une personne de vos proches compte comme sûre partout ailleurs dans Sioul (le Porche, le filtre à indésirables) ; seule cette page lui donne une ligne à elle. <strong>La preuve d’abord</strong> : un courriel qui échoue à ses vérifications est pesé comme celui d’un inconnu, et un courriel falsifié est mis de côté, même quand il prétend venir d’un expéditeur sûr. Un appel que votre réseau dit n’avoir pas pu vérifier n’est jamais pris pour celui d’une personne de vos proches : il est filtré comme celui d’un inconnu.</p>
+<h2 id="by-time">Ce qui vient quand, en détail<a class="headerlink" href="#by-time" title="Permanent link">&para;</a></h2>
+<figure>
+  <a href="../assets/screens/fr/attention-table.png" title="Ouvrir l’image en grand"><img alt="Ce qui vous joint, Ce qui vient quand, en détail, déplié : un tableau, les lignes de haut en bas par groupes (Courriels, Appels, Messages, Ce que vous avez réglé ou demandé, Rappels, Votre journée, Sites), les sept moments et les deux couches de gauche à droite, Travail marqué comme maintenant, chaque case un mot ; un point sur les cases qu’une exception décide." loading="lazy" src="../assets/screens/fr/attention-table.png" /></a>
+<br />
+<figcaption>Ce qui vient quand, en détail : chaque ligne à chaque moment, en lecture seule.</figcaption>
+</figure>
+<p>Le tableau entier, replié sous le reste : de haut en bas, chaque ligne (les cercles des courriels, des appels et des messages, puis les sortes de Sioul qui agissent sur cet appareil) ; de gauche à droite, les sept moments et les deux couches, ceux de maintenant en gras. Chaque case est un mot, et rien ne s’y règle : un appui sur une case dit quelle ligne en décide, « Décidé par la règle habituelle pour Sûrs. » ou « Décidé par votre exception : Les courriels de vos contacts : quand vous ne dormez pas. », et propose <strong>Ajouter une exception pour ceci…</strong>, qui ouvre la carte remplie avec cette ligne. Un point marque les cases qu’une exception décide. Sur un téléphone, une ligne par rangée avec son mot pour maintenant ; un appui ouvre ses neuf moments, chacun disant la même chose. Une ligne sous le tableau dit ce que veut dire chaque mot.</p>
+<figure>
+  <a href="../assets/screens/fr/attention-decided.png" title="Ouvrir l’image en grand"><img alt="Une case de Ce qui vient quand, en détail, appuyée : sa ligne et son moment, Vos contacts · Loisirs, « Décidé par la règle habituelle pour Vos contacts. », et Ajouter une exception pour ceci…." loading="lazy" src="../assets/screens/fr/attention-decided.png" /></a>
+<br />
+<figcaption>Quelle ligne décide d’une case.</figcaption>
+</figure>
+<h2 id="sioul-s-own">Les avis de Sioul<a class="headerlink" href="#sioul-s-own" title="Permanent link">&para;</a></h2>
+<p>Les avis de Sioul n’ont pas de partie à eux : ce que fait chacun, comme Sioul le fait, est ci-dessous, et leurs lignes sont dans Ce qui vient quand, en détail. Pour en changer un, ajoutez une exception : <strong>Quoi</strong>, un des avis de Sioul ; <strong>Quand cela vous joint</strong>, les mots qui lui vont, ou vos propres moments. « Les rappels avant un événement : jamais. » « Les prises : tout de suite pendant le travail, les démarches, les loisirs, les repas et une pause ; plus tard pendant le sommeil. » « Les nouveaux courriels : jamais dits ; ils attendent sur le Porche. » (une notification discrète pour chaque lot de courriels qui arrive maintenant, un clic ouvrant son message, sauf si vous dites jamais) ; « Les infolettres et listes de diffusion : dites comme les autres courriels. » (pas dites sauf si vous le dites).</p>
+<p>Chaque notification vient une fois, jamais répétée. Ce que fait chaque type, sauf si vous changez sa ligne :</p>
+<ul>
+<li><strong>Les codes et liens que vous venez de demander à un site</strong> : tout de suite, à tout moment, sommeil et pause compris, même depuis l’adresse automatique d’un site : le code, avec <strong>Copier le code</strong> sous Linux, et combien de temps il reste valable ; elle reste jusqu’à ce que le code soit copié, expire ou que son courriel soit lu. Sur Android, la carte s’affiche sur le Porche et sur l’écran d’accueil, et une notification à faire l’accompagne (<a href="#to-know-or-to-do">plus bas</a>). Un code ou une validation dans une autre application n’est jamais retenu non plus, celui d’un SMS venu d’un numéro court compris, et celui envoyé dans une conversation dont Sioul retient déjà la notification arrive aussi (tant que vous vous servez de votre téléphone, depuis Android 11, Sioul regarde à nouveau ce qu’il retient) ; un numéro que vous avez bloqué reste retenu, quoi que dise son SMS. Quand l’un des modes « Ne pas déranger » de Sioul rend cette application silencieuse, Sioul sonne une fois avec sa propre notification du code, une fois toutes les deux minutes pour le même expéditeur (sous le seul mode « Ne pas déranger » de votre téléphone, rien de Sioul ne sonne), et vos ordinateurs disent qu’un code est arrivé sur votre téléphone. Voir <a href="porch.html#codes-and-links-come-at-once">Le Porche</a>.</li>
+<li><strong>Les prises</strong> : une notification par prise, dans la demi-heure qui suit son heure, avec <strong>Prise</strong>, à tout moment, sommeil compris, sauf si vous les retenez pendant le sommeil ou une pause (<a href="#doses">plus bas</a>). Voir <a href="health.html#reminders">La santé</a>.</li>
+<li><strong>Le réveil</strong>, sur Android : toujours (<a href="health.html#meals-rest-and-sleep">La santé</a>).</li>
+<li><strong>Les alarmes d’un événement</strong>, à leur heure : tout de suite, et la nuit ou pendant le temps libre quand l’événement lui-même y tombe. Sur un ordinateur, et sur un téléphone où Sioul les fait sonner. Là où l’application d’agenda de votre téléphone les fait sonner, les modes de Sioul ne les laissent passer que là où cette ligne dit <strong>Tout de suite</strong> (une pause, comme d’habitude) : là où elle dit plus tard, ou quand l’événement y tombe, Android les garde silencieuses dans le volet, et elles ne sonnent jamais ensuite. Sous « Ne pas déranger » hors du temps de travail, elles restent silencieuses aussi : Android ne distingue pas l’alarme d’un agenda de travail, qui attend alors, d’une autre.</li>
+<li><strong>Les rappels avant un événement</strong> : un quart d’heure avant un événement qui prend votre temps et son temps pour se préparer et y aller, sauf si vous le changez (<a href="agenda.html#reminders">L’agenda</a>) ; aucun de lui-même pour un événement qui vous laisse libre, ni pour l’agenda d’une autre personne ; une sortie, avec un trajet avant elle ou une liste encore à cocher, est rappelée une fois à sa place : « Partir dans 15 minutes pour Médecin (14:00) ». Chaque appareil dit les siens. La veille d’un événement, rien : le Porche et l’agenda montrent le lendemain.</li>
+<li><strong>Les dates demandées, les attentes finies, les paiements, les papiers et contrats à renouveler</strong> : une fois chacun, sur un ordinateur, pendant les moments éveillés (<a href="settings.html#reminders">Les paramètres</a>).</li>
+<li><strong>Votre chiffre d’affaires et ses seuils</strong>, comme les dates sont dites, sur l’ordinateur dont vous vous servez : une fois quand votre chiffre d’affaires atteint 80 % du seuil de la franchise en base de TVA ou du plafond du régime micro (« Votre chiffre d’affaires approche du seuil de la franchise en base de TVA »), une fois quand il en dépasse un (« La TVA s’applique à partir du 1er janvier 2027 » ; « Votre chiffre d’affaires a dépassé le plafond du régime micro »), et une fois quand il dépasse le seuil majoré de la franchise (« La TVA s’applique à partir d’aujourd’hui, 14 octobre 2026 »), qui est une chose à faire (<a href="#to-know-or-to-do">plus bas</a>) ; un paiement qui dépasse les deux seuils à la fois ne dit que le seuil majoré. Au premier démarrage d’une nouvelle année, ce qui prend effet le 1er janvier : « À partir d’aujourd’hui, la TVA s’applique » quand l’année passée a dépassé le seuil de la franchise, « À partir d’aujourd’hui, le régime micro prend fin » après deux années au-dessus de son plafond, chacune une chose à faire. Chacune n’est dite que sur un appareil, et jamais comme nouvelle sur un autre ; une chose à faire reste jusqu’à ce qu’elle soit faite, et revient à chaque démarrage de Sioul d’ici là. Un clic ouvre vos budgets (<a href="budgets.html#the-declaration">La déclaration</a>) ; le régime de TVA se change dans Paramètres ▸ Factures, sous <strong>Plus</strong>, <strong>Régime de TVA, à partir d’un jour</strong> (<a href="settings.html#invoices">Paramètres ▸ Factures</a>).</li>
+<li><strong>Les repas, les siestes et la nuit</strong> : deux avis au plus pour chacun, chacun une fois ; aucun pendant une réunion, aucun pendant le sommeil, une pause ou le temps libre (<a href="health.html#meals-rest-and-sleep">La santé</a>).</li>
+<li><strong>La pause pour bouger</strong>, toutes les 45 minutes sauf si vous le changez, pendant les moments éveillés, quand vous êtes à l’ordinateur (<a href="health.html#moving">La santé</a>) ; <strong>« Les heures de travail sont finies »</strong>, une fois, à la fin de vos heures, jamais pendant le travail lui-même (<a href="tasks.html#the-end-of-the-day">Les tâches</a>).</li>
+<li><strong>Le temps qui court</strong> : tant qu’une séance de concentration tourne, sous Linux et sur Android, avec <strong>Pause</strong> et <strong>Arrêter</strong> (<a href="time.html#where-time-comes-from">Le temps</a>).</li>
+<li><strong>Vos sites</strong>, sur un ordinateur : ce qu’ils notifient attend, puis vient en une seule notification aux heures de regroupement, pour les sites de ces heures-là. Un site en <strong>Temps réel</strong>, et un appel dans un site, viennent tout de suite (<a href="sites.html#notifications-at-your-pace">Les sites</a>).</li>
+<li><strong>Les autres applications</strong>, sur Android : leurs automates reviennent aux heures de regroupement ; les applications que vous réglez sur <strong>Tout de suite</strong> arrivent tout de suite pendant les moments éveillés (<a href="#other-apps-on-a-phone">plus bas</a>).</li>
+</ul>
+<p><strong>Fixes</strong>, grisées, pour votre sécurité ; appuyez sur l’une pour lire pourquoi :</p>
+<ul>
+<li><strong>Les prises</strong> : tout de suite, sauf pendant le sommeil et une pause, où vous pouvez les retenir jusqu’à votre réveil ou votre retour. Jamais « Pas du tout ».</li>
+<li><strong>Les codes que vous avez demandés</strong> : tout de suite, à toute heure, par courriel comme par SMS ; aucun réglage ne les retient. Vous venez de le demander, et un code ne vaut que quelques minutes.</li>
+<li><strong>Les alarmes d’un événement</strong> : tout de suite pendant une pause et « Ne pas déranger », comme les deux le promettent.</li>
+<li><strong>Le réveil</strong> : toujours.</li>
+</ul>
+<h3 id="to-know-or-to-do">À savoir, ou à faire<a class="headerlink" href="#to-know-or-to-do" title="Permanent link">&para;</a></h3>
+<p>Sur un ordinateur, chaque notification de Sioul parle d’une chose, et un clic dessus ouvre cette chose : le courriel, le courriel du code, l’événement à son heure, la tâche, la question du repas, Où j’en suis, le site et sa conversation. La fenêtre vient devant, même cachée derrière les autres. Sous Windows, une notification qui a quelque chose à ouvrir vient de l’icône de Sioul dans la zone de notification, et un clic dessus ouvre cette chose ; sous macOS, une notification n’a pas de bouton, et un clic fait venir Sioul devant.</p>
+<ul>
+<li><strong>À savoir</strong> : la pause pour bouger, un repas, la nuit, « Les heures de travail sont finies », une date, une attente, un paiement, un papier, votre chiffre d’affaires qui approche ou dépasse un seuil, l’heure de partir pour un événement, les nouvelles de vos sites et le message d’un site, les nouveaux courriels. Chacune s’en va après <strong>5 minutes</strong> (<strong>Les notifications pour information durent</strong>, sous Les notifications sur cet ordinateur, de 1 à 60 minutes) et ne laisse pas de trace parmi les notifications de votre bureau ; l’heure de partir reste jusqu’au début de l’événement. Une à la fois : un nouveau « Un moment pour bouger » prend la place du précédent, l’avis d’un repas à son heure celle de son avis d’avant, le message suivant d’une conversation celle du précédent. Elles ne viennent que quand vous êtes à l’ordinateur (une touche ou la souris dans les dix dernières minutes, la session déverrouillée), et jamais pendant une pause ou « Ne pas déranger », sauf les nouveaux courriels d’une personne qui passe toujours, qui les passent comme le dit sa ligne, comme sur un téléphone. Elles attendent alors, et viennent à votre retour ou à la fin de « Ne pas déranger », tant qu’elles ont un sens : une date, un paiement, un papier ou un nouveau courriel jusqu’à la fin de sa journée (celle d’un seuil revient la prochaine fois que Sioul regarde, jusqu’à ce qu’elle soit dite), la fin du travail jusqu’à la fin de votre soirée, l’heure de partir jusqu’au début de l’événement ; la pause pour bouger, l’avis d’avant un repas et le message d’un site s’en vont (le Porche garde les messages de vos sites). Celle qu’un autre appareil a dite entre-temps (votre téléphone, pendant que personne n’était à un ordinateur : un repas, la nuit, la fin du travail) n’est pas redite ici, ni sur le téléphone une fois qu’un ordinateur l’a dite.</li>
+<li><strong>À faire</strong> : un code ou un mot de passe temporaire, une prise, l’alarme d’un événement, un appel dans un site. Chacune reste jusqu’à ce que ce soit fait : le code copié, expiré ou son courriel lu, sur n’importe quel appareil ; la prise notée ; l’appel fini. Un clic dessus ouvre sa chose et, sous Plasma et GNOME, la laisse en place avec ses boutons ; une fois passée dans la liste des notifications de votre bureau, un clic là l’ouvre encore. Seules celles-ci, et les nouveaux courriels d’une personne qui passe toujours, passent « Ne pas déranger », quand leur ligne le dit : Sioul en décide seul, rien à cocher dans les paramètres de votre bureau. La notification de votre chiffre d’affaires au-delà du seuil majoré de la franchise en base de TVA est à faire aussi : elle reste jusqu’à ce que votre régime de TVA dise la TVA à partir de ce jour-là (<a href="settings.html#invoices">Paramètres ▸ Factures</a>), mais elle vient comme une date, et attend pendant une pause ou « Ne pas déranger ».</li>
+</ul>
+<p>Après un redémarrage de Sioul (une mise à jour), ses notifications d’avant sont retirées, et un code encore valable revient.</p>
+<p>Sur un téléphone, les notifications de Sioul sont des deux mêmes types, chacun dans son canal dans les paramètres d’Android : <strong>À savoir</strong> (sans son, sans bannière) et <strong>À faire</strong> (avec son son ; <strong>À faire pendant une pause</strong> passe les modes de Sioul quand sa ligne le dit).</p>
+<ul>
+<li><strong>Ce qui est à savoir dure 5 minutes à partir du moment où vous pouviez le voir</strong> : tout de suite si vous vous servez du téléphone, sinon à partir de son prochain déverrouillage ; jamais plus longtemps qu’il n’a de sens (l’heure de partir jusqu’au début de l’événement, un repas tant qu’il dure).</li>
+<li><strong>Un appui sur une notification, ou sur l’un de ses boutons, ouvre sa chose dans Sioul</strong>, même quand Sioul ne tournait pas. Un appui que Sioul n’a pas pu ouvrir dans les cinq minutes n’ouvre plus rien ensuite.</li>
+<li><strong>Les nouveaux courriels</strong> ont un bouton pour chaque courriel qu’ils nomment, trois au plus ; un appui ouvre le premier.</li>
+<li><strong>Un code</strong> vient en notification à faire, avec <strong>Copier le code</strong> et <strong>Ouvrir le courriel</strong> ; sur l’écran verrouillé, son titre seul, jamais le code, quel que soit le réglage du téléphone, et ses boutons seulement une fois le téléphone déverrouillé. Elle sonne à chaque code, une fois toutes les deux minutes pour le même expéditeur : les suivantes arrivent sans son, dans le volet des notifications. Elle s’en va une fois le code copié, expiré, ou son courriel lu sur n’importe quel appareil.</li>
+<li><strong>La fin du travail, la nuit et vos repas</strong> ne viennent sur le téléphone que quand vous n’êtes devant aucun de vos ordinateurs ; sinon ils viennent sur l’ordinateur. <strong>La pause pour bouger</strong> ne vient jamais sur un téléphone.</li>
+<li><strong>L’alarme propre à un événement</strong> sonne dans l’application d’agenda de votre téléphone, pas dans Sioul, quand une application d’agenda y synchronise des agendas (une application qui est un agenda, et un compte qui y synchronise des agendas : DAVx⁵, un compte Google ou Murena…). Sinon, Sioul la fait sonner, comme avant. Sioul dit une fois ce qu’il a trouvé ; si vous aviez rendu muettes les notifications de votre agenda parce que Sioul les faisait sonner aussi, son avis a un bouton pour les réactiver.</li>
+<li><strong>La notification de Sioul en arrière-plan</strong> dit seulement « Sioul tient vos appareils à jour », et n’en regroupe aucune autre : chaque notification de Sioul reste à part dans le volet.</li>
+</ul>
+<h3 id="doses">Les prises<a class="headerlink" href="#doses" title="Permanent link">&para;</a></h3>
+<p>Du coucher au réveil, et pendant une sieste, les prises viennent sauf si vous le changez : c’est vous qui avez réglé leurs heures, et une prise à 05:00 est faite pour vous réveiller.</p>
+<ul>
+<li><strong>Pendant le sommeil ou une pause</strong> : une exception, <strong>Quoi</strong> les prises, <strong>Quand cela vous joint</strong> vos propres moments, <strong>Plus tard</strong> au Sommeil ou à la Pause. Plus tard, le rappel de chaque prise vient à votre réveil ou à votre retour, une fois, et la question sur les prises dues pendant que Sioul était fermé aussi. Tous les autres moments sont fixés à tout de suite : Sioul ne retient jamais une prise sans ce choix.</li>
+<li><strong>Sans nuit réglée</strong> dans Paramètres ▸ Heures, rien n’écarte les notifications la nuit : le Porche la demande dans une carte (<a href="hours.html#sleep">Les heures</a>).</li>
+</ul>
+<h3 id="the-gathered-times">Les heures de regroupement<a class="headerlink" href="#the-gathered-times" title="Permanent link">&para;</a></h3>
+<p>Ce qui vous joint ▸ <strong>Les autres applications de ce téléphone</strong> (sur un ordinateur, <strong>Les notifications sur cet ordinateur</strong>) ▸ <strong>Regroupées à</strong> : 09:00, 13:00 et 18:00, sauf si vous en réglez d’autres. Trois par jour ont le plus aidé dans un essai sur le terrain (Fitz et al. 2019).</p>
+<ul>
+<li><strong>Sur un ordinateur</strong>, une seule notification dit alors lesquels de vos sites ont du nouveau, pour les sites de ces heures-là, sur l’ordinateur où vous êtes, avec <strong>Ouvrir le Porche</strong>. Avec une exception qui fait venir les nouvelles regroupées de vos sites quand vous ne dormez pas, rien n’est regroupé : les nouvelles de chaque site viennent à leur arrivée, pendant le travail, les démarches, les loisirs et les repas ; avec une qui dit jamais, aucune notification regroupée n’est faite.</li>
+<li><strong>Sur Android</strong>, les notifications des automates des autres applications reviennent alors.</li>
+<li><strong>Les courriels</strong>, sur chaque appareil, des personnes dont la ligne dit alors <strong>Aux heures de regroupement</strong> (celle d’un cercle, les heures propres à une personne, une exception) : ils sont sur le Porche dès leur arrivée, et une seule notification les nomme à la prochaine heure de regroupement, sur l’appareil dont vous vous servez. Un courriel arrivé dans les deux minutes après une heure de regroupement vient avec elle, de même qu’un courriel arrivé sur votre serveur avant elle mais récupéré plus tard ; ce qui attendait est dit au premier coup d’œil de votre appareil qui la suit, aussi tard soit-il (un ordinateur en veille à ce moment-là, un téléphone en retard), jamais reporté à la suivante. Sous ne pas déranger ou pendant un moment pour vous, où la ligne montre les courriels sans les dire, rien n’est dit ; ils viennent à l’heure de regroupement suivante. Les notifications des repas gardent les leurs.</li>
+<li><strong>Une heure de regroupement</strong> qui tombe pendant que leur ligne dit plus tard est sautée : ce qui attend vient à la suivante.</li>
+</ul>
+<h2 id="exceptions">Ce qui est propre à chaque personne et à chaque source<a class="headerlink" href="#exceptions" title="Permanent link">&para;</a></h2>
+<p>Certaines personnes et certaines sources ont des choix à elles, à côté de vos cercles : les personnes qui passent toujours, les propres moments d’une personne, chaque autre application et conversation sur un téléphone, le temps réel d’un site, le rappel d’un événement, le jour d’un repas. Les propres moments d’une personne, d’une application et d’une conversation sont des exceptions, listées avec les autres ; le temps réel d’un site, le rappel d’un événement et le jour d’un repas gardent leur place sur la chose elle-même (<a href="#sites-events-health">plus bas</a>).</p>
+<h3 id="always-through">Passent toujours<a class="headerlink" href="#always-through" title="Permanent link">&para;</a></h3>
+<p>Les personnes qui doivent toujours vous joindre : un aidant, le cabinet de votre médecin, l’école de votre enfant. Une seule liste pour tous vos appareils, gardée scellée dans votre dossier de partage : vos carnets d’adresses peuvent différer d’un appareil à l’autre ; la liste, non.</p>
+<p>Elle se trouve sous Ce qui vous joint ▸ <strong>Qui est dans quel cercle</strong>, à côté de vos trois listes ; sa phrase de la règle habituelle dit toujours. Comme Sioul le fait maintenant : leurs appels sonnent et leurs messages arrivent à tout moment, sommeil et pauses compris ; leurs courriels arrivent tout de suite, mais s’affichent sans notification pendant votre sommeil ou une pause ; « Ne pas déranger » ne les retient pas. Vous pouvez leur donner moins par une exception sur Passent toujours, pour les courriels, les appels ou les messages ; dans vos propres moments, <strong>Comme leur liste</strong> leur donne les moments de leur propre liste à un moment.</p>
+<ul>
+<li><strong>Ajouter vos expéditeurs sûrs</strong> : chaque personne de votre liste Sûrs, avec le nom et les numéros de sa fiche quand une fiche les a. Un motif comme <code>*@example.org</code> ne nomme personne : il est laissé de côté, et Sioul le dit.</li>
+<li><strong>Ajouter un contact…</strong> : depuis vos carnets d’adresses, par un nom, un numéro ou une adresse.</li>
+<li><strong>Ajouter quelqu’un à la main</strong> : un nom, des numéros et des adresses, un par ligne.</li>
+<li><strong>Modifier</strong>, <strong>Retirer de la liste</strong>.</li>
+</ul>
+<p>Quelqu’un ajouté de nouveau par l’une de ses adresses, l’un de ses numéros ou sa fiche reste une seule personne. Sous chaque nom, Sioul dit ce qui manque : « Pas de numéro : ses appels et messages ne peuvent pas passer. » ; « Pas d’adresse : ses courriels ne sont pas notifiés pendant “Ne pas déranger”. » <strong>Le blocage l’emporte sur Passent toujours</strong> : bloquer quelqu’un le retire de la liste, et mettre sur la liste quelqu’un de bloqué le retire des bloqués ; la ligne d’état le dit. La fiche d’une personne fait les deux au même endroit (<a href="#a-persons-sheet">plus bas</a>).</p>
+<p>Sur Android, son propre mode « Ne pas déranger » ne nomme aucune liste : les modes de Sioul laissent passer, autant qu’Android peut le dire, ce que la matrice laisse passer à ce moment (<a href="#what-each-system-does">Ce que fait chaque système</a>). Dans Paramètres ▸ Appareils, la carte de ce téléphone, <strong>« Ne pas déranger » sur ce téléphone</strong> ▸ <strong>En favori sur ce téléphone</strong> dit qui, sur votre liste, n’y est pas en favori, avec <strong>Ouvrir son contact</strong>, pour le mettre en favori, ou <strong>Ajouter aux contacts</strong>.</p>
+<p><strong>Les contacts favoris passent toujours, dans les deux sens</strong> (un interrupteur au-dessus de la liste, désactivé tant que vous ne l’activez pas) : un contact en favori sur un téléphone, ou sur un serveur qui garde les favoris (Nextcloud le fait), rejoint la liste sur chaque appareil, et chaque personne de la liste est mise en favori là où se trouve son contact. Sioul écrit le favori et rien d’autre d’un contact ; sur un téléphone, Android demande d’abord si Sioul peut modifier vos contacts (<strong>Modifier les contacts</strong>, dans Ce qu’Android doit permettre). Sous chaque nom, la liste dit où la personne est en favori, et où elle ne peut pas l’être. Rien ne change tant que vous ne le changez pas, et Sioul ne devine jamais :</p>
+<ul>
+<li>Quelqu’un ne quitte la liste que si vous retirez un favori que Sioul a mis, tant qu’aucun autre de ses contacts n’y est encore en favori. Un favori que vous avez mis vous-même et que vous retirez ne retire personne : retirez la personne de la liste dans Sioul.</li>
+<li>Des favoris qui disparaissent à deux ou plus à la fois (un compte synchronisé de nouveau, un téléphone restauré) ne retirent personne : une notification les nomme, et la liste reste à vous de changer.</li>
+<li>Un contact que Sioul n’a pas pu lire cette fois, un numéro que deux contacts ou deux personnes partagent, un contact dont le numéro a changé : rien ne change, et la liste dit combien de contacts n’ont pu être rattachés à une seule personne. Un carnet d’adresses dont le serveur n’a encore montré aucun favori est nommé aussi : mettez-y un contact en favori, et Sioul tient ses favoris au même point dès lors.</li>
+<li>Désactivé, l’interrupteur oublie ce que chaque endroit tenait ; réactivé, il ajoute et met en favori, et ne retire personne.</li>
+</ul>
+<p><strong>Vos proches ne sont pas mis en favori.</strong> Là où Sioul filtre les appels sur un téléphone, leurs appels sonnent comme le dit leur ligne, sous « Ne pas déranger » aussi : les modes de Sioul laissent passer vos contacts et le filtrage décide. Là où il ne filtre pas, le mode « Ne pas déranger » d’Android retient leurs appels comme ceux de tout contact, et la carte de ce téléphone dans Paramètres ▸ Appareils le dit, avec les deux façons d’en sortir : activer le filtrage des appels sur ce téléphone, ou mettre cette personne dans Passent toujours. Un favori laisserait aussi sonner leurs messages la nuit, que leur ligne retient jusqu’au matin.</p>
+<h3 id="other-apps-on-a-phone">Les notifications des autres applications, sur Android<a class="headerlink" href="#other-apps-on-a-phone" title="Permanent link">&para;</a></h3>
+<p>Sur Android, Sioul peut retenir les notifications des autres applications jusqu’à leur moment, comme il retient vos courriels. La carte de ce téléphone dans Paramètres ▸ <strong>Appareils</strong> le met en place : <strong>Ce qu’Android doit permettre</strong> demande à Android l’accès aux notifications, et <strong>Paramètres restreints d’Android</strong> aide quand Android grise cet interrupteur pour un Sioul installé depuis un fichier ; <strong>Notifications des autres applications</strong> liste les applications qui ont commencé à sonner avant que Sioul les retienne (<a href="settings.html#this-phone">La carte d’un téléphone</a>) ; la retenue elle-même s’active dans Ce qui vous joint ▸ <strong>Les autres applications de ce téléphone</strong>.</p>
+<ul>
+<li><strong>Les messages entre personnes</strong> (SMS, discussions, applications de courriel, un appel manqué) viennent quand la personne qui a écrit peut vous joindre maintenant : sa ligne <strong>Messages</strong> ; celle de <strong>Courriels</strong> pour une application de courriel, celle d’<strong>Appels</strong> pour un appel manqué.</li>
+<li><strong>Qui a écrit</strong> : quelqu’un que vous ne connaissez pas, c’est un numéro ou une adresse que Sioul peut lire et qu’aucun carnet d’adresses ne connaît. Quand Sioul ne peut pas savoir qui a écrit (une application de discussion qui ne donne qu’un nom, comme Signal, ou un téléphone où Sioul ne peut pas lire vos contacts), le message vient comme celui d’un de vos contacts : tout de suite pendant les moments éveillés, jamais retenu comme celui d’un inconnu. Le nom d’un contact restreint ou bloqué retient toujours comme le sien. Laissez Sioul lire vos contacts, pour qu’il sache qui écrit.</li>
+<li><strong>Les notifications des automates</strong> (boutiques, actualités, réseaux sociaux, les sites de votre navigateur, un SMS d’un numéro court) reviennent aux heures de regroupement.</li>
+<li><strong>Les messages des personnes ne sont retenus que si vous le dites</strong> : dans Ce qui vous joint ▸ Les autres applications de ce téléphone, sous <strong>Retenir les notifications des autres applications jusqu’à leur heure</strong>, <strong>Retenir aussi les messages des personnes, selon qui écrit et quand</strong>. Décoché, le message d’une personne arrive tout de suite, sauf d’une personne que vous avez bloquée, d’une conversation réglée sur regroupé ou jamais, et des personnes, conversations et applications auxquelles vous avez donné leurs propres heures. Un nouveau téléphone commence décoché ; un téléphone où vous aviez déjà choisi quelque chose pour les autres applications continue de les retenir comme avant. Coché, laissez Sioul lire vos contacts : c’est ainsi qu’il sait qui écrit.</li>
+<li><strong>Viennent toujours</strong> : les appels et les alarmes ; ce qui est en cours (musique, appel, navigation, téléchargement) ; les rappels et événements que vous avez mis dans d’autres applications ; les codes, et les connexions ou paiements à approuver, sauf d’un numéro que vous avez bloqué ; les notifications de Sioul.</li>
+<li><strong>Une notification retenue revient entière</strong>, avec son propre toucher et ses actions. Sioul n’en supprime aucune et ne touche jamais à « en train d’écrire » ; il ne répond, ou ne marque comme lu, que ce que vous demandez depuis un ordinateur, par la réponse ou le « Marquer comme lu » de la notification elle-même (<a href="#messages-on-your-computers">plus bas</a>).</li>
+<li><strong>Sur le Porche</strong>, une ligne dit ce qui attend : « Notifications retenues jusqu’à 13:00 : Discord, Le Monde et deux autres applications. »</li>
+<li><strong>Dans les notifications du téléphone aussi</strong> : tant que Sioul retient quelque chose qui viendra, une ligne sans son parmi les notifications d’Android le dit, comme le Porche : « Notifications retenues jusqu’à 13:00 : Signal et Shop. » Les noms des applications seulement, jamais qui a écrit. <strong>Afficher maintenant</strong> laisse tout passer d’un coup, sauf ce que vous avez bloqué et les conversations réglées sur <strong>Jamais</strong> ; il n’est pas proposé pendant une pause. Un toucher ouvre la carte de ce téléphone dans Sioul. Dans Ce qui vous joint ▸ Les autres applications de ce téléphone, <strong>Dire dans les notifications du téléphone ce que Sioul retient</strong> la retire.</li>
+<li><strong>Le message d’une personne qui a attendu revient sans son propre son, et Sioul le dit une fois</strong>, avec un son, sur toutes les versions d’Android : « Quatre messages ont attendu : Signal et WhatsApp. » Seuls comptent les messages qui auraient sonné. Il s’en va au bout de dix minutes, ou au toucher, qui ouvre l’application quand tous viennent de la même. Ce que vous laissez passer vous-même (<strong>Afficher maintenant</strong>, Joignable, <strong>Laisser passer ce que retient votre téléphone</strong>) revient sans lui : vous regardez.</li>
+<li><strong>Après un redémarrage du téléphone</strong>, Android oublie ce qu’il retenait. Une minute après le démarrage, Sioul dit ce qui a été perdu, sans son : « Avant le redémarrage, Sioul retenait deux notifications de Signal : ouvrez l’application pour les lire. » Les messages sont toujours dans leur application.</li>
+<li><strong>Ce que Sioul regroupe revient sans son.</strong> À partir d’Android 13 QPR1 (décembre 2022), et sur Android 10, une notification retenue sonne de nouveau en revenant. Alors, à chaque heure de regroupement, Sioul ramène lui-même les notifications des automates, sous l’indication d’Android qui fait taire les notifications, quelques secondes au plus, et jamais à l’heure de l’un de ses propres rappels ou de ses prises, relues juste avant. Sur Android 11, 12 et la première version de 13, un retour ne fait de toute façon aucun son, et rien n’y change. De même pour ce que vous laissez passer vous-même (Joignable, <strong>Laisser passer ce que retient votre téléphone</strong>). Le message d’une personne revient à son heure de la même façon, et Sioul le dit une fois (plus haut). Si l’alarme de Sioul ne vient jamais, Android les ramène quelques minutes plus tard, avec leur son : rien n’est perdu.</li>
+<li><strong>Le premier son</strong> : Android commence à faire sonner une notification avant que Sioul la voie, et l’arrête dès que Sioul la retient, un instant plus tard. Pour épargner même cet instant : lié à votre ordinateur, Sioul rend silencieuses lui-même les applications qu’il regroupe : Paramètres ▸ Appareils ▸ la carte de ce téléphone ▸ <strong>Notifications des autres applications</strong> ▸ <strong>Laisser Sioul les rendre silencieuses</strong>, puis choisissez dans la liste d’appareils d’Android l’ordinateur vers lequel Sioul relaie les notifications de votre téléphone : en Bluetooth s’il est appairé à votre téléphone, sinon le réseau Wi-Fi qu’il utilise. Seulement les canaux qui ont sonné pendant que Sioul retenait la notification d’un automate, et ceux que vous désignez avec <strong>Rendre silencieux</strong> ; les discussions, les SMS et le courrier gardent leur son, pour que sonnent les personnes laissées passer, et un canal qui a porté un jour un code, un paiement ou une connexion à approuver ou un rappel garde aussi le sien. Android attache deux choses de plus au lien : Sioul peut ouvrir sa fenêtre depuis l’arrière-plan, et, à partir d’Android 15, Android ne cache plus à Sioul les codes à usage unique ; Sioul les lit sur votre téléphone seulement, pour les laisser passer tout de suite, et n’en envoie jamais les mots à vos ordinateurs. Chaque changement apparaît dans les paramètres d’Android comme le vôtre. Une application que Sioul n’a pas vue depuis un mois garde le silence que Sioul lui a donné, jusqu’à ce que vous la régliez sur tout de suite ou sur messages entre personnes. <strong>Rendre le son</strong>, à côté d’une application, rétablit ses canaux tels qu’ils étaient ; <strong>Arrêter, et rendre tous les sons</strong> les rétablit tous et laisse aller le lien. Sans le lien (un téléphone qui ne le propose pas, ou si vous préférez ne pas le faire), <strong>Rendre silencieux</strong> ouvre la page de chaque canal dans Android, pour que vous l’y rendiez silencieux.</li>
+<li><strong>Avant de désinstaller Sioul</strong>, appuyez sur <strong>Arrêter</strong>, puis attendez que cette section dise que tous les sons sont rendus (Sioul a besoin de l’accès aux notifications pour cela) : Android ne prévient aucune application qu’on la désinstalle, et les canaux que Sioul a rendus silencieux le resteraient. Pour le défaire à la main : paramètres d’Android ▸ Applications ▸ l’application ▸ Notifications, puis le son de chaque canal.</li>
+</ul>
+<p>Dans la carte de ce téléphone dans Paramètres ▸ Appareils, sous <strong>Chaque application, conversation et site, selon le moment</strong>, à mesure que chaque application, conversation et site paraît :</p>
+<ul>
+<li><strong>Chaque application</strong> : <strong>Notification par notification</strong> (l’habituel : les messages selon qui les écrit, le reste regroupé), <strong>Messages entre personnes</strong>, <strong>Un automate : regroupées</strong>, ou <strong>Tout de suite</strong>, aux moments que dit la ligne <strong>Applications réglées sur Tout de suite</strong>, dans Ce qui vient quand, en détail. Une application dont les notifications ne peuvent pas attendre (un trajet, une livraison à votre porte, l’application d’un médecin ou d’une pharmacie) : <strong>Tout de suite</strong>. <strong>Pour</strong> : le travail, vos démarches ou les loisirs, comme pour une adresse ; à toute heure sauf si vous choisissez.</li>
+<li><strong>Chaque conversation</strong> : <strong>Selon qui écrit</strong> ; <strong>Passe toujours</strong>, à tout moment, sommeil, pauses et « Ne pas déranger » compris (le groupe de l’école, par exemple) ; <strong>Regroupée avec les automates</strong> ; ou <strong>Jamais</strong>, retenue pour de bon. Un groupe est jugé selon sa propre ligne tant que vous ne choisissez pas. Sioul laisse passer une conversation, jamais un nom : dans les discussions, chacun choisit son nom.</li>
+<li><strong>Une conversation qui passe toujours, pendant les modes de Sioul</strong> : Sioul n’en retient rien, mais le mode « Ne pas déranger » du téléphone, que Sioul active pour une pause, le temps libre et « Ne pas déranger », ne laisse sonner une conversation que si elle est marquée <strong>Prioritaire</strong> dans Android (Android 11 et plus récent). <strong>La rendre prioritaire dans Android</strong>, à côté de la conversation, ouvre sa page dans Android : choisissez <strong>Prioritaire</strong>. Une conversation qu’Android n’a pas encore vue modifiée n’a pas de page à elle : le bouton ouvre la liste des conversations d’Android, où elle paraît parmi les récentes ; ou appuyez longuement sur sa prochaine notification et choisissez <strong>Prioritaire</strong>. Ne marquez prioritaires que les conversations que vous laissez toujours passer : Android fait sonner chaque conversation prioritaire à travers les modes de Sioul, avant que Sioul puisse la retenir ; Sioul avertit, à côté d’une conversation prioritaire qui ne passe pas toujours. Sur Android 10, qui n’a pas de conversations prioritaires, elle ne sonne que depuis un contact en favori.</li>
+<li><strong>Chaque site</strong> de votre navigateur : <strong>Regroupées</strong> ou <strong>Tout de suite</strong>.</li>
+</ul>
+<h4 id="other-apps-by-time">Les autres applications, selon le moment<a class="headerlink" href="#other-apps-by-time" title="Permanent link">&para;</a></h4>
+<p><strong>Autres applications, selon le moment</strong>, en tête de cette section de la carte de ce téléphone, est un tableau : en ligne, chaque application vue dans le dernier mois, puis les conversations pour lesquelles vous avez choisi et les dix vues en dernier ; en colonne, les sept moments et les deux couches, comme dans <a href="#by-time">Ce qui vient quand</a>. Chaque case dit <strong>Comme d’habitude</strong> (=), <strong>Tout de suite</strong> (●), <strong>Aux heures de regroupement</strong> (◎) ou <strong>Retenues</strong> (○) ; un appui ouvre ses choix en mots. Pour laisser passer Discord pendant le travail et le retenir sinon : <strong>Tout de suite</strong> sous Travail, <strong>Retenues</strong> sous tous les autres moments. Sur un ordinateur, la carte de chaque téléphone dans Paramètres ▸ Appareils montre les applications et conversations qui ont leurs propres moments, à lire et à changer là comme sur le téléphone.</p>
+<ul>
+<li><strong>Comme d’habitude</strong> suit ce qu’est la notification : un message selon qui l’écrit, un automate aux heures de regroupement, une application réglée sur <strong>Tout de suite</strong> tout de suite. Rien ne change pour une application tant que vous n’avez réglé aucune de ses cases.</li>
+<li><strong>La case d’une conversation</strong>, si elle est réglée, l’emporte sur celle de son application ; si elle dit <strong>Comme d’habitude</strong>, celle de l’application compte.</li>
+<li><strong>Sous une couche</strong> : <strong>Tout de suite</strong> sous Ne pas déranger laisse passer l’application pendant « Ne pas déranger », aux moments où sa ligne la laisse passer ; <strong>Comme d’habitude</strong> la retient comme « Ne pas déranger » retient les messages de chacun.</li>
+<li><strong>Comme avant</strong> : les personnes qui passent toujours viennent toujours ; les bloquées jamais ; les codes et les approbations (sauf ceux d’un numéro bloqué), les appels, les alarmes et ce qui est en cours ne sont jamais retenus.</li>
+<li><strong>La ligne de chaque application</strong> dit sa ligne du tableau en une phrase : « Tout de suite : Travail ; retenues : Démarches, Loisirs, Repas, Sommeil, En pause, Temps libre, Du temps pour vous et Ne pas déranger. »</li>
+<li><strong>Ce qu’Android permet</strong> : le son d’une notification commence avant que Sioul la voie et s’arrête quand Sioul la retient ; pour épargner même cet instant, rendez silencieuse une application retenue à certains moments (Paramètres ▸ Appareils, la carte de ce téléphone, <strong>Notifications des autres applications</strong> ▸ <strong>Rendre silencieux</strong>), ou laissez Sioul le faire pour les applications qu’il regroupe. Pendant une pause, le temps libre ou « Ne pas déranger », le mode de Sioul décide de ce qui sonne : ce qu’une case laisse passer alors s’affiche sans son, sauf une conversation prioritaire ou un contact favori.</li>
+<li><strong>Sur un ordinateur</strong>, les lignes des applications réglées sur votre téléphone voyagent avec vos réglages ; la carte de chaque téléphone dans Paramètres ▸ Appareils les montre, à lire et à changer là comme sur le téléphone.</li>
+</ul>
+<p><strong>Ce que Sioul garde</strong>, sur cet appareil seulement, jamais partagé avec vos autres appareils : vos choix du type de chaque application, de la façon dont passe chaque conversation et de chaque site, le nom des applications, conversations et sites vus, et quand ce qu’il a retenu revient. Jamais ce que dit une notification, sauf si vous envoyez les messages d’une application à vos ordinateurs (<a href="#messages-on-your-computers">plus bas</a>). Les lignes selon le moment voyagent avec vos réglages : celle d’une application avec son nom, celle d’une conversation par un nombre tiré d’elle, jamais son titre.</p>
+<h4 id="other-apps-compared">Comparé à d’autres façons de retenir les notifications<a class="headerlink" href="#other-apps-compared" title="Permanent link">&para;</a></h4>
+<p>En novembre 2026, d’après les pages d’Apple et de Google elles-mêmes, et pour Android lui-même d’après son code source (AOSP, lu à chaque version d’Android 10 à 16).</p>
+<p>✓ documenté ; <strong>en partie</strong>, avec une note ; ✗ non trouvé ; ? les pages lues ne le disent pas. La colonne de Sioul a été vérifiée dans son code.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Sioul, sur Android</th>
+<th>iOS, Résumé programmé</th>
+<th>Android, mode Concentration</th>
+<th>Android, mise en attente depuis le volet</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Retient les notifications d’une application jusqu’à des heures fixées</td>
+<td>✓¹</td>
+<td>✓²</td>
+<td>en partie³</td>
+<td>en partie⁴</td>
+</tr>
+<tr>
+<td>Le message d’une personne vient quand elle peut vous joindre</td>
+<td>✓</td>
+<td>en partie⁵</td>
+<td>✗</td>
+<td>✗</td>
+</tr>
+<tr>
+<td>Ce qui était retenu revient sans son</td>
+<td>✓⁶</td>
+<td>?</td>
+<td>?</td>
+<td>✗⁷</td>
+</tr>
+<tr>
+<td>Pas de son à l’arrivée d’une notification d’une application retenue</td>
+<td>en partie⁸</td>
+<td>✓²</td>
+<td>✓³</td>
+<td>✗</td>
+</tr>
+</tbody>
+</table>
+<ol>
+<li>Sioul : trois heures de regroupement par jour sauf si vous en fixez d’autres, et les heures propres à chaque application ou conversation.</li>
+<li>iOS : les notifications des applications mises dans le résumé sont remises aux heures que vous fixez, au lieu de l’être à leur arrivée (pages d’assistance d’Apple, lues par le résumé d’une recherche). iOS les retient lui-même, leur arrivée ne fait donc aucun son ; Sioul, une application, ne peut pas en faire autant.</li>
+<li>Mode Concentration (Bien-être numérique) : « When Focus mode is on, you can’t use these apps and won’t get notifications from them », jusqu’à ce que vous l’arrêtiez ; la page ne dit pas si elles viennent ensuite.</li>
+<li>Une notification à la fois, pour une durée que vous choisissez.</li>
+<li>iOS : les messages directs et les notifications urgentes d’une application peuvent être réglés pour venir tout de suite, hors du résumé (guides tiers ; les pages d’Apple lues ne le disent pas) ; qui a écrit n’est pas regardé.</li>
+<li>Sioul : dans sa fenêtre silencieuse, pour les notifications des automates et ce que vous laissez passer ; celle d’une personne revient en sonnant, exprès.</li>
+<li>À partir d’Android 13 QPR1, et sur Android 10, une notification mise en attente sonne de nouveau en revenant ; d’Android 11 à 13.0, elle revient sans son.</li>
+<li>Sioul : lié à votre ordinateur, les applications qu’il regroupe ne font plus aucun son ; le son d’une discussion retenue commence à son arrivée et s’arrête quand Sioul la retient, puisque son canal garde son son pour les personnes laissées passer.</li>
+</ol>
+<h4 id="messages-on-your-computers">Sur vos ordinateurs<a class="headerlink" href="#messages-on-your-computers" title="Permanent link">&para;</a></h4>
+<p>Votre téléphone peut montrer à vos ordinateurs les messages qu’apportent ses notifications, les SMS d’abord, sur leur Porche, sous <strong>De votre téléphone</strong> : « Pendant votre sommeil, le cabinet du Dr Martin a écrit : 09:41 Votre rendez-vous est déplacé à jeudi 10 h 30. » C’est désactivé tant que vous ne l’activez pas, sur le téléphone et sur chaque ordinateur qui doit les montrer : Paramètres ▸ Appareils ▸ la carte de ce téléphone ▸ <strong>Messages sur vos ordinateurs</strong> sur le téléphone, la partie <strong>Messages de votre téléphone</strong> sous Paramètres ▸ Partage sur un ordinateur (<a href="sharing.html#what-travels-from-this-device">Le partage</a>).</p>
+<ul>
+<li><strong>Quelles applications</strong> : l’application de SMS du téléphone envoie ses mots, sauf avis contraire ; toute autre application (Signal, WhatsApp, Discord…) n’envoie rien tant que vous ne la choisissez pas. Pour chacune : <strong>Pas sur vos ordinateurs</strong>, <strong>Qui et quand</strong>, ou <strong>Qui, quand et les mots</strong>.</li>
+<li><strong>Quand ils s’affichent</strong> : une fois que le téléphone a laissé passer la notification, et tant que la personne qui a écrit peut vous joindre, comme sur le téléphone ; un SMS d’un service (un numéro court, « AMELI ») aux moments des automates. Jamais en notification sur l’ordinateur, jamais compté.</li>
+<li><strong>Répondre</strong>, d’abord, sur une ligne dont la notification propose une réponse sur le téléphone : écrivez dans la zone qui s’ouvre dessous, « Répondre à Alice sur Signal… », puis <strong>Envoyer</strong> (Ctrl+Entrée). Votre téléphone l’envoie par la réponse de cette notification, comme si vous l’aviez tapée sous la notification, et votre réponse s’affiche sous leurs messages avec ce qu’elle est devenue, de « En attente de votre téléphone. » à « Signal l’affiche dans la conversation. » ; tant qu’elle attend, <strong>Reprendre</strong> l’arrête, sauf si votre téléphone l’a déjà prise : la ligne dit alors que Reprendre est arrivé trop tard. Une fois la notification partie du téléphone, la ligne dit « Répondez depuis votre téléphone. » Répondre marque la conversation comme lue dans Signal, Telegram et l’application de SMS, comme quand vous répondez depuis la notification du téléphone : votre première réponse dans chacune le dit.</li>
+<li><strong>Un SMS d’un numéro</strong>, quand cet ordinateur lit les SMS de ce téléphone : <strong>Répondre</strong> envoie un SMS de Sioul depuis le téléphone où il est arrivé (<a href="texts.html">Les SMS</a>), « Envoyé à 14:03. », même une fois la notification partie ; jamais à un numéro court ni à un expéditeur nommé en lettres, qui peuvent coûter de l’argent.</li>
+<li><strong>Ce que vous pouvez faire aussi</strong> : <strong>Rappeler</strong> pour un SMS, par l’application de votre ordinateur pour ces liens (KDE Connect les passe à votre téléphone), sinon <strong>Copier le numéro</strong> ; <strong>Répondre par SMS</strong> là où aucune réponse n’est proposée ; <strong>Marquer comme lu</strong> et <strong>Écarter</strong> retirent la ligne de chacun de vos appareils, avec dix secondes pour annuler. Aucun des deux ne touche à la notification du téléphone ; Marquer comme lu sur un SMS le marque aussi comme lu sur la page SMS. Dans le menu de la ligne (<strong>⋮</strong>), <strong>Marquer comme lu dans Signal</strong>, là où la notification le propose, demande d’abord : « Signal peut leur dire que vous l’avez lu. »</li>
+<li><strong>Leur réponse à votre réponse</strong> arrive aussitôt pendant 20 minutes, sur le téléphone et sur l’ordinateur d’où vous avez répondu, sauf pendant une pause.</li>
+<li><strong>Qui peut demander à votre téléphone</strong> : une réponse voyage scellée avec votre phrase de passe et nomme l’ordinateur qui l’a écrite, et votre téléphone ne la prend que d’un appareil que votre partage compte. Cela repose sur la phrase de passe : tout appareil qui la connaît peut demander, et un appareil que vous avez oublié compte de nouveau dès qu’il partage quelque chose de nouveau. Seule une nouvelle phrase de passe écarte un appareil (<a href="sharing.html">Le partage</a>).</li>
+<li><strong>Sur le téléphone</strong>, sous chaque application dans Paramètres ▸ Appareils ▸ la carte de ce téléphone ▸ Messages sur vos ordinateurs, <strong>Répondre depuis vos ordinateurs</strong> est activé tant que vous ne le désactivez pas.</li>
+<li><strong>Jamais envoyés</strong> : les codes et les validations (« Un code est arrivé de votre banque à 09:12. Lisez-le sur votre téléphone. », ou « Un code est arrivé dans Message à 09:12. » quand le nom de l’expéditeur pourrait porter le code : chaque ordinateur le dit tout de suite par une notification qui ne porte pas le code ; quand vos SMS vont sur vos ordinateurs, le texte lui-même arrive plus tard dans la page des SMS, trois heures plus tard depuis Android 16), les images (« une image »), les messages d’un expéditeur bloqué, une conversation réglée sur <strong>Jamais</strong>, les notifications qu’une application garde secrètes, celles en cours, celles de Sioul.</li>
+<li><strong>Gardés</strong> une semaine. Les mots voyagent chiffrés avec votre phrase de passe et restent dans les fichiers de Sioul sur chaque ordinateur qui les montre : choisissez les applications en le sachant.</li>
+</ul>
+<h3 id="sites-events-health">Les sites, les événements, les jours de Santé<a class="headerlink" href="#sites-events-health" title="Permanent link">&para;</a></h3>
+<p>Chacun changé à son endroit, sur la chose elle-même :</p>
+<ul>
+<li><strong>Vos sites</strong>, sur un ordinateur : le <strong>Temps réel</strong> ou <strong>En silence</strong> de chaque site, dans son menu sur la page <a href="sites.html">Sites</a>.</li>
+<li><strong>Le rappel propre à un événement</strong> : <strong>Rappel</strong>, dans son formulaire et ses détails, comme d’habitude, pas pour celui-ci, ou tant de minutes avant (<a href="agenda.html#reminders">L’agenda</a>).</li>
+<li><strong>Un repas, une sieste, la nuit, un jour</strong> : chacun peut se passer de ses avis pour un jour, sur la page <a href="health.html#meals-rest-and-sleep">Santé</a>, ou pour de bon, dans Paramètres ▸ Heures.</li>
+<li><strong>Les propres moments d’une personne</strong> : sur sa fiche (<a href="#their-own-times">plus bas</a>), et parmi vos exceptions.</li>
+</ul>
+<h2 id="the-button-and-its-card">Le bouton et sa carte<a class="headerlink" href="#the-button-and-its-card" title="Permanent link">&para;</a></h2>
+<figure>
+  <a href="../assets/screens/fr/reach-card.png" title="Ouvrir l’image en grand"><img alt="La carte Ce qui vous joint maintenant, sur un téléphone de 412 points de large : son titre ; « Maintenant : travail, jusqu’à 17:00. » ; « Les courriels de tout le monde arrivent tout de suite. » ; trois boutons côte à côte, Joignable, Comme d’habitude (l’état actuel, dans la couleur d’accent) et Ne pas déranger ; Laisser passer ce que retient votre téléphone ; l’interrupteur Le courrier chaque minute." loading="lazy" src="../assets/screens/fr/reach-card.png" /></a>
+<br />
+<figcaption>Ce qui vous joint maintenant : l’état, et comment le changer.</figcaption>
+</figure>
+<p>Un bouton dans la ligne d’état dit ce qui vous joint maintenant : en bas sur Android, dans la barre de titre sur un ordinateur. Sa cloche est simple <strong>Comme d’habitude</strong>, barrée sous <strong>Ne pas déranger</strong>, avec des ondes tant que vous êtes <strong>Joignable</strong> ; tout état autre que Comme d’habitude est dans la couleur d’accent, et là où il y a la place il dit jusqu’à quand (« Joignable jusqu’à 18:00. »). Les lecteurs d’écran entendent l’état et sa fin. Un clic, ou un appui, ouvre la carte <strong>Ce qui vous joint maintenant</strong> :</p>
+<ol>
+<li><strong>Maintenant</strong>, en deux phrases : à quoi sert le moment et jusqu’à quand, et ce qui arrive tout de suite.</li>
+<li><strong>Joignable</strong>, <strong>Comme d’habitude</strong> et <strong>Ne pas déranger</strong>, côte à côte. <strong>Comme d’habitude</strong> s’applique tout de suite. Joignable ou Ne pas déranger montre d’abord ses durées : <strong>30 min</strong>, <strong>1 h</strong>, <strong>2 h</strong>, <strong>Jusqu’à 17:00</strong> (les heures où vous êtes), <strong>Jusqu’à ce soir</strong> (la nuit, <strong>Jusqu’à mon réveil</strong>), <strong>Jusqu’à ce que je l’arrête</strong> ; Ne pas déranger aussi <strong>Jusqu’à 17:00</strong> quand le moment où vous êtes a une fin.</li>
+<li><strong>Ce que retient votre téléphone</strong>, sur Android, par application : « Notifications retenues jusqu’à 12:00 : Signal et Messages. », avec <strong>Les laisser passer maintenant</strong> ; puis les conversations qu’il retient, par leur titre, chacune avec <strong>La laisser passer maintenant</strong> et <strong>Les laisser passer à ce moment-là</strong> (<a href="#their-own-times">Leurs propres heures</a>). Leurs titres ne quittent jamais le téléphone. Sur un ordinateur, <strong>Laisser passer ce que retient votre téléphone</strong>, sans dire ce qu’il retient.</li>
+<li><strong>Le courrier chaque minute</strong> : chaque dossier de chaque adresse, toutes les minutes, et le Porche ouvert, pour un code ou un mot de passe que vous attendez ; il s’arrête de lui-même à la fin des heures où vous l’avez coché, jamais plus tard que le début de la nuit (minuit si aucune nuit n’est réglée), et après une heure s’il est coché la nuit.</li>
+<li><strong>Filtrage des appels</strong>, à part, tant qu’un de vos téléphones filtre les appels : sa règle en une phrase (« Les numéros que personne ne connaît vont sur votre messagerie, à toute heure. »), <strong>J’attends un appel, 1 h</strong> (ou <strong>Filtrer à nouveau</strong>), et sur le téléphone <strong>Réglages du filtrage des appels…</strong>. Son interrupteur reste dans Paramètres ▸ Appareils, la carte de ce téléphone, sous <strong>Le filtrage des appels sur ce téléphone</strong>, pour qu’une carte souvent ouverte ne coupe jamais la protection contre les indésirables.</li>
+</ol>
+<p>Un clic droit, ou un appui long, sur le bouton ouvre un court menu : <strong>Joignable pendant une heure</strong>, <strong>Ne pas déranger pendant une heure</strong>, <strong>Comme d’habitude</strong>. Sur un ordinateur, le menu de la zone de notification a les trois mêmes, l’état actuel coché.</p>
+<h3 id="reachable">Joignable<a class="headerlink" href="#reachable" title="Permanent link">&para;</a></h3>
+<figure>
+  <a href="../assets/screens/fr/reach-card-lengths.png" title="Ouvrir l’image en grand"><img alt="Les durées de la carte, une fois Joignable choisi : Combien de temps, puis 30 min, 1 h, 2 h, Jusqu’à 17:00, Jusqu’à ce soir et Jusqu’à ce que je l’arrête, sur des rangées qui passent à la ligne." loading="lazy" src="../assets/screens/fr/reach-card-lengths.png" /></a>
+<br />
+<figcaption>Joignable, et pour combien de temps.</figcaption>
+</figure>
+<p>Tant qu’il dure, sur chacun de vos appareils qui a cette version de Sioul, tous ceux qui écrivent et ne sont pas bloqués, et les personnes que vous connaissez qui appellent, vous joignent tout de suite, leurs propres heures comprises (<a href="#their-own-times">plus bas</a>) ; une conversation que vous avez réglée sur jamais reste retenue. Le Porche s’ouvre avec toutes les files et toutes les adresses, dit les nouveaux courriels et relève le courrier chaque minute ; ce que retient votre téléphone revient à l’appui. Ni un moment indisponible, ni la nuit, ni le temps libre n’activent « Ne pas déranger » pendant ce temps. Les numéros que personne ne connaît restent au filtrage des appels (<a href="calls.html#the-call-screening">Les appels</a>). Quelle que soit la durée choisie, il finit au plus tard au début de la nuit (appuyé la nuit, à votre réveil), et la carte le dit quand une durée l’atteint. <strong>Comme d’habitude</strong> y met fin, une pause aussi ; il n’est pas proposé pendant une pause. Deux appareils appuyés à moins d’une minute, sans se connaître : le plus calme l’emporte (Ne pas déranger, puis Comme d’habitude, puis Joignable).</p>
+<h3 id="let-everything-through">Tout laisser passer<a class="headerlink" href="#let-everything-through" title="Permanent link">&para;</a></h3>
+<p>Quand quelque chose doit vous joindre maintenant, l’application de confirmation d’une banque qui demande d’approuver un paiement, le message d’un livreur, <strong>Tout laisser passer 15 minutes</strong> ou <strong>Tout laisser passer jusqu’à ce que je l’arrête</strong> laisse arriver tout de suite toutes les notifications, sur tous vos appareils qui ont cette version de Sioul : ce que Sioul retient sur votre téléphone (les notifications des autres applications, les automatiques comprises), ce qu’il retient des siennes, et ses modes Ne pas déranger, pause et Temps libre, qui s’effacent. Un Ne pas déranger que vous avez mis vous-même dans les réglages de votre téléphone ou de votre ordinateur reste en place, et Sioul le dit. Ce qui était retenu avant d’appuyer arrive tout de suite. Un expéditeur que vous avez bloqué, et une conversation réglée sur jamais, restent retenus. Le filtrage des appels continue de filtrer les numéros que personne ne connaît (<a href="calls.html#the-call-screening">Les appels</a>).</p>
+<ul>
+<li><strong>Sur le téléphone</strong> : dans la notification de Sioul qui reste dans le volet (celle qui garde vos appareils à jour), et sur l’écran de verrouillage, sans déverrouiller. Tant que cela dure, la notification dit jusqu’à quand, avec <strong>Arrêter</strong>.</li>
+<li><strong>Sur un ordinateur</strong> : dans le menu de la zone de notification, et sur le Porche, sous sa première ligne.</li>
+<li><strong>Sa fin</strong> : un quart d’heure plus tard, toute seule ; « jusqu’à ce que je l’arrête » dure jusqu’à <strong>Arrêter</strong>, sur n’importe quel appareil, à toute heure. Appuyer ensuite sur Ne pas déranger, Comme d’habitude, Joignable ou une pause y met fin aussi : le choix le plus récent l’emporte. Ensuite tout redevient comme avant : une pause en cours, la nuit, le Ne pas déranger que vous aviez mis.</li>
+</ul>
+<h2 id="do-not-disturb-on-every-device">Ne pas déranger sur tous vos appareils<a class="headerlink" href="#do-not-disturb-on-every-device" title="Permanent link">&para;</a></h2>
+<figure>
+  <a href="../assets/screens/fr/attention-dnd.png" title="Ouvrir l’image en grand"><img alt="Ce qui vous joint, « Ne pas déranger » se met tout seul : un interrupteur pour pendant le sommeil, pendant les pauses, pendant une indisponibilité et l’interrupteur de la ligne d’état, et Rien du tout pour le temps libre ; puis Les notifications sur cet ordinateur : les heures de regroupement et la durée d’une notification pour information." loading="lazy" src="../assets/screens/fr/attention-dnd.png" /></a>
+<br />
+<figcaption>« Ne pas déranger » se met tout seul, et les heures de regroupement.</figcaption>
+</figure>
+<p>« Ne pas déranger » est un seul interrupteur pour tous vos appareils : activé ou désactivé sur l’un, il vaut sur tous, dès que chacun l’apprend par votre <a href="sharing.html">dossier de partage</a>. Tant qu’il est actif, sa colonne de la matrice s’ajoute au moment, et chaque appareil met son système en silence, autant que ce système le permet à une application.</p>
+<h3 id="the-switch">L’interrupteur<a class="headerlink" href="#the-switch" title="Permanent link">&para;</a></h3>
+<p>Ne pas déranger est l’un des trois états du bouton (<a href="#the-button-and-its-card">plus haut</a>) : dans sa carte, <strong>Ne pas déranger</strong>, puis <strong>30 min</strong>, <strong>1 h</strong>, <strong>2 h</strong>, <strong>Jusqu’à 17:00</strong> (jusqu’à la fin du moment où vous êtes) ou <strong>Jusqu’à ce que je l’arrête</strong> ; ou <strong>Ne pas déranger pendant une heure</strong> dans le menu du bouton. <strong>Comme d’habitude</strong> le désactive, sur tous vos appareils, quoi qui l’ait activé ; s’il tient pour un moment indisponible ou une nuit, celui-ci reste écarté jusqu’à sa fin. La carte dit pourquoi il tient (« Pendant que vous êtes indisponible. »), et <strong>Remettre cet appareil en silence</strong> quand vous avez désactivé le mode propre à cet appareil sans que Sioul puisse l’entendre.</p>
+<h3 id="what-turns-it-on-by-itself">Ce qui l’active<a class="headerlink" href="#what-turns-it-on-by-itself" title="Permanent link">&para;</a></h3>
+<p>Dans Ce qui vous joint ▸ <strong>« Ne pas déranger » se met tout seul</strong> :</p>
+<ul>
+<li><strong>L’interrupteur dans la ligne d’état</strong> (activé) : gardé de l’interrupteur d’avant la version 0.0.7 ; le bouton de ce qui vous joint s’affiche quoi qu’il dise.</li>
+<li><strong>Pendant une indisponibilité</strong> (désactivé) : pendant un événement marqué <strong>Indisponible</strong>, et tant qu’une tâche marquée <strong>Indisponible pendant que j’y travaille</strong> a son minuteur qui tourne (<a href="#busy">plus bas</a>). Un minuteur oublié lâche une demi-heure après le temps choisi, trois heures pour un minuteur sans fin. La première fois qu’une indisponibilité active « Ne pas déranger », sur un ordinateur, une notification dit pourquoi, une seule fois, et un clic dessus ouvre cette partie. Un minuteur sur une tâche qui n’est pas marquée indisponible ne l’active plus, comme le faisait <strong>Pendant que je me concentre sur une tâche</strong> avant le 18 novembre 2026 : marquez les tâches pendant lesquelles vous voulez qu’on vous laisse. Une invitation n’y compte qu’une fois acceptée, ou acceptée comme provisoire : personne ne retient vos messages et vos appels en vous en envoyant une. Dans la disponibilité que vous partagez, une invitation à laquelle vous n’avez pas répondu est indisponible, comme Google la lit.</li>
+<li><strong>Pendant les pauses</strong> (activé) : le temps libre et la pause mettent aussi vos appareils en silence (<a href="pauses.html">Les pauses</a>). Décoché, elles ne retiennent que les notifications de Sioul.</li>
+<li><strong>Pendant mon sommeil</strong> (désactivé) : du coucher au réveil, et pendant les siestes (<a href="health.html#meals-rest-and-sleep">La santé</a>).</li>
+</ul>
+<p><strong>Le dernier changement l’emporte.</strong> Désactivé pendant un moment indisponible, il le reste jusqu’à la fin de ce moment, et le suivant le réactive ; de même pour une nuit. Désactivé pendant une pause, seul le mode « Ne pas déranger » de vos appareils est levé : la pause retient toujours les notifications de Sioul. Un appui qui l’active n’annule jamais une raison. Deux appuis sur deux appareils à moins d’une minute d’écart, chacun sans connaître l’autre : l’activation l’emporte, le choix le plus calme ; un appui de plus tranche.</p>
+<p><strong>Tant qu’il est actif</strong>, comme Sioul le fait maintenant : les courriels, les appels et les messages des personnes qui passent toujours arrivent tout de suite ; les courriels de tous les autres s’affichent sans notification ; leurs appels vont sur la messagerie ; les messages de vos personnes sûres, de vos contacts et des conversations de groupe arrivent dans le volet des notifications, sans son, et ceux des autres attendent ; les prises, les codes et les alarmes d’un événement viennent toujours, et sur un téléphone les rappels et les avis de Santé aussi (sur un ordinateur, ils attendent sur le Porche, dans Santé et dans l’agenda : <a href="#to-know-or-to-do">À savoir, ou à faire</a>) ; vos sites, les automates des autres applications et la pause pour bouger attendent. La colonne <strong>Ne pas déranger</strong> de Ce qui vient quand, en détail, le dit ligne par ligne.</p>
+<h3 id="busy">Indisponible<a class="headerlink" href="#busy" title="Permanent link">&para;</a></h3>
+<p>La fiche et le formulaire d’un événement, et le panneau d’une tâche, ont un interrupteur <strong>Indisponible</strong> (sur une tâche, <strong>Indisponible pendant que j’y travaille</strong>). Tant qu’il dure :</p>
+<ul>
+<li>il compte dans la disponibilité que vous partagez (<a href="agenda.html#your-availability">L’agenda</a>) ;</li>
+<li>le tableau des appels de chaque téléphone le lit dans sa colonne <strong>Indisponible</strong> (<a href="calls.html#calls-per-phone">À chaque téléphone ses appels</a>) ;</li>
+<li>avec <strong>Pendant une indisponibilité</strong> coché, « Ne pas déranger » tient, sur tous vos appareils.</li>
+</ul>
+<p>Un événement avec une heure est indisponible sauf si vous dites le contraire, un événement d’une journée entière disponible sauf si vous le dites indisponible, comme Google et chaque application d’agenda le gardent : la marque est celle de l’événement, elle voyage donc vers votre serveur et en revient. Cocher <strong>Toute la journée</strong> dans le formulaire ne ramène la marque à celle du nouveau type (une heure indisponible, une journée entière disponible) que tant que personne ne l’a réglée : une fois l’interrupteur pressé, ou quand le fichier de l’événement la dit, elle reste telle quelle ; un agent qui change les heures d’un événement sans parler d’Indisponible ne met aucune marque non plus. Une réunion avec d’autres garde la marque de son organisateur : affichée, jamais écrite. Une tâche n’est jamais indisponible sauf si vous le dites, ou si elle vient d’un événement indisponible, ce que dit aussi la phrase qui annonce le changement ; sur une liste que Google garde, l’interrupteur est grisé, Google ne gardant pas une telle marque. Sur une fois d’un événement répété que vous avez déplacée ou changée seule, l’interrupteur de la fiche ne marque que cette fois-là. Sur un agenda disponible dans son ensemble, l’interrupteur est grisé, avec une ligne qui dit pourquoi.</p>
+<h3 id="what-each-system-does">Ce que fait chaque système<a class="headerlink" href="#what-each-system-does" title="Permanent link">&para;</a></h3>
+<p>Chaque appareil active un mode « Ne pas déranger » à lui pour les trois modes de Sioul : la pause, le temps libre, et « Ne pas déranger » par son interrupteur, un moment indisponible ou votre sommeil. Il le fait autant que son système le permet à une application. Sur un ordinateur, Ce qui vous joint ▸ « Ne pas déranger » se met tout seul dit ce que son système laisse faire à Sioul, avec la page qu’il lui faut quand quelque chose manque ; un téléphone le dit dans sa carte dans Paramètres ▸ Appareils, sous <strong>« Ne pas déranger » sur ce téléphone</strong>. Désactivé depuis Sioul, le mode « Ne pas déranger » propre à un appareil se désactive aussi, là où Sioul le peut (<a href="#both-ways">Dans les deux sens</a>).</p>
+<ul>
+<li>
+<p><strong>Android</strong> (10 et plus récent) : un mode propre à Sioul pour chacun, « En pause », « Temps libre » et « Ne pas déranger (Sioul) », parmi les programmes « Ne pas déranger » d’Android (ses modes, à partir d’Android 15). Chacun laisse passer ce que la matrice laisse passer à ce moment, autant qu’Android peut le dire :</p>
+<ul>
+<li><strong>Les appels</strong> : tant que ce téléphone filtre les appels (<a href="calls.html">Les appels</a>), les appels de vos contacts sonnent à travers le mode, Sioul ayant déjà envoyé les autres sur votre messagerie ; ceux de tout le monde, quand le filtrage des appels laisse alors sonner les numéros que personne ne connaît et que vos contacts le peuvent aussi, ou pendant que vous attendez un appel. Sans le filtrage, ceux de vos contacts favoris seulement. Personne, quand la matrice ne laisse appeler personne (<strong>Rien du tout</strong> du temps libre, par exemple), sauf ceux qui passent toujours.</li>
+<li><strong>Les messages</strong> : ceux de vos contacts favoris, quand la matrice laisse écrire quelqu’un à ce moment. Jamais plus : Android joue le son d’un message avant que Sioul puisse le retenir, et c’est le mode qui garde silencieux un message retenu.</li>
+<li><strong>Un second appel</strong> du même numéro dans les 15 minutes, dès que des appels passent.</li>
+<li><strong>Les conversations marquées Prioritaire</strong> dans Android (Android 11 et plus récent), dès que passent les messages de ceux qui passent toujours : les conversations que vous laissez toujours passer (<a href="#other-apps-on-a-phone">plus haut</a>).</li>
+<li><strong>Les alarmes</strong>, toujours. <strong>Les rappels de prises</strong> et <strong>les notifications de Sioul à faire</strong> (un code), chacun dans un canal à lui fait pour passer le mode (« Prises pendant une pause », « À faire pendant une pause »), quand la matrice les laisse venir à ce moment ; leurs canaux habituels ne passent jamais, pour que votre propre mode « Ne pas déranger » les retienne comme avant. <strong>Les alarmes d’un événement</strong>, que votre application d’agenda fait sonner, là où la matrice dit qu’elles viennent tout de suite ; sinon celles de Sioul, dans leur canal. <strong>Les nouveaux courriels de quelqu’un qui passe toujours</strong>, dans un canal à eux aussi (« Courriels des personnes qui passent toujours »), avec un son.</li>
+<li>Le reste attend dans le volet des notifications, sans son.</li>
+</ul>
+<p>Sioul a besoin pour cela de l’accès « Ne pas déranger » d’Android (devenu l’accès aux modes à partir d’Android 15) : <strong>Ouvrir la page d’Android</strong>, dans Paramètres ▸ Appareils, la carte de ce téléphone, sous <strong>« Ne pas déranger » sur ce téléphone</strong> ; <strong>Ce qu’Android doit permettre</strong>, dans la même carte, dit s’il est donné. À partir d’Android 15, ce que vous changez dans un mode, dans les paramètres d’Android, l’emporte. Désactivé dans les paramètres rapides ou dans les paramètres d’Android, un mode de Sioul désactive l’interrupteur de Sioul sur tous vos appareils (<a href="#both-ways">Dans les deux sens</a>). Android 10 n’a pas de conversations prioritaires : une conversation qui passe toujours n’y sonne que depuis un contact en favori, et la ligne le dit.
+- Les secours peuvent rappeler depuis un numéro que vous ne connaissez pas (en France, le 0 800 112 112) : un second appel dans les 15 minutes passe, et vous pouvez mettre ce numéro en favori, ou l’ajouter à vos contacts tant que le téléphone filtre les appels.
+- <strong>Plasma</strong> : le mode « Ne pas déranger » de Plasma, affiché parmi ses notifications « Tant que Sioul est actif », avec le nom du mode (« Tant que Sioul est actif (En pause) »). Les prises, les codes, les alarmes d’un événement et les nouveaux courriels d’une personne qui passe toujours s’affichent quand même, comme notifications importantes, sauf si Plasma est réglé pour cacher même les notifications importantes en mode « Ne pas déranger » : Sioul le dit alors, et <strong>Paramètres de notification de Plasma</strong> ouvre la page où permettre à Sioul de s’afficher dans ce mode. Les autres notifications de Sioul ne sont pas envoyées pendant ce temps : le Porche les garde. Quitter Sioul y met fin. Activé ou désactivé dans les notifications de Plasma, le mode « Ne pas déranger » de Plasma active ou désactive l’interrupteur de Sioul (<a href="#both-ways">Dans les deux sens</a>).
+- <strong>GNOME</strong> garde son mode « Ne pas déranger » pour vous, sous l’horloge de la barre du haut. Cochez <strong>Activer « Ne pas déranger » de GNOME avec celui de Sioul, et le désactiver après</strong>, dans Ce qui vous joint ▸ « Ne pas déranger » se met tout seul, et Sioul fait exactement cela ; désactivé depuis Sioul, il se désactive même si vous l’aviez activé vous-même. Activé ou désactivé dans la barre du haut, il active ou désactive l’interrupteur de Sioul (<a href="#both-ways">Dans les deux sens</a>). Les prises, les codes, les alarmes d’un événement et les nouveaux courriels d’une personne qui passe toujours s’affichent quand même ; le reste attend sur le Porche. Pas depuis un Flatpak.
+- <strong>Mac</strong> : créez deux raccourcis dans l’application Raccourcis, « Sioul pause on », qui active une concentration (Ne pas déranger, par exemple), et « Sioul pause off », qui la désactive. Sioul lance le premier quand l’un de ses modes commence, et le second quand le dernier finit.
+- <strong>Windows</strong> ne laisse pas Sioul le faire : son interrupteur est dans le centre de notifications (touche Windows + N).
+- <strong>Les autres bureaux</strong> (dunst, mako, Xfce…) n’en donnent aucun moyen aux applications : la ligne nomme le serveur de notifications.</p>
+</li>
+</ul>
+<h3 id="both-ways">Dans les deux sens<a class="headerlink" href="#both-ways" title="Permanent link">&para;</a></h3>
+<p>« Ne pas déranger » est à vous, pas à un appareil : le mode propre à chaque appareil et l’interrupteur de Sioul se suivent.</p>
+<ul>
+<li><strong>Activé ou désactivé dans les réglages d’un appareil</strong>, l’interrupteur de Sioul suit, sur tous vos appareils, quoi qui l’ait fait : les paramètres rapides d’Android, un programme, le mode Coucher, un mode Conduite ou une autre application ; les notifications de Plasma, son raccourci clavier, ou une fenêtre en plein écran et des écrans en miroir quand Plasma est réglé ainsi (c’est son réglage par défaut) ; la barre du haut de GNOME. Sur Android en quelques secondes, Sioul fermé ou non ; sur un ordinateur tant que Sioul tourne.</li>
+<li><strong>Désactivé depuis Sioul</strong>, sur n’importe quel appareil, le mode propre à chaque appareil se désactive aussi, là où Sioul le peut : jusqu’à Android 14, celui d’Android, et avec lui tous les autres modes actifs à ce moment (Coucher, un programme) jusqu’à ce qu’ils finissent d’eux-mêmes ; celui de Plasma ; celui de GNOME, une fois coché <strong>Activer « Ne pas déranger » de GNOME avec celui de Sioul, et le désactiver après</strong>. À partir d’Android 15, Android ne laisse Sioul désactiver que ses propres modes : le mode « Ne pas déranger » propre au téléphone reste activé jusqu’à ce que vous le désactiviez dans ses paramètres rapides. Sur Plasma, ce que retient une autre application ou une fenêtre en plein écran cesse avec elles.</li>
+<li><strong>Un programme</strong> qui active le mode « Ne pas déranger » de votre téléphone chaque soir et le désactive chaque matin active et désactive avec lui l’interrupteur de Sioul, sur tous vos appareils. Tant que seul le mode propre à votre téléphone le tient, Sioul n’y ajoute aucun mode à lui : « Ce téléphone est mis en silence par son propre mode Ne pas déranger, tel qu’il est réglé dans les paramètres d’Android, qui a activé celui de Sioul. » ; ses rappels de prises et les alarmes d’un événement viennent toujours, par leurs canaux qui passent.</li>
+<li><strong>Les changements de Sioul lui-même</strong> ne comptent jamais comme les vôtres : quand Sioul active ou désactive le mode d’un appareil, il ne le prend jamais pour un appui.</li>
+<li><strong>Quand Sioul n’a pas pu l’entendre</strong> (fermé sur un ordinateur, un téléphone qui démarre encore), un changement est seulement montré sur cet appareil, jamais envoyé aux autres : « Ne pas déranger sur vos autres appareils ; vous l’avez désactivé ici. », avec <strong>Remettre cet appareil en silence</strong> dans la carte Ce qui vous joint maintenant.</li>
+<li><strong>Ne pas déranger (Sioul)</strong>, parmi les paramètres rapides d’Android : l’interrupteur de Sioul, sans ouvrir Sioul. Ajoutez-le depuis la page de modification des paramètres rapides.</li>
+</ul>
+<h3 id="how-fast-your-other-devices-follow">En combien de temps vos autres appareils suivent<a class="headerlink" href="#how-fast-your-other-devices-follow" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>L’appareil sur lequel vous appuyez</strong> l’applique tout de suite, et l’envoie tout de suite au dossier de partage.</li>
+<li><strong>Vos autres appareils</strong> l’appliquent à leur prochain regard sur le dossier, chaque minute tant que Sioul est ouvert, une fois que votre application de synchronisation a apporté le changement : une minute environ avec un serveur Nextcloud. Celle d’un appareil Android peut prendre une demi-heure ou plus. Quand le dossier se trouve sur un Nextcloud que l’un de vos comptes atteint, Sioul lit aussi les fichiers des autres appareils sur le serveur, et un téléphone ou une tablette suit en une minute environ (<a href="sharing.html#when-the-sync-app-is-late">Quand l’application de synchronisation est en retard</a>).</li>
+<li><strong>Sioul fermé sur Android</strong>, Sioul garde vos appareils à jour en arrière-plan, avec une notification discrète, « Sioul tient vos appareils à jour », qui ne dit jamais l’heure ; quand vos appels sont filtrés, elle le dit, avec ses boutons, une ou deux secondes après chaque changement. « Ne pas déranger » activé sur votre ordinateur suit en quelques minutes : le téléphone regarde toutes les deux minutes quand Sioul tourne sur l’un de vos autres appareils (pendant votre sommeil, seul compte un ordinateur devant lequel quelqu’un se trouve, sauf si une prise est due et pas encore notée), toutes les cinq sinon, toutes les quinze pendant votre sommeil, et dès que l’application de synchronisation écrit le fichier d’un autre appareil. Pendant votre sommeil, activé sur un ordinateur devant lequel personne ne se trouvait, il arrive au regard suivant du téléphone, dans les quinze minutes. <strong>Garder ce téléphone à jour en arrière-plan</strong>, dans Paramètres ▸ Appareils, la carte de ce téléphone, sous <strong>« Ne pas déranger » sur ce téléphone</strong> : désactivé, les changements arrivent quand vous ouvrez Sioul. Là aussi, <strong>Autoriser en arrière-plan</strong>, sinon Android peut arrêter Sioul pour ménager la batterie.</li>
+<li><strong>Sans partage</strong>, il ne vaut que sur cet appareil.</li>
+</ul>
+<h3 id="what-the-status-line-says">Ce que dit la ligne d’état<a class="headerlink" href="#what-the-status-line-says" title="Permanent link">&para;</a></h3>
+<p>Tant que « Ne pas déranger » tient, le bouton dit où, et jusqu’à quand une fois que chaque raison qui le tient a une fin (la fin d’un moment indisponible n’est jamais dite) :</p>
+<ul>
+<li>« Ne pas déranger, sur tous vos appareils, jusqu’à 15:00. » : chaque autre appareil entendu la semaine passée le tient, son système en silence, et celui-ci aussi.</li>
+<li>« Ne pas déranger ici ; les nouvelles de vos autres appareils arrivent. » : les autres n’ont pas donné de nouvelles depuis qu’il a commencé.</li>
+<li>« Ne pas déranger, ici seulement. » : aucun autre appareil, ou aucun qui puisse suivre.</li>
+<li>« Ne pas déranger, pas sur tous vos appareils. » : certains suivent, d’autres ne le peuvent pas.</li>
+<li>« Ne pas déranger : cet appareil ne retient que les notifications de Sioul. » : le système de cet appareil ne peut pas être mis en silence (Windows, un bureau sans moyen, Android sans l’accès). Avec « sur vos autres appareils » quand d’autres sont en silence.</li>
+<li>« Ne pas déranger sur vos autres appareils ; vous l’avez désactivé ici. » : vous avez désactivé le mode propre à cet appareil quand Sioul ne pouvait pas l’entendre, ou désactivé le mode de Sioul dans les paramètres d’Android. <strong>Remettre cet appareil en silence</strong>, dans sa carte, le remet en silence.</li>
+</ul>
+<p>Sa carte dit pourquoi (« Activé depuis votre téléphone. », « Pendant que vous êtes indisponible. »). Un ordinateur où Sioul a été quitté est fermé jusqu’à ce que Sioul y redémarre ; un ordinateur dont on n’a pas de nouvelles depuis une demi-heure (Sioul arrêté sans un mot) est en attente de ses nouvelles. Un appareil avec un Sioul plus ancien ne suit pas ; ses propres pauses le mettent toujours en silence. Sur Android, la carte de l’écran d’accueil montre la ligne aussi, tant que « Ne pas déranger » est activé par son interrupteur ou une séance de concentration.</p>
+<h2 id="a-persons-sheet">La fiche d’une personne<a class="headerlink" href="#a-persons-sheet" title="Permanent link">&para;</a></h2>
+<figure>
+  <a href="../assets/screens/fr/attention-sheet.png" title="Ouvrir l’image en grand"><img alt="Comment Dr Elena Varga vous joint : « Sûr : son propre choix. » ; Sa liste, Sûr ; Passe toujours, coché, avec ce que cela fait ; puis Ce qui vous joint de sa part : « Ses courriels arrivent tout de suite pendant le travail, les démarches, les loisirs, les repas et le temps libre. Ils s’affichent dans Sioul sans notification pendant le sommeil et une pause. Aucune de ses adresses n’est connue. », « Ses appels sonnent à tout moment. Cela vaut dès qu’un de vos téléphones filtre les appels. », « Ses messages arrivent tout de suite à tout moment. » ; puis Leurs propres heures : « Sur votre liste des personnes qui passent toujours, elles n’ont pas d’heures à elles : retirez-les-en pour en régler. » ; SMS avec cette personne… ; puis Fermer." loading="lazy" src="../assets/screens/fr/attention-sheet.png" /></a>
+<br />
+<figcaption>Comment quelqu’un vous joint, depuis sa fiche.</figcaption>
+</figure>
+<p>Depuis la fiche d’un contact dans <a href="contacts.html">Les contacts</a>, <strong>Comment … vous joint</strong> ; depuis un message, dans son menu (⋮), <strong>Comment cette personne vous joint…</strong> :</p>
+<ul>
+<li><strong>Qui elle est pour vous, et pourquoi</strong> : « Sûr, comme le dit le groupe Amis. », « Vos contacts : dans votre carnet d’adresses, sur aucune liste. », « Parmi Vos proches, car Léa fait partie de vos proches. »</li>
+<li><strong>Sa liste</strong> : <strong>Comme le disent ses groupes</strong> (pour une personne de vos proches, <strong>Comme vos proches</strong>), <strong>Sûr</strong>, <strong>Vos contacts</strong>, <strong>Restreint</strong> ou <strong>Bloqué</strong>, pour toutes ses adresses et tous ses numéros. Une liste choisie ici l’emporte sur Vos proches. Une adresse ou un numéro à elle qui a sa propre liste est dit en dessous : il passe d’abord. <strong>Bloqué</strong> se fait d’un clic, et la ligne d’état offre <strong>Annuler</strong> pendant dix secondes : elle remet les listes où la personne était, chaque adresse et chaque numéro comme avant, et Passe toujours si le blocage l’en a retirée.</li>
+<li><strong>Passe toujours</strong> : coché ou non. Le blocage et Passe toujours s’excluent : choisir l’un la retire de l’autre, et la fiche le dit.</li>
+<li><strong>Ce qui vous joint de sa part</strong> : une phrase par canal, d’après sa ligne, à chaque moment : « Ses appels sonnent pendant le travail, les démarches, les loisirs, les repas et le temps libre. Ils vont sur la messagerie pendant le sommeil et une pause, et Sioul les liste plus tard sur le Porche. Pendant « Ne pas déranger », ses appels vont sur la messagerie. » Ce qui manque est dit aussi : « Aucun de ses numéros n’est connu : ses appels ne peuvent pas être reconnus. »</li>
+</ul>
+<h3 id="their-own-times">Leurs propres heures<a class="headerlink" href="#their-own-times" title="Permanent link">&para;</a></h3>
+<p>Sous <strong>Leurs propres heures</strong>, une case pour chaque moment et chaque couche, pour ses appels et ses messages sur tous vos appareils : <strong>Tout de suite</strong>, <strong>Retenus</strong>, ou <strong>Comme leur liste</strong> (par défaut) ; pendant « Ne pas déranger », <strong>Dans le volet des notifications, sans son</strong> aussi, pour ses messages (un appel va alors sur la messagerie). Une case réglée ici l’emporte sur sa liste, après le choix propre à une conversation et avant celui d’une application ; les bloqués ne passent jamais, et ses courriels suivent sa liste. Une personne qui passe toujours n’a pas d’heures à elle : la fiche le dit. Aucun nom n’est écrit dans vos réglages : sa fiche le donne (<code>person.contact:&lt;son UID&gt;</code>, sinon son numéro ou son adresse). En dessous, quand il y en a, la fiche liste <strong>Ses appels depuis un mois</strong> et <strong>Ses messages de la semaine</strong>, depuis les téléphones qui les partagent, et <strong>SMS avec cette personne…</strong> ouvre sa conversation sur la page <a href="texts.html">Les SMS</a>.</p>
+<p>Sur Android, dans la carte Ce qui vous joint maintenant, <strong>Les laisser passer à ce moment-là</strong> sur une conversation retenue règle la case de ce qui la retient maintenant : pendant « Ne pas déranger », cette couche ; pendant le travail, travail et démarches ensemble ; sinon le moment où vous êtes. Elle règle les propres heures de la personne quand une fiche ou un numéro la connaît, sinon la ligne propre à la conversation (un groupe, quelqu’un que personne ne connaît). <strong>La laisser passer maintenant</strong> fait venir tout de suite les notifications retenues de cette conversation, cette fois seulement.</p>
+<h2 id="what-never-notifies">Ce qui n’est jamais notifié<a class="headerlink" href="#what-never-notifies" title="Permanent link">&para;</a></h2>
+<ul>
+<li>Les courriels de <strong>Mis de côté</strong> ou de <strong>Hostile, mis de côté</strong> : contrefaits, empruntant un nom, indésirables, d’un expéditeur que vous avez bloqué, injurieux.</li>
+<li>Ce que votre propre filtre à indésirables a signalé ou déplacé, en attente dans <strong>Retenu par votre filtre à indésirables</strong> (<a href="porch.html#spam-and-your-own-filter">Le Porche</a>), sur aucun appareil, ni sur l’écran d’accueil sur Android.</li>
+<li>Les courriels de vos comptes moins importants ; les infolettres et les listes de diffusion, sauf si une exception dit qu’elles sont dites ; ce que vous envoyez vous-même ; les courriels déjà lus ailleurs ; les deux semaines de courriels qu’apporte une adresse quand vous l’ajoutez.</li>
+<li>Le courriel d’un code, comme nouveau courriel : le code a sa propre notification.</li>
+<li>La veille d’un événement : le Porche et l’agenda montrent les événements du lendemain ; l’heure de partir et les alarmes de l’événement viennent le jour même.</li>
+<li>Sur un ordinateur, ce qui est à savoir quand personne n’y est, pendant une pause ou « Ne pas déranger » (<a href="#to-know-or-to-do">À savoir, ou à faire</a>).</li>
+<li>Deux événements à la fois que le changement de quelqu’un d’autre a créés, et un compte qui ne tiendrait pas un paiement : le <a href="porch.html#the-sections">Porche</a> dit chacun une fois, un conflit à un moment où son agenda peut vous joindre, un manque à toute heure. Un rappel avant le jour d’un manque est une autre affaire (<a href="settings.html#reminders">Réglages</a>).</li>
+<li>Sur un téléphone, les rappels de dates, d’attentes, de paiements, de papiers et de contrats, qui viennent sur un ordinateur ou une tablette.</li>
+<li>Vos déclarations de chiffre d’affaires et vos DES : le <a href="porch.html#the-sections">Porche</a> montre chacune, sans bruit, à vos heures de travail, à partir du jour où elle peut être faite, avec <strong>Ouvrir la déclaration</strong>, jusqu’à ce que vous l’y disiez <strong>Déclarée</strong>. Sur Android, les mots sur vos seuils : ils viennent sur un ordinateur.</li>
+</ul>
+<h2 id="what-comes-through-anyway">Ce qui passe quand même<a class="headerlink" href="#what-comes-through-anyway" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Les prises</strong>, sauf si vous avez choisi de les retenir pendant le sommeil ou une pause.</li>
+<li><strong>Les alarmes</strong>, sur Android : le réveil (<a href="health.html#meals-rest-and-sleep">La santé</a>) et celles de votre horloge ; le mode « Ne pas déranger » d’Android laisse passer les alarmes. <strong>Les alarmes d’un événement</strong>, que votre application d’agenda fait sonner, tant que les modes de Sioul les laissent passer (une pause et « Ne pas déranger » le font toujours).</li>
+<li><strong>Sur Android</strong>, les appels qui sonnent toujours (<a href="calls.html#what-always-rings">Les appels</a>), et ce que Sioul ne retient jamais des notifications des autres applications (<a href="#other-apps-on-a-phone">plus haut</a>).</li>
+<li><strong>Les personnes qui passent toujours</strong>, comme le dit leur ligne, et une conversation que vous laissez toujours passer : sur Android, les modes de Sioul la laissent sonner une fois marquée <strong>Prioritaire</strong> dans Android (<a href="#other-apps-on-a-phone">plus haut</a>).</li>
+</ul>
+<h2 id="calls">Les appels<a class="headerlink" href="#calls" title="Permanent link">&para;</a></h2>
+<p>Sur un téléphone Android, le filtrage des appels est à part de « Ne pas déranger » (<a href="calls.html">Les appels</a>). Chaque téléphone a son propre tableau pour cela, dans sa carte dans Paramètres ▸ Appareils, sous <strong>Appels</strong> : qui sonne pendant les heures de travail, le reste de la journée, la nuit et pendant une indisponibilité, avec une ligne pour un groupe de vos contacts quand vous lui en donnez une. Tant que vous ne le changez pas, le tableau montre ce que le téléphone fait aujourd’hui : la règle habituelle des appels, et vos exceptions, pour les personnes que vous connaissez, le filtrage des appels pour les numéros que personne ne connaît (<a href="calls.html#calls-per-phone">À chaque téléphone ses appels</a>). Android demande d’abord à Sioul : un appel de quelqu’un que vous connaissez dont la ligne Appels dit plus tard va sur votre messagerie, et un appel d’un numéro que personne ne connaît comme le dit le filtrage des appels, jamais quand vos contacts attendent, sauf si vous attendez un appel (<a href="calls.html#the-call-screening">Les appels</a>) ; les personnes qui passent toujours sonnent comme le dit leur ligne, jamais si elles sont bloquées. Le mode « Ne pas déranger » d’Android vient ensuite : tant que l’un des modes de Sioul est activé (une pause, le temps libre, « Ne pas déranger » de Sioul), les appels de vos contacts le traversent, le filtrage ayant déjà envoyé les autres sur la messagerie, ainsi qu’un second appel dans les 15 minutes ; sans le filtrage, les contacts favoris seulement (<a href="#what-each-system-does">Ce que fait chaque système</a>). Un mode « Ne pas déranger » à vous, dans les paramètres d’Android, laisse passer ce que vous y avez réglé ; l’activer ou le désactiver active ou désactive aussi celui de Sioul (<a href="#both-ways">Dans les deux sens</a>).</p>
+<h2 id="where-to-change-each-thing">Où changer chaque chose<a class="headerlink" href="#where-to-change-each-thing" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Paramètres ▸ Ce qui vous joint</strong> : la règle habituelle (<strong>Partir de</strong>), vos exceptions (un cercle, un groupe, une personne, une application, une conversation, les appels sur un téléphone, un des avis de Sioul : les nouveaux courriels et les infolettres parmi eux), ce qui met « Ne pas déranger » (<strong>Pendant une indisponibilité</strong> parmi eux, <strong>Rien du tout</strong> pour le temps libre), les autres applications de ce téléphone (la retenue, les messages des personnes, la ligne dans le volet) et <strong>Regroupées à</strong>, sur un ordinateur <strong>Les notifications pour information durent</strong> ; repliés, qui est dans quel cercle (Passent toujours, vos listes) et Ce qui vient quand, en détail, en lecture seule.</li>
+<li><strong>Paramètres ▸ Rappels</strong> : <strong>Dates demandées : jours travaillés avant</strong>, <strong>Fenêtre de Sioul fermée</strong> (<a href="settings.html#reminders">Les paramètres</a>) ; <strong>Avant un événement</strong> dans le ⚙ de l’Agenda, <strong>Une attente finie</strong> dans celui des Tâches, <strong>Paiements prévus : jours travaillés avant</strong> dans celui de la page Budgets.</li>
+<li><strong>Paramètres ▸ Appareils</strong>, la carte de chaque téléphone, dans ses <strong>Détails</strong> : <strong>Appels</strong>, son propre tableau de qui sonne, réglé depuis n’importe quel appareil. Sur le téléphone lui-même, la carte a aussi <strong>Ce qu’Android doit permettre</strong> (chaque accès, dont l’accès aux notifications, l’accès à « Ne pas déranger » et les alarmes exactes), <strong>Paramètres restreints d’Android</strong>, <strong>Notifications des autres applications</strong>, <strong>Chaque application, conversation et site, selon le moment</strong>, <strong>Messages sur vos ordinateurs</strong>, <strong>Le filtrage des appels sur ce téléphone</strong> et <strong>« Ne pas déranger » sur ce téléphone</strong> (qui est en favori, garder le téléphone à jour en arrière-plan) (<a href="settings.html#this-phone">Les paramètres</a>).</li>
+<li><strong>La fiche d’une personne</strong>, depuis sa fiche de contact ou un message : sa liste, Passe toujours (<a href="#a-persons-sheet">plus haut</a>).</li>
+<li><strong>Un événement</strong> : <strong>Rappel</strong> et <strong>Indisponible</strong>, dans son formulaire et ses détails (<a href="agenda.html#reminders">L’agenda</a>) ; <strong>une tâche</strong> : <strong>Indisponible pendant que j’y travaille</strong>, sur son panneau (<a href="tasks.html">Les tâches</a>).</li>
+<li><strong>Un site</strong> : <strong>Temps réel</strong>, et son menu (<a href="sites.html">Les sites</a>).</li>
+<li><strong>Paramètres ▸ Heures</strong> : les avis des repas, des siestes et de la nuit (<a href="health.html#meals-rest-and-sleep">Repas, repos et sommeil</a>) ; <strong>le ⚙ de la page Santé</strong> : la pause pour bouger (<a href="health.html#moving">La santé</a>).</li>
+<li><strong>Le ⚙ des tâches</strong> : <strong>Du temps pour vous</strong> (<a href="tasks.html#the-tasks-settings">Les tâches</a>).</li>
+<li><strong>Les paramètres d’Android</strong> : chacun des canaux de Sioul, son son compris : « Doses » et « Prises pendant une pause », « À savoir » (ce qui est à savoir), « À faire » et « À faire pendant une pause » (un code), « Courriels des personnes qui passent toujours », « Réveil », « Minuteur de concentration », « Appareils à jour ». Les canaux d’un Sioul plus ancien (« Événements », « Alarmes des événements », « Nouveaux courriels », « Fin de journée ») ont disparu. Un canal « pendant une pause » passe les modes de Sioul tant que vous ne l’y avez pas changé ; les conversations que vous laissez toujours passer, <strong>Prioritaire</strong> dans la page de chacune.</li>
+</ul>
+<h2 id="why-it-works-this-way">Pourquoi cela fonctionne ainsi<a class="headerlink" href="#why-it-works-this-way" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Tout laisser passer se fait d’un geste, là où vous êtes.</strong> Retenir les notifications n’aide que si l’on peut passer outre tout de suite : l’approbation d’une banque n’attend que quelques minutes, et les Réglages sont à plusieurs écrans. Le bouton est donc dans la notification toujours présente, sur l’écran de verrouillage aussi, et dans le menu et le Porche de l’ordinateur ; il passe par-dessus tout, et le quart d’heure finit seul, si bien qu’on ne perd rien à l’oublier.</li>
+<li><strong>La règle une fois, puis les exceptions seules.</strong> Mesurée sur un ordinateur et un téléphone en usage chaque jour, la page montrait un tableau de 12 listes dont 10 disaient la même chose dans les deux colonnes, une liste par groupe de contacts (plus de vingt, chacune sur « Aucune liste »), et derrière elle une grille de plus de 180 cases dont une dizaine différait de ce que fait Sioul ; sur le téléphone, environ 415 commandes, 7 appuis depuis le Porche pour changer une chose, et les règles des messages montrées là où elles ne faisaient rien. Les réglages eux-mêmes tenaient en quatre lignes. La page dit donc la règle en une phrase par cercle et liste ce qui diffère, une seule façon d’ajouter une différence, et la grille entière reste repliée, en lecture seule, disant quelle ligne décide de chaque case. Rien n’a bougé dessous : vos réglages se lisent comme avant.</li>
+<li><strong>Vos contacts se règlent seuls.</strong> Vos carnets d’adresses disent déjà qui sont vos contacts : une liste d’eux, et un choix d’eux sur chaque groupe, ne faisaient que brouiller. La catégorie d’un contact s’appelle un groupe, le mot de votre carnet d’adresses.</li>
+<li><strong>Sioul décide, Android sonne.</strong> Les deux retiennent des choses sur un téléphone, par des moyens différents : Sioul refuse un appel ou retient une notification ; le « Ne pas déranger » d’Android décide si ce qui est passé fait du bruit. La page dit la part de chacun en ces mots.</li>
+<li>
+<p><strong>Indisponible est la marque standard.</strong> Le « Occupé / Disponible » de Google l’écrit, et chaque serveur et application d’agenda la garde : un événement marqué indisponible sur votre téléphone l’est partout. Ce que vous partagez suit cette marque dès la mise à jour : un événement d’une journée entière qu’un autre programme a écrit indisponible compte désormais, et le créneau d’une tâche ne compte qu’une fois sa tâche marquée indisponible. Une tâche n’a pas de telle marque : Sioul garde la sienne, et ne compte une tâche indisponible que là où son temps est connu, puisqu’une tâche sans date ni heure pourrait être n’importe où.</p>
+</li>
+<li>
+<p>Regrouper les notifications trois fois par jour a amélioré l’attention, l’humeur et le stress, tandis que les personnes qui n’en avaient aucune se sentaient plus anxieuses que les autres (Fitz et al. 2019). Alors ce qui peut attendre vient regroupé, à des moments que vous pouvez lire à l’avance, et ne disparaît pas.</p>
+</li>
+<li>Une notification laissée sans réponse coûte encore de l’attention (Stothart, Mitchum &amp; Yehnert 2015). Alors chacune vient une fois, les courriels sans bruit, et aucune pastille ne les compte.</li>
+<li>Les messages de travail le soir coûtent la soirée, et la seule attente de devoir regarder fait du mal, lu ou non (Butts, Becker &amp; Boswell 2015 ; Becker et al. 2021). Alors le travail attend ses heures, et seuls ceux que vous laissez passer vous joignent le reste de la journée.</li>
+<li>Sur Android, une notification retenue sonne de nouveau en revenant, à partir d’Android 13 QPR1 : retenir doublerait le bruit que cela doit calmer. Pour un automate, les deux sons sont de trop ; pour une personne, c’est le son à l’arrivée qui est de trop, et le son quand elle peut vous joindre est le bon. Alors ce que Sioul regroupe revient en silence, et ce qui vient d’une personne revient en sonnant (d’après le code source d’Android, pas d’une étude : <a href="https://sioul.aurelienpierre.com/dev/research.html">la recherche (en anglais)</a>, constat 75).</li>
+<li>Au-delà du seuil majoré de la franchise en base de TVA, la TVA s’applique dès ce jour-là, et les factures aux entreprises depuis ce jour sont rectifiées ; au-delà de son seuil de base, à partir du 1er janvier suivant ; le régime micro ne prend fin qu’après deux années au-dessus de son plafond (BOFiP, BOI-TVA-DECLA-40-10-20 §160 et §170, BOI-TVA-DECLA-40-10-10 §130 ; service-public.gouv.fr, F32353). Alors le seuil majoré est une chose à faire, qui reste jusqu’à ce que votre régime de TVA dise la TVA à partir de ce jour ; de même la TVA à partir du 1er janvier et la fin du régime micro, dites le jour où elles prennent effet. Une notification ne survit pas à la fenêtre : chacune revient donc au démarrage de Sioul, jusqu’à ce que ce soit fait. Les autres étapes sont dites une fois, en mots simples, avec ce qui change et à partir de quand.</li>
+</ul>
+<p>Plus de détails dans <a href="https://sioul.aurelienpierre.com/dev/research.html">ce que dit la recherche (en anglais)</a>, constats 1, 2, 21, 75, 79 et 81, et dans <a href="https://sioul.aurelienpierre.com/dev/attention.html">le modèle de l’attention (en anglais)</a>. Ce que font les autres applications de courriel est dans <a href="porch.html#compared-with-other-apps">les tableaux du Porche</a>.</p>
+
+
+
+
+
+
+
+
+
+  
+  
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Pied de page" >
+        
+          
+          <a href="./hours.html" class="md-footer__link md-footer__link--prev" aria-label="Précédent: Les heures : travail, démarches, loisirs, repas, sommeil">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Précédent
+              </span>
+              <div class="md-ellipsis">
+                Les heures : travail, démarches, loisirs, repas, sommeil
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="./pauses.html" class="md-footer__link md-footer__link--next" aria-label="Suivant: Les pauses : temps libre et pause">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Suivant
+              </span>
+              <div class="md-ellipsis">
+                Les pauses : temps libre et pause
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; 2026 Aurélien Pierre · Sioul est un logiciel libre, sous licence GPL-3.0-or-later.
+    </div>
+  
+  
+    <nav class="sioul-footer-links" aria-label="Plus sur Sioul">
+      <a href="../privacy.html">Politique de confidentialité</a>
+      <a href="../terms.html">Conditions d’utilisation</a>
+      <a href="../../dev/index.html" hreflang="en">Pour les développeurs (en anglais)</a>
+      <a href="https://github.com/aurelienpierre/sioul" rel="noopener">Le code source sur GitHub</a>
+      <a href="https://github.com/aurelienpierre/sioul/issues" rel="noopener">Questions et signalements, sur GitHub</a>
+    </nav>
+  
+  
+    <div class="sioul-footer-made">
+      Fait avec
+      <a href="https://zensical.org/" target="_blank" rel="noopener">Zensical</a>
+    </div>
+  
+</div>
+      
+        
+<div class="md-social">
+  
+    
+    
+    
+    
+    <a href="https://github.com/aurelienpierre/sioul" target="_blank" rel="noopener" title="Les sources de Sioul et ses questions, sur GitHub" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M216.5 362.5c-66-8-112.5-55.5-112.5-117 0-25 9-52 24-70-6.5-16.5-5.5-51.5 2-66 20-2.5 47 8 63 22.5 19-6 39-9 63.5-9s44.5 3 62.5 8.5c15.5-14 43-24.5 63-22 7 13.5 8 48.5 1.5 65.5 16 19 24.5 44.5 24.5 70.5 0 61.5-46.5 108-113.5 116.5 17 11 28.5 35 28.5 62.5v52c0 15 12.5 23.5 27.5 17.5C441 459.5 512 369 512 257 512 115.5 397 0 255.5 0S0 115.5 0 257c0 111 70.5 203 165.5 237.5 13.5 5 26.5-4 26.5-17.5v-40c-7 3-16 5-24 5-33 0-52.5-18-66.5-51.5-5.5-13.5-11.5-21.5-23-23-6-.5-8-3-8-6 0-6 10-10.5 20-10.5 14.5 0 27 9 40 27.5 10 14.5 20.5 21 33 21s20.5-4.5 32-16c8.5-8.5 15-16 21-21"/></svg>
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog" role="status" aria-atomic="true">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      
+      
+        
+        
+      <script id="__config" type="application/json">{"annotate":null,"base":"..","features":["content.code.copy","content.tooltips","navigation.footer","navigation.instant","navigation.sections","navigation.tabs","search.highlight"],"redirect":null,"search":"../assets/javascripts/workers/search.7d14d953.min.js","tags":null,"translations":{"clipboard.copied":"Copié dans le presse-papier","clipboard.copy":"Copier dans le presse-papier","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 de plus sur cette page","search.result.more.other":"# de plus sur cette page","search.result.none":"Aucun document trouvé","search.result.one":"1 document trouvé","search.result.other":"# documents trouvés","search.result.placeholder":"Taper pour démarrer la recherche","search.result.term.missing":"Non trouvé","select.version":"Sélectionner la version"},"version":null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.67a597eb.min.js"></script>
+      
+    
+  </body>
+</html>

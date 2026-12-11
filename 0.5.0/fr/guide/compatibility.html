@@ -1,0 +1,3931 @@
+
+<!doctype html>
+<html lang="fr" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Ce avec quoi Sioul fonctionne, fonction par fonction – serveurs de courriel et d’agenda, Google, les applications que vous utilisez déjà sur les mêmes comptes, Obsidian et Nextcloud Notes, applications de synchronisation, sites web, Bitwarden, OpenPGP, antivirus, agents d’IA et systèmes ; ce qui a été testé, ce qui est attendu, et les limites connues.">
+      
+      
+        <meta name="author" content="Aurélien Pierre">
+      
+      
+        <link rel="canonical" href="https://sioul.aurelienpierre.com/0.5.0/fr/guide/compatibility.html">
+      
+      
+        <link rel="prev" href="./testing.html">
+      
+      
+        <link rel="next" href="./without-sioul.html">
+      
+      
+        
+          <link rel="alternate" href="/0.5.0/" hreflang="en">
+        
+          <link rel="alternate" href="/0.5.0/fr/" hreflang="fr">
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.svg">
+      <meta name="generator" content="zensical-0.0.67">
+    
+    
+      
+        <title>Fonctionne avec - Sioul</title>
+      
+    
+    
+      
+        
+      
+      <link rel="stylesheet" href="../assets/stylesheets/modern/main.4ae390e2.min.css">
+      
+        
+          
+        
+        <link rel="stylesheet" href="../assets/stylesheets/modern/palette.96d1a7e4.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
+    
+      
+
+    
+    
+  
+  <meta name="robots" content="noindex">
+  
+  <link rel="icon" type="image/png" sizes="32x32" href="../assets/images/favicon-32.png">
+  <link rel="apple-touch-icon" href="../assets/images/apple-touch-icon.png">
+
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer" aria-label="Navigation"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#works-with" class="md-skip">
+          Aller au contenu
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+        <aside class="md-banner">
+          <div class="md-banner__inner md-grid md-typeset">
+            
+            <div class="sioul-version">Ce guide est celui de Sioul 0.5.0, publiée le 11 décembre 2026, tel qu’il était ce jour-là.
+      <a href="/fr/">Le guide de la version en développement</a> ·
+      <a href="https://github.com/aurelienpierre/sioul/releases/tag/v0.5.0" rel="noopener">Télécharger la 0.5.0</a>
+  <label class="sioul-version__choice" hidden>Version du guide
+    <select data-sioul-versions data-lang="fr"></select>
+  </label>
+  </div>
+  <script>
+  (function () {
+    var select = document.querySelector("[data-sioul-versions]");
+    if (!select || !window.fetch) return;
+    var french = select.getAttribute("data-lang") === "fr";
+    fetch("/versions.json").then(function (answer) {
+      return answer.ok ? answer.json() : Promise.reject();
+    }).then(function (versions) {
+      // The version this page belongs to: the folder its address starts with, else main (the root).
+      function split() {
+        var rest = location.pathname.replace(/^\//, ""), here = "";
+        versions.forEach(function (v) { if (v.path && rest.indexOf(v.path) === 0) here = v.path; });
+        return { here: here, page: rest.slice(here.length) };
+      }
+      var now = split();
+      versions.forEach(function (v) {
+        var option = document.createElement("option"), title = v.version;
+        if (!v.path) {
+          title = french ? "en développement (main)" : "in development (main)";
+        } else if (v.date) {
+          var day = new Date(v.date + "T12:00:00");
+          title += " (" + day.toLocaleDateString(french ? "fr-FR" : "en-GB", { day: "numeric", month: "long", year: "numeric" }) + ")";
+        }
+        option.value = v.path;
+        option.textContent = title;
+        option.selected = v.path === now.here;
+        select.appendChild(option);
+      });
+      select.parentNode.hidden = false;
+      select.addEventListener("change", function () {
+        var page = split().page;
+        var home = "/" + select.value + (page.indexOf("fr/") === 0 ? "fr/" : "");
+        var target = "/" + select.value + page;
+        fetch(target, { method: "HEAD" }).then(function (answer) {
+          location.href = answer.ok ? target : home;
+        }, function () { location.href = home; });
+      });
+    }).catch(function () {});
+  })();
+  </script>
+
+          </div>
+          
+        </aside>
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="En-tête">
+    <a href="./.." title="Sioul" class="md-header__button md-logo" aria-label="Sioul" data-md-component="logo">
+      
+  <img src="../assets/images/logo.svg" alt="Sioul">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer" aria-label="Navigation">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-menu" viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Sioul
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Fonctionne avec
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Passer aux couleurs claires"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Passer aux couleurs claires" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun-moon" viewBox="0 0 24 24"><path d="M12 2v2M14.837 16.385a6 6 0 1 1-7.223-7.222c.624-.147.97.66.715 1.248a4 4 0 0 0 5.26 5.259c.589-.255 1.396.09 1.248.715M16 12a4 4 0 0 0-4-4M19 5l-1.256 1.256M20 12h2"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Passer aux couleurs sombres"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Passer aux couleurs sombres" for="__palette_2" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Couleurs comme le système les a"  type="radio" name="__palette" id="__palette_2">
+    
+      <label class="md-header__button md-icon" title="Couleurs comme le système les a" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-moon" viewBox="0 0 24 24"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+      <div class="md-header__option">
+  <div class="md-select">
+    
+    <button class="md-header__button md-icon" aria-label="Sélectionner la langue">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-languages" viewBox="0 0 24 24"><path d="m5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6"/></svg>
+    </button>
+    <div class="md-select__inner">
+      <ul class="md-select__list">
+        
+          <li class="md-select__item">
+            <a href="/0.5.0/" hreflang="en" class="md-select__link">
+              English
+            </a>
+          </li>
+        
+          <li class="md-select__item">
+            <a href="/0.5.0/fr/" hreflang="fr" class="md-select__link">
+              Français
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</div>
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search" aria-label="Recherche">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog" aria-label="Recherche">
+  <button type="button" class="md-search__button">
+    Recherche
+  </button>
+</div>
+      
+    
+    <div class="md-header__source">
+      
+        <a href="https://github.com/aurelienpierre/sioul" title="Aller au dépôt" class="md-source" rel="noopener">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    aurelienpierre/sioul
+  </div>
+</a>
+      
+    </div>
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="./.." title="Sioul" class="md-nav__button md-logo" aria-label="Sioul" data-md-component="logo">
+      
+  <img src="../assets/images/logo.svg" alt="Sioul">
+
+    </a>
+    Sioul
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/aurelienpierre/sioul" title="Aller au dépôt" class="md-source" rel="noopener">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    aurelienpierre/sioul
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_1" id="__nav_1_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Guide
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_1_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_1">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Guide
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Accueil
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_2" id="__nav_1_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  À propos de Sioul
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  À propos de Sioul
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./why.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Pourquoi Sioul fonctionne ainsi
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./how-it-is-built.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Comment Sioul est construit
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Fondé sur la recherche, et sur des refus
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./glossary.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les mots de Sioul
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_3" id="__nav_1_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Pour commencer
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Pour commencer
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./find-your-way.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Que voulez-vous faire ?
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./getting-started.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Pour commencer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./install.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Installer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./first-steps.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  La fenêtre et les connexions
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./going-further.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Aller plus loin
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./second-device.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Un deuxième appareil
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_4" id="__nav_1_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sioul pour…
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_4_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_4">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Sioul pour…
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-parents.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les parents
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./clients.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les consultants et indépendants
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-developers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les développeurs
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-coworking.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Le coworking
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-beauticians.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les esthéticiennes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-makers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les artisans et artistes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-health-professionals.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les soignants
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_5" id="__nav_1_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  La fenêtre
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_5_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_5">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  La fenêtre
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./porch.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Le Porche
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./mail.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les courriels
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./tasks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les tâches
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./agenda.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  L’agenda
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./contacts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les contacts et la carte
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./notes.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les notes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./projects.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les projets
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./supplies.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les stocks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./time.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Le temps et les factures
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./budgets.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les budgets et les comptes bancaires
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./papers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les papiers et les lettres
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./health.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  La santé
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./sites.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les sites
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./bookmarks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les signets
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./rules.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les règles : ce que fait Sioul quand quelque chose arrive
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./accounts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les comptes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./settings.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les paramètres
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_6" id="__nav_1_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Dans tout Sioul
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_6_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_6">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Dans tout Sioul
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./hours.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les heures : travail, démarches, loisirs, repas, sommeil
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./notifications.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Ce qui vous joint, et quand
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./pauses.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les pauses : temps libre et pause
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./calls.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les appels : qui peut sonner, et quand
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./texts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les SMS : lus et envoyés depuis votre ordinateur
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./ties.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les liens : la chaîne de chaque chose
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./sharing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Partager entre vos appareils
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./ai-agent.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Avec un agent d’IA
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_7" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_1_7" id="__nav_1_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Référence
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_7_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_1_7">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Référence
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./status.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Ce qui est construit, et jusqu’où c’est essayé
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./testing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Comment Sioul est testé
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Fonctionne avec
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="compatibility.html" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Fonctionne avec
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+
+<nav class="md-nav md-nav--secondary" aria-label="Table des matières">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table des matières
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#in-short" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        En bref
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#platform-limits" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Les limites selon le système
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#mail" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Courriels
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Courriels">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-same-mailbox-in-other-programs" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        La même boîte de courriel dans d’autres programmes
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#calendars-tasks-and-contacts" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Agendas, tâches et contacts
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#google" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Google
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#other-apps-on-the-same-accounts" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Les autres applications sur les mêmes comptes
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#notes" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Les notes
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sharing-between-your-devices" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Partager entre vos appareils
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Partager entre vos appareils">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#where-to-get-a-nextcloud" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Où trouver un Nextcloud
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sites" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Les sites
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#logins-and-keys" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Identifiants et clés
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#antivirus-and-scanned-letters" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Antivirus et courrier scanné
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#ai-agents" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Agents d’IA
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#github" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        GitHub
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#systems" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Systèmes
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Systèmes">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#windows-move" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Déplacer le dossier de partage sous Windows
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#windows-log" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Quand Sioul se fige ou s’arrête sous Windows
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#not-checked-yet" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Pas encore vérifié
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./without-sioul.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Votre administratif reste utilisable sans Sioul
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./every-app.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Toutes les applications qui lisent ce que vous gardez
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./privacy-security.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Vie privée et sécurité
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./security-plan.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Un plan de sécurité qu’on peut tenir
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./health-data.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Données de santé et hébergeur certifié
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./technical.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Côté technique
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://sioul.aurelienpierre.com/dev/index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Pour qui développe : les notes de conception (en anglais)
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../privacy.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Politique de confidentialité
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../terms.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Conditions d’utilisation
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../support.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Soutenir Sioul
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  
+                    
+                    
+                    
+                      
+                    
+                    
+                      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+                      <div class="md-sidebar-button__wrapper">
+                        <label class="md-sidebar-button" for="__toc"></label>
+                      </div>
+                    
+                  
+                  <div class="md-sidebar__inner">
+                    
+
+
+<nav class="md-nav md-nav--secondary" aria-label="Table des matières">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table des matières
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#in-short" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        En bref
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#platform-limits" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Les limites selon le système
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#mail" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Courriels
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Courriels">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-same-mailbox-in-other-programs" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        La même boîte de courriel dans d’autres programmes
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#calendars-tasks-and-contacts" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Agendas, tâches et contacts
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#google" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Google
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#other-apps-on-the-same-accounts" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Les autres applications sur les mêmes comptes
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#notes" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Les notes
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sharing-between-your-devices" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Partager entre vos appareils
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Partager entre vos appareils">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#where-to-get-a-nextcloud" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Où trouver un Nextcloud
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sites" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Les sites
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#logins-and-keys" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Identifiants et clés
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#antivirus-and-scanned-letters" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Antivirus et courrier scanné
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#ai-agents" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Agents d’IA
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#github" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        GitHub
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#systems" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Systèmes
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Systèmes">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#windows-move" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Déplacer le dossier de partage sous Windows
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#windows-log" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Quand Sioul se fige ou s’arrête sous Windows
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#not-checked-yet" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Pas encore vérifié
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+  
+  
+
+
+<h1 id="works-with">Fonctionne avec<a class="headerlink" href="#works-with" title="Permanent link">&para;</a></h1>
+<p><em>Cette page répond à : Sioul fonctionne-t-il avec mes serveurs, mes programmes et mes appareils ?</em> Ce qui reste utilisable si vous arrêtez Sioul : <a href="without-sioul.html">Votre administratif reste utilisable sans Sioul</a>. Quelle application ouvre ce que Sioul garde, système par système : <a href="every-app.html">Toutes les applications qui lisent ce que vous gardez</a>.</p>
+<p>Sioul parle des normes ouvertes : il fonctionne donc avec la plupart des serveurs, et à côté des programmes que vous utilisez déjà. Cette page dit, fonction par fonction, ce que chacune demande, et à quel point c’est sûr :</p>
+<ul>
+<li><strong>Testé</strong> : essayé avec le serveur, le programme ou l’appareil nommé.</li>
+<li><strong>Attendu</strong> : construit selon la norme qu’ils suivent, pas encore essayé avec eux.</li>
+<li><strong>Limite</strong> : ce qui ne marche pas, ou moins bien, et pourquoi.</li>
+<li><strong>Non pris en charge</strong> : pas construit.</li>
+</ul>
+<p>Rien ici ne va au-delà de ce qui est construit. Les normes derrière chaque ligne, et où chaque essai est consigné : <a href="https://sioul.aurelienpierre.com/dev/compatibility.html">la note de conception</a> (en anglais). Lesquelles de ces parties sont dans la version que vous pouvez télécharger (la 0.4.0), et lesquelles seulement dans la version en développement : <a href="status.html">Ce qui est construit, et jusqu’où c’est essayé</a>.</p>
+<h2 id="in-short">En bref<a class="headerlink" href="#in-short" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Domaine</th>
+<th>Fonctionne avec</th>
+<th>À quel point c’est sûr</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="#mail">Courriels</a></td>
+<td>tout serveur IMAP et SMTP qui accepte un mot de passe sur une connexion chiffrée ; Gmail et Google Workspace avec un mot de passe d’application, ou en se connectant avec Google avec une clé à vous (pour Workspace, la façon fiable) ; Yahoo Mail avec un mot de passe d’application ; Outlook.com, Hotmail, Live, MSN et Microsoft 365 en se connectant avec Microsoft</td>
+<td><strong>Testé</strong> avec un serveur de test, et une vraie boîte de courriel utilisée chaque jour ; <strong>attendu</strong> ailleurs. Microsoft : <strong>attendu</strong>, essayé contre des doublures seulement. Yahoo : <strong>testé</strong> avec un vrai compte ; Sioul ne peut pas se connecter à un compte auquel Yahoo ne propose aucun mot de passe d’application (<a href="first-steps.html#yahoo-mail">Yahoo Mail</a>). <strong>Limite</strong> : une adresse Microsoft professionnelle ou scolaire peut demander l’approbation de son organisation</td>
+</tr>
+<tr>
+<td><a href="#calendars-tasks-and-contacts">Agendas, tâches et contacts</a></td>
+<td>tout serveur CalDAV et CardDAV en HTTPS : Nextcloud (celui de Murena aussi), Radicale, Fastmail, Posteo, mailbox.org, iCloud, celui de votre hébergeur</td>
+<td><strong>Testé</strong> avec Radicale, et utilisé chaque jour avec Murena (Nextcloud) depuis le 4 octobre 2026 ; <strong>attendu</strong> avec les autres ; le partage des agendas et de vos disponibilités, les événements d’un enfant et les invitations que vous envoyez essayés contre des imitations seulement. <strong>Limites</strong> : les rappels d’iCloud ; Baïkal doit être réglé sur l’identification Basic</td>
+</tr>
+<tr>
+<td><a href="#google">Google</a></td>
+<td>agendas, contacts et Google Tasks, connexion sur la page de Google</td>
+<td><strong>Attendu</strong> : essayé seulement face à des imitations de Google Tasks et de l’API Calendar de Google</td>
+</tr>
+<tr>
+<td><a href="#other-apps-on-the-same-accounts">Les autres applications sur les mêmes comptes</a></td>
+<td>Thunderbird et les applications de courriel des téléphones ; Nextcloud Tasks, Tasks.org ; DAVx⁵ avec OpenTasks ou jtx Board</td>
+<td><strong>Attendu</strong>, d’après leur code. <strong>Limite</strong> : une attente qu’une autre application a écrite sous la forme propre à la RFC 9253, changée sur Android par DAVx⁵</td>
+</tr>
+<tr>
+<td><a href="#notes">Les notes</a></td>
+<td>Obsidian, Nextcloud Notes, tout éditeur Markdown</td>
+<td><strong>Testé</strong> sur des fichiers écrits comme chacun les écrit</td>
+</tr>
+<tr>
+<td><a href="#sharing-between-your-devices">Partager entre vos appareils</a></td>
+<td>Nextcloud d’abord (<a href="#where-to-get-a-nextcloud">où en trouver un</a>) ; toute application qui garde un dossier en accord : Nextcloud, l’eDrive de Murena, Syncthing, Dropbox, Google Drive, OneDrive…</td>
+<td><strong>Testé</strong> avec un simulateur de la façon dont se comportent les applications de synchronisation, et avec eDrive sur un téléphone ; <strong>attendu</strong> avec les autres</td>
+</tr>
+<tr>
+<td><a href="#sites">Les sites</a></td>
+<td>les sites web qui fonctionnent dans Chrome ou Chromium : messageries sécurisées, discussions, appels ; clés de sécurité</td>
+<td><strong>Attendu</strong> ; vu fonctionner avec Proton Mail. <strong>Limites</strong> : sur Android, aucune notification de site rassemblée, ni caméra, ni micro, ni clé de sécurité dans Sioul</td>
+</tr>
+<tr>
+<td><a href="#logins-and-keys">Identifiants et clés</a></td>
+<td>Bitwarden (son cloud, votre propre serveur, Vaultwarden) ; OpenPGP avec GnuPG et les autres logiciels de courriel</td>
+<td>GnuPG <strong>testé</strong> dans les deux sens ; Bitwarden <strong>testé</strong> avec un vrai coffre, utilisé chaque jour (6 octobre 2026)</td>
+</tr>
+<tr>
+<td><a href="#antivirus-and-scanned-letters">Antivirus et courrier scanné</a></td>
+<td>ClamAV, Microsoft Defender, Tesseract et Poppler</td>
+<td><strong>Testé</strong> sur Linux ; Defender <strong>attendu</strong></td>
+</tr>
+<tr>
+<td><a href="#ai-agents">Agents d’IA</a></td>
+<td>Claude Code, Claude Desktop, les autres clients MCP qui lancent un programme</td>
+<td><strong>Testé</strong> seul, et dans Claude Code (10 novembre 2026) ; pas encore dans Claude Desktop</td>
+</tr>
+<tr>
+<td><a href="#github">GitHub</a></td>
+<td>vos tickets et pull requests, lus avec un jeton, par son extension</td>
+<td><strong>Pas testé</strong> avec GitHub lui-même</td>
+</tr>
+<tr>
+<td><a href="#systems">Systèmes</a></td>
+<td>Linux (AppImage, Flatpak), Windows 10 et 11, macOS 13 et suivants ; Android 9 et suivants (un APK)</td>
+<td>Linux utilisé chaque jour ; Windows construit et testé par GitHub et lancé par une personne avec les extensions ; macOS construit et testé par GitHub, pas encore lancé par une personne ; Android utilisé chaque jour sur un téléphone, avec moins de parties (<a href="#platform-limits">Les limites selon le système</a>)</td>
+</tr>
+</tbody>
+</table>
+<h2 id="platform-limits">Les limites selon le système<a class="headerlink" href="#platform-limits" title="Permanent link">&para;</a></h2>
+<p>Sioul fonctionne sous Linux, Windows, macOS et Android, mais pas de la même façon partout, et pas essayé aussi loin partout. Ce qu’il faut savoir avant de choisir un système :</p>
+<table>
+<thead>
+<tr>
+<th>Où</th>
+<th>Ce qui diffère ou manque</th>
+<th>À quel point c’est sûr</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Windows et macOS</strong></td>
+<td>la même fenêtre que sous Linux ; sous Windows, la fenêtre fermée, les rappels ne viennent que tant que Sioul tourne dans la zone de notification</td>
+<td>construits et testés par GitHub à chaque changement ; Windows <strong>lancé par une personne</strong> (les extensions Planity et Skolengo, fin novembre et décembre 2026), macOS <strong>pas encore</strong> ; l’antivirus sous Windows construit, jamais lancé là</td>
+</tr>
+<tr>
+<td><strong>Android : les appels</strong></td>
+<td>Sioul filtre les appels selon vos règles (sur un téléphone Android seulement ; il ne répond ni n’écoute jamais)</td>
+<td>construit, <strong>pas encore essayé sur un téléphone</strong> : seulement des vérifications sur un ordinateur</td>
+</tr>
+<tr>
+<td><strong>Android : les sites</strong></td>
+<td>un site s’ouvre dans un écran de Sioul, connecté une fois, ou dans votre navigateur là où le moteur web du téléphone ne peut pas le porter ; Sioul n’y rassemble aucune notification de site, et ne donne à aucun site la caméra, le micro, une clé de sécurité ni une clé d’accès (<a href="sites.html#on-a-phone-or-a-tablet">Les sites</a>)</td>
+<td>construit</td>
+</tr>
+<tr>
+<td><strong>Android : les lettres papier</strong></td>
+<td>les scans ne sont pas lus (pas d’OCR) : le téléphone montre les lettres qu’un ordinateur a lues</td>
+<td>—</td>
+</tr>
+<tr>
+<td><strong>Android : les pièces jointes</strong></td>
+<td>aucun antivirus que Sioul puisse appeler : les pièces jointes ne sont pas vérifiées, et Sioul le dit dans le courriel</td>
+<td>—</td>
+</tr>
+<tr>
+<td><strong>Android : Bitwarden</strong></td>
+<td>le coffre s’ouvre avec votre mot de passe maître et un code, jamais avec une clé de sécurité</td>
+<td>—</td>
+</tr>
+<tr>
+<td><strong>Téléphones et tablettes : OpenPGP sur une clé de sécurité</strong></td>
+<td>tenue contre le téléphone (NFC) ou branchée sur son port USB-C</td>
+<td><strong>testé contre une carte de substitution seulement</strong>, pas encore avec une vraie clé ; sur ordinateur, essayé avec une vraie clé sous Linux, pas encore sous Windows ni macOS</td>
+</tr>
+<tr>
+<td><strong>Téléphones et tablettes : ce que Sioul garde</strong></td>
+<td>scellé sur le disque du téléphone seulement si vous le choisissez (sur un ordinateur, dès le premier démarrage de Sioul), et pas de ligne de commande, donc pas d’agent d’IA</td>
+<td>—</td>
+</tr>
+<tr>
+<td><strong>Proton Mail par son Bridge</strong></td>
+<td>pas essayé : le certificat propre au Bridge devrait d’abord être ajouté à votre système ; Proton Mail fonctionne comme <a href="#sites">site</a></td>
+<td><strong>pas essayé</strong></td>
+</tr>
+<tr>
+<td><strong>iPhone et iPad</strong></td>
+<td>pas pris en charge</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<p>Ce que contient chaque partie de Sioul, la version publiée ou seulement la version en développement, et jusqu’où chacune a été essayée : <a href="status.html">Ce qui est construit, et jusqu’où c’est essayé</a>.</p>
+<h2 id="mail">Courriels<a class="headerlink" href="#mail" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Fonction</th>
+<th>Ce qu’il faut</th>
+<th>Testé avec</th>
+<th>Attendu avec</th>
+<th>Limites</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Trouver votre serveur</td>
+<td>votre adresse</td>
+<td>celui de Murena, à la main ; chaque étape contre des doublures</td>
+<td>les fournisseurs qui publient leurs réglages, et ceux de la liste de Thunderbird ; un domaine à vous gardé chez un hébergeur que la liste connaît (les boîtes d’hébergement d’OVH : <code>ssl0.ovh.net</code>), ou dont les enregistrements nomment ses serveurs de courriel</td>
+<td>un serveur trouvé dans les enregistrements de votre domaine ou en devinant est dit comme tel, à vérifier ; un nom qui n’est qu’un alias du serveur de votre hébergeur n’est pas proposé : tapez le nom que donne votre hébergeur. Pas essayé avec une vraie boîte chez un hébergeur</td>
+</tr>
+<tr>
+<td>Recevoir et garder les courriels</td>
+<td>IMAP sur une connexion chiffrée (port 993, ou 143 avec STARTTLS), votre mot de passe</td>
+<td>GreenMail, un serveur de test ; Murena, utilisé chaque jour depuis le 4 octobre 2026</td>
+<td>Fastmail, Posteo, mailbox.org, celui de votre hébergeur, votre propre Dovecot ; iCloud Mail avec un mot de passe d’application</td>
+<td>relever ne change rien sur le serveur ; aucune connexion non chiffrée</td>
+</tr>
+<tr>
+<td>Les codes en quelques secondes</td>
+<td>IDLE, que la plupart des serveurs ont</td>
+<td>—</td>
+<td>la plupart des serveurs</td>
+<td>sans lui, Sioul regarde toutes les deux minutes</td>
+</tr>
+<tr>
+<td>Archiver, supprimer, indésirable, déplacer</td>
+<td>MOVE, sinon UIDPLUS ; des dossiers marqués par leur usage</td>
+<td>GreenMail : archiver, supprimer</td>
+<td>la plupart des serveurs</td>
+<td>sans MOVE ni UIDPLUS, l’original reste marqué comme supprimé jusqu’à ce qu’un autre programme le retire ; les dossiers non marqués sont trouvés par leur nom, et une Corbeille, des Indésirables ou des Archives manquants sont créés</td>
+</tr>
+<tr>
+<td>Ce que les autres programmes ont changé</td>
+<td>—</td>
+<td>—</td>
+<td>tout serveur</td>
+<td>lu, signalé, déplacé ou supprimé ailleurs : vu à chaque passage, en demandant les marques de chaque courriel, ce qui est plus lent pour les très gros dossiers</td>
+</tr>
+<tr>
+<td>Envoyer</td>
+<td>SMTP sur le port 465 (chiffré) ou 587 (STARTTLS), votre mot de passe</td>
+<td>GreenMail</td>
+<td>le serveur d’envoi de votre fournisseur</td>
+<td>une copie va dans Envoyés (Gmail et Microsoft rangent la leur) ; aucune connexion non chiffrée</td>
+</tr>
+<tr>
+<td>Gmail et Google Workspace</td>
+<td>un mot de passe d’application, qui demande la validation en deux étapes de Google ; ou « Se connecter avec Google » avec une clé Google à vous, la façon fiable pour Workspace</td>
+<td>son serveur atteint à la main ; son refus d’un mot de passe habituel reconnu, dans les tests ; la connexion avec Google contre des doublures seulement</td>
+<td>Gmail ; les domaines Workspace, reconnus par leurs serveurs de courriel</td>
+<td>« Tous les messages » sert d’archive. Pas essayé contre Google lui-même. L’accès à Gmail est restreint par Google : pas avec la clé de Sioul. L’aide de Google dit que les mots de passe d’application peuvent ne pas être disponibles pour le compte d’un travail, d’un établissement scolaire ou d’une autre organisation, avec des clés de sécurité pour seule seconde étape, ou avec la Protection Avancée ; Workspace ne prend plus de nom d’utilisateur et de mot de passe d’autres applications depuis le 1er mai 2025, appareils de bureau à part ; un changement de mot de passe révoque tous les mots de passe d’application</td>
+</tr>
+<tr>
+<td>Yahoo Mail</td>
+<td>un mot de passe d’application, créé sur la page de sécurité de votre compte Yahoo (login.yahoo.com/account/security, sous « Connexions externes »), que Yahoo ne propose que dans un navigateur déjà utilisé plusieurs jours de suite pour vous connecter à Yahoo</td>
+<td>ses serveurs lus dans la liste de Thunderbird, et son refus d’un mot de passe reconnu à la réception et à l’envoi, dans les tests, contre des doublures seulement</td>
+<td>yahoo.com et ses domaines par pays (yahoo.fr…), ymail.com, myyahoo.com, rocketmail.com</td>
+<td>jamais le mot de passe de votre compte Yahoo ; pas de connexion sur la page de Yahoo elle-même. Pas essayé avec un vrai compte Yahoo (<a href="first-steps.html#yahoo-mail">Yahoo Mail</a>)</td>
+</tr>
+<tr>
+<td>Outlook.com, Hotmail, Live, MSN ; Microsoft 365</td>
+<td>« Se connecter avec Microsoft », sur la page de Microsoft ; pour Outlook.com, IMAP activé dans ses paramètres ; en professionnel ou scolaire, l’approbation de votre organisation là où elle garde les réglages par défaut de Microsoft, et IMAP et le SMTP authentifié permis pour votre boîte</td>
+<td>sa connexion, ses réponses IMAP et SMTP, contre des doublures seulement</td>
+<td>Outlook.com et ses domaines par pays ; les domaines Microsoft 365, reconnus par leurs serveurs de courriel</td>
+<td>aucun mot de passe, mots de passe d’application compris ; « Non vérifié » sur la page de Microsoft tant que l’éditeur de Sioul n’est pas vérifié ; les agendas et contacts de Microsoft ne sont pas atteints. Pas essayé contre Microsoft lui-même</td>
+</tr>
+<tr>
+<td>Les courriels chiffrés</td>
+<td>OpenPGP, en PGP/MIME</td>
+<td>GnuPG 2.4, dans les deux sens</td>
+<td>Thunderbird, Proton, tout programme qui lit le PGP/MIME</td>
+<td>voir <a href="#logins-and-keys">Identifiants et clés</a></td>
+</tr>
+</tbody>
+</table>
+<p><strong>Non pris en charge</strong> :</p>
+<ul>
+<li><strong>Microsoft avec un mot de passe ou un mot de passe d’application</strong> : Microsoft ne prend plus ni l’un ni l’autre des logiciels de courriel (Outlook.com, Hotmail et Live depuis le 16 septembre 2024 ; l’IMAP de Microsoft 365 depuis 2022) : Sioul se connecte sur la page de Microsoft à la place. <strong>Les agendas et contacts de Microsoft</strong> : Microsoft ne propose ni CalDAV ni CardDAV. Les nuages nationaux de Microsoft (21Vianet en Chine, le gouvernement des États-Unis).</li>
+<li><strong>Gmail avec la clé Google de Sioul</strong> : Google restreint l’accès complet aux courriels, et la clé de Sioul n’est pas vérifiée pour cela. Utilisez un mot de passe d’application, ou une clé Google à vous (<a href="#google">Google</a>).</li>
+<li>Les serveurs JMAP, POP3, et les protocoles propres à Exchange.</li>
+<li><strong>Proton Mail par son Bridge</strong> : pas essayé. Sioul ne fait confiance qu’aux certificats auxquels votre système fait confiance : celui du Bridge devrait d’abord être ajouté à votre système. Proton Mail fonctionne comme <a href="#sites">site</a>.</li>
+</ul>
+<h3 id="the-same-mailbox-in-other-programs">La même boîte de courriel dans d’autres programmes<a class="headerlink" href="#the-same-mailbox-in-other-programs" title="Permanent link">&para;</a></h3>
+<p>Thunderbird, l’application de courriel de votre téléphone et le webmail voient la même boîte de courriel :</p>
+<ul>
+<li>Relever les courriels ne marque rien comme lu. Ouvrir un courriel dans Sioul le marque comme lu sur le serveur, comme dans tout logiciel de courriel.</li>
+<li>Archiver, supprimer, indésirable et déplacer arrivent sur le serveur dix secondes après votre geste, comme de vrais déplacements : les autres programmes les voient. <strong>Indésirable</strong> et <strong>Pas indésirable</strong> marquent aussi le courriel pour le filtre anti-spam du serveur.</li>
+<li>Ce que font les autres programmes (lu, signalé, déplacé, supprimé) revient dans Sioul à chaque passage.</li>
+<li>Sioul ne crée un dossier Corbeille, Indésirables, Archives, Envoyés ou Brouillons que si le serveur n’en a pas (jamais sur Gmail, dont les libellés existent toujours), et ne supprime que les dossiers vides que vous avez créés.</li>
+<li>Répondre depuis Sioul ne marque pas le courriel comme répondu sur le serveur.</li>
+<li>Les brouillons sont gardés dans Sioul et voyagent entre vos appareils par le partage ; une copie de chacun va dans le dossier Brouillons de votre serveur, si bien que les autres programmes la voient (celle d’un brouillon chiffré est chiffrée pour votre propre clé). Un brouillon qu’un autre programme y écrit reste celui de ce programme : Sioul ne le prend pas pour un des siens (<a href="mail.html#writing">Écrire</a>).</li>
+</ul>
+<h2 id="calendars-tasks-and-contacts">Agendas, tâches et contacts<a class="headerlink" href="#calendars-tasks-and-contacts" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Fonction</th>
+<th>Ce qu’il faut</th>
+<th>Testé avec</th>
+<th>Attendu avec</th>
+<th>Limites</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Trouver votre compte</td>
+<td>votre adresse ; sinon l’adresse du serveur, donnée une fois</td>
+<td>ceux de Murena, à la main ; Radicale</td>
+<td>les serveurs qui publient les adresses de la norme ; Fastmail, iCloud, Posteo, mailbox.org et les hébergeurs cPanel sont connus</td>
+<td>une redirection vers un autre domaine n’est pas suivie : donnez l’adresse du serveur</td>
+</tr>
+<tr>
+<td>Les événements et les contacts, dans les deux sens</td>
+<td>CalDAV et CardDAV en HTTPS, votre mot de passe</td>
+<td>Radicale, un serveur de test ; Murena (Nextcloud), utilisé chaque jour depuis le 4 octobre 2026</td>
+<td>Nextcloud ailleurs, Fastmail, Posteo, mailbox.org, SOGo, celui de votre hébergeur ; iCloud avec un mot de passe d’application</td>
+<td>aucun serveur non chiffré. <strong>Baïkal</strong> : réglez son « WebDAV authentication type » sur Basic ; celui par défaut, Digest, n’est pas pris en charge</td>
+</tr>
+<tr>
+<td>Seulement ce qui a changé</td>
+<td>les jetons de synchronisation, sinon l’étiquette de chaque élément</td>
+<td>Radicale ; une imitation dans les tests</td>
+<td>la plupart des serveurs</td>
+<td>sans jetons de synchronisation, l’étiquette de chaque élément est comparée à chaque passage, ce qui est plus lent</td>
+</tr>
+<tr>
+<td>Les tâches</td>
+<td>des listes de tâches</td>
+<td>Murena (Nextcloud), utilisé chaque jour depuis le 4 octobre 2026</td>
+<td>les serveurs dont les agendas acceptent les tâches, celui de Nextcloud parmi eux</td>
+<td><strong>iCloud</strong> : les rappels mis à niveau depuis iOS 13 ne sont accessibles à aucun programme CalDAV. <strong>Google</strong> : par Google Tasks (<a href="#google">plus bas</a>)</td>
+</tr>
+<tr>
+<td>Étapes, attentes, liens, types, coûts</td>
+<td>un serveur qui garde ce qu’on lui donne, lignes inconnues comprises</td>
+<td>Murena (Nextcloud), utilisé chaque jour depuis le 4 octobre 2026</td>
+<td>les serveurs qui gardent les tâches telles qu’on les envoie, celui de Nextcloud parmi eux</td>
+<td>les autres applications peuvent en perdre une partie en enregistrant une tâche (<a href="#other-apps-on-the-same-accounts">plus bas</a>)</td>
+</tr>
+<tr>
+<td>Une tâche fixée à une heure</td>
+<td>un événement dans un agenda qui accepte les événements, lié à la tâche dans les deux sens</td>
+<td>ses morceaux, dans les tests</td>
+<td>les serveurs dont les agendas acceptent les événements, celui de Nextcloud parmi eux</td>
+<td>l’heure n’est pas le début de la tâche, que les serveurs qui vérifient (celui de Nextcloud) refusent avec une heure quand la date demandée n’en a pas : c’est un créneau, un événement dans l’agenda que vous choisissez, sinon dans celui où vont les nouveaux événements, que toute application d’agenda montre (<a href="tasks.html#pinned-to-a-time">Tâches</a>). Déplacé ou supprimé dans une autre application, la tâche suit à la synchronisation suivante. Pas encore essayé chez Google, qui ajoute vos rappels par défaut à chaque créneau</td>
+</tr>
+<tr>
+<td>Nouvelles listes, nouveaux agendas et carnets d’adresses ; les renommer ; la couleur d’un agenda et sa suppression</td>
+<td>les requêtes de la norme pour les créer, les renommer et les supprimer</td>
+<td>des imitations seulement</td>
+<td>Nextcloud et la plupart des serveurs</td>
+<td>chez Google, les agendas par son API Calendar et les listes de tâches par Google Tasks (<a href="#google">plus bas</a>) ; aucun nouveau carnet d’adresses là-bas. Un agenda supprimé est d’abord gardé en copie <code>.ics</code> datée sur votre appareil</td>
+</tr>
+<tr>
+<td>Les catégories des contacts</td>
+<td>les catégories de la fiche elle-même</td>
+<td>des fiches écrites comme Nextcloud les écrit</td>
+<td>Nextcloud Contacts (ses groupes) ; DAVx⁵ réglé pour garder les groupes en catégories</td>
+<td>les groupes gardés comme fiches à part (la façon d’Apple, et l’autre réglage de DAVx⁵) ne sont pas lus comme catégories : un tel groupe apparaît comme une fiche</td>
+</tr>
+<tr>
+<td>Des contacts depuis un fichier</td>
+<td>un fichier vCard (<code>.vcf</code>, versions 2.1, 3.0 et 4.0) ou un fichier CSV (<code>.csv</code>)</td>
+<td>des fichiers écrits pour les tests</td>
+<td>les fichiers tels qu’un téléphone, Google, Outlook ou un Nextcloud les écrivent</td>
+<td>un contact déjà là, par la même adresse ou le même numéro, est complété, jamais doublé ; sur Android, le fichier s’ouvre avec Sioul depuis là où il est (<a href="contacts.html#importing">Contacts</a>)</td>
+</tr>
+<tr>
+<td>Les invitations</td>
+<td>reçues par courriel ; votre réponse repart par courriel</td>
+<td>Radicale, une invitation acceptée</td>
+<td>le logiciel de courriel de l’organisateur, quel qu’il soit</td>
+<td>votre réponse est gardée sur votre propre ligne dans la copie que tient votre agenda ; si un serveur qui planifie lui-même les réunions écrit alors aussi à l’organisateur n’est pas vérifié</td>
+</tr>
+<tr>
+<td>Inviter des personnes</td>
+<td>une réunion que vous organisez, ses invités dedans (RFC 5545), chacun prévenu comme le dit son fichier (RFC 6638 §7.1, <code>SCHEDULE-AGENT</code>) : faite dans Sioul, une invitation (iTIP, RFC 5546) dans vos brouillons ; faite ailleurs, envoyée par votre serveur quand il planifie lui-même les réunions (RFC 6638, <code>calendar-auto-schedule</code>), un nouveau lieu ou titre lui étant demandé (<code>SCHEDULE-FORCE-SEND</code>, §7.3), sinon dans vos brouillons</td>
+<td>des simulations seulement : un serveur qui dit planifier, un serveur simple, un serveur qui répond par une erreur</td>
+<td>Nextcloud les envoie lui-même pour une réunion faite ailleurs, pour l’adresse de votre compte là-bas, dans un agenda à vous (sabre/dav, lu : il respecte <code>SCHEDULE-AGENT=CLIENT</code> et <code>SCHEDULE-FORCE-SEND</code>) ; Radicale, Baïkal par défaut et les agendas de cet appareil : depuis vos brouillons</td>
+<td>un agenda partagé avec vous : une réunion faite ailleurs n’y est pas changée, puisque son serveur y prévient vos invités ou non selon sa version (Nextcloud le fait depuis la version 30, ses sources le montrent ; la 29 non) ; une réunion faite dans Sioul y part de vos brouillons ; un agenda dont son serveur ne dit pas à qui il est : de même. Chaque adresse par laquelle votre serveur vous connaît compte comme la vôtre. <strong>Google</strong> : son CalDAV dit prendre en charge la planification en partie, et sa documentation ne dit pas s’il écrit à vos invités ; une réunion faite ailleurs dans un agenda Google n’est pas changée depuis Sioul tant que le serveur de Google ne répond pas clairement à la vérification de Sioul qu’il planifie, et une réunion faite dans Sioul y part de vos brouillons, que Google enverrait aussi s’il ne respectait pas <code>SCHEDULE-AGENT=CLIENT</code> : pas essayé chez Google (<a href="agenda.html#inviting-people">Agenda</a>)</td>
+</tr>
+<tr>
+<td>Partager un agenda</td>
+<td>le partage propre au serveur : sur Nextcloud, son partage et sa publication (<code>oc:invite</code>, <code>oc:share</code>, <code>cs:publish-calendar</code>) ; chez Google, les règles d’accès de l’agenda, par son API Calendar</td>
+<td>des imitations seulement</td>
+<td>Nextcloud, avec les personnes et les groupes du même serveur, toute autre personne par le lien en lecture seule ; Google</td>
+<td>un autre serveur ne partage que s’il dit partager comme Nextcloud ; sinon sa ligne dit « Ce serveur ne partage pas depuis Sioul. » (<a href="agenda.html#agendas-on-their-servers">Agenda</a>)</td>
+</tr>
+<tr>
+<td>Partager vos disponibilités</td>
+<td>la façon propre à votre serveur quand il y en a une : chez Google, un agenda partagé pour ses heures prises seulement (<code>freeBusyReader</code>) ou ses heures prises publiques ; le lien d’heures prises de Fastmail ; une page de rendez-vous (les Rendez-vous de Nextcloud, les plannings de rendez-vous de Google) ; ailleurs, un agenda d’heures prises que tiennent vos appareils, partagé sur un Nextcloud avec un utilisateur, un groupe, un utilisateur d’un autre Nextcloud ou par son lien</td>
+<td>des imitations seulement</td>
+<td>Nextcloud (les utilisateurs d’un autre Nextcloud depuis la version 32), Google, Fastmail ; les outils de réservation qui lisent le lien d’un agenda (cal.com)</td>
+<td>Google montre les heures exactes de vos événements, sans le temps que vous gardez autour ; un agenda d’heures prises est aussi frais que le dernier de vos appareils qui l’a mis à jour (<a href="agenda.html#your-availability">Agenda</a>)</td>
+</tr>
+<tr>
+<td>L’événement d’un enfant dont vous vous chargez</td>
+<td>une copie dans votre propre agenda, liée à l’événement de l’enfant (<code>RELATED-TO</code>, <code>URL</code>, <code>X-SIOUL-LINK</code> de Sioul), son UID tiré de celui de l’enfant ; qui s’en charge écrit comme une ligne propre à Sioul (<code>X-SIOUL-TAKEN-BY</code>), jamais comme un invité ; là où Sioul ne peut pas écrire l’agenda de l’autre parent, une invitation (iTIP) rédigée pour lui ou elle, marquée <code>SCHEDULE-AGENT=CLIENT</code></td>
+<td>des imitations seulement</td>
+<td>les serveurs qui gardent les lignes qu’on leur donne, celui de Nextcloud parmi eux ; le propre logiciel de courriel de l’autre parent, pour l’invitation</td>
+<td>pas essayé chez Google, Outlook ni Nextcloud ; on n’a pas vérifié si Google garde les lignes de Sioul sur les événements, et là où un serveur les perd, l’UID seul relie la copie (<a href="agenda.html#childrens-events">Agenda</a>)</td>
+</tr>
+<tr>
+<td>Un fichier d’agenda (<code>.ics</code>)</td>
+<td>un fichier d’événements (iCalendar), et Sioul choisi pour ouvrir ces fichiers</td>
+<td>des fichiers écrits pour les tests : un fuseau horaire, un organisateur, des alarmes</td>
+<td>les réservations, les billets et les fichiers que les sites proposent de télécharger</td>
+<td>un mégaoctet au plus ; les tâches qu’il contient sont laissées de côté, et une réponse ou une annulation ne se lit que depuis un courriel ; aucune réponse ne part vers son organisateur (<a href="agenda.html#a-calendar-file">Agenda</a>)</td>
+</tr>
+<tr>
+<td>Un agenda par son adresse web</td>
+<td>un agenda publié en fichier <code>.ics</code> à une adresse <code>https://</code> (<code>webcal://</code> est lu comme <code>https://</code>)</td>
+<td>des imitations seulement : des redirections, une page à la place d’un agenda, une réponse trop grosse, des réponses comme Moodle les donne</td>
+<td>les emplois du temps de Moodle et de PRONOTE là où l’établissement permet de les exporter, tout agenda publié en fichier ; les jours fériés de France (les fichiers d’Etalab) et les vacances scolaires (ceux du ministère de l’Éducation nationale), prêts à l’emploi</td>
+<td>en lecture seule, et chaque appareil le lit lui-même ; dix mégaoctets et vingt mille événements au plus ; une adresse de votre propre réseau est refusée. Pas essayé avec une vraie adresse (<a href="agenda.html#calendars-by-their-address">Agenda</a>)</td>
+</tr>
+<tr>
+<td>Vos proches</td>
+<td>rien sur un serveur</td>
+<td>—</td>
+<td>—</td>
+<td>jamais écrits dans une fiche de contact (aucune ligne vCard <code>RELATED</code>), si bien que les autres applications ne les voient pas ; ils voyagent entre vos appareils scellés, par le partage propre à Sioul (<a href="contacts.html#household">Contacts</a>)</td>
+</tr>
+<tr>
+<td>Changé à deux endroits à la fois</td>
+<td>l’étiquette de chaque élément</td>
+<td>une imitation dans les tests</td>
+<td>tout serveur</td>
+<td>la version du serveur l’emporte ; la vôtre est gardée parmi les versions précédentes, à remettre depuis la fenêtre, et la ligne d’état le dit</td>
+</tr>
+</tbody>
+</table>
+<h2 id="google">Google<a class="headerlink" href="#google" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Fonction</th>
+<th>Ce qu’il faut</th>
+<th>Testé avec</th>
+<th>Attendu avec</th>
+<th>Limites</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Se connecter</td>
+<td>la page de Google, dans votre navigateur</td>
+<td>ses morceaux, dans les tests</td>
+<td>Google</td>
+<td>pas encore essayé avec Google lui-même. Avec une clé Google à vous laissée « en test », Google met fin à chaque connexion au bout de sept jours (<a href="https://sioul.aurelienpierre.com/dev/google.html#your-own-google-key">la note de conception</a>, en anglais)</td>
+</tr>
+<tr>
+<td>Les agendas</td>
+<td>le CalDAV de Google ; pour les créer, les renommer, les recolorer, les supprimer et les partager, l’API Calendar de Google (une clé Google à vous doit l’avoir activée)</td>
+<td>une imitation de l’API Calendar</td>
+<td>Google</td>
+<td>pas de tâches dans un agenda Google ; l’agenda principal d’un compte Google n’est jamais supprimé ; Google ajoute vos rappels par défaut à chaque événement, et décale les événements écrits sans fuseau horaire</td>
+</tr>
+<tr>
+<td>Les contacts</td>
+<td>le CardDAV de Google</td>
+<td>—</td>
+<td>Google</td>
+<td>Google garde l’ancienne version des vCard : les libellés, les anniversaires sans année et les champs plus récents sont perdus, ce qui est dit avant qu’un contact n’y aille ; aucun nouveau carnet d’adresses</td>
+</tr>
+<tr>
+<td>Les tâches</td>
+<td>Google Tasks</td>
+<td>une imitation de Google Tasks</td>
+<td>Google Tasks</td>
+<td>Google garde un titre, des notes, fait ou non, un jour, et un niveau d’étapes ; le reste est grisé dans le formulaire de la tâche, en disant pourquoi</td>
+</tr>
+<tr>
+<td>Gmail</td>
+<td>un mot de passe d’application, ou « Se connecter avec Google » avec votre propre clé</td>
+<td>voir <a href="#mail">Courriels</a></td>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<h2 id="other-apps-on-the-same-accounts">Les autres applications sur les mêmes comptes<a class="headerlink" href="#other-apps-on-the-same-accounts" title="Permanent link">&para;</a></h2>
+<p>Vos tâches, vos événements et vos contacts sont standard : toute application sur le même serveur les montre. Ce qu’une application garde des lignes propres à Sioul quand elle enregistre une tâche dépend d’elle. Ceci a été lu dans leur code source les 6 et 8 octobre 2026, pas encore essayé avec Sioul :</p>
+<table>
+<thead>
+<tr>
+<th>Application</th>
+<th>Étapes</th>
+<th>Attentes</th>
+<th>Liens, types, coûts, ressentis</th>
+<th>À quel point c’est sûr</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Nextcloud Tasks, sur le web</td>
+<td>montrées comme sous-tâches</td>
+<td>gardées</td>
+<td>gardés</td>
+<td><strong>attendu</strong></td>
+</tr>
+<tr>
+<td>Tasks.org, avec sa propre synchronisation CalDAV</td>
+<td>montrées comme sous-tâches</td>
+<td>gardées</td>
+<td>gardés</td>
+<td><strong>attendu</strong></td>
+</tr>
+<tr>
+<td>Tasks.org ou OpenTasks, par DAVx⁵</td>
+<td>montrées comme sous-tâches</td>
+<td>gardées telles que Sioul les écrit depuis le 27 octobre 2026 ; une attente sous la forme propre à la RFC 9253 (celle d’une autre application) montrée comme une étape, et réécrite comme telle quand le téléphone change la tâche</td>
+<td>gardés</td>
+<td><strong>attendu</strong> ; pour le gestionnaire de comptes de Murena, <strong>essayé</strong> en rejouant son code (plus bas)</td>
+</tr>
+<tr>
+<td>jtx Board, par DAVx⁵</td>
+<td>montrées comme sous-tâches</td>
+<td>gardées telles que Sioul les écrit depuis le 27 octobre 2026 ; une attente sous la forme propre à la RFC 9253 perdue quand le téléphone change la tâche</td>
+<td>gardés</td>
+<td><strong>attendu</strong></td>
+</tr>
+<tr>
+<td>L’agenda d’Android, par DAVx⁵ (événements)</td>
+<td>—</td>
+<td>—</td>
+<td>gardés</td>
+<td><strong>attendu</strong></td>
+</tr>
+<tr>
+<td>TaskNotes pour Obsidian, par tasknotes-caldav</td>
+<td>pas vérifié</td>
+<td><strong>lues à l’envers</strong> : il écrit une attente dans la tâche qui attend, à l’inverse de la RFC 9253, si bien que Sioul montre l’autre tâche comme celle qui attend (<a href="tasks.html#waits-in-other-caldav-programs">Tâches</a>)</td>
+<td>pas vérifié</td>
+<td><strong>limite</strong></td>
+</tr>
+<tr>
+<td>Thunderbird, Calendrier et Rappels d’Apple, Evolution, KOrganizer</td>
+<td>pas vérifié</td>
+<td>pas vérifié</td>
+<td>pas vérifié</td>
+<td>une application qui réécrit une tâche à partir de ce qu’elle comprend seulement perd le reste</td>
+</tr>
+<tr>
+<td>Google Tasks</td>
+<td>un niveau</td>
+<td>pas gardées</td>
+<td>pas gardés</td>
+<td><strong>limite</strong> : grisé dans Sioul, en disant pourquoi</td>
+</tr>
+</tbody>
+</table>
+<div class="admonition warning">
+<p class="admonition-title">Les attentes sur Android, par DAVx⁵</p>
+<p>Avec OpenTasks, Tasks.org ou jtx Board par DAVx⁵, changer sur Android une tâche liée à une autre par une attente sous la forme propre à la RFC 9253 (comme une autre application l’écrit), même la cocher comme faite, change l’attente en étape, ou la perd. Les attentes propres à Sioul, comme il les écrit depuis le 27 octobre 2026 (et a réécrit une fois celles qu’il avait écrites avant), restent telles quelles.</p>
+</div>
+<div class="admonition note">
+<p class="admonition-title">Le gestionnaire de comptes de Murena, sur /e/OS</p>
+<p>Sa version d’octobre 2026 (sur ical4j 3.2.13) plantait en envoyant une tâche qui portait un lien, un type ou un projet tels que la RFC 9253 les écrit, puis ne synchronisait plus cette liste dans aucun sens. Depuis le 27 octobre 2026, Sioul les écrit sous ses propres noms, et a réécrit une fois, sous sa forme, les tâches et les événements déjà sur votre serveur ; ils se lisent ici de la même façon. Vérifié en rejouant le code même du gestionnaire de comptes sur des doublures d’une vraie liste (chaque tâche passe, deux fois), pas encore sur un appareil lui-même. Si un changement fait sur Android avant y restait bloqué, décochez la liste dans le gestionnaire de comptes et cochez-la de nouveau : la liste redescend entière, ce changement perdu ; notez donc de quelle tâche il s’agissait, pour la marquer de nouveau.</p>
+</div>
+<h2 id="notes">Les notes<a class="headerlink" href="#notes" title="Permanent link">&para;</a></h2>
+<p>Entièrement compatibles avec un coffre Obsidian et avec Nextcloud Notes, côte à côte : <a href="notes.html#the-same-folder-as-obsidian-and-nextcloud-notes">Les notes</a>.</p>
+<table>
+<thead>
+<tr>
+<th>Fonction</th>
+<th>Ce qu’il faut</th>
+<th>Testé avec</th>
+<th>Attendu avec</th>
+<th>Limites</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Un coffre Obsidian</td>
+<td>le coffre choisi comme dossier de notes de Sioul</td>
+<td>des fichiers écrits comme Obsidian les écrit (liens wiki, images incluses, étiquettes, en-tête, alias, sa corbeille)</td>
+<td>Obsidian, sur l’ordinateur et sur le téléphone, par votre synchronisation</td>
+<td>Sioul ne lit jamais les réglages propres d’Obsidian (<code>.obsidian</code>)</td>
+</tr>
+<tr>
+<td>Nextcloud Notes</td>
+<td>le dossier Notes de votre Nextcloud, synchronisé sur l’appareil</td>
+<td>des fichiers écrits comme Nextcloud Notes les écrit (<code>.txt</code> ou <code>.md</code>, catégories en dossiers)</td>
+<td>Nextcloud Notes sur le web et dans ses applications pour téléphone</td>
+<td>Sioul lit le dossier synchronisé, pas l’application Notes de Nextcloud : le dossier doit être sur l’appareil</td>
+</tr>
+<tr>
+<td>Tout autre éditeur</td>
+<td>des fichiers Markdown simples</td>
+<td>—</td>
+<td>tous</td>
+<td>une note changée ailleurs pendant qu’elle est ouverte dans Sioul est gardée à côté, « (conflit …) », jamais écrasée</td>
+</tr>
+</tbody>
+</table>
+<h2 id="sharing-between-your-devices">Partager entre vos appareils<a class="headerlink" href="#sharing-between-your-devices" title="Permanent link">&para;</a></h2>
+<p>Le partage n’a besoin que d’un dossier qu’une application de synchronisation garde en accord entre vos appareils : les nouveaux fichiers, et les fichiers qui grandissent, doivent arriver un jour chez les autres. Rien n’a besoin d’être renommé, effacé ni verrouillé. Comment cela marche : <a href="sharing.html">Partager entre vos appareils</a>.</p>
+<table>
+<thead>
+<tr>
+<th>Fonction</th>
+<th>Ce qu’il faut</th>
+<th>Testé avec</th>
+<th>Attendu avec</th>
+<th>Limites</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Le dossier de partage, sur un ordinateur</td>
+<td>un dossier que votre application de synchronisation garde en accord</td>
+<td>un simulateur de la façon dont les applications de synchronisation transportent les fichiers : chaque changement dans les deux sens (comme le client de Nextcloud, Dropbox, Google Drive et OneDrive), en retard et dans le désordre, des copies plus anciennes remises, des fichiers gardés en ligne seulement</td>
+<td>le client de Nextcloud (celui de Murena aussi), ownCloud, Syncthing, Dropbox, Google Drive, OneDrive, iCloud Drive, pCloud, Seafile</td>
+<td>fichiers gardés en ligne seulement : réglez le dossier de partage pour qu’il reste « toujours sur cet appareil »</td>
+</tr>
+<tr>
+<td>Le dossier de partage, sur Android</td>
+<td>l’accès d’Android à tous les fichiers ; un dossier que l’application de synchronisation garde sur l’appareil</td>
+<td>l’eDrive de Murena 1.9.2, sur /e/OS : le dossier est arrivé à son examen complet suivant</td>
+<td>l’application de Nextcloud, Syncthing, FolderSync, Autosync</td>
+<td>eDrive ne transporte que Documents, Pictures, Music… : partagez par <code>Documents/Sioul</code>. Il n’efface jamais ce qui a été effacé ailleurs : comptez la place deux fois. Seul eDrive est prié de regarder tout de suite ; les autres applications apportent les changements à leur rythme, souvent toutes les demi-heures</td>
+</tr>
+<tr>
+<td>Les notes et les papiers, transportés par Sioul</td>
+<td>un dossier de notes qu’aucune application de synchronisation ne transporte (pour les papiers, une fois les listes de Sioul déplacées : un dossier des papiers et un dossier des courriers qu’aucune application de synchronisation ne transporte)</td>
+<td>le simulateur</td>
+<td>—</td>
+<td>refusé là où une application de synchronisation transporte déjà ce dossier. Reconnus : Nextcloud, Dropbox, Syncthing, et les dossiers nommés ownCloud, Sync, OneDrive, pCloudDrive ou Seafile. <strong>Pas reconnus</strong> : Google Drive, Insync, rclone, MEGA : laissez Notes désactivé là où ils transportent vos notes</td>
+</tr>
+<tr>
+<td>Changé sur deux appareils</td>
+<td>—</td>
+<td>le simulateur</td>
+<td>—</td>
+<td>les deux versions sont gardées, l’une nommée « (conflit …) » ; les copies en conflit des applications de synchronisation ne sont jamais lues</td>
+</tr>
+</tbody>
+</table>
+<h3 id="where-to-get-a-nextcloud">Où trouver un Nextcloud<a class="headerlink" href="#where-to-get-a-nextcloud" title="Permanent link">&para;</a></h3>
+<p>Nextcloud est le moyen de synchronisation avec lequel Sioul est testé, et le seul que Sioul atteint lui-même, en WebDAV : en secours quand une application de synchronisation sur Android est en retard, ou sans aucune application de synchronisation, Sioul tenant le dossier à jour lui-même (<a href="sharing.html#when-the-sync-app-is-late">pourquoi</a>). Tout compte Nextcloud convient ; le même compte peut aussi tenir vos agendas, vos tâches et vos contacts. Les fichiers de Sioul sont petits : quelques mégaoctets, davantage si vous partagez vos notes et vos papiers.</p>
+<table>
+<thead>
+<tr>
+<th>Où</th>
+<th>Gratuit</th>
+<th>Payant</th>
+<th>Remarques</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://murena.io/signup">Murena</a>, France</td>
+<td>1 Go</td>
+<td>de 20 Go à 2 To</td>
+<td>le compte avec lequel Sioul est testé ; courriels, agendas, contacts et fichiers en un seul</td>
+</tr>
+<tr>
+<td><a href="https://www.zaclys.com/">Zaclys</a>, France</td>
+<td>une offre gratuite</td>
+<td>12 € par an</td>
+<td>un petit hébergeur français de logiciels libres</td>
+</tr>
+<tr>
+<td><a href="https://entraide.chatons.org/">CHATONS</a>, France</td>
+<td>selon l’hébergeur</td>
+<td>selon l’hébergeur</td>
+<td>un collectif d’hébergeurs éthiques : cherchez « cloud » ou « Nextcloud »</td>
+</tr>
+<tr>
+<td><a href="https://www.hetzner.com/storage/storage-share/">Hetzner Storage Share</a>, Allemagne</td>
+<td>—</td>
+<td>à partir de 1 To</td>
+<td>un Nextcloud tenu à jour par Hetzner, dans son centre de données de Falkenstein</td>
+</tr>
+<tr>
+<td><a href="https://nextcloud.com/sign-up/">La liste de Nextcloud</a></td>
+<td>de 2 à 5 Go</td>
+<td>plus d’espace, un serveur à vous</td>
+<td>des hébergeurs dans plusieurs pays ; les offres payantes financent les comptes gratuits</td>
+</tr>
+<tr>
+<td><a href="https://nextcloud.com/install/">Votre propre serveur</a></td>
+<td>—</td>
+<td>—</td>
+<td>Nextcloud est un logiciel libre ; un petit serveur ou un Raspberry Pi suffit pour une personne</td>
+</tr>
+</tbody>
+</table>
+<p>Vérifié le 6 octobre 2026. Les offres changent : lisez les conditions de chaque hébergeur, et où vos fichiers sont gardés, avant de choisir.</p>
+<p><strong>Pour les données de vos patients</strong>, un professionnel de santé a besoin d’un hébergeur certifié pour les garder, dont le certificat couvre son Nextcloud : <a href="health-data.html#choosing-a-nextcloud-host">Données de santé et hébergeur certifié</a>.</p>
+<h2 id="sites">Les sites<a class="headerlink" href="#sites" title="Permanent link">&para;</a></h2>
+<p>Les sites tournent dans Qt WebEngine, le moteur de Chromium, dans un profil à eux, à part de votre navigateur habituel.</p>
+<table>
+<thead>
+<tr>
+<th>Fonction</th>
+<th>Ce qu’il faut</th>
+<th>Testé avec</th>
+<th>Attendu avec</th>
+<th>Limites</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Les sites web</td>
+<td>—</td>
+<td>l’application web de Proton Mail, utilisée</td>
+<td>les sites qui fonctionnent dans Chrome ou Chromium</td>
+<td>se connecter avec Google dans un site peut être refusé : Google bloque les connexions dans les navigateurs intégrés</td>
+</tr>
+<tr>
+<td>Rester connecté</td>
+<td>les cookies et le stockage du site, gardés ; chaque page fermée comme un navigateur ferme ses onglets quand Sioul se ferme</td>
+<td>une page de test qui garde sa connexion comme Discord</td>
+<td>la plupart des sites</td>
+<td>Sioul tué (un plantage, une coupure de courant) perd ce que ses pages gardaient</td>
+</tr>
+<tr>
+<td>Les notifications</td>
+<td>celles du site</td>
+<td>—</td>
+<td>tout site qui envoie des notifications</td>
+<td>gardées pour vos heures (<a href="sites.html#notifications-at-your-pace">Les sites</a>)</td>
+</tr>
+<tr>
+<td>Les appels</td>
+<td>le micro, la caméra et le haut-parleur, permis site par site ; partager un écran, une fenêtre ou rien, choisi dans la fenêtre de Sioul</td>
+<td>partager l’écran : une page de test, sur un écran que personne ne voit</td>
+<td>les appels des discussions et des sites de visioconférence qui fonctionnent dans Chrome</td>
+<td>le plein écran n’est pas disponible</td>
+</tr>
+<tr>
+<td>Les clés de sécurité (FIDO2, WebAuthn)</td>
+<td>une clé USB comme une YubiKey ; sur Linux, un Qt WebEngine construit avec udev (celui de Fedora l’est)</td>
+<td>—</td>
+<td>GitHub, Google, Proton, Bitwarden</td>
+<td>les clés d’accès gardées dans un téléphone ou dans le système : pas sur Linux ni macOS. Sur Windows, la boîte de dialogue de Windows elle-même demande. Un simple toucher ne montre rien dans Sioul</td>
+</tr>
+<tr>
+<td>Les téléchargements et les PDF</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>les téléchargements vont dans votre dossier de téléchargements ; un PDF s’ouvre dans la vue du site</td>
+</tr>
+<tr>
+<td>Les identifiants de Bitwarden</td>
+<td>voir <a href="#logins-and-keys">Identifiants et clés</a></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>Sur Android</td>
+<td>le moteur web d’Android (Android System WebView), version 120 ou suivante</td>
+<td>—</td>
+<td>—</td>
+<td>un site s’ouvre dans un écran de Sioul, connecté une fois, ou dans votre navigateur là où le moteur ne peut pas le porter ; aucune notification rassemblée, ni caméra, ni micro, ni position, ni clé de sécurité, ni clé d’accès (<a href="sites.html#on-a-phone-or-a-tablet">Les sites</a>)</td>
+</tr>
+</tbody>
+</table>
+<h2 id="logins-and-keys">Identifiants et clés<a class="headerlink" href="#logins-and-keys" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Fonction</th>
+<th>Ce qu’il faut</th>
+<th>Testé avec</th>
+<th>Attendu avec</th>
+<th>Limites</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Les identifiants de Bitwarden</td>
+<td>votre compte Bitwarden : bitwarden.com, bitwarden.eu, votre propre serveur ou Vaultwarden, en HTTPS</td>
+<td>un vrai coffre dans le cloud de Bitwarden, utilisé chaque jour (6 octobre 2026) ; son déchiffrement vérifié sur les propres valeurs de test de Bitwarden</td>
+<td>votre propre serveur ou Vaultwarden</td>
+<td>lecture seule : rien n’est écrit dans votre coffre. Duo comme deuxième étape : non pris en charge. Sur Android : pas de clé de sécurité</td>
+</tr>
+<tr>
+<td>Les mots de passe de vos comptes</td>
+<td>le trousseau de votre système</td>
+<td>Linux, utilisé chaque jour</td>
+<td>le Gestionnaire d’identification de Windows, le Trousseau d’accès de macOS, le KeyStore d’Android</td>
+<td>les mots de passe ne voyagent jamais entre vos appareils</td>
+</tr>
+<tr>
+<td>Les courriels chiffrés (OpenPGP)</td>
+<td>votre clé, faite dans Sioul ou importée de GnuPG</td>
+<td>GnuPG 2.4, dans les deux sens : signé, chiffré, falsifié ; une YubiKey 5 portant la clé (8 octobre 2026) : renouvelée, signé, chiffré, ouvert</td>
+<td>Thunderbird, Proton, tout programme qui lit le PGP/MIME ; l’annuaire de clés web de leur domaine (WKD), keys.openpgp.org</td>
+<td>Sioul garde ses propres clés et ne lit ni n’écrit jamais celles de GnuPG. Les clés sur une clé de sécurité (une carte OpenPGP : YubiKey, Nitrokey) : sur ordinateur, par le service des cartes à puce du système (pcscd sous Linux) ; essayé avec une vraie clé sous Linux, pas encore sous Windows ni macOS ; sur téléphone, tenue contre lui (NFC) ou branchée sur son port USB-C, testé avec une carte de remplacement, pas encore avec une vraie clé. Vos clés secrètes restent sur leur appareil</td>
+</tr>
+</tbody>
+</table>
+<h2 id="antivirus-and-scanned-letters">Antivirus et courrier scanné<a class="headerlink" href="#antivirus-and-scanned-letters" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Fonction</th>
+<th>Ce qu’il faut</th>
+<th>Testé avec</th>
+<th>Attendu avec</th>
+<th>Limites</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Les pièces jointes vérifiées, sur Linux et macOS</td>
+<td>ClamAV, des paquets de votre système ou de Homebrew</td>
+<td>Linux sans ClamAV : Sioul demande d’abord, et donne la commande qui l’installe</td>
+<td>ClamAV, son démon ou son scanner</td>
+<td>le Flatpak n’atteint pas le ClamAV de votre système : là, Sioul demande d’abord. Aucun antivirus sur Android</td>
+</tr>
+<tr>
+<td>Les pièces jointes vérifiées, sur Windows</td>
+<td>Microsoft Defender, ou un autre antivirus qui répond à l’interface d’analyse de Windows (AMSI) ou à son service des pièces jointes</td>
+<td>Windows sans antivirus activé, ou un qui ne répond pas : Sioul demande d’abord, en disant que le fichier n’a pas été vérifié</td>
+<td>l’antivirus de Windows</td>
+<td>construit, jamais lancé sur Windows pour l’instant</td>
+</tr>
+<tr>
+<td>Le courrier scanné, lu</td>
+<td>Tesseract et Poppler</td>
+<td>Tesseract, à la main, sur une lettre française dessinée en image</td>
+<td>Linux, Windows et macOS avec les deux installés</td>
+<td>le Flatpak ne contient ni l’un ni l’autre : s’il lit les scans n’est pas vérifié. Pas sur Android</td>
+</tr>
+</tbody>
+</table>
+<h2 id="ai-agents">Agents d’IA<a class="headerlink" href="#ai-agents" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Fonction</th>
+<th>Ce qu’il faut</th>
+<th>Testé avec</th>
+<th>Attendu avec</th>
+<th>Limites</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Un agent sur cet ordinateur</td>
+<td>un client MCP qui lance <code>sioul mcp</code> (<a href="install.html#the-command-line">où est <code>sioul</code> dans chaque paquet</a>) ; un téléphone ou une tablette n’a pas de ligne de commande</td>
+<td>le serveur seul, dans ses tests et à la main</td>
+<td>Claude Code, Claude Desktop, les autres clients MCP qui lancent un programme ; des modèles locaux par un tel client</td>
+<td>essayé dans Claude Code le 10 novembre 2026 (ses outils listés, l’un lu) ; pas encore dans Claude Desktop</td>
+</tr>
+<tr>
+<td>Un agent sur Internet</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td><strong>non pris en charge</strong> : ChatGPT n’atteint les serveurs que par Internet</td>
+</tr>
+<tr>
+<td>La lecture par l’IA d’une adresse protégée</td>
+<td>votre clé Anthropic</td>
+<td>une imitation du service d’Anthropic</td>
+<td>Anthropic</td>
+<td>seulement pour une adresse que vous protégez, quand vous le permettez (<a href="porch.html#a-public-address-protected">Le Porche</a>)</td>
+</tr>
+</tbody>
+</table>
+<p>Comment en connecter un, et ce qu’il peut voir : <a href="ai-agent.html">Avec un agent d’IA</a>.</p>
+<h2 id="github">GitHub<a class="headerlink" href="#github" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Fonction</th>
+<th>Ce qu’il faut</th>
+<th>Testé avec</th>
+<th>Attendu avec</th>
+<th>Limites</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Vos tickets et vos pull requests comme tâches, par l’extension GitHub</td>
+<td>un jeton à droits fins, en lecture seule</td>
+<td>la porte des tâches avec des tickets inventés</td>
+<td>github.com</td>
+<td>pas essayé avec GitHub lui-même. Rien n’est écrit sur GitHub. GitHub Enterprise Server, GitLab, Codeberg : non pris en charge</td>
+</tr>
+</tbody>
+</table>
+<h2 id="systems">Systèmes<a class="headerlink" href="#systems" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Linux</th>
+<th>Windows</th>
+<th>macOS</th>
+<th>Android</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Paquet</td>
+<td>AppImage, Flatpak, ou depuis les sources</td>
+<td>un installateur, Windows 10 et 11 (64 bits)</td>
+<td>une image disque, macOS 13 et suivants</td>
+<td>un APK de la page des versions, installé à la main (Android 9 et suivants, 64 bits)</td>
+</tr>
+<tr>
+<td>À quel point c’est sûr</td>
+<td>utilisé chaque jour, sur Fedora</td>
+<td>construit et testé par GitHub à chaque changement, lancé par une personne avec les extensions</td>
+<td>de même</td>
+<td>utilisé chaque jour sur un téléphone (Android 16)</td>
+</tr>
+<tr>
+<td>Les mots de passe sont gardés dans</td>
+<td>votre trousseau (GNOME Keyring, KWallet)</td>
+<td>le Gestionnaire d’identification</td>
+<td>le Trousseau d’accès</td>
+<td>le KeyStore d’Android</td>
+</tr>
+<tr>
+<td>Les rappels, fenêtre fermée</td>
+<td>oui</td>
+<td>tant que Sioul tourne dans la zone de notification ; aucun une fois quitté</td>
+<td>oui</td>
+<td>les prises, le réveil et les rappels des événements ; les nouveaux courriels et les codes tant que le téléphone partage et reste à jour en arrière-plan</td>
+</tr>
+<tr>
+<td>Les notifications</td>
+<td>oui, avec des boutons ; le temps qui court</td>
+<td>oui</td>
+<td>oui</td>
+<td>les prises, le temps qui court, le réveil, les rappels des événements, les nouveaux courriels, un code que vous avez demandé, un repas, une sieste ou la nuit qui arrivent, la fin de la journée</td>
+</tr>
+<tr>
+<td>Les pièces jointes vérifiées</td>
+<td>ClamAV, s’il est installé (pas dans le Flatpak)</td>
+<td>Microsoft Defender</td>
+<td>ClamAV, de Homebrew</td>
+<td>non</td>
+</tr>
+<tr>
+<td>Le courrier scanné, lu</td>
+<td>Tesseract et Poppler, s’ils sont installés</td>
+<td>de même</td>
+<td>de même, de Homebrew</td>
+<td>non</td>
+</tr>
+<tr>
+<td>Les sites</td>
+<td>dans Sioul</td>
+<td>dans Sioul</td>
+<td>dans Sioul</td>
+<td>dans Sioul, sans leurs notifications, ou dans votre navigateur</td>
+</tr>
+<tr>
+<td>Les clés de sécurité dans les sites</td>
+<td>clés USB, leur code PIN demandé par Sioul</td>
+<td>la boîte de dialogue de Windows</td>
+<td>clés USB pas vérifiées ; pas de Touch ID</td>
+<td>celles de votre navigateur</td>
+</tr>
+<tr>
+<td>L’<strong>Itinéraire</strong> d’un événement</td>
+<td>un lien <code>geo:</code> quand une application ou un gestionnaire est réglé pour eux, comme le nomme <code>xdg-mime query default x-scheme-handler/geo</code>, sinon la page d’OpenStreetMap</td>
+<td>un lien <code>geo:</code> quand une application a enregistré le protocole <code>geo</code>, sinon la page d’OpenStreetMap ; pas encore vérifié</td>
+<td>un lien <code>geo:</code> quand une application est enregistrée pour lui, comme le dit LaunchServices, sinon les cartes d’Apple dans le navigateur ; pas encore vérifié</td>
+<td>un lien <code>geo:</code>, que la plupart des applications de cartes prennent ; la page d’OpenStreetMap quand aucune ne le fait</td>
+</tr>
+</tbody>
+</table>
+<p>Sur Ubuntu 24.04 et suivants, l’AppImage fait tourner les sites sans le bac à sable de Chromium : préférez-y le Flatpak (<a href="install.html#download">Installer</a>). <strong>Non pris en charge</strong> : iPhone et iPad.</p>
+<h3 id="windows-move">Déplacer le dossier de partage sous Windows<a class="headerlink" href="#windows-move" title="Permanent link">&para;</a></h3>
+<p>Tant que Sioul tourne, dans sa fenêtre ou dans la zone de notification, Windows refuse de renommer ou de déplacer le dossier de partage, ou un dossier qui le contient, et dit qu’un fichier y est ouvert : Sioul surveille ses dossiers pour voir leurs changements aussitôt, et Windows ne permet aucun renommage au-dessus d’un dossier surveillé. Quittez d’abord Sioul (son icône dans la zone de notification ▸ Quitter Sioul), déplacez le dossier, puis relancez Sioul.</p>
+<h3 id="windows-log">Quand Sioul se fige ou s’arrête sous Windows<a class="headerlink" href="#windows-log" title="Permanent link">&para;</a></h3>
+<p>Sioul écrit ce qu’il dit de son propre fonctionnement dans un fichier texte simple : <code>%LOCALAPPDATA%\state\sioul\log\sioul.log</code> (collez cette ligne dans la barre d’adresse de l’Explorateur de fichiers). On y trouve ce que Sioul n’a pas pu faire, les verrous qu’il a attendus, l’affichage graphique qu’il utilise et l’heure de son démarrage ; jamais le texte d’un message, un mot de passe ou une clé. Au-delà d’un mégaoctet, les lignes les plus anciennes passent dans <code>sioul.old.log</code> au démarrage suivant. Il est écrit en UTF-8, et marqué comme tel : le Bloc-notes montre ses accents comme ils sont écrits ; dans PowerShell, lisez-le avec <code>Get-Content -Encoding UTF8</code>, sinon un dossier nommé « Messages envoyés » s’affiche « Messages envoyÃ©s ». Quand vous signalez un problème, joignez ce fichier.</p>
+<p>Pour qu’il en dise plus dans ce fichier pour un signalement, fermez Sioul (son icône dans la zone de notification ▸ Quitter Sioul), puis lancez-le depuis PowerShell avec ce qu’il doit dire :</p>
+<div class="language-powershell highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nv">$env:SIOUL_STORE_COUNTS</span> <span class="p">=</span> <span class="s2">"1"</span>                           <span class="c"># chaque seconde, ce qu’a pris la lecture de ses fichiers, et où</span>
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="nv">$env:QT_LOGGING_RULES</span> <span class="p">=</span> <span class="s2">"qml.info=true;js=false;qt.scenegraph.general=true;qt.rhi.general=true"</span>    <span class="c"># les lignes de la fenêtre elle-même (qml:), jamais celles des pages web (js:)</span>
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="p">&amp;</span> <span class="s2">"$env:LOCALAPPDATA\Programs\Sioul\sioul-app.exe"</span>
+</span></code></pre></div>
+<p>Chaque ligne va dans <code>sioul.log</code>, celles de la fenêtre (<code>qml:</code>) aussi ; les lignes de console des pages web (<code>js:</code> : pages de connexion, sites capturés) restent dehors, comme sans ces réglages. Lancé avec sa sortie d’erreur envoyée dans un fichier à vous (<code>2&gt; sioul-err.txt</code>, ou <code>Start-Process … -RedirectStandardError</code>), Sioul écrit là plutôt que dans <code>sioul.log</code>, les lignes de la fenêtre comprises ; ce fichier n’a pas la marque UTF-8 : lisez-le avec <code>Get-Content -Encoding UTF8</code>.</p>
+<p>Les rapports d’erreur de Windows restent actifs pour Sioul (ils ne gardent aucune copie du tas de sa mémoire). Pour une fenêtre qui ne répond plus : Gestionnaire des tâches ▸ Détails ▸ clic droit sur <code>sioul-app.exe</code> ▸ Créer un fichier de vidage, avant de l’arrêter. Un vidage contient ce que Sioul avait en mémoire, vos messages compris : gardez-le sur votre ordinateur. Chaque version publie les symboles de débogage des programmes à côté de son installateur (<code>sioul-…-windows-symbols.zip</code>), qui rendent un vidage lisible.</p>
+<p>Un second démarrage de Sioul ramène la fenêtre ouverte au premier plan et s’arrête, comme sous Linux et macOS.</p>
+<h2 id="not-checked-yet">Pas encore vérifié<a class="headerlink" href="#not-checked-yet" title="Permanent link">&para;</a></h2>
+<p>À essayer, et bienvenu dans les <a href="https://github.com/aurelienpierre/sioul/issues">tickets GitHub</a> une fois essayé :</p>
+<ul>
+<li>Une synchronisation complète de tâches avec étapes, attentes et liens sur Fastmail, iCloud, ou Baïkal réglé sur Basic (le Nextcloud de Murena est utilisé chaque jour) ; les catégories de contacts et les listes créées ou renommées, sur tout serveur.</li>
+<li>Des attentes changées sur Android par DAVx⁵, pour confirmer ce que dit son code ; ce que gardent Thunderbird et les applications d’Apple.</li>
+<li>Une invitation acceptée sur un serveur qui envoie lui-même les invitations (Nextcloud, Google, iCloud).</li>
+<li>Inviter des personnes depuis un agenda sur Nextcloud, et sur Google : qui a envoyé l’invitation, et qu’elle est arrivée une fois.</li>
+<li>Partager un agenda et vos disponibilités sur un vrai Nextcloud (deux utilisateurs, et un second Nextcloud) et chez Google, le lien public des heures prises de Google compris.</li>
+<li>L’événement d’un enfant dont on se charge : sa copie chez Google et sur Nextcloud, et l’invitation à laquelle on répond depuis Google Agenda, Outlook et Nextcloud.</li>
+<li>Google lui-même, et GitHub lui-même (par son extension).</li>
+<li>Une clé de sécurité sur GitHub, Google et Proton dans les sites ; un appel avec le micro et la caméra, et leur changement pendant un vrai appel sur Jitsi, Google Meet ou Teams ; un PDF montré par un site.</li>
+<li>Un site qui garde sa connexion dans sa page, comme Discord, qui reste connecté après la fermeture de Sioul.</li>
+<li>Bitwarden sur votre propre serveur ou Vaultwarden.</li>
+<li>macOS, lancé par une personne ; Windows au-delà des extensions.</li>
+<li>Le courrier scanné dans le Flatpak ; Proton Mail Bridge ; Claude Code et Claude Desktop.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+  
+  
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Pied de page" >
+        
+          
+          <a href="./testing.html" class="md-footer__link md-footer__link--prev" aria-label="Précédent: Comment Sioul est testé">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Précédent
+              </span>
+              <div class="md-ellipsis">
+                Comment Sioul est testé
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="./without-sioul.html" class="md-footer__link md-footer__link--next" aria-label="Suivant: Votre administratif reste utilisable sans Sioul">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Suivant
+              </span>
+              <div class="md-ellipsis">
+                Votre administratif reste utilisable sans Sioul
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; 2026 Aurélien Pierre · Sioul est un logiciel libre, sous licence GPL-3.0-or-later.
+    </div>
+  
+  
+    <nav class="sioul-footer-links" aria-label="Plus sur Sioul">
+      <a href="../privacy.html">Politique de confidentialité</a>
+      <a href="../terms.html">Conditions d’utilisation</a>
+      <a href="../../dev/index.html" hreflang="en">Pour les développeurs (en anglais)</a>
+      <a href="https://github.com/aurelienpierre/sioul" rel="noopener">Le code source sur GitHub</a>
+      <a href="https://github.com/aurelienpierre/sioul/issues" rel="noopener">Questions et signalements, sur GitHub</a>
+    </nav>
+  
+  
+    <div class="sioul-footer-made">
+      Fait avec
+      <a href="https://zensical.org/" target="_blank" rel="noopener">Zensical</a>
+    </div>
+  
+</div>
+      
+        
+<div class="md-social">
+  
+    
+    
+    
+    
+    <a href="https://github.com/aurelienpierre/sioul" target="_blank" rel="noopener" title="Les sources de Sioul et ses questions, sur GitHub" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M216.5 362.5c-66-8-112.5-55.5-112.5-117 0-25 9-52 24-70-6.5-16.5-5.5-51.5 2-66 20-2.5 47 8 63 22.5 19-6 39-9 63.5-9s44.5 3 62.5 8.5c15.5-14 43-24.5 63-22 7 13.5 8 48.5 1.5 65.5 16 19 24.5 44.5 24.5 70.5 0 61.5-46.5 108-113.5 116.5 17 11 28.5 35 28.5 62.5v52c0 15 12.5 23.5 27.5 17.5C441 459.5 512 369 512 257 512 115.5 397 0 255.5 0S0 115.5 0 257c0 111 70.5 203 165.5 237.5 13.5 5 26.5-4 26.5-17.5v-40c-7 3-16 5-24 5-33 0-52.5-18-66.5-51.5-5.5-13.5-11.5-21.5-23-23-6-.5-8-3-8-6 0-6 10-10.5 20-10.5 14.5 0 27 9 40 27.5 10 14.5 20.5 21 33 21s20.5-4.5 32-16c8.5-8.5 15-16 21-21"/></svg>
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog" role="status" aria-atomic="true">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      
+      
+        
+        
+      <script id="__config" type="application/json">{"annotate":null,"base":"..","features":["content.code.copy","content.tooltips","navigation.footer","navigation.instant","navigation.sections","navigation.tabs","search.highlight"],"redirect":null,"search":"../assets/javascripts/workers/search.7d14d953.min.js","tags":null,"translations":{"clipboard.copied":"Copié dans le presse-papier","clipboard.copy":"Copier dans le presse-papier","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 de plus sur cette page","search.result.more.other":"# de plus sur cette page","search.result.none":"Aucun document trouvé","search.result.one":"1 document trouvé","search.result.other":"# documents trouvés","search.result.placeholder":"Taper pour démarrer la recherche","search.result.term.missing":"Non trouvé","select.version":"Sélectionner la version"},"version":null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.67a597eb.min.js"></script>
+      
+    
+  </body>
+</html>

@@ -1,0 +1,6653 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Time spent in Sioul - from the focus timer and noted by hand, kept to bill clients and to learn how long things really take; what is left to bill, a spreadsheet export, and invoices numbered without gaps, all in files on your devices.">
+      
+      
+        <meta name="author" content="Aurélien Pierre">
+      
+      
+        <link rel="canonical" href="https://sioul.aurelienpierre.com/0.5.0/guide/time.html">
+      
+      
+        <link rel="prev" href="./supplies.html">
+      
+      
+        <link rel="next" href="./budgets.html">
+      
+      
+        
+          <link rel="alternate" href="/0.5.0/" hreflang="en">
+        
+          <link rel="alternate" href="/0.5.0/fr/" hreflang="fr">
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.svg">
+      <meta name="generator" content="zensical-0.0.67">
+    
+    
+      
+        <title>Time and invoices - Sioul</title>
+      
+    
+    
+      
+        
+      
+      <link rel="stylesheet" href="../assets/stylesheets/modern/main.4ae390e2.min.css">
+      
+        
+          
+        
+        <link rel="stylesheet" href="../assets/stylesheets/modern/palette.96d1a7e4.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
+    
+      
+
+    
+    
+  
+  <meta name="robots" content="noindex">
+  
+  <link rel="icon" type="image/png" sizes="32x32" href="../assets/images/favicon-32.png">
+  <link rel="apple-touch-icon" href="../assets/images/apple-touch-icon.png">
+
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer" aria-label="Navigation"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#time-and-invoices" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+        <aside class="md-banner">
+          <div class="md-banner__inner md-grid md-typeset">
+            
+            <div class="sioul-version">This is the guide of Sioul 0.5.0, published on 11 December 2026, as it was that day.
+      <a href="/">The guide of the version in development</a> ·
+      <a href="https://github.com/aurelienpierre/sioul/releases/tag/v0.5.0" rel="noopener">Download 0.5.0</a>
+  <label class="sioul-version__choice" hidden>Guide for
+    <select data-sioul-versions data-lang="en"></select>
+  </label>
+  </div>
+  <script>
+  (function () {
+    var select = document.querySelector("[data-sioul-versions]");
+    if (!select || !window.fetch) return;
+    var french = select.getAttribute("data-lang") === "fr";
+    fetch("/versions.json").then(function (answer) {
+      return answer.ok ? answer.json() : Promise.reject();
+    }).then(function (versions) {
+      // The version this page belongs to: the folder its address starts with, else main (the root).
+      function split() {
+        var rest = location.pathname.replace(/^\//, ""), here = "";
+        versions.forEach(function (v) { if (v.path && rest.indexOf(v.path) === 0) here = v.path; });
+        return { here: here, page: rest.slice(here.length) };
+      }
+      var now = split();
+      versions.forEach(function (v) {
+        var option = document.createElement("option"), title = v.version;
+        if (!v.path) {
+          title = french ? "en développement (main)" : "in development (main)";
+        } else if (v.date) {
+          var day = new Date(v.date + "T12:00:00");
+          title += " (" + day.toLocaleDateString(french ? "fr-FR" : "en-GB", { day: "numeric", month: "long", year: "numeric" }) + ")";
+        }
+        option.value = v.path;
+        option.textContent = title;
+        option.selected = v.path === now.here;
+        select.appendChild(option);
+      });
+      select.parentNode.hidden = false;
+      select.addEventListener("change", function () {
+        var page = split().page;
+        var home = "/" + select.value + (page.indexOf("fr/") === 0 ? "fr/" : "");
+        var target = "/" + select.value + page;
+        fetch(target, { method: "HEAD" }).then(function (answer) {
+          location.href = answer.ok ? target : home;
+        }, function () { location.href = home; });
+      });
+    }).catch(function () {});
+  })();
+  </script>
+
+          </div>
+          
+        </aside>
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="./.." title="Sioul" class="md-header__button md-logo" aria-label="Sioul" data-md-component="logo">
+      
+  <img src="../assets/images/logo.svg" alt="Sioul">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer" aria-label="Navigation">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-menu" viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Sioul
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Time and invoices
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to light colours"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to light colours" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun-moon" viewBox="0 0 24 24"><path d="M12 2v2M14.837 16.385a6 6 0 1 1-7.223-7.222c.624-.147.97.66.715 1.248a4 4 0 0 0 5.26 5.259c.589-.255 1.396.09 1.248.715M16 12a4 4 0 0 0-4-4M19 5l-1.256 1.256M20 12h2"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to dark colours"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to dark colours" for="__palette_2" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Colours as the system has them"  type="radio" name="__palette" id="__palette_2">
+    
+      <label class="md-header__button md-icon" title="Colours as the system has them" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-moon" viewBox="0 0 24 24"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+      <div class="md-header__option">
+  <div class="md-select">
+    
+    <button class="md-header__button md-icon" aria-label="Select language">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-languages" viewBox="0 0 24 24"><path d="m5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6"/></svg>
+    </button>
+    <div class="md-select__inner">
+      <ul class="md-select__list">
+        
+          <li class="md-select__item">
+            <a href="/0.5.0/" hreflang="en" class="md-select__link">
+              English
+            </a>
+          </li>
+        
+          <li class="md-select__item">
+            <a href="/0.5.0/fr/" hreflang="fr" class="md-select__link">
+              Français
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</div>
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search" aria-label="Search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog" aria-label="Search">
+  <button type="button" class="md-search__button">
+    Search
+  </button>
+</div>
+      
+    
+    <div class="md-header__source">
+      
+        <a href="https://github.com/aurelienpierre/sioul" title="Go to repository" class="md-source" rel="noopener">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    aurelienpierre/sioul
+  </div>
+</a>
+      
+    </div>
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="./.." title="Sioul" class="md-nav__button md-logo" aria-label="Sioul" data-md-component="logo">
+      
+  <img src="../assets/images/logo.svg" alt="Sioul">
+
+    </a>
+    Sioul
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/aurelienpierre/sioul" title="Go to repository" class="md-source" rel="noopener">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    aurelienpierre/sioul
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_1" id="__nav_1_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  User guide
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_1_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_1">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  User guide
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Home
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_2" id="__nav_1_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  About Sioul
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  About Sioul
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./why.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Why Sioul works this way
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./how-it-is-built.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  How Sioul is built
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Built on research, and on refusals
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./glossary.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sioul's words
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_3" id="__nav_1_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Getting started
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Getting started
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./find-your-way.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What do you want to do?
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./getting-started.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Getting started
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./install.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Install
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./first-steps.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The window and signing in
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./going-further.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Going further
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./second-device.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A second device
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_4" id="__nav_1_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sioul for…
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_4_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_4">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Sioul for…
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-parents.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Parents
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./clients.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Consultants and freelancers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-developers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Developers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-coworking.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Co-working
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-beauticians.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Beauticians
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-makers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Craftsmen and artists
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-health-professionals.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Health professionals
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_5" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_1_5" id="__nav_1_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The window
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_5_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_1_5">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  The window
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./porch.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The Porch
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./mail.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Mail
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./tasks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tasks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./agenda.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Agenda
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./contacts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Contacts and the map
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./notes.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Notes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./projects.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Projects
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./supplies.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Supplies
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Time and invoices
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="time.html" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Time and invoices
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#in-short" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        In short
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-is-protected" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Protected by default
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-time-page" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The Time page
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#where-time-comes-from" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Where time comes from
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Where time comes from">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#billed-or-not" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Billed or not
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-long-things-take" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        How long things take
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#a-spreadsheet-of-billable-time" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        A spreadsheet of billable time
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#invoices" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Invoices
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Invoices">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-editor" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The editor
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#issued" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What an issued invoice holds
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#an-issued-invoice" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        An issued invoice's pane
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#write-the-mail" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Write the mail
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#paid-and-credit-notes" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Paid, and credit notes
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#deposits" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Deposits
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#invoices-on-a-phone" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        On a phone
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#your-countrys-rules" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Your country's rules
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#your-clients" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Your clients
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#on-several-computers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        On several devices
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#in-quiet-time" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        By your hours
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#not-there-yet" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Not there yet
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#going-further" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Going further
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Going further">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#how-the-plan-learns-from-your-time" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        How the plan learns from your time
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#from-the-command-line" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        From the command line
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#why-it-works-this-way" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Why it works this way
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#compared-with-other-apps" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Compared with other apps
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#for-technical-readers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        For technical readers
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./budgets.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Budgets and bank accounts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./papers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Papers and letters
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./health.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Health
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./sites.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sites
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./bookmarks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Bookmarks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./rules.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Rules: what Sioul does when something happens
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./accounts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Accounts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./settings.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Settings
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_6" id="__nav_1_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Across Sioul
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_6_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_6">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Across Sioul
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./hours.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Hours: work, your admin, leisure, meals, sleep
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./notifications.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What reaches you, and when
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./pauses.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Pauses: Free time and Pause
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./calls.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Calls: who may ring, and when
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./texts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Texts: read and sent from your computer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./ties.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Ties: the chain from any thing
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./sharing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sharing between your devices
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./ai-agent.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Using an AI agent
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_7" id="__nav_1_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reference
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_7">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Reference
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./status.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What is built, and how far it was tried
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./testing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  How Sioul is tested
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./compatibility.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Works with
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./without-sioul.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Your admin stays usable without Sioul
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./every-app.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Every app that reads what you keep
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./privacy-security.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Privacy and security
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./security-plan.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A security plan you can live with
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./health-data.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Health data and a certified host
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./technical.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  For technical readers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://sioul.aurelienpierre.com/dev/index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  For developers: the design notes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../privacy.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Privacy policy
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../terms.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Terms of use
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../support.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Support Sioul
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  For developers
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  For developers
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Overview
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_2" id="__nav_2_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Start here
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Start here
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/start-here.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A map of the code
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/rust.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Rust
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/qt-quick.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Qt Quick and QML
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/cxx-qt.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The bridge: CXX-Qt
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/fluent.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Strings: Fluent
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/android-basics.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Android, the basics
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/end-to-end.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A feature, end to end
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_3" id="__nav_2_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Design
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Design
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/design.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Design
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What the research says
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/roadmap.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Roadmap
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_4" id="__nav_2_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Research
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_4_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_4">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Research
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The research notes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/tasks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Starting and keeping up with tasks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/done-for-the-day.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Done for today
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/life-admin.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Life admin, beyond tasks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/wearables.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  One's own watch
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/platform.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Google, security keys, GitHub
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/bundling.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Bitwarden, antivirus, sounds, weather
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/capacity-budget.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A day's capacity
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/wellbeing-gain.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Well-being gain as a budget
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/time-estimation.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  How long things take
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/meal-prompts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Meals, naps and sleep prompts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/emergency-pause.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The pause for overwhelming moments
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/global-pause.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Free time, the good moment
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/call-screening.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Screening phone calls
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/android-chats.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Chats on Android
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/sms.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Texts and notifications on the computer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/android-providers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Android's providers and DAVx⁵
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/spam-filter.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The spam filter's evidence
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/openpgp-card.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  OpenPGP on a security key
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/colour.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Colours on the screen
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/calls.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Devices of calls in sites
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/secure-mailboxes.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Secure mailboxes and their record
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/agendas.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Parents, children and two homes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/availability-sharing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sharing one's availability
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/budgets.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Budgets from one income to the next
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/money-ledger.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Money movements, fees and payouts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/persons.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The persons one does admin for
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/mail-topics.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sorting mail by topic
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/link-graph.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The chain of ties
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/android-holding.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Holding other apps' notifications
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/devices.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A device for each part of life
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/invoicing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Invoices: the law and the standard
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/calendar-contacts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  An event's contact and categories
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_5" id="__nav_2_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Building
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_5_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_5">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Building
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/building.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Building and running
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/android.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Android
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/architecture.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Architecture
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/i18n.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Languages
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/words.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The words Sioul looks for
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_6" id="__nav_2_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reference
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_6_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_6">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Reference
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/api.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  API reference
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/qml.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  QML files
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_7" id="__nav_2_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Mail
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_7">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Mail
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/porch.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The Porch
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/spam-filter.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Your own spam filter
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/topics.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Mail topics
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/client.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Mail, contacts, calendars
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/servers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What Sioul asks of a server
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/persons.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Persons
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/clients.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Clients and their files
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/notes-folder.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The notes folder
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/virtual-secretary.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Virtual Secretary
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_8" id="__nav_2_8_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tasks and time
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_8_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_8">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Tasks and time
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/tasks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tasks, notes, links, focus
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/capacity.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What a day holds
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/pauses.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The two pauses
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/attention.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What reaches you, and when
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/notifications.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Notifications
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/do-not-disturb.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Do not disturb
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/reviews.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The end of the day
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/areas.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Areas and hours
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/reminders.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reminders
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/rules.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Rules
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/projects.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Projects, time, invoices
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/sounds.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sounds
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_9" id="__nav_2_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Money and papers
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_9_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_9">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Money and papers
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/accounting.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Accounting
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/papers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Papers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/supplies.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Supplies
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_10" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_10" id="__nav_2_10_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Elsewhere
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_10_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_10">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Elsewhere
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/formats.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Formats and the way out
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/compatibility.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Compatibility
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/extensions.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Extensions
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/google.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Google
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/microsoft.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Microsoft
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/github.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  GitHub
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/sites.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sites
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/bookmarks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Bookmarks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/colour.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Colours on the screen
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/health.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Health
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/database.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Several devices
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/store.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The sealed store
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/texts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Texts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/ai.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  AI
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/mcp.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  AI agents (MCP)
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  
+                    
+                    
+                    
+                      
+                    
+                    
+                      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+                      <div class="md-sidebar-button__wrapper">
+                        <label class="md-sidebar-button" for="__toc"></label>
+                      </div>
+                    
+                  
+                  <div class="md-sidebar__inner">
+                    
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#in-short" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        In short
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-is-protected" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Protected by default
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-time-page" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The Time page
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#where-time-comes-from" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Where time comes from
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Where time comes from">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#billed-or-not" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Billed or not
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-long-things-take" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        How long things take
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#a-spreadsheet-of-billable-time" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        A spreadsheet of billable time
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#invoices" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Invoices
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Invoices">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-editor" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The editor
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#issued" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What an issued invoice holds
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#an-issued-invoice" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        An issued invoice's pane
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#write-the-mail" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Write the mail
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#paid-and-credit-notes" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Paid, and credit notes
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#deposits" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Deposits
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#invoices-on-a-phone" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        On a phone
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#your-countrys-rules" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Your country's rules
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#your-clients" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Your clients
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#on-several-computers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        On several devices
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#in-quiet-time" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        By your hours
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#not-there-yet" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Not there yet
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#going-further" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Going further
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Going further">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#how-the-plan-learns-from-your-time" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        How the plan learns from your time
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#from-the-command-line" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        From the command line
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#why-it-works-this-way" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Why it works this way
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#compared-with-other-apps" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Compared with other apps
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#for-technical-readers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        For technical readers
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+  
+  
+
+
+<h1 id="time-and-invoices">Time and invoices<a class="headerlink" href="#time-and-invoices" title="Permanent link">&para;</a></h1>
+<h2 id="in-short">In short<a class="headerlink" href="#in-short" title="Permanent link">&para;</a></h2>
+<p>Sioul notes the time you spend, while you work or afterwards by hand, and keeps it for two uses. For clients, it becomes invoices: what is left to bill stays in view, each hour is billed once, and invoice numbers follow each other without a gap. For you, set beside your guesses, it shows how long things really take, and the plan of your days takes that into account (<a href="#how-long-things-take">How long things take</a>). Your time and your invoices stay in plain files on your own devices.</p>
+<figure>
+  <a href="../assets/screens/time.png" title="Open the picture at full size"><img alt="The Time page on &quot;Week&quot;: a bar per day, stacked in a few calm colours by project; under it, each project's hours and what is left to bill, then each stretch of time, newest first." loading="lazy" src="../assets/screens/time.png" /></a>
+<br />
+<figcaption>A week of time, by project, and what is left to bill.</figcaption>
+</figure>
+<h2 id="what-is-protected">Protected by default<a class="headerlink" href="#what-is-protected" title="Permanent link">&para;</a></h2>
+<ul>
+<li>Your time, your clients and your invoices stay in plain files on your devices. There is no account to open, no subscription, and no server of Sioul's.</li>
+<li>An invoice number is never given twice, even with several devices: one device numbers the invoices, and Sioul waits rather than risk a number twice. Sioul writes down the last number it gave, so a number stays given even if its file is deleted.</li>
+<li>An issued invoice is never changed: a credit note that cites it corrects it. If its record or its file is changed outside Sioul, Sioul says so.</li>
+<li>Time already billed cannot be changed, nor billed again.</li>
+<li>The spreadsheets for your accountant cannot carry a hidden formula: a task title or a client's name that came from someone's mail is written as plain text.</li>
+<li>A payment counts once, whatever your devices did: Paid ticked on two devices, the same bank export taken in on two, or the same payment typed on two counts once; and when your bank shows the transfer for an invoice you already marked paid, the transfer counts in place of your Paid, rather than adding to it.</li>
+<li>When your devices share, your time and your invoices travel sealed, through a folder your own sync carries: the folder and its server see that something changed, never what (<a href="sharing.html">Sharing</a>).</li>
+</ul>
+<h2 id="the-time-page">The Time page<a class="headerlink" href="#the-time-page" title="Permanent link">&para;</a></h2>
+<p><strong>Week</strong>, <strong>Month</strong> or <strong>Year</strong>, the tabs at the top of the page, for <strong>All projects</strong> or one; <strong>Today</strong> and the arrows ◂ ▸ move through time:</p>
+<ul>
+<li>a bar per day (per month, over a year), stacked by project; point at a bar to read its day and its time;</li>
+<li><strong>Done in this period, by area</strong>: for the tasks done in the period, the time spent on them beside what you first estimated, one line for work, your admin and leisure each, so that you see where your guesses are off (each task counts once: a leisure task in a personal project counts as leisure). The table shows once a task done in the period has an estimate and time noted; an area with no such task has no line;</li>
+<li>each project's hours, and what is left to bill, in hours and in money at its rate, the money counted line by line as its invoice will count it, so that the two agree to the cent;</li>
+<li>then each stretch of time, newest first.</li>
+</ul>
+<p>On a narrow screen, such as a phone's, the period's name and the choice of project go under the arrows, <strong>Note time</strong> shows as its icon alone, and each stretch takes two lines.</p>
+<h2 id="where-time-comes-from">Where time comes from<a class="headerlink" href="#where-time-comes-from" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>The focus timer</strong>: the minutes of a <a href="tasks.html#starting-and-stopping">focus session</a> count for its task, and for the task's project. Any task, whatever it is for and whatever the hour: your admin and leisure count as work does, with or without a project.</li>
+<li><strong>Note time</strong>, on this page, on a project's page, or with <strong>New ▾ ▸ Time spent</strong>: a meeting, a call, work done away from the timer. <strong>Task</strong> (or <em>No task</em>), <strong>For</strong> (a project; <em>The task's own project</em> unless you choose one), <strong>When</strong>, <strong>From</strong> and <strong>To</strong> (the form opens on the half hour just gone, and says how long that makes), <strong>What it was</strong>, and <strong>Not to bill</strong>, which shows once <strong>For</strong> names a client's project. Time is noted for a project or a task, one of the two at least. An end before the beginning is read as past midnight.</li>
+</ul>
+<p>While a focus session runs, on Linux and on Android, a notification shows it: its task, since when, and <strong>Pause</strong> (<strong>Go on</strong> once paused) and <strong>Stop</strong>, which do what the focus window's buttons do. On a Linux desktop it stays among the desktop's notifications while Sioul is open (in KDE Plasma, under the bell once its popup goes), and goes when Sioul quits. On Android, a chronometer counts in it, and its buttons work with Sioul in the background or closed. Paused or stopped elsewhere, in the focus window or on another device, it follows. On Windows and macOS, the focus window alone shows the time running, for now.</p>
+<p>Click any stretch of time, timed or noted by hand, to change it: its task, its project, its day, from when to when, and what it was; the time the timer kept after a pause you missed comes back that way. A right click, or a long press on a touch screen, offers <strong>Change this time</strong> and <strong>Take this time out</strong>. Time already on an invoice stays as it was billed.</p>
+<p>A timer you forgot is cut when you stop it: past twice the time you chose (or that time and half an hour more, whichever is longer), only the time you chose counts; a session without an end counts three hours at most.</p>
+<p>Each stretch says quietly how its minutes were known:</p>
+<ul>
+<li><em>timed</em>;</li>
+<li><em>noted by hand</em>;</li>
+<li><em>timed, then corrected</em>, once you changed a timed stretch's length, or Sioul cut a timer left running;</li>
+<li><em>not known how</em>, for time noted before Sioul kept this.</li>
+</ul>
+<h3 id="billed-or-not">Billed or not<a class="headerlink" href="#billed-or-not" title="Permanent link">&para;</a></h3>
+<p>Work for a client is billed. A task can say otherwise, under <strong>Billed</strong> in its panel: <em>As its project says</em>, <em>Its time is billed</em>, or <em>Not billed</em>.</p>
+<h2 id="how-long-things-take">How long things take<a class="headerlink" href="#how-long-things-take" title="Permanent link">&para;</a></h2>
+<p>A task's <strong>Takes about</strong> is a guess. The time noted for it is what it took. Sioul sets the two side by side, and corrects your guesses in the plan only: each task takes its corrected length in the plan and in the day, while <strong>Takes about</strong> stays as you wrote it. The focus timer runs for the length you choose when you press <strong>Start</strong>, whatever the task's <strong>Takes about</strong>. Only finished tasks teach it, recent ones most; minutes noted by hand count less than timed ones, because remembered durations are less sure. How it learns, in detail: <a href="#how-the-plan-learns-from-your-time">below</a>.</p>
+<p>It never scores you, never shows anything as late, never fills in <strong>Takes about</strong> for you, and never compares you with anyone.</p>
+<p>Timing your admin and leisure is up to you, and it teaches the plan as work's does: each area's tasks learn their own length. Gaps are fine: time not noted is left out, not counted against anything.</p>
+<h2 id="a-spreadsheet-of-billable-time">A spreadsheet of billable time<a class="headerlink" href="#a-spreadsheet-of-billable-time" title="Permanent link">&para;</a></h2>
+<p>The export button, at the top right of the Time page: <strong>Billable time, as a spreadsheet (CSV)…</strong>, for one project, and a stretch of time (this week, last week, this month, last month, all time, or from one day to another). One line per task, with its hours, the hourly rate and the amount, then the total. In French, the file uses <code>;</code> and a decimal comma, as French spreadsheets read them. A task title that came from someone's mail is written as plain text: a spreadsheet never runs it as a formula.</p>
+<h2 id="invoices">Invoices<a class="headerlink" href="#invoices" title="Permanent link">&para;</a></h2>
+<p>Every invoice and draft waits in <strong>Budgets ▸ Invoices</strong>, the fifth tab of the <a href="budgets.html">Budgets</a> page. Drafts come first, then your invoices, the newest first. Each row says who it bills and its amount; under them, its number, its day and where it stands: <em>draft</em>, <em>not paid yet</em>, <em>partly paid</em>, <em>paid</em>, <em>credited</em>, <em>credit note</em> or <em>to pay back</em>, with what is left ("€120.00 left to pay") and the day it was sent. An invoice past its due day simply reads <em>not paid yet</em>. Once you have several clients, years or states, the choices above the list show one of them.</p>
+<figure>
+  <a href="../assets/screens/invoices.png" title="Open the picture at full size"><img alt="Budgets ▸ Invoices: the page's five tabs, Invoices pressed; New and For the declaration above the list; then each invoice and draft, its client and its amount on its first line, its number, its day and where it stands under them." loading="lazy" src="../assets/screens/invoices.png" /></a>
+<br />
+<figcaption>Every invoice and draft, each saying where it stands.</figcaption>
+</figure>
+<p>Three ways to start one:</p>
+<ul>
+<li><strong>Make the invoice</strong>, on a project's page, when billable time waits (on the Time page, the same button beside a project opens its page): a draft of that time, one line per task at the project's rate. If the project already has a draft, Sioul opens the one that holds its time and adds only the time that no draft holds yet, leaving out the time you took out of it; time noted since for a task goes into that task's line, when the draft still has it with the same words and price an hour, and the status line says what was added ("2 lines of time added to the draft (1 h 30)."). So the same hours are never in two drafts, and the draft agrees to the cent with what the project says is left to bill.</li>
+<li><strong>Bill this client</strong>, on a contact's page: a blank draft for that client (<a href="#your-clients">Your clients</a>).</li>
+<li><strong>New</strong>, above the list: a blank draft. You choose its client in it.</li>
+</ul>
+<p>Each opens in the editor. Its <strong>⋮</strong>, on a phone too, shows what you can do with a row (a long press or a right click as well): <strong>Open</strong>, <strong>Paid…</strong>, <strong>Write the mail</strong>, <strong>Print again</strong>, <strong>Credit note…</strong>, or <strong>Discard</strong> for a draft. A draft written by a newer version of Sioul is read only here too: its menu has no <strong>Discard</strong>. <strong>For the declaration</strong>, above the list, opens your books (<a href="budgets.html#the-declaration">The declaration</a>); its <strong>Back</strong> brings you here again.</p>
+<h3 id="the-editor">The editor<a class="headerlink" href="#the-editor" title="Permanent link">&para;</a></h3>
+<figure>
+  <a href="../assets/screens/invoice-editor.png" title="Open the picture at full size"><img alt="The editor of a draft made by a project's Make the invoice: Keep as draft and the draft's title at the top; Client, with the client's name, then whether it is a business, its country and its email, a field to bill another client and Kind and country…; &quot;Issued on …, when you press Issue.&quot;; Service, with its first and last days; Lines, the lines of time folded under one row; + A line; Terms, notes, language and currency, folded; the totals and the amount due; Issue, Deposit invoice… and Discard; Preview, folded." loading="lazy" src="../assets/screens/invoice-editor.png" /></a>
+<br />
+<figcaption>A draft as it would be issued today, saved as you type.</figcaption>
+</figure>
+<p>The editor shows the draft as it would be issued today. It saves what you type as you type it, in the lines as in the notes, the purchase order, the terms and the currency: there is no Save button. What you just typed is written before you leave the draft and before Sioul quits (on a phone, also when you put Sioul away), so closing the window loses nothing. If a save fails, the status line says why, and what you typed waits to be written again; <strong>Back</strong> then keeps the editor open once, and says that a second <strong>Back</strong> leaves without those changes. If the draft was discarded or issued elsewhere meanwhile, there is nothing to try again: the status line says so, and <strong>Back</strong> leaves at once.</p>
+<p>Each save sends only what you changed. When the draft changed meanwhile on this device, by a change your sharing already brought in or from the command line, those changes are kept with yours, and the status line says so; a line you changed that was taken out elsewhere stays out, and the status line says that too. When the open draft changed elsewhere while nothing you typed was waiting, or while you were on another page, the editor reads it again and says so ("This draft changed elsewhere: it is shown as it is now."). Between your devices, a draft travels as one whole file: when two devices each change the same draft before they exchange, the later version replaces the other whole (<a href="#on-several-computers">On several devices</a>). A draft written by a newer version of Sioul opens to be read only, and says why: update Sioul on this device to change it.</p>
+<ul>
+<li><strong>Client</strong>: type a few letters of a client, a contact or an organisation, then choose; or bill a name as you wrote it. Under the name, the editor says whether the client is a business, a person or a public body, its country and its email. <strong>Kind and country…</strong> changes the kind and the country. Sioul writes them in the client's profile, and makes one when there is none, so the next invoice knows them too.</li>
+<li><strong>The day of issue</strong>: "Issued on 17 November 2026, when you press Issue." You do not choose it: it is the day you press <strong>Issue</strong>.</li>
+<li><strong>Service</strong>: the day, or the first and last days, of what you bill. Left empty, it is the day of issue, and the editor says so. A deposit invoice has none, since its service is still to come.</li>
+<li><strong>Lines</strong>: the lines of time wait folded under one row ("2 lines of time"). Unfold it to see each task with its hours and its price an hour. Any other line has what it is, a quantity, a unit (hours, days, units, months, kilometres, a lump sum) and a unit price. Type numbers as your window's language writes them: "1,500.50" in English, « 1 500,50 » in French. What each number reads as shows beside its field as you type: a price or a discount with its currency ("= €1,500.00"), a quantity or a rate without one ("= 2.5"). A number that does not read says so beside its field, and so does a quantity, a price or a rate left empty ("Type a number."): it stays as you typed it, it is not saved, and <strong>Issue</strong> waits, saying why under it ("A number above does not read, so it was not saved: correct it, then issue."). When the window is in French, a dot followed by exactly three digits, such as « 1.500 », is refused rather than guessed, since some hands mean one thousand five hundred by it and others one and a half: write « 1500 » or « 1 500 », or « 1,5 »; « 12.50 » and « 1.5 » stay decimals, and a space groups three digits only (« 12 5 » is refused). <strong>More</strong>, under a line, holds its details (printed under it), a discount, a service or goods, the activity it belongs to when you have two, and its tax. The tax follows your country's rules, and the editor says it in words ("Its tax: VAT 20%"); <strong>Its own tax, not your country's rule</strong> lets you choose another, and say in words why the line bears no VAT: <strong>VAT at a rate</strong> takes your country's standard rate, shown as it is, which you can change; under <strong>Elsewhere</strong>, which has no rates of its own, you type the rate. <strong>+ A line</strong> adds a line; <strong>×</strong> takes one out. A line of time you take out leaves its time for a later invoice: <strong>Make the invoice</strong> does not put it back in this draft. A quiet row under the lines then says how much time was taken out ("1 h 30 of time taken out of this draft, not billed here."), with <strong>Put back</strong>, which gives the draft that time's lines again.</li>
+<li><strong>Deposits it deducts</strong>, on an invoice: the deposit invoices of the same client and currency that no invoice deducts yet, each for what is left of it after its credit notes; one that deducts less than it billed says why ("of €300.00, its credit notes gave the rest back"). Tick those it deducts (<a href="#deposits">Deposits</a>). What each deducts is counted again as it is now whenever the draft shows or changes, so that the editor, the preview and the issued invoice agree.</li>
+<li><strong>Terms, notes, language and currency</strong>, folded: payable within so many days, or at the end of that month, with the day this gives ("Payable by 17 December 2026"); the client's purchase order; the invoice's language and currency; your notes, printed under the lines; and the legal lines your country prints for this client.</li>
+<li><strong>The totals</strong>: the total or, when the invoice bears VAT, the amount excluding VAT, the VAT on each rate and the amount including VAT; then the deposits deducted, and the amount due.</li>
+<li><strong>What is missing</strong>, under the totals, each thing in a sentence. What your country's rules require comes first ("The client's address (Code de commerce L441-9)."), and <strong>Issue</strong> waits until none is left. A line's tax must fit your VAT scheme on the day of issue: a line that charges VAT while you are under the franchise, or have no VAT scheme, holds <strong>Issue</strong> back, since VAT shown on an invoice is owed, and so does a line "VAT at a rate" without its rate. Advice comes under it, quieter, and holds nothing back: "The client's SIREN: asked on invoices to French businesses from September 2027.", a PDF that will carry no electronic data, an IBAN with a character wrong, a deposit invoice of this client not deducted yet.</li>
+<li><strong>Preview</strong>, folded: the invoice as it will print, in its own language.</li>
+</ul>
+<figure>
+  <a href="../assets/screens/invoice-preview.png" title="Open the picture at full size"><img alt="The same editor, scrolled down to its Preview: the invoice as it will print, &quot;Draft invoice&quot;, the dates of the service, when it is payable and the project, then each line of time with its quantity, its price an hour and its amount, the total, the VAT mention, your bank details and how to pay, and what a late payment costs." loading="lazy" src="../assets/screens/invoice-preview.png" /></a>
+<br />
+<figcaption>The preview, as the invoice will print.</figcaption>
+</figure>
+<p>Each line's unit is one Sioul knows, no unit price is below zero (less to pay is a discount, or a credit note), and a country is its two letters or its name. Writing from right to left (Hebrew, Arabic) cannot be printed yet: Sioul asks for Latin letters.</p>
+<p>When the draft is ready:</p>
+<ul>
+<li><strong>Keep as draft</strong>, at the top, brings you back to the list. The draft is kept already, with what you just typed; if that could not be saved, the editor stays open once and says why (above). A draft that <strong>New</strong> or <strong>Bill this client</strong> just made, left exactly as it was made, is taken out without a word when you leave it; once you chose or typed anything in it, it stays.</li>
+<li><strong>Issue</strong> gives the invoice its number, makes its PDF and keeps it, puts a copy where your invoices go, and opens it in your PDF reader. The invoice's pane then opens. If something holds it back, the editor says why beside <strong>Issue</strong> and in the status line, and keeps the draft. <strong>Issue</strong> numbers the draft as the editor shows it: if the draft changed elsewhere since the editor read it, nothing is issued, and the editor reads it again and says so ("This draft changed elsewhere since it was read: it is read again here; look at it, then issue."). If your invoices are numbered on another of your devices, it says so there and offers <strong>Make invoices on this device</strong> (<a href="#on-several-computers">On several devices</a>).</li>
+<li><strong>Deposit invoice…</strong> makes a deposit invoice for this draft's client (<a href="#deposits">Deposits</a>).</li>
+<li><strong>Discard</strong> throws the draft away, with <strong>Undo</strong> in the status line, which puts its file back exactly as it was.</li>
+</ul>
+<p>An issued invoice never opens in the editor again: it is never changed. A credit note answers it (<a href="#paid-and-credit-notes">Paid, and credit notes</a>).</p>
+<h3 id="issued">What an issued invoice holds<a class="headerlink" href="#issued" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Numbers.</strong> With the usual numbering, the year then three digits, numbers start again at 001 each January: 2026-001, 2026-002. With a numbering that never starts from 1 again (or a prefix of your own, in settings made before November 2026), they go on from the last number issued, year after year: chosen after 2025-041 and 2026-016, <strong>never from 1 again</strong> gives 2026-017 next (2027-017 if that invoice is issued the year after), never 2026-042. Sioul writes down the last number given in each series: a number is never given twice, even if its file is deleted by hand, and a number with no invoice on this device is said, never given again. An invoice cannot be deleted from Sioul.</li>
+<li><strong>Lines</strong>: those of time, one per task (or per note of time noted without a task), its time at the project's rate, to the cent; the others as you wrote them in the editor.</li>
+<li><strong>Billed once</strong>: the time an invoice bills is listed in it, and carries its number; the next invoice leaves it out, and that time can no longer be changed. What your issued invoices list is what counts: before each new invoice, Sioul marks your time again from them, so that the same hour is never billed twice, even after a crash.</li>
+<li><strong>What it prints</strong>, as <a href="#your-countrys-rules">your country's rules</a> say: your name, with « EI » after it for a French entrepreneur individuel, your address and your identifiers (your SIREN or SIRET in France); the client's name, address and identifiers, and where goods are delivered when that differs; its number; the day it is issued, the date or period of the service (the first and last days of the sessions it bills, or their one day; for an invoice not made from time, the day it is issued, unless a day was given), and the day payment is due; what it sells (services, goods, or both); each line with its quantity, unit, unit price and amount; the VAT per rate when you are liable for it, and the totals; the VAT franchise's line when you are under it (« TVA non applicable, article 293 B du CGI » in France), or, for a business abroad, the words that say where the VAT is due; for a business client, the late-payment lines (in France: no discount for early payment, penalties at the ECB's rate plus 10 points, kept with the invoice, and the €40 recovery fee), none of them for a private person, nor for a public body, whose own rules Sioul's sources did not cover; your payment details and your own lines; on an invoice in euros with your IBAN, a QR code a banking app scans to fill in the transfer.</li>
+<li><strong>In its own language and currency</strong>: English or French, and the currency of the client's profile, else of your settings, whatever language the window speaks. Its amounts show in that currency everywhere in Sioul.</li>
+<li><strong>The file.</strong> An issued invoice is a PDF/A-3 (A4), the form of PDF made to be kept, which also carries the invoice as electronic data (Factur-X, in the European standard's profile): the same invoice, read by a program. Under France's VAT franchise without a VAT number, your SIREN stands where the standard asks for a tax number. Sioul makes it once, when the invoice is issued, keeps it beside the invoice with its fingerprint, and puts a copy in <code>Invoices</code> in your documents folder, or the folder you chose. <strong>Print again</strong> gives back that very file, never a new one: a file changed or missing since is made again as it was issued, when Sioul can; otherwise nothing is handed out, and Sioul says where the invoice and its file are. If the folder of copies cannot be written (a drive not plugged in), the invoice is issued all the same, and the status line says so. If an issue was stopped halfway (the computer turned off), the next one sets its file aside in the invoices' <code>leftovers</code> folder, and says so once. It travels to your other devices with your invoices. Invoices made before November 2026 print as they always did.</li>
+<li><strong>The QR code</strong>, on invoices in euros with an IBAN: the amount due, your account's holder and IBAN, and the invoice's number as the transfer's reference, the same as printed beside it. <strong>The payment QR code on euro invoices</strong>, in <a href="settings.html#invoices">Settings ▸ Invoices</a>, turns it off.</li>
+<li><strong>Your budget</strong>: the amount due is expected in the project's budget on the day it is due: thirty days later, unless your settings or the client's profile say otherwise. Your budgets count in euros, so an invoice in another currency is not expected there for now.</li>
+</ul>
+<p>Your name, your identifiers, your bank account, your numbering and your hourly rate are set once, in <a href="settings.html#invoices">Settings ▸ Invoices</a>.</p>
+<h3 id="an-issued-invoice">An issued invoice's pane<a class="headerlink" href="#an-issued-invoice" title="Permanent link">&para;</a></h3>
+<figure>
+  <a href="../assets/screens/invoice-issued.png" title="Open the picture at full size"><img alt="An issued invoice's pane: Back and its title at the top; its client, its project and its day; its amount, &quot;not paid yet&quot; and what is left; &quot;Payable by …&quot;; Paid…, Write the mail, Print again and Credit note…; then its lines, each with the time it bills." loading="lazy" src="../assets/screens/invoice-issued.png" /></a>
+<br />
+<figcaption>An issued invoice, where it stands, and what you can do with it.</figcaption>
+</figure>
+<p>Open an invoice from the list, or from its project's page, and its pane shows its client, project and day; its amount, where it stands, what is left and the day it was sent; its payments, each with its day and how it was paid; the credit notes that credit it; its lines, with the time each bills. What you can do:</p>
+<ul>
+<li><strong>Paid…</strong>: a payment received (<a href="#paid-and-credit-notes">Paid, and credit notes</a>). On a credit note with money to give back, <strong>Paid back…</strong>.</li>
+<li><strong>Write the mail</strong>: a mail to the client, ready in the writing window, with the invoice's PDF attached (<a href="#write-the-mail">Write the mail</a>).</li>
+<li><strong>Print again</strong>: the very file issued, copied where your invoices go, and opened.</li>
+<li><strong>Credit note…</strong>: a credit note for all of its lines, or for some (<a href="#paid-and-credit-notes">Paid, and credit notes</a>).</li>
+<li><strong>Final invoice…</strong>, on a deposit invoice: the invoice that deducts it (<a href="#deposits">Deposits</a>).</li>
+</ul>
+<p><strong>Back</strong> returns to the list.</p>
+<p><strong>Changed outside Sioul.</strong> When an invoice is issued, Sioul keeps a fingerprint of its record and of its file. If either is changed later, by hand or by another program, the pane says so, calmly, and its row in the list says "changed outside Sioul". For the record: "This invoice's record was changed outside Sioul since it was issued (…): an issued invoice is never changed; a credit note answers it." For the file: "This invoice's file was changed outside Sioul since it was issued (…): Print again gives back the file issued, made again from its record." Sioul changes nothing back by itself. An invoice issued with an earlier version of Sioul has no fingerprint of its record, so only its file is checked; one made before November 2026 is not checked.</p>
+<h3 id="write-the-mail">Write the mail<a class="headerlink" href="#write-the-mail" title="Permanent link">&para;</a></h3>
+<p><strong>Write the mail</strong>, in an invoice's pane or its row's menu, prepares a mail to the client in the writing window:</p>
+<ul>
+<li>to the client's address as the invoice keeps it, else the one in their profile or on their contact card;</li>
+<li>from your address that your invoices print, else from your first account;</li>
+<li>in the invoice's language: "Hello, Please find attached: Invoice No. 2026-001, of €1,200.00, payable by 17 December 2026. Kind regards," then your name and your account's signature;</li>
+<li>with the invoice's PDF attached: the very file issued, made again first if it went missing.</li>
+</ul>
+<p>Read it, change it, and send it when you choose. The invoice is marked sent on the day a mail leaves Sioul carrying its PDF, the very file issued, to its client. For the mail <strong>Write the mail</strong> prepared, that is once its server took at least one recipient who is not one of your own addresses: an address you typed in it counts, for a client whose address Sioul does not know too, while a copy to yourself alone does not. For any other mail tied to the invoice and carrying the file, its server must have taken an address Sioul knows for the client: the invoice's, their profile's or their contact card's. A mail without the file, such as a reminder, marks nothing; nor does a send whose server refused every such address, nor a draft written or saved. For an invoice made before November 2026, Sioul attaches its printed copy: press <strong>Print again</strong> first if there is none.</p>
+<p>From 1 September 2027, your invoices to French businesses go through an approved platform (« plateforme agréée »), and your sales to private clients are reported there instead (e-reporting). Name yours in <a href="settings.html#invoices">Settings ▸ Invoices</a>; until Sioul sends through it, upload those invoices' PDFs there.</p>
+<h3 id="paid-and-credit-notes">Paid, and credit notes<a class="headerlink" href="#paid-and-credit-notes" title="Permanent link">&para;</a></h3>
+<figure>
+  <a href="../assets/screens/invoice-paid.png" title="Open the picture at full size"><img alt="The Paid… window over an invoice's pane: On, today's date; By, Bank transfer; Amount, what is left to pay; a sentence saying that a part is a partial payment, the payments adding up; Paid and Cancel." loading="lazy" src="../assets/screens/invoice-paid.png" /></a>
+<br />
+<figcaption>A payment received: its day, how, and how much.</figcaption>
+</figure>
+<ul>
+<li><strong>Paid…</strong>, in an invoice's pane: <strong>On</strong> (today, unless you choose another day), <strong>By</strong> (a bank transfer, unless you choose a card, cash, a cheque, a direct debit or something else) and <strong>Amount</strong> (what is left, written as your window's language writes an amount, and read that way, as in the editor). Give a smaller amount for a partial payment: payments add up, and the rest stays not paid yet. When the invoice is paid in full, the money it was expected to bring becomes real in your budget, on that day. The status line says it ("€400.00 received on invoice 2026-001."), with <strong>Undo</strong>, which takes the payment back. When that payment made the money real in your budget, <strong>Undo</strong> plans it again as it was, as long as your budget still holds it as Paid… wrote it; if it was changed since, nothing is undone, and the status line says it is too late.</li>
+<li><strong>Paid</strong>, the box on a project's page or on the invoice's card in the agenda, says the invoice is paid, by transfer, today: it covers whatever is left to pay, and the money counts in the budget; <strong>Undo</strong> takes it back. Unticked, what you said by hand is taken back; what your bank showed stays.</li>
+<li><strong>From your bank</strong>: when you take in your bank's export, a transfer that Sioul pairs with your invoices pays them, on the bank's day: one invoice, or several when one transfer pays them together, split among them, the oldest first. An invoice never receives more than it has left to pay, and what came beyond is said. An invoice you already marked <strong>Paid</strong> gains no second payment: the transfer counts, and <strong>Paid</strong> covers only what it leaves. A payment you wrote with its amount takes in the transfer of that very amount, else the nearest in days, and keeps its own day; one you said was paid in cash never does. Through PayPal or Stripe, what the client paid counts, on the day they paid, when the processor's export says it, its fee kept apart; when only what reached your bank is known, an amount short of what the invoice asks by no more than the processor's usual fee still pays it, and the difference is said as that fee. The status line says so ("Paid, as your bank says: invoice 2026-004."), with <strong>Undo</strong>, which takes those payments back and keeps that transfer apart from the invoices from then on; <strong>Not the same payment</strong>, on that movement in <a href="budgets.html">Budgets</a>, does the same later. There is nothing to confirm. Sioul pairs a transfer with an invoice whose money is expected in a budget, the project's <strong>Invoices expected in</strong>, and in the invoice's own currency only: a transfer in euros never pays an invoice in dollars.</li>
+<li><strong>Partly paid</strong>: payments add up; until they reach the amount due, the invoice is partly paid, and its row says what is left. A payment is never more than what is left to pay. Sioul never calls an invoice overdue.</li>
+<li><strong>Paid in another currency</strong>: your books count euros (in France; your country's currency elsewhere), so a payment on an invoice in dollars, pounds or francs counts in them at what reached you in euros. Say it once, from the command line: <code>sioul invoices received 2026-031 92.50</code>, or <code>--received 92.50</code> with <code>sioul invoices pay</code> (<a href="#from-the-command-line">below</a>). Until then, the payment shows in its own currency in your receipts book and counts in no total, declaration nor threshold, and where its amount would be, Sioul says what waits: "$1,000 received: say what it came to in euros", in the declaration, on the Porch and in Overview, never "declare €0". Once said, your bank's line of those euros is that same payment, never counted again. Sioul never converts at a rate of its own.</li>
+<li><strong>A wrong invoice</strong> is never changed: <strong>Credit note…</strong>, in its pane, makes a credit note that cites it. Every line comes ticked, which cancels the invoice; untick some to correct only the others. The credit note opens in the editor, where you check it and press <strong>Issue</strong>. Each line keeps the VAT it was billed with. It takes the next number of the same series. Issued, it settles what it credits, and the time of each line it cancels whole can be billed again. It never credits more than the invoice has left to credit: one beyond that, such as a second credit note for an invoice already credited whole, is refused, and the credit notes already issued are named. A deposit invoice that an invoice already deducts is credited through that invoice: a credit note on the deposit itself waits, and the editor says the way out ("Deposit invoice 2026-010 is deducted by invoice 2026-020: credit invoice 2026-020 instead, or cancel it first."). A credit note is never paid nor unpaid: it says which invoice it credits. When that invoice was paid beyond what it now asks, the credit note also says what you have to pay back ("€120.00 to pay back"); <strong>Paid back…</strong>, in its pane, says what you paid back, on which day and how, as Paid… does (the <strong>Paid back</strong> box on its project's page says it all, today). The money the invoice was expected to bring into your budget goes down by the credit note's amount, or goes out when the invoice is credited whole, so that the client's next transfer is never paired with it. An invoice credited in part and not paid is not "partly paid": it simply has less left to pay.</li>
+<li><strong>Refunds</strong>: money you pay back to a client on a credit note is a line below zero in your receipts book, on the day it goes back. Your declaration counts it with the money it gives back: the payments the credited invoice received, the latest first, after what earlier refunds of it gave back. So a refund may count in parts, each with its own payment. A part paid back in the same month or quarter as its payment lowers that period. Paid back later, it lowers the period that money came in, as long as that period is not declared yet: you have not said <strong>Declared</strong> for it (<a href="budgets.html#the-declaration">The declaration</a>), and its day to declare by has not passed. A part of money from a period already declared lowers no period, and the declaration of the refund's own period says to correct the one you made: "URSSAF's sheet says to correct the declaration already made for that money (Third quarter 2026): €300 excluding VAT given back on 8 October 2026, counted in no period here." For an invoice paid €900 in September and €100 in October, then paid back whole in October after you declared the third quarter, the fourth quarter is lowered by €100, and its declaration says to correct the third quarter's by €900. This follows URSSAF's own sheet, which Sioul's research could read only through a search summary: check it with URSSAF before you rely on it (<a href="#why-it-works-this-way">Why it works this way</a>). Only money paid back counts: a credit note for what the client never paid needs no refund, lowers what is due, and counts nothing. A period with more given back than received declares €0, and says that the rest is not taken off. When you are liable for VAT, the VAT on services comes off on the day the money goes back, and a credit note on services with money still to pay back is named in your VAT summary.</li>
+</ul>
+<h3 id="deposits">Deposits<a class="headerlink" href="#deposits" title="Permanent link">&para;</a></h3>
+<p>A deposit invoice bills part of a job before it is done. In the editor of a draft invoice, <strong>Deposit invoice…</strong> asks for a share of the draft's total excluding VAT (30 % is proposed) or an amount excluding VAT, typed as your window's language writes it, and what it is for; it makes a draft deposit invoice for the same client and project, which you issue as any invoice, and it remembers the draft it was made from. It has no day of service: the service is still to come.</p>
+<p>Once it is issued, <strong>Final invoice…</strong>, in its pane, opens the invoice that deducts it, never a second draft beside the one that holds the work: the draft the deposit was made from, while that draft is there; else the project's draft that holds its time, with the time noted since added, which the status line says as <strong>Make the invoice</strong> does; else a new draft of the project's time not billed yet; else a new draft for the client. The deposit you pressed it on comes ticked in it, and the draft's other ticks stay as you left them: a deposit you unticked is not ticked again. Only when this press just made the draft does it also tick the project's other deposits not deducted yet, and those made from the same draft. The client's other deposits not deducted yet, another project's among them, are named under the totals as advice, for you to tick or leave. In that invoice's editor, <strong>Deposits it deducts</strong> lists them, each for what is left of it after its credit notes, and the totals take off those ticked: untick one this invoice does not deduct. A deposit of another client or another currency is never deducted: if you change the draft's client or currency, it is unticked, and the status line says so. A draft invoice that leaves a deposit of its client undeducted says it under the totals, as advice: "Deposit invoice 2026-010 of this client is not deducted yet: tick it under Deposits if this invoice is the final one." A deposit is deducted once, unless a credit note cancels its final invoice whole, and once an invoice deducts it, a credit note goes on that invoice, not on the deposit (<a href="#paid-and-credit-notes">Paid, and credit notes</a>); your books count its money once too, as what the final invoice sells. The pane offers <strong>Final invoice…</strong> as long as no final invoice deducts the deposit (a final invoice credited whole gives it back) and something of it is left.</p>
+<h3 id="invoices-on-a-phone">On a phone<a class="headerlink" href="#invoices-on-a-phone" title="Permanent link">&para;</a></h3>
+<p>On a phone, the Budgets page's five tab names stay in one row: slide it sideways to reach <strong>Invoices</strong>. The editor, an invoice's pane and their windows are one column, each field within the screen's width. A long press on a row shows its menu. <strong>Back</strong>, the phone's or the arrow at the top, closes the editor, an invoice's pane, an open budget or the declaration view, and brings you back to the list, what you typed written first; if it could not be saved, the editor stays open once and says why (<a href="#the-editor">The editor</a>).</p>
+<div class="grid">
+<figure>
+  <a href="../assets/screens/invoices-phone.png" title="Open the picture at full size"><img alt="Budgets ▸ Invoices on a phone: the row of tabs slid to Invoices, then New and the list, each invoice on two lines." loading="lazy" src="../assets/screens/invoices-phone.png" /></a>
+<br />
+<figcaption>The list.</figcaption>
+</figure>
+<figure>
+  <a href="../assets/screens/invoice-editor-phone.png" title="Open the picture at full size"><img alt="The editor on a phone, in one column: Keep as draft and the draft's title, then the client, the day of issue and the service, one under another." loading="lazy" src="../assets/screens/invoice-editor-phone.png" /></a>
+<br />
+<figcaption>The editor.</figcaption>
+</figure>
+<figure>
+  <a href="../assets/screens/invoice-issued-phone.png" title="Open the picture at full size"><img alt="An issued invoice's pane on a phone: Back and its title, its client and its day, its amount and where it stands, its buttons under them." loading="lazy" src="../assets/screens/invoice-issued-phone.png" /></a>
+<br />
+<figcaption>An issued invoice.</figcaption>
+</figure>
+</div>
+<h3 id="your-countrys-rules">Your country's rules<a class="headerlink" href="#your-countrys-rules" title="Permanent link">&para;</a></h3>
+<p>What an invoice must say depends on your country, and in France on three things that do not imply one another: your legal form (an entrepreneur individuel, a micro-entrepreneur included, or a company), your income regime (micro or réel), and your VAT scheme (the franchise, or liable for VAT), which can change on a given day. The invoice of a micro-entrepreneur liable for VAT carries « EI » and the VAT per rate; a company's under the franchise carries the franchise's line, its form and its capital.</p>
+<p>Sioul knows the rules of France, Germany, Belgium, the United Kingdom and Switzerland, and <strong>Elsewhere</strong>, for any other country: no legal claim, every identifier and line your own. Each country's rules are data that Sioul reads, with their sources:</p>
+<ul>
+<li><strong>Spain and Italy are not supported</strong>, and Sioul says why rather than offer a template that would be illegal there: Spain asks invoicing software to be certified, its invoices chained and signed (VERI*FACTU); Italian invoices go through the state's exchange system (SdI), in its own format.</li>
+<li><strong>Belgium</strong>: between Belgian businesses, invoices are structured electronic invoices sent through Peppol since 2026, and a PDF by mail no longer suffices. Sioul does not reach Peppol: it makes the PDF, and sending the invoice through your access point is yours. Under the franchise, write its line yourself: Sioul does not know the exact wording the law asks for.</li>
+<li><strong>France, liable for VAT, with private clients</strong>: software that records their payments must have a certificate or an attestation (article 286 I 3° bis of the CGI), and Sioul has neither. Under the franchise, nothing is asked.</li>
+<li><strong>France, the franchise's line</strong>: VAT law moves into a new code, the CIBS, on 1 January 2027, and the article to cite there is not settled yet (L. 223-3 or L. 233-3). « TVA non applicable, article 293 B du CGI » stays valid until 30 June 2028 and is the default; you can write another.</li>
+<li><strong>VAT rates</strong>: Sioul ships each country's rates as they were known in mid-2026; check them before you rely on them.</li>
+<li><strong>Clients in other countries</strong>: where the VAT is due depends on where the client is, whether it is a business, and what you sell, and your country's rules place each line. In France, a service to a business in another EU country carries « Autoliquidation » and both VAT numbers, under the franchise too; liable for VAT, goods sold to such a business carry « Exonération, art. 262 ter I du CGI » and both VAT numbers; a service to a business outside the EU carries « TVA non applicable – article 259-1 du CGI ». Where Sioul's sources give no words (an export of goods; in the other countries, every case but the EU's reverse charge, such as a service to a business outside the EU, in Germany and Belgium under their small-business exemption too), Sioul asks you to write them on the line before the invoice is issued. A VAT number is checked by the rules of its own country.</li>
+<li><strong>The client's country</strong> comes from their profile, else from the last line of their contact's address when it names a country, in any of the usual languages ("Belgique", "Deutschland", "Maroc"), else from the two letters their VAT number starts with. An address whose last line is a postcode and a town is taken as one in your own country, and Sioul says so before the invoice is issued. When that line names no country Sioul knows, or there is no address at all, Sioul asks for the client's country before the invoice is issued, wherever your country's rules place the VAT by it. A client in Monaco is billed as one in France for VAT, and their address says Monaco. The country prints by its name, in the invoice's language.</li>
+</ul>
+<p>These choices are in <a href="settings.html#invoices">Settings ▸ Invoices</a>: your country first, then what it asks. Invoice settings made before keep working as they were: a VAT line citing article 293 B means France, the micro regime and the franchise; any other VAT line means Elsewhere, its lines printed as before. With a VAT line citing article 293 B, your legal form is asked once, at the top of Settings ▸ Invoices, before your next invoice is issued: a company under the franchise must not read « EI », so « EI » is printed only once you choose <em>Sole trader (entrepreneur individuel, micro-entrepreneur included)</em>. If your payment details already speak of late fees, as Sioul's earlier help asked, Sioul asks you to keep either your words or its own lines, so that an invoice never states two rates (<a href="settings.html#invoices">Settings ▸ Invoices</a>).</p>
+<h3 id="your-clients">Your clients<a class="headerlink" href="#your-clients" title="Permanent link">&para;</a></h3>
+<p>A client can have a profile, tied to their contact and kept in <code>sioul-clients.toml</code>, among Sioul's own lists (in your notes folder until you move them: <a href="sharing.html#where-sioul-keeps-its-lists">Where Sioul keeps its lists</a>): a business, a person or a public body; the legal name; the billing address and, when it differs, the delivery address; their identifiers (a SIREN, a VAT number); the language, currency and payment terms of their invoices; the address invoices are mailed to; a purchase order to print.</p>
+<figure>
+  <a href="../assets/screens/project-client.png" title="Open the picture at full size"><img alt="A client's project on the Projects page: under its title, the client's profile in one line, with Client profile… beside it; Make the invoice among the project's buttons; its time and its invoices below." loading="lazy" src="../assets/screens/project-client.png" /></a>
+<br />
+<figcaption>A client's project, with its client's profile.</figcaption>
+</figure>
+<p>On every contact's page, <strong>Bill this client</strong> starts a draft for them, and <strong>Client profile…</strong> opens their profile. Once made, the profile shows in one line above these buttons ("Client profile: A business · Belgium · BE0123456789 · invoices in French"); with none yet, the button reads <strong>Make its client profile…</strong>, and the form starts from the contact's card. A project for a client shows the same line, or "No client profile yet: invoices bill it as a business, from its card.", and the same button. A project whose <strong>For</strong> names that contact, or the profile's name, bills with that profile. In the editor, <strong>Kind and country…</strong> writes those two in the profile too (<a href="#the-editor">The editor</a>).</p>
+<p>The form gives the delivery address field by field, as the billing address (street, postcode, city, country), and each identifier with <strong>Printed</strong>; an identifier of a kind the form does not offer shows by its own name, and so does a kind of client the form does not offer, which stays unless you choose another. Saving writes only what you changed: what the file holds besides, such as your comments, an identifier you left unprinted or what a newer Sioul wrote, stays as written. If the profile was taken out elsewhere while its form was open, saving is refused rather than making a partial profile: "This profile changed elsewhere: open it again."</p>
+<p>Without a profile, an invoice takes the contact's name and first postal address, and bills the client as a business, whatever the contact holds. Only a profile that says <em>A person</em> bills a private person, whose address is then advised rather than required, since a private person may ask that it not be printed. Until it is issued, a draft follows its client's profile, or their contact card: a profile changed meanwhile counts.</p>
+<h3 id="on-several-computers">On several devices<a class="headerlink" href="#on-several-computers" title="Permanent link">&para;</a></h3>
+<p>An invoice number must never be given twice. When you <a href="sharing.html">share between your devices</a>, one device numbers the invoices: another says "Invoices are numbered on …", and <strong>Make invoices on this device</strong> takes them over, after a minute and a half, once your other devices know. If your sharing folder cannot be written, or another device has not been heard from for a few minutes, Sioul waits rather than risk a number twice.</p>
+<p>Each device also tells the others the last number it gave in each series, right after each invoice and when Sioul closes, so a device whose invoices have not arrived yet still never gives one of those numbers again. A device that shares, but leaves out <strong>Drafts and invoices</strong>, issues no invoice: it says so, and you issue them on a device that shares them. Nor does a device whose sharing cannot read its key, such as when the keyring is locked: it waits until it can. With sharing on, <code>sioul invoices issue</code> numbers an invoice only while Sioul's window runs on that computer and keeps the invoices there, by the same rules as the window, and tells your other devices the new number at once.</p>
+<p>A payment counts once, whatever your devices did: <strong>Paid</strong> ticked on two devices, the same bank export taken in on both, or the same payment (its day, amount and means) typed on both before they exchange counts once. Each device writes what happens to your invoices in a file of its own (their payments, the day each was sent, what you said of each declaration), and an issued invoice itself is never written again. <strong>Declared</strong> and <strong>Not declared</strong> are dated: the latest you said counts on every device, so that an older <strong>Undo</strong> on another device never takes back a newer <strong>Declared</strong>. A word you say on a device that already received the other's is the later one, even if that device's clock runs behind; two devices that have not exchanged yet go by their clocks. A draft travels between your devices as one whole file: when two devices each change the same draft before they exchange, the later version replaces the other whole. The device whose version was replaced keeps it among its earlier versions (<a href="sharing.html#putting-back-an-older-version">Sharing</a>), and when you had changed that draft in its window since the last exchange, its status line says so: "The draft for Studio Lumen was changed on another device before your changes here went out: its version replaced yours, kept among the earlier versions." Sioul remembers which drafts you changed only while its window stays open: if you close Sioul before the exchange, nothing is said. So let your devices exchange before you go on with a draft on another one. Should two devices still give one number at the same moment, Budgets ▸ Invoices and <code>sioul invoices list</code> say so, and so does one calm row on the Porch in your working hours: issue a credit note for one of the two invoices, then invoice it again. Client profiles travel with your projects, once each of your devices has a Sioul that knows them.</p>
+<h2 id="in-quiet-time">By your hours<a class="headerlink" href="#in-quiet-time" title="Permanent link">&para;</a></h2>
+<p>The Time page has the <a href="projects.html#in-quiet-time">Projects</a> page's filter, and shares its ticks: time on a project whose use is not ticked folds out of the bars, the projects and the list, and time on a project with no use ticked shows only under All areas; time with no project counts by its task's use; time noted on nothing always shows. Choosing one project shows its time whatever the ticks, and the filter's button leaves the page meanwhile. The table <strong>Done in this period, by area</strong> follows too: it counts the tasks of the areas ticked, or of the project chosen. What folds is said: the total gives the whole beside what shows ("12 h shown, 31 h in all"; everything folded, "Nothing noted for what is ticked; 31 h in all."), and the line of time with no project says when part of it folds ("45 min of 2 h"). What is left to bill never folds, nor does the export. Nothing covers the page. See <a href="hours.html">Hours</a>.</p>
+<h2 id="not-there-yet">Not there yet<a class="headerlink" href="#not-there-yet" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Sending electronic invoices.</strong> From 1 September 2027, a French micro-enterprise, under the VAT franchise too, must issue its invoices to French businesses electronically, through an approved platform (« plateforme agréée »), in UBL, CII or a mixed format such as Factur-X, with the client's SIREN; from the same date, the data of sales to private individuals and abroad must be reported (e-reporting). An invoice Sioul issues carries its Factur-X, which most platforms take as a file: name your platform in <a href="settings.html#invoices">Settings ▸ Invoices</a>, and from that date upload there the PDFs of your invoices to French businesses. Sending through your platform from Sioul is planned before September 2027.</li>
+<li>Quotes.</li>
+<li>Merging a draft changed on two devices before they exchange: for now the later version replaces the other whole, Sioul says so on the device whose changes were replaced, and keeps that version among its earlier versions (<a href="#on-several-computers">On several devices</a>).</li>
+<li>Saying in the window what a payment in another currency came to in euros: for now, <code>sioul invoices received</code> says it (<a href="#paid-and-credit-notes">Paid, and credit notes</a>).</li>
+<li>Taking a client profile out from the window: for now, delete it from <code>sioul-clients.toml</code>, among Sioul's own lists (<code>~/.local/share/sioul/records/</code> on Linux, or your notes folder until Sioul's lists move).</li>
+<li>The time running in the notifications of Windows and macOS: the focus window alone shows it there.</li>
+</ul>
+<h2 id="going-further">Going further<a class="headerlink" href="#going-further" title="Permanent link">&para;</a></h2>
+<h3 id="how-the-plan-learns-from-your-time">How the plan learns from your time<a class="headerlink" href="#how-the-plan-learns-from-your-time" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Your first guess is kept.</strong> The first time a task gets a length, Sioul keeps it with the task and never changes it, even when you change <strong>Takes about</strong> later. A task given a length before this existed has none kept; its current length is used instead.</li>
+<li><strong>Only finished tasks teach it</strong>, each one's time spent against its first guess, all its stretches added up, its steps' with them: a timer runs on the step you are doing, so a task done through its steps learns from their time, against its own guess. A step alone teaches nothing, and teaches through its task once that task is done.<ul>
+<li>Timed minutes count fully, corrected ones too.</li>
+<li>Minutes noted by hand count a quarter, because remembered durations are less sure.</li>
+<li>Dropped tasks never count.</li>
+</ul>
+</li>
+<li><strong>Recent tasks count most</strong>: a task's weight halves every four or five days.</li>
+<li><strong>Few tasks, little correction.</strong> Until about nine tasks stand behind it, the correction leans toward "a little longer than guessed".</li>
+<li><strong>By what tasks are for</strong>: work, your admin and leisure each have their own correction, pulled toward yours until they have enough tasks of their own.</li>
+<li><strong>The plan uses it; you see your own.</strong> Each task takes its corrected length in the plan and in the day, while <strong>Takes about</strong> stays as you wrote it; the focus timer runs for the length you choose at <strong>Start</strong>.</li>
+<li><strong>The margin is the day's, not each task's.</strong> Each day keeps some time free after its last step for steps running long: about enough to cover a day going worse than usual, never more than a third of the day. Once today's first tasks are done, a day going slower keeps more. The next step always keeps part of today.</li>
+<li><strong>On request</strong>, in a task's panel, a line such as "Tasks like this usually take about 1.3× the first guess; the plan already allows for it", only once enough tasks stand behind it.</li>
+</ul>
+<p>The detail, with what comes from research and what is a guess: <a href="../dev/capacity.html">What a day holds</a>.</p>
+<h3 id="from-the-command-line">From the command line<a class="headerlink" href="#from-the-command-line" title="Permanent link">&para;</a></h3>
+<p><code>sioul focus start &lt;task&gt; [--minutes 25]</code>, <code>sioul focus status</code> and <code>sioul focus stop [--done] [--note "…"]</code> run the focus timer from a terminal; its minutes count as the window's do.</p>
+<p>Your invoices, from a terminal:</p>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>sioul invoices [list] [--client &lt;words&gt;] [--year 2026] [--status draft|issued|sent|partly-paid|paid|credited|credit-note|to-pay-back]
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>sioul invoices show &lt;number or draft&gt;
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>sioul invoices export [--year 2026] | --html &lt;number&gt; | --pdf &lt;number&gt;
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>sioul invoices draft &lt;project&gt;
+</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>sioul invoices issue &lt;draft&gt;
+</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>sioul invoices discard &lt;draft&gt;
+</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>sioul invoices credit &lt;number&gt; [--line 2]…
+</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>sioul invoices pay &lt;number&gt; [--day 2026-11-16] [--amount 120.50] [--means transfer|card|cash|cheque|direct-debit|other] [--received 92.50]
+</span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>sioul invoices received &lt;number&gt; &lt;amount&gt; [--day 2026-11-16]
+</span></code></pre></div>
+<p><code>list</code> gives your drafts first, then your invoices, newest first, each with where it stands; it also says a number given twice, a file written by a newer Sioul, and a draft that is a copy your sync app made of another. <code>show</code> gives an invoice's lines, totals and payments, its client and whether it is billed as a business, a private person or a public body, the day or period of the service, and for a draft what it still lacks before it can be issued. <code>export</code> writes every invoice as a spreadsheet (a client's name as plain text, never as a formula), one invoice's page to print (<code>--html</code>), or puts its file, as it was issued, where your invoices go and says where (<code>--pdf</code>). <code>draft</code> makes a draft of a project's time not billed yet, leaving out the time a draft already holds and the time you took out of one of the project's drafts: nothing is numbered. <code>issue</code> numbers a draft and keeps it with its file, as the window does: only on the device that numbers your invoices, and, with sharing on, only while Sioul's window runs there (<a href="#on-several-computers">On several devices</a>); a draft is never issued twice, nor is a copy of a draft issued since. <code>discard</code> throws a draft away: nothing was numbered. <code>credit</code> makes a draft credit note, of all of an invoice's lines or of those given, which <code>issue</code> then issues, never for more than is left to credit. <code>pay</code> writes a payment received, or, on a credit note, money paid back: what is left, unless you give an amount, and never more than what is left; for an invoice in another currency, <code>--received</code> says what reached you in euros. <code>received</code> says it afterwards: for the payment of the day given, else the last one with nothing said yet.</p>
+<p>Your books, from a terminal, read only: nothing is declared or filed.</p>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>sioul books
+</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>sioul books receipts [--year 2026 | --from 2026-10-01 [--to 2026-12-31]] [--csv | --html]
+</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>sioul books declarations [--year 2026]
+</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>sioul books vat [--year 2026]
+</span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>sioul books thresholds
+</span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a>sioul books des [--year 2026]
+</span><span id="__span-1-7"><a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a>sioul receipts [--from 2026-10-01 --to 2026-12-31] [--budget work] [--csv | --html]
+</span></code></pre></div>
+<p><code>sioul books</code> says what is due now: the declarations to make and the one under way, the DES to make, the VAT of the period under way when you are liable for it, where each threshold stands, and the year's totals. <code>receipts</code> gives your receipts book, a year's or the days asked, as lines, a spreadsheet or a page to print; <code>declarations</code>, <code>vat</code> and <code>des</code> a year's, until today's; <code>thresholds</code> this year's. <code>sioul receipts</code> gives the book of the declaration's period that holds today, the declaration first; <code>--budget</code> keeps, of the payments no invoice describes, that budget's only.</p>
+<h2 id="why-it-works-this-way">Why it works this way<a class="headerlink" href="#why-it-works-this-way" title="Permanent link">&para;</a></h2>
+<p>Time follows your hours as Projects does, and nothing covers it: a list is for managing, so everything is one tick away.</p>
+<p>Your guess of how long a task takes carries information, with a bias: the typical error is 20 to 30 %, short tasks overestimated, long ones underestimated, and a day's total runs over (Halkjelsvik &amp; Jørgensen 2012). People misremember how long past tasks took, and seeing the measured times of similar ones helps (Roy, Christenfeld &amp; McKenzie 2005). So your guess is kept and corrected in the plan, never replaced; timed minutes count more than remembered ones; and the margin is the day's, not each task's.</p>
+<p>French law gives each invoice a number from a continuous series when it is issued, and an issued invoice is never changed: a credit note citing its number and date corrects it (CGI, annexe II, art. 242 nonies A; CGI, art. 289; BOFiP, BOI-TVA-DECLA-30-20-20-10 and -20). So a draft has no number, issuing numbers it and freezes it, the last number given is written down apart from the invoices themselves, and a wrong invoice is answered by a credit note. The numbers follow the order of the days, so the day printed is the day you press <strong>Issue</strong>, never one you choose: an invoice numbered today never bears an earlier day than the one before it. Countries differ in what an invoice must say, not in what it is made of: the European standard for electronic invoices, EN 16931, names every part of one, and France's and Germany's electronic invoices carry exactly those parts (Factur-X 1.09.2). So one record holds an invoice in that standard's terms, each country's rules are data, and Spain and Italy, whose invoices need certified software or the state's own channel, are said to be out of reach rather than given a template that would be illegal there.</p>
+<p>A micro-entrepreneur declares what clients paid, when they paid it (URSSAF; CGI, art. 50-0 and 102 ter), and what the law asks on an invoice to a business (penalties, the €40 fee) is not asked of one to a private person (Code de commerce, L441-10). So a payment your bank shows is written on its invoice by itself, with Undo, and nothing waits for you to confirm it; the lines for businesses go to businesses only; and an invoice not paid yet is said so, never "overdue", in no red: numbers shown in red make people expect worse (Bazley, Cronqvist &amp; Mormann 2021), and people look away from their accounts when they go badly (Olafsson &amp; Pagel 2017).</p>
+<p>An invoice may be written in any currency, but the tax due is set in euros (CGI, art. 289 IV), and your books and declarations count euros; converting at the rate of the payment's day is common practice, not a text. So a payment in another currency counts at what reached you in euros, which you say, never at a rate Sioul would choose.</p>
+<p>URSSAF counts what was received in each period (autoentrepreneur.urssaf.fr). Its sheet on turnover, « Déterminer mon chiffre d'affaires », says that a refund made before the declaration lowers it, and that one made after asks to correct the declaration already made. Sioul's research could read that sheet only through a search engine's summary, since URSSAF's site refused automated reading: a person still has to read the sheet itself to confirm the rule. So each part of the money paid back counts with the payment it gives back until you say that payment's period is <strong>Declared</strong>, or its day passes; after, no period is lowered behind your back, and the next declaration says to correct the one you made. Which payment a refund gives back, when an invoice was paid in several, the sources do not say: Sioul takes the latest first, since the money given back is the last received. <strong>Declared</strong> is your word: Sioul cannot see what you sent to URSSAF, and declares nothing itself.</p>
+<p>An invoice is kept as it was issued, ten years, and a French business will soon receive it as data (Code de commerce, L123-22; CGI, art. 289). So the file made when it is issued is the one kept and given back, never a new rendering in today's words; it is a PDF/A-3, made to stay readable, carrying the same invoice as Factur-X data, as France and Germany read it; and where the rule a person must read is missing (which number a franchise without a VAT number gives), Sioul leaves the data out and says so rather than guess. For the same reason, Sioul keeps a fingerprint of each invoice's record and file, and says calmly when one was changed outside it, rather than trust or repair it in silence. The payment QR code carries the transfer's details so that nothing is typed again, and the account holder's own name, so that the payer's bank's check of the payee raises no warning (EPC069-12; Regulation (EU) 2024/886).</p>
+<p>A draft has no number and binds no one, so the editor keeps it as you type: nothing to save, nothing lost if the window closes or Sioul quits. A draft may change while it is open, by a change your sharing brings in or from the command line, so each save sends only what you changed, and a change that already reached this device is kept, never written over. Between two devices that have not exchanged yet, a draft still travels as one whole file, the later replacing the other: Sioul says so and keeps the replaced version, rather than promise a merge it does not make yet. An issued invoice cannot be changed, so <strong>Issue</strong> numbers only what the editor shows: a number that does not read holds it back until it is corrected, and a draft that changed elsewhere since it was read is shown again before anything is numbered. Until it is issued, a draft takes its client from the client's profile each time it shows, so that a profile you correct counts; a kind or a country changed in the draft alone would be undone at that moment, so the editor writes them in the profile, where the next invoice finds them too. What your country's rules require holds <strong>Issue</strong> back, since an issued invoice cannot be changed; advice is said and holds nothing back. VAT shown on an invoice is owed, even where none was due (CGI, art. 283-3), so a line that charges VAT under the franchise holds <strong>Issue</strong> back too.</p>
+<p>More in <a href="../dev/research.html">what the research says</a>, findings 24 and 76 to 82, and in <a href="../dev/research/time-estimation.html">Time estimation</a> and <a href="../dev/research/invoicing.html">Invoices</a>.</p>
+<h2 id="compared-with-other-apps">Compared with other apps<a class="headerlink" href="#compared-with-other-apps" title="Permanent link">&para;</a></h2>
+<p>As of October 2026, from each app's own documentation.</p>
+<p>✓ documented; <strong>partly</strong>, with a note; ✗ not found in the app's own documentation (for Sioul: not built); ? not confirmed; — not applicable. Sioul's column was checked against its code.</p>
+<p><strong>Time and invoices</strong></p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Sioul</th>
+<th>Toggl Track</th>
+<th>Clockify</th>
+<th>Harvest</th>
+<th>Kimai</th>
+<th>Freebe</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A timer, and time noted by hand</td>
+<td>✓</td>
+<td>✓</td>
+<td>✓</td>
+<td>✓</td>
+<td>✓</td>
+<td>✓</td>
+</tr>
+<tr>
+<td>A timer left running is caught</td>
+<td>partly¹</td>
+<td>✓²</td>
+<td>✓²</td>
+<td>?</td>
+<td>partly³</td>
+<td>?</td>
+</tr>
+<tr>
+<td>Billable or not, with hourly rates</td>
+<td>✓</td>
+<td>✓⁴</td>
+<td>✓⁴</td>
+<td>✓</td>
+<td>✓</td>
+<td>✓</td>
+</tr>
+<tr>
+<td>What is left to bill, per project</td>
+<td>✓</td>
+<td>✗⁵</td>
+<td>partly⁶</td>
+<td>✓</td>
+<td>partly⁷</td>
+<td>?</td>
+</tr>
+<tr>
+<td>Invoices made from the time</td>
+<td>✓</td>
+<td>partly⁸</td>
+<td>✓⁹</td>
+<td>✓</td>
+<td>✓</td>
+<td>✓</td>
+</tr>
+<tr>
+<td>Each hour billed once, never twice</td>
+<td>✓</td>
+<td>✗⁵</td>
+<td>✓</td>
+<td>✓</td>
+<td>✓</td>
+<td>?</td>
+</tr>
+<tr>
+<td>Invoice numbers in sequence, by themselves</td>
+<td>✓¹⁰</td>
+<td>✗¹¹</td>
+<td>✓¹²</td>
+<td>✓¹²</td>
+<td>✓</td>
+<td>✓</td>
+</tr>
+<tr>
+<td>Quotes, expenses or VAT amounts</td>
+<td>partly¹³</td>
+<td>partly¹⁴</td>
+<td>✓</td>
+<td>✓</td>
+<td>✓</td>
+<td>✓¹⁵</td>
+</tr>
+<tr>
+<td>Credit notes and deposit invoices</td>
+<td>✓¹⁶</td>
+<td>?</td>
+<td>?</td>
+<td>?</td>
+<td>?</td>
+<td>✓¹⁵</td>
+</tr>
+<tr>
+<td>A spreadsheet for your accountant</td>
+<td>✓</td>
+<td>✓</td>
+<td>✓</td>
+<td>?</td>
+<td>✓</td>
+<td>?</td>
+</tr>
+</tbody>
+</table>
+<ol>
+<li>Cut when you stop it: past twice the time you chose (or that time and half an hour), the time you chose counts; without an end, three hours at most. Nothing watches whether you are at your computer.</li>
+<li>Idle detection: Toggl Track in its desktop apps and browser extension; Clockify on Mac, Windows and in Chrome.</li>
+<li>A longest entry, 8 hours unless the administrator changes it.</li>
+<li>Billable rates from Toggl Track's Starter plan and Clockify's Basic plan.</li>
+<li>Toggl Track does not mark time as invoiced; its help suggests tagging billed entries by hand.</li>
+<li>Invoiced entries carry an "Invoiced" mark in the Detailed report; a left-to-bill total is not described.</li>
+<li>The records not yet exported are what the next invoice takes; a left-to-bill amount is not described.</li>
+<li>A PDF made from a report, every field editable; the invoice is not kept in Toggl Track.</li>
+<li>From the Standard plan.</li>
+<li>Never given twice, also across your devices: one device numbers them, and the last number given is written down. With the usual pattern, the series starts again each year.</li>
+<li>The invoice ID is typed by hand.</li>
+<li>Automatic by default; it can be changed.</li>
+<li>The VAT per rate when you are liable for it; any line beside time, in the editor (a fixed price, days, expenses, goods); no quotes.</li>
+<li>A tax field, typed on the invoice.</li>
+<li>Quotes, credit notes and deposit invoices.</li>
+<li>A credit note citing the invoice, for all of its lines or some; deposit invoices, and a final invoice that deducts them.</li>
+</ol>
+<p><strong>France, and where your data lives</strong></p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Sioul</th>
+<th>Toggl Track</th>
+<th>Clockify</th>
+<th>Harvest</th>
+<th>Kimai</th>
+<th>Freebe</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>French legal mentions printed for you</td>
+<td>✓¹</td>
+<td>?</td>
+<td>?</td>
+<td>?</td>
+<td>?²</td>
+<td>✓</td>
+</tr>
+<tr>
+<td>Electronic invoices for France (Factur-X, UBL, CII)</td>
+<td>partly³</td>
+<td>?</td>
+<td>?</td>
+<td>?</td>
+<td>partly⁴</td>
+<td>✓</td>
+</tr>
+<tr>
+<td>URSSAF declarations, from the payments received</td>
+<td>✓⁸</td>
+<td>?</td>
+<td>?</td>
+<td>?</td>
+<td>?</td>
+<td>✓</td>
+</tr>
+<tr>
+<td>Works without a connection</td>
+<td>✓</td>
+<td>✓⁵</td>
+<td>✓⁵</td>
+<td>?</td>
+<td>?</td>
+<td>?</td>
+</tr>
+<tr>
+<td>Your time on your own devices, no account</td>
+<td>✓</td>
+<td>✗</td>
+<td>✗</td>
+<td>✗</td>
+<td>partly⁶</td>
+<td>✗</td>
+</tr>
+<tr>
+<td>Free software</td>
+<td>✓</td>
+<td>✗⁷</td>
+<td>✗⁷</td>
+<td>✗⁷</td>
+<td>✓</td>
+<td>✗⁷</td>
+</tr>
+</tbody>
+</table>
+<ol>
+<li>From your settings and the client's profile: « EI » after an entrepreneur individuel's name, the SIREN or SIRET, a company's form, capital and register, the VAT franchise's line or the VAT per rate, the client's SIREN and VAT number, the delivery address, the date or period of the service, the nature of the operation; for business clients only, no discount for early payment, the late-payment penalties and the €40 fee. What is missing is said before the invoice is issued.</li>
+<li>Its invoice templates are yours to edit; no French template was confirmed.</li>
+<li>Each issued invoice is a PDF/A-3 carrying its Factur-X (EN 16931 profile), kept as issued. From 1 September 2027, a French micro-enterprise must issue invoices to French businesses electronically, through an approved platform: Settings ▸ Invoices names yours, where you upload those invoices' PDFs; sending there from Sioul comes later.</li>
+<li>With a paid plugin, 99 € a year: Factur-X, ZUGFeRD, XRechnung, UBL and CII.</li>
+<li>Toggl Track's desktop apps; Clockify on Mac, Windows, Linux, Android and iOS. Both send the time to their servers once back online.</li>
+<li>On your own server, or in Kimai's cloud.</li>
+<li>A hosted service under its own terms; no free-software licence is published for it.</li>
+<li>Each period's turnover per activity, a period with nothing received too, the day to declare by and the contributions estimated, from your receipts book; the VAT collected when you are liable for it; the DES; a word once each when you near and pass the VAT franchise's thresholds or the micro regime's ceilings. Prepared, never filed: you declare on URSSAF's site.</li>
+</ol>
+<p>Others do more for invoicing itself: idle detection (Toggl Track, Clockify); quotes, expenses and payment links (Clockify, Harvest, Kimai, Freebe); electronic invoices for the French reform (Freebe, and Kimai with a plugin); teams, approvals and integrations (the four commercial ones). Sioul keeps what is left to bill, bills each hour once, numbers without a double even across devices, prints what your country asks from rules kept as data, writes on each invoice the payments your bank shows, makes your receipts book and your declarations from them, feeds the same time to the plan of your days, and keeps it all on your own devices.</p>
+<details class="info">
+<summary>Sources</summary>
+<p>All read on 8 October 2026.</p>
+<ul>
+<li><strong>Toggl Track</strong>, its help on invoices and on the Windows desktop app, its desktop apps page and its prices: <a href="https://support.toggl.com/creating-invoices-in-toggl-track">https://support.toggl.com/creating-invoices-in-toggl-track</a>, <a href="https://support.toggl.com/en-us/article/toggl-track-desktop-app-for-windows-5w1y5/">https://support.toggl.com/en-us/article/toggl-track-desktop-app-for-windows-5w1y5/</a>, <a href="https://toggl.com/track/toggl-desktop/">https://toggl.com/track/toggl-desktop/</a>, <a href="https://toggl.com/track/pricing/">https://toggl.com/track/pricing/</a></li>
+<li><strong>Clockify</strong>, its help on invoices and on invoicing tracked time, its invoicing and apps pages, and its prices: <a href="https://clockify.me/help/projects/invoicing">https://clockify.me/help/projects/invoicing</a>, <a href="https://clockify.me/help/projects/invoicing-tracked-time-expenses">https://clockify.me/help/projects/invoicing-tracked-time-expenses</a>, <a href="https://clockify.me/features/invoicing">https://clockify.me/features/invoicing</a>, <a href="https://clockify.me/apps">https://clockify.me/apps</a>, <a href="https://clockify.me/pricing">https://clockify.me/pricing</a></li>
+<li><strong>Harvest</strong>, its invoicing page, its API documentation (uninvoiced report, invoices, time entries), its apps and its prices: <a href="https://www.getharvest.com/features/invoicing">https://www.getharvest.com/features/invoicing</a>, <a href="https://help.getharvest.com/api-v2/reports-api/reports/uninvoiced-report/">https://help.getharvest.com/api-v2/reports-api/reports/uninvoiced-report/</a>, <a href="https://help.getharvest.com/api-v2/invoices-api/invoices/invoices/">https://help.getharvest.com/api-v2/invoices-api/invoices/invoices/</a>, <a href="https://help.getharvest.com/api-v2/timesheets-api/timesheets/time-entries/">https://help.getharvest.com/api-v2/timesheets-api/timesheets/time-entries/</a>, <a href="https://www.getharvest.com/apps">https://www.getharvest.com/apps</a>, <a href="https://www.getharvest.com/pricing">https://www.getharvest.com/pricing</a></li>
+<li><strong>Kimai</strong>, its documentation on invoices, exports and timesheets, its e-invoice plugin and its repository: <a href="https://www.kimai.org/documentation/invoices.html">https://www.kimai.org/documentation/invoices.html</a>, <a href="https://www.kimai.org/documentation/export.html">https://www.kimai.org/documentation/export.html</a>, <a href="https://www.kimai.org/documentation/timesheet.html">https://www.kimai.org/documentation/timesheet.html</a>, <a href="https://www.kimai.org/store/invoice-bundle.html">https://www.kimai.org/store/invoice-bundle.html</a>, <a href="https://github.com/kimai/kimai">https://github.com/kimai/kimai</a></li>
+<li><strong>Freebe</strong>, its home page, its pages on time and on invoices, and its prices: <a href="https://www.freebe.me/">https://www.freebe.me/</a>, <a href="https://www.freebe.me/fonctionnalite/gestion-du-temps">https://www.freebe.me/fonctionnalite/gestion-du-temps</a>, <a href="https://www.freebe.me/fonctionnalite/facture-client">https://www.freebe.me/fonctionnalite/facture-client</a>, <a href="https://www.freebe.me/tarifs">https://www.freebe.me/tarifs</a></li>
+<li><strong>French law</strong>, service-public.gouv.fr's sheet on an invoice's mandatory mentions (updated 11 August 2026), the BOFiP on invoice numbers, impots.gouv.fr on electronic invoicing (modified 26 May 2026), and service-public.gouv.fr's news of 2 September 2026: <a href="https://entreprendre.service-public.gouv.fr/vosdroits/F31808">https://entreprendre.service-public.gouv.fr/vosdroits/F31808</a>, <a href="https://bofip.impots.gouv.fr/bofip/140-PGP.html/identifiant=BOI-TVA-DECLA-30-20-20-10-20131018">https://bofip.impots.gouv.fr/bofip/140-PGP.html/identifiant=BOI-TVA-DECLA-30-20-20-10-20131018</a>, <a href="https://www.impots.gouv.fr/professionnel/je-decouvre-la-facturation-electronique">https://www.impots.gouv.fr/professionnel/je-decouvre-la-facturation-electronique</a>, <a href="https://entreprendre.service-public.gouv.fr/actualites/A18953">https://entreprendre.service-public.gouv.fr/actualites/A18953</a></li>
+</ul>
+</details>
+<h2 id="for-technical-readers">For technical readers<a class="headerlink" href="#for-technical-readers" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Time records</strong>: TOML, one file a month (<code>~/.local/share/sioul/time/2026-10.toml</code> on Linux), the running session in <code>time/running.toml</code>, so closing the window loses nothing. Each record says how its minutes were known (<code>kind</code>: measured, typed, corrected).</li>
+<li><strong>A timer left running</strong>: a session past <code>max(2 × chosen, chosen + 30)</code> minutes counts the time chosen; one without an end counts 180 minutes at most; either is then marked corrected.</li>
+<li><strong>Invoices</strong>: one record each (<code>invoices/&lt;number&gt;.toml</code>), in the terms of the European standard EN 16931 (format 2 since November 2026: kinds 380, 381 and 386, money in integer cents, half away from zero), written once and never again, never over another file, holding your details and the client's as they were that day. What happens to it later is kept apart, each device in its own file (<code>invoices/life/&lt;device&gt;.toml</code>): its payments, each with an id made of what it says (typed by hand: the invoice, day, amount and means; from the bank: the line's account, day, amount and a digest of its label), "Paid" said on a day, covering what the others leave, the day it was sent (written when a mail leaves Sioul carrying its kept PDF, known by its SHA-256, once its server took a known address of the client or, for the mail <strong>Write the mail</strong> prepared, which names its invoice, any recipient who is not one of your own addresses), and what was taken back; read as the union of all, each id once, so that two devices never change one file and a payment said on two counts once; your books write there too what a payment in another currency came to in euros (<code>[[booked]]</code>, the last said counting), each threshold's step told (<code>[[told]]</code>), and each word you said on a declaration (<code>[[declared]]</code>: <strong>Declared</strong> or <strong>Not declared</strong>, dated to the millisecond, the latest counting on every device, each dated after the latest word its device has read for that declaration, whatever its clock says). Drafts in <code>invoices/drafts/&lt;id&gt;.toml</code>, named by when they were made (letters, digits and dashes), never by a number; each line has an id of its own, and a draft keeps the time taken out of it (<code>set_aside</code>). Reading a draft never writes it: a line without an id, in a draft from before lines had one, is named from the draft's id and the line's place, alike on every device. Between devices a draft travels as one whole file, the later replacing the other. A record made before November 2026 is read as it is and never written: its own "paid" counts as "Paid", covering what other payments leave, on its bank line's day when your bank showed it, its refund placed by that day too; a record that no longer reads still holds its number; a file written by a newer Sioul is read where it can be, never written over, and a draft so written opens to be read only, in the list too, which offers no <strong>Discard</strong> for it. The issued file, <code>invoices/&lt;number&gt;.pdf</code>, is a PDF/A-3b written in Rust (krilla), A4 with 18 mm margins, Liberation Sans embedded, its Factur-X XML attached (<code>factur-x.xml</code>, relationship Alternative, EN 16931 profile) and, in euros, the EPC QR code drawn as squares; its SHA-256 is on the record, and printing again copies it as it is. Invoices of before November 2026 are printed by Qt's <code>QPdfWriter</code> from a <code>QTextDocument</code>, as before; sample invoices of each country are checked in CI by Mustang (veraPDF, the EN 16931 rules and France's rules).</li>
+<li><strong>Numbering</strong>: a pattern (<code>{YYYY}-{N:3}</code> by default) and its reset, each year or never; each number is one more than the largest of the series journal (<code>invoices/series/&lt;device&gt;.toml</code>, each device's own, each series' last number, read as the largest of all), the records and every device's claim. With the year in the numbering and never from 1 again, the counter goes on from the last number issued (the latest invoice's by its day, never below this year's largest), not from the largest of every year. The journal also keeps, for each number its device issued, the SHA-256 of the record's bytes as written (<code>records</code>): a record that no longer gives it was changed outside Sioul, and the file's own SHA-256, on the record, says the same of the file. An empty prefix gives the year and three digits, starting again each year; a prefix of your own simply continues. A reset you choose applies to either, but from 1 each year is refused, in words, for a prefix without the year.</li>
+<li><strong>Issued all or nothing</strong>: the number, the record and its file, the journal, the time marked and the budget line (for a credit note, the credited invoice's, lowered) are written together; a step that fails undoes the ones before it. The editor sends each change as it is made (what is typed 600 ms after the typing stops, a choice at once), to the draft's own file (<code>invoices/drafts/&lt;id&gt;.toml</code>): only the fields changed, each line named by its id, with the revision it read (the SHA-256 of the draft's file), merged into the draft's file as it is on this device, which is read, changed and written under its lock, the one the sharing takes, so that a change that already reached this device is kept and said. Two devices that each change a draft before they exchange are not merged: the file travels whole, the later replacing the other, and a draft this window changed that an exchange replaced is said, its version kept among the earlier versions. <strong>Issue</strong> is asked with the revision the editor read, and issues nothing when the file moved since. A draft saved tells only the invoices' views: no other store is read again, and the plan of the day is not made again; an invoice issued, paid or otherwise changed also tells the ties between things and the Time page.</li>
+<li><strong>Countries</strong>: one file of rules per country (<code>crates/sioul-core/data/invoice-presets/</code>), read by the same code: identifiers and their checks (a SIREN or SIRET by its Luhn key), what is required, VAT schemes and rates, legal lines with their EN 16931 subject codes, payment terms, dated thresholds.</li>
+<li><strong>Billed once</strong>: the issued records list the sessions they bill, and a new invoice leaves out every session a record bills; each session also carries its invoice's number, a mark made again from the records before each issue; a credit note frees the sessions of the lines it cancels whole.</li>
+<li><strong>One numbering device</strong>: a lease in the sharing folder (<code>leases/invoices/&lt;device&gt;.lease</code>, sealed like the records), renewed every ten minutes and alive for thirty, carrying the last number of each series, brought up to date right after each issue and when Sioul closes; another device acts only after 90 seconds of settling, and only while the other devices were heard from lately; the command line numbers only while its computer's window holds the lease, renewed within the last twenty minutes and never closed, by the same rules as the window (<a href="sharing.html#some-things-one-device-at-a-time">Sharing</a>).</li>
+<li><strong>The spreadsheets</strong> (billable time, and <code>sioul invoices export</code>): RFC 4180 quoting; a cell starting with <code>=</code>, <code>+</code>, <code>-</code>, <code>@</code>, a tab or a carriage return gets a leading quote, so that a spreadsheet never runs it as a formula (CSV injection); <code>;</code> and a decimal comma in French.</li>
+<li><strong>Sharing</strong>: the <strong>Time</strong> part carries the time records, the running session and the day's reviews; <strong>Drafts and invoices</strong> carries the invoice records, their life files, their drafts and the series journals; <strong>Projects and money</strong> carries the client profiles (<code>sioul-clients.toml</code>), once every device's Sioul knows them. Each record is sealed with XChaCha20-Poly1305 under a key made from your passphrase with Argon2id (64 MiB, 3 passes) and kept in each device's keyring (<a href="sharing.html#what-it-protects-and-what-it-cannot-hide">Sharing</a>).</li>
+<li><strong>How long things take, in numbers</strong>: y = ln(time spent ÷ first guess) on finished tasks; weights halve every 4.5 days; typed minutes weigh a quarter; pulled toward 1.1× until about nine tasks, and per area toward yours; robust to outliers (three scaled median deviations, held within ×8 and ÷8); each day keeps the 85th percentile of a seeded simulation as free time, at most a third of the day (<a href="../dev/capacity.html">What a day holds</a>).</li>
+</ul>
+
+
+
+
+
+
+
+
+
+  
+  
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="./supplies.html" class="md-footer__link md-footer__link--prev" aria-label="Previous: Supplies">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                Supplies
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="./budgets.html" class="md-footer__link md-footer__link--next" aria-label="Next: Budgets and bank accounts">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                Budgets and bank accounts
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; 2026 Aurélien Pierre · Sioul is free software, under the GPL-3.0-or-later licence.
+    </div>
+  
+  
+    <nav class="sioul-footer-links" aria-label="More about Sioul">
+      <a href="../privacy.html">Privacy policy</a>
+      <a href="../terms.html">Terms of use</a>
+      <a href="../dev/index.html">For developers</a>
+      <a href="https://github.com/aurelienpierre/sioul" rel="noopener">Source code on GitHub</a>
+      <a href="https://github.com/aurelienpierre/sioul/issues" rel="noopener">Questions and reports, on GitHub</a>
+    </nav>
+  
+  
+    <div class="sioul-footer-made">
+      Made with
+      <a href="https://zensical.org/" target="_blank" rel="noopener">Zensical</a>
+    </div>
+  
+</div>
+      
+        
+<div class="md-social">
+  
+    
+    
+    
+    
+    <a href="https://github.com/aurelienpierre/sioul" target="_blank" rel="noopener" title="Sioul&#x27;s sources and issues, on GitHub" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M216.5 362.5c-66-8-112.5-55.5-112.5-117 0-25 9-52 24-70-6.5-16.5-5.5-51.5 2-66 20-2.5 47 8 63 22.5 19-6 39-9 63.5-9s44.5 3 62.5 8.5c15.5-14 43-24.5 63-22 7 13.5 8 48.5 1.5 65.5 16 19 24.5 44.5 24.5 70.5 0 61.5-46.5 108-113.5 116.5 17 11 28.5 35 28.5 62.5v52c0 15 12.5 23.5 27.5 17.5C441 459.5 512 369 512 257 512 115.5 397 0 255.5 0S0 115.5 0 257c0 111 70.5 203 165.5 237.5 13.5 5 26.5-4 26.5-17.5v-40c-7 3-16 5-24 5-33 0-52.5-18-66.5-51.5-5.5-13.5-11.5-21.5-23-23-6-.5-8-3-8-6 0-6 10-10.5 20-10.5 14.5 0 27 9 40 27.5 10 14.5 20.5 21 33 21s20.5-4.5 32-16c8.5-8.5 15-16 21-21"/></svg>
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog" role="status" aria-atomic="true">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      
+      
+        
+        
+      <script id="__config" type="application/json">{"annotate":null,"base":"..","features":["content.code.copy","content.tooltips","navigation.footer","navigation.instant","navigation.sections","navigation.tabs","search.highlight"],"redirect":null,"search":"../assets/javascripts/workers/search.7d14d953.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.67a597eb.min.js"></script>
+      
+    
+  </body>
+</html>

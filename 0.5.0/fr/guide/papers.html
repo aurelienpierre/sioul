@@ -1,0 +1,3403 @@
+
+<!doctype html>
+<html lang="fr" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Les papiers et le courrier papier dans Sioul – les papiers demandés encore et encore, où en est chacun et un seul rappel à temps pour le renouveler ; le courrier scanné, lu sur votre propre ordinateur et montré sous forme de carte calme, son délai changé en date.">
+      
+      
+        <meta name="author" content="Aurélien Pierre">
+      
+      
+        <link rel="canonical" href="https://sioul.aurelienpierre.com/0.5.0/fr/guide/papers.html">
+      
+      
+        <link rel="prev" href="./budgets.html">
+      
+      
+        <link rel="next" href="./health.html">
+      
+      
+        
+          <link rel="alternate" href="/0.5.0/" hreflang="en">
+        
+          <link rel="alternate" href="/0.5.0/fr/" hreflang="fr">
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.svg">
+      <meta name="generator" content="zensical-0.0.67">
+    
+    
+      
+        <title>Les papiers et les lettres - Sioul</title>
+      
+    
+    
+      
+        
+      
+      <link rel="stylesheet" href="../assets/stylesheets/modern/main.4ae390e2.min.css">
+      
+        
+          
+        
+        <link rel="stylesheet" href="../assets/stylesheets/modern/palette.96d1a7e4.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
+    
+      
+
+    
+    
+  
+  <meta name="robots" content="noindex">
+  
+  <link rel="icon" type="image/png" sizes="32x32" href="../assets/images/favicon-32.png">
+  <link rel="apple-touch-icon" href="../assets/images/apple-touch-icon.png">
+
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer" aria-label="Navigation"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#papers-and-letters" class="md-skip">
+          Aller au contenu
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+        <aside class="md-banner">
+          <div class="md-banner__inner md-grid md-typeset">
+            
+            <div class="sioul-version">Ce guide est celui de Sioul 0.5.0, publiée le 11 décembre 2026, tel qu’il était ce jour-là.
+      <a href="/fr/">Le guide de la version en développement</a> ·
+      <a href="https://github.com/aurelienpierre/sioul/releases/tag/v0.5.0" rel="noopener">Télécharger la 0.5.0</a>
+  <label class="sioul-version__choice" hidden>Version du guide
+    <select data-sioul-versions data-lang="fr"></select>
+  </label>
+  </div>
+  <script>
+  (function () {
+    var select = document.querySelector("[data-sioul-versions]");
+    if (!select || !window.fetch) return;
+    var french = select.getAttribute("data-lang") === "fr";
+    fetch("/versions.json").then(function (answer) {
+      return answer.ok ? answer.json() : Promise.reject();
+    }).then(function (versions) {
+      // The version this page belongs to: the folder its address starts with, else main (the root).
+      function split() {
+        var rest = location.pathname.replace(/^\//, ""), here = "";
+        versions.forEach(function (v) { if (v.path && rest.indexOf(v.path) === 0) here = v.path; });
+        return { here: here, page: rest.slice(here.length) };
+      }
+      var now = split();
+      versions.forEach(function (v) {
+        var option = document.createElement("option"), title = v.version;
+        if (!v.path) {
+          title = french ? "en développement (main)" : "in development (main)";
+        } else if (v.date) {
+          var day = new Date(v.date + "T12:00:00");
+          title += " (" + day.toLocaleDateString(french ? "fr-FR" : "en-GB", { day: "numeric", month: "long", year: "numeric" }) + ")";
+        }
+        option.value = v.path;
+        option.textContent = title;
+        option.selected = v.path === now.here;
+        select.appendChild(option);
+      });
+      select.parentNode.hidden = false;
+      select.addEventListener("change", function () {
+        var page = split().page;
+        var home = "/" + select.value + (page.indexOf("fr/") === 0 ? "fr/" : "");
+        var target = "/" + select.value + page;
+        fetch(target, { method: "HEAD" }).then(function (answer) {
+          location.href = answer.ok ? target : home;
+        }, function () { location.href = home; });
+      });
+    }).catch(function () {});
+  })();
+  </script>
+
+          </div>
+          
+        </aside>
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="En-tête">
+    <a href="./.." title="Sioul" class="md-header__button md-logo" aria-label="Sioul" data-md-component="logo">
+      
+  <img src="../assets/images/logo.svg" alt="Sioul">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer" aria-label="Navigation">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-menu" viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Sioul
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Les papiers et les lettres
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Passer aux couleurs claires"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Passer aux couleurs claires" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun-moon" viewBox="0 0 24 24"><path d="M12 2v2M14.837 16.385a6 6 0 1 1-7.223-7.222c.624-.147.97.66.715 1.248a4 4 0 0 0 5.26 5.259c.589-.255 1.396.09 1.248.715M16 12a4 4 0 0 0-4-4M19 5l-1.256 1.256M20 12h2"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Passer aux couleurs sombres"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Passer aux couleurs sombres" for="__palette_2" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Couleurs comme le système les a"  type="radio" name="__palette" id="__palette_2">
+    
+      <label class="md-header__button md-icon" title="Couleurs comme le système les a" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-moon" viewBox="0 0 24 24"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+      <div class="md-header__option">
+  <div class="md-select">
+    
+    <button class="md-header__button md-icon" aria-label="Sélectionner la langue">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-languages" viewBox="0 0 24 24"><path d="m5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6"/></svg>
+    </button>
+    <div class="md-select__inner">
+      <ul class="md-select__list">
+        
+          <li class="md-select__item">
+            <a href="/0.5.0/" hreflang="en" class="md-select__link">
+              English
+            </a>
+          </li>
+        
+          <li class="md-select__item">
+            <a href="/0.5.0/fr/" hreflang="fr" class="md-select__link">
+              Français
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</div>
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search" aria-label="Recherche">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog" aria-label="Recherche">
+  <button type="button" class="md-search__button">
+    Recherche
+  </button>
+</div>
+      
+    
+    <div class="md-header__source">
+      
+        <a href="https://github.com/aurelienpierre/sioul" title="Aller au dépôt" class="md-source" rel="noopener">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    aurelienpierre/sioul
+  </div>
+</a>
+      
+    </div>
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="./.." title="Sioul" class="md-nav__button md-logo" aria-label="Sioul" data-md-component="logo">
+      
+  <img src="../assets/images/logo.svg" alt="Sioul">
+
+    </a>
+    Sioul
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/aurelienpierre/sioul" title="Aller au dépôt" class="md-source" rel="noopener">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    aurelienpierre/sioul
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_1" id="__nav_1_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Guide
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_1_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_1">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Guide
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Accueil
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_2" id="__nav_1_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  À propos de Sioul
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  À propos de Sioul
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./why.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Pourquoi Sioul fonctionne ainsi
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./how-it-is-built.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Comment Sioul est construit
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Fondé sur la recherche, et sur des refus
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./glossary.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les mots de Sioul
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_3" id="__nav_1_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Pour commencer
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Pour commencer
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./find-your-way.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Que voulez-vous faire ?
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./getting-started.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Pour commencer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./install.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Installer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./first-steps.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  La fenêtre et les connexions
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./going-further.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Aller plus loin
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./second-device.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Un deuxième appareil
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_4" id="__nav_1_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sioul pour…
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_4_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_4">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Sioul pour…
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-parents.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les parents
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./clients.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les consultants et indépendants
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-developers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les développeurs
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-coworking.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Le coworking
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-beauticians.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les esthéticiennes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-makers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les artisans et artistes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-health-professionals.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les soignants
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_5" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_1_5" id="__nav_1_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  La fenêtre
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_5_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_1_5">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  La fenêtre
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./porch.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Le Porche
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./mail.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les courriels
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./tasks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les tâches
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./agenda.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  L’agenda
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./contacts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les contacts et la carte
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./notes.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les notes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./projects.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les projets
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./supplies.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les stocks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./time.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Le temps et les factures
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./budgets.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les budgets et les comptes bancaires
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les papiers et les lettres
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="papers.html" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les papiers et les lettres
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+
+<nav class="md-nav md-nav--secondary" aria-label="Table des matières">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table des matières
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#in-short" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        En bref
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-is-protected" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Protégé par défaut
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#papers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Les papiers
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Les papiers">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#where-each-stands" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Où en est chacun
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#adding-a-paper" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Ajouter un papier
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#renewing-in-time" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Renouveler à temps
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#where-papers-live" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Où vivent les papiers
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#paper-letters" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Le courrier papier
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Le courrier papier">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#setting-it-up" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Mise en place
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-card" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        La carte
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tags-looks" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Icônes et couleurs
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#not-there-yet" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Pas encore là
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#going-further" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Pour aller plus loin
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Pour aller plus loin">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#how-a-letter-is-understood" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Comment une lettre est comprise
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#filed-with-its-text" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Classée, avec son texte
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#where-the-tasks-go" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Où vont les tâches
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#contracts" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Les contrats
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#with-an-ai-agent" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Avec un agent d’IA
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#why-it-works-this-way" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Pourquoi cela fonctionne ainsi
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#compared-with-other-apps" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Comparé à d’autres applications
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#for-technical-readers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Côté technique
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./health.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  La santé
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./sites.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les sites
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./bookmarks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les signets
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./rules.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les règles : ce que fait Sioul quand quelque chose arrive
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./accounts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les comptes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./settings.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les paramètres
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_6" id="__nav_1_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Dans tout Sioul
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_6_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_6">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Dans tout Sioul
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./hours.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les heures : travail, démarches, loisirs, repas, sommeil
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./notifications.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Ce qui vous joint, et quand
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./pauses.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les pauses : temps libre et pause
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./calls.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les appels : qui peut sonner, et quand
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./texts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les SMS : lus et envoyés depuis votre ordinateur
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./ties.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les liens : la chaîne de chaque chose
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./sharing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Partager entre vos appareils
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./ai-agent.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Avec un agent d’IA
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_7" id="__nav_1_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Référence
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_7">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Référence
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./status.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Ce qui est construit, et jusqu’où c’est essayé
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./testing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Comment Sioul est testé
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./compatibility.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Fonctionne avec
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./without-sioul.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Votre administratif reste utilisable sans Sioul
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./every-app.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Toutes les applications qui lisent ce que vous gardez
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./privacy-security.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Vie privée et sécurité
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./security-plan.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Un plan de sécurité qu’on peut tenir
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./health-data.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Données de santé et hébergeur certifié
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./technical.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Côté technique
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://sioul.aurelienpierre.com/dev/index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Pour qui développe : les notes de conception (en anglais)
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../privacy.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Politique de confidentialité
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../terms.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Conditions d’utilisation
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../support.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Soutenir Sioul
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  
+                    
+                    
+                    
+                      
+                    
+                    
+                      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+                      <div class="md-sidebar-button__wrapper">
+                        <label class="md-sidebar-button" for="__toc"></label>
+                      </div>
+                    
+                  
+                  <div class="md-sidebar__inner">
+                    
+
+
+<nav class="md-nav md-nav--secondary" aria-label="Table des matières">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table des matières
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#in-short" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        En bref
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-is-protected" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Protégé par défaut
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#papers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Les papiers
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Les papiers">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#where-each-stands" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Où en est chacun
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#adding-a-paper" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Ajouter un papier
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#renewing-in-time" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Renouveler à temps
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#where-papers-live" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Où vivent les papiers
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#paper-letters" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Le courrier papier
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Le courrier papier">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#setting-it-up" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Mise en place
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-card" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        La carte
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tags-looks" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Icônes et couleurs
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#not-there-yet" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Pas encore là
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#going-further" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Pour aller plus loin
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Pour aller plus loin">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#how-a-letter-is-understood" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Comment une lettre est comprise
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#filed-with-its-text" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Classée, avec son texte
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#where-the-tasks-go" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Où vont les tâches
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#contracts" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Les contrats
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#with-an-ai-agent" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Avec un agent d’IA
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#why-it-works-this-way" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Pourquoi cela fonctionne ainsi
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#compared-with-other-apps" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Comparé à d’autres applications
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#for-technical-readers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Côté technique
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+  
+  
+
+
+<h1 id="papers-and-letters">Les papiers et les lettres<a class="headerlink" href="#papers-and-letters" title="Permanent link">&para;</a></h1>
+<h2 id="in-short">En bref<a class="headerlink" href="#in-short" title="Permanent link">&para;</a></h2>
+<p>La page Papiers garde les documents qu’on vous demande encore et encore (une carte d’identité, un avis d’impôt, des quittances de loyer), dit en mots où en est chacun, et vous rappelle une fois, quand le renouvellement de l’un d’eux doit commencer. Les lettres papier que vous scannez ou photographiez sont lues sur votre propre ordinateur : chacune devient une carte calme sur la page <strong>Courrier</strong>, et arrive sur le Porche comme un courriel. La carte dit qui a écrit, ce qui est demandé, combien et pour quand, avec « dans un délai de deux mois » changé en date, et une tâche pour cette date en un clic. Rien n’est envoyé nulle part pour être lu.</p>
+<p>Ce qui vous concerne va ici ; le savoir sur le monde (une liste publique, le PDF d’une norme, un article) va dans <a href="bookmarks.html">Signets</a>. Sioul ne devine jamais lequel est lequel : vous choisissez.</p>
+<h2 id="what-is-protected">Protégé par défaut<a class="headerlink" href="#what-is-protected" title="Permanent link">&para;</a></h2>
+<ul>
+<li>Vos papiers et vos lettres restent sur vos appareils : leurs fichiers dans un dossier des papiers et un dossier des courriers à vous, leurs listes parmi les propres listes de Sioul (tant que vous n’avez pas déplacé ces listes, tout est dans votre dossier de notes : <a href="sharing.html#where-sioul-keeps-its-lists">Où Sioul garde ses listes</a>). Il n’y a pas de serveur de Sioul.</li>
+<li>Les lettres sont lues sur votre propre ordinateur, par des programmes de votre système : aucun scan n’est envoyé nulle part pour être lu.</li>
+<li>Une pièce jointe ne devient un papier qu’après la vérification de votre antivirus (Android n’en a pas que Sioul puisse appeler : là, elle est gardée sans vérification, et Sioul le dit), et un programme ne le devient jamais.</li>
+<li>Entre vos appareils, les fichiers des papiers et des courriers voyagent par la synchronisation de leur dossier, ou par le partage de Sioul une fois <strong>Papiers</strong> activé : chaque fichier scellé à part, pour que le dossier et son serveur n’en voient ni les noms ni le contenu. Leurs listes voyagent scellées dans la partie <strong>Projets et argent</strong> (<a href="sharing.html">Le partage</a>).</li>
+<li>Les tâches faites à partir d’une lettre ou d’un renouvellement vont dans votre liste de tâches : si cette liste est sur votre serveur d’agenda, leurs titres y sont aussi. Choisissez une liste gardée sur cet appareil si vous préférez que non.</li>
+<li>Un agent d’IA, seulement si vous en connectez un, apprend ce que Sioul a lu de chaque lettre (qui a écrit, ce que c’est, le montant, la date demandée) et ce qu’est chaque papier, avec ses dates ; il n’ouvre jamais un scan ni le fichier d’un papier. Le texte entier d’une lettre et le nom du fichier d’un papier ne lui parviennent que tant qu’ils sont encore dans votre dossier de notes (avant le déplacement des listes de Sioul, ou jusqu’à ce que vous en retiriez les anciens fichiers), le texte avec les codes et les numéros de compte masqués. Les papiers d’une personne de vos proches ne lui parviennent qu’une fois cette personne ouverte, et jamais les papiers de santé de personne d’autre que vous.</li>
+</ul>
+<h2 id="papers">Les papiers<a class="headerlink" href="#papers" title="Permanent link">&para;</a></h2>
+<p>Les mêmes papiers sont demandés encore et encore : une carte d’identité, le dernier avis d’impôt, un RIB, des quittances de loyer de moins de trois mois, une attestation de droits à l’Assurance Maladie. Un papier périmé bloque ce qui en dépend : un bail, une couverture, un voyage. Se souvenir qu’un passeport finit en mars, c’est ce type de mémoire qui fait le plus souvent défaut (Landsiedel, Williams &amp; Abbot-Smith 2017). Sioul garde donc vos papiers, dit où en est chacun, et vous rappelle quand le renouvellement doit commencer.</p>
+<figure>
+  <a href="../assets/screens/fr/papers.png" title="Ouvrir l’image en grand"><img alt="La page Papiers, avec Ajouter un papier : les papiers groupés par famille (Identité, Santé, Logement, Argent, Garanties), chacun avec son nom et où il en est, en mots, comme « valable jusqu’au vendredi 18 décembre : le moment de le renouveler » ; Prévoir le renouvellement à côté de ceux à renouveler, et Ouvrir à côté de chacun." loading="lazy" src="../assets/screens/fr/papers.png" /></a>
+<br />
+<figcaption>Les papiers, par famille, chacun avec où il en est.</figcaption>
+</figure>
+<h3 id="where-each-stands">Où en est chacun<a class="headerlink" href="#where-each-stands" title="Permanent link">&para;</a></h3>
+<p>En mots, jamais en rouge :</p>
+<ul>
+<li>« valable jusqu’au 20 décembre » ;</li>
+<li>« valable jusqu’au 20 décembre : le moment de le renouveler » ;</li>
+<li>« fini le 3 mai » ;</li>
+<li>« du 30 juin, plus vieux que ce qui est demandé d’habitude », pour une quittance de loyer ou un bulletin de paie.</li>
+</ul>
+<h3 id="adding-a-paper">Ajouter un papier<a class="headerlink" href="#adding-a-paper" title="Permanent link">&para;</a></h3>
+<p><strong>Ajouter un papier</strong> (ou <strong>Nouveau ▾ ▸ Un papier</strong>), puis :</p>
+<ul>
+<li><strong>Quoi</strong> : une carte d’identité, un passeport, un titre de séjour, un permis de conduire, une carte Vitale ou une attestation de droits, une complémentaire santé, une attestation d’assurance, un avis d’impôt, une quittance de loyer, un RIB, un bulletin de paie, une attestation ou un certificat, une garantie, une procuration, une mesure de protection (un mandat de protection future, une habilitation familiale, une curatelle, une tutelle), ou un autre papier ;</li>
+<li><strong>Nom</strong> : « Passeport », « Quittance septembre » ;</li>
+<li><strong>Fichier</strong> : un scan ou une photo, copié dans vos papiers (sur un téléphone ou une tablette, depuis tout ce qu’atteint le sélecteur de fichiers d’Android : sa mémoire, les téléchargements, l’application d’un cloud) ;</li>
+<li><strong>Délivré le</strong> et <strong>Valable jusqu’au</strong>. Pour un passeport, une carte d’identité ou une garantie, une fin est proposée d’après la date de délivrance quand vous n’en donnez pas ;</li>
+<li><strong>Pour</strong> : vous, ou des personnes de vos proches, plusieurs à la fois (un avis d’impôt commun, un bail à deux), ou <strong>Nouvelle personne…</strong> (<a href="contacts.html#household">Vos proches</a>) ;</li>
+<li><strong>Notes</strong> ;</li>
+<li><strong>Étiquettes</strong> : vos propres mots, « voiture », « maison », tapés avec des virgules entre eux, puis Entrée ; × en retire une. Chaque étiquette se voit dans la ligne du papier, avec son icône et sa couleur si vous lui en avez donné une dans Papiers ⚙ (<a href="#tags-looks">Icônes et couleurs</a>).</li>
+</ul>
+<p>Depuis un courriel, <strong>Garder dans les papiers</strong>, à côté d’une pièce jointe, fait de même : l’antivirus vérifie le fichier, il est gardé, et le formulaire s’ouvre avec un nom et un type devinés d’après le nom du fichier et l’objet du courriel. Vous ne dites que ce qui ne se devine pas.</p>
+<p>Un clic sur un papier ouvre sa carte là où vous êtes : où il en est, <strong>Ouvrir</strong> pour son fichier, <strong>Prévoir le renouvellement</strong>, et ses <strong>Liens</strong> (<a href="ties.html">Les liens</a>). <strong>Modifier</strong> y rouvre le formulaire, où <strong>Retirer</strong> enlève le papier du portefeuille.</p>
+<p>Quand des papiers sont pour d’autres, des pastilles au-dessus de la liste montrent ceux de <strong>Tout le monde</strong>, ou d’une seule personne : vous, Léa, Odile. La page d’une personne, dans Contacts, montre aussi ses papiers, et <strong>Ce que Sioul garde sur …</strong> y enregistre ses papiers, ses agendas et ses lettres dans un PDF et un dossier, pour que vous les lui remettiez : rien n’est envoyé (<a href="contacts.html#household">Vos proches</a>).</p>
+<p>Pour en envoyer un, la fenêtre d’écriture a <strong>Un papier</strong>, à côté de <strong>Joindre</strong>. Un papier fini, ou plus vieux que ce qui est demandé d’habitude, le dit dans la liste.</p>
+<h3 id="renewing-in-time">Renouveler à temps<a class="headerlink" href="#renewing-in-time" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Type</th>
+<th>Le renouvellement commence</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Carte d’identité, passeport</td>
+<td>3 mois avant la fin : un rendez-vous, puis la fabrication</td>
+</tr>
+<tr>
+<td>Titre de séjour</td>
+<td>4 mois avant</td>
+</tr>
+<tr>
+<td>Permis de conduire</td>
+<td>2 mois avant</td>
+</tr>
+<tr>
+<td>Complémentaire santé</td>
+<td>3 mois avant : certaines ne se renouvellent pas d’elles-mêmes</td>
+</tr>
+<tr>
+<td>Attestation d’assurance</td>
+<td>1 mois avant</td>
+</tr>
+<tr>
+<td>Garantie, preuve d’achat</td>
+<td>1 mois avant</td>
+</tr>
+<tr>
+<td>Procuration, mesure de protection</td>
+<td>4 mois avant : un réexamen doit être demandé au juge avant la fin, sans quoi la mesure tombe</td>
+</tr>
+</tbody>
+</table>
+<p>Quittances de loyer, bulletins de paie et attestations n’ont pas de fin : passé trois mois, ils sont dits plus vieux que ce qui est demandé d’habitude. Pour un avis d’impôt, c’est d’habitude le dernier qui est demandé.</p>
+<p><strong>Un rappel</strong> vient une fois, quand le renouvellement commence, aux prochaines heures de travail : « Passeport : valable jusqu’au dimanche 20 décembre », avec ce que demande le renouvellement. Pas pour un papier ajouté une fois le renouvellement commencé (vous venez de le voir), ni une fois son renouvellement prévu. Il vient d’un ordinateur ou d’une tablette, jamais d’un téléphone ; sur un ordinateur, quand Sioul est ouvert ou, si vous le demandez, fenêtre fermée (Paramètres ▸ <a href="settings.html#reminders">Rappels</a> ; pas encore sous Windows).</p>
+<p><strong>Prévoir le renouvellement</strong> crée une tâche dans votre liste habituelle, pour que votre téléphone l’ait, du début du renouvellement au jour où le papier finit, liée au papier, avec les étapes connues pour son type.</p>
+<h3 id="where-papers-live">Où vivent les papiers<a class="headerlink" href="#where-papers-live" title="Permanent link">&para;</a></h3>
+<p>La liste, <code>sioul-papers.toml</code>, est une des propres listes de Sioul, un fichier texte simple dans <code>records/</code> du dossier de données de Sioul (<code>~/.local/share/sioul/records/</code> sous Linux), que vous pouvez modifier à la main. Les fichiers sont dans le dossier des papiers, <code>Documents/Papers</code>, sauf si vous en choisissez un autre dans le ⚙ de la page (<strong>Le dossier des papiers</strong>, propre à cet appareil) ; un papier nomme son fichier depuis ce dossier. Tant que vous n’avez pas déplacé les listes de Sioul, la liste est à la racine de votre dossier de notes et les fichiers dans son dossier <code>papers</code> (<a href="sharing.html#where-sioul-keeps-its-lists">Où Sioul garde ses listes</a>) : la page Papiers a alors besoin d’un dossier de notes sur l’appareil, et le dit quand il n’y en a pas ; un dossier choisi dans le ⚙ avant le déplacement est gardé pour après. Choisir ensuite un autre dossier des papiers y copie les fichiers, chacun vérifié, et laisse l’ancien dossier tel qu’il était. Sioul accepte un dossier vide ou nouveau, hors de votre dossier de notes et de ses propres dossiers, et distinct du dossier des courriers. La liste voyage scellée par le partage de Sioul, dans <strong>Projets et argent</strong> ; les fichiers par la synchronisation du dossier des papiers, ou par le partage une fois <strong>Papiers</strong> activé (<a href="sharing.html">Le partage</a>). <strong>Retirer</strong>, dans le formulaire d’un papier, l’enlève du portefeuille ; son fichier reste où il est. Un papier dont le fichier n’est pas encore arrivé sur cet appareil le dit : il est peut-être encore en cours de synchronisation.</p>
+<h2 id="paper-letters">Le courrier papier<a class="headerlink" href="#paper-letters" title="Permanent link">&para;</a></h2>
+<p>L’enveloppe reste dehors. Un scan, une photo prise au téléphone ou un PDF déposé dans un dossier, par vous, par un scanner, ou par une personne qui ouvre le courrier pour vous, est lu par Sioul sur un ordinateur (Android ne les lit pas) et attend vos heures sous forme de carte, comme un courriel. Ouvrir le courrier fait partie de l’angoisse administrative (Money and Mental Health 2018), et un délai écrit « dans un délai de deux mois » n’est retenu par personne : la carte le dit sous forme de date.</p>
+<p>Les lettres ont leur propre page, <strong>Courrier</strong> dans la barre latérale. Elle s’ouvre sur les lettres qui attendent, chacune une carte, puis sur celles classées, par année, la plus récente d’abord. Une nouvelle lettre vient aussi sur le Porche, comme un courriel : tant que le Porche est ouvert, jamais pendant votre sommeil, et sans notification ; elle s’ouvre ici.</p>
+<h3 id="setting-it-up">Mise en place<a class="headerlink" href="#setting-it-up" title="Permanent link">&para;</a></h3>
+<ol>
+<li>Dans le ⚙ de la page Courrier, <strong>Où arrivent les scans</strong> : le dossier où arrivent vos scans. S’il n’est pas réglé, c’est <code>inbox</code> dans le dossier des courriers (au-dessus, <strong>Le dossier des courriers</strong> : <code>Documents/Letters</code>, sauf si vous en choisissez un autre ; <code>letters/inbox</code> dans votre dossier de notes tant que vous n’avez pas déplacé les listes de Sioul, <a href="sharing.html#where-sioul-keeps-its-lists">Où Sioul garde ses listes</a>). L’appli de scan d’un téléphone qui s’y synchronise convient aussi. Un dossier choisi avant dans les réglages du Porche reste celui qui sert. Une fois les listes de Sioul déplacées, et sauf si vous avez choisi vous-même un dossier, les scans qui arrivent encore dans l’ancien <code>letters/inbox</code> de votre dossier de notes sont lus aussi, tant que ce dossier existe. Choisir un autre dossier des courriers après le déplacement y copie ses scans, chacun vérifié, selon les mêmes règles que pour le dossier des papiers (<a href="#where-papers-live">Où vivent les papiers</a>).</li>
+<li>Sioul lit les scans avec deux programmes de votre système. Sans eux, les scans attendent, non lus, et la page dit comment les installer, sous sa barre et dans son ⚙ (<a href="install.html#the-packages">Installer</a>).</li>
+<li>Sur la barre de la page, <strong>Ajouter un scan…</strong> copie un PDF ou une image dans ce dossier ; <strong>Lier des scans…</strong> lie des scans que vous gardez ailleurs, là où ils sont : ils sont lus comme les autres et jamais copiés, et si l’un est ensuite déplacé ou supprimé, sa carte le dit ; <strong>Ouvrir le dossier</strong> l’ouvre (tant qu’il n’y a pas de dossier, <strong>Choisir le dossier…</strong> ouvre le ⚙ à la place). Dans le menu <strong>Nouveau</strong>, <strong>Une lettre papier (scan)…</strong> ajoute un scan depuis n’importe quelle page.</li>
+</ol>
+<p>Les fichiers PDF, PNG, JPEG, TIFF et WebP sont lus. Un fichier encore en cours d’écriture est lu la minute suivante. Rien ne quitte votre appareil. Sioul sur Android montre les lettres qu’un ordinateur a lues, sans ajouter ni lier.</p>
+<h3 id="the-card">La carte<a class="headerlink" href="#the-card" title="Permanent link">&para;</a></h3>
+<p>Sur la page Courrier, chaque lettre qui attend est une carte : qui l’a envoyée et ce que c’est, puis une phrase pour chaque chose trouvée :</p>
+<ul>
+<li>« Demande 86,40 €. »</li>
+<li>« Au plus tard le dimanche 15 novembre », avec les mots qui fixent cette date, tels que la lettre les écrit.</li>
+<li>« Un rendez-vous : jeudi 12 novembre à 14:15. »</li>
+<li>« Envoyée en recommandé avec accusé de réception. »</li>
+<li>« Datée du 28 septembre. » « Votre numéro : … »</li>
+</ul>
+<p>Puis :</p>
+<ul>
+<li><strong>Voir le scan</strong> ;</li>
+<li><strong>Une tâche pour cette date</strong> : une tâche dans votre liste habituelle, à faire pour ce jour-là, liée au scan, comme « Payer Eau Exemple 86,40 € », d’après le nom de l’expéditeur et le montant ;</li>
+<li><strong>Dans l’agenda</strong>, pour un rendez-vous ;</li>
+<li><strong>Un paiement…</strong> : un paiement dans vos budgets, son formulaire rempli d’après ce que dit la lettre (<a href="budgets.html#mail-about-money">Les courriels qui parlent d’argent</a>) ;</li>
+<li><strong>Pour…</strong> : pour qui elle est, quand c’est une personne de vos proches : le nom de son bloc d’adresse est lu (« Pour Léa »), et vous pouvez en cocher d’autres ;</li>
+<li><strong>Étiquettes…</strong> : vos propres mots pour elle, comme pour un papier (une lettre classée a aussi <strong>Étiquettes…</strong>, à côté de <strong>Voir le scan</strong>) ;</li>
+<li>le projet auquel elle appartient ;</li>
+<li><strong>Fini, classé</strong> : le scan va dans <code>&lt;année&gt;/</code> du dossier des courriers, nommé d’après son jour, son expéditeur et son type ; son texte est gardé. Un scan lié reste où il est. La lettre se montre ensuite parmi celles classées, sous son année, son scan à un clic.</li>
+</ul>
+<h3 id="tags-looks">Icônes et couleurs<a class="headerlink" href="#tags-looks" title="Permanent link">&para;</a></h3>
+<p>Les papiers et les courriers gardent chacun leurs propres étiquettes : « voiture » d’un papier et « voiture » d’un courrier sont deux étiquettes. Dans Papiers ⚙ et Courrier ⚙, le dernier bloc liste les étiquettes utilisées, chacune avec <strong>Icône et couleur…</strong> : une icône du jeu Breeze de KDE se montre avant son nom, et une couleur si vous en voulez une ; sans l’une ni l’autre, l’étiquette est son nom seul, de la couleur du texte. Chaque appareil montre les mêmes apparences.</p>
+<p>Une date mal lue se corrige depuis la date de la lettre dans l’Agenda : <strong>Modifier</strong>, sur sa carte, ouvre un petit formulaire, tant que la lettre n’a ni sa tâche ni son événement (<a href="agenda.html#dates">Les dates qui vous sont demandées</a>).</p>
+<h3 id="not-there-yet">Pas encore là<a class="headerlink" href="#not-there-yet" title="Permanent link">&para;</a></h3>
+<p>Sont prévus : une IA qui lit une lettre ligne à ligne, la vérification qu’une lettre est authentique (le domaine de l’organisme, ses coordonnées bancaires), une adresse où une personne qui vous aide pourrait envoyer les scans par courriel, la recherche dans le texte de toutes les lettres à la fois, et la lecture des scans sur Android.</p>
+<h2 id="going-further">Pour aller plus loin<a class="headerlink" href="#going-further" title="Permanent link">&para;</a></h2>
+<h3 id="how-a-letter-is-understood">Comment une lettre est comprise<a class="headerlink" href="#how-a-letter-is-understood" title="Permanent link">&para;</a></h3>
+<p>Les règles lisent le français et l’anglais, par des règles plutôt que des suppositions : chacune des deux langues quand elle est cochée sous <strong>Langues lues</strong> dans Paramètres ▸ Mots (<a href="settings.html#words">Mots que Sioul repère</a>). Quand la France y est cochée parmi les pays, elles connaissent les organismes français qui écrivent à tout le monde (les Finances publiques, l’Assurance Maladie, la CAF, l’Urssaf, France Travail, la MDPH, une préfecture, un tribunal, un commissaire de justice, un hôpital, une mairie, l’Assurance retraite) ; la ligne <strong>Courriers papier</strong> de cet onglet vous laisse ajouter les vôtres. Elles connaissent les types de lettres, les plus graves d’abord : une mise en demeure, un avis d’impôt, une décision avec ses voies de recours, une relance, un rendez-vous, une facture. Les autres expéditeurs sont nommés d’après la première ligne de leur en-tête. Un délai se compte à partir du jour où le scan est arrivé, comme à partir d’une notification, ou à partir de la date de la lettre elle-même quand elle le dit.</p>
+<h3 id="filed-with-its-text">Classée, avec son texte<a class="headerlink" href="#filed-with-its-text" title="Permanent link">&para;</a></h3>
+<p><strong>Fini, classé</strong> déplace le scan dans <code>&lt;année&gt;/</code> du dossier des courriers, nommé d’après son jour, son expéditeur et son type. Ce que Sioul en a lu est gardé aussi, dans un fichier texte à côté de la liste des courriers, parmi les propres listes de Sioul (<code>records/letters/</code> ; dans le dossier <code>letters</code> du dossier de notes tant que les listes de Sioul n’ont pas été déplacées).</p>
+<h3 id="where-the-tasks-go">Où vont les tâches<a class="headerlink" href="#where-the-tasks-go" title="Permanent link">&para;</a></h3>
+<p>Une tâche faite à partir d’une lettre ou d’un renouvellement va dans votre liste de tâches habituelle, pour que votre téléphone l’ait. Si cette liste est sur votre serveur d’agenda, son titre y est aussi (« Payer Eau Exemple 86,40 € », « Renouveler : Passeport ») : choisissez une liste gardée sur cet appareil si vous préférez que non.</p>
+<h3 id="contracts">Les contrats<a class="headerlink" href="#contracts" title="Permanent link">&para;</a></h3>
+<p>Ce qui vous engage (votre loyer, l’énergie, les assurances, les abonnements), avec son renouvellement et le dernier jour pour envoyer un préavis, est sur la page Budgets : <a href="budgets.html#contracts-and-subscriptions">Contrats et abonnements</a>.</p>
+<h3 id="with-an-ai-agent">Avec un agent d’IA<a class="headerlink" href="#with-an-ai-agent" title="Permanent link">&para;</a></h3>
+<p>Si vous connectez un agent d’IA (<a href="ai-agent.html">Avec un agent d’IA</a>), il apprend ce que Sioul a lu de chaque lettre : qui l’a envoyée, ce que c’est, quand elle est arrivée, le montant, la date demandée avec les mots qui la fixent, un rendez-vous, son projet et sa tâche. De chaque papier : ce que c’est, pour qui il est, ses dates et quand son renouvellement commence. Il n’ouvre jamais un scan ni le fichier d’un papier. Le texte entier d’une lettre est gardé parmi les propres listes de Sioul, qu’un agent ne lit pas. Tant que ce texte et les fichiers des papiers sont encore dans votre dossier de notes (avant le déplacement des listes de Sioul, ou jusqu’à ce que vous en retiriez les anciens fichiers), il peut lire ce texte comme il lit vos notes, les codes à usage unique et les numéros de compte et de carte masqués, et il ne voit ces fichiers que par leurs noms.</p>
+<h2 id="why-it-works-this-way">Pourquoi cela fonctionne ainsi<a class="headerlink" href="#why-it-works-this-way" title="Permanent link">&para;</a></h2>
+<p>Les démarches se font aussi pour d’autres. Un adulte sur quatre a retardé ou renoncé à des soins à cause de leurs formalités (Kyle et Frakt 2021), les personnes qui coordonnent les soins et les médicaments d’un parent renoncent cinq fois plus souvent à leurs propres activités (Wolff et al. 2016), et en France 9,3 millions de personnes aident un proche, son argent et ses démarches du quotidien parmi ce qu’elles font (DREES 2023). Un papier peut donc être pour une personne de vos proches, et reçoit le soin que reçoivent les vôtres : où il en est, un rappel, un renouvellement prévu.</p>
+<p>Chaque lien vous donne une part différente. Les papiers d’un enfant sont gardés pour lui, dont l’autorité sur sa propre vie grandit avec l’âge et devient entière à dix-huit ans (Code civil, art. 371-1 et 414) : ils sont alors les siens, et Sioul le dit une fois sur la page de l’enfant, à seize ans pour la carte Vitale et à dix-huit ans. Un adulte que vous aidez décide pour lui-même : le soutien doit suivre « sa volonté et ses préférences », jamais s’y substituer (Convention des Nations unies relative aux droits des personnes handicapées, art. 12). Sioul ne marque donc jamais personne comme incapable de décider ; une procuration ou une mesure du juge est un papier, avec ses dates et son renouvellement, comme les autres. Avec un ou une partenaire, vous êtes à égalité : les papiers que vous partagez, le bail, l’avis d’impôt commun, sont pour vous deux.</p>
+<p>Plus de détails dans <a href="https://sioul.aurelienpierre.com/dev/research.html">ce que dit la recherche (en anglais)</a>, constats 55 à 60.</p>
+<h2 id="compared-with-other-apps">Comparé à d’autres applications<a class="headerlink" href="#compared-with-other-apps" title="Permanent link">&para;</a></h2>
+<p>En octobre 2026, d’après la documentation de chaque application.</p>
+<p>✓ documenté ; <strong>en partie</strong>, avec une note ; ✗ introuvable dans la documentation de l’application (pour Sioul : pas fait) ; ? pas confirmé ; — sans objet. La colonne de Sioul a été vérifiée dans son code.</p>
+<p><strong>Pour tout le monde</strong></p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Sioul</th>
+<th>Paperless-ngx</th>
+<th>Docspell</th>
+<th>Adobe Scan</th>
+<th>Evernote</th>
+<th>Digiposte</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Lit le texte des scans et des photos</td>
+<td>✓¹</td>
+<td>✓</td>
+<td>✓</td>
+<td>✓</td>
+<td>✓</td>
+<td>en partie²</td>
+</tr>
+<tr>
+<td>Dit qui a écrit et ce que demande la lettre : montant, date, rendez-vous</td>
+<td>✓</td>
+<td>en partie³</td>
+<td>en partie⁴</td>
+<td>✗</td>
+<td>✗</td>
+<td>✗</td>
+</tr>
+<tr>
+<td>Change « dans un délai de deux mois » en date</td>
+<td>✓</td>
+<td>✗</td>
+<td>✗</td>
+<td>✗</td>
+<td>✗</td>
+<td>✗</td>
+</tr>
+<tr>
+<td>Une tâche, un rappel ou une entrée d’agenda pour cette date</td>
+<td>✓</td>
+<td>en partie⁵</td>
+<td>en partie⁶</td>
+<td>✗</td>
+<td>en partie⁷</td>
+<td>✗</td>
+</tr>
+<tr>
+<td>Classe chaque scan par année, expéditeur et type</td>
+<td>✓</td>
+<td>✓</td>
+<td>en partie⁸</td>
+<td>en partie⁹</td>
+<td>✗</td>
+<td>✗</td>
+</tr>
+<tr>
+<td>Les papiers d’identité avec leur date de fin, et un rappel quand le renouvellement doit commencer</td>
+<td>✓</td>
+<td>en partie⁵</td>
+<td>en partie⁶</td>
+<td>✗</td>
+<td>en partie⁷</td>
+<td>✗¹⁰</td>
+</tr>
+<tr>
+<td>Dit quand un papier est plus vieux que ce qui est demandé d’habitude</td>
+<td>✓</td>
+<td>✗</td>
+<td>✗</td>
+<td>✗</td>
+<td>✗</td>
+<td>✗</td>
+</tr>
+<tr>
+<td>Garde une pièce jointe de vos courriels</td>
+<td>✓¹¹</td>
+<td>✓</td>
+<td>✓</td>
+<td>✗</td>
+<td>✓</td>
+<td>en partie¹²</td>
+</tr>
+<tr>
+<td>Scanne avec l’appareil photo de votre téléphone</td>
+<td>✗¹³</td>
+<td>en partie¹⁴</td>
+<td>en partie¹⁵</td>
+<td>✓</td>
+<td>✓</td>
+<td>✓</td>
+</tr>
+<tr>
+<td>Cherche dans le texte de chaque document</td>
+<td>✗¹⁶</td>
+<td>✓</td>
+<td>✓</td>
+<td>✓</td>
+<td>✓</td>
+<td>en partie²</td>
+</tr>
+<tr>
+<td>Plusieurs personnes, chacune avec son propre accès</td>
+<td>en partie¹⁷</td>
+<td>✓</td>
+<td>✓</td>
+<td>en partie¹⁸</td>
+<td>en partie¹⁹</td>
+<td>en partie²⁰</td>
+</tr>
+<tr>
+<td>Pour d’autres personnes : des papiers pour chaque personne de vos proches</td>
+<td>✓²¹</td>
+<td>?</td>
+<td>?</td>
+<td>?</td>
+<td>?</td>
+<td>en partie²²</td>
+</tr>
+</tbody>
+</table>
+<ol>
+<li>Sur votre propre ordinateur, par Tesseract et Poppler, ceux de votre système.</li>
+<li>« Recherche dans le contenu », dans l’offre Premium.</li>
+<li>Propose l’expéditeur, le type de document, des étiquettes et un chemin de rangement, et lit la date du document ; la lecture des montants ou des échéances n’est pas décrite.</li>
+<li>Propose des correspondants et des étiquettes, et trouve les dates.</li>
+<li>Un traitement programmé peut envoyer un courriel ou un webhook un temps donné avant ou après un champ de date que vous remplissez.</li>
+<li>Des notifications pour les documents qui ont une échéance, par courriel, Matrix ou Gotify.</li>
+<li>Des dates et des rappels que vous réglez vous-même, à partir de l’offre Starter.</li>
+<li>Des étiquettes et des dossiers, dans Docspell.</li>
+<li>Des noms de fichiers proposés avec des dates.</li>
+<li>Des dossiers qui rassemblent ce que demande une démarche (renouveler une carte d’identité, louer) ; aucun rappel n’est décrit.</li>
+<li>Après la vérification de votre antivirus.</li>
+<li>Les documents envoyés par des employeurs et des fournisseurs connectés.</li>
+<li>L’appli de scan de votre téléphone peut enregistrer dans le dossier des scans, que Sioul lit.</li>
+<li>« Mobile devices are supported », avec les outils de scan de votre choix.</li>
+<li>Une application Android envoie des fichiers.</li>
+<li>Les notes se cherchent par titre, dossier et étiquettes.</li>
+<li><strong>Pour</strong> dit pour qui est chaque papier parmi vos proches ; le partage se fait entre vos propres appareils seulement.</li>
+<li>Un partage par lien ou par courriel.</li>
+<li>Des tâches peuvent être confiées à d’autres.</li>
+<li>Un partage avec une date d’expiration et un code.</li>
+<li>Des personnes gardées par vous, sur vos appareils, liées à leurs papiers et à leurs agendas, chacune fermée aux agents d’IA tant qu’elle n’est pas ouverte. Ailleurs, Trustworthy garde les papiers d’identité de chaque membre de la famille, avec des rappels ; les groupes familiaux d’Apple et de Google font de chaque membre un compte, avec sa position.</li>
+<li>« Tout est stocké au même endroit pour toute la famille », partagé par des liens.</li>
+</ol>
+<p><strong>Côté technique</strong></p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Sioul</th>
+<th>Paperless-ngx</th>
+<th>Docspell</th>
+<th>Adobe Scan</th>
+<th>Evernote</th>
+<th>Digiposte</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Où le texte est lu</td>
+<td>votre ordinateur</td>
+<td>votre serveur ; Azure AI si vous le choisissez</td>
+<td>votre serveur</td>
+<td>non précisé</td>
+<td>non précisé</td>
+<td>non précisé</td>
+</tr>
+<tr>
+<td>Comment les lettres sont triées</td>
+<td>des règles écrites, en français et en anglais</td>
+<td>des règles de correspondance et de l’apprentissage automatique ; un modèle de langage si vous l’activez (compatible OpenAI, ou Ollama sur votre machine)</td>
+<td>apprentissage automatique et règles de langue (allemand, anglais, français, espagnol)</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Où les documents sont gardés</td>
+<td>des dossiers à vous, sur votre appareil</td>
+<td>votre serveur, « in clear text without encryption »</td>
+<td>votre serveur</td>
+<td>Adobe Document Cloud</td>
+<td>Google Cloud, aux États-Unis</td>
+<td>les serveurs de La Poste, en France</td>
+</tr>
+<tr>
+<td>Chiffré de bout en bout entre vos appareils</td>
+<td>✓¹</td>
+<td>—²</td>
+<td>—²</td>
+<td>✗</td>
+<td>✗³</td>
+<td>✗</td>
+</tr>
+<tr>
+<td>Demande un compte chez l’éditeur</td>
+<td>non</td>
+<td>non</td>
+<td>non</td>
+<td>oui, d’un appareil à l’autre</td>
+<td>oui</td>
+<td>oui</td>
+</tr>
+<tr>
+<td>Logiciel libre</td>
+<td>✓ GPL-3.0+</td>
+<td>✓ GPL-3.0</td>
+<td>✓ AGPL-3.0+</td>
+<td>✗</td>
+<td>✗</td>
+<td>✗</td>
+</tr>
+</tbody>
+</table>
+<ol>
+<li>Chaque fichier compressé et scellé à part (XChaCha20-Poly1305), son nom caché ; une fois la partie <strong>Papiers</strong> activée.</li>
+<li>Un seul serveur, ouvert dans un navigateur : rien ne voyage entre des copies.</li>
+<li>Chiffré au repos avec des clés que gère Google ; le chiffrement de bout en bout n’est pas mentionné.</li>
+</ol>
+<p>D’autres en font plus par endroits : les cinq cherchent dans le texte de chaque document, Adobe Scan, Evernote et Digiposte scannent avec l’appareil photo du téléphone, et Paperless-ngx et Docspell servent plusieurs personnes avec des droits et apprennent votre propre rangement par apprentissage automatique. Ce que Sioul ajoute, c’est la lettre lue pour ce qu’elle demande et pour quand, son délai changé en date, et un seul rappel quand un papier doit être renouvelé, le tout lu sur votre propre ordinateur.</p>
+<details class="info">
+<summary>Sources</summary>
+<p>Toutes lues le 8 octobre 2026.</p>
+<ul>
+<li><strong>Paperless-ngx</strong>, les fichiers mêmes de sa documentation dans son dépôt (son site de documentation n’a pas pu être lu) : l’index, l’utilisation, la configuration et l’utilisation avancée, son README et sa licence : <a href="https://raw.githubusercontent.com/paperless-ngx/paperless-ngx/main/docs/index.md">https://raw.githubusercontent.com/paperless-ngx/paperless-ngx/main/docs/index.md</a>, <a href="https://raw.githubusercontent.com/paperless-ngx/paperless-ngx/main/docs/usage.md">https://raw.githubusercontent.com/paperless-ngx/paperless-ngx/main/docs/usage.md</a>, <a href="https://raw.githubusercontent.com/paperless-ngx/paperless-ngx/main/docs/configuration.md">https://raw.githubusercontent.com/paperless-ngx/paperless-ngx/main/docs/configuration.md</a>, <a href="https://raw.githubusercontent.com/paperless-ngx/paperless-ngx/main/docs/advanced_usage.md">https://raw.githubusercontent.com/paperless-ngx/paperless-ngx/main/docs/advanced_usage.md</a>, <a href="https://raw.githubusercontent.com/paperless-ngx/paperless-ngx/main/README.md">https://raw.githubusercontent.com/paperless-ngx/paperless-ngx/main/README.md</a>, <a href="https://github.com/paperless-ngx/paperless-ngx">https://github.com/paperless-ngx/paperless-ngx</a></li>
+<li><strong>Docspell</strong>, ses fonctions, sa page sur le traitement des fichiers et son README : <a href="https://docspell.org/docs/features/">https://docspell.org/docs/features/</a>, <a href="https://docspell.org/docs/joex/file-processing/">https://docspell.org/docs/joex/file-processing/</a>, <a href="https://raw.githubusercontent.com/eikek/docspell/master/README.md">https://raw.githubusercontent.com/eikek/docspell/master/README.md</a></li>
+<li><strong>Adobe Scan</strong>, la page d’Adobe sur l’application de scan et sa propre description dans l’App Store d’Apple (l’aide d’Adobe n’a pas pu être lue) : <a href="https://www.adobe.com/acrobat/mobile/scanner-app.html">https://www.adobe.com/acrobat/mobile/scanner-app.html</a>, <a href="https://apps.apple.com/us/app/adobe-scan-pdf-scanner-ocr/id1199564834">https://apps.apple.com/us/app/adobe-scan-pdf-scanner-ocr/id1199564834</a></li>
+<li><strong>Evernote</strong>, ses fonctions, ses offres et sa page sur la sécurité : <a href="https://evernote.com/features">https://evernote.com/features</a>, <a href="https://evernote.com/en-us/compare-plans">https://evernote.com/en-us/compare-plans</a>, <a href="https://evernote.com/security">https://evernote.com/security</a></li>
+<li><strong>Digiposte</strong>, la page de La Poste qui le présente : <a href="https://www.laposte.fr/digiposte/tous-mes-documents-partout-et-tout-le-temps">https://www.laposte.fr/digiposte/tous-mes-documents-partout-et-tout-le-temps</a></li>
+</ul>
+</details>
+<h2 id="for-technical-readers">Côté technique<a class="headerlink" href="#for-technical-readers" title="Permanent link">&para;</a></h2>
+<p><strong>Lire un scan.</strong> Un PDF qui contient son texte est lu par <code>pdftotext</code> de Poppler ; sinon, ses pages sont changées en images par <code>pdftoppm</code> et lues par Tesseract, comme les photos et les images, avec les modèles Tesseract des langues cochées sous <strong>Langues lues</strong> (<code>fra+eng</code> pour le français et l’anglais), ceux qui sont installés, sinon l’anglais seul. Ce sont les programmes de votre système, lancés comme processus locaux sur votre ordinateur ; leurs pages sont écrites dans le cache de Sioul le temps d’être lues, puis vidées. Rien ne quitte l’ordinateur. Quand ils manquent, les scans attendent, et la page Courrier dit comment les installer.</p>
+<p><strong>Le dossier d’arrivée.</strong> <code>inbox</code> dans le dossier des courriers (<code>letters/inbox</code> dans le dossier de notes tant que les listes de Sioul n’ont pas été déplacées), ou un dossier que vous choisissez (<code>letters.inbox</code>) ; une fois les listes déplacées et sans dossier choisi, l’ancien <code>letters/inbox</code> du dossier de notes est lu aussi tant qu’il existe ; PDF, PNG, JPEG, TIFF et WebP. Un fichier modifié dans les 20 dernières secondes attend la minute suivante, et chaque fichier n’est lu qu’une fois (d’après son nom, sa taille et son heure).</p>
+<p><strong>La comprendre.</strong> Des règles écrites, pas d’apprentissage automatique : l’expéditeur d’après les mots de son en-tête ; le type d’après ses formules ; le montant sur la ligne qui le demande (« à payer », « montant dû », « amount due »), sinon le premier montant après un mot qui en nomme un ; l’échéance, une date à six mots au plus après des mots qui demandent pour quand (« avant le », « au plus tard le », « date limite », « échéance », « no later than », « due by »), jamais plus de 30 jours avant le jour du scan ; un délai (« dans un délai de deux mois à compter de la notification », « sous huitaine », « within 30 days ») compté à partir du jour où le scan est arrivé, ou de la date de la lettre elle-même.</p>
+<p><strong>Les fichiers.</strong> Chacun écrit en entier à côté de sa place, puis déplacé à sa place : <code>sioul-papers.toml</code> dans <code>records/</code> du dossier de données de Sioul (<code>~/.local/share/sioul/records/</code> sous Linux), le <code>file</code> de chaque papier nommé depuis le dossier des papiers (<code>passport.pdf</code>) ; la liste des courriers, <code>records/letters/letters.toml</code>, le texte de chaque lettre dans <code>records/letters/&lt;id&gt;.txt</code>, les scans classés dans <code>&lt;année&gt;/</code> du dossier des courriers, le <code>file</code> de chaque lettre nommé depuis lui (<code>2026/…</code>). Le dossier des papiers et celui des courriers sont <code>papers.folder</code> et <code>letters.folder</code> dans <code>config.toml</code>, propres à chaque appareil ; sans réglage, <code>Papers</code> et <code>Letters</code> dans le dossier de documents de votre système, et sur Android à côté de votre dossier de notes quand il est sur le stockage partagé, sinon dans le stockage propre à Sioul. Avant le déplacement, tout était dans le dossier de notes : <code>sioul-papers.toml</code> et <code>papers/</code> à sa racine, <code>letters/letters.toml</code>, <code>letters/&lt;id&gt;.txt</code>, <code>letters/&lt;année&gt;/</code> ; un appareil qui n’a pas encore fait le déplacement et un appareil qui l’a fait lisent les chemins l’un de l’autre. Des fichiers lisibles, que d’autres programmes lisent aussi.</p>
+<p><strong>Scellés entre vos appareils.</strong> <code>sioul-papers.toml</code> voyage scellé comme tout enregistrement, dans <strong>Projets et argent</strong> une fois les listes de Sioul déplacées (dans <strong>Papiers</strong> avant). Avec <strong>Papiers</strong> activé dans le partage de Sioul, chaque fichier du dossier des papiers est compressé et scellé à part, en morceaux de 1 Mio, chacun scellé avec XChaCha20-Poly1305 avec le nom du fichier, son rang et une marque de fin comme données associées, pour qu’on ne puisse ni échanger, ni couper, ni ajouter de morceaux. Leurs noms dans le dossier sont un HMAC-SHA-256 de l’empreinte du contenu, sous une sous-clé tirée de la clé du partage par HKDF-SHA-256 : le dossier ne voit ni le nom des fichiers ni leur contenu. Les fichiers de plus de 64 Mio restent sur l’appareil qui les a (<a href="sharing.html#what-it-protects-and-what-it-cannot-hide">Le partage</a>). Une fois les listes de Sioul déplacées, la liste des courriers et leurs textes voyagent dans <strong>Projets et argent</strong> et leurs scans dans <strong>Papiers</strong> ; avant, les lettres voyagent avec les notes.</p>
+<p><strong>L’antivirus.</strong> <strong>Garder dans les papiers</strong> passe d’abord par l’antivirus de votre système : ClamAV sous Linux et macOS (<code>clamdscan</code>, sinon <code>clamscan</code>), celui de Windows sous Windows, Microsoft Defender ou celui qui est installé (<a href="privacy-security.html#attachments-and-the-antivirus">Les pièces jointes et l’antivirus</a>). Sans antivirus, Sioul vous demande d’abord ; Android n’en a pas que Sioul puisse appeler, et là le fichier est gardé sans vérification. Un programme (<code>.exe</code>, <code>.js</code>, <code>.lnk</code>, <code>.desktop</code>…) n’est jamais gardé comme papier, et les courriels mis de côté n’ont jamais leurs pièces jointes ouvertes.</p>
+<p><strong>Pour qui est un papier.</strong> Chaque personne pour qui est un papier est un lien dans le <code>links.toml</code> de Sioul (<code>sioul:paper/&lt;id&gt;</code> vers <code>sioul:person/&lt;id&gt;</code>), et le <code>holder</code> du papier garde leurs noms, joints par des virgules, qu’un Sioul plus ancien montre ; un papier sans l’un ni l’autre est le vôtre. Un nom écrit par un Sioul plus ancien est rapproché d’une personne par son nom, sans tenir compte de la casse ni des accents (<a href="contacts.html#household">Vos proches</a>).</p>
+<p><strong>Un agent d’IA.</strong> Son outil <code>read_note</code> ne lit que le dossier de notes, et seulement les notes en texte (<code>.md</code>, <code>.txt</code>), masquées ; un PDF ou une image est nommé, jamais lu ; <code>sioul-papers.toml</code> n’est pas une note. Le texte d’une lettre (<code>letters/&lt;id&gt;.txt</code>) et le nom du fichier d’un papier (<code>papers/…</code>) ne sont donc à sa portée que tant qu’ils sont dans le dossier de notes. Son outil <code>letters</code> donne ce qui a été lu de chaque lettre, jamais son texte. Son outil <code>papers</code> ne donne aucun fichier, et laisse de côté, en les comptant, les papiers d’une personne qui ne lui est pas ouverte et tout papier de santé d’une autre personne que vous.</p>
+<p><strong>Ce qui n’est pas fait.</strong> Chercher dans toutes les lettres depuis la fenêtre (les notes se cherchent par titre, chemin et étiquettes) ; lire les scans sur Android, qui n’a pas de programmes de reconnaissance de texte ; vérifier qu’une lettre est authentique.</p>
+
+
+
+
+
+
+
+
+
+  
+  
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Pied de page" >
+        
+          
+          <a href="./budgets.html" class="md-footer__link md-footer__link--prev" aria-label="Précédent: Les budgets et les comptes bancaires">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Précédent
+              </span>
+              <div class="md-ellipsis">
+                Les budgets et les comptes bancaires
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="./health.html" class="md-footer__link md-footer__link--next" aria-label="Suivant: La santé">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Suivant
+              </span>
+              <div class="md-ellipsis">
+                La santé
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; 2026 Aurélien Pierre · Sioul est un logiciel libre, sous licence GPL-3.0-or-later.
+    </div>
+  
+  
+    <nav class="sioul-footer-links" aria-label="Plus sur Sioul">
+      <a href="../privacy.html">Politique de confidentialité</a>
+      <a href="../terms.html">Conditions d’utilisation</a>
+      <a href="../../dev/index.html" hreflang="en">Pour les développeurs (en anglais)</a>
+      <a href="https://github.com/aurelienpierre/sioul" rel="noopener">Le code source sur GitHub</a>
+      <a href="https://github.com/aurelienpierre/sioul/issues" rel="noopener">Questions et signalements, sur GitHub</a>
+    </nav>
+  
+  
+    <div class="sioul-footer-made">
+      Fait avec
+      <a href="https://zensical.org/" target="_blank" rel="noopener">Zensical</a>
+    </div>
+  
+</div>
+      
+        
+<div class="md-social">
+  
+    
+    
+    
+    
+    <a href="https://github.com/aurelienpierre/sioul" target="_blank" rel="noopener" title="Les sources de Sioul et ses questions, sur GitHub" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M216.5 362.5c-66-8-112.5-55.5-112.5-117 0-25 9-52 24-70-6.5-16.5-5.5-51.5 2-66 20-2.5 47 8 63 22.5 19-6 39-9 63.5-9s44.5 3 62.5 8.5c15.5-14 43-24.5 63-22 7 13.5 8 48.5 1.5 65.5 16 19 24.5 44.5 24.5 70.5 0 61.5-46.5 108-113.5 116.5 17 11 28.5 35 28.5 62.5v52c0 15 12.5 23.5 27.5 17.5C441 459.5 512 369 512 257 512 115.5 397 0 255.5 0S0 115.5 0 257c0 111 70.5 203 165.5 237.5 13.5 5 26.5-4 26.5-17.5v-40c-7 3-16 5-24 5-33 0-52.5-18-66.5-51.5-5.5-13.5-11.5-21.5-23-23-6-.5-8-3-8-6 0-6 10-10.5 20-10.5 14.5 0 27 9 40 27.5 10 14.5 20.5 21 33 21s20.5-4.5 32-16c8.5-8.5 15-16 21-21"/></svg>
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog" role="status" aria-atomic="true">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      
+      
+        
+        
+      <script id="__config" type="application/json">{"annotate":null,"base":"..","features":["content.code.copy","content.tooltips","navigation.footer","navigation.instant","navigation.sections","navigation.tabs","search.highlight"],"redirect":null,"search":"../assets/javascripts/workers/search.7d14d953.min.js","tags":null,"translations":{"clipboard.copied":"Copié dans le presse-papier","clipboard.copy":"Copier dans le presse-papier","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 de plus sur cette page","search.result.more.other":"# de plus sur cette page","search.result.none":"Aucun document trouvé","search.result.one":"1 document trouvé","search.result.other":"# documents trouvés","search.result.placeholder":"Taper pour démarrer la recherche","search.result.term.missing":"Non trouvé","select.version":"Sélectionner la version"},"version":null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.67a597eb.min.js"></script>
+      
+    
+  </body>
+</html>
