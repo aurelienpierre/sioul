@@ -397,7 +397,8 @@ fn tracking(width: Option<u32>, height: Option<u32>, style: &str) -> bool {
     let said = |name: &str| style.split(';').find_map(|d| d.strip_prefix(name).and_then(|v| v.strip_prefix(':')).and_then(pixels));
     let tiny = |n: Option<u32>| n.is_some_and(|n| n <= 2);
     tiny(width) || tiny(height) || tiny(said("width")) || tiny(said("height")) || tiny(said("max-width")) || tiny(said("max-height"))
-        || style.contains("display:none") || style.contains("visibility:hidden") || style.split(';').any(|d| d == "opacity:0")
+        || style.contains("display:none") || style.contains("visibility:hidden")
+        || style.split(';').filter_map(|d| d.strip_prefix("opacity:")).any(|v| v.trim_end_matches("!important").parse::<f32>().is_ok_and(|o| o <= 0.0))
 }
 
 /// One picture of a message's HTML as the reader shows it, or `None`: the
@@ -1311,6 +1312,11 @@ mod tests {
             <img src=\"https://news.example.org/b.png\"><a href=\"data:text/html,x\">x</a><a href=\"cid:y\">y</a>";
         let none = safe_html(html);
         assert_eq!(none.remote, ["https://news.example.org/a.png?u=1&v=2", "https://news.example.org/b.png"], "each once, trackers out");
+        // Hidden however its opacity is written (review N1).
+        for style in ["opacity:0.0", "opacity: 0 !important", "OPACITY:0"] {
+            assert!(tracking(None, None, style), "{style}");
+        }
+        assert!(!tracking(None, None, "opacity:0.5"));
         assert!(!none.main.contains("<img") && !none.main.contains("href"), "{}", none.main);
         // Brought: written in, at the size the message gives, the other side in proportion.
         let mut pictures = Pictures { shown: true, ..Pictures::default() };
