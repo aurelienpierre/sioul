@@ -78,9 +78,9 @@ TestCase {
         property int rulesShown: 0
         property var rulesAsked: []
 
-        function showRules(when, words, project) {
+        function showRules(when, words, project, rule) {
             rulesShown += 1
-            rulesAsked = rulesAsked.concat([[when, words, project]])
+            rulesAsked = rulesAsked.concat([rule ? [when, words, project, rule] : [when, words, project]])
             page = 19
         }
     }
@@ -112,13 +112,16 @@ TestCase {
         compare(fakeWindow.parametersPage.asked, ["rulesy"], "another key stays Settings'")
     }
 
-    // A project's rules (its retired route's link): the Rules page, narrowed to that project;
-    // Mail ⚙ ▸ Filters' link: Mail's section.
+    // A project's rules (its mail card's "These as rules"): Mail's section, narrowed to that
+    // project; Mail ⚙ ▸ Filters' link: Mail's section; a card's "Edit in Rules": that rule's card;
+    // What reaches you's "These as rules": that section.
     function test_a_project_s_rules_open_narrowed() {
         fakeWindow.rulesAsked = []
         door.open("rules.project:taxes")
         door.open("rules.mail")
-        compare(fakeWindow.rulesAsked, [["", "", "taxes"], ["message", "", ""]])
+        door.open("rules.rule:r-1")
+        door.open("rules.section:reach")
+        compare(fakeWindow.rulesAsked, [["message", "", "taxes"], ["message", "", ""], ["", "", "", "r-1"], ["reach", "", ""]])
     }
 
     // The voicemail threshold (a call preset's card): the Porch's ⚙, at its row (design of
