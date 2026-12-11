@@ -344,8 +344,9 @@ Item {
     // text"). Above: a heading's own (Qt's: 18, 16, 14, 12, 12 pixels for h1
     // to h5), none for anything else: a paragraph, a list, a quote, code, a
     // rule, h6; none at all before a table, which takes no margin above it.
-    // Under: none for an item its own words, a nested list end, a rule, h6 or
-    // a table; a heading's own (12; h5, 4); else a paragraph's
+    // Under: for a list's end, none when its next item follows, else a
+    // paragraph's; none for a rule, h6 or a table; a heading's own (12; h5,
+    // 4); else a paragraph's
     // (`Theme.paragraphGap`). None under the last. `kind` and `end`: the
     // elements a block's first and last lines are drawn in
     // (`compose::Block`). Measured with Qt 6.11 on 11 December 2026;
@@ -356,7 +357,10 @@ Item {
             return 0
         const above = ({ "h1": 18, "h2": 16, "h3": 14, "h4": 12, "h5": 12 })[next.kind] || 0
         const end = readPlace.rows[index].end
-        const under = ["li", "ul", "ol", "hr", "h6", "table"].indexOf(end) >= 0 ? 0 : ({ "h1": 12, "h2": 12, "h3": 12, "h4": 12, "h5": 4 })[end] || page.theme.paragraphGap
+        // A list's end: none when its next item follows (`blockText` takes its margin
+        // away), a paragraph's when the list ends there.
+        const listEnd = ["li", "ul", "ol"].indexOf(end) >= 0
+        const under = listEnd ? (next.kind.indexOf("li") === 0 ? 0 : page.theme.paragraphGap) : ["hr", "h6", "table"].indexOf(end) >= 0 ? 0 : ({ "h1": 12, "h2": 12, "h3": 12, "h4": 12, "h5": 4 })[end] || page.theme.paragraphGap
         return Math.max(above, under)
     }
 

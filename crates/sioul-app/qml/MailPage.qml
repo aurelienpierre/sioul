@@ -2319,9 +2319,14 @@ Item {
 
     // A row's own data: the mailbox's ListModel gives its roles, a folder's
     // array its object (`modelData`).
+    // A delegate on its way out (its list given other rows) may have none: an
+    // empty row then, so that its bindings read nothing amiss.
     function rowItemOf(model) {
-        return model && model.key !== undefined ? model : model ? model.modelData : null
+        const row = model && model.key !== undefined ? model : model ? model.modelData : null
+        return row ? row : page.noRow
     }
+
+    readonly property var noRow: ({ key: "", keys: "", uri: "", account: "", folder: "", role: "", who: "", address: "", subject: "", day: "", time: "", unread: false, read: false, flagged: false, answered: false, attachments: false, hostile: false, trust_level: "own", trust: "", checks: "", spam: "", flag: "", marks: "", server: false, place: "", topic: "", topic_id: "", topic_why: "", topic_from: "", thread: "", size: 1, member: false, face: "", undelivered: "" })
 
     // A folder's or a search's row (`view::MailItem`) in the mailbox's row's
     // shape (`boxRowOf`): both lists draw it with one row (oneLine, twoLines).
