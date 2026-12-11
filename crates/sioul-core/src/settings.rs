@@ -437,6 +437,9 @@ pub fn for_view(view: &str, config: &Config, tr: &Translator, lists: &[(String, 
             // each said in the help; the senders said "always" for are kept with it (`mail.images_from`).
             let s = b.push("mail.images", "mail-images", Kind::Choice, SettingValue::Text(config.mail.images().to_string()));
             s.choices = ["ask", "always", "never"].iter().map(|v| Choice { value: SettingValue::Text((*v).to_string()), label: tr.text(&format!("set-mail-images-{v}"), None) }).collect();
+            // The senders said "always" for, each taken back by its ×; its row also lets a
+            // change set over the list as it is now keep another device's additions (review S8).
+            b.push("mail.images_from", "mail-images-from", Kind::Senders, SettingValue::Texts(config.mail.images_from.clone()));
             b.push("mail.gravatar", "mail-gravatar", Kind::Bool, SettingValue::Bool(config.mail.gravatar()));
             let s = b.push("mail.pictures_network", "mail-pictures-network", Kind::Choice, SettingValue::Text(if config.mail.pictures_on(true) { "any" } else { "unmetered" }.to_string()));
             s.choices = ["unmetered", "any"].iter().map(|v| Choice { value: SettingValue::Text((*v).to_string()), label: tr.text(&format!("set-mail-pictures-network-{v}"), None) }).collect();
@@ -1847,7 +1850,7 @@ mod tests {
         // first name: `the_projects_file_is_renamed_on_demand`), then where new notes go.
         assert_eq!(keys("notes"), vec!["case_store", "notes_folder", "looks.note"]);
         // Mail's own: how often mail is fetched is Accounts', how text reads Settings ▸ Display's.
-        assert_eq!(keys("mail"), vec!["mail.images", "mail.gravatar", "mail.pictures_network", "mail.filter", "spam.actions", "spam.proven", "mail.leave_on_spam", "spam.threshold_spam", "spam.threshold_unsure", "spam.filter", "topics.list", "mail.leave_spam"]);
+        assert_eq!(keys("mail"), vec!["mail.images", "mail.images_from", "mail.gravatar", "mail.pictures_network", "mail.filter", "spam.actions", "spam.proven", "mail.leave_on_spam", "spam.threshold_spam", "spam.threshold_unsure", "spam.filter", "topics.list", "mail.leave_spam"]);
         // An address's own, on its card in Accounts; what all share, at the top (how often,
         // beside how far back) and under them (the AI's key).
         assert_eq!(keys("account:a"), vec!["account.a.area", "account.a.history_weeks", "account.a.fetch_minutes", "account.a.shield", "account.a.shield_ai"]);
@@ -2082,6 +2085,14 @@ mod tests {
         set_value(&path, "pause.helps", &texts(&["Tea", "A walk"])).unwrap();
         change(&path, "pause.helps", Some(&texts(&["Tea", "A walk"])), &texts(&["A walk", "Tea"])).unwrap();
         assert_eq!(Config::load(&path).unwrap().pause.helps, ["A walk", "Tea"]);
+        // The senders whose pictures load (review S8): one added here over a list another
+        // device added to since keeps both; one taken back by its × goes.
+        set_value(&path, "mail.images_from", &texts(&["news@shop.example.org"])).unwrap();
+        set_value(&path, "mail.images_from", &texts(&["news@shop.example.org", "team@club.example.org"])).unwrap();
+        change(&path, "mail.images_from", Some(&texts(&["news@shop.example.org"])), &texts(&["news@shop.example.org", "info@bank.example.org"])).unwrap();
+        assert_eq!(Config::load(&path).unwrap().mail.images_from, ["news@shop.example.org", "info@bank.example.org", "team@club.example.org"]);
+        change(&path, "mail.images_from", Some(&texts(&["news@shop.example.org", "info@bank.example.org", "team@club.example.org"])), &texts(&["info@bank.example.org", "team@club.example.org"])).unwrap();
+        assert_eq!(Config::load(&path).unwrap().mail.images_from, ["info@bank.example.org", "team@club.example.org"]);
         // Rebased by hand: the window's order for what it holds, what it never showed after.
         assert_eq!(rebased(&[1, 2, 3], &[3, 1, 4], &[1, 2, 3, 5]), [3, 1, 4, 5]);
         assert_eq!(rebase(&SettingValue::Ints(Vec::new()), &texts(&["a"]), &texts(&["b"])), texts(&["a", "b"]));
