@@ -4865,7 +4865,7 @@ impl World {
     /// Every message about money, and what becomes of it.
     fn mail_lines(&self, ledger: &Ledger) -> Vec<MailLine> {
         let ignored = MoneyState::load(&MoneyState::default_path()).ignored;
-        budget::mail_lines(ledger, &self.gather(&PorchState::default()), &ignored, &sioul_core::words::Words::of(&self.config))
+        budget::mail_lines(ledger, &crate::ledger::mail_rules(ledger), &self.gather(&PorchState::default()), &ignored, &sioul_core::words::Words::of(&self.config))
     }
 
     /// One message file judged as the Porch judges it, only inside the accounts' own mail.

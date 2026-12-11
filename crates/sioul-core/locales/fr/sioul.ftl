@@ -13748,6 +13748,7 @@ rules-reply-default-undated =
     Cette réponse est automatique.
 mail-filters-folded = Vos filtres de courriel sont maintenant des règles, dans le même ordre, toujours appliquées sur le serveur à chaque relève : Réglages ▸ Règles.
 budget-mail-rules-folded = Les règles de courriel de vos budgets sont maintenant des règles : chacune propose toujours sa ligne parmi les courriels d’argent, et se change sur son budget ou dans Réglages ▸ Règles.
+budget-mail-rules-unread = Sioul ne peut pas lire la liste de vos règles : les règles qui proposent une ligne de budget depuis les courriels ne proposent rien tant qu’elle ne se lit pas de nouveau.
 mail-filters-fold-waiting = Vos filtres deviennent des règles dès que chaque appareil qui partage vos règles a cette version de Sioul. D’ici là, ils restent ici.
 mail-filters-open-rules = Ouvrir les règles de vos courriels
 mail-filters-moved = Vos filtres de courriel sont maintenant des règles, dans le même ordre. Elles agissent sur le serveur à chaque relève, comme avant.

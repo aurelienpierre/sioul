@@ -476,7 +476,7 @@ fn mail_page(asked_text: &str, fill: usize) -> (String, usize) {
         text: asked.text.clone(),
         page: asked.page,
     };
-    let page = moneyindex::history(&config, &books, &store, &ignored, &query, fill);
+    let page = moneyindex::history(&config, &books, &mail_rules(&books.ledger), &store, &ignored, &query, fill);
     let mut out = choices(&books.ledger);
     out["asked"] = j!(asked_text);
     out["rows"] = page.rows.iter().map(|r| mail_row(&books.ledger, r, today)).collect();
@@ -736,7 +736,7 @@ fn save_csv(path: &Path, csv: &str) -> std::io::Result<()> {
 pub(crate) fn background_step(config: &sioul_core::config::Config) {
     let Some(root) = config.records_root() else { return };
     let ledger = sioul_core::budget::Ledger::load(&root).unwrap_or_default();
-    let reader = moneyindex::Reader::new(&sioul_core::budget::mail_rules_here(&ledger), &sioul_core::words::Words::of(config));
+    let reader = moneyindex::Reader::new(&mail_rules(&ledger), &sioul_core::words::Words::of(config));
     let _ = sioul_core::mailpass::every(&reader, &moneyindex::addresses(config), FIRST_FILL);
 }
 
@@ -771,6 +771,31 @@ mod tests {
     }
 }
 
+/// The budgets' mail rules the money mail reads: the budgets' file's and the
+/// rules' list's that propose (`budget::mail_rules_at`). A list that cannot
+/// be read leaves the file's alone; the status line says it after a fetch
+/// (`rules_unread_once`).
+pub(crate) fn mail_rules(ledger: &sioul_core::budget::Ledger) -> Vec<sioul_core::budget::MailRule> {
+    let (rules, unread) = sioul_core::budget::mail_rules_at(ledger, &sioul_core::wiring::store::path());
+    if let Some(e) = unread {
+        eprintln!("sioul: the money mail without the rules' list: {e}");
+    }
+    rules
+}
+
+/// Said once in a run, after a fetch, for someone with budgets: the rules'
+/// list cannot be read, so the rules that propose a budget's line from mail
+/// propose nothing until it reads again. Said again if it fails again
+/// after reading.
+fn rules_unread_once(ledger: &sioul_core::budget::Ledger) -> Option<String> {
+    static SAID: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    if ledger.budgets.is_empty() || sioul_core::wiring::store::Rules::load(&sioul_core::wiring::store::path()).is_ok() {
+        SAID.store(false, std::sync::atomic::Ordering::Relaxed);
+        return None;
+    }
+    (!SAID.swap(true, std::sync::atomic::Ordering::Relaxed)).then(|| tr().text("budget-mail-rules-unread", None))
+}
+
 /// The budgets' mail rules folded into the rules' list, once every device
 /// that shares your rules runs the rules' phase 10 (`share::mail_rules_as_rules`;
 /// no sharing, at once): each then proposes its line as before, from the
@@ -779,6 +804,9 @@ mod tests {
 pub(crate) fn fold_mail_rules_when_ready(config: &sioul_core::config::Config) -> Option<String> {
     let root = config.records_root()?;
     let ledger = sioul_core::budget::Ledger::load(&root).ok()?;
+    if let Some(unread) = rules_unread_once(&ledger) {
+        return Some(unread);
+    }
     // Only what the fold would take asks the sharing: a mail rule without a
     // condition stays in the file for good, and must not make every fetch
     // read every device's entry.

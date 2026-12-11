@@ -877,6 +877,16 @@ fn budgets_command(s: &Session, file: Option<PathBuf>, maildirs: &[PathBuf]) -> 
     Ok(())
 }
 
+/// The budgets' mail rules, the rules' list's that propose included; a list
+/// that cannot be read leaves the file's alone, and is said.
+pub(crate) fn mail_rules(ledger: &Ledger) -> Vec<budget::MailRule> {
+    let (rules, unread) = budget::mail_rules_at(ledger, &sioul_core::wiring::store::path());
+    if let Some(e) = unread {
+        eprintln!("sioul: the rules' list cannot be read, so its rules propose no budget line: {e}");
+    }
+    rules
+}
+
 /// Mail about money, from every account (or the folders given), and what becomes of it.
 fn print_mail_lines(s: &Session, ledger: &Ledger, maildirs: &[PathBuf]) {
     let store = load_store(&s.config);
@@ -886,7 +896,7 @@ fn print_mail_lines(s: &Session, ledger: &Ledger, maildirs: &[PathBuf]) {
     // Every message, the ones the Porch was closed on included: payments are not news.
     let items = porch::gather(&sources(&s.config, maildirs), store.as_ref(), &known, &senders, &PorchState::default(), now.timestamp().as_second());
     let ignored = MoneyState::load(&MoneyState::default_path()).ignored;
-    let lines = budget::mail_lines(ledger, &items, &ignored, &sioul_core::words::Words::of(&s.config));
+    let lines = budget::mail_lines(ledger, &mail_rules(ledger), &items, &ignored, &sioul_core::words::Words::of(&s.config));
     let shown = view::budgets(ledger, &lines, &s.tr, now.date());
     if shown.mail.is_empty() {
         return;

@@ -315,7 +315,7 @@ pub fn money_mail(s: &Session, args: &Args) -> Result<Answer, String> {
         text: args.text("search")?.unwrap_or_default(),
         page: args.number("page", 1, 1, 10_000)? as usize - 1,
     };
-    let page = sioul_core::moneyindex::history(&s.config, &o.books, &store, &ignored, &query, MAIL_FILL);
+    let page = sioul_core::moneyindex::history(&s.config, &o.books, &crate::mail_rules(&o.books.ledger), &store, &ignored, &query, MAIL_FILL);
     // A message reaches the agent as mail does (its account, its projects), and its movement's budgets as money does.
     let allowed = |row: &sioul_core::moneyindex::MailRow| {
         let id = links::id_of(&row.key);

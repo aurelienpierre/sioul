@@ -520,10 +520,14 @@ pub fn mail_rules_of(ledger: &Ledger, rules: &crate::wiring::store::Rules) -> Ve
     out
 }
 
-/// `mail_rules_of` with the rules' list of this profile (none when it cannot be read).
-pub fn mail_rules_here(ledger: &Ledger) -> Vec<MailRule> {
-    let rules = crate::wiring::store::Rules::load(&crate::wiring::store::path()).unwrap_or_default();
-    mail_rules_of(ledger, &rules)
+/// `mail_rules_of` with the rules' list at `rules_path`. A list that cannot
+/// be read gives the file's mail rules alone, and why, for the caller to
+/// say: the rules folded from them then propose nothing.
+pub fn mail_rules_at(ledger: &Ledger, rules_path: &Path) -> (Vec<MailRule>, Option<String>) {
+    match crate::wiring::store::Rules::load(rules_path) {
+        Ok(rules) => (mail_rules_of(ledger, &rules), None),
+        Err(e) => (mail_rules_of(ledger, &crate::wiring::store::Rules::default()), Some(e)),
+    }
 }
 
 /// Everything in `sioul-budgets.toml`.
@@ -957,13 +961,13 @@ fn folder_dir(path: &Path) -> Option<PathBuf> {
 
 /// Every message about money among `items`, newest first, with what becomes of
 /// it. Mail set aside (forged, spam) and the review queue's (what your own spam
-/// filter flagged or moved) are never read; a rule gives the budget and
-/// the preset; `ignored` holds the keys you said are not payments.
-pub fn mail_lines(ledger: &Ledger, items: &[Triaged], ignored: &BTreeSet<String>, words: &crate::words::Words) -> Vec<MailLine> {
+/// filter flagged or moved) are never read; a rule of `rules` (`mail_rules_of`)
+/// gives the budget and the preset; `ignored` holds the keys you said are
+/// not payments.
+pub fn mail_lines(ledger: &Ledger, rules: &[MailRule], items: &[Triaged], ignored: &BTreeSet<String>, words: &crate::words::Words) -> Vec<MailLine> {
     let recorded: BTreeSet<&str> = ledger.lines.iter().flat_map(|l| l.links.iter().map(String::as_str)).collect();
-    let rules = mail_rules_here(ledger);
-    let index = crate::moneyindex::Reader::new(&rules, words);
-    let mut lines: Vec<MailLine> = items.iter().filter(|t| t.lane != Lane::SetAside && t.lane != Lane::Review).filter_map(|t| mail_line(&rules, t, words, &index)).collect();
+    let index = crate::moneyindex::Reader::new(rules, words);
+    let mut lines: Vec<MailLine> = items.iter().filter(|t| t.lane != Lane::SetAside && t.lane != Lane::Review).filter_map(|t| mail_line(rules, t, words, &index)).collect();
     lines.sort_by_key(|l| l.date);
     // A message without a Message-ID that an older Sioul keyed by its file
     // ("file:<path>"): the same message while its name's unique part is, or
@@ -2486,7 +2490,7 @@ mod tests {
     fn mail_becomes_a_line() {
         let ledger: Ledger = toml::from_str("[[mail_rule]]\nbudget = 'projects'\ndirection = 'credit'\nfrom_domains = ['pay.example']\nsubject_contains = ['paiement reçu']").unwrap();
         let mail = [triaged(PAY, "Notification de paiement reçu", "Fri, 02 Oct 2026 10:00:00 +0200", "p1@pay.example", "Vous avez reçu un paiement de 25,00 € EUR de Jean Exemple (jean@example.org).")];
-        let lines = mail_lines(&ledger, &mail, &BTreeSet::new(), crate::words::Words::builtin_ref());
+        let lines = mail_lines(&ledger, &ledger.mail_rules, &mail, &BTreeSet::new(), crate::words::Words::builtin_ref());
         assert_eq!(lines.len(), 1);
         let line = lines[0].line("projects").unwrap();
         assert_eq!((line.amount, line.label.as_str()), (Money(2500), "Jean Exemple"));
@@ -2494,8 +2498,8 @@ mod tests {
         assert_eq!((lines[0].budget.as_deref(), &lines[0].state), (Some("projects"), &MailState::Proposed));
         // Once in the file, it is counted, not proposed again.
         let recorded = Ledger { lines: vec![line], ..ledger };
-        assert_eq!(mail_lines(&recorded, &mail, &BTreeSet::new(), crate::words::Words::builtin_ref())[0].state, MailState::Recorded);
-        assert_eq!(mail_lines(&Ledger::default(), &mail, &BTreeSet::from(["mid:p1@pay.example".to_string()]), crate::words::Words::builtin_ref())[0].state, MailState::Ignored);
+        assert_eq!(mail_lines(&recorded, &recorded.mail_rules, &mail, &BTreeSet::new(), crate::words::Words::builtin_ref())[0].state, MailState::Recorded);
+        assert_eq!(mail_lines(&Ledger::default(), &[], &mail, &BTreeSet::from(["mid:p1@pay.example".to_string()]), crate::words::Words::builtin_ref())[0].state, MailState::Ignored);
     }
 
     /// A message without a Message-ID is keyed by its digest in its account
@@ -2515,14 +2519,14 @@ mod tests {
         t.card.path = Some(path.clone());
         t.card.account = Some("home".into());
         let mail = [t];
-        let lines = mail_lines(&ledger, &mail, &BTreeSet::new(), crate::words::Words::builtin_ref());
+        let lines = mail_lines(&ledger, &ledger.mail_rules, &mail, &BTreeSet::new(), crate::words::Words::builtin_ref());
         assert_eq!(lines[0].key, crate::links::digest_uri("home", &crate::mailcache::digest(raw.as_bytes())));
         // Recorded, or set aside, by an older Sioul under its file (its flags changed since): the same row.
         let older = format!("file:{}", path.with_file_name("1777000000.U7-1.sioul:2,").display());
         let mut line = lines[0].line("projects").unwrap();
         line.links = vec![older.clone()];
-        assert_eq!(mail_lines(&Ledger { lines: vec![line], ..ledger.clone() }, &mail, &BTreeSet::new(), crate::words::Words::builtin_ref())[0].state, MailState::Recorded);
-        assert_eq!(mail_lines(&ledger, &mail, &BTreeSet::from([older]), crate::words::Words::builtin_ref())[0].state, MailState::Ignored);
+        assert_eq!(mail_lines(&Ledger { lines: vec![line], ..ledger.clone() }, &ledger.mail_rules, &mail, &BTreeSet::new(), crate::words::Words::builtin_ref())[0].state, MailState::Recorded);
+        assert_eq!(mail_lines(&ledger, &ledger.mail_rules, &mail, &BTreeSet::from([older]), crate::words::Words::builtin_ref())[0].state, MailState::Ignored);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -2548,13 +2552,13 @@ mod tests {
         t.card.path = Some(path.clone());
         t.card.account = Some(account.clone());
         let mail = [t];
-        let lines = mail_lines(&ledger, &mail, &BTreeSet::new(), crate::words::Words::builtin_ref());
+        let lines = mail_lines(&ledger, &ledger.mail_rules, &mail, &BTreeSet::new(), crate::words::Words::builtin_ref());
         // Recorded and set aside by an older Sioul under the old copy's file (UIDVALIDITY 7, UID 1).
         let older = format!("file:{}", dir.join("cur").join(format!("1777000000.U7-1.sioul{}2,S", crate::maildir::INFO)).display());
         let mut line = lines[0].line("projects").unwrap();
         line.links = vec![older.clone()];
         let recorded = Ledger { lines: vec![line], ..ledger.clone() };
-        let state = |ledger: &Ledger, ignored: &BTreeSet<String>| mail_lines(ledger, &mail, ignored, crate::words::Words::builtin_ref())[0].state.clone();
+        let state = |ledger: &Ledger, ignored: &BTreeSet<String>| mail_lines(ledger, &ledger.mail_rules, &mail, ignored, crate::words::Words::builtin_ref())[0].state.clone();
         assert_eq!(state(&recorded, &BTreeSet::new()), MailState::Proposed, "nothing logged: another message as far as is known");
         // Another folder renumbered alike (R6): its line never counts here.
         let log = crate::config::state_dir().join("sync").join(format!("{account}.removed.log"));
@@ -2588,7 +2592,7 @@ mod tests {
             triaged("Telecom <factures@telecom.example>", "Le règlement de votre facture a bien été effectué", "Fri, 02 Oct 2026 17:30:00 +0200", "settled@telecom.example", "Merci."),
         ];
         // The processor's authorisation is its own wording, added as its users add it.
-        let lines = mail_lines(&Ledger::default(), &mail, &BTreeSet::new(), &crate::words::with_processor());
+        let lines = mail_lines(&Ledger::default(), &[], &mail, &BTreeSet::new(), &crate::words::with_processor());
         let state = |key: &str| lines.iter().find(|l| l.key == key).unwrap().state.clone();
         assert_eq!(state("mid:pay@pay.example"), MailState::Proposed);
         assert_eq!(state("mid:order@shop.example"), MailState::Duplicate("mid:pay@pay.example".into()));

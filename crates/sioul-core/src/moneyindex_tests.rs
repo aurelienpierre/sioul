@@ -82,7 +82,7 @@ fn the_history_holds_every_money_mail_once() {
     let books = Books { counted: ledger.clone(), ledger, bank, movements, gone, from: day("2026-09-01"), to: day("2026-12-31") };
     let mut ignored = BTreeSet::new();
     not_a_payment(&mut ignored, "mid:p1@paypal.example", Some("paypal.fr"), "PayPal", "Vous avez reçu un paiement");
-    let page = history(&config, &books, &store, &ignored, &MailQuery::default(), usize::MAX);
+    let page = history(&config, &books, &books.ledger.mail_rules, &store, &ignored, &MailQuery::default(), usize::MAX);
     let keys: Vec<&str> = page.rows.iter().map(|r| r.key.as_str()).collect();
     assert_eq!(keys, ["mid:i1@example.org", "mid:r1@shop.example", "mid:p2@paypal.example", "mid:p1@paypal.example"], "{:#?}", page.rows);
     let became: Vec<&Became> = page.rows.iter().map(|r| &r.became).collect();
@@ -96,7 +96,7 @@ fn the_history_holds_every_money_mail_once() {
     assert_eq!(words_of(&page.rows[2])[2], "not counted: mail like this from PayPal is no longer counted");
     assert_eq!(words_of(&page.rows[0])[2], "not tied to any movement");
     // Its filters: tied or not, words, kind.
-    let found = |q: MailQuery| history(&config, &books, &store, &ignored, &q, usize::MAX).rows.into_iter().map(|r| r.key).collect::<Vec<_>>();
+    let found = |q: MailQuery| history(&config, &books, &books.ledger.mail_rules, &store, &ignored, &q, usize::MAX).rows.into_iter().map(|r| r.key).collect::<Vec<_>>();
     assert_eq!(found(MailQuery { tied: Some(true), ..MailQuery::default() }), ["mid:r1@shop.example"]);
     assert_eq!(found(MailQuery { text: "387".into(), ..MailQuery::default() }), ["mid:r1@shop.example"]);
     assert_eq!(found(MailQuery { kind: Some(PaymentKind::Received), way: Some(Way::In), ..MailQuery::default() }), ["mid:p2@paypal.example", "mid:p1@paypal.example"]);

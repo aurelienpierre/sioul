@@ -342,10 +342,11 @@ fn forged(card: &crate::card::Card, trusted: &[String], own_domains: &[String]) 
 /// Every money mail kept on this device (see the module's notes), each with
 /// what became of it, the filters of `q` applied, newest first, page
 /// `q.page` of 60. At most `fill` messages not looked at yet are opened now;
-/// the rest wait (`MailPage::waiting`).
-pub fn history(config: &crate::config::Config, books: &Books, store: &Store, ignored_keys: &BTreeSet<String>, q: &MailQuery, fill: usize) -> MailPage {
+/// the rest wait (`MailPage::waiting`). `rules`: the budgets' mail rules
+/// (`budget::mail_rules_at`).
+pub fn history(config: &crate::config::Config, books: &Books, rules: &[crate::budget::MailRule], store: &Store, ignored_keys: &BTreeSet<String>, q: &MailQuery, fill: usize) -> MailPage {
     let words = crate::words::Words::of(config);
-    let reader = Reader::new(&crate::budget::mail_rules_here(&books.ledger), &words);
+    let reader = Reader::new(rules, &words);
     let (trusted, own) = (config.all_trusted_ids(), config.own_domains());
     let mut rows: Vec<MailRow> = Vec::new();
     let mut seen: BTreeSet<String> = BTreeSet::new();

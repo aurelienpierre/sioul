@@ -219,6 +219,23 @@ fn budgets_mail_rules_fold_into_rules_that_propose() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// The money mail's rules come from the list it is given: a list that
+/// cannot be read leaves the file's mail rules alone, and says why.
+#[test]
+fn the_money_mail_says_when_the_rules_cannot_be_read() {
+    let dir = scratch("budget-unread");
+    let ledger: crate::budget::Ledger = toml::from_str(MAIL_RULES).unwrap();
+    let missing = dir.join("none.toml");
+    let (rules, unread) = crate::budget::mail_rules_at(&ledger, &missing);
+    assert_eq!((rules.len(), unread), (3, None), "no list yet: the file's rules");
+    let broken = dir.join(FILE);
+    std::fs::write(&broken, "[[rule]\nid =").unwrap();
+    let (rules, unread) = crate::budget::mail_rules_at(&ledger, &broken);
+    assert_eq!(rules.len(), 3);
+    assert!(unread.is_some(), "said");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// A shared file's mail rules are named by their ids: the same rule on
 /// every device whatever order its file holds them in; and taking them out
 /// reads the file again, so that a table moved, changed or added since the

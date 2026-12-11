@@ -13304,6 +13304,7 @@ rules-reply-default-undated =
     This reply is automatic.
 mail-filters-folded = Your mail filters are rules now, in the same order, still run on the server at each fetch: Settings ▸ Rules.
 budget-mail-rules-folded = Your budgets' mail rules are rules now: each still proposes its line among the money mail, and is changed on its budget or in Settings ▸ Rules.
+budget-mail-rules-unread = Sioul cannot read your rules' list: the rules that propose a budget's line from mail propose nothing until it reads again.
 mail-filters-fold-waiting = Your filters become rules once every device that shares your rules runs this version of Sioul. Until then they stay here.
 mail-filters-open-rules = Open your mail's rules
 mail-filters-moved = Your mail filters are rules now, in the same order. They run on the server at each fetch, as before.

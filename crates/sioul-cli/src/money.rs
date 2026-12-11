@@ -369,7 +369,7 @@ pub(crate) fn money_mail(s: &Session, args: MoneyMailArgs) -> Result<(), String>
         text: args.search.unwrap_or_default(),
         page: args.page.saturating_sub(1),
     };
-    let page = sioul_core::moneyindex::history(&s.config, &books, &store, &ignored, &query, usize::MAX);
+    let page = sioul_core::moneyindex::history(&s.config, &books, &crate::mail_rules(&books.ledger), &store, &ignored, &query, usize::MAX);
     if args.json {
         println!("{}", serde_json::json!({ "mail": page.rows, "page": page.page + 1, "more": page.more }));
         return Ok(());
