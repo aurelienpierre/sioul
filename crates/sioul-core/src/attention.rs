@@ -661,8 +661,8 @@ pub const CONVERSATION_ROW: &str = "conversation.";
 pub const PERSON_ROW: &str = "person.";
 /// A rule's own row (11 December 2026): `rule.<the rule's id>`, an exception
 /// for what one rule tells (`Attention::rule_notice`), read over What your
-/// rules tell you as an app's row is read over its kind's. A Sioul until
-/// 0.4.0 reads no such key and keeps it when it writes `[attention]`
+/// rules tell you as an app's row is read over its kind's. A Sioul up to
+/// 0.5.0 reads no such key and keeps it when it writes `[attention]`
 /// (`config::set_table_ranked` sets only the keys it names), as it keeps
 /// `told`: until it is updated, it tells a rule's notice as before, at any hour.
 pub const RULE_ROW: &str = "rule.";
@@ -4827,7 +4827,7 @@ mod tests {
         }
     }
 
-    /// An older Sioul (0.4.0 and before) reads neither What your rules tell
+    /// An older Sioul (0.5.0 and before) reads neither What your rules tell
     /// you (`told`) nor a rule's own row (`rule.<id>`) and keeps both when it
     /// writes `[attention]`: it names only its own keys
     /// (`config::set_table`), and the sharing carries each key apart.
