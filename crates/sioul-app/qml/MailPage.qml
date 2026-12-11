@@ -21,6 +21,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Controls.Basic
+import QtQuick.Controls.impl
 import QtQuick.Layouts
 
 Item {
@@ -3002,6 +3003,21 @@ Item {
                     iconName: "mail-flag"
                     size: 14
                 }
+                // Its topic's icon before its label (docs/looks.md): the bare icon, one
+                // object, so the row keeps to its budget (test_a_phone_s_mailbox).
+                IconImage {
+                    id: phoneTopicIcon
+
+                    objectName: "phoneTopicIcon"
+                    readonly property var look: page.topicLook(phoneRow.model)
+
+                    visible: phoneWord.visible && phoneTopicIcon.look !== null && phoneTopicIcon.look.icon !== ""
+                    anchors.left: phoneSubject.left
+                    anchors.verticalCenter: phoneWord.verticalCenter
+                    source: visible ? "qrc:/tags/" + phoneTopicIcon.look.icon + ".svg" : ""
+                    sourceSize: Qt.size(15, 15)
+                    color: phoneTopicIcon.look !== null && phoneTopicIcon.look.coloured ? "transparent" : phoneWord.color
+                }
                 // Its label (spam's word, "forged", its topic) on a line of its own, under the
                 // subject, which it never cuts (9 December 2026); no line when it has none.
                 Label {
@@ -3017,8 +3033,8 @@ Item {
                     textFormat: Text.PlainText
                     elide: Text.ElideRight
                     font.pixelSize: 12
-                    // Its topic's colour, if chosen (docs/looks.md); no icon on a phone's
-                    // row, which keeps to twelve objects (test_a_phone_s_mailbox).
+                    leftPadding: phoneTopicIcon.visible ? phoneTopicIcon.sourceSize.width + 4 : 0
+                    // Its topic's colour, if chosen (docs/looks.md).
                     color: phoneRow.model.trust_level === "forged" || phoneRow.model.undelivered ? page.theme.forged : page.topicLook(phoneRow.model) !== null && page.topicLook(phoneRow.model).colour !== "" ? page.theme.tagColour(page.topicLook(phoneRow.model).colour) : page.theme.muted
                 }
             }

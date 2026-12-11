@@ -831,10 +831,12 @@ Item {
             const rows = all(page, i => i.objectName.indexOf("mailboxRow:") === 0)
             verify(rows.length > 5)
             // Twelve objects a row, and one for the sender's picture (9 December 2026): its
-            // address's edge is the background's gradient, its dot the picture's ring.
+            // address's edge is the background's gradient, its dot the picture's ring. One more for
+            // the topic's bare icon before its word (11 December 2026).
             for (const one of rows)
-                verify(count(one) <= 13, one.objectName + ": " + count(one))
-            verify(count(page) <= 400, "the whole page: " + count(page))
+                verify(count(one) <= 14, one.objectName + ": " + count(one))
+            // The page: 430 since the topic's icon (11 December 2026), one object on each of ~20 rows.
+            verify(count(page) <= 430, "the whole page: " + count(page))
             console.info("sioul-objects: a phone's mailbox page " + count(page) + ", its rows " + rows.length + ", a row at most " + Math.max(...rows.map(count)))
             // A long press: the row's menu, then Select, then a tap chooses another.
             row.pressAndHold()
@@ -856,7 +858,8 @@ Item {
             tryVerify(() => list.visible)
             compare(list.contentY, y)
             // The reader goes with Back: the page within its objects again.
-            tryVerify(() => count(page) <= 400, 5000, "after Back: " + count(page))
+            console.info("DBG after back " + count(page) + " rows " + all(page, i => i.objectName.indexOf("mailboxRow:") === 0).length + " reader " + all(page, i => i.objectName === "phoneTopicIcon").length)
+            tryVerify(() => count(page) <= 430, 5000, "after Back: " + count(page))
             // Shown again: asked again within the minute, once more (Rust keeps the minute).
             page.visible = false
             page.visible = true
