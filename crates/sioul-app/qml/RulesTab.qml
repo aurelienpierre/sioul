@@ -62,6 +62,8 @@ ColumnLayout {
 
     required property var sioul
     required property var theme
+    // The window, for the status line's "Show it" (RulesPage.qml); none in a test without one.
+    property var window: null
 
     // What `rulesView` gives: {rows: [{id, kind, on, switchable, when, whenKey, whenOrder, conditions, then,
     // thenKey, thenName, mark, markText, sentence, problem, unknown, rule, open, openText, lately}],
@@ -77,6 +79,10 @@ ColumnLayout {
     // A report computed in the app from an MCP request; never returned to the agent.
     property var privatePreview: null
     property var privatePreviewQueue: []
+    // A rule just saved, waiting for the list to hold it ({id, section, said}), then landed on
+    // (design of 11 December 2026, §4.4); the row tinted two seconds after, by its id.
+    property var landing: null
+    property string tinted: ""
     // The words searched for, and the action the rows are narrowed to ("" any). What happens has no
     // filter of its own: the sections are that filter, "Open only this one" its gesture.
     property string query: ""
@@ -266,6 +272,7 @@ ColumnLayout {
         tab.settleSections()
         tab.findProject()
         tab.findSection()
+        tab.land()
         if (tab.editor && tab.editor.opened && tab.editor.row)
             tab.editor.row = (tab.view.rows || []).find(r => r.id === tab.editor.row.id) || tab.editor.row
     }
@@ -513,6 +520,46 @@ ColumnLayout {
     function search(words) {
         tab.query = words
         searchField.text = words
+    }
+
+    // After a save (the editor's answer: the rule's id, its section, the status line's words): its
+    // section opened, its row current and in view, tinted two seconds; a change from another device
+    // never comes here, so it moves without a tint or a word. Hidden by the search or the filter,
+    // the status line says so and offers "Show it", which clears them.
+    function landOn(id, section, said) {
+        tab.landing = { id: id, section: section, said: said || "" }
+        tab.reload()
+    }
+    function land() {
+        const asked = tab.landing
+        const row = asked ? (tab.view.rows || []).find(r => r.id === asked.id) : undefined
+        // Not in the list yet: the next answer lands it.
+        if (!row)
+            return
+        tab.landing = null
+        tab.setOpen(row.section, true)
+        if (tab.matching.some(r => r.id === row.id)) {
+            tab.showOn(row.id)
+            return
+        }
+        if (tab.window && asked.said !== "") {
+            tab.window.undoMore = { line: asked.said, more: tab.sioul.text("rules-landed-hidden") }
+            tab.window.undoShow = { line: asked.said, show: () => tab.showLanded(row.id) }
+        }
+    }
+    function showLanded(id) {
+        tab.search("")
+        tab.thenFilter = ""
+        tab.showOn(id)
+    }
+    function showOn(id) {
+        const at = tab.shown.findIndex(r => r.id === id)
+        if (at < 0)
+            return
+        table.goTo(tab.lines.findIndex(l => !l.head && l.at === at))
+        table.forceActiveFocus()
+        tab.tinted = id
+        tintTimer.restart()
     }
     function findProject() {
         const name = tab.askedProject !== "" && tab.view.projects ? tab.view.projects[tab.askedProject] : undefined
@@ -1209,6 +1256,8 @@ ColumnLayout {
                         readonly property bool isCurrent: table.head === "" && table.current === line.index
                         readonly property bool on: line.row.on !== false
                         readonly property bool chosen: tab.selected[line.row.id] === true
+                        // Just saved: tinted two seconds, then as any row; nothing moves.
+                        readonly property bool landed: tab.tinted !== "" && tab.tinted === line.row.id
                         // The row above in its section: its When and its Then are not said again, unless
                         // the keyboard or the pointer is on this row (a screen reader always hears the
                         // whole sentence, below).
@@ -1221,7 +1270,7 @@ ColumnLayout {
                         Layout.fillWidth: true
                         implicitHeight: lineColumn.implicitHeight + 2 * tab.theme.labelGap
                         radius: tab.theme.radius
-                        color: line.chosen || (line.isCurrent && table.activeFocus) ? tab.theme.chosenTint : hover.hovered ? tab.theme.hover : "transparent"
+                        color: line.landed ? Qt.alpha(tab.theme.selection, 0.35) : line.chosen || (line.isCurrent && table.activeFocus) ? tab.theme.chosenTint : hover.hovered ? tab.theme.hover : "transparent"
                         border.width: line.isCurrent && table.activeFocus ? 1 : 0
                         border.color: tab.theme.focusEdge
                         Accessible.role: Accessible.Row
@@ -1564,7 +1613,7 @@ ColumnLayout {
             RuleEditor {
                 sioul: tab.sioul
                 theme: tab.theme
-                onSaved: tab.reload()
+                onSaved: (id, section, said) => tab.landOn(id, section, said)
                 onRemoveAsked: row => tab.remove(row)
                 onDuplicateAsked: rule => Qt.callLater(() => tab.edit(rule))
             }
@@ -1590,6 +1639,13 @@ ColumnLayout {
                 }
             }
         }
+    }
+
+    Timer {
+        id: tintTimer
+
+        interval: 2000
+        onTriggered: tab.tinted = ""
     }
 
     Timer {

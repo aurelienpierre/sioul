@@ -231,6 +231,22 @@ Item {
                     line.sioul.status = problem
             }
         }
+        // A rule just saved that the Rules page's search hides: "Show it" clears the search and
+        // lands on its row (RulesTab.qml's `land`).
+        LineButton {
+            objectName: "lineShowIt"
+            visible: line.sioul.undoLine !== "" && line.window.undoShow !== null && line.window.undoShow !== undefined && line.window.undoShow.line === line.sioul.undoLine
+            theme: line.theme
+            compact: line.compact
+            icon.name: "edit-find"
+            text: line.sioul.text("rules-show-it")
+            onChosen: {
+                const asked = line.window.undoShow
+                line.window.undoShow = null
+                line.window.undoMore = null
+                asked.show()
+            }
+        }
         // Ten seconds to change your mind.
         LineButton {
             visible: line.sioul.undoLine !== ""

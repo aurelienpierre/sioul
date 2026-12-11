@@ -11757,7 +11757,10 @@ rules-switched-many-off = { $count ->
    *[other] { $count } règles éteintes. Elles restent dans la liste.
 }
 rules-changed = Règle modifiée : { $sentence }
-rules-saved = Règle enregistrée : { $sentence }
+rules-saved-under = Règle enregistrée sous « { $section } » : { $sentence }
+rules-changed-under = Règle modifiée. Elle est maintenant sous « { $section } ».
+rules-landed-hidden = Votre recherche la cache.
+rules-show-it = La montrer
 rules-saved-past = Règle enregistrée : { $sentence } { $done }
 rules-lately = { $n ->
         [one] Ce qu’elle a fait dernièrement (une fois)

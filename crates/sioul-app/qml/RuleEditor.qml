@@ -101,8 +101,9 @@ SafeDialog {
         form.draft = form.copy(form.draft)
     }
 
-    // Saved: the list reads its rules again (the store's change says it too).
-    signal saved(string id)
+    // Saved: the rule's id, its section on the Rules page and the status line's words (`saveRule`);
+    // the list reads its rules again and lands on it (the store's change says it too).
+    signal saved(string id, string section, string said)
     // Remove pressed at the foot: the table removes it (Undo in the status line), or asks first.
     signal removeAsked(var row)
     // Duplicate pressed: the table opens the copy, new, in this editor.
@@ -126,7 +127,7 @@ SafeDialog {
             return
         }
         form.close()
-        form.saved(answer.id || "")
+        form.saved(answer.id || "", answer.section || "", answer.said || "")
     }
 
     // A copy of the rule as it stands in the card, new, to change before saving.
@@ -417,7 +418,7 @@ SafeDialog {
             return
         }
         form.close()
-        form.saved(answer.id || "")
+        form.saved(answer.id || "", answer.section || "", answer.said || "")
     }
 
     // The field being typed in kept in view: a phone's keyboard takes half the screen,

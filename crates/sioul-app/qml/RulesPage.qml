@@ -73,6 +73,7 @@ Item {
 
                 sioul: page.sioul
                 theme: page.theme
+                window: page.window
             }
         }
     }

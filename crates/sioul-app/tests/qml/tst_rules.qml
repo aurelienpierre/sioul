@@ -143,9 +143,12 @@ Item {
         }
         // The table, made off the window's thread: the last answer at once (`late`: none yet).
         property bool late: false
+        // What the next save answers, and the list as it stands after it (a test's own), else r9.
+        property var saveAnswer: null
+        property var after: null
         function ask(kind, json) {
             mock.calls.push({ what: "ask", kind: kind })
-            return kind === "rules-view" && !mock.late ? JSON.stringify(mock.sectioned(mock.view)) : ""
+            return kind === "rules-view" && !mock.late ? JSON.stringify(mock.sectioned(mock.after || mock.view)) : ""
         }
         function rulesCatalogue() {
             return JSON.stringify(mock.catalogue)
@@ -168,7 +171,7 @@ Item {
         }
         function saveRule(rule, also) {
             mock.calls.push({ what: "saveRule", rule: JSON.parse(rule), also: also })
-            return JSON.stringify({ id: "r9", error: "" })
+            return JSON.stringify(mock.saveAnswer || { id: "r9", error: "" })
         }
         function saveRuleModel(model) {
             mock.calls.push({ what: "saveRuleModel", model: JSON.parse(model) })
@@ -334,6 +337,11 @@ Item {
         function init() {
             mock.late = false
             mock.calls = []
+            mock.saveAnswer = null
+            mock.after = null
+            tab.window = null
+            tab.landing = null
+            tab.tinted = ""
             tab.removing = ""
             tab.privatePreview = null
             tab.privatePreviewQueue = []
@@ -715,6 +723,78 @@ Item {
             tab.search("")
             tab.openAll(true)
             mock.answered("rules-view ", JSON.stringify(mock.sectioned(mock.view)))
+        }
+
+        // After an edit (design §4.4): the rule's section opens if it was closed, its row is the
+        // current row, in view, tinted two seconds; the status line's words are the core's.
+        function test_an_edited_rule_lands_in_its_section() {
+            const after = JSON.parse(JSON.stringify(mock.view))
+            const moved = after.rows.find(r => r.id === "r1")
+            Object.assign(moved, { when: "When a call is missed", whenKey: "call/is-missed", whenOrder: 5000 })
+            mock.after = after
+            mock.saveAnswer = { id: "r1", error: "", section: "call", said: "Rule changed. It is now under Calls." }
+            tab.setOpen("call", false)
+            tab.openRow(tab.shown.find(r => r.id === "r1"))
+            const form = editor()
+            tryVerify(() => form.opened)
+            form.save()
+            verify(!form.opened)
+            verify(tab.opened.call === true, "its new section opened")
+            compare(mock.numbers["rules-open.call"], 1, "and remembered so")
+            const table = find(tab, "rulesTable")
+            compare([table.head, tab.shown[table.current].id, tab.shown[table.current].section].join("|"), "|r1|call", "the keyboard on it")
+            verify(table.activeFocus)
+            compare(tab.tinted, "r1")
+            verify(find(tab.line("r1"), "ruleLine").landed)
+            tryCompare(tab, "tinted", "", 3000, "two seconds, then as any row")
+            verify(tab.landing === null)
+        }
+
+        // Hidden by the search: the status line adds "Your search hides it." and offers "Show it",
+        // which clears the search and lands on the row.
+        function test_a_landing_hidden_by_the_search_offers_to_show_it() {
+            const window = { undoMore: null, undoShow: null }
+            tab.window = window
+            tab.query = "impots"
+            mock.saveAnswer = { id: "r3", error: "", section: "reach", said: "Rule changed. It is now under Notifications and what reaches you." }
+            tab.openRow(tab.shown.find(r => r.id === "r1"))
+            const form = editor()
+            tryVerify(() => form.opened)
+            form.save()
+            verify(!tab.shown.some(r => r.id === "r3"), "the search still hides it")
+            compare(tab.tinted, "")
+            compare(window.undoMore.line, mock.saveAnswer.said)
+            compare(window.undoMore.more, "rules-landed-hidden")
+            compare(window.undoShow.line, mock.saveAnswer.said)
+            window.undoShow.show()
+            compare(tab.query, "")
+            compare(find(tab, "rulesSearch").text, "")
+            const table = find(tab, "rulesTable")
+            compare(tab.shown[table.current].id, "r3")
+            compare(tab.tinted, "r3")
+        }
+
+        // A copy given another trigger lands as an edit does: in its own section, opened.
+        function test_a_copy_with_another_trigger_lands() {
+            const after = JSON.parse(JSON.stringify(mock.view))
+            const copy = JSON.parse(JSON.stringify(after.rows.find(r => r.id === "r1")))
+            Object.assign(copy, { id: "r9", when: "When a call is missed", whenKey: "call/is-missed", whenOrder: 5000, section: undefined })
+            copy.rule.id = "r9"
+            after.rows.push(copy)
+            mock.after = after
+            mock.saveAnswer = { id: "r9", error: "", section: "call", said: "Rule saved under Calls: …" }
+            tab.setOpen("call", false)
+            tab.openRow(tab.shown.find(r => r.id === "r1"))
+            const form = editor()
+            tryVerify(() => form.opened)
+            find(form.footer, "ruleDuplicate").clicked()
+            tryVerify(() => form.opened && form.draft.id === "")
+            form.save()
+            compare(calls("saveRule")[0].rule.id, "", "saved as a new rule")
+            verify(tab.opened.call === true)
+            const table = find(tab, "rulesTable")
+            compare(tab.shown[table.current].id, "r9")
+            compare(tab.tinted, "r9")
         }
 
         // A row of yours: its switch, its card on a tap; Remove at the card's foot (Undo in the

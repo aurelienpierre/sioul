@@ -93,6 +93,8 @@ Each rule is a row. Inside each section, rows are in the order of what happens, 
 
 **A row's menu**, opened by a right click, a long press on a phone, or the keys above: **Open**, **Turn on** or **Turn off**, **Duplicate** (the copy opens as a new rule, to change before saving) and **Remove** (with **Undo**). A preset's row is turned off, never removed. So a rule is made, read, changed and removed from the table alone.
 
+**After a save**, the table takes you to the rule: its section opens if it was closed, its row is the one the keyboard is on, in view, and it is tinted for two seconds. When the change took it to another section, the status line says where: "Rule changed. It is now under Tasks.", with **Undo**. When your search hides it there, the status line says so too and offers **Show it**, which clears the search. A change made on another of your devices moves the row without a word, and the keyboard stays on the rule it was on.
+
 ### Several at once {#several-at-once}
 
 Choose several rows, then act on them together:

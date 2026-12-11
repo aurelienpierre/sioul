@@ -240,14 +240,37 @@ fn sections() -> Vec<Section> {
 /// device keeps); else the type of what happens: yours, a preset with a switch, an agent's, a
 /// setting read from another place.
 fn section_of(row: &Row) -> &'static str {
-    if REACH_ACTIONS.contains(&row.then_key.as_str()) {
+    section_for(&row.when_key, &row.then_key, row.own_way)
+}
+
+/// The same from the keys of what happens ("message/arrives") and what it does ("none/tell").
+fn section_for(when_key: &str, then_key: &str, own_way: bool) -> &'static str {
+    if REACH_ACTIONS.contains(&then_key) {
         return SECTION_REACH;
     }
-    if row.own_way {
+    if own_way {
         return SECTION_SIOUL;
     }
-    let kind = row.when_key.split('/').next().unwrap_or_default();
+    let kind = when_key.split('/').next().unwrap_or_default();
     declare::TYPES.iter().find(|t| t.id == kind).map_or(SECTION_SIOUL, |t| t.id)
+}
+
+/// A rule's section as the table will show it once saved: what a module keeps is never saved here.
+fn section_of_rule(rule: &Rule) -> &'static str {
+    section_for(&format!("{}/{}", rule.when.kind, rule.when.event), &format!("{}/{}", rule.then.kind, rule.then.action), false)
+}
+
+/// The status line's words for a save (design §4.4): a change that took the rule to another
+/// section says where it is now, by the section's name; a new rule says where it was saved, then
+/// its sentence; a change within its section says the sentence, as before.
+fn said_on_save(before: Option<&Rule>, saved: &Rule, sentence: &str) -> String {
+    let section = section_of_rule(saved);
+    let name = sections().into_iter().find(|s| s.id == section).map(|s| s.name).unwrap_or_default();
+    match before {
+        Some(was) if section_of_rule(was) != section => say("rules-changed-under", &[("section", name)]),
+        Some(_) => say("rules-changed", &[("sentence", sentence.to_string())]),
+        None => say("rules-saved-under", &[("section", name), ("sentence", sentence.to_string())]),
+    }
 }
 
 /// Each row given its section and the section's place on the page.
@@ -1239,8 +1262,12 @@ pub(crate) fn save(qt: &QtThread, shared: &Arc<Shared>, given: &str, also: bool)
     let said = if replaced {
         say("rules-preset-replaced", &[("sentence", tr().own(&format!("rule-preset-{preset}")).unwrap_or_default())])
     } else {
-        say(if before.is_some() { "rules-changed" } else { "rules-saved" }, &[("sentence", sentence.clone())])
+        said_on_save(before.as_ref(), &saved, &sentence)
     };
+    // Where it went, for the table to open its section and land on its row; the line said, for
+    // the status line's "Show it" when the search hides it.
+    let section = section_of_rule(&saved);
+    let line = said.clone();
     let as_saved = saved.clone();
     crate::mail::offer_back(qt, shared, said, move |_, _| {
         let undone = undo_save(&back_id, before.clone(), &as_saved);
@@ -1265,7 +1292,7 @@ pub(crate) fn save(qt: &QtThread, shared: &Arc<Shared>, given: &str, also: bool)
             crate::backend::tell(&qt, &shared, say("rules-saved-past", &[("sentence", sentence), ("done", done)]));
         });
     }
-    json(&serde_json::json!({ "id": id, "error": "" }))
+    json(&serde_json::json!({ "id": id, "error": "", "section": section, "said": line }))
 }
 
 /// A save undone: the rule as it was before put back in its place (its id,
@@ -1321,7 +1348,9 @@ fn save_preset(qt: &QtThread, shared: &Arc<Shared>, id: &str, rule: &Rule) -> St
     let sentence = words::sentence(&sioul_core::wiring::engine::preset_with_params(&load_config(), &preset), &words::Names::load(&config, project_store(&config).as_ref(), &rules().unwrap_or_default()), tr());
     let id = id.to_string();
     let written = set.params.clone();
-    crate::mail::offer_back(qt, shared, say("rules-changed", &[("sentence", sentence)]), move |_, _| {
+    let said = say("rules-changed", &[("sentence", sentence)]);
+    let line = said.clone();
+    crate::mail::offer_back(qt, shared, said, move |_, _| {
         // Its parameters alone put back, while they are as saved: its switch, or a change made since, never touched.
         let mut now = sioul_core::wiring::call::preset_settings(&load_config(), &id);
         if now.params != written {
@@ -1332,7 +1361,7 @@ fn save_preset(qt: &QtThread, shared: &Arc<Shared>, id: &str, rule: &Rule) -> St
         sioul_core::changes::said(sioul_core::changes::Kind::Rules);
         r
     });
-    json(&serde_json::json!({ "id": rule.id, "error": "" }))
+    json(&serde_json::json!({ "id": rule.id, "error": "", "section": section_of_rule(&preset.rule), "said": line }))
 }
 
 /// What converting the older settings would do (`wiring::migrate::plan_here`), as JSON.
@@ -1846,6 +1875,31 @@ mod tests {
             assert_eq!(new_mail.open.as_ref().map(|o| o.kind.as_str()), Some("settings:attention.own"));
             assert_eq!(page_of("porch.voicemail_seconds", &config, tr()), Some("porch"));
         }
+    }
+
+    /// A save says where the rule went (part 6): a change that took it to
+    /// another section names that section; a change within its section says
+    /// its sentence; a new rule says both.
+    #[test]
+    fn save_says_where_the_rule_went() {
+        let rule = |when: (&str, &str), then: (&str, &str)| Rule {
+            when: store::When { kind: when.0.into(), event: when.1.into(), ..store::When::default() },
+            then: store::Then { kind: then.0.into(), action: then.1.into(), ..store::Then::default() },
+            ..Rule::default()
+        };
+        let mail = rule(("message", "arrives"), ("message", "tie-to-project"));
+        let call = rule(("call", "is-missed"), ("task", "call-back"));
+        let told = rule(("message", "arrives"), ("none", "tell"));
+        let calls = tr().text("rules-section-call", None);
+        let reach = tr().text("rules-section-reach", None);
+        assert_eq!(section_of_rule(&call), "call");
+        assert_eq!(section_of_rule(&told), "reach", "a notice, whatever it starts from");
+        assert_eq!(said_on_save(Some(&mail), &call, "When a call is missed…"), say("rules-changed-under", &[("section", calls.clone())]), "its type changed: where it is now");
+        assert_eq!(said_on_save(Some(&mail), &told, "…"), say("rules-changed-under", &[("section", reach)]), "it became a notice");
+        assert_eq!(said_on_save(Some(&mail), &mail, "When a message arrives…"), say("rules-changed", &[("sentence", "When a message arrives…".into())]), "in the same section: its sentence, as before");
+        let new = said_on_save(None, &call, "When a call is missed…");
+        assert_eq!(new, say("rules-saved-under", &[("section", calls.clone()), ("sentence", "When a call is missed…".into())]));
+        assert!(new.contains(&calls) && !calls.is_empty() && !new.contains("rules-"), "{new}");
     }
 
     /// Each row knows its section (design of 11 December 2026, part 3): a

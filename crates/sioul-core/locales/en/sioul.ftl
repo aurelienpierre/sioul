@@ -11309,7 +11309,10 @@ rules-switched-many-off = { $count ->
    *[other] { $count } rules turned off. They stay in the list.
 }
 rules-changed = Rule changed: { $sentence }
-rules-saved = Rule saved: { $sentence }
+rules-saved-under = Rule saved under { $section }: { $sentence }
+rules-changed-under = Rule changed. It is now under { $section }.
+rules-landed-hidden = Your search hides it.
+rules-show-it = Show it
 rules-saved-past = Rule saved: { $sentence } { $done }
 rules-lately = { $n ->
         [one] What it did lately (one)
