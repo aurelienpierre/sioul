@@ -546,7 +546,7 @@ fn channels_of(e: &Exception) -> Vec<Channel> {
         (What::Anything, Whom::Person { .. }) => vec![Channel::Calls, Channel::Messages],
         (What::Anything, Whom::Circle { person }) => Channel::ALL.into_iter().filter(|c| attention::persons(*c).contains(person) && !attention::screened(Row::People(*c, *person))).collect(),
         (What::Anything, _) => Channel::ALL.to_vec(),
-        (What::Own { .. }, _) => Vec::new(),
+        (What::Own { .. } | What::Rule { .. }, _) => Vec::new(),
     }
 }
 
@@ -605,6 +605,22 @@ fn count_of(circle: Person) -> String {
     listed(&parts, false)
 }
 
+/// One rule's exceptions named by the rule's sentence as it stands (`wiring::told_rules`); a
+/// rule removed since keeps no name, said as such (`except-rule-unknown`).
+fn name_rules(list: &mut [Exception]) {
+    if !list.iter().any(|e| matches!(e.what, What::Rule { .. })) {
+        return;
+    }
+    let told = crate::wiring::told_rules();
+    for e in list.iter_mut() {
+        if let What::Rule { id, name } = &mut e.what
+            && let Some((_, sentence)) = told.iter().find(|(rule, _)| rule == id)
+        {
+            *name = sentence.clone();
+        }
+    }
+}
+
 /// A choice of the card's drop-downs: its value (what the core reads) and its words.
 fn choice(value: Value, label: String) -> Value {
     json!({ "value": value, "label": label })
@@ -648,6 +664,11 @@ fn card_choices(reach: Reach, devices: &[Device], apps: Option<&Choices>, attent
     for notice in [Notice::NewMail, Notice::Newsletters] {
         whats.push(choice(what(What::Own { notice }), text(&format!("except-own-{}", notice.id()))));
     }
+    // What each of your rules that tells says, by its sentence (design of 11 December 2026, §7.3).
+    for (id, name) in crate::wiring::told_rules() {
+        let e = Exception { what: What::Rule { id, name }, whom: Whom::Anyone, place: Place::Everywhere, when: When::pattern(exceptions::Pattern::Always), store: None };
+        whats.push(choice(what(e.what.clone()), exceptions::subject_words(tr(), &e)));
+    }
     let whom = |w: Whom| serde_json::to_value(w).unwrap_or(Value::Null);
     let mut whoms = vec![choice(whom(Whom::Anyone), capital(&text("except-whom-anyone")))];
     let people = circle_holds_someone();
@@ -687,7 +708,8 @@ pub(crate) fn view(realtime: bool) -> String {
     let apps = reach.phone.then(crate::appnotes::choices_here);
     let cards = sioul_core::contacts::all();
     let name = |who: &str| person_name(&cards, who);
-    let list = exceptions::list(&Stores { attention: &attention, config: &config, devices: &devices, apps: apps.as_ref(), name: &name });
+    let mut list = exceptions::list(&Stores { attention: &attention, config: &config, devices: &devices, apps: apps.as_ref(), name: &name });
+    name_rules(&mut list);
     let idle = idle(reach);
     let people = circle_holds_someone();
     let rule: Vec<Value> = exceptions::rule(tr(), start, people)
@@ -1026,7 +1048,8 @@ pub(crate) fn act(verb: &str, json: &str) -> (String, Option<Changed>) {
             let cards = sioul_core::contacts::all();
             let name = |who: &str| person_name(&cards, who);
             let apps = cfg!(target_os = "android").then(crate::appnotes::choices_here);
-            let list = exceptions::list(&Stores { attention: &attention, config: &config, devices: &devices, apps: apps.as_ref(), name: &name });
+            let mut list = exceptions::list(&Stores { attention: &attention, config: &config, devices: &devices, apps: apps.as_ref(), name: &name });
+            name_rules(&mut list);
             let gone: Vec<String> = exceptions::gives_way(&list, from, to).into_iter().map(|i| exceptions::sentence(tr(), &list[i])).collect();
             if !gone.is_empty() && asked["sure"] != true {
                 let mut args = tr().counted(gone.len());

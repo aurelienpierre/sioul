@@ -10,6 +10,9 @@
 //   from the usual (sioul_core::exceptions), with Edit and ✕ (Undo in the
 //   status line), and where it does nothing here, a line saying so; "Add an
 //   exception…" opens the one card (ExceptionCard.qml).
+// - What Sioul tells you about, folded: Sioul's own notices, read-only, each
+//   with its door, then your rules' (a switch each, a menu with "Add an
+//   exception for this…"), and "Tell me about something else…".
 // - Do not disturb comes on by itself: its switches.
 // - Other apps on your phones (on a computer, its own notifications): the
 //   switches of this phone for other apps, the gathered times.
@@ -74,6 +77,7 @@ ColumnLayout {
     // contacts, your devices and the hours; the tab shows at once, its rows when they come.
     function reload() {
         viewAsked.again()
+        toldAsked.again()
     }
     readonly property Asked viewAsked: Asked {
         sioul: tab.sioul
@@ -85,6 +89,49 @@ ColumnLayout {
                 appsAsked.again()
         }
     }
+    // The Rules page's rows (`ask("rules-view")`, wiring::view): those that tell you, for
+    // "What Sioul tells you about" (design of 11 December 2026, §7.5).
+    readonly property Asked toldAsked: Asked {
+        sioul: tab.sioul
+        kind: "rules-view"
+        direct: () => typeof tab.sioul.rulesView === "function" ? tab.sioul.rulesView() : ""
+        onArrived: text => {
+            const view = JSON.parse(text || "null")
+            tab.told = view ? (view.rows || []).filter(r => r.section === "reach" && r.thenKey === "none/tell") : []
+        }
+    }
+    // What tells you: Sioul's own, kept by their modules, read-only here; then the rules' engine's,
+    // yours and its presets, each with its switch.
+    property var told: []
+    readonly property var toldOwn: tab.told.filter(r => r.kind === "kept" || r.ownWay === true)
+    readonly property var toldRules: tab.told.filter(r => !(r.kind === "kept" || r.ownWay === true))
+
+    // A line of "By your rules" on or off: the rule's own switch, or its preset's.
+    function switchTold(row, on) {
+        if (row.kind === "preset")
+            tab.sioul.setPresetOn(row.preset, on)
+        else
+            tab.sioul.setRuleOn(row.id, on)
+        tab.toldAsked.again()
+    }
+    // "Add an exception for this…": the one card, its What the rule's notice as the card lists it.
+    function exceptForRule(row) {
+        const listed = (tab.shown.card.what || []).find(c => c.value && c.value.kind === "rule" && c.value.id === row.id)
+        const everyone = (tab.shown.card.whom || []).find(c => c.value && c.value.kind === "anyone")
+        const everywhere = (tab.shown.card.where || []).find(c => c.value && c.value.kind === "everywhere")
+        tab.openCard(null, {
+            what: listed ? listed.value : { kind: "rule", id: row.id, name: row.sentence },
+            whom: everyone ? everyone.value : { kind: "anyone" },
+            where: everywhere ? everywhere.value : { kind: "everywhere" }
+        })
+    }
+    // "Tell me about something else…": the rule's editor scoped to a notice; no "Then" to choose.
+    function addTold() {
+        const blank = { id: "", on: true, when: { type: "", event: "", match: "all", if: [] }, then: { type: "none", action: "tell", with: {} } }
+        if (tab.host && typeof tab.host.editRuleScoped === "function")
+            tab.host.editRuleScoped(blank, { action: { type: "none", action: "tell" } })
+    }
+
     readonly property Asked appsAsked: Asked {
         sioul: tab.sioul
         kind: "app-notes-setup"
@@ -138,7 +185,7 @@ ColumnLayout {
     // "table", and a time or a layer ("pause", "sleep"), to What comes when,
     // worked out, unfolded (on a phone at a row, by its id).
     function show(view, detail) {
-        const parts = { "person": "rule", "people": "rule", "mail": "rule", "messages": "rule", "calls": "rule", "own": "exceptions", "exceptions": "exceptions", "dnd": "dnd", "apps": "apps", "gathered": "apps", "circles": "circles" }
+        const parts = { "person": "rule", "people": "rule", "mail": "rule", "messages": "rule", "calls": "rule", "own": "exceptions", "exceptions": "exceptions", "dnd": "dnd", "apps": "apps", "gathered": "apps", "circles": "circles", "told": "told" }
         tab.rowOpen = ""
         if (view === "table" || (view === "time" && (detail || "") !== "")) {
             workedOut.want(true)
@@ -151,6 +198,8 @@ ColumnLayout {
         workedOut.want(false)
         if (part === "circles")
             circles.want(true)
+        if (part === "told")
+            toldFold.want(true)
         // The page itself ("rules", or nothing said): its top, with now and the three states.
         if (part !== "")
             revealer.ask(part)
@@ -246,6 +295,10 @@ ColumnLayout {
         function onModeChanged() {
             if (tab.visible)
                 tab.reload()
+        }
+        // A rule changed, here or on another device: its line in "What Sioul tells you about".
+        function onRulesChanged() {
+            tab.toldAsked.again()
         }
     }
 
@@ -611,6 +664,149 @@ ColumnLayout {
             text: tab.sioul.text("reach-add")
             highlighted: true
             onClicked: tab.openCard(null, null)
+        }
+    }
+
+    // ---------------------------------------------------------------- what Sioul tells you about, folded
+    // One line on the page; opened, what tells you, whole: Sioul's own (read-only, each with its
+    // door) and your rules' notices (a switch each). No level is set here: when each may come is
+    // the usual rule and the exceptions, above (design of 11 December 2026, §7.5).
+    Fold {
+        id: toldFold
+
+        objectName: "part-told"
+        Layout.fillWidth: true
+        theme: tab.theme
+        title: tab.sioul.textWith("reach-told", "count", String(tab.told.length))
+        framed: true
+
+        ColumnLayout {
+            spacing: tab.theme.rowGap
+
+            Strong {
+                visible: tab.toldOwn.length > 0
+                text: tab.sioul.text("reach-told-own")
+            }
+            Repeater {
+                model: tab.toldOwn
+
+                delegate: RowLayout {
+                    id: keptLine
+
+                    required property var modelData
+                    required property int index
+
+                    objectName: "toldOwn-" + keptLine.index
+                    Layout.fillWidth: true
+                    spacing: 6
+
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 0
+
+                        Said {
+                            text: keptLine.modelData.sentence
+                            color: keptLine.modelData.on === false ? tab.theme.muted : tab.theme.text
+                        }
+                        Note {
+                            visible: (keptLine.modelData.markText || "") !== ""
+                            text: keptLine.modelData.markText || ""
+                        }
+                    }
+                    ToolButton {
+                        objectName: "toldOwnOpen-" + keptLine.index
+                        visible: keptLine.modelData.open !== null && keptLine.modelData.open !== undefined
+                        Layout.alignment: Qt.AlignTop
+                        text: "›"
+                        Accessible.name: keptLine.modelData.openText || keptLine.modelData.sentence
+                        onClicked: tab.sioul.reminderOpened(keptLine.modelData.open.kind, keptLine.modelData.open.uri || "", keptLine.modelData.open.key || "")
+                    }
+                }
+            }
+            Strong {
+                Layout.topMargin: tab.toldOwn.length > 0 ? 6 : 0
+                text: tab.sioul.text("reach-told-rules")
+            }
+            Repeater {
+                model: tab.toldRules
+
+                delegate: RowLayout {
+                    id: toldLine
+
+                    required property var modelData
+                    required property int index
+
+                    objectName: "toldRule-" + toldLine.index
+                    Layout.fillWidth: true
+                    spacing: 6
+
+                    Switch {
+                        objectName: "toldRuleSwitch-" + toldLine.index
+                        Layout.alignment: Qt.AlignTop
+                        enabled: toldLine.modelData.switchable === true
+                        checked: toldLine.modelData.on !== false
+                        Accessible.name: toldLine.modelData.sentence
+                        onToggled: tab.switchTold(toldLine.modelData, checked)
+                    }
+                    // Its sentence opens its card, on the Rules page.
+                    Link {
+                        objectName: "toldRuleOpen-" + toldLine.index
+                        Layout.fillWidth: true
+                        Layout.alignment: Qt.AlignVCenter
+                        theme: tab.theme
+                        text: toldLine.modelData.sentence
+                        wrapMode: Text.Wrap
+                        onActivated: tab.sioul.reminderOpened("settings:rules.rule:" + toldLine.modelData.id, "", "")
+                    }
+                    ToolButton {
+                        id: ruleMenuButton
+
+                        objectName: "toldRuleMenu-" + toldLine.index
+                        Layout.alignment: Qt.AlignTop
+                        text: "⋮"
+                        Accessible.name: tab.sioul.textWith("reach-told-menu", "line", toldLine.modelData.sentence)
+                        onClicked: {
+                            toldMenu.row = toldLine.modelData
+                            toldMenu.popup(ruleMenuButton, 0, ruleMenuButton.height)
+                        }
+                    }
+                }
+            }
+            Link {
+                objectName: "toldAdd"
+                theme: tab.theme
+                text: "+  " + tab.sioul.text("reach-told-add")
+                onActivated: tab.addTold()
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                Layout.topMargin: 6
+                spacing: tab.theme.labelGap
+
+                Note {
+                    text: tab.sioul.text("reach-told-foot")
+                }
+                Link {
+                    objectName: "toldAsRules"
+                    theme: tab.theme
+                    text: tab.sioul.text("reach-told-as-rules")
+                    onActivated: tab.sioul.reminderOpened("settings:rules.section:reach", "", "")
+                }
+            }
+        }
+    }
+    // A line of "By your rules", its menu: an exception for its notice.
+    SioulMenu {
+        id: toldMenu
+
+        property var row: null
+
+        objectName: "toldMenu"
+
+        MenuItem {
+            objectName: "toldExcept"
+            text: tab.sioul.text("reach-told-except")
+            onTriggered: tab.exceptForRule(toldMenu.row)
         }
     }
 

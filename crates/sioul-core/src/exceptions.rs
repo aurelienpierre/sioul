@@ -119,6 +119,14 @@ pub enum What {
         app: String,
     },
     Own { notice: Notice },
+    /// What one rule tells you (`rule.<id>`, 11 December 2026): its notices
+    /// alone, over What your rules tell you; named by the rule's sentence,
+    /// which the window gives (`name`, never stored).
+    Rule {
+        id: String,
+        #[serde(default)]
+        name: String,
+    },
 }
 
 /// From whom.
@@ -618,6 +626,8 @@ pub fn list(stores: &Stores) -> Vec<Exception> {
         } else if let Some(key) = id.strip_prefix(attention::CONVERSATION_ROW) {
             let talk = stores.apps.and_then(|a| a.conversation.get(key));
             What::Conversation { key: key.to_string(), title: talk.map(|t| t.title.clone()).unwrap_or_default(), app: talk.map(|t| t.app.clone()).unwrap_or_default() }
+        } else if let Some(rule) = id.strip_prefix(attention::RULE_ROW) {
+            What::Rule { id: rule.to_string(), name: String::new() }
         } else {
             continue;
         };
@@ -744,7 +754,7 @@ impl Ask {
 /// a circle on anything; anyone last.
 fn precision(e: &Exception) -> u8 {
     match (&e.what, &e.whom) {
-        (What::Conversation { .. }, _) => 0,
+        (What::Conversation { .. } | What::Rule { .. }, _) => 0,
         (_, Whom::Person { .. }) => 1,
         (What::App { .. }, _) => 2,
         (_, Whom::Group { .. }) => 3,
@@ -761,6 +771,8 @@ fn covers(e: &Exception, ask: &Ask) -> bool {
         What::App { package, .. } => matches!(&ask.what, Asked::App(p) | Asked::Conversation(_, p) if p == package),
         What::Own { notice: Notice::Kind(kind) } => ask.what == Asked::Own(*kind),
         What::Own { .. } => false,
+        // One rule's notices: no question of the grid names a rule.
+        What::Rule { .. } => false,
         // A person's own row holds their calls and messages, never their mail.
         What::Anything if matches!(e.whom, Whom::Person { .. }) => matches!(ask.channel(), Some(Channel::Calls | Channel::Messages)),
         What::Anything => ask.channel().is_some(),
@@ -826,6 +838,7 @@ pub fn store_of(e: &Exception) -> Result<Store, String> {
         (What::Anything, Whom::Person { id, .. }, _, When::Pattern { .. } | When::Own { .. }) => Ok(Store::Source { id: attention::person_row(id) }),
         (What::App { package, .. }, Whom::Anyone, _, When::Pattern { .. } | When::Own { .. }) => Ok(Store::Source { id: format!("{}{package}", attention::APP_ROW) }),
         (What::Conversation { key, .. }, Whom::Anyone, _, When::Pattern { .. } | When::Own { .. }) => Ok(Store::Source { id: format!("{}{key}", attention::CONVERSATION_ROW) }),
+        (What::Rule { id, .. }, Whom::Anyone, _, When::Pattern { .. } | When::Own { .. }) if !id.trim().is_empty() => Ok(Store::Source { id: attention::rule_row(id) }),
         (What::Own { notice: Notice::NewMail }, Whom::Anyone, _, When::Pattern { pattern: Pattern::Never }) => Ok(Store::Switch { key: "reminders.mail".into() }),
         (What::Own { notice: Notice::Newsletters }, Whom::Anyone, _, When::Pattern { pattern: Pattern::Always }) => Ok(Store::Switch { key: "reminders.mail_newsletters".into() }),
         (What::Own { notice: Notice::Kind(Kind::Sites) }, Whom::Anyone, _, When::Pattern { pattern: Pattern::Never }) => Ok(Store::Switch { key: "reminders.gather".into() }),
@@ -1514,6 +1527,7 @@ pub fn subject_words(tr: &Translator, e: &Exception) -> String {
         },
         (What::Own { notice: Notice::Kind(kind) }, _) => attention::row_label(tr, Row::Own(*kind)),
         (What::Own { notice }, _) => tr.text(&format!("except-own-{}", notice.id()), None),
+        (What::Rule { name, .. }, _) => if name.trim().is_empty() { tr.text("except-rule-unknown", None) } else { say(tr, "except-rule", &[("rule", name.clone())]) },
     };
     match &e.place {
         Place::Everywhere => what,
@@ -1808,6 +1822,36 @@ mod tests {
         let config = std::fs::read_to_string(p.path()).unwrap();
         assert!(!config.contains("person.") && !config.contains("mail.safe") && !config.contains("calls ="), "{config}");
         assert!(p.stores().3.iter().all(String::is_empty), "the group off every list");
+    }
+
+    /// An exception for what one of your rules tells you (design of 11
+    /// December 2026, §7.5): its row `rule.<id>` in `[attention]`, read back
+    /// as the rule's line, said by the rule's sentence once the window names
+    /// it, and taken out without a trace.
+    #[test]
+    fn an_exception_names_a_rule_s_notice() {
+        crate::config::stand_ins_only();
+        let p = Here::new("rule", &format!("language = \"en\"\n{}", lists_here()));
+        let what = What::Rule { id: "r-letter".into(), name: "When a letter arrives, tell me".into() };
+        assert!(offered(&what, &Whom::Anyone, &Place::Everywhere).contains(&When::pattern(Pattern::Never)));
+        assert!(own_times(&what, &Whom::Anyone, &Place::Everywhere));
+        let e = Exception { what, whom: Whom::Anyone, place: Place::Everywhere, when: When::pattern(Pattern::Never), store: None };
+        assert_eq!(store_of(&e), Ok(Store::Source { id: "rule.r-letter".into() }));
+        apply(&p.paths(), &adding(&e, Preset::Usual).unwrap(), Preset::Usual).unwrap();
+        assert!(std::fs::read_to_string(p.path()).unwrap().contains("\"rule.r-letter\""));
+        let read = p.read();
+        assert_eq!(read.len(), 1, "{read:#?}");
+        assert_eq!(read[0].what, What::Rule { id: "r-letter".into(), name: String::new() }, "named by the window, which reads the rules");
+        assert_eq!(read[0].when, When::pattern(Pattern::Never));
+        let tr = Translator::new("en");
+        assert!(sentence(&tr, &read[0]).starts_with("What a removed rule told you"), "{}", sentence(&tr, &read[0]));
+        let named = Exception { what: e.what.clone(), ..read[0].clone() };
+        assert!(sentence(&tr, &named).starts_with("What a rule tells you: When a letter arrives, tell me"), "{}", sentence(&tr, &named));
+        // Never a channel's: a rule's line never decides a message, a call or another app's notice.
+        assert_eq!(precision(&named), 0);
+        apply(&p.paths(), &removing(&read[0]).unwrap(), Preset::Usual).unwrap();
+        assert!(p.read().is_empty());
+        assert!(!std::fs::read_to_string(p.path()).unwrap().contains("rule."));
     }
 
     /// A row as the start has it is no difference and is not stored; your

@@ -21,6 +21,7 @@ From top to bottom, on a computer as on a phone:
 - **The three states**, As usual, Do not disturb and Reachable, the one on selected; **Change…** (on a phone, a tap on them) opens the card of the status line's button, where each is pressed for a length ([below](#the-button-and-its-card)).
 - **The usual rule**: a sentence per circle, and **Start from** ([below](#by-person)).
 - **Your exceptions**: what differs from the usual rule, a sentence each, and **Add an exception…** ([below](#your-exceptions)).
+- Folded, one line: **What Sioul tells you about**, the whole list of what may tell you ([below](#what-sioul-tells-you-about)).
 - **Do not disturb comes on by itself**: while you sleep, during a pause, while busy ([below](#what-turns-it-on-by-itself)).
 - **Other apps on this phone** on a phone, **Notifications on this computer** on a computer: what Sioul holds of other apps there, and the gathered times ([below](#the-gathered-times)).
 - Folded, one press away: **Who is in which circle** ([below](#who-is-on-which-list)) and **What comes when, worked out** ([below](#by-time)).
@@ -94,7 +95,7 @@ While your people's mail or messages go as Safe's (you have not changed theirs),
 
 **Add an exception…** opens one card with four choices, each a drop-down under its heading:
 
-- **What**: mail, calls and messages; mail; calls; messages; an app, or a conversation of an app, that Sioul knows here; one of Sioul's own notices (a reminder before an event, doses, the pause to move, new mail, newsletters, your sites' news…).
+- **What**: mail, calls and messages; mail; calls; messages; an app, or a conversation of an app, that Sioul knows here; one of Sioul's own notices (a reminder before an event, doses, the pause to move, new mail, newsletters, your sites' news…); what one of your rules tells you, by the rule's sentence.
 - **From whom**: anyone; a circle; a group of your contacts; **a person…**, found by their name in your address books.
 - **Where**: every device, or one of them.
 - **When it reaches you**: the words above that fit what you chose; **Your own times…** opens the nine moments, each with its drop-down.
@@ -139,6 +140,18 @@ The whole table, folded under the rest: down, each row (mail's, calls' and messa
   [![A cell of What comes when, worked out, pressed: its row and time, Your contacts · Leisure, "Decided by the usual rule for Your contacts.", and Add an exception for this….](../assets/screens/attention-decided.png){ loading=lazy }](../assets/screens/attention-decided.png "Open the picture at full size")
   <figcaption>Which line decides a cell.</figcaption>
 </figure>
+
+## What Sioul tells you about {#what-sioul-tells-you-about}
+
+One line on the page, folded: **What Sioul tells you about**, with how many things may tell you. Opened, the whole list:
+
+- **Sioul's own**: codes and links you asked for, new mail, reminders before an appointment, a date you asked for a task, a wait that is over, work hours over… Each says its state in a few words and, where it has a setting, › leads to it. Nothing is set here: they are listed so that the list is whole ([below](#sioul-s-own)).
+- **By your rules**: the rules that tell you, yours and Sioul's (a paper to renew, a contract's notice, an invoice due), each with its switch. Its sentence opens it on the Rules page; ⋮ offers **Add an exception for this…**, which opens the card with that rule's notice as its **What**.
+- **Tell me about something else…** opens the rule's editor for a notice: what happens, its conditions if any, its words if you want your own. There is no "Then" to choose ([Rules](rules.md#when-a-rule-tells-you)).
+
+No time is set in this list: when each may come is the usual rule and your exceptions, above. **These as rules** opens the same list on the Rules page.
+
+An exception for a rule's notice decides that rule alone: "What a rule tells you: When a letter's scan arrives, tell me: never." It holds on every device. A rule removed since keeps its exception until you take it out, said as "What a removed rule told you".
 
 ## Sioul's own notices {#sioul-s-own}
 
@@ -495,6 +508,7 @@ On an Android phone, call screening is apart from do-not-disturb ([Calls](calls.
 
 - **The rule once, then only the exceptions.** Measured on a computer and a phone in daily use, the page showed a table of 12 drop-downs of which 10 said the same in both columns, a drop-down per group of contacts (more than twenty, each on "No list"), and behind it a grid of more than 180 cells of which about ten differed from what Sioul does; on the phone, about 415 controls, 7 taps from the Porch to change one thing, and the rules for messages shown where they did nothing. The settings themselves held four lines. So the page now says the rule in a sentence per circle and lists what differs, one way to add a difference, and the whole grid stays folded, read-only, saying which line decides each cell. Nothing moved underneath: your settings read as they were.
 - **A rule decides whether, What reaches you decides when.** A rule that tells you used to post its notice at once, outside every row here, so that a letter's rule could tell you at 23:00. Its notice now takes a row of its own, held as every notice to know is, and an exception can name one rule; the rule keeps its conditions, its once on every device and its history.
+- **What tells you, listed once and folded.** Notices set in several places are hard to keep in mind; a second page of notifications would set the same thing twice. The list is one folded line on the page, opened by choice, and it sets no time: when each may come stays the usual rule and your exceptions.
 - **Your contacts set themselves.** Your address books already say who your contacts are: a list of them, and a choice of them on every group, only confused. A contact's category is called a group, the word your address book uses.
 - **Sioul decides, Android sounds.** Both hold things on a phone, by different means: Sioul declines a call or holds a notification; Android's do-not-disturb decides whether what got through makes a sound. The page says each part in those words.
 - **Busy is the standard mark.** Google's "Busy / Free" writes it, and every server and calendar app keeps it, so an event marked busy on your phone is busy everywhere. What you share follows that mark from the update on: a whole-day event that another program wrote as busy now counts, and a task's time block counts only once its task is marked busy. A task has no such mark: Sioul keeps its own, and counts a busy task only where its time is known, since a task with neither a date nor a time could be anywhere.

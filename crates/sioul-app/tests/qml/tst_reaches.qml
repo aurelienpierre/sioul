@@ -58,7 +58,7 @@ Item {
                 { text: "Calls, on The phone: by the table set on that phone.", note: "", ask: "Taking this out removes the whole table set on that phone, its groups' rows and its switches: the phone then screens calls by the usual rule.", value: { what: { kind: "channel", channel: "calls" }, whom: { kind: "anyone" }, where: { kind: "device", id: "p1", name: "The phone" }, when: { kind: "calls", profile: "none" }, store: { kind: "phone", id: "p1" } } }
             ],
             card: {
-                what: [{ value: { kind: "anything" }, label: "Mail, calls and messages" }, { value: { kind: "channel", channel: "mail" }, label: "Mail" }, { value: { kind: "channel", channel: "messages" }, label: "Messages" }],
+                what: [{ value: { kind: "anything" }, label: "Mail, calls and messages" }, { value: { kind: "channel", channel: "mail" }, label: "Mail" }, { value: { kind: "channel", channel: "messages" }, label: "Messages" }, { value: { kind: "rule", id: "r-letter", name: "When a letter arrives, tell me" }, label: "What a rule tells you: When a letter arrives, tell me" }],
                 whom: [{ value: { kind: "anyone" }, label: "Anyone" }, { value: { kind: "circle", person: "neutral" }, label: "Your contacts" }, { value: { kind: "person", id: "", name: "" }, label: "A person…", search: true }],
                 where: [{ value: { kind: "everywhere" }, label: "Every device" }, { value: { kind: "device", id: "p1", name: "The phone" }, label: "The phone" }]
             },
@@ -124,6 +124,24 @@ Item {
         }
         function appNotesSetup() {
             return ""
+        }
+        // The Rules page's rows (`wiring::view`), those of its section "reach" and one of another.
+        property var switched: []
+        function rulesView() {
+            return JSON.stringify({ rows: [
+                { id: "read:own:codes", kind: "kept", on: true, switchable: false, section: "reach", thenKey: "none/tell", sentence: "Codes and links you asked for", markText: "always", open: null },
+                { id: "read:own:mail", kind: "kept", on: true, switchable: false, section: "reach", thenKey: "none/tell", sentence: "New mail", markText: "as its sender's circle says", open: { kind: "settings:reminders.mail", uri: "", key: "reminders.mail" } },
+                { id: "preset:paper-renewal-told", kind: "preset", preset: "paper-renewal-told", on: true, switchable: true, section: "reach", thenKey: "none/tell", sentence: "A paper will soon need renewing" },
+                { id: "r-letter", kind: "own", on: false, switchable: true, section: "reach", thenKey: "none/tell", sentence: "When a letter arrives, tell me" },
+                { id: "dnd-sleep", kind: "kept", ownWay: true, on: true, section: "reach", thenKey: "none/do-not-disturb", sentence: "Do not disturb while you sleep" },
+                { id: "r-task", kind: "own", on: true, switchable: true, section: "message", thenKey: "task/make", sentence: "When a message arrives, make a task" }
+            ] })
+        }
+        function setRuleOn(id, on) {
+            mock.switched = mock.switched.concat([["rule", id, on]])
+        }
+        function setPresetOn(id, on) {
+            mock.switched = mock.switched.concat([["preset", id, on]])
         }
     }
 
@@ -253,6 +271,7 @@ Item {
         function init() {
             mock.asked = []
             mock.opened = []
+            mock.switched = []
             mock.startAsks = true
             phoneMock.asked = []
             for (const page of [wide, narrow, phonePage]) {
@@ -381,7 +400,7 @@ Item {
 
         // The doors lead to their part: the rule, the exceptions, do-not-disturb, other apps.
         function test_doors_lead_to_their_part() {
-            for (const [view, detail, part] of [["people", "", "part-rule"], ["exceptions", "", "part-exceptions"], ["dnd", "", "part-dnd"], ["rules", "mail", "part-rule"], ["circles", "", "part-circles"]]) {
+            for (const [view, detail, part] of [["people", "", "part-rule"], ["exceptions", "", "part-exceptions"], ["dnd", "", "part-dnd"], ["rules", "mail", "part-rule"], ["circles", "", "part-circles"], ["told", "", "part-told"]]) {
                 revealed.clear()
                 wide.show(view, detail)
                 tryCompare(revealed, "count", 1, 1000, view)
@@ -471,6 +490,53 @@ Item {
         // (moved from its card in Devices, whose test held these): people's messages held too, off as
         // worked out where nothing was chosen, under holding; the line in the shade under it, on unless
         // turned off; each set through the phone's own choices; holding off takes the other two away.
+        // What Sioul tells you about, folded: one line with how many; opened, Sioul's own (read-only,
+        // a door where it has a setting) and your rules' (a switch each); nothing that does not tell.
+        function test_what_sioul_tells_you_about() {
+            const fold = find(wide, "part-told")
+            verify(fold !== null)
+            compare(fold.title, "reach-told:4")
+            compare(wide.toldOwn.map(r => r.id), ["read:own:codes", "read:own:mail"])
+            compare(wide.toldRules.map(r => r.id), ["preset:paper-renewal-told", "r-letter"])
+            wide.show("told", "")
+            tryVerify(() => find(wide, "toldRule-1") !== null)
+            verify(find(wide, "toldOwnOpen-0") === null, "always on: no door")
+            find(wide, "toldOwnOpen-1").clicked()
+            compare(mock.opened, ["settings:reminders.mail"])
+            // A switch: the rule's own; a preset's in its setting.
+            const letter = find(wide, "toldRuleSwitch-1")
+            verify(!letter.checked)
+            letter.toggle()
+            letter.toggled()
+            const paper = find(wide, "toldRuleSwitch-0")
+            paper.toggle()
+            paper.toggled()
+            compare(mock.switched, [["rule", "r-letter", true], ["preset", "paper-renewal-told", false]])
+            // Its sentence opens its card on the Rules page; "These as rules", the section.
+            find(wide, "toldRuleOpen-1").activated()
+            find(wide, "toldAsRules").activated()
+            compare(mock.opened.slice(1), ["settings:rules.rule:r-letter", "settings:rules.section:reach"])
+            verify(find(wide, "toldAdd") !== null, "Tell me about something else…")
+        }
+
+        // A line's "Add an exception for this…": the one card, its What the rule's notice as listed.
+        function test_an_exception_for_a_rule_s_notice() {
+            wide.show("told", "")
+            tryVerify(() => find(wide, "toldRuleMenu-1") !== null)
+            wide.exceptForRule(wide.toldRules[1])
+            const card = wide.card
+            verify(card !== null && card.opened)
+            compare(card.what.kind, "rule")
+            compare(card.what.id, "r-letter")
+            compare(card.what.name, "When a letter arrives, tell me")
+            compare(card.whom.kind, "anyone")
+            compare(card.where.kind, "everywhere")
+            card.save()
+            const saved = asked("save")
+            compare(saved.length, 1)
+            compare(saved[0][1].new.what.id, "r-letter")
+        }
+
         function test_a_phone_s_own_section() {
             phoneMock.hold = true
             phoneMock.people = false

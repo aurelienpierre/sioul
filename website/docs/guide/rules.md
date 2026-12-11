@@ -163,6 +163,8 @@ Above the two parts, the rule reads as one sentence as you change it, the same s
 
 A rule whose **Then** is under **Tell me** decides whether you are told; **What reaches you** decides when ([Notifications](notifications.md#sioul-s-own)). Its notice takes the row **What your rules tell you**, told in waking times unless you change it, on the devices that keep the notices; a paper to renew, a contract's notice and an invoice due take the dates' row, as before they became rules. A notice about a message also waits while that sender's own mail would not be told. Held, it is not lost: it comes at the first moment its row allows, within a week. How it reaches you is one of two: **As What reaches you allows**, or **Never told: kept in what this rule did**. A device still on 0.4.0 or before tells a rule's notice as before, at any hour, until it is updated.
 
+The same rules are listed in What reaches you, under **What Sioul tells you about**, beside Sioul's own notices: a switch each, **Add an exception for this…**, and **Tell me about something else…**, which opens this editor for a notice ([Notifications](notifications.md#what-sioul-tells-you-about)).
+
 A rule that only tells may have no condition about a letter, a text or a site: "When a letter's scan arrives, tell me" is a whole rule. Mail and calls still need one: new mail has its own notice, and a call's is the phone's. Such a rule is kept, and never run, by a device on 0.4.0 or before.
 
 ## What Sioul recognises in a message {#kinds}
