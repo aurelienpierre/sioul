@@ -114,6 +114,7 @@
 //! - [`links`]: links between everything: mail, tasks, events, contacts, notes, budget lines.
 //! - [`ties`]: every tie Sioul knows, read from both ends, in memory; never written anywhere.
 //! - [`chain`]: the chain of ties from one thing: the strongest chains, collections stopped and counted.
+//! - [`adding`]: Add…, on every card: what a new thing is made from, by the kind of the thing open.
 //!
 //! ## Time and money
 //!
@@ -198,6 +199,7 @@
 //! - [`filelock`]: one writer at a time on a file that two parts of Sioul change.
 
 pub mod accounts;
+pub mod adding;
 pub mod agenda;
 pub mod agendas;
 pub mod agendamoves;

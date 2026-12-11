@@ -1,0 +1,306 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright © 2026 Aurélien Pierre
+
+//! Add…: something new, tied to the thing it is made from (AddMenu.qml, on
+//! every card). One table says, for each pair of kinds (the thing open, the
+//! thing to make), what the new thing is made from: a message's sender as a
+//! contact, its attachment as a paper, an event's day as the day a task is
+//! due before. A pair the table does not name takes its kind's default: the
+//! title of the thing open and a tie to it, nothing invented. A kind added
+//! later needs one row here (and its form in the window), nothing else.
+//!
+//! The table is data, read by the window (`offers`) and written out in
+//! docs/links.md, "What Add… makes from what".
+
+use crate::links::Kind;
+use serde::{Deserialize, Serialize};
+
+/// What Add… can make, in the menu's order: every kind of thing Sioul ties
+/// that a person makes (`links::object_kinds`, without drafts, calls, texts
+/// and paper letters, docs/links.md says why), time spent and a rule.
+pub const TARGETS: [&str; 18] = ["task", "event", "mail", "note", "contact", "person", "client", "project", "paper", "contract", "movement", "budget", "invoice", "supply", "bookmark", "site", "time", "rule"];
+
+/// The kinds Sioul ties that Add… never makes, and why (docs/links.md).
+pub const NEVER: [(Kind, &str); 4] = [
+    // "A message" makes it: a draft is a message not sent yet.
+    (Kind::Draft, "a message makes it"),
+    // Calls and texts come from a phone's history, never from a form.
+    (Kind::Call, "comes from a phone"),
+    (Kind::Text, "comes from a phone"),
+    // A paper letter has its address once its scan is read, at a coming
+    // minute: no form can tie it as it is made ("Link to…" ties it then).
+    (Kind::Letter, "its address comes once its scan is read"),
+];
+
+/// What a new thing is made from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Uses {
+    /// The default of a kind with a title: the title of the thing open, and the tie.
+    Title,
+    /// The default of a kind named after someone or something (a contact, a
+    /// person, a site): nothing but the tie, the name left to type.
+    Tie,
+    /// A message's sender: their name and address.
+    Sender,
+    /// A message's first attachment, as the new thing's file (checked by the antivirus first).
+    Attachment,
+    /// What the message says, read by that kind's own reader: a task's
+    /// subject, sender and project; a note's quote; a payment's payee,
+    /// amount and day; a contract's subject and party; a rule's sender and words.
+    Message,
+    /// A contact: writing to them, billing them, their name, them as the party.
+    Contact,
+    /// A client: billing them.
+    Client,
+    /// An event: a task "Prepare: …" due on its day; a note or a message about it, its guests.
+    Event,
+    /// A task: an event of its title as long as its estimate; time spent on
+    /// it, in its project; a message about it.
+    Task,
+    /// A project: a task in it; time spent on it.
+    Project,
+    /// A note: a message that carries it.
+    Note,
+}
+
+/// When a row holds: what the thing open must have.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum When {
+    Always,
+    /// A message with a sender's address.
+    Sender,
+    /// A message whose sender is in none of your contacts.
+    SenderUnknown,
+    /// A message with an attachment.
+    Attachment,
+    /// A message a rule can start from (`wiring::offered`).
+    Rule,
+    /// A contact with a mail address.
+    Address,
+}
+
+/// One row of the table: from the kind `from` (None: any, the kind's
+/// default), `to` is made from `uses` (None: never), when `when` holds, the
+/// menu's words `words`.
+#[derive(Debug, Clone, Copy)]
+pub struct Row {
+    pub from: Option<Kind>,
+    pub to: &'static str,
+    pub uses: Option<Uses>,
+    pub when: When,
+    pub words: &'static str,
+}
+
+const fn row(from: Kind, to: &'static str, uses: Uses, when: When, words: &'static str) -> Row {
+    Row { from: Some(from), to, uses: Some(uses), when, words }
+}
+
+const fn never(from: Kind, to: &'static str) -> Row {
+    Row { from: Some(from), to, uses: None, when: When::Always, words: "" }
+}
+
+const fn default(to: &'static str, uses: Option<Uses>) -> Row {
+    Row { from: None, to, uses, when: When::Always, words: "" }
+}
+
+/// The table: the pairs that make something of their own first, then each
+/// kind's default. The first row that matches the pair and holds decides.
+pub const TABLE: &[Row] = &[
+    // From a message.
+    row(Kind::Mail, "task", Uses::Message, When::Always, "add-task"),
+    never(Kind::Mail, "mail"),
+    row(Kind::Mail, "note", Uses::Message, When::Always, "add-note"),
+    row(Kind::Mail, "contact", Uses::Sender, When::SenderUnknown, "add-contact-sender"),
+    row(Kind::Mail, "client", Uses::Sender, When::Sender, "add-client-sender"),
+    row(Kind::Mail, "paper", Uses::Attachment, When::Attachment, "add-paper-attachment"),
+    row(Kind::Mail, "contract", Uses::Message, When::Always, "add-contract"),
+    row(Kind::Mail, "movement", Uses::Message, When::Always, "add-movement-message"),
+    row(Kind::Mail, "invoice", Uses::Sender, When::Sender, "add-invoice-sender"),
+    row(Kind::Mail, "rule", Uses::Message, When::Rule, "add-rule-message"),
+    // From a contact.
+    row(Kind::Contact, "task", Uses::Contact, When::Always, "add-task"),
+    row(Kind::Contact, "mail", Uses::Contact, When::Address, "add-mail-contact"),
+    row(Kind::Contact, "event", Uses::Tie, When::Always, "add-event"),
+    row(Kind::Contact, "person", Uses::Contact, When::Always, "add-person-contact"),
+    row(Kind::Contact, "client", Uses::Contact, When::Always, "add-client-contact"),
+    row(Kind::Contact, "contract", Uses::Contact, When::Always, "add-contract"),
+    row(Kind::Contact, "invoice", Uses::Contact, When::Address, "add-invoice-contact"),
+    // From a client.
+    row(Kind::Client, "invoice", Uses::Client, When::Always, "add-invoice-client"),
+    // From an event.
+    row(Kind::Event, "task", Uses::Event, When::Always, "add-task-event"),
+    row(Kind::Event, "note", Uses::Event, When::Always, "add-note"),
+    row(Kind::Event, "mail", Uses::Event, When::Always, "add-mail"),
+    // From a task.
+    never(Kind::Task, "task"),
+    row(Kind::Task, "event", Uses::Task, When::Always, "add-event"),
+    row(Kind::Task, "mail", Uses::Task, When::Always, "add-mail"),
+    row(Kind::Task, "time", Uses::Task, When::Always, "add-time-task"),
+    // From a note.
+    never(Kind::Note, "note"),
+    row(Kind::Note, "mail", Uses::Note, When::Always, "add-mail"),
+    // From a project.
+    row(Kind::Project, "task", Uses::Project, When::Always, "add-task"),
+    row(Kind::Project, "time", Uses::Project, When::Always, "add-time-project"),
+    // Each kind's default.
+    default("task", Some(Uses::Title)),
+    default("event", Some(Uses::Title)),
+    default("mail", Some(Uses::Title)),
+    default("note", Some(Uses::Title)),
+    default("contact", Some(Uses::Tie)),
+    default("person", Some(Uses::Tie)),
+    // A client is a billing profile until the clients' store adopts it: it has
+    // no address to tie to, and is found again by its mail address, so it is
+    // made only from someone to bill (a message's sender, a contact).
+    default("client", None),
+    default("project", Some(Uses::Title)),
+    default("paper", Some(Uses::Title)),
+    default("contract", Some(Uses::Title)),
+    default("movement", Some(Uses::Title)),
+    default("budget", Some(Uses::Title)),
+    // An invoice draft has no address before it is issued: it is tied by
+    // its client alone, so it is made only from a client to bill.
+    default("invoice", None),
+    default("supply", Some(Uses::Title)),
+    default("bookmark", Some(Uses::Title)),
+    default("site", Some(Uses::Tie)),
+    // Time spent has no address of its own: it is tied by its task or its project alone.
+    default("time", None),
+    // A rule starts from a message only (its existing "Make a rule from this…").
+    default("rule", None),
+];
+
+/// What the thing open has, as far as the table asks (`When`).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(default)]
+pub struct Facts {
+    /// A message with a sender's address.
+    pub sender: bool,
+    /// That sender is one of your contacts.
+    pub sender_known: bool,
+    /// A message with an attachment.
+    pub attachment: bool,
+    /// A rule can start from that message.
+    pub rule: bool,
+    /// A contact with a mail address.
+    pub address: bool,
+}
+
+impl When {
+    fn holds(self, facts: &Facts) -> bool {
+        match self {
+            When::Always => true,
+            When::Sender => facts.sender,
+            When::SenderUnknown => facts.sender && !facts.sender_known,
+            When::Attachment => facts.attachment,
+            When::Rule => facts.rule,
+            When::Address => facts.address,
+        }
+    }
+}
+
+/// One entry of the menu: the kind to make, what it is made from, its words' id.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Offer {
+    pub kind: &'static str,
+    pub uses: Uses,
+    pub words: String,
+}
+
+/// What `to` is made from, from a thing of kind `from` with these facts;
+/// None when it is not made from it.
+pub fn recipe(from: Kind, to: &str, facts: &Facts) -> Option<Offer> {
+    let row = TABLE.iter().find(|r| r.to == to && r.from.is_none_or(|k| k == from) && r.when.holds(facts))?;
+    let uses = row.uses?;
+    let words = if row.words.is_empty() { format!("add-{to}") } else { row.words.to_string() };
+    Some(Offer { kind: TARGETS.iter().copied().find(|t| *t == to)?, uses, words })
+}
+
+/// Everything Add… offers from a thing of kind `from`, in the menu's order.
+pub fn offers(from: Kind, facts: &Facts) -> Vec<Offer> {
+    TARGETS.iter().filter_map(|to| recipe(from, to, facts)).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::i18n::Translator;
+
+    fn ids(offers: &[Offer]) -> Vec<&'static str> {
+        offers.iter().map(|o| o.kind).collect()
+    }
+
+    /// Every kind Sioul ties is either made by Add… or named in `NEVER` with
+    /// why: a kind added to `links::Kind` later fails here until it has its row.
+    #[test]
+    fn every_kind_is_made_or_said_never() {
+        for kind in crate::links::object_kinds() {
+            let id = crate::chain::kind_id(kind);
+            assert!(TARGETS.contains(&id) || NEVER.iter().any(|(k, _)| *k == kind), "{id} has no row in Add…'s table and no reason in NEVER");
+            assert!(!(TARGETS.contains(&id) && NEVER.iter().any(|(k, _)| *k == kind)), "{id} is both made and never made");
+        }
+        // Each target has its default: a pair the table does not name still has an answer.
+        for to in TARGETS {
+            assert!(TABLE.iter().any(|r| r.from.is_none() && r.to == to), "{to} has no default");
+        }
+    }
+
+    /// From a message: every kind but a message (Reply makes that), its
+    /// sender as a contact only when unknown, its attachment as a paper when it has one.
+    #[test]
+    fn a_message_offers_every_kind_but_a_reply() {
+        let facts = Facts { sender: true, sender_known: false, attachment: true, rule: true, address: false };
+        let offered = offers(Kind::Mail, &facts);
+        assert_eq!(ids(&offered), vec!["task", "event", "note", "contact", "person", "client", "project", "paper", "contract", "movement", "budget", "invoice", "supply", "bookmark", "site", "rule"]);
+        let of = |kind: &str| offered.iter().find(|o| o.kind == kind).cloned().unwrap();
+        assert_eq!((of("contact").uses, of("contact").words.as_str()), (Uses::Sender, "add-contact-sender"));
+        assert_eq!((of("paper").uses, of("paper").words.as_str()), (Uses::Attachment, "add-paper-attachment"));
+        assert_eq!(of("event").uses, Uses::Title);
+        assert_eq!(of("person").uses, Uses::Tie);
+        // A known sender: a contact is still offered, blank and tied; no attachment, the paper its subject.
+        let plain = offers(Kind::Mail, &Facts { sender: true, sender_known: true, ..Facts::default() });
+        let of = |kind: &str| plain.iter().find(|o| o.kind == kind).cloned().unwrap();
+        assert_eq!((of("contact").uses, of("contact").words.as_str()), (Uses::Tie, "add-contact"));
+        assert_eq!((of("paper").uses, of("paper").words.as_str()), (Uses::Title, "add-paper"));
+        assert!(!ids(&plain).contains(&"rule"));
+        // No sender: nobody to bill.
+        assert!(!ids(&offers(Kind::Mail, &Facts::default())).contains(&"invoice"));
+    }
+
+    /// A pair the table does not name takes its kind's default: the title
+    /// and the tie, or the tie alone for a kind named after someone.
+    #[test]
+    fn a_pair_not_named_takes_the_default() {
+        let offered = offers(Kind::Supply, &Facts::default());
+        assert_eq!(ids(&offered), vec!["task", "event", "mail", "note", "contact", "person", "project", "paper", "contract", "movement", "budget", "supply", "bookmark", "site"]);
+        assert!(offered.iter().all(|o| o.words == format!("add-{}", o.kind)));
+        assert_eq!(recipe(Kind::Supply, "task", &Facts::default()).unwrap().uses, Uses::Title);
+        assert_eq!(recipe(Kind::Supply, "person", &Facts::default()).unwrap().uses, Uses::Tie);
+        assert!(recipe(Kind::Supply, "client", &Facts::default()).is_none());
+        // Time spent from a task or a project only; a task never from a task, a note never from a note.
+        assert_eq!(recipe(Kind::Task, "time", &Facts::default()).unwrap().uses, Uses::Task);
+        assert_eq!(recipe(Kind::Project, "time", &Facts::default()).unwrap().uses, Uses::Project);
+        assert!(recipe(Kind::Task, "task", &Facts::default()).is_none());
+        assert!(recipe(Kind::Note, "note", &Facts::default()).is_none());
+        assert!(recipe(Kind::Client, "invoice", &Facts::default()).is_some());
+        assert!(recipe(Kind::Contact, "invoice", &Facts { address: true, ..Facts::default() }).is_some());
+        assert!(recipe(Kind::Contact, "invoice", &Facts::default()).is_none());
+    }
+
+    /// Every entry's words are in every language Sioul speaks.
+    #[test]
+    fn every_entry_has_its_words() {
+        let all = Facts { sender: true, sender_known: false, attachment: true, rule: true, address: true };
+        for (language, _) in crate::i18n::LANGUAGES {
+            let say = Translator::new(language);
+            for from in crate::links::object_kinds() {
+                for facts in [all.clone(), Facts::default()] {
+                    for offer in offers(from, &facts) {
+                        assert!(say.own(&offer.words).is_some(), "{language} lacks {}", offer.words);
+                    }
+                }
+            }
+        }
+    }
+}
