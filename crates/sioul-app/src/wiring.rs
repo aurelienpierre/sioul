@@ -533,9 +533,9 @@ fn place_of(source: &readers::Source, names: &words::Names) -> (String, String, 
             format!("budget:{}", source.budget),
             say("rules-place-budget", &[("budget", named(&names.budgets, &source.budget))]),
             say("rules-kept-budget", &[("budget", named(&names.budgets, &source.budget))]),
-            // No page changes these yet: no door promised, the card says so (design of 11 December, B2).
-            None,
-            String::new(),
+            // The budget's details list them, read-only, under Mail that counts here, until they are folded.
+            Some(Open { kind: "budget".into(), uri: format!("sioul:budget/{}", source.budget), key: source.budget.clone() }),
+            tr().text("rules-open-budget", None),
         ),
         "mail-filters" => ("filters".into(), tr().text("rules-place-filters", None), tr().text("rules-kept-filters", None), Some(Open { kind: "mail-settings:mail.filter".into(), uri: String::new(), key: String::new() }), tr().text("rules-open-filters", None)),
         "topics" => (

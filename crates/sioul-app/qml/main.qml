@@ -1108,6 +1108,9 @@ SioulWindow {
         // you are, when it reads (the unified agenda, part 4); else its page.
         else if (window.openDated(item, fromCard))
             return
+        // A budget named by its address (a budget's rule on the Rules page): its details.
+        else if (item.kind === "budget" && item.key && item.uri === "sioul:budget/" + item.key)
+            window.openPage("budget", item.key)
         else if (item.kind === "budget")
             window.page = 9
         else if (item.kind === "paper") {
