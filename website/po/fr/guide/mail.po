@@ -243,8 +243,8 @@ msgstr "**falsifié** : le domaine dit qu’il ne l’a pas envoyé, et demand
 
 #. paragraph
 #: docs/guide/mail.md:74
-msgid "A message that borrows the name of a bank, a public service or your own domain, even written with lookalike letters, is set aside as well. Hovering over the shield beside the sender shows each check ([how a sender is checked](#how-a-sender-is-checked))."
-msgstr "Un courriel qui emprunte le nom d’une banque, d’un service public ou de votre propre domaine, même écrit avec des lettres qui se ressemblent, est mis de côté lui aussi. Survoler le bouclier à côté de l’expéditeur montre chaque vérification ([comment un expéditeur est vérifié](#how-a-sender-is-checked))."
+msgid "A message that borrows the name of a bank, a public service or your own domain, even written with lookalike letters, is set aside as well. The shield beside the sender says it alone, with no word beside the address: hovering over it shows its word and each check, and a screen reader reads them ([how a sender is checked](#how-a-sender-is-checked))."
+msgstr "Un courriel qui emprunte le nom d’une banque, d’un service public ou de votre propre domaine, même écrit avec des lettres qui se ressemblent, est mis de côté lui aussi. Le bouclier à côté de l’expéditeur le dit seul, sans mot à côté de l’adresse : le survoler montre son mot et chaque vérification, et un lecteur d’écran les lit ([comment un expéditeur est vérifié](#how-a-sender-is-checked))."
 
 #. paragraph
 #: docs/guide/mail.md:76

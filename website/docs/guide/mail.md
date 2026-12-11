@@ -71,7 +71,7 @@ A message opens on the right; the folders fold away while you read.
 - **not verified**: nothing proves it either way, and the reason is said;
 - **forged**: the domain says it did not send it, and asks that such mail be kept apart. Forged mail is set aside on the Porch, with the reason, and never deleted.
 
-A message that borrows the name of a bank, a public service or your own domain, even written with lookalike letters, is set aside as well. Hovering over the shield beside the sender shows each check ([how a sender is checked](#how-a-sender-is-checked)).
+A message that borrows the name of a bank, a public service or your own domain, even written with lookalike letters, is set aside as well. The shield beside the sender says it alone, with no word beside the address: hovering over it shows its word and each check, and a screen reader reads them ([how a sender is checked](#how-a-sender-is-checked)).
 
 **Then its text, shown safely.** HTML mail keeps its paragraphs, lists, bold text and links, and nothing else: no pictures, no styles, no scripts. Nothing loads from the network and nothing runs, so no tracking picture learns that you opened the message. Earlier messages that a reply quotes are folded under **Show the earlier messages**; a signature is dimmed.
 

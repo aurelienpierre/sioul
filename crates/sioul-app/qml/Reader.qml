@@ -90,6 +90,8 @@ Panel {
     // The recipients, each name apart from its address; from the joined words where none are given.
     readonly property var toPeople: reader.reading ? reader.reading.to_people || reader.reading.to.map(t => ({ name: "", address: t })) : []
     readonly property var ccPeople: reader.reading ? reader.reading.cc_people || reader.reading.cc.map(t => ({ name: "", address: t })) : []
+    // What the shield says: the check's word, then what each check found (`view::checks`).
+    readonly property string shieldWords: [reader.item && reader.item.trust ? reader.item.trust : "", reader.reading ? reader.reading.checks || "" : ""].filter(w => w !== "").join("\n")
     // The invitation the message carries, if any.
     property var invite: null
     // The sender's contact, by file; empty when the sender is not one.
@@ -772,10 +774,13 @@ Panel {
                                 source: reader.reading && reader.reading.face ? reader.reading.face : ""
                                 name: reader.reading ? reader.reading.from_name || reader.reading.from_address.split("@")[0] : ""
                             }
+                            // The sender's check, by the shield alone: its word ("verified", "not
+                            // verified") first in its tip and its accessible name, then each check.
                             Icon {
+                                objectName: "readerShield"
                                 visible: reader.item === null || reader.item.trust_level !== "own"
                                 iconName: reader.item ? reader.trustIcon(reader.item.trust_level) : "security-medium"
-                                tip: reader.reading ? reader.reading.checks : ""
+                                tip: reader.shieldWords
                             }
                             // What the message says of itself is plain text: a "<" opens no tag.
                             // Selectable, and copied by its menu (PersonText.qml).
@@ -797,27 +802,17 @@ Panel {
                                 tip: reader.sioul.text("ui-flagged")
                             }
                         }
-                        RowLayout {
+                        // The address in the colour of its check; the shield beside the name says
+                        // the check itself ("verified"), in its tip and to a screen reader.
+                        PersonText {
+                            objectName: "readerAddress"
                             Layout.fillWidth: true
-                            spacing: 0
-
-                            PersonText {
-                                objectName: "readerAddress"
-                                Layout.maximumWidth: parent.width
-                                sioul: reader.sioul
-                                theme: reader.theme
-                                name: reader.sender.name
-                                address: reader.sender.address
-                                text: reader.reading ? reader.reading.from_address : ""
-                                color: reader.item ? reader.trustColor(reader.item.trust_level) : reader.theme.muted
-                            }
-                            Label {
-                                Layout.fillWidth: true
-                                text: reader.item && reader.item.trust ? "  ·  " + reader.item.trust : ""
-                                textFormat: Text.PlainText
-                                color: reader.item ? reader.trustColor(reader.item.trust_level) : reader.theme.muted
-                                elide: Text.ElideRight
-                            }
+                            sioul: reader.sioul
+                            theme: reader.theme
+                            name: reader.sender.name
+                            address: reader.sender.address
+                            text: reader.reading ? reader.reading.from_address : ""
+                            color: reader.item ? reader.trustColor(reader.item.trust_level) : reader.theme.muted
                         }
                         // Sent and not delivered (9 December 2026): the delivery report tied to it
                         // (the preset "A delivery report is said on the message sent"), one tap away.
