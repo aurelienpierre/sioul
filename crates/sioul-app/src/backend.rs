@@ -6123,10 +6123,14 @@ fn remote_pictures(shown: &view::MessageView) -> (Vec<String>, bool) {
 /// `message_json`, before it is JSON.
 /// The start of a message's text for its row's tooltip (MailPage.qml): read
 /// from its file kept here, as plain text (`reading::start_of`); never asked
-/// of its server, nothing decrypted, nothing fetched.
+/// of its server, nothing decrypted, nothing fetched. A hostile message's
+/// words stay its own: nothing, whatever the window asks (review S5).
 fn message_start(key: &str) -> String {
     let not_here = || tr().text("mail-start-not-here", None);
     let Some((_, file)) = mail::locate(key) else { return not_here() };
+    if World::load().judge(key).is_none_or(|(_, triaged)| triaged.lane == sioul_core::porch::Lane::Hostile) {
+        return String::new();
+    }
     let Ok(raw) = crate::files::read(&file) else { return not_here() };
     match sioul_core::reading::start_of(&raw) {
         sioul_core::reading::Start::Words(words) => words,

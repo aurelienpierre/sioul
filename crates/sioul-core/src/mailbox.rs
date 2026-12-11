@@ -567,6 +567,31 @@ fn hostile(account: &str, path: &Path, world: &World) -> bool {
     found
 }
 
+/// A hostile message's row in Sioul's words: "Someone at example.org", and a
+/// subject that says nothing of its own.
+fn hostile_words(card: &Card, tr: &Translator) -> (String, String) {
+    let mut args = i18n::args();
+    let who = card.sender_domain().map_or_else(
+        || tr.text("hostile-someone", None),
+        |d| {
+            args.set("domain", d.to_string());
+            tr.text("hostile-someone-at", Some(&args))
+        },
+    );
+    (who, tr.text("hostile-subject", None))
+}
+
+/// A folder's row of a shielded address (`account`), judged as the
+/// mailbox's: from someone not let in, and hostile (`hostile`). Its words in
+/// Sioul's (`hostile_words`) when it is, None otherwise (review S5).
+pub fn hostile_row(world: &World, account: &str, path: &Path, tr: &Translator) -> Option<(String, String)> {
+    if !hostile(account, path, world) {
+        return None;
+    }
+    let card = maildir::read_one(path)?;
+    (!knows(world, &card)).then(|| hostile_words(&card, tr))
+}
+
 /// A message's topic (`topics::rules::topic_of`): its sender counts when
 /// Sioul's checks authenticate it and it is not yours; its folders as read,
 /// its sender's cards' categories.
@@ -1027,15 +1052,7 @@ fn page_of_windows(addresses: &[Address], world: &World, ask: &Ask, hidden: &BTr
         let at = jiff::Timestamp::from_second(first.sent).map(|t| t.to_zoned(zone.clone())).unwrap_or_else(|_| jiff::Timestamp::UNIX_EPOCH.to_zoned(zone.clone()));
         let mut subject = item.subject.clone();
         if hostile {
-            let mut args = i18n::args();
-            who = card.sender_domain().map_or_else(
-                || tr.text("hostile-someone", None),
-                |d| {
-                    args.set("domain", d.to_string());
-                    tr.text("hostile-someone-at", Some(&args))
-                },
-            );
-            subject = tr.text("hostile-subject", None);
+            (who, subject) = hostile_words(&card, tr);
         }
         // Sent and not delivered: the report tied to it (`World::undelivered`).
         let undelivered = world.undelivered.get(&uri).cloned().unwrap_or_default();

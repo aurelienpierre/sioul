@@ -2342,7 +2342,7 @@ Item {
             key: item.key, keys: "", uri: item.uri || "", account: item.account || page.account, folder: item.folder || page.folder, role: item.role || "",
             who: item.who || "", address: item.address || "", subject: item.subject || "", day: "", time: item.date || "",
             unread: item.unread === true, read: item.read === true, flagged: item.flagged === true, answered: item.answered === true,
-            attachments: item.attachments === true, hostile: false, trust_level: item.trust_level || "",
+            attachments: item.attachments === true, hostile: item.hostile === true, trust_level: item.trust_level || "",
             trust: item.trust || "", checks: item.checks || "", spam: item.spam || "", flag: "", marks: "", server: item.server === true, place: item.place || "",
             topic: item.topic || "", topic_id: item.topic_id || "", topic_why: item.topic_why || "", topic_from: item.topic_from || "",
             thread: item.thread || "", size: item.size || 1, member: item.member === true, face: item.face || "",

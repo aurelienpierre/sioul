@@ -1803,6 +1803,11 @@ pub struct MailItem {
     /// folder's rows only, never a doubt of Sioul's there; none for most.
     #[serde(flatten)]
     pub topic: RowTopic,
+    /// A shielded address's hostile message, as the mailbox's rows judge it
+    /// (`mailbox::hostile_row`): its words kept to itself, who wrote and its
+    /// subject said in Sioul's words, its text never asked for (review S5).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub hostile: bool,
 }
 
 /// A row's topic: its name and id, why it has it (`mailbox::why_word`) and,
@@ -2020,6 +2025,7 @@ pub fn mail_item(card: &Card, role: Role, own: bool, flags: &str, trusted_ids: &
         undelivered: String::new(),
         spam: String::new(),
         topic: RowTopic::default(),
+        hostile: false,
     }
 }
 
@@ -2281,7 +2287,7 @@ mod tests {
         let row = |key: &str, unread: bool| MailItem {
             key: key.into(), who: String::new(), address: String::new(), subject: key.into(), date: String::new(),
             unread, flagged: false, answered: false, attachments: false, trust_level: "own", trust: String::new(),
-            checks: String::new(), thread: String::new(), size: 1, member: false, face: String::new(), uri: String::new(), undelivered: String::new(), spam: String::new(), topic: RowTopic::default(),
+            checks: String::new(), thread: String::new(), size: 1, member: false, face: String::new(), uri: String::new(), undelivered: String::new(), spam: String::new(), topic: RowTopic::default(), hostile: false,
         };
         let ids = |own: &str, parent: &str| {
             let mut v = vec![own.to_string()];

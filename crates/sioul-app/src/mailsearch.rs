@@ -316,6 +316,7 @@ fn empty_item(path: &Path) -> view::MailItem {
         undelivered: String::new(),
         spam: String::new(),
         topic: view::RowTopic::default(),
+        hostile: false,
     }
 }
 

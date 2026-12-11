@@ -759,6 +759,11 @@ Item {
             page.askStart({ key: "y", server: true })
             page.askStart({ key: "z", hostile: true })
             compare(page.startOf({ key: "z", hostile: true }), "")
+            // A folder's hostile row (review S5): its flag kept through the row's shape, nothing asked.
+            const hostileRow = page.folderRowOf({ key: "h", who: "Someone at example.org", hostile: true })
+            verify(hostileRow.hostile)
+            page.askStart(hostileRow)
+            compare(page.startOf(hostileRow), "")
             fakeWindow.compact = true
             page.askStart({ key: "w" })
             fakeWindow.compact = false

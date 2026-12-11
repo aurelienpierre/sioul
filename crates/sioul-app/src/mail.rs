@@ -845,10 +845,21 @@ pub(crate) fn views(shared: &Shared) -> MailViews {
         // Each row's topic, as the mailbox's rows say it: read once a look, when there are topics.
         let topics = (!config.topics.is_empty()).then(|| sioul_core::topics::rules::Lookup::load(&config));
         let mut listed = view::folder(account, folder, cards, &trusted, &config.own_domains(), &sioul_core::words::Words::of(&config), open.rows, &open.query, tr(), sent, &flags, topics.as_ref());
-        // Each row's picture; asked of the web only for mail neither spam nor forged.
+        // A shielded address's hostile mail, as the mailbox's rows say it: its words kept
+        // to itself, its text never asked for (review S5).
+        if account.shield && matches!(listed.role, Role::Inbox | Role::Other | Role::Archive | Role::All) {
+            let now = sioul_core::zone::now();
+            let world = sioul_core::mailbox::World::load(&config, crate::hours::attention_at(&crate::hours::mode_at(&now), &now));
+            for item in listed.items.iter_mut().filter(|i| i.trust_level != "own") {
+                if let Some((who, subject)) = sioul_core::mailbox::hostile_row(&world, &account.id, Path::new(&item.key), tr()) {
+                    (item.who, item.subject, item.address, item.hostile) = (who, subject, String::new(), true);
+                }
+            }
+        }
+        // Each row's picture; asked of the web only for mail neither spam, forged nor hostile.
         let faces = crate::faces::faces(shared);
         for item in &mut listed.items {
-            let asks = crate::faces::asks(&item.spam, item.trust_level, false, listed.role);
+            let asks = crate::faces::asks(&item.spam, item.trust_level, item.hostile, listed.role);
             item.face = crate::faces::row_picture(shared, &faces, &item.address, asks, &item.key, item.trust_level);
         }
         // Sent and not delivered: the report tied to it (`view::undelivered`).
