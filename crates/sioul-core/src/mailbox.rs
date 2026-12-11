@@ -402,6 +402,8 @@ pub struct Row {
     pub trust_level: &'static str,
     /// Its trust in words ("Signed by example.org"; why it is forged).
     pub trust: String,
+    /// What each check said, one per line: the row's shield's tip, as the reader's.
+    pub checks: String,
     /// Its quiet word when it is spam ("probably spam"), else "".
     pub spam: String,
     /// The quiet word of a message that stays in All: your provider's on
@@ -1059,6 +1061,7 @@ fn page_of_windows(addresses: &[Address], world: &World, ask: &Ask, hidden: &BTr
             trust_level: item.trust_level,
             // Its trust in words: forged mail's mark, and the reader's sender line.
             trust: item.trust.clone(),
+            checks: item.checks.clone(),
             spam: spam.clone().unwrap_or_default(),
             flag: flag.unwrap_or_default(),
             hostile,

@@ -334,6 +334,9 @@ struct RowOut<'a> {
     trust_level: &'a str,
     #[serde(skip_serializing_if = "str::is_empty")]
     trust: &'a str,
+    /// What each check said, one per line: the shield's tip.
+    #[serde(skip_serializing_if = "str::is_empty")]
+    checks: &'a str,
     #[serde(skip_serializing_if = "str::is_empty")]
     spam: &'a str,
     /// Flagged probably not spam where it lies: its word (`mailbox::Row::flag`).
@@ -474,6 +477,7 @@ fn page_texts(page: &sioul_core::mailbox::Page, ask: &sioul_core::mailbox::Ask, 
                     hostile: r.hostile,
                     trust_level: r.trust_level,
                     trust: &r.trust,
+                    checks: &r.checks,
                     spam: &r.spam,
                     flag: &r.flag,
                     marks: r.marks.iter().map(|m| place(&m.account)).collect::<Vec<_>>().join(","),

@@ -298,6 +298,8 @@ Item {
     // address said by the accent on its left edge (Theme.qml's `accents`), its name
     // to screen readers.
     readonly property bool mixed: page.accounts.length > 1 && (page.boxListed || page.searchOpen)
+    // A row's left edge in its address's colour: where addresses mix, and in one address's folder.
+    readonly property bool edged: page.mixed || !page.boxListed
 
     // An address's accent by its id; transparent for one unknown here.
     function accentOf(account) {
@@ -395,7 +397,7 @@ Item {
             trust: row.trust || "", spam: row.spam || "", flag: row.flag || "", marks: row.marks || "", server: false,
             topic: row.topic || "", topic_id: row.topic_id || "", topic_why: row.topic_why || "", topic_from: row.topic_from || "",
             thread: row.thread || "", size: row.size || 1, member: row.member === true, face: row.face || "",
-            undelivered: row.undelivered || ""
+            undelivered: row.undelivered || "", checks: row.checks || "", place: ""
         }
     }
 
@@ -1678,7 +1680,7 @@ Item {
 
                 view: list
                 // The mailbox draws its own rows (`boxList`): none made here meanwhile.
-                source: page.boxListed ? [] : page.folderItems
+                source: page.boxListed ? [] : page.folderItems.map(page.folderRowOf)
                 scope: [page.boxListed, page.searchOpen, page.account, page.folder, page.query]
             }
             ListView {
@@ -1712,234 +1714,9 @@ Item {
                     }
                 }
 
-                delegate: ItemDelegate {
-                    id: row
-
-                    required property var modelData
-                    required property int index
-                    readonly property bool chosen: page.selected[row.modelData.key] === true
-                    readonly property bool threadOpen: page.threadsOpen[row.modelData.thread] === true
-
-                    // Folded inside its conversation: no room taken.
-                    visible: page.rowShown(row.modelData)
-                    height: visible ? implicitHeight : 0
-                    width: list.width - 12
-                    highlighted: page.sameMessage(page.openKey, row.modelData.key) || row.chosen
-                    // Its words for screen readers: the row has no text of its own; its address where several mix.
-                    Accessible.name: [page.mixed ? page.accountTitle(row.modelData.account) : "", row.modelData.who, row.modelData.subject].concat(page.rowMarkWords(row.modelData)).concat([row.modelData.date]).filter(t => !!t).join(", ")
-                    padding: 10
-                    leftPadding: row.modelData.member ? 40 : 10
-                    topInset: 1
-                    bottomInset: 1
-                    ToolTip.visible: row.modelData.server === true && row.hovered
-                    ToolTip.text: page.sioul.text("search-on-server-tip")
-                    ToolTip.delay: 800
-                    Keys.onReturnPressed: page.clickRow(row.index, row.modelData.key, 0)
-                    Keys.onEnterPressed: page.clickRow(row.index, row.modelData.key, 0)
-                    // The keyboard's way to the row's menu ("Move to…" among it): the Menu key, Shift+F10.
-                    Keys.onPressed: event => {
-                        if (event.key === Qt.Key_Menu || (event.key === Qt.Key_F10 && (event.modifiers & Qt.ShiftModifier))) {
-                            row.Window.window.menuAt = row.mapToItem(null, 24, row.height / 2)
-                            rowMenu.now().show(row.modelData, row.index)
-                            event.accepted = true
-                        }
-                    }
-
-                    background: Rectangle {
-                        color: row.chosen ? page.theme.hover : row.highlighted || row.hovered ? page.theme.surface : "transparent"
-                        radius: page.theme.radius
-                        border.color: row.visualFocus ? page.theme.focus : row.chosen ? page.theme.accent : row.highlighted ? page.theme.line : "transparent"
-                        border.width: row.visualFocus ? 2 : 1
-
-                        AccountEdge {
-                            visible: page.mixed && !!row.modelData.account
-                            color: page.accentOf(row.modelData.account)
-                        }
-                    }
-
-                    TapHandler {
-                        acceptedButtons: Qt.LeftButton
-                        onTapped: page.clickRow(row.index, row.modelData.key, point.modifiers)
-                    }
-                    // On a touch screen, the menu comes at a long press; letting go then opens nothing.
-                    onPressAndHold: {
-                        row.Window.window.menuAt = row.mapToItem(null, row.pressX, row.pressY)
-                        rowMenu.now().show(row.modelData, row.index)
-                    }
-                    TapHandler {
-                        acceptedButtons: Qt.RightButton
-                        // A touch has no buttons: on a touch screen, the row's long press.
-                        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-                        onTapped: rowMenu.now().show(row.modelData, row.index)
-                    }
-                    // Dragged sideways, towards the folders: the row, or the selection it is in.
-                    // With a mouse only: on a touch screen a drag scrolls the list.
-                    DragHandler {
-                        id: dragger
-
-                        target: null
-                        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-                        grabPermissions: PointerHandler.CanTakeOverFromAnything
-                        onActiveChanged: {
-                            if (dragger.active)
-                                page.startDrag(row.modelData.key)
-                            else
-                                page.endDrag()
-                        }
-                        onCentroidChanged: {
-                            if (dragger.active) {
-                                const at = row.mapToItem(page, dragger.centroid.position.x, dragger.centroid.position.y)
-                                ghost.x = at.x + 12
-                                ghost.y = at.y + 12
-                            }
-                        }
-                    }
-
-                    contentItem: ColumnLayout {
-                        spacing: 3
-
-                        RowLayout {
-                            spacing: 8
-
-                            // A conversation: its size, and the arrow that unfolds it.
-                            ToolButton {
-                                visible: row.modelData.size > 1
-                                Layout.preferredHeight: 22
-                                Layout.preferredWidth: implicitContentWidth + 10
-                                padding: 2
-                                text: page.theme.plain((row.threadOpen ? "▾ " : "▸ ") + row.modelData.size)
-                                font.pixelSize: 12
-                                Accessible.name: page.sioul.textWith("ui-conversation", "n", String(row.modelData.size))
-                                ToolTip.visible: hovered
-                                ToolTip.text: page.theme.plain(page.sioul.textWith("ui-conversation", "n", String(row.modelData.size)))
-                                ToolTip.delay: 400
-                                onClicked: page.threadsOpen = page.toggle(page.threadsOpen, row.modelData.thread, !row.threadOpen)
-                            }
-                            Face {
-                                objectName: "rowFace"
-                                theme: page.theme
-                                size: 24
-                                source: row.modelData.face || ""
-                                name: page.faceName(row.modelData)
-                            }
-                            // Unread: a small dot, not bold.
-                            Rectangle {
-                                Layout.preferredWidth: 7
-                                Layout.preferredHeight: 7
-                                radius: 3.5
-                                color: row.modelData.unread ? page.theme.accent : "transparent"
-                            }
-                            Icon {
-                                visible: row.modelData.trust_level !== "own"
-                                iconName: row.modelData.trust_level === "verified" ? "security-high" : row.modelData.trust_level === "forged" ? "security-low" : "security-medium"
-                                size: 16
-                                tip: row.modelData.checks
-                            }
-                            // A message's own words are plain text: a "<" opens no tag, loads nothing.
-                            Label {
-                                Layout.fillWidth: true
-                                text: row.modelData.who
-                                textFormat: Text.PlainText
-                                elide: Text.ElideRight
-                                color: row.modelData.trust_level === "own" && row.modelData.member ? page.theme.muted : page.theme.text
-                            }
-                            Icon {
-                                visible: row.modelData.flagged
-                                iconName: "mail-flag"
-                                size: 16
-                            }
-                            Icon {
-                                visible: row.modelData.answered
-                                iconName: "mail-replied"
-                                size: 16
-                            }
-                            Icon {
-                                visible: row.modelData.attachments
-                                iconName: "mail-attachment"
-                                size: 16
-                            }
-                            Label {
-                                text: row.modelData.date
-                                textFormat: Text.PlainText
-                                color: page.theme.muted
-                                font.pixelSize: 13
-                            }
-                        }
-                        RowLayout {
-                            Layout.fillWidth: true
-                            Layout.leftMargin: 15
-                            spacing: 8
-
-                            Label {
-                                Layout.fillWidth: true
-                                // The room left: a long subject is cut, never widens the list.
-                                Layout.preferredWidth: 0
-                                text: row.modelData.subject
-                                textFormat: Text.PlainText
-                                elide: Text.ElideRight
-                                color: page.theme.text
-                            }
-                            // A search's row: where it is ("Inbox · noa@example.com", "… · on the server");
-                            // your filter's flag where it lies, quietly, as the Porch says it ("maybe spam":
-                            // the matrix's "Flag only", decided 3 November 2026), else its topic, as the
-                            // mailbox's rows say it (8 November 2026). One label for all.
-                            Label {
-                                objectName: "folderRowQuiet"
-                                visible: !!(row.modelData.place || row.modelData.spam || row.modelData.topic) && !page.window.compact
-                                Layout.maximumWidth: Math.round(row.width * 0.45)
-                                text: [row.modelData.place || "", row.modelData.spam || row.modelData.topic || ""].filter(t => t !== "").join(" · ")
-                                textFormat: Text.PlainText
-                                elide: Text.ElideMiddle
-                                font.pixelSize: 12
-                                color: page.theme.muted
-                            }
-                            // Sent and not delivered (9 December 2026): its mark, which opens the
-                            // delivery report; made only for such a row.
-                            Loader {
-                                active: !!row.modelData.undelivered
-                                visible: active
-                                sourceComponent: Component {
-                                    ToolButton {
-                                        objectName: "folderRowUndelivered"
-                                        padding: 2
-                                        text: page.sioul.text("mail-undelivered")
-                                        font.pixelSize: 12
-                                        palette.buttonText: page.theme.forged
-                                        Accessible.name: page.sioul.text("mail-undelivered") + ", " + page.sioul.text("mail-undelivered-open")
-                                        ToolTip.visible: hovered
-                                        ToolTip.text: page.sioul.text("mail-undelivered-tip")
-                                        ToolTip.delay: 400
-                                        onClicked: page.openUndelivered(row.modelData)
-                                    }
-                                }
-                            }
-                            // Flagged, or in the junk: your word, Spam or Not spam (on a phone, its
-                            // menu); made only for such a row.
-                            Loader {
-                                active: !page.window.compact && page.settles(row.modelData)
-                                visible: active
-                                sourceComponent: Component {
-                                    SettleButtons {
-                                        item: row.modelData
-                                    }
-                                }
-                            }
-                        }
-                        // On a phone, where it is and the flag go under the subject, whole.
-                        Label {
-                            visible: !!(row.modelData.place || row.modelData.spam || row.modelData.topic) && page.window.compact
-                            Layout.fillWidth: true
-                            Layout.preferredWidth: 0
-                            Layout.leftMargin: 15
-                            text: [row.modelData.place || "", row.modelData.spam || row.modelData.topic || ""].filter(t => t !== "").join(" · ")
-                            textFormat: Text.PlainText
-                            elide: Text.ElideMiddle
-                            font.pixelSize: 12
-                            color: page.theme.muted
-                        }
-                    }
-                }
-
+                // The mailbox's own rows (one row for both lists, 11 December 2026),
+                // each folder row put in their shape (`folderRowOf`).
+                delegate: page.window.compact ? twoLines : oneLine
             }
 
             // The mailbox: its rows under their days, one line each on a
@@ -2532,10 +2309,48 @@ Item {
         id: boxModel
     }
 
-    // Its words for screen readers: a row has no text of its own.
+    // Its words for screen readers: a row has no text of its own. Its address
+    // where several mix; its check's word after who ("forged" is its quiet word).
     function boxRowWords(row) {
-        const marks = row.marks && page.box !== null ? row.marks.split(",").map(i => (page.box.addresses[Number(i)] || {}).title).filter(t => !!t) : []
-        return marks.concat([row.who, row.subject]).concat(page.rowMarkWords(row)).concat([page.quietWord(row), row.time]).filter(t => !!t).join(", ")
+        const marks = row.marks && page.box !== null ? row.marks.split(",").map(i => (page.box.addresses[Number(i)] || {}).title).filter(t => !!t) : page.mixed && row.account ? [page.accountTitle(row.account)] : []
+        const checked = row.trust_level !== "own" && row.trust_level !== "forged" ? row.trust || "" : ""
+        return marks.concat([row.who, checked, row.subject]).concat(page.rowMarkWords(row)).concat([page.rowWord(row), row.time]).filter(t => !!t).join(", ")
+    }
+
+    // A row's own data: the mailbox's ListModel gives its roles, a folder's
+    // array its object (`modelData`).
+    function rowItemOf(model) {
+        return model && model.key !== undefined ? model : model ? model.modelData : null
+    }
+
+    // A folder's or a search's row (`view::MailItem`) in the mailbox's row's
+    // shape (`boxRowOf`): both lists draw it with one row (oneLine, twoLines).
+    function folderRowOf(item) {
+        return {
+            key: item.key, keys: "", uri: item.uri || "", account: item.account || page.account, folder: item.folder || page.folder, role: item.role || "",
+            who: item.who || "", address: item.address || "", subject: item.subject || "", day: "", time: item.date || "",
+            unread: item.unread === true, read: item.read === true, flagged: item.flagged === true, answered: item.answered === true,
+            attachments: item.attachments === true, hostile: false, trust_level: item.trust_level || "",
+            trust: item.trust || "", checks: item.checks || "", spam: item.spam || "", flag: "", marks: "", server: item.server === true, place: item.place || "",
+            topic: item.topic || "", topic_id: item.topic_id || "", topic_why: item.topic_why || "", topic_from: item.topic_from || "",
+            thread: item.thread || "", size: item.size || 1, member: item.member === true, face: item.face || "",
+            undelivered: item.undelivered || ""
+        }
+    }
+
+    // The shield's icon for a check's level, as the reader's (Reader.qml).
+    function trustIcon(level) {
+        return level === "verified" ? "security-high" : level === "forged" ? "security-low" : "security-medium"
+    }
+
+    // The shield's tip and name: its word, then each check, as the reader's.
+    function shieldWords(row) {
+        return row.trust_level === "own" ? "" : [row.trust || "", row.checks || ""].filter(w => w !== "").join("\n")
+    }
+
+    // Its quiet words: where a search found it ("Inbox · noa@example.com"), then its quiet word.
+    function rowWord(row) {
+        return [row.place || "", page.quietWord(row)].filter(t => t !== "").join(" · ")
     }
 
     // What a row's dot and marks show, in words, for its name (accessibility pass 1: the dot
@@ -2576,32 +2391,34 @@ Item {
 
             required property var model
             required property int index
-            readonly property bool chosen: page.selected[boxRow.model.key] === true
+            // Its row: a role of the mailbox's ListModel, or a folder's row as the array holds it.
+            readonly property var item: page.rowItemOf(boxRow.model)
+            readonly property bool chosen: page.selected[boxRow.item.key] === true
             // Narrow (the list beside an open message): who and the time on its first
             // line, the subject under them, as a phone's row, each readable.
             readonly property bool narrow: boxRow.width < 560
 
-            objectName: "mailboxRow:" + boxRow.model.subject
+            objectName: "mailboxRow:" + boxRow.item.subject
             // Folded inside its conversation: no room taken.
-            visible: page.rowShown(boxRow.model)
+            visible: page.rowShown(boxRow.item)
             height: visible ? implicitHeight : 0
-            width: boxList.width - 12
-            highlighted: page.sameMessage(page.openKey, boxRow.model.key) || boxRow.chosen
-            Accessible.name: page.boxRowWords(boxRow.model)
+            width: boxRow.ListView.view ? boxRow.ListView.view.width - 12 : 0
+            highlighted: page.sameMessage(page.openKey, boxRow.item.key) || boxRow.chosen
+            Accessible.name: page.boxRowWords(boxRow.item)
             padding: 6
             // Inside a conversation: a step to the right, under its first.
-            leftPadding: (page.mixed ? 12 : 8) + (boxRow.model.member ? 20 : 0)
+            leftPadding: (page.edged ? 12 : 8) + (boxRow.item.member ? 20 : 0)
             rightPadding: 8
             topInset: 1
             bottomInset: 1
-            Keys.onReturnPressed: page.clickRow(boxRow.index, boxRow.model.key, 0)
-            Keys.onEnterPressed: page.clickRow(boxRow.index, boxRow.model.key, 0)
+            Keys.onReturnPressed: page.clickRow(boxRow.index, boxRow.item.key, 0)
+            Keys.onEnterPressed: page.clickRow(boxRow.index, boxRow.item.key, 0)
             // Space opens it too, as on every other list's row.
-            Keys.onSpacePressed: page.clickRow(boxRow.index, boxRow.model.key, 0)
+            Keys.onSpacePressed: page.clickRow(boxRow.index, boxRow.item.key, 0)
             Keys.onPressed: event => {
                 if (event.key === Qt.Key_Menu || (event.key === Qt.Key_F10 && (event.modifiers & Qt.ShiftModifier))) {
                     boxRow.Window.window.menuAt = boxRow.mapToItem(null, 24, boxRow.height / 2)
-                    rowMenu.now().show(page.boxRows[boxRow.index], boxRow.index)
+                    rowMenu.now().show(page.listItems[boxRow.index], boxRow.index)
                     event.accepted = true
                 }
             }
@@ -2614,28 +2431,28 @@ Item {
 
                 AccountEdge {
                     objectName: "rowEdge"
-                    visible: page.mixed
-                    color: page.accentOf(boxRow.model.account)
+                    visible: page.edged
+                    color: page.accentOf(boxRow.item.account)
                 }
             }
 
             TapHandler {
                 acceptedButtons: Qt.LeftButton
                 onTapped: {
-                    if (point.modifiers === Qt.NoModifier && !page.choosing && page.onUndelivered(boxRow.model, boxRow, point.position.x, point.position.y, ["rowWord"]))
-                        page.openUndelivered(boxRow.model)
+                    if (point.modifiers === Qt.NoModifier && !page.choosing && page.onUndelivered(boxRow.item, boxRow, point.position.x, point.position.y, ["rowWord"]))
+                        page.openUndelivered(boxRow.item)
                     else
-                        page.clickRow(boxRow.index, boxRow.model.key, point.modifiers)
+                        page.clickRow(boxRow.index, boxRow.item.key, point.modifiers)
                 }
             }
             onPressAndHold: {
                 boxRow.Window.window.menuAt = boxRow.mapToItem(null, boxRow.pressX, boxRow.pressY)
-                rowMenu.now().show(page.boxRows[boxRow.index], boxRow.index)
+                rowMenu.now().show(page.listItems[boxRow.index], boxRow.index)
             }
             TapHandler {
                 acceptedButtons: Qt.RightButton
                 acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-                onTapped: rowMenu.now().show(page.boxRows[boxRow.index], boxRow.index)
+                onTapped: rowMenu.now().show(page.listItems[boxRow.index], boxRow.index)
             }
             DragHandler {
                 id: boxDragger
@@ -2645,7 +2462,7 @@ Item {
                 grabPermissions: PointerHandler.CanTakeOverFromAnything
                 onActiveChanged: {
                     if (boxDragger.active)
-                        page.startDrag(boxRow.model.key)
+                        page.startDrag(boxRow.item.key)
                     else
                         page.endDrag()
                 }
@@ -2660,8 +2477,9 @@ Item {
             HoverHandler {
                 id: marksHover
             }
-            ToolTip.visible: marksHover.hovered && boxRow.model.marks.indexOf(",") > 0
-            ToolTip.text: page.theme.plain(page.boxRowWords(boxRow.model))
+            // Several addresses: their names; a search's row found on its server only: so.
+            ToolTip.visible: marksHover.hovered && (boxRow.item.server || boxRow.item.marks.indexOf(",") > 0)
+            ToolTip.text: boxRow.item.server ? page.sioul.text("search-on-server-tip") : page.theme.plain(page.boxRowWords(boxRow.item))
             ToolTip.delay: 900
 
             contentItem: ColumnLayout {
@@ -2674,15 +2492,15 @@ Item {
                     ConversationButton {
                         Layout.preferredHeight: 22
                         Layout.preferredWidth: implicitContentWidth + 10
-                        thread: boxRow.model.thread
-                        size: boxRow.model.size
+                        thread: boxRow.item.thread
+                        size: boxRow.item.size
                     }
                     Face {
                         objectName: "rowFace"
                         theme: page.theme
                         size: 24
-                        source: boxRow.model.face
-                        name: page.faceName(boxRow.model)
+                        source: boxRow.item.face
+                        name: page.faceName(boxRow.item)
                     }
                     // The addresses a message reached are said by the row's left edge and, for
                     // several, its tooltip and screen-reader name: no letters beside the face.
@@ -2691,49 +2509,58 @@ Item {
                         Layout.preferredWidth: 7
                         Layout.preferredHeight: 7
                         radius: 3.5
-                        color: boxRow.model.unread ? page.theme.accent : "transparent"
+                        color: boxRow.item.unread ? page.theme.accent : "transparent"
                     }
                     // A message's own words are plain text: a "<" opens no tag, loads nothing.
                     Label {
                         Layout.fillWidth: boxRow.narrow
                         Layout.preferredWidth: boxRow.narrow ? 0 : Math.round(boxRow.availableWidth * 0.24)
-                        text: boxRow.model.who
+                        text: boxRow.item.who
                         textFormat: Text.PlainText
                         elide: Text.ElideRight
-                        color: boxRow.model.hostile ? page.theme.muted : page.theme.text
+                        color: boxRow.item.hostile ? page.theme.muted : page.theme.text
+                    }
+                    // The sender's check, between who and the subject: the reader's shield,
+                    // its word then each check in its tip and its name for a screen reader.
+                    // Its column kept on what you sent, empty there, so the subjects line up.
+                    Icon {
+                        objectName: "rowShield"
+                        iconName: boxRow.item.trust_level === "own" ? "" : page.trustIcon(boxRow.item.trust_level)
+                        size: 14
+                        tip: page.shieldWords(boxRow.item)
                     }
                     Label {
                         visible: !boxRow.narrow
                         Layout.fillWidth: true
                         // The room left: a long subject is cut, never widens the list.
                         Layout.preferredWidth: 0
-                        text: boxRow.model.subject
+                        text: boxRow.item.subject
                         textFormat: Text.PlainText
                         elide: Text.ElideRight
-                        color: boxRow.model.hostile ? page.theme.muted : page.theme.text
+                        color: boxRow.item.hostile ? page.theme.muted : page.theme.text
                     }
                     // Quiet marks: answered, an attachment, flagged; spam's word, "forged".
                     Icon {
-                        visible: boxRow.model.answered
+                        visible: boxRow.item.answered
                         iconName: "mail-replied"
                         size: 14
                     }
                     Icon {
-                        visible: boxRow.model.attachments
+                        visible: boxRow.item.attachments
                         iconName: "mail-attachment"
                         size: 14
                     }
                     Icon {
-                        visible: boxRow.model.flagged
+                        visible: boxRow.item.flagged
                         iconName: "mail-flag"
                         size: 14
                     }
                     TagChip {
                         objectName: "rowTopicIcon"
-                        visible: !boxRow.narrow && page.topicLook(boxRow.model) !== null && page.topicLook(boxRow.model).icon !== ""
+                        visible: !boxRow.narrow && page.topicLook(boxRow.item) !== null && page.topicLook(boxRow.item).icon !== ""
                         theme: page.theme
                         kind: "topic"
-                        key: boxRow.model.topic_id || ""
+                        key: boxRow.item.topic_id || ""
                         framed: false
                         quiet: true
                         pixelSize: 12
@@ -2741,24 +2568,24 @@ Item {
                     Label {
                         objectName: "rowWord"
                         visible: text !== "" && !boxRow.narrow
-                        text: page.quietWord(boxRow.model)
+                        text: page.rowWord(boxRow.item)
                         textFormat: Text.PlainText
                         font.pixelSize: 12
-                        color: boxRow.model.trust_level === "forged" || boxRow.model.undelivered ? page.theme.forged : page.topicLook(boxRow.model) !== null && page.topicLook(boxRow.model).colour !== "" ? page.theme.tagColour(page.topicLook(boxRow.model).colour) : page.theme.muted
+                        color: boxRow.item.trust_level === "forged" || boxRow.item.undelivered ? page.theme.forged : page.topicLook(boxRow.item) !== null && page.topicLook(boxRow.item).colour !== "" ? page.theme.tagColour(page.topicLook(boxRow.item).colour) : page.theme.muted
                     }
                     // Flagged, or in the junk: your word, Spam or Not spam, the row changing
                     // at once; made only for such a row.
                     Loader {
-                        active: page.settles(boxRow.model) && !boxRow.narrow
+                        active: page.settles(boxRow.item) && !boxRow.narrow
                         visible: active
                         sourceComponent: Component {
                             SettleButtons {
-                                item: page.boxRows[boxRow.index]
+                                item: page.listItems[boxRow.index]
                             }
                         }
                     }
                     Label {
-                        text: boxRow.model.time
+                        text: boxRow.item.time
                         textFormat: Text.PlainText
                         font.pixelSize: 13
                         color: page.theme.muted
@@ -2780,21 +2607,21 @@ Item {
                             Label {
                                 Layout.fillWidth: true
                                 Layout.preferredWidth: 0
-                                text: boxRow.model.subject
+                                text: boxRow.item.subject
                                 textFormat: Text.PlainText
                                 elide: Text.ElideRight
-                                color: boxRow.model.hostile ? page.theme.muted : page.theme.text
+                                color: boxRow.item.hostile ? page.theme.muted : page.theme.text
                             }
                             RowLayout {
-                                visible: narrowWord.text !== "" || page.settles(boxRow.model)
+                                visible: narrowWord.text !== "" || page.settles(boxRow.item)
                                 Layout.fillWidth: true
                                 spacing: 8
 
                                 TagChip {
-                                    visible: page.topicLook(boxRow.model) !== null && page.topicLook(boxRow.model).icon !== ""
+                                    visible: page.topicLook(boxRow.item) !== null && page.topicLook(boxRow.item).icon !== ""
                                     theme: page.theme
                                     kind: "topic"
-                                    key: boxRow.model.topic_id || ""
+                                    key: boxRow.item.topic_id || ""
                                     framed: false
                                     quiet: true
                                     pixelSize: 12
@@ -2805,18 +2632,18 @@ Item {
                                     objectName: "rowWordNarrow"
                                     Layout.fillWidth: true
                                     Layout.preferredWidth: 0
-                                    text: page.quietWord(boxRow.model)
+                                    text: page.rowWord(boxRow.item)
                                     textFormat: Text.PlainText
                                     elide: Text.ElideRight
                                     font.pixelSize: 12
-                                    color: boxRow.model.trust_level === "forged" || boxRow.model.undelivered ? page.theme.forged : page.theme.muted
+                                    color: boxRow.item.trust_level === "forged" || boxRow.item.undelivered ? page.theme.forged : page.theme.muted
                                 }
                                 Loader {
-                                    active: page.settles(boxRow.model)
+                                    active: page.settles(boxRow.item)
                                     visible: active
                                     sourceComponent: Component {
                                         SettleButtons {
-                                            item: page.boxRows[boxRow.index]
+                                            item: page.listItems[boxRow.index]
                                         }
                                     }
                                 }
@@ -2840,30 +2667,31 @@ Item {
 
             required property var model
             required property int index
-            readonly property bool chosen: page.selected[phoneRow.model.key] === true
+            readonly property var item: page.rowItemOf(phoneRow.model)
+            readonly property bool chosen: page.selected[phoneRow.item.key] === true
 
-            objectName: "mailboxRow:" + phoneRow.model.subject
+            objectName: "mailboxRow:" + phoneRow.item.subject
             // Folded inside its conversation: no room taken.
-            visible: page.rowShown(phoneRow.model)
+            visible: page.rowShown(phoneRow.item)
             height: visible ? implicitHeight : 0
-            width: boxList.width
-            highlighted: page.sameMessage(page.openKey, phoneRow.model.key) || phoneRow.chosen
-            Accessible.name: page.boxRowWords(phoneRow.model)
+            width: phoneRow.ListView.view ? phoneRow.ListView.view.width : 0
+            highlighted: page.sameMessage(page.openKey, phoneRow.item.key) || phoneRow.chosen
+            Accessible.name: page.boxRowWords(phoneRow.item)
             padding: 6
             // Inside a conversation: a step to the right, under its first.
-            leftPadding: (page.mixed ? 12 : 8) + (phoneRow.model.member ? 20 : 0)
+            leftPadding: (page.edged ? 12 : 8) + (phoneRow.item.member ? 20 : 0)
             rightPadding: 8
             topInset: 1
             bottomInset: 1
             onClicked: {
-                if (!page.choosing && page.onUndelivered(phoneRow.model, phoneRow, phoneRow.pressX, phoneRow.pressY, ["phoneRowWord"]))
-                    page.openUndelivered(phoneRow.model)
+                if (!page.choosing && page.onUndelivered(phoneRow.item, phoneRow, phoneRow.pressX, phoneRow.pressY, ["phoneRowWord"]))
+                    page.openUndelivered(phoneRow.item)
                 else
-                    page.clickRow(phoneRow.index, phoneRow.model.key, 0)
+                    page.clickRow(phoneRow.index, phoneRow.item.key, 0)
             }
             onPressAndHold: {
                 phoneRow.Window.window.menuAt = phoneRow.mapToItem(null, phoneRow.pressX, phoneRow.pressY)
-                rowMenu.now().show(page.boxRows[phoneRow.index], phoneRow.index)
+                rowMenu.now().show(page.listItems[phoneRow.index], phoneRow.index)
             }
 
             // The address's accent on its left edge, drawn by the background's own
@@ -2872,7 +2700,7 @@ Item {
                 id: phoneBack
 
                 readonly property color fill: phoneRow.chosen ? page.theme.hover : phoneRow.highlighted || phoneRow.pressed ? page.theme.surface : "transparent"
-                readonly property color edge: page.mixed ? page.accentOf(phoneRow.model.account) : phoneBack.fill
+                readonly property color edge: page.edged ? page.accentOf(phoneRow.item.account) : phoneBack.fill
                 readonly property real edgeEnd: 4 / Math.max(4, phoneBack.width)
 
                 objectName: "rowEdge"
@@ -2915,36 +2743,51 @@ Item {
                     anchors.topMargin: 2
                     theme: page.theme
                     size: 36
-                    ring: phoneRow.model.unread
-                    source: phoneRow.model.face
-                    name: page.faceName(phoneRow.model)
+                    ring: phoneRow.item.unread
+                    source: phoneRow.item.face
+                    name: page.faceName(phoneRow.item)
+                }
+                // The sender's check before who wrote, on its line (11 December 2026): the
+                // place it costs least, the subject's line left whole; none on what you sent.
+                Icon {
+                    id: phoneShield
+
+                    objectName: "rowShield"
+                    visible: phoneRow.item.trust_level !== "own"
+                    anchors.left: phoneFace.right
+                    anchors.leftMargin: 8
+                    anchors.verticalCenter: phoneWho.verticalCenter
+                    width: visible ? 14 : 0
+                    iconName: visible ? page.trustIcon(phoneRow.item.trust_level) : ""
+                    size: 14
+                    tip: page.shieldWords(phoneRow.item)
                 }
                 // A message's own words are plain text: a "<" opens no tag, loads nothing.
                 Label {
                     id: phoneWho
 
-                    anchors.left: phoneFace.right
-                    anchors.leftMargin: 8
+                    anchors.left: phoneShield.right
+                    anchors.leftMargin: phoneShield.visible ? 4 : 0
                     anchors.right: phoneTime.left
                     anchors.rightMargin: 8
                     anchors.top: parent.top
                     // Who wrote, plain: the address is the row's left edge.
-                    text: phoneRow.model.who
+                    text: phoneRow.item.who
                     textFormat: Text.PlainText
                     elide: Text.ElideRight
-                    color: phoneRow.model.hostile ? page.theme.muted : page.theme.text
+                    color: phoneRow.item.hostile ? page.theme.muted : page.theme.text
                 }
                 Label {
                     id: phoneTime
 
-                    readonly property bool conversation: phoneRow.model.size > 1
-                    readonly property bool open: page.threadsOpen[phoneRow.model.thread] === true
+                    readonly property bool conversation: phoneRow.item.size > 1
+                    readonly property bool open: page.threadsOpen[phoneRow.item.thread] === true
 
                     objectName: "phoneTime"
                     anchors.right: parent.right
                     anchors.verticalCenter: phoneWho.verticalCenter
                     // A conversation's first row: how many it holds before the time; a tap on them unfolds it.
-                    text: (phoneTime.conversation ? (phoneTime.open ? "▾ " : "▸ ") + phoneRow.model.size + "  ·  " : "") + phoneRow.model.time
+                    text: (phoneTime.conversation ? (phoneTime.open ? "▾ " : "▸ ") + phoneRow.item.size + "  ·  " : "") + phoneRow.item.time
                     textFormat: Text.PlainText
                     font.pixelSize: 13
                     color: phoneTime.conversation ? page.theme.accent : page.theme.muted
@@ -2952,18 +2795,19 @@ Item {
                     TapHandler {
                         enabled: phoneTime.conversation
                         margin: 14
-                        onTapped: page.threadsOpen = page.toggle(page.threadsOpen, phoneRow.model.thread, !phoneTime.open)
+                        onTapped: page.threadsOpen = page.toggle(page.threadsOpen, phoneRow.item.thread, !phoneTime.open)
                     }
                 }
                 Label {
                     id: phoneSubject
 
-                    anchors.left: phoneWho.left
+                    anchors.left: phoneFace.right
+                    anchors.leftMargin: 8
                     anchors.right: phoneAnswered.left
                     anchors.rightMargin: 6
                     anchors.top: phoneWho.bottom
                     anchors.topMargin: 3
-                    text: phoneRow.model.subject
+                    text: phoneRow.item.subject
                     textFormat: Text.PlainText
                     elide: Text.ElideRight
                     font.pixelSize: 14
@@ -2977,7 +2821,7 @@ Item {
                     anchors.rightMargin: visible ? 4 : 0
                     anchors.verticalCenter: phoneSubject.verticalCenter
                     width: visible ? 14 : 0
-                    visible: phoneRow.model.answered
+                    visible: phoneRow.item.answered
                     iconName: "mail-replied"
                     size: 14
                 }
@@ -2988,7 +2832,7 @@ Item {
                     anchors.rightMargin: visible ? 4 : 0
                     anchors.verticalCenter: phoneSubject.verticalCenter
                     width: visible ? 14 : 0
-                    visible: phoneRow.model.attachments
+                    visible: phoneRow.item.attachments
                     iconName: "mail-attachment"
                     size: 14
                 }
@@ -2999,7 +2843,7 @@ Item {
                     anchors.rightMargin: 0
                     anchors.verticalCenter: phoneSubject.verticalCenter
                     width: visible ? 14 : 0
-                    visible: phoneRow.model.flagged
+                    visible: phoneRow.item.flagged
                     iconName: "mail-flag"
                     size: 14
                 }
@@ -3009,7 +2853,7 @@ Item {
                     id: phoneTopicIcon
 
                     objectName: "phoneTopicIcon"
-                    readonly property var look: page.topicLook(phoneRow.model)
+                    readonly property var look: page.topicLook(phoneRow.item)
 
                     visible: phoneWord.visible && phoneTopicIcon.look !== null && phoneTopicIcon.look.icon !== ""
                     anchors.left: phoneSubject.left
@@ -3029,13 +2873,13 @@ Item {
                     anchors.right: parent.right
                     anchors.top: phoneSubject.bottom
                     anchors.topMargin: 2
-                    text: page.quietWord(phoneRow.model)
+                    text: page.rowWord(phoneRow.item)
                     textFormat: Text.PlainText
                     elide: Text.ElideRight
                     font.pixelSize: 12
                     leftPadding: phoneTopicIcon.visible ? phoneTopicIcon.sourceSize.width + 4 : 0
                     // Its topic's colour, if chosen (docs/looks.md).
-                    color: phoneRow.model.trust_level === "forged" || phoneRow.model.undelivered ? page.theme.forged : page.topicLook(phoneRow.model) !== null && page.topicLook(phoneRow.model).colour !== "" ? page.theme.tagColour(page.topicLook(phoneRow.model).colour) : page.theme.muted
+                    color: phoneRow.item.trust_level === "forged" || phoneRow.item.undelivered ? page.theme.forged : page.topicLook(phoneRow.item) !== null && page.topicLook(phoneRow.item).colour !== "" ? page.theme.tagColour(page.topicLook(phoneRow.item).colour) : page.theme.muted
                 }
             }
         }

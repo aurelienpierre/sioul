@@ -723,8 +723,36 @@ Item {
             page.openFolder("work", "INBOX")
             tryVerify(() => find(page, "folderList").count === 2)
             wait(50)
-            const quiet = all(page, c => c.objectName === "folderRowQuiet")
-            compare(quiet.map(c => c.visible ? c.text : "").sort(), ["", "maybe spam"])
+            const quiet = all(page, c => (c.objectName === "rowWord" || c.objectName === "rowWordNarrow") && c.visible)
+            compare(quiet.map(c => c.text), ["maybe spam"])
+            mock.mailFolder = ""
+        }
+
+        // One row for both lists (11 December 2026): a folder draws the mailbox's own
+        // row, with the sender's shield between who and the subject, its word then
+        // each check in its tip and its name; none on what you sent; the folder's
+        // address's colour on its left edge.
+        function test_a_folder_draws_the_mailbox_s_row_with_its_shield() {
+            const page = made()
+            const row = (n, level, trust, checks) => ({ key: "/stand-in/mail/work/cur/1779000" + n + ".U7-" + n + ".sioul:2,S", uri: "mid:s" + n + "@example.org", who: "Ben", address: "ben@example.org", subject: "Shield " + n, date: "09:00", unread: false, read: true, flagged: false, answered: false, attachments: false, trust_level: level, trust: trust, checks: checks, server: false })
+            mock.mailFolder = JSON.stringify({ items: [row(1, "verified", "verified", "DKIM: passes"), row(2, "own", "", "")], title: "Inbox", sentence: "", role: "inbox", more: false })
+            failOnWarning(/undefined|TypeError|ReferenceError/)
+            page.openFolder("work", "INBOX")
+            tryCompare(find(page, "folderList"), "count", 2)
+            tryVerify(() => rowItem(page, "Shield 1") !== null)
+            const shield = find(rowItem(page, "Shield 1"), "rowShield")
+            compare(shield.tip, "verified\nDKIM: passes")
+            compare(shield.iconName, "security-high")
+            compare(shield.Accessible.name, "verified\nDKIM: passes")
+            compare(find(rowItem(page, "Shield 2"), "rowShield").tip, "", "what you sent: no check said")
+            verify(page.boxRowWords(page.folderRowOf(page.listItems[0])).indexOf("verified") > 0)
+            const edge = find(rowItem(page, "Shield 1").background, "rowEdge")
+            verify(page.edged && edge.visible)
+            verify(Qt.colorEqual(edge.color, page.accentOf("work")), String(edge.color))
+            // The mailbox's rows carry it too.
+            page.openBox()
+            tryVerify(() => rowItem(page, "Quote for the cooperative") !== null)
+            verify(find(rowItem(page, "Quote for the cooperative"), "rowShield") !== null)
             mock.mailFolder = ""
         }
 
@@ -744,7 +772,7 @@ Item {
             compare(page.sharedTopic([page.listItems[1].key], page.listItems[1]), "tax")
             // A folder's row says its topic quietly after the subject, as the mailbox's does.
             wait(50)
-            const quiet = all(page, c => c.objectName === "folderRowQuiet" && c.visible).map(c => c.text)
+            const quiet = all(page, c => (c.objectName === "rowWord" || c.objectName === "rowWordNarrow") && c.visible).map(c => c.text)
             verify(quiet.filter(t => t === "Impôts").length >= 2, JSON.stringify(quiet))
             mock.mailFolder = ""
         }
@@ -832,11 +860,13 @@ Item {
             verify(rows.length > 5)
             // Twelve objects a row, and one for the sender's picture (9 December 2026): its
             // address's edge is the background's gradient, its dot the picture's ring. One more for
-            // the topic's bare icon before its word (11 December 2026).
+            // the topic's bare icon before its word (11 December 2026). One more for the sender's
+            // shield before who wrote, the shared row's (11 December 2026, one row for both lists).
             for (const one of rows)
-                verify(count(one) <= 14, one.objectName + ": " + count(one))
-            // The page: 430 since the topic's icon (11 December 2026), one object on each of ~20 rows.
-            verify(count(page) <= 430, "the whole page: " + count(page))
+                verify(count(one) <= 15, one.objectName + ": " + count(one))
+            // The page: 430 since the topic's icon, 450 since the shield (11 December 2026), one
+            // object on each of ~20 rows each time.
+            verify(count(page) <= 450, "the whole page: " + count(page))
             console.info("sioul-objects: a phone's mailbox page " + count(page) + ", its rows " + rows.length + ", a row at most " + Math.max(...rows.map(count)))
             // A long press: the row's menu, then Select, then a tap chooses another.
             row.pressAndHold()
@@ -859,7 +889,7 @@ Item {
             compare(list.contentY, y)
             // The reader goes with Back: the page within its objects again.
             console.info("DBG after back " + count(page) + " rows " + all(page, i => i.objectName.indexOf("mailboxRow:") === 0).length + " reader " + all(page, i => i.objectName === "phoneTopicIcon").length)
-            tryVerify(() => count(page) <= 430, 5000, "after Back: " + count(page))
+            tryVerify(() => count(page) <= 450, 5000, "after Back: " + count(page))
             // Shown again: asked again within the minute, once more (Rust keeps the minute).
             page.visible = false
             page.visible = true
@@ -991,9 +1021,9 @@ Item {
             verify(Qt.colorEqual(edge.color, testTheme.accents[0]), String(edge.color))
             compare(page.accentOf("home"), testTheme.accents[1])
             verify(page.boxRowWords(page.listItems[0]).indexOf("noa@work.example.org") === 0, "its address said first")
-            // A folder of one address: no edge.
+            // A folder of one address: its edge in that address's colour (11 December 2026).
             page.openFolder("work", "INBOX")
-            verify(!page.mixed)
+            verify(!page.mixed && page.edged)
         }
 
         // Who wrote, by their picture where one is kept, else their initials on
