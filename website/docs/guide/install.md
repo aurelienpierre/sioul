@@ -199,7 +199,7 @@ Not tried yet. The steps, for those who want to:
 1. Rust, through [rustup](https://rustup.rs), with Microsoft's build tools (MSVC).
 2. Qt 6.9 or newer from Qt's online installer, for MSVC 2022 64-bit, with the modules above, and Qt's `bin` folder in your `PATH`.
 3. `cargo build --release -p sioul-app`.
-4. `windeployqt --release --qmldir crates\sioul-app\qml target\release\sioul-app.exe` gathers Qt beside the program. `packaging\windows\sioul.iss` makes an installer with Inno Setup.
+4. `windeployqt --release --qmldir crates\sioul-app\qml --qmldir crates\sioul-app\qml-desktop target\release\sioul-app.exe` gathers Qt beside the program, the icon in the notification area included. `packaging\windows\sioul.iss` makes an installer with Inno Setup.
 
 On Windows, attachments are checked by Microsoft Defender, through the Antimalware Scan Interface. Reminders come only while the window is open. Tesseract, to read scanned letters, is found where its installer puts it (Program Files, or your own AppData when installed for you alone), even when it is not added to the `PATH`.
 

@@ -170,13 +170,17 @@ jobs:
       - name: Gather Qt
         shell: pwsh
         run: |
-          windeployqt --release --qmldir crates\sioul-app\qml target\release\sioul-app.exe
+          windeployqt --release --qmldir crates\sioul-app\qml --qmldir crates\sioul-app\qml-desktop target\release\sioul-app.exe
           Copy-Item "$env:SystemRoot\System32\vcruntime140.dll", "$env:SystemRoot\System32\vcruntime140_1.dll", "$env:SystemRoot\System32\msvcp140.dll" target\release\
           # Qt's SVG plugins: Sioul's own icons are SVG, and without the icon
           # engine Qt reads no SVG of an icon theme (every icon blank).
           foreach ($plugin in "iconengines\qsvgicon.dll", "imageformats\qsvg.dll") {
             if (-not (Test-Path "target\release\$plugin")) { throw "windeployqt left out $plugin" }
           }
+          # The tray's QML module (qml-desktop/Tray.qml, scanned by the second
+          # --qmldir): without it there is no icon in the notification area and
+          # no Quit there (issue #5).
+          if (-not (Test-Path "target\release\qml\Qt\labs\platform\qmldir")) { throw "windeployqt left out the QML module Qt.labs.platform (the tray)" }
       - name: Inno Setup
         run: choco install innosetup --no-progress -y
       - name: Installer
@@ -257,12 +261,15 @@ jobs:
               -e "s|<key>CFBundleVersion</key><string>[^<]*</string>|<key>CFBundleVersion</key><string>${GITHUB_RUN_NUMBER}</string>|" \
               packaging/macos/Info.plist > "$app/Contents/Info.plist"
           cp packaging/macos/sioul.icns "$app/Contents/Resources/"
-          macdeployqt "$app" -qmldir=crates/sioul-app/qml
+          macdeployqt "$app" -qmldir=crates/sioul-app/qml -qmldir=crates/sioul-app/qml-desktop
           # Qt's SVG plugins: Sioul's own icons are SVG, and without the icon
           # engine Qt reads no SVG of an icon theme (every icon blank).
           for plugin in iconengines/libqsvgicon.dylib imageformats/libqsvg.dylib; do
             test -f "$app/Contents/PlugIns/$plugin" || { echo "macdeployqt left out $plugin" >&2; exit 1; }
           done
+          # The tray's QML module (qml-desktop/Tray.qml, scanned by the second
+          # -qmldir): the menu bar's icon and its menu (issue #5).
+          find "$app/Contents" -path '*/Qt/labs/platform/qmldir' | grep -q . || { echo "macdeployqt left out the QML module Qt.labs.platform (the tray)" >&2; exit 1; }
           # The works of others inside the programs, with their licences (NOTICES.md).
           mkdir -p "$app/Contents/Resources/licenses"
           cp NOTICES.md crates/sioul-core/data/fonts/LICENSE-Liberation crates/sioul-core/data/LICENSE-iso-codes crates/sioul-app/fonts/LICENSE-DejaVu crates/sioul-app/icons/COPYING-ICONS third_party/zxing-cpp/LICENSE-zxing-cpp "$app/Contents/Resources/licenses/"
@@ -342,7 +349,8 @@ jobs:
       - name: AppImage
         env:
           APPIMAGE_EXTRACT_AND_RUN: 1
-          QML_SOURCES_PATHS: ${{ github.workspace }}/crates/sioul-app/qml
+          # The tray (qml-desktop/Tray.qml) imports Qt.labs.platform: both folders, colon-separated.
+          QML_SOURCES_PATHS: ${{ github.workspace }}/crates/sioul-app/qml:${{ github.workspace }}/crates/sioul-app/qml-desktop
           EXTRA_QT_MODULES: svg
         run: |
           version=${{ needs.version.outputs.version }}
@@ -379,6 +387,8 @@ jobs:
           for plugin in iconengines/libqsvgicon.so imageformats/libqsvg.so; do
             test -f "AppDir/usr/plugins/$plugin" || { echo "linuxdeploy left out $plugin" >&2; exit 1; }
           done
+          # The tray's QML module: said, not stopped on, as Linux desktops may carry their own.
+          find AppDir -path '*/Qt/labs/platform/qmldir' | grep -q . || echo "::warning title=Tray::linuxdeploy left out the QML module Qt.labs.platform (the tray)"
           ls -la "$LDAI_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:

@@ -2,7 +2,7 @@
 ;
 ; Before: cargo build --release -p sioul-app -p sioul-cli (MSVC, Qt 6 from Qt's
 ; installer), then gather Qt beside the program:
-;   windeployqt --release --qmldir crates\sioul-app\qml target\release\sioul-app.exe
+;   windeployqt --release --qmldir crates\sioul-app\qml --qmldir crates\sioul-app\qml-desktop target\release\sioul-app.exe
 ; Then: iscc packaging\windows\sioul.iss
 ;
 ; Attachments are checked by Windows' own antivirus (Microsoft Defender, or the

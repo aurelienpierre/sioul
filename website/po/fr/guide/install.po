@@ -996,8 +996,8 @@ msgstr "`cargo build --release -p sioul-app`."
 
 #. item
 #: docs/guide/install.md:202
-msgid "`windeployqt --release --qmldir crates\\sioul-app\\qml target\\release\\sioul-app.exe` gathers Qt beside the program. `packaging\\windows\\sioul.iss` makes an installer with Inno Setup."
-msgstr "`windeployqt --release --qmldir crates\\sioul-app\\qml target\\release\\sioul-app.exe` rassemble Qt à côté du programme. `packaging\\windows\\sioul.iss` fait un installateur avec Inno Setup."
+msgid "`windeployqt --release --qmldir crates\\sioul-app\\qml --qmldir crates\\sioul-app\\qml-desktop target\\release\\sioul-app.exe` gathers Qt beside the program, the icon in the notification area included. `packaging\\windows\\sioul.iss` makes an installer with Inno Setup."
+msgstr "`windeployqt --release --qmldir crates\\sioul-app\\qml --qmldir crates\\sioul-app\\qml-desktop target\\release\\sioul-app.exe` rassemble Qt à côté du programme, l’icône de la zone de notification comprise. `packaging\\windows\\sioul.iss` fait un installateur avec Inno Setup."
 
 #. paragraph
 #: docs/guide/install.md:204

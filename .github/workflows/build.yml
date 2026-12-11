@@ -277,13 +277,17 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force bundle\Sioul | Out-Null
           Copy-Item target\release\sioul-app.exe, target\release\sioul.exe bundle\Sioul\
-          windeployqt --release --qmldir crates\sioul-app\qml bundle\Sioul\sioul-app.exe
+          windeployqt --release --qmldir crates\sioul-app\qml --qmldir crates\sioul-app\qml-desktop bundle\Sioul\sioul-app.exe
           Copy-Item "$env:SystemRoot\System32\vcruntime140.dll", "$env:SystemRoot\System32\vcruntime140_1.dll", "$env:SystemRoot\System32\msvcp140.dll" bundle\Sioul\
           # Qt's SVG plugins: Sioul's own icons are SVG, and without the icon
           # engine Qt reads no SVG of an icon theme (every icon blank).
           foreach ($plugin in "iconengines\qsvgicon.dll", "imageformats\qsvg.dll") {
             if (-not (Test-Path "bundle\Sioul\$plugin")) { throw "windeployqt left out $plugin" }
           }
+          # The tray's QML module (qml-desktop/Tray.qml, scanned by the second
+          # --qmldir): without it there is no icon in the notification area and
+          # no Quit there (issue #5).
+          if (-not (Test-Path "bundle\Sioul\qml\Qt\labs\platform\qmldir")) { throw "windeployqt left out the QML module Qt.labs.platform (the tray)" }
 
       # The window itself, from that folder, on a demo profile of its own: Ctrl+X
       # and Ctrl+V pressed as a keyboard presses them (SendKeys) in fields of the
@@ -368,12 +372,15 @@ jobs:
           </dict>
           </plist>
           EOF
-          macdeployqt "$app" -qmldir=crates/sioul-app/qml
+          macdeployqt "$app" -qmldir=crates/sioul-app/qml -qmldir=crates/sioul-app/qml-desktop
           # Qt's SVG plugins: Sioul's own icons are SVG, and without the icon
           # engine Qt reads no SVG of an icon theme (every icon blank).
           for plugin in iconengines/libqsvgicon.dylib imageformats/libqsvg.dylib; do
             test -f "$app/Contents/PlugIns/$plugin" || { echo "macdeployqt left out $plugin" >&2; exit 1; }
           done
+          # The tray's QML module (qml-desktop/Tray.qml, scanned by the second
+          # -qmldir): the menu bar's icon and its menu (issue #5).
+          find "$app/Contents" -path '*/Qt/labs/platform/qmldir' | grep -q . || { echo "macdeployqt left out the QML module Qt.labs.platform (the tray)" >&2; exit 1; }
           codesign --force --deep --sign - "$app"
           # hdiutil is sometimes busy on the runners: a few tries.
           for try in 1 2 3; do
