@@ -90,7 +90,9 @@ Panel {
             title: reader.reading ? reader.reading.subject : "",
             name: reader.reading ? reader.reading.from_name : "",
             address: reader.reading && reader.reading.from_address ? reader.reading.from_address : "",
-            known: reader.senderContact !== ""
+            known: reader.senderContact !== "",
+            // How far its sender is proven: a payment from it says to check it first when not.
+            trust: reader.item ? reader.item.trust_level || "" : ""
         })
     // Read and flagged, as last done here: the server follows.
     property bool unread: false
@@ -365,7 +367,8 @@ Panel {
                         label: reader.sioul.text("ui-forward")
                         onClicked: reader.window.compose("forward", reader.key)
                     }
-                    // Something new tied to it: a task for what it asks, an event, a note, a contact.
+                    // Something new tied to it, of any kind a person makes (AddMenu.qml):
+                    // a task for what it asks, its sender as a contact, its attachment as a paper…
                     ActionButton {
                         id: addButton
 
@@ -380,20 +383,18 @@ Panel {
                             addMenu.now().popup(at, 0, at.height)
                         }
                     }
-                    // Tied to what is there already: a task, an event, a project, anything.
+                    // Tied to what is there already, of any kind: the picker, as on every card.
                     ActionButton {
                         id: linkButton
 
+                        objectName: "readerLink"
                         theme: reader.theme
                         folds: reader.folds
                         rank: 6
                         enabled: reader.source.uri !== ""
                         iconName: "insert-link"
                         label: reader.sioul.text("ui-link-existing")
-                        onClicked: {
-                            const at = linkButton.visible ? linkButton : moreButton
-                            linkMenu.now().popup(at, 0, at.height)
-                        }
+                        onClicked: reader.window.linkFrom(reader.source)
                     }
                     Item {
                         objectName: "readerActionsGap"
@@ -495,28 +496,8 @@ Panel {
 
                     sioul: reader.sioul
                     window: reader.window
+                    kindIcons: reader.theme.kindIcons
                     source: reader.source
-                }
-            }
-        }
-
-        Later {
-            id: linkMenu
-
-            sourceComponent: Component {
-                SioulMenu {
-                    id: linkMenuForm
-
-                    Repeater {
-                        model: ["task", "event", "project", ""]
-
-                        delegate: MenuItem {
-                            required property string modelData
-
-                            text: reader.sioul.text(modelData === "" ? "link-kind-all" : "link-kind-" + modelData)
-                            onTriggered: reader.window.linkFrom(reader.source, modelData)
-                        }
-                    }
                 }
             }
         }

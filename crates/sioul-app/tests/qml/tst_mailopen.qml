@@ -116,7 +116,10 @@ Item {
         }
         function compose(kind, key) {
         }
-        function linkFrom(source) {
+        // What "Link to…" asked: the thing, and the kind it was narrowed to (none: every kind).
+        property var linked: []
+        function linkFrom(source, kind) {
+            fakeWindow.linked = fakeWindow.linked.concat([{ source: source, kind: kind }])
         }
         function openDraft(id) {
         }
@@ -300,6 +303,25 @@ Item {
             tryCompare(shown, "opening", false)
             verify(!find(shown, "readerActions").visible)
             compare(CardCheck.problems(shown), [], "a message not here")
+        }
+
+        // The mail card's Link to… opens the picker on every kind, as every card's
+        // does (`linkFrom` with the message and no kind): no short list of three kinds
+        // first (11 December 2026: a message offered three kinds where every other card offered all).
+        function test_the_reader_s_link_to_opens_the_picker_on_every_kind() {
+            mock.reading = JSON.stringify({ subject: "Back", from_name: "Ana", from_address: "ana@example.org", to: [], others: false, text: "Hi", attachments: [], uri: "mid:b@example.org", flagged: false })
+            const shown = createTemporaryObject(readerComponent, root)
+            shown.key = "/stand-in/mail/alice/cur/2"
+            tryCompare(shown, "opening", false)
+            const link = find(shown, "readerLink")
+            verify(link !== null, "the reader's Link to…")
+            tryVerify(() => link.enabled, 5000, "enabled once the message has its address")
+            fakeWindow.linked = []
+            link.clicked()
+            compare(fakeWindow.linked.length, 1, "the picker asked at once, no menu of kinds")
+            compare(fakeWindow.linked[0].source.uri, "mid:b@example.org")
+            compare(fakeWindow.linked[0].source.kind, "mail")
+            verify(fakeWindow.linked[0].kind === undefined, "no kind: every kind")
         }
 
         // The Reader's Topic… ticks a topic given, never a guess said "maybe": a click on a
