@@ -184,8 +184,8 @@ msgstr "Les étiquettes d’une note se voient sous son chemin, en haut de la no
 
 #. item
 #: docs/guide/notes.md:62
-msgid "Each note shows what links to it, and what it is tied to: tasks, messages, events, people, projects. **Link to…** ties it to something that is already there; **Add ▾** makes a task, an event or a message tied to it."
-msgstr "Chaque note montre ce qui renvoie vers elle, et ce à quoi elle est liée : tâches, courriels, événements, personnes, projets. **Lier à…** la lie à quelque chose qui existe déjà ; **Ajouter ▾** fait une tâche, un événement ou un courriel lié à elle."
+msgid "Each note shows what links to it, and what it is tied to: tasks, messages, events, people, projects. **Link to…** ties it to something that is already there; **Add ▾** makes anything you make in Sioul tied to it: a task, an event, a message, a paper… ([Making something new from a thing](ties.md#add))."
+msgstr "Chaque note montre ce qui renvoie vers elle, et ce à quoi elle est liée : tâches, courriels, événements, personnes, projets. **Lier à…** la lie à quelque chose qui existe déjà ; **Ajouter ▾** fait tout ce que vous faites dans Sioul, lié à elle : une tâche, un événement, un courriel, un papier… ([Faire quelque chose de nouveau à partir d’une chose](ties.md#add))."
 
 #. item
 #: docs/guide/notes.md:63

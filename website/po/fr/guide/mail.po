@@ -268,8 +268,8 @@ msgstr "**Répondre**, **Répondre à tous** (seulement quand il y a d’autres 
 
 #. item
 #: docs/guide/mail.md:83
-msgid "**Add ▾** (a task, an event, a note, the sender to your contacts; **Reply** answers) and **Link to…** (anything Sioul keeps: a task, a note, a project, a paper, a letter, a payment…);"
-msgstr "**Ajouter ▾** (une tâche, un événement, une note, l’expéditeur dans vos contacts ; **Répondre** répond) et **Lier à…** (tout ce que Sioul garde : une tâche, une note, un projet, un papier, un courrier, un paiement…) ;"
+msgid "**Add ▾** (anything you make in Sioul, made from the message: a task, an event, a note, the sender to your contacts or as a client, the attachment as a paper, a payment from what it says, a contract, an invoice, a rule for mail like it…; **Reply** answers: [Making something new from a thing](ties.md#add)) and **Link to…** (anything Sioul keeps, of every kind: a task, a note, a project, a paper, a letter, a payment…);"
+msgstr "**Ajouter ▾** (tout ce que vous faites dans Sioul, fait à partir du courriel : une tâche, un événement, une note, l’expéditeur dans vos contacts ou comme client, la pièce jointe comme papier, un paiement d’après ce qu’il dit, un contrat, une facture, une règle pour les courriels comme lui… ; **Répondre** répond : [Faire quelque chose de nouveau à partir d’une chose](ties.md#add)) et **Lier à…** (tout ce que Sioul garde, de chaque type : une tâche, une note, un projet, un papier, un courrier, un paiement…) ;"
 
 #. item
 #: docs/guide/mail.md:84
