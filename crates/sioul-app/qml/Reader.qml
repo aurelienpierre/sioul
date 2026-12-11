@@ -1155,27 +1155,37 @@ Panel {
                             text: reader.sioul.text("invite-known")
                             color: reader.theme.muted
                         }
+                        // Cancelled or changed by a later message, or an answer whose meeting is gone:
+                        // said, and nothing left to answer or add (`pim::invitation`'s note).
+                        Label {
+                            visible: reader.invite !== null && (reader.invite.note || "") !== ""
+                            Layout.fillWidth: true
+                            text: reader.invite ? (reader.invite.note || "") : ""
+                            textFormat: Text.PlainText
+                            wrapMode: Text.Wrap
+                            color: reader.theme.text
+                        }
                         Flow {
                             Layout.fillWidth: true
                             spacing: 6
 
                             Button {
-                                visible: reader.invite !== null && reader.invite.method === "REQUEST"
+                                visible: reader.invite !== null && reader.invite.method === "REQUEST" && !reader.invite.note
                                 text: reader.sioul.text("invite-accept")
                                 onClicked: reader.sioul.answerInvitation(reader.key, "accepted")
                             }
                             Button {
-                                visible: reader.invite !== null && reader.invite.method === "REQUEST"
+                                visible: reader.invite !== null && reader.invite.method === "REQUEST" && !reader.invite.note
                                 text: reader.sioul.text("invite-maybe")
                                 onClicked: reader.sioul.answerInvitation(reader.key, "tentative")
                             }
                             Button {
-                                visible: reader.invite !== null && reader.invite.method === "REQUEST"
+                                visible: reader.invite !== null && reader.invite.method === "REQUEST" && !reader.invite.note
                                 text: reader.sioul.text("invite-decline")
                                 onClicked: reader.sioul.answerInvitation(reader.key, "declined")
                             }
                             Button {
-                                visible: reader.invite !== null && reader.invite.method === "PUBLISH" && !reader.invite.known
+                                visible: reader.invite !== null && reader.invite.method === "PUBLISH" && !reader.invite.known && !reader.invite.note
                                 text: reader.sioul.text("invite-add")
                                 onClicked: reader.sioul.answerInvitation(reader.key, "add")
                             }

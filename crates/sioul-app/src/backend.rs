@@ -6296,7 +6296,7 @@ impl qobject::Sioul {
             let reading = std::panic::catch_unwind(|| with_sender_contact(message_json(&key))).unwrap_or_default();
             // Its sender's picture, as the list's row found it (nothing asked of the web here).
             let reading = crate::faces::with_face(&reading, &shared);
-            let invitation = std::panic::catch_unwind(|| pim::invitation(&key)).unwrap_or_default();
+            let invitation = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| pim::invitation(&shared, &key))).unwrap_or_default();
             let _ = qt.queue(move |mut sioul| sioul.as_mut().message_read(QString::from(&key), QString::from(&reading), QString::from(&invitation)));
         });
     }

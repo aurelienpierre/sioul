@@ -1892,20 +1892,28 @@ pub(crate) fn add_sender(qt: &QtThread, shared: &Arc<Shared>, name: &str, addres
 
 #[derive(serde::Serialize)]
 struct InvitationView {
-    /// "REQUEST": answer; "CANCEL": take it out; "PUBLISH": add.
+    /// "REQUEST": answer; "CANCEL": take it out; "PUBLISH": add; "REPLY": a
+    /// guest's answer, said in `summary`.
     method: String,
     summary: String,
     /// "Thursday 8 October, 10:00 – 11:00"; on another clock, both
-    /// ("Thursday 8 October, 10:00 – 11:00 here · 04:00 – 05:00 New York").
+    /// ("Thursday 8 October, 10:00 – 11:00 here · 04:00 – 04:30 New York").
     when: String,
     location: String,
     organizer: String,
     /// Already in one of your calendars.
     known: bool,
+    /// What the reader says under it, which leaves nothing to answer nor
+    /// add: a later message cancelled or changed it (`superseded`), or the
+    /// meeting an answer is about is no longer in your calendars; "" while
+    /// it stands.
+    note: String,
 }
 
-/// The invitation a message carries, as the reader shows it; empty when it carries none.
-pub(crate) fn invitation(key: &str) -> String {
+/// The invitation a message carries, as the reader shows it; empty when it
+/// carries none. `shared` holds the last read's index of the messages by
+/// their event's UID (`superseded`).
+pub(crate) fn invitation(shared: &Shared, key: &str) -> String {
     let Some(path) = maildir::locate(Path::new(key)) else { return String::new() };
     let Some(text) = reading::calendar(&path) else { return String::new() };
     let zone = sioul_core::zone::current();
@@ -1919,12 +1927,108 @@ pub(crate) fn invitation(key: &str) -> String {
         let account = config.account_of(&path).map(|a| a.id.clone()).unwrap_or_default();
         let trusted = config.mail_sources().into_iter().find(|s| s.account.as_deref() == Some(account.as_str())).map(|s| s.trusted_ids).unwrap_or_default();
         // Else a guest's answer to a meeting you organize (decision 7 of the event card).
-        let Some(line) = crate::children::replied(&text, &message, &trusted, &config.own_domains()).or_else(|| crate::organized::replied(&text, &message, &trusted, &config.own_domains())) else { return String::new() };
-        return json(&InvitationView { method: asked.method, summary: line, when: String::new(), location: String::new(), organizer: String::new(), known: true });
+        if let Some(line) = crate::children::replied(&text, &message, &trusted, &config.own_domains()).or_else(|| crate::organized::replied(&text, &message, &trusted, &config.own_domains())) {
+            return json(&InvitationView { method: asked.method, summary: line, when: String::new(), location: String::new(), organizer: String::new(), known: true, note: String::new() });
+        }
+        // Else said from the answer alone: who answered what, and whether the meeting is still here.
+        let known = find_uid(&asked.uid).is_some();
+        let note = if known { String::new() } else { tr().text("invite-replied-gone", None) };
+        let summary = answer_said(&asked, &message);
+        return json(&InvitationView { method: asked.method, summary, when: String::new(), location: String::new(), organizer: String::new(), known, note });
     }
     // Its own clock beside yours when it is another (`agenda::invitation_when`).
     let when = agenda::invitation_when(&text, &asked, &zone, tr());
-    json(&InvitationView { method: asked.method, summary: asked.summary, when, location: asked.location, organizer: asked.organizer, known: find_uid(&asked.uid).is_some() })
+    let note = if asked.method == "REQUEST" || asked.method == "PUBLISH" { crate::work::loaded_known(shared).map(|loaded| superseded(&loaded.mail, &path, &text, &asked.uid)).unwrap_or_default() } else { String::new() };
+    let known = find_uid(&asked.uid).is_some();
+    json(&InvitationView { method: asked.method, summary: asked.summary, when, location: asked.location, organizer: asked.organizer, known, note })
+}
+
+/// A guest's answer that no meeting here takes (`children::replied` and
+/// `organized::replied` found none: the meeting deleted since, or not
+/// yours), said from the answer itself, nothing written: "Anne may come to
+/// “Planning”.", the name its line gives, else the message's sender's when
+/// that is the address answering, else the address. One the message's
+/// From does not match is said as unproven: anyone can write an answer in
+/// another's name.
+fn answer_said(asked: &agenda::Invitation, message: &sioul_core::card::Card) -> String {
+    let title = if asked.summary.trim().is_empty() { tr().text("agenda-untitled", None) } else { asked.summary.clone() };
+    let Some(guest) = asked.attendees.first() else { return title };
+    let from = message.from_address.as_deref().map(str::trim).unwrap_or_default();
+    let theirs = guest.address.eq_ignore_ascii_case(from);
+    let who = [guest.name.trim(), if theirs { message.from_name.as_deref().unwrap_or_default().trim() } else { "" }].into_iter().find(|n| !n.is_empty()).unwrap_or(guest.address.as_str()).to_string();
+    if !theirs {
+        return say("invite-replied-unproven", &[("who", who), ("title", title)]);
+    }
+    let id = match guest.answer.as_str() {
+        "accepted" => "invite-replied-yes",
+        "declined" => "invite-replied-no",
+        _ => "invite-replied-maybe",
+    };
+    say(id, &[("who", who), ("title", title)])
+}
+
+/// What a later message of an invitation's organizer did to it (RFC 5546
+/// §2.1.5: the highest SEQUENCE is the meeting as it stands, a CANCEL ends
+/// it), as the reader says it under the invitation, which then offers no
+/// answer: "This meeting was cancelled on Thursday 10 December at 14:57."
+/// or "This invitation changed on …: answer its newest message."; "" while
+/// it stands. The messages are those of the event's UID in the last read's
+/// index (`mailindex::invitations`), each one's calendar read; only a
+/// message about the whole meeting counts (none of one time of a series),
+/// and only one from the same organizer: a stranger who knows the UID
+/// cancels nothing. A CANCEL counts from the same SEQUENCE, a REQUEST
+/// from a higher one; the highest wins, the later of two equal ones.
+fn superseded(mail: &sioul_core::mailindex::MailIndex, path: &Path, text: &str, uid: &str) -> String {
+    let Some(this) = stamp_of(text).filter(|s| s.whole) else { return String::new() };
+    if uid.is_empty() {
+        return String::new();
+    }
+    let here = maildir::locate(path);
+    let mut latest: Option<(i64, i64, bool)> = None;
+    for other in mail.invitations(uid) {
+        let Some(found) = maildir::locate(&other.path) else { continue };
+        if Some(&found) == here.as_ref() {
+            continue;
+        }
+        let Some(stamp) = reading::calendar(&found).and_then(|t| stamp_of(&t)) else { continue };
+        if !stamp.whole || stamp.organizer.is_empty() || !stamp.organizer.eq_ignore_ascii_case(&this.organizer) {
+            continue;
+        }
+        let cancel = stamp.method == "CANCEL";
+        let later = if cancel { stamp.sequence >= this.sequence } else { stamp.method == "REQUEST" && stamp.sequence > this.sequence };
+        if later && latest.is_none_or(|(sequence, date, _)| (stamp.sequence, other.date) > (sequence, date)) {
+            latest = Some((stamp.sequence, other.date, cancel));
+        }
+    }
+    let Some((_, date, cancel)) = latest else { return String::new() };
+    let when = jiff::Timestamp::from_second(date).ok().map(|at| tr().date(&at.to_zoned(sioul_core::zone::current()), false)).unwrap_or_default();
+    say(if cancel { "invite-cancelled-since" } else { "invite-changed-since" }, &[("when", when)])
+}
+
+/// An iTIP message's marks (RFC 5546 §2.1.4): its METHOD, and of its first
+/// event the SEQUENCE (0 when it says none), the organizer's address, and
+/// whether it is about the whole meeting (no RECURRENCE-ID).
+struct Stamp {
+    method: String,
+    sequence: i64,
+    organizer: String,
+    whole: bool,
+}
+
+fn stamp_of(text: &str) -> Option<Stamp> {
+    use sioul_core::lines;
+    let all = lines::unfold(text);
+    let method = all.iter().find(|l| lines::name(l) == "METHOD").map(|l| lines::value(l).trim().to_ascii_uppercase()).unwrap_or_default();
+    let begin = all.iter().position(|l| lines::name(l) == "BEGIN" && lines::value(l).trim().eq_ignore_ascii_case("VEVENT"))?;
+    let end = all[begin..].iter().position(|l| lines::name(l) == "END" && lines::value(l).trim().eq_ignore_ascii_case("VEVENT")).map_or(all.len(), |e| begin + e);
+    let event = &all[begin..end];
+    let find = |name: &str| event.iter().find(|l| lines::name(l) == name).map(|l| lines::value(l).trim().to_string());
+    Some(Stamp {
+        method,
+        sequence: find("SEQUENCE").and_then(|s| s.parse().ok()).unwrap_or(0),
+        organizer: find("ORGANIZER").map(|o| o.trim_start_matches("mailto:").trim_start_matches("MAILTO:").to_ascii_lowercase()).unwrap_or_default(),
+        whole: find("RECURRENCE-ID").is_none(),
+    })
 }
 
 /// An event file's UID, its series' (the first one written).
@@ -3273,6 +3377,89 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
         let _ = std::fs::remove_dir_all(&calendar.dir);
         if let Some(dir) = sioul_core::mailcache::account_dir(&roots[0].account) {
+            let _ = std::fs::remove_dir_all(dir);
+        }
+    }
+
+    /// The reader's box of an invitation the organizer changed then
+    /// cancelled, as Nextcloud sends them (its shape read from real ones, 10
+    /// December 2026; addresses and words invented): the first REQUEST
+    /// (no SEQUENCE), its update (SEQUENCE 1) and the CANCEL (SEQUENCE 2),
+    /// each `text/calendar; name=event.ics` beside the text. Before the
+    /// cancellation, the first says it changed and the update stands; after
+    /// it, both say the meeting was cancelled, and so offer no answer (the
+    /// note). A stranger's CANCEL of the same UID changes nothing. An answer
+    /// to that meeting, read once it is gone from every calendar, says who
+    /// answered what and that it is no longer there, never nothing (the
+    /// invitations run of 10 December 2026: no box at all).
+    #[test]
+    fn an_invitation_cancelled_since_says_so_and_an_answer_to_a_gone_meeting_too() {
+        sioul_core::config::stand_ins_only();
+        let root = sioul_core::config::data_dir().join(format!("invitation-since-{}", std::process::id()));
+        for sub in ["tmp", "new", "cur"] {
+            std::fs::create_dir_all(root.join(sub)).unwrap();
+        }
+        let uid = format!("since-{}", std::process::id());
+        let calendar = |method: &str, sequence: &str, from_organizer: &str| {
+            format!(
+                "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Sabre//Sabre VObject 4.5.6//EN\r\nMETHOD:{method}\r\nBEGIN:VEVENT\r\nUID:{uid}\r\n{sequence}\
+                 DTSTART:20990115T090000Z\r\nDTEND:20990115T093000Z\r\nSUMMARY:Planning\r\nORGANIZER:mailto:{from_organizer}\r\n\
+                 ATTENDEE;PARTSTAT=NEEDS-ACTION;RSVP=TRUE:mailto:sam@example.net\r\nDTSTAMP:20261210T132924Z\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+            )
+        };
+        let message = |n: u32, date: &str, ics: &str| {
+            let method = ics.lines().find_map(|l| l.strip_prefix("METHOD:")).unwrap_or("REQUEST").trim().to_string();
+            let path = root.join("cur").join(format!("17960000{n:02}.U9-{n}.sioul{}2,S", maildir::INFO));
+            let raw = format!(
+                "Message-ID: <since-{n}@cloud.example.org>\r\nFrom: Ana via Cloud <noreply@cloud.example.org>\r\nTo: sam@example.net\r\nDate: {date}\r\nSubject: Planning\r\n\
+                 MIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=m\r\n\r\n--m\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nAna invites you.\r\n\
+                 --m\r\nContent-Type: text/calendar; method={method}; charset=\"utf-8\"; name=event.ics\r\nContent-Disposition: inline; filename=event.ics\r\n\r\n{ics}--m--\r\n"
+            );
+            std::fs::write(&path, raw).unwrap();
+            path
+        };
+        let first = message(1, "Thu, 10 Dec 2026 13:29:24 +0000", &calendar("REQUEST", "", "ana@example.org"));
+        let update = message(2, "Thu, 10 Dec 2026 13:49:51 +0000", &calendar("REQUEST", "SEQUENCE:1\r\n", "ana@example.org"));
+        let account = format!("invitation-since-{}", std::process::id());
+        let roots = || [sioul_core::mailindex::Root { account: account.clone(), path: root.clone(), folders: Vec::new() }];
+        let shared = Shared::default();
+        let index = |shared: &Shared| *shared.loaded.lock().unwrap() = Some(Arc::new(sioul_core::links::Loaded { mail: sioul_core::mailindex::MailIndex::build_ranked(&roots()), ..Default::default() }));
+        let view = |path: &Path| serde_json::from_str::<serde_json::Value>(&invitation(&shared, &path.display().to_string())).unwrap();
+        let when = |at: i64| tr().date(&jiff::Timestamp::from_second(at).unwrap().to_zoned(sioul_core::zone::current()), false);
+        index(&shared);
+        assert_eq!(view(&first)["note"], say("invite-changed-since", &[("when", when(1_796_910_591))]), "changed by the update");
+        assert_eq!(view(&update)["note"], "", "the update stands");
+        assert_eq!(view(&update)["method"], "REQUEST");
+        // A stranger who knows the UID cancels nothing.
+        message(3, "Thu, 10 Dec 2026 13:55:00 +0000", &calendar("CANCEL", "SEQUENCE:5\r\n", "eve@example.org"));
+        index(&shared);
+        assert_eq!(view(&update)["note"], "", "a CANCEL from another organizer");
+        message(4, "Thu, 10 Dec 2026 13:57:13 +0000", &calendar("CANCEL", "SEQUENCE:2\r\n", "ana@example.org"));
+        index(&shared);
+        let cancelled = say("invite-cancelled-since", &[("when", when(1_796_911_033))]);
+        assert_eq!(view(&first)["note"], cancelled);
+        assert_eq!(view(&update)["note"], cancelled);
+        assert_eq!(view(&update)["known"], false, "in no calendar");
+        // Sam's answer, read by the organizer once the meeting is gone: said, never nothing.
+        let reply = root.join("cur").join(format!("1796000005.U9-5.sioul{}2,S", maildir::INFO));
+        std::fs::write(
+            &reply,
+            format!(
+                "Message-ID: <since-5@example.net>\r\nFrom: Sam Exemple <sam@example.net>\r\nTo: <ana@example.org>\r\nDate: Thu, 10 Dec 2026 13:39:02 +0000\r\nSubject: Maybe: Planning\r\n\
+                 MIME-Version: 1.0\r\nContent-Type: multipart/alternative; boundary=a\r\n\r\n--a\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nSam may come.\r\n\
+                 --a\r\nContent-Type: text/calendar; method=REPLY; charset=utf-8\r\n\r\nBEGIN:VCALENDAR\r\nVERSION:2.0\r\nMETHOD:REPLY\r\nBEGIN:VEVENT\r\nUID:{uid}\r\n\
+                 DTSTART:20990115T090000Z\r\nDTEND:20990115T093000Z\r\nSUMMARY:Planning\r\nORGANIZER:mailto:ana@example.org\r\nATTENDEE;PARTSTAT=TENTATIVE:mailto:sam@example.net\r\n\
+                 END:VEVENT\r\nEND:VCALENDAR\r\n--a--\r\n"
+            ),
+        )
+        .unwrap();
+        let answer = view(&reply);
+        assert_eq!(answer["method"], "REPLY");
+        assert_eq!(answer["summary"], say("invite-replied-maybe", &[("who", "Sam Exemple".to_string()), ("title", "Planning".to_string())]));
+        assert_eq!(answer["note"], tr().text("invite-replied-gone", None));
+        assert_eq!(answer["known"], false);
+        let _ = std::fs::remove_dir_all(&root);
+        if let Some(dir) = sioul_core::mailcache::account_dir(&account) {
             let _ = std::fs::remove_dir_all(dir);
         }
     }

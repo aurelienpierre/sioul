@@ -147,6 +147,8 @@ Sioul only tells a server this for a proven sender: mail you yourself said is sp
 
 A message that brings an invitation shows it above the text: **Accept**, **Maybe**, **Decline**. The event goes into your calendar and your answer goes to the organiser. A published event has **Add to my calendar**; a cancelled one, **Take it out of my calendar**. Its time is said on your device's clock; an invitation written on another clock says both, as an event's card does ("10:00 – 10:30 here · 04:00 – 04:30 New York"). Your answer goes from your account's name and address, or from the address alone when the account has no name.
 
+An invitation that its organizer changed or cancelled since says so, and offers nothing to answer: open its newest message to answer the meeting as it stands. A guest's answer to a meeting you organize says who answered and what, and whether the meeting is still in your calendar.
+
 ### Attachments {#attachments}
 
 Attachments are folded under the message, one line each with their kind, name and size, and its buttons **Open**, **Save** and **Keep in papers**.
