@@ -2402,8 +2402,12 @@ Item {
             page.keepStart(row.key, known)
     }
 
+    // Kept for the window's life, two hundred at most (then begun again); "not here"
+    // never kept, so that the text is read once it comes (review N5).
     function keepStart(key, words) {
-        const next = Object.assign({}, page.starts)
+        if (words === page.sioul.text("mail-start-not-here"))
+            return
+        const next = Object.keys(page.starts).length >= 200 ? {} : Object.assign({}, page.starts)
         next[key] = words
         page.starts = next
     }

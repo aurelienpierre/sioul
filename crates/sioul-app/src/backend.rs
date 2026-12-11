@@ -6149,6 +6149,9 @@ fn message_view(key: &str, fetched: HashMap<String, Vec<u8>>) -> Option<view::Me
             Some((opened, protection)) => (opened, Some(protection)),
             None => (None, None),
         };
+        // Opened from its encryption: its pictures never come on their own, which would
+        // tell its sender that the encrypted message was read (review N3).
+        let decrypted = opened.is_some();
         let mut shown = view::message_from(opened.as_deref().unwrap_or(&raw), &path, &triaged, &own, tr(), protection, Some(fetched))?;
         shown.role = mail::locate(key).and_then(|(account, file)| sioul_sync::mailbox::folder_of(&account, &file)).map(|f| f.role);
         // Pictures of the network (docs/client.md, "Pictures"): as Mail's settings say; without
@@ -6159,6 +6162,7 @@ fn message_view(key: &str, fetched: HashMap<String, Vec<u8>>) -> Option<view::Me
         // Without a click only over the networks Mail's settings allow pictures on
         // (`[mail] pictures_network`, as the faces); "Load them" still brings them.
         shown.images_auto = shown.images_trusted
+            && !decrypted
             && (shown.images == "always" || (shown.images == "ask" && shown.images_sender && world.config.mail.images_always_from(&shown.from_address)))
             && crate::faces::network_allows(&world.config);
         shown.unsubscribe = mail::unsubscribe_view(&world.config, &world.senders, &triaged);

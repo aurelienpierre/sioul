@@ -209,7 +209,9 @@ pub fn start_of(raw: &[u8]) -> Start {
     if typed("multipart", "encrypted") || typed("application", "pkcs7-mime") || typed("application", "x-pkcs7-mime") || text.contains("-----BEGIN PGP MESSAGE-----") {
         return Start::Encrypted;
     }
-    let own: Vec<String> = parts(&text).into_iter().map_while(|part| if let Part::Text { text } = part { Some(text) } else { None }).collect();
+    // Its own words: those before any quote, or, in a reply written under what it
+    // quotes, the first ones after it (review N6).
+    let own: Vec<String> = parts(&text).into_iter().skip_while(|part| !matches!(part, Part::Text { .. })).map_while(|part| if let Part::Text { text } = part { Some(text) } else { None }).collect();
     let start = start_words(&own.join("\n"));
     if start.is_empty() { Start::Nothing } else { Start::Words(start) }
 }
@@ -1481,6 +1483,8 @@ mod tests {
         assert_eq!(start_of(&pgp), Start::Encrypted);
         // No words of its own.
         assert_eq!(start_of(&mail("Content-Type: text/plain\r\n", "\r\n\u{200b}\r\n")), Start::Nothing);
+        // Written under what it quotes: its own words after the quote.
+        assert_eq!(start_of(&mail("Content-Type: text/plain\r\n", "> Is Tuesday fine?\r\n\r\nYes, Tuesday.\r\n")), Start::Words("Yes, Tuesday.".into()));
     }
 
     #[test]
