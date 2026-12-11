@@ -480,9 +480,10 @@ fn settle_owed(path: &Path, account: &Account, here: &OwedHere, sharing: &Sharin
                 match logbook.pass(&wanted, now) {
                     Ok(passed) => {
                         done.claims_written |= passed.wrote;
-                        // Another device's reply left behind: this one's to send, when it can.
-                        for (object, work) in passed.orphans {
-                            if let Ok(reply) = serde_json::from_value::<OwedReply>(work)
+                        // Another device's reply left behind: this one's to send, when it can; since when
+                        // it is owed restated on this device's clock (its day measured here from then on).
+                        for (object, work, shift) in passed.orphans {
+                            if let Ok(reply) = serde_json::from_value::<OwedReply>(work).map(|r| OwedReply { since: r.since + shift, ..r })
                                 && reply.sender_key == object
                                 && here.served.contains(&reply.account)
                                 && here.rules.contains_key(&reply.rule)

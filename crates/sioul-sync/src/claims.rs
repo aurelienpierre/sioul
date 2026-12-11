@@ -32,8 +32,8 @@
 //! judges how long ago that device spoke from it; a time a page states (a
 //! claim, a "done") is aged on that page's own clock, from its beat, plus the
 //! time since that beat was first read here (`age`). Clocks hours apart then
-//! read alike; a page whose beat is ahead of this clock (`ahead`) counts as
-//! fresh, and its work is never taken over.
+//! read alike: a device whose clock runs ahead counts as gone once its beat
+//! stops changing for its lapse, as any other.
 //!
 //! How every device reads the logbook (`standing`):
 //! - an object done by any device within `DONE_KEPT` (and since the time
@@ -109,8 +109,11 @@ const MOST: usize = 200;
 const PAGE_MOST: usize = 40 << 10;
 
 /// The slowest pace a device says it looks at, from the time between its
-/// own passes (`Logbook::pace`): a longer silence is a silence (asleep,
-/// switched off), not its pace.
+/// own passes (`Logbook::pace`), as a multiple of the pace asked of it, and
+/// at most: a longer gap is a silence (asleep, the lid closed), not its pace;
+/// a laptop opened once after an hour and a half closed would otherwise
+/// have the others wait three hours for it.
+const PACE_TIMES: i64 = 4;
 const PACE_MOST: i64 = 2 * 3600;
 
 /// A device's page of the logbook.
@@ -244,16 +247,10 @@ pub fn age(book: &Book, t: i64, now: i64) -> i64 {
     (book.beat - t) + (now - book.heard)
 }
 
-/// Whether `book`'s beat is ahead of this device's clock at `now` by more
-/// than two clocks may differ: its clock is set otherwise.
-pub fn ahead(book: &Book, now: i64) -> bool {
-    book.beat - now > SKEW
-}
-
 /// Whether a device answers, as its page reads at `now`: its beat first
-/// read here within its `lapse`; a beat ahead of this clock counts as fresh.
+/// read here within its `lapse`, whatever its clock says.
 pub fn answering(book: &Book, now: i64) -> bool {
-    book.beat != 0 && (now - book.heard <= lapse(book.every) || ahead(book, now))
+    book.beat != 0 && now - book.heard <= lapse(book.every)
 }
 
 /// Whether another device's claim still holds its object at `now`.
@@ -324,8 +321,10 @@ pub struct Passed {
     pub wrote: bool,
     /// The work of another device's claim that no longer holds, undone
     /// anywhere and claimed by nobody else: for this device to take over
-    /// when it can (it claims it at its next pass).
-    pub orphans: Vec<(String, serde_json::Value)>,
+    /// when it can (it claims it at its next pass); with what to add to a
+    /// time that page states to have it on this device's clock (its beat
+    /// first read here, less the beat).
+    pub orphans: Vec<(String, serde_json::Value, i64)>,
 }
 
 fn folder_of(folder: &Path) -> PathBuf {
@@ -476,7 +475,8 @@ impl Logbook {
     /// since its last pass when its passes come further apart (a phone whose
     /// steps the system stretches); a slower pace said once comes back down
     /// by halves. A pass right after another (another account's, the same
-    /// round) or after a silence longer than `PACE_MOST` says nothing of it.
+    /// round) or after a silence longer than `PACE_TIMES` the pace asked
+    /// (`PACE_MOST` at most) says nothing of it.
     /// Whether this pass counts for the pace.
     fn pace(&self, kept: &Kept, now: i64) -> (i64, bool) {
         let said = if kept.book.every > 0 { kept.book.every } else { self.every };
@@ -485,7 +485,7 @@ impl Logbook {
             return (said, false);
         }
         let coming_down = (said + self.every) / 2;
-        let gap = if kept.passed != 0 && gap <= PACE_MOST { gap } else { 0 };
+        let gap = if kept.passed != 0 && gap <= (PACE_TIMES * self.every).min(PACE_MOST) { gap } else { 0 };
         (self.every.max(gap).max(coming_down), true)
     }
 
@@ -575,11 +575,10 @@ impl Logbook {
 
 /// The work of the claims that no longer hold, on objects nobody did since
 /// they were claimed and nobody else holds, that `device` does not claim
-/// itself; never from a page whose beat is ahead of this clock (`ahead`: its
-/// silence cannot be told).
-fn orphans(books: &[Book], device: &str, wanted: &[Want], now: i64) -> Vec<(String, serde_json::Value)> {
-    let mut out: Vec<(String, serde_json::Value)> = Vec::new();
-    for book in books.iter().filter(|b| b.device != device && !ahead(b, now)) {
+/// itself, each with its page's clock to this one's (`Passed::orphans`).
+fn orphans(books: &[Book], device: &str, wanted: &[Want], now: i64) -> Vec<(String, serde_json::Value, i64)> {
+    let mut out: Vec<(String, serde_json::Value, i64)> = Vec::new();
+    for book in books.iter().filter(|b| b.device != device) {
         for claim in book.claims.iter().filter(|c| c.done == 0 && !holds(book, c, now)) {
             let Some(work) = &claim.work else { continue };
             let object = claim.object.as_str();
@@ -587,9 +586,9 @@ fn orphans(books: &[Book], device: &str, wanted: &[Want], now: i64) -> Vec<(Stri
             let claimed = now - age(book, claim.at, now);
             let taken = wanted.iter().any(|w| w.object == object)
                 || books.iter().any(|b| b.claims.iter().any(|c| c.object == object && (done_counts(b, c, claimed, now) || (b.device != device && holds(b, c, now)))))
-                || out.iter().any(|(o, _)| o == object);
+                || out.iter().any(|(o, _, _)| o == object);
             if !taken {
-                out.push((object.to_string(), work.clone()));
+                out.push((object.to_string(), work.clone(), book.heard - book.beat));
             }
         }
     }

@@ -54,6 +54,8 @@ struct Dev {
     deaf: bool,
     /// It runs nothing within these times (asleep, gone: `i64::MAX`).
     away: (i64, i64),
+    /// And within these (closed again).
+    away_again: (i64, i64),
     /// What it wants now.
     wants: Vec<&'static str>,
     /// It takes over another's work left behind.
@@ -66,7 +68,7 @@ struct Dev {
 
 impl Dev {
     fn new(id: &'static str, name: &'static str, every: i64, pull: i64, push: i64) -> Dev {
-        Dev { id, name, every, first: 0, offset: 0, pull, push, deaf: false, away: (0, 0), wants: Vec::new(), takes_over: false, acted: Vec::new(), queue: Vec::new(), pulled: i64::MIN / 2 }
+        Dev { id, name, every, first: 0, offset: 0, pull, push, deaf: false, away: (0, 0), away_again: (0, 0), wants: Vec::new(), takes_over: false, acted: Vec::new(), queue: Vec::new(), pulled: i64::MIN / 2 }
     }
 
     fn desk() -> Dev {
@@ -124,8 +126,8 @@ impl World {
         let mut t = from;
         while t < until {
             for i in 0..self.devs.len() {
-                let (away, deaf, pull, every, first) = { let d = &self.devs[i]; (d.away, d.deaf, d.pull, d.every, d.first) };
-                if (away.0..away.1).contains(&t) {
+                let (away, again, deaf, pull, every, first) = { let d = &self.devs[i]; (d.away, d.away_again, d.deaf, d.pull, d.every, d.first) };
+                if (away.0..away.1).contains(&t) || (again.0..again.1).contains(&t) {
                     continue;
                 }
                 let server = self.server();
@@ -173,7 +175,7 @@ impl World {
             }
         }
         if dev.takes_over {
-            for (object, work) in passed.orphans {
+            for (object, work, _) in passed.orphans {
                 assert_eq!(work, serde_json::json!({"for": object}), "the work comes with the claim");
                 let object: &'static str = if object == X { X } else { Y };
                 if !dev.wants.contains(&object) {
@@ -354,6 +356,29 @@ fn a_device_that_stops_answering_leaves_its_work() {
     assert_eq!(acts[0].0, "desk");
     assert!(acts[0].1 >= lapse(15 * MINUTE), "never before the phone's claim lapsed: {acts:?}");
     assert!(acts[0].1 <= lapse(15 * MINUTE) + 30 * MINUTE, "{acts:?}");
+}
+
+/// A laptop closed an hour and a half, opened for one pass (its page
+/// leaving two minutes later), then closed again (round 3 of the review,
+/// R2): that gap is a silence, not its pace, so the phone's claim made just
+/// after waits for it at most its usual lapse, not three hours.
+#[test]
+fn a_laptop_opened_once_holds_nobody_for_hours() {
+    let mut world = World::new("opened-once", vec![
+        Dev::desk(),
+        Dev::laptop().with(|d| {
+            d.away = (10 * MINUTE, 95 * MINUTE);
+            d.away_again = (98 * MINUTE, i64::MAX);
+        }),
+        Dev::phone().with(|d| {
+            d.first = 96 * MINUTE;
+            d.wants = vec![X];
+        }),
+    ]);
+    world.run(0, 6 * HOUR);
+    let acts = world.acts(X);
+    assert_eq!(acts.len(), 1, "{acts:?}");
+    assert!(acts[0].1 <= (96 + 90) * MINUTE, "held back by the laptop's one pass: {acts:?}");
 }
 
 /// The laptop yields to the desk, then sleeps thirteen hours, a reply still
