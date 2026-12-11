@@ -433,8 +433,21 @@ pub const FILTERS_AS_RULES: u32 = 7;
 /// A device whose entry does not read, or known by its records alone,
 /// counts as an older one, which keeps the filters as written.
 pub fn filters_as_rules(folder: &Path, key: &[u8; 32], memory: &Path, computer: &str, now_ms: i64) -> bool {
+    every_device_runs(folder, key, memory, computer, now_ms, FILTERS_AS_RULES)
+}
+
+/// The rules' phase from which the budgets' mail rules fold into the rules'
+/// list (`wiring::migrate::fold_mail_rules`): every device then proposes
+/// their lines from the rules, none from the budgets' file.
+pub const MAIL_RULES_AS_RULES: u32 = 10;
+
+/// Whether every other device that counts (`present`) says in its sealed
+/// entry that its Sioul runs the rules' `phase` or a later one
+/// (`devices::Entry::wiring`); a device whose entry does not read, or known
+/// by its records alone, counts as an older one.
+pub fn every_device_runs(folder: &Path, key: &[u8; 32], memory: &Path, computer: &str, now_ms: i64, phase: u32) -> bool {
     let state = Memory::load(memory, computer);
-    present(folder, key, computer, &state, now_ms).iter().all(|(_, entry, _)| entry.as_ref().is_some_and(|e| e.wiring >= FILTERS_AS_RULES))
+    present(folder, key, computer, &state, now_ms).iter().all(|(_, entry, _)| entry.as_ref().is_some_and(|e| e.wiring >= phase))
 }
 
 /// A device of the sharing, as the move of Sioul's lists says it: its id, its name, its kind.

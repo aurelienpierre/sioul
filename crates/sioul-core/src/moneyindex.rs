@@ -345,7 +345,7 @@ fn forged(card: &crate::card::Card, trusted: &[String], own_domains: &[String]) 
 /// the rest wait (`MailPage::waiting`).
 pub fn history(config: &crate::config::Config, books: &Books, store: &Store, ignored_keys: &BTreeSet<String>, q: &MailQuery, fill: usize) -> MailPage {
     let words = crate::words::Words::of(config);
-    let reader = Reader::new(&books.ledger.mail_rules, &words);
+    let reader = Reader::new(&crate::budget::mail_rules_here(&books.ledger), &words);
     let (trusted, own) = (config.all_trusted_ids(), config.own_domains());
     let mut rows: Vec<MailRow> = Vec::new();
     let mut seen: BTreeSet<String> = BTreeSet::new();

@@ -186,8 +186,14 @@ fn line_digest(line: &crate::budget::Line) -> String {
 /// the day of the event, in the budget the rule names, money in or out, of
 /// the amount it names or the object's; tied to what triggered it. A record
 /// of yours, never a payment. From a message, the line a message's payment
-/// is counted in: a message counted already is never counted twice.
+/// is counted in: a message counted already is never counted twice. A rule
+/// that proposes (`declare::proposes`) writes nothing.
 pub fn run_plan(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<Doing>, &'static str> {
+    // Proposed, as a budget's mail rule always did: the money mail shows it for you to add
+    // (`budget::mail_rules_of`); nothing is written here.
+    if crate::wiring::declare::proposes(&c.rule.then.kind, &c.rule.then.action, &c.rule.then.with) {
+        return Ok(Vec::new());
+    }
     let root = e.places.as_ref().map(|p| p.records.clone()).ok_or("rules-refused-no-budget")?;
     let budget = param(c, "budget").ok_or("rules-problem-param")?;
     let ledger = crate::budget::Ledger::load(&root).map_err(|_| "rules-refused-no-budget")?;

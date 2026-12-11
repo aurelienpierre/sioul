@@ -246,6 +246,22 @@ fn a_planned_movement_is_one_line_from_two_devices() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// A rule that proposes its line (a budget's mail rule, phase 10) writes
+/// nothing: the line waits among the money mail for you to add it.
+#[test]
+fn a_proposed_movement_is_never_written() {
+    let dir = scratch("propose");
+    std::fs::write(records(&dir).join(crate::budget::LEDGER), BUDGETS).unwrap();
+    let bill = invoice("2026-013", "2026-11-23", "Fernwood Studio", false);
+    let items = vec![super::of_invoice(&bill, &[])];
+    let plan = rule("r-propose", "invoice", "is-issued", Vec::new(), ("movement", "plan"), vec![("budget", text("work")), ("direction", text("credit")), ("amount", Param::From { from: "total".into() }), ("propose", Param::Flag(true))]);
+    let mut memory = Memory::load(&dir.join("memory.json"));
+    let done = pass(&engine(&dir, "desk", vec![plan]), &items, "invoice", &mut memory);
+    assert!(done.done.iter().all(|d| !d.act.wrote), "{:?}", done.done);
+    assert!(crate::budget::Ledger::load(&records(&dir)).unwrap().lines.is_empty(), "nothing written");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// The bank's line appears once, from when this device first saw it (the
 /// first look acts on nothing); a rule places it in a budget, over the
 /// account's default alone; the bank's amount is never changed; the rule's

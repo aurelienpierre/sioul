@@ -454,6 +454,66 @@ pub struct MailRule {
     pub preset: Option<String>,
 }
 
+/// Where a budget's mail rule of the file is, as a rule converted from it
+/// says it (`Rule::origin`, `readers::of_mail_rules`): "budget/mail-rule/<at>".
+pub fn mail_rule_origin(at: usize) -> String {
+    format!("budget/mail-rule/{at}")
+}
+
+/// A rule of the list that proposes a budget's line (`declare::proposes`),
+/// as the budgets' money mail reads a mail rule: a message arrives, every
+/// condition among a route's five lists, each once. None for any other rule,
+/// one switched off, or one this Sioul cannot run: the Rules page says it,
+/// and it proposes nothing.
+pub fn mail_rule_of(rule: &crate::wiring::store::Rule) -> Option<MailRule> {
+    use crate::wiring::store::{Join, Param};
+    if !rule.on || !rule.unknown.is_empty() || !crate::wiring::declare::available(rule.needs) {
+        return None;
+    }
+    if (rule.when.kind.as_str(), rule.when.event.as_str()) != ("message", "arrives") || !crate::wiring::declare::proposes(&rule.then.kind, &rule.then.action, &rule.then.with) {
+        return None;
+    }
+    if rule.when.conditions.is_empty() || (rule.when.join != Join::All && rule.when.conditions.len() > 1) {
+        return None;
+    }
+    let mut route = Route::default();
+    for c in &rule.when.conditions {
+        let values: Vec<String> = c.value.iter().map(|v| v.trim().to_string()).filter(|v| !v.is_empty()).collect();
+        let list = match (c.field.as_str(), c.test.as_str()) {
+            ("sender-domain", "is") => &mut route.from_domains,
+            ("sender", "is") => &mut route.from_addresses,
+            ("subject", "has-words") => &mut route.subject_contains,
+            ("text", "has-words-first") => &mut route.text_contains,
+            ("attachment", "contains") => &mut route.attachment_contains,
+            _ => return None,
+        };
+        if values.is_empty() || !c.until.is_empty() || !list.is_empty() {
+            return None;
+        }
+        *list = values;
+    }
+    let text = |key: &str| rule.then.with.get(key).and_then(Param::text).filter(|t| !t.is_empty());
+    let budget = text("budget")?;
+    let direction = if matches!(text("direction").as_deref(), Some("credit" | "in")) { Direction::Credit } else { Direction::Debit };
+    Some(MailRule { budget, direction, route, amount: text("amount").and_then(|a| crate::bank::parse_amount(&a)).map(Money::abs), label: text("label"), automatic: false, preset: text("preset") })
+}
+
+/// The mail rules the budgets' money mail reads: the file's, but those a
+/// rule of the list was converted from (its `origin`), then the list's rules
+/// that propose a line (`mail_rule_of`), in the list's order.
+pub fn mail_rules_of(ledger: &Ledger, rules: &crate::wiring::store::Rules) -> Vec<MailRule> {
+    let converted: BTreeSet<&str> = rules.rules.iter().map(|r| r.origin.as_str()).filter(|o| !o.is_empty()).collect();
+    let mut out: Vec<MailRule> = ledger.mail_rules.iter().enumerate().filter(|(at, _)| !converted.contains(mail_rule_origin(*at).as_str())).map(|(_, r)| r.clone()).collect();
+    out.extend(rules.rules.iter().filter_map(mail_rule_of));
+    out
+}
+
+/// `mail_rules_of` with the rules' list of this profile (none when it cannot be read).
+pub fn mail_rules_here(ledger: &Ledger) -> Vec<MailRule> {
+    let rules = crate::wiring::store::Rules::load(&crate::wiring::store::path()).unwrap_or_default();
+    mail_rules_of(ledger, &rules)
+}
+
 /// Everything in `sioul-budgets.toml`.
 #[derive(Debug, Clone, Default, Deserialize)]
 pub struct Ledger {
@@ -889,8 +949,9 @@ fn folder_dir(path: &Path) -> Option<PathBuf> {
 /// the preset; `ignored` holds the keys you said are not payments.
 pub fn mail_lines(ledger: &Ledger, items: &[Triaged], ignored: &BTreeSet<String>, words: &crate::words::Words) -> Vec<MailLine> {
     let recorded: BTreeSet<&str> = ledger.lines.iter().flat_map(|l| l.links.iter().map(String::as_str)).collect();
-    let index = crate::moneyindex::Reader::new(&ledger.mail_rules, words);
-    let mut lines: Vec<MailLine> = items.iter().filter(|t| t.lane != Lane::SetAside && t.lane != Lane::Review).filter_map(|t| mail_line(ledger, t, words, &index)).collect();
+    let rules = mail_rules_here(ledger);
+    let index = crate::moneyindex::Reader::new(&rules, words);
+    let mut lines: Vec<MailLine> = items.iter().filter(|t| t.lane != Lane::SetAside && t.lane != Lane::Review).filter_map(|t| mail_line(&rules, t, words, &index)).collect();
     lines.sort_by_key(|l| l.date);
     // A message without a Message-ID that an older Sioul keyed by its file
     // ("file:<path>"): the same message while its name's unique part is, or
@@ -934,7 +995,7 @@ pub fn mail_lines(ledger: &Ledger, items: &[Triaged], ignored: &BTreeSet<String>
     lines
 }
 
-fn mail_line(ledger: &Ledger, t: &Triaged, words: &crate::words::Words, index: &crate::moneyindex::Reader) -> Option<MailLine> {
+fn mail_line(rules: &[MailRule], t: &Triaged, words: &crate::words::Words, index: &crate::moneyindex::Reader) -> Option<MailLine> {
     let doubtful = t.lane == Lane::Screener && t.trust != Trust::Verified;
     // What the money index found in it, when it was looked at already: never read twice.
     if let (Some(account), Some(path)) = (t.card.account.as_deref(), t.card.path.as_deref())
@@ -942,7 +1003,7 @@ fn mail_line(ledger: &Ledger, t: &Triaged, words: &crate::words::Words, index: &
     {
         return kept.and_then(|columns| crate::moneyindex::mail_line(&columns, &t.card, doubtful));
     }
-    let mut line = mail_line_of(&ledger.mail_rules, &t.card, words)?;
+    let mut line = mail_line_of(rules, &t.card, words)?;
     line.doubtful = doubtful;
     Some(line)
 }
@@ -1140,6 +1201,36 @@ fn write_ledger(path: &Path, doc: &DocumentMut) -> Result<(), String> {
     // Every view of money reads it again (Budgets, a person's page, the dates asked).
     crate::changes::said(crate::changes::Kind::Money);
     Ok(())
+}
+
+/// The budgets' mail rules at `at` (their places in the file) taken out of
+/// it, every other table, comment and line as it was: once they are rules of
+/// the list (`wiring::migrate::fold_mail_rules`). A place no longer there is
+/// passed over; nothing to take, nothing written.
+pub fn take_mail_rules(path: &Path, at: &[usize]) -> Result<(), String> {
+    crate::filelock::with_lock(path, || {
+        let fail = |e: String| format!("{}: {e}", path.display());
+        let text = match crate::files::read_list(path) {
+            Ok(Some(text)) => text,
+            Ok(None) => return Ok(()),
+            Err(e) => return Err(fail(e.to_string())),
+        };
+        let mut doc: DocumentMut = text.parse().map_err(|e: toml_edit::TomlError| fail(e.to_string()))?;
+        let Some(rules) = doc.get_mut("mail_rule").and_then(Item::as_array_of_tables_mut) else { return Ok(()) };
+        let mut places: Vec<usize> = at.iter().copied().filter(|a| *a < rules.len()).collect();
+        if places.is_empty() {
+            return Ok(());
+        }
+        places.sort_unstable();
+        places.dedup();
+        for place in places.into_iter().rev() {
+            rules.remove(place);
+        }
+        if rules.is_empty() {
+            doc.remove("mail_rule");
+        }
+        write_ledger(path, &doc)
+    })
 }
 
 /// Makes a budget (`id` empty) or changes one, in place, its comments and

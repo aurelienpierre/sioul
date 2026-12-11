@@ -1415,13 +1415,10 @@ struct MailCard {
     read_only: bool,
 }
 
-/// What the card shows for a project (`faces::read`), its routes not
-/// converted yet as blocks too, each under the id its rule will take
-/// (`migrate::id_of`), so that a change made to it lands on that rule.
-fn mail_card(list: &Rules, read: &[readers::ReadRule], project: &str, names: &words::Names) -> MailCard {
-    use sioul_core::wiring::{faces, migrate};
-    let face = faces::Face::project(project);
-    let shown = faces::read(&face, list);
+/// What a face's card shows of the list (`faces::read`): its blocks, and
+/// the rules of its query its form cannot say, as their sentences.
+fn face_card(list: &Rules, face: &sioul_core::wiring::faces::Face, names: &words::Names) -> MailCard {
+    let shown = sioul_core::wiring::faces::read(face, list);
     let mut card = MailCard { read_only: list.read_only(), ..MailCard::default() };
     for block in shown.blocks {
         let Some(rule) = list.get(&block.id).cloned() else { continue };
@@ -1431,6 +1428,70 @@ fn mail_card(list: &Rules, read: &[readers::ReadRule], project: &str, names: &wo
         let Some(rule) = list.get(&id) else { continue };
         card.others.push(CardOther { id, on: rule.on, sentence: words::sentence(rule, names, tr()) });
     }
+    card
+}
+
+/// What a budget's mail card shows (`faces::Face::budget`): its rules; and
+/// while the budgets' mail rules are not folded into the list yet (every
+/// device runs phase 10, `migrate::fold_mail_rules`), this budget's as
+/// their sentences, read-only: they still run from the budgets' file.
+fn budget_card(list: &Rules, read: &[readers::ReadRule], budget: &str, names: &words::Names) -> MailCard {
+    let mut card = face_card(list, &sioul_core::wiring::faces::Face::budget(budget), names);
+    let converted: BTreeSet<&str> = list.rules.iter().map(|r| r.origin.as_str()).filter(|o| !o.is_empty()).collect();
+    for read in read.iter().filter(|r| r.source.kind == "budget-mail-rule" && r.source.budget == budget) {
+        let origin = read.rule.id.strip_prefix("read:").unwrap_or(&read.rule.id);
+        if !converted.contains(origin) {
+            card.others.push(CardOther { id: read.rule.id.clone(), on: read.rule.on, sentence: words::sentence(&read.rule, names, tr()) });
+        }
+    }
+    card
+}
+
+/// A budget's mail card, as JSON (`MailCard`).
+pub(crate) fn budget_mail(shared: &Shared, budget: &str) -> String {
+    let config = load_config();
+    let list = rules().unwrap_or_default();
+    let projects = project_store(&config);
+    let read = sioul_core::wiring::migrate::read_here(&config);
+    json(&budget_card(&list, &read, budget, &names(&config, projects.as_ref(), &list, Some(shared))))
+}
+
+/// A block of a budget's mail card written (its lists, JSON), or a new one
+/// made (`id` empty: money out, of the message's amount, proposed), said
+/// with one Undo. {id, error} as JSON.
+pub(crate) fn set_budget_mail(qt: &QtThread, shared: &Arc<Shared>, budget: &str, id: &str, given: &str) -> String {
+    let lists: BTreeMap<String, Vec<String>> = match serde_json::from_str(given) {
+        Ok(lists) => lists,
+        Err(e) => return json(&serde_json::json!({ "id": "", "error": say("rules-not-understood", &[("error", e.to_string())]) })),
+    };
+    let config = load_config();
+    let projects = project_store(&config);
+    let done = Rules::change(&store::path(), |list| {
+        let before = list.get(id).cloned();
+        sioul_core::wiring::faces::write(list, &sioul_core::wiring::faces::Face::budget(budget), id, &lists, now()).map(|written| (written, before))
+    })
+    .and_then(|r| r);
+    let (written, before) = match done {
+        Ok(done) => done,
+        Err(e) => return json(&serde_json::json!({ "id": "", "error": worded(&e) })),
+    };
+    let Some(written) = written else { return json(&serde_json::json!({ "id": "", "error": "" })) };
+    let list = rules().unwrap_or_default();
+    let Some(saved) = list.get(&written).cloned() else { return json(&serde_json::json!({ "id": written, "error": "" })) };
+    let sentence = words::sentence(&saved, &names(&config, projects.as_ref(), &list, Some(shared)), tr());
+    let said = said_on_save(before.as_ref(), &saved, &sentence);
+    let back_id = written.clone();
+    crate::mail::offer_back(qt, shared, said, move |_, _| undo_save(&back_id, before.clone(), &saved));
+    json(&serde_json::json!({ "id": written, "error": "" }))
+}
+
+/// What the card shows for a project (`faces::read`), its routes not
+/// converted yet as blocks too, each under the id its rule will take
+/// (`migrate::id_of`), so that a change made to it lands on that rule.
+fn mail_card(list: &Rules, read: &[readers::ReadRule], project: &str, names: &words::Names) -> MailCard {
+    use sioul_core::wiring::{faces, migrate};
+    let face = faces::Face::project(project);
+    let mut card = face_card(list, &face, names);
     let converted: BTreeSet<&str> = list.rules.iter().map(|r| r.origin.as_str()).filter(|o| !o.is_empty()).collect();
     for read in read.iter().filter(|r| r.source.kind == "project-route" && r.source.project == project) {
         let origin = read.rule.id.strip_prefix("read:").unwrap_or(&read.rule.id).to_string();

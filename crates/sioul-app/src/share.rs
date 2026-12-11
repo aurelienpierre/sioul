@@ -2309,6 +2309,17 @@ pub(crate) fn filters_as_rules() -> bool {
     }
 }
 
+/// Whether the budgets' mail rules may fold into the rules' list here
+/// (`migrate::fold_mail_rules`): every other device that counts runs the
+/// rules' phase 10, as `filters_as_rules` asks for phase 7.
+pub(crate) fn mail_rules_as_rules() -> bool {
+    match vault() {
+        None => true,
+        Some((_, None)) => false,
+        Some((id, Some((folder, key)))) => share::every_device_runs(&folder, &key, &memory_path(), &id, jiff::Timestamp::now().as_millisecond(), share::MAIL_RULES_AS_RULES),
+    }
+}
+
 /// `legs_as_steps` as the sharing's job last found it (a small file of this
 /// device's), never the folder; with no sharing set up, offered, and said so
 /// for `sioul mcp` (its job never runs then).

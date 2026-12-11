@@ -24,7 +24,9 @@
 //!   filters themselves, until every device runs phase 7; then they are
 //!   folded into the list once, by themselves (`fold`): the word of 9
 //!   December 2026, "Email filters should now be merged with the rules";
-//! - **a budget's mail rule** stays: planning a movement comes in phase 3;
+//! - **a budget's mail rule** stays in its file until every device runs
+//!   phase 10; then they are folded into the list once, by themselves
+//!   (`fold_mail_rules`), each proposing its line as it did;
 //! - **a rule an older Sioul saved**: the phase it needs written (`needs`),
 //!   a call's ring followed by an action of the engine read as the call
 //!   coming in.
@@ -331,6 +333,63 @@ pub fn folded(filters: &[crate::rules::Filter], now: i64) -> Vec<Rule> {
         }
     }
     out
+}
+
+/// The budgets' mail rules as rules of the list (phase 10): each one the
+/// readers show (`readers::of_mail_rules`: one without a condition stays in
+/// its file) with what it says (its budget, its way, its amount, its label,
+/// its preset) and as it worked, proposing its line among the money mail
+/// (`declare::proposes`), unless it said to add it without asking
+/// (`automatic`). Its id from its place and its words, the same on every
+/// device. With the places in the file each comes from.
+pub fn mail_rules_folded(ledger: &crate::budget::Ledger, now: i64) -> Vec<(usize, Rule)> {
+    use crate::wiring::store::Param;
+    let read = crate::wiring::readers::of_mail_rules(ledger);
+    read.into_iter()
+        .filter_map(|r| {
+            let origin = origin_of(&r);
+            let at: usize = origin.strip_prefix("budget/mail-rule/")?.parse().ok()?;
+            let mut then = r.rule.then.clone();
+            if !r.source.automatic {
+                then.with.insert("propose".into(), Param::Flag(true));
+            }
+            let id = id_of(&format!("{origin}\n{}", serde_json::to_string(&(&r.rule.when, &then)).unwrap_or_default()));
+            Some((at, Rule { id, on: true, since: now, origin, when: r.rule.when.clone(), then, ..Rule::default() }))
+        })
+        .collect()
+}
+
+/// The budgets' mail rules folded into the list, once every device that
+/// counts runs phase 10 (`open`: the sharing's word, `devices::Entry::wiring`;
+/// alone, open): the rules written first, then those mail rules taken out
+/// of the budgets' file (`budget::take_mail_rules`), so that a rule removed
+/// later stays removed. Stopped between the two, the next fold finds every
+/// rule there (the same ids), adds none, and takes them out. How many rules
+/// it added; none when there is nothing to fold or it is not time yet.
+pub fn fold_mail_rules(records: &std::path::Path, rules_path: &std::path::Path, open: bool, now: i64) -> Result<Option<usize>, String> {
+    if !open {
+        return Ok(None);
+    }
+    let Ok(ledger) = crate::budget::Ledger::load(records) else { return Ok(None) };
+    let folded = mail_rules_folded(&ledger, now);
+    if folded.is_empty() {
+        return Ok(None);
+    }
+    let added = Rules::change(rules_path, |rules| {
+        let mut added = 0;
+        for (_, rule) in &folded {
+            if rules.get(&rule.id).is_some() {
+                continue;
+            }
+            rules.put(rule.clone(), now)?;
+            added += 1;
+        }
+        Ok::<usize, String>(added)
+    })
+    .and_then(|r| r)?;
+    let at: Vec<usize> = folded.iter().map(|(at, _)| *at).collect();
+    crate::budget::take_mail_rules(&records.join(crate::budget::LEDGER), &at)?;
+    Ok(Some(added))
 }
 
 /// What a fold did, for its Undo: the rules it added, and the filters as they were.

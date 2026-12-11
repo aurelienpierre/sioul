@@ -4,7 +4,8 @@
 // A budget opened: its period in words, its balance as a line
 // (days, weeks, months or years; what is planned dotted), and its ledger:
 // every movement of the period, newest first. Movements are added by hand
-// here, once or recurring.
+// here, once or recurring. Folded under them, the mail that counts here
+// (ProjectMail.qml for a budget): the rules that propose its lines.
 
 pragma ComponentBehavior: Bound
 
@@ -394,6 +395,24 @@ ColumnLayout {
             if (problem !== "")
                 detail.sioul.status = problem
             detail.reload()
+        }
+    }
+
+    // The mail that counts here: one block per rule that proposes (or plans) a line of this budget
+    // when a message arrives, edited here or on the Rules page alike (ProjectMail.qml), folded.
+    Fold {
+        objectName: "budgetMailFold"
+        visible: detail.budget !== ""
+        Layout.fillWidth: true
+        Layout.topMargin: detail.theme.labelGap
+        theme: detail.theme
+        title: detail.sioul.text("budget-mail")
+
+        ProjectMail {
+            sioul: detail.sioul
+            theme: detail.theme
+            window: detail.window
+            budget: detail.budget
         }
     }
 

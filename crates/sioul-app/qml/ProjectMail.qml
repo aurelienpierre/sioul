@@ -20,6 +20,14 @@
 // Undo. The foot says that replies follow, and "These as rules" opens Mail's
 // section of the Rules page, searched for the project. Shown on the
 // project's page (ProjectsPage.qml); read again when the rules change.
+//
+// The same card for a budget (`budget` set, BudgetsPage.qml): "Mail that
+// counts here", one block per rule "when a message arrives … propose (or
+// plan) a line in this budget" (`budgetMail`, `setBudgetMail`), each with
+// its way (money in or out); a new block proposes money out, of the
+// message's amount. Its budget's mail rules not folded into the rules yet
+// are listed as their sentences, read-only. No task to make, no foot about
+// replies; "These as rules" opens Mail's section of the Rules page.
 
 pragma ComponentBehavior: Bound
 
@@ -38,6 +46,9 @@ ColumnLayout {
     property var window: null
     // The project, by its id.
     property string project: ""
+    // Or a budget, by its id: the budget's mail card.
+    property string budget: ""
+    readonly property bool forBudget: card.budget !== ""
     // A phone's width.
     property bool narrow: width < 520
 
@@ -60,9 +71,10 @@ ColumnLayout {
     readonly property var blocks: card.adding ? (card.shown.blocks || []).concat([{ id: "", on: true, lists: {}, sentence: "", rule: null, route: false }]) : (card.shown.blocks || [])
 
     function reload() {
-        if (card.project === "")
+        if (card.project === "" && card.budget === "")
             return
-        card.shown = JSON.parse(card.sioul.projectMail(card.project) || "null") || { blocks: [], others: [], routes: 0, readOnly: false }
+        const read = card.forBudget ? card.sioul.budgetMail(card.budget) : card.sioul.projectMail(card.project)
+        card.shown = JSON.parse(read || "null") || { blocks: [], others: [], routes: 0, readOnly: false }
     }
 
     // A block's lists with one of them changed, written at once; a new block's rule made at its
@@ -78,11 +90,15 @@ ColumnLayout {
             card.reload()
             return
         }
-        const answer = JSON.parse(card.sioul.setProjectMail(card.project, block.id, JSON.stringify(lists)) || "{}")
+        const answer = JSON.parse(card.setMail(block.id, lists) || "{}")
         card.refused = answer.error || ""
         if (block.id === "" && card.refused === "")
             card.adding = false
         card.reload()
+    }
+    // One block written, the project's or the budget's.
+    function setMail(id, lists) {
+        return card.forBudget ? card.sioul.setBudgetMail(card.budget, id, JSON.stringify(lists)) : card.sioul.setProjectMail(card.project, id, JSON.stringify(lists))
     }
     function add(block, field, typed) {
         const words = String(typed).split(",").map(w => w.trim()).filter(w => w !== "")
@@ -102,7 +118,7 @@ ColumnLayout {
     function converted(block) {
         if (!block.route)
             return true
-        const answer = JSON.parse(card.sioul.setProjectMail(card.project, block.id, JSON.stringify(block.lists || {})) || "{}")
+        const answer = JSON.parse(card.setMail(block.id, block.lists || {}) || "{}")
         card.refused = answer.error || ""
         return card.refused === ""
     }
@@ -119,7 +135,7 @@ ColumnLayout {
     // The rules' editor, what it does fixed (RuleEditor.qml's `editScoped`).
     function moreConditions(block) {
         if (card.window && block.rule)
-            card.window.editRuleScoped(block.rule, { action: { type: "message", action: "tie-to-project" } })
+            card.window.editRuleScoped(block.rule, card.forBudget ? { action: { type: "movement", action: "plan" } } : { action: { type: "message", action: "tie-to-project" } })
     }
     function makeTask(block) {
         if (!card.window || !block.rule)
@@ -133,6 +149,11 @@ ColumnLayout {
 
     spacing: card.theme.labelGap
     onProjectChanged: {
+        card.adding = false
+        card.refused = ""
+        card.reload()
+    }
+    onBudgetChanged: {
         card.adding = false
         card.refused = ""
         card.reload()
@@ -169,6 +190,14 @@ ColumnLayout {
                 visible: blockItem.index > 0
                 Layout.alignment: Qt.AlignHCenter
                 text: card.sioul.text("project-mail-or")
+                textFormat: Text.PlainText
+                color: card.theme.muted
+            }
+            // A budget's block: its way, money in or out, as its rule says it.
+            Label {
+                objectName: "projectMailWay"
+                visible: card.forBudget
+                text: card.sioul.text(blockItem.modelData.rule && blockItem.modelData.rule.then && ["credit", "in"].indexOf(String(blockItem.modelData.rule.then["with"].direction || "")) >= 0 ? "budget-mail-in" : "budget-mail-out")
                 textFormat: Text.PlainText
                 color: card.theme.muted
             }
@@ -328,6 +357,8 @@ ColumnLayout {
 
                 MenuItem {
                     objectName: "projectMailMakeTask"
+                    visible: !card.forBudget
+                    height: visible ? implicitHeight : 0
                     text: card.sioul.text("project-mail-make-task")
                     enabled: card.window !== null
                     onTriggered: card.makeTask(blockItem.modelData)
@@ -412,6 +443,7 @@ ColumnLayout {
 
         Label {
             objectName: "projectMailReplies"
+            visible: !card.forBudget
             Layout.fillWidth: true
             text: card.sioul.text("project-mail-replies")
             textFormat: Text.PlainText
@@ -423,7 +455,7 @@ ColumnLayout {
             objectName: "projectMailAsRules"
             theme: card.theme
             text: card.sioul.text("project-mail-as-rules")
-            onActivated: card.sioul.reminderOpened("settings:rules.project:" + card.project, "", "")
+            onActivated: card.sioul.reminderOpened(card.forBudget ? "settings:rules.section:message" : "settings:rules.project:" + card.project, "", "")
         }
     }
 }

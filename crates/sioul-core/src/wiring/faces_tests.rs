@@ -162,3 +162,81 @@ fn a_rule_a_newer_sioul_wrote_is_a_sentence() {
     assert_eq!(std::fs::read_to_string(&path).unwrap(), text, "byte for byte");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// The budgets' mail rules as written in the budgets' file (made up): one by
+/// a sender's domain and words of its subject, with a preset; one by words
+/// of its text, money in; one without a condition, which stays in its file.
+const MAIL_RULES: &str = "[[budget]]\nid = 'home'\ntitle = 'Home'\n\n[[mail_rule]]\nbudget = 'home'\ndirection = 'debit'\nfrom_domains = ['phone.example']\nsubject_contains = ['your bill']\npreset = 'phone'\n\n[[mail_rule]]\nbudget = 'home'\ndirection = 'credit'\ntext_contains = ['refund']\n\n[[mail_rule]]\nbudget = 'home'\ndirection = 'debit'\n";
+
+/// Folded once every device runs phase 10: each mail rule with a condition
+/// becomes a rule that proposes its line, saying all it said, read by the
+/// money mail exactly as the file's was; taken out of the file, the rule
+/// without a condition left there; a second fold adds nothing; a closed gate
+/// writes nothing.
+#[test]
+fn budgets_mail_rules_fold_into_rules_that_propose() {
+    let dir = scratch("budget-fold");
+    let records = dir.join("records");
+    std::fs::create_dir_all(&records).unwrap();
+    let ledger_path = records.join(crate::budget::LEDGER);
+    std::fs::write(&ledger_path, MAIL_RULES).unwrap();
+    let rules_path = dir.join(FILE);
+    let before = crate::budget::Ledger::load(&records).unwrap();
+    assert_eq!(crate::wiring::migrate::fold_mail_rules(&records, &rules_path, false, 1_000).unwrap(), None, "not every device runs phase 10");
+    assert_eq!(std::fs::read_to_string(&ledger_path).unwrap(), MAIL_RULES);
+    assert_eq!(crate::wiring::migrate::fold_mail_rules(&records, &rules_path, true, 1_000).unwrap(), Some(2));
+    let rules = Rules::load(&rules_path).unwrap();
+    assert_eq!(rules.rules.len(), 2);
+    for rule in &rules.rules {
+        assert!(declare::proposes(&rule.then.kind, &rule.then.action, &rule.then.with), "{rule:?}");
+        assert_eq!(rule.needs, declare::PROPOSES, "kept and never run by a Sioul of phase 9");
+        assert!(rule.on && rule.origin.starts_with("budget/mail-rule/"));
+    }
+    assert_eq!(rules.rules[0].then.with.get("preset").and_then(Param::text).as_deref(), Some("phone"));
+    // Read by the money mail as the file's were, in the same order.
+    let from_rules = crate::budget::mail_rules_of(&crate::budget::Ledger::load(&records).unwrap(), &rules);
+    let shape = |r: &crate::budget::MailRule| format!("{} {:?} {:?} {:?} {:?} {:?} {:?}", r.budget, r.direction, r.route.from_domains, r.route.subject_contains, r.route.text_contains, r.amount, r.preset);
+    let kept: Vec<String> = before.mail_rules.iter().filter(|r| !r.route.from_domains.is_empty() || !r.route.text_contains.is_empty()).map(shape).collect();
+    let mut read: Vec<String> = from_rules.iter().filter(|r| !r.route.from_domains.is_empty() || !r.route.text_contains.is_empty()).map(shape).collect();
+    read.sort();
+    let mut kept_sorted = kept.clone();
+    kept_sorted.sort();
+    assert_eq!(read, kept_sorted);
+    // Out of the file, but the one without a condition.
+    let after = crate::budget::Ledger::load(&records).unwrap();
+    assert_eq!(after.mail_rules.len(), 1);
+    assert!(after.mail_rules[0].route.from_domains.is_empty() && after.mail_rules[0].route.text_contains.is_empty());
+    assert!(std::fs::read_to_string(&ledger_path).unwrap().contains("[[budget]]"), "the rest of the file as it was");
+    // Once.
+    assert_eq!(crate::wiring::migrate::fold_mail_rules(&records, &rules_path, true, 2_000).unwrap(), None);
+    assert_eq!(Rules::load(&rules_path).unwrap().rules.len(), 2);
+    // Switched off, a rule proposes nothing.
+    let mut off = rules.clone();
+    off.rules[0].on = false;
+    assert!(crate::budget::mail_rule_of(&off.rules[0]).is_none());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A budget's mail card: its rules in the five lists, their way and the
+/// rest kept as they are; a new block proposes money out, of the message's
+/// amount; a rule of another budget is not shown.
+#[test]
+fn a_budget_s_mail_card_keeps_what_its_rules_say() {
+    let face = Face::budget("home");
+    let mut rules = Rules::default();
+    let id = write(&mut rules, &face, "", &lists(&[("sender-domain", &["shop.example"])]), 1_000).unwrap().unwrap();
+    let made = rules.get(&id).cloned().unwrap();
+    assert!(declare::proposes(&made.then.kind, &made.then.action, &made.then.with));
+    assert_eq!(made.then.with.get("direction").and_then(Param::text).as_deref(), Some("debit"));
+    assert!(made.on, "whole: {:?}", made.problem());
+    // Its label given on the Rules page: still a block, the label kept through a change here.
+    let mut labelled = made.clone();
+    labelled.then.with.insert("label".into(), Param::Text("Shop".into()));
+    rules.put(labelled, 2_000).unwrap();
+    assert_eq!(read(&face, &rules).blocks.len(), 1);
+    write(&mut rules, &face, &id, &lists(&[("sender-domain", &["shop.example"]), ("subject", &["order"])]), 3_000).unwrap();
+    assert_eq!(rules.get(&id).unwrap().then.with.get("label").and_then(Param::text).as_deref(), Some("Shop"));
+    assert!(read(&Face::budget("leisure"), &rules).blocks.is_empty());
+    // A project's card never takes a budget's rule, nor the reverse.
+    assert!(read(&Face::project("home"), &rules).blocks.is_empty() && read(&Face::project("home"), &rules).others.is_empty());
+}

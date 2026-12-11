@@ -736,7 +736,7 @@ fn save_csv(path: &Path, csv: &str) -> std::io::Result<()> {
 pub(crate) fn background_step(config: &sioul_core::config::Config) {
     let Some(root) = config.records_root() else { return };
     let ledger = sioul_core::budget::Ledger::load(&root).unwrap_or_default();
-    let reader = moneyindex::Reader::new(&ledger.mail_rules, &sioul_core::words::Words::of(config));
+    let reader = moneyindex::Reader::new(&sioul_core::budget::mail_rules_here(&ledger), &sioul_core::words::Words::of(config));
     let _ = sioul_core::mailpass::every(&reader, &moneyindex::addresses(config), FIRST_FILL);
 }
 
@@ -768,5 +768,29 @@ mod tests {
         assert_eq!(fees, vec![Fee { kind: FeeKind::Commission, amount: Money(1250), from: FeeFrom::Hand, about: false }]);
         assert_eq!(money_of(&j!(0)), None);
         assert_eq!(money_of(&j!(-52.3)), Some(Money(-5230)));
+    }
+}
+
+/// The budgets' mail rules folded into the rules' list, once every device
+/// that shares your rules runs the rules' phase 10 (`share::mail_rules_as_rules`;
+/// no sharing, at once): each then proposes its line as before, from the
+/// rules, and is changed on its budget or the Rules page. Said once, the time
+/// it is done; none else.
+pub(crate) fn fold_mail_rules_when_ready(config: &sioul_core::config::Config) -> Option<String> {
+    let root = config.records_root()?;
+    let ledger = sioul_core::budget::Ledger::load(&root).ok()?;
+    if ledger.mail_rules.is_empty() || !crate::share::mail_rules_as_rules() {
+        return None;
+    }
+    match sioul_core::wiring::migrate::fold_mail_rules(&root, &sioul_core::wiring::store::path(), true, jiff::Timestamp::now().as_second()) {
+        Ok(Some(_)) => {
+            sioul_core::changes::said(sioul_core::changes::Kind::Rules);
+            Some(tr().text("budget-mail-rules-folded", None))
+        }
+        Ok(None) => None,
+        Err(e) => {
+            eprintln!("sioul: budgets' mail rules into rules: {e}");
+            None
+        }
     }
 }

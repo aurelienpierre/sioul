@@ -3623,6 +3623,9 @@ project-mail-address = De l’adresse
 project-mail-text = Son texte contient
 project-mail-attachment = Le nom d’une pièce jointe contient
 project-mail-or = ou
+budget-mail = Les courriels qui comptent ici
+budget-mail-in = Entrée d’argent
+budget-mail-out = Sortie d’argent
 project-mail-more = Plus : d’une adresse, des mots de son texte, le nom d’une pièce jointe
 project-mail-take-off = Retirer « { $value } »
 project-mail-make-task = Faire une tâche de chaque courriel…
@@ -11655,6 +11658,8 @@ rules-param-budget = Le budget
 rules-param-direction = Entrée ou sortie
 rules-param-amount = Le montant
 rules-param-label = Son libellé
+rules-param-preset = Le paiement récurrent qu’il représente
+rules-param-propose = Le proposer parmi les courriels d’argent, pour que vous l’ajoutiez
 rules-param-preset = Le prévisionnel qu’il représente
 rules-param-level = Comment
 rules-param-words = Ce que dit la notification
@@ -12600,7 +12605,7 @@ rules-editor-view-note = Sioul le fait encore à sa façon : montré ici comme
 rules-voicemail-none = l’historique des appels de cet appareil n’a jamais tenu de message vocal : l’application de messagerie de votre téléphone n’en écrit pas, et une telle règle ne pourrait jamais agir.
 rules-stays-never-topic = Il reste dans Courriels ⚙ ▸ Thèmes : une règle ne sait pas encore écarter un thème.
 rules-stays-filter = Il reste dans Courriels ⚙ ▸ Filtres, appliqué à chaque relève dans son ordre, jusqu’à ce que chaque appareil qui partage vos règles ait cette version de Sioul : il devient alors une règle, à la même place.
-rules-stays-mail-rule = Elle reste avec son budget : une règle ne sait pas encore prévoir un paiement.
+rules-stays-mail-rule = Elle reste avec son budget jusqu’à ce que chacun de vos appareils ait cette version de Sioul ; elle devient alors une règle d’elle-même, qui propose sa ligne comme maintenant.
 rules-stays-unknown = Il reste où il est : ce Sioul ne sait pas le dire en règle.
 rules-migrate-offer = { $count ->
         [one] Un ancien réglage peut devenir une règle.
@@ -13742,6 +13747,7 @@ rules-reply-default-undated =
     Je ne suis pas disponible pour le moment. Je lirai votre courriel à mon retour.
     Cette réponse est automatique.
 mail-filters-folded = Vos filtres de courriel sont maintenant des règles, dans le même ordre, toujours appliquées sur le serveur à chaque relève : Réglages ▸ Règles.
+budget-mail-rules-folded = Les règles de courriel de vos budgets sont maintenant des règles : chacune propose toujours sa ligne parmi les courriels d’argent, et se change sur son budget ou dans Réglages ▸ Règles.
 mail-filters-fold-waiting = Vos filtres deviennent des règles dès que chaque appareil qui partage vos règles a cette version de Sioul. D’ici là, ils restent ici.
 mail-filters-open-rules = Ouvrir les règles de vos courriels
 mail-filters-moved = Vos filtres de courriel sont maintenant des règles, dans le même ordre. Elles agissent sur le serveur à chaque relève, comme avant.

@@ -17,6 +17,12 @@
 //! id, for its sentence and "Edit in Rules": never hidden, never rewritten.
 //! A change keeps the rule's id, its switch, where it came from and what it
 //! was made from; only its conditions change.
+//!
+//! A budget's mail card is the second (phase 10): every rule "a message
+//! arrives → plan a movement in this budget", the budgets' mail rules folded
+//! into the list (`migrate::fold_mail_rules`). Its rules carry more than the
+//! budget (their way, amount, label, preset, whether they propose), kept as
+//! they are; a new one proposes money out, of the message's amount.
 
 use std::collections::BTreeMap;
 
@@ -31,7 +37,7 @@ pub const LISTS: [(&str, &str); 5] = [("subject", "has-words"), ("sender-domain"
 
 /// What a face is about: the rules where a message arrives and whose action,
 /// with its one parameter, is the face's own.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy)]
 pub struct Face<'a> {
     /// The action's type and id ("message", "tie-to-project").
     pub kind: &'a str,
@@ -39,12 +45,31 @@ pub struct Face<'a> {
     /// Its one parameter and the value that makes a rule this face's ("project", "taxes").
     pub param: &'a str,
     pub value: &'a str,
+    /// The other parameters a rule of its form may carry, kept as they are.
+    pub extra: &'a [&'a str],
+    /// What a new rule of the face carries besides its one parameter.
+    pub start: fn() -> BTreeMap<String, Param>,
+}
+
+/// Nothing besides the face's parameter.
+fn nothing() -> BTreeMap<String, Param> {
+    BTreeMap::new()
+}
+
+/// A budget's new mail rule: money out, of the amount the message states, proposed.
+fn proposed_out() -> BTreeMap<String, Param> {
+    BTreeMap::from([("direction".to_string(), Param::Text("debit".into())), ("amount".to_string(), Param::From { from: "amount".into() }), ("propose".to_string(), Param::Flag(true))])
 }
 
 impl<'a> Face<'a> {
     /// A project's mail card: what ties a message to this project.
     pub fn project(id: &'a str) -> Face<'a> {
-        Face { kind: "message", action: "tie-to-project", param: "project", value: id }
+        Face { kind: "message", action: "tie-to-project", param: "project", value: id, extra: &[], start: nothing }
+    }
+
+    /// A budget's mail card: what proposes, or plans, a line in this budget.
+    pub fn budget(id: &'a str) -> Face<'a> {
+        Face { kind: "movement", action: "plan", param: "budget", value: id, extra: &["direction", "amount", "label", "preset", "propose"], start: proposed_out }
     }
 
     /// Whether a rule is in this face's query: a message arrives, and it does
@@ -55,7 +80,9 @@ impl<'a> Face<'a> {
 
     /// What a rule made here does.
     fn then(&self) -> Then {
-        Then { kind: self.kind.into(), action: self.action.into(), with: BTreeMap::from([(self.param.to_string(), Param::Text(self.value.to_string()))]) }
+        let mut with = (self.start)();
+        with.insert(self.param.to_string(), Param::Text(self.value.to_string()));
+        Then { kind: self.kind.into(), action: self.action.into(), with }
     }
 }
 
@@ -80,7 +107,7 @@ pub struct Shown {
 /// this Sioul does not know or cannot run, the one parameter, every
 /// condition holding, each one of the five lists at most once, none empty.
 pub fn block_of(face: &Face, rule: &Rule) -> Option<Block> {
-    if !face.holds(rule) || !rule.unknown.is_empty() || !declare::available(rule.needs) || rule.then.with.len() != 1 {
+    if !face.holds(rule) || !rule.unknown.is_empty() || !declare::available(rule.needs) || !rule.then.with.keys().all(|k| k == face.param || face.extra.contains(&k.as_str())) {
         return None;
     }
     if rule.when.conditions.is_empty() || (rule.when.join != Join::All && rule.when.conditions.len() > 1) {

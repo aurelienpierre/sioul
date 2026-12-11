@@ -21,8 +21,12 @@ use serde::Serialize;
 /// The phase of the wiring this Sioul runs: what is declared with a phase
 /// above it is shown as coming. Phase 9 (11 December 2026): a rule that only
 /// tells may have no condition on a letter, a text or a site (`tells_alone`),
-/// which a Sioul of phase 8 keeps and never runs.
-pub const PHASE: u8 = 9;
+/// which a Sioul of phase 8 keeps and never runs. Phase 10 (11 December
+/// 2026): a budget's mail rule is a rule of the list that proposes its line
+/// (`PROPOSES`), which a Sioul of phase 9 keeps and never runs, and the
+/// budgets' mail rules are folded into the list once every device runs it
+/// (`migrate::fold_mail_rules`).
+pub const PHASE: u8 = 10;
 
 /// The mark of what is not planned at all: what the audit of 10 December
 /// 2026 left to the modules (automations/audit-presets.md). It was 9 until
@@ -986,6 +990,10 @@ const MOVEMENT: TypeDecl = TypeDecl {
                 ParamDecl { id: "direction", value: Value::Choice, required: true, fixed: true, from: &[] },
                 ParamDecl { id: "amount", value: Value::Text, required: true, fixed: true, from: &["amount", "sum", "total"] },
                 ParamDecl { id: "label", value: Value::Text, required: false, fixed: true, from: &["subject", "title", "label", "name"] },
+                // The budget's preset such a message stands for (the phone's bill for the phone), as a budget's mail rule says it.
+                param("preset", Value::Text, false),
+                // Proposed among the budgets' money mail rather than written (`proposes`, phase 10).
+                param("propose", Value::Flag, false),
             ],
             group: "make",
             writes: Writes::Movement,
@@ -1633,6 +1641,18 @@ pub fn tells_alone(kind: &str, then_kind: &str, action: &str) -> bool {
 
 /// The phase a rule that tells without a condition needs (`tells_alone`).
 pub const TELLS_ALONE: u8 = 9;
+
+/// The phase a rule that plans a movement by proposing it needs (`proposes`):
+/// a Sioul of phase 9 would plan its line without asking.
+pub const PROPOSES: u8 = 10;
+
+/// A rule that plans a movement only as a proposal, as a budget's mail rule
+/// always did: the line waits among the budgets' money mail for you to add
+/// it, with its budget, its way, its amount, its label and its preset; the
+/// engine writes nothing (`money::run_plan`).
+pub fn proposes(then_kind: &str, action: &str, with: &std::collections::BTreeMap<String, crate::wiring::store::Param>) -> bool {
+    (then_kind, action) == ("movement", "plan") && matches!(with.get("propose"), Some(crate::wiring::store::Param::Flag(true)))
+}
 
 /// Sioul itself: the actions that belong to no object.
 const SIOUL: TypeDecl = TypeDecl {

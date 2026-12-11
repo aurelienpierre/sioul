@@ -110,7 +110,11 @@ Newest first, the search on top and the filters folded away, as in Movements, ea
 
 **A payment…**, in a message's menu, in Mail's list and on a paper letter's card, turns any message or letter into a payment, whatever Sioul read in it: a short form filled from what it says (who, the amount, the day), any budget. The message or the letter stays its source. A payment a message tells is counted once: added again, from another view, by an AI agent or on another of your devices, it stays one line, and Sioul says it is counted already; another part of it, another amount or another day, is a line of its own.
 
-Rules in the budget file can send a sender's or a word's payments to a budget by themselves.
+### Mail that counts here {#mail-that-counts-here}
+
+A budget's details hold, folded, **Mail that counts here**: the rules that propose its lines when a message comes. Each is a block of lists, as a project's mail: words of its subject, the sender's domain, and, folded while empty, the sender's address, words of its text, words of an attachment's name; every list filled must hold, any value of a list is enough. Each block says its way, money in or out. Its money mail then waits in **From mail** with this budget, its way, its amount, its label and its recurring payment already filled in, for you to add; nothing is counted without you. A new block proposes money out, of the amount the message states; **More conditions…** opens the rule's editor for the rest. Each change is said in the status line with **Undo**, and every block is a rule of the Rules page ([Rules](rules.md)).
+
+The mail rules written in the budget file before become these rules by themselves once every device that shares your rules runs this version: each still proposes its line exactly as it did. Until then they are listed here as their sentences, read-only.
 
 ## The declaration {#the-declaration}
 
@@ -236,6 +240,8 @@ URSSAF's sheet on turnover, « Déterminer mon chiffre d'affaires », says that 
 A small loss feels smaller told with the larger gain it comes with (Thaler 1985; theory, with mixed support). So a fee is said inside its payment's row, never as a row or a total of its own.
 
 People find things again by scrolling the recent past and by searching, far more than by filing (Whittaker et al. 2011; Bergman et al. 2008), and checking recent movements is what people do most with a bank on a phone (Federal Reserve 2016). So Movements and From mail open on the latest, the search on top, the filters folded away, with nothing counted.
+
+A budget's mail rules were written by hand in the budget file, with no page to change them. As rules, they show on their budget and on the Rules page alike, and each still proposes its line rather than counting it: a payment counted without you is the mistake that costs most to find later.
 
 ## Compared with other apps {#compared-with-other-apps}
 

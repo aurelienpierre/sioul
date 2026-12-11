@@ -3592,6 +3592,9 @@ project-mail-address = From the address
 project-mail-text = Its text has
 project-mail-attachment = An attachment's name has
 project-mail-or = or
+budget-mail = Mail that counts here
+budget-mail-in = Money in
+budget-mail-out = Money out
 project-mail-more = More: from an address, words of its text, an attachment's name
 project-mail-take-off = Take off { $value }
 project-mail-make-task = Make a task of each message…
@@ -11207,6 +11210,8 @@ rules-param-budget = The budget
 rules-param-direction = In or out
 rules-param-amount = The amount
 rules-param-label = Its label
+rules-param-preset = The recurring payment it stands for
+rules-param-propose = Propose it among the money mail, for you to add
 rules-param-preset = The preset it stands for
 rules-param-level = How
 rules-param-words = What the notice says
@@ -12152,7 +12157,7 @@ rules-editor-view-note = Sioul does this its own way today: shown here as a rule
 rules-voicemail-none = this device's call history has never held a voicemail: your phone's voicemail app does not write one there, so such a rule could never act.
 rules-stays-never-topic = It stays in Mail ⚙ ▸ Topics: a rule cannot keep a topic away yet.
 rules-stays-filter = It stays in Mail ⚙ ▸ Filters, run at each fetch in its order, until every device that shares your rules runs this version of Sioul: then it becomes a rule, in the same place.
-rules-stays-mail-rule = It stays with its budget: a rule cannot plan a payment yet.
+rules-stays-mail-rule = It stays with its budget until each of your devices runs this version of Sioul; then it becomes a rule by itself, proposing its line as now.
 rules-stays-unknown = It stays where it is: this Sioul cannot say it as a rule.
 rules-migrate-offer = { $count ->
         [one] One older setting can become a rule.
@@ -13298,6 +13303,7 @@ rules-reply-default-undated =
     I am away for now. I will read your message when I am back.
     This reply is automatic.
 mail-filters-folded = Your mail filters are rules now, in the same order, still run on the server at each fetch: Settings ▸ Rules.
+budget-mail-rules-folded = Your budgets' mail rules are rules now: each still proposes its line among the money mail, and is changed on its budget or in Settings ▸ Rules.
 mail-filters-fold-waiting = Your filters become rules once every device that shares your rules runs this version of Sioul. Until then they stay here.
 mail-filters-open-rules = Open your mail's rules
 mail-filters-moved = Your mail filters are rules now, in the same order. They run on the server at each fetch, as before.

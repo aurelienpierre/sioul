@@ -937,6 +937,10 @@ impl Rule {
         if self.when.conditions.is_empty() && declare::needs_condition(&self.when.kind) && declare::tells_alone(&self.when.kind, &self.then.kind, &self.then.action) {
             needs = needs.max(declare::TELLS_ALONE);
         }
+        // A movement proposed rather than planned: a Sioul of phase 9 would write its line.
+        if declare::proposes(&self.then.kind, &self.then.action, &self.then.with) {
+            needs = needs.max(declare::PROPOSES);
+        }
         needs
     }
 }

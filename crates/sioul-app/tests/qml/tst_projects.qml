@@ -329,6 +329,14 @@ Item {
             mailMock.calls.push({ what: "setProjectMail", project: project, id: id, lists: JSON.parse(lists) })
             return JSON.stringify(mailMock.answer)
         }
+        function budgetMail(budget) {
+            mailMock.calls.push({ what: "budgetMail", budget: budget })
+            return JSON.stringify(mailMock.card)
+        }
+        function setBudgetMail(budget, id, lists) {
+            mailMock.calls.push({ what: "setBudgetMail", budget: budget, id: id, lists: JSON.parse(lists) })
+            return JSON.stringify(mailMock.answer)
+        }
         function setRuleOn(id, on) {
             mailMock.calls.push({ what: "setRuleOn", id: id, on: on })
         }
@@ -358,6 +366,18 @@ Item {
             theme: testTheme
             window: mailShell
             project: "taxes"
+        }
+    }
+
+    Component {
+        id: budgetMailComponent
+
+        ProjectMail {
+            width: root.width
+            sioul: mailMock
+            theme: testTheme
+            window: mailShell
+            budget: "home"
         }
     }
 
@@ -397,6 +417,31 @@ Item {
             waitForRendering(card)
             return card
         }
+        // A budget's mail card (phase 10): the same blocks over its rules, read and written
+        // through `budgetMail` and `setBudgetMail`; each block says its way; no task to make, no
+        // line about replies; "These as rules" opens Mail's section.
+        function test_a_budget_s_mail_card() {
+            const plan = { id: "b1", on: true, when: { type: "message", event: "arrives", if: [{ field: "sender-domain", test: "is", value: ["phone.example"] }] }, then: { type: "movement", action: "plan", with: { budget: "home", direction: "credit", amount: { from: "amount" }, propose: true } } }
+            mailMock.card = { blocks: [{ id: "b1", on: true, lists: { "sender-domain": ["phone.example"] }, sentence: "", rule: plan, route: false }], others: [{ id: "read:budget/mail-rule/2", on: true, sentence: "When a message arrives with refund in its text: propose money coming into the budget Home." }], routes: 0, readOnly: false }
+            const card = createTemporaryObject(budgetMailComponent, root)
+            verify(card !== null)
+            waitForRendering(card)
+            compare(mailMock.calls[0].what, "budgetMail")
+            compare(mailMock.calls[0].budget, "home")
+            compare(named(card, "projectMailWay").text, "budget-mail-in")
+            verify(!named(card, "projectMailReplies").visible)
+            verify(named(card, "projectMailOther:read:budget/mail-rule/2") !== null, "a mail rule not folded yet, read-only")
+            const field = all(named(card, "projectMailBlock:0"), i => i.objectName === "projectMailField")[0]
+            field.text = "bills.example"
+            field.accepted()
+            const written = mailMock.calls.filter(c => c.what === "setBudgetMail")
+            compare(written.length, 1)
+            compare(written[0].budget, "home")
+            compare(written[0].id, "b1")
+            named(card, "projectMailAsRules").activated()
+            compare(mailMock.calls.filter(c => c.what === "reminderOpened").map(c => c.kind), ["settings:rules.section:message"])
+        }
+
         function writes() {
             return mailMock.calls.filter(c => c.what === "setProjectMail")
         }
