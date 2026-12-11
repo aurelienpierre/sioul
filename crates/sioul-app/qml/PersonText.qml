@@ -44,7 +44,9 @@ TextEdit {
             menu.popup(person, x, y)
     }
 
-    implicitWidth: Math.min(person.contentWidth + 2, person.widest)
+    // As wide as its words, `widest` at most (a TextEdit's implicit width is its own:
+    // read-only); a layout that sizes it sets its width instead.
+    width: Math.min(person.implicitWidth, person.widest)
     readOnly: true
     selectByMouse: true
     persistentSelection: false
