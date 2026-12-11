@@ -41,6 +41,7 @@ pub mod call;
 pub mod declare;
 pub mod dispatch;
 pub mod engine;
+pub mod faces;
 pub mod fetch;
 pub mod filed;
 pub mod items;

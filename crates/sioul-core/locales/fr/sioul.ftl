@@ -11758,6 +11758,8 @@ rules-switched-many-off = { $count ->
 }
 rules-changed = Règle modifiée : { $sentence }
 rules-saved-under = Règle enregistrée sous « { $section } » : { $sentence }
+rules-face-gone = Cette règle a été retirée entre-temps, peut-être sur un autre appareil.
+rules-face-out-of-shape = Cette règle a été changée sur la page Règles en quelque chose que cette fiche ne sait pas montrer : changez-la là-bas.
 rules-changed-under = Règle modifiée. Elle est maintenant sous « { $section } ».
 rules-landed-hidden = Votre recherche la cache.
 rules-show-it = La montrer

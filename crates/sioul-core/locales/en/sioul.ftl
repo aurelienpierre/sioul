@@ -11310,6 +11310,8 @@ rules-switched-many-off = { $count ->
 }
 rules-changed = Rule changed: { $sentence }
 rules-saved-under = Rule saved under { $section }: { $sentence }
+rules-face-gone = This rule was removed meanwhile, perhaps on another device.
+rules-face-out-of-shape = This rule was changed on the Rules page into something this card cannot show: change it there.
 rules-changed-under = Rule changed. It is now under { $section }.
 rules-landed-hidden = Your search hides it.
 rules-show-it = Show it
