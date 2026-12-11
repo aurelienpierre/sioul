@@ -19,8 +19,15 @@ use crate::i18n::Translator;
 use serde::Serialize;
 
 /// The phase of the wiring this Sioul runs: what is declared with a phase
-/// above it is shown as coming.
-pub const PHASE: u8 = 8;
+/// above it is shown as coming. Phase 9 (11 December 2026): a rule that only
+/// tells may have no condition on a letter, a text or a site (`tells_alone`),
+/// which a Sioul of phase 8 keeps and never runs.
+pub const PHASE: u8 = 9;
+
+/// The mark of what is not planned at all: what the audit of 10 December
+/// 2026 left to the modules (automations/audit-presets.md). It was 9 until
+/// phase 9 came; any number above every phase says the same.
+pub const NOT_PLANNED: u8 = 99;
 
 /// The longest chain of rules: a rule acting on what another rule made, at
 /// most this many steps from the first object (design, decision 5).
@@ -387,9 +394,9 @@ const fn event(id: &'static str, phase: u8) -> EventDecl {
 // ---------------------------------------------------------------- the types
 
 /// An action declared for a later phase: no callback yet, nothing to put back.
-/// Phase 9 is "not planned": what the audit of 10 December 2026 left to the
-/// modules (automations/audit-presets.md) needs none of these.
-const LATER: ActionDecl = ActionDecl { id: "", group: "self", params: &[], writes: Writes::Notice, undo: true, once: "rules-once-record", refuses: &[], phase: 9, run: None, back: None, records: &[] };
+/// `NOT_PLANNED` is "not planned": what the audit of 10 December 2026 left to
+/// the modules (automations/audit-presets.md) needs none of these.
+const LATER: ActionDecl = ActionDecl { id: "", group: "self", params: &[], writes: Writes::Notice, undo: true, once: "rules-once-record", refuses: &[], phase: NOT_PLANNED, run: None, back: None, records: &[] };
 
 /// How an act "on every device at once" is made (phase 8, the word of 9
 /// December 2026: "an action on every device at once"): a state that every
@@ -440,7 +447,7 @@ const MESSAGE: TypeDecl = TypeDecl {
     read: None,
     happened: None,
     yours: false,
-    events: &[event("arrives", 1), event("is-sent", 2), event("is-said-spam", 9)],
+    events: &[event("arrives", 1), event("is-sent", 2), event("is-said-spam", NOT_PLANNED)],
     fields: &[
         field("sender", &[test("is", Value::Addresses)], true),
         field("sender-domain", &[test("is", Value::Domains)], true),
@@ -469,11 +476,11 @@ const MESSAGE: TypeDecl = TypeDecl {
         // The amount a message about money states (`payments::detect`): what a planned movement takes (money, batch 3).
         later("amount", &[test("above", Value::Number), test("below", Value::Number)], 5),
         // Your spam filter's verdict, which the Porch reads (with the mail filters' fold: the filter itself stays a learner, never a rule).
-        // Not planned (phase 9, audit of 10 December 2026): a rule never sees what the spam filter sets aside.
-        FieldDecl { id: "spam", tests: CHOICE_TESTS, choices: &[Choice { id: "spam", phase: 9 }, Choice { id: "doubt", phase: 9 }], open: false, proof: false, phase: 9 },
-        // The folder it arrived in: the inbox, or your provider's spam folder. Not planned (phase 9):
+        // Not planned (`NOT_PLANNED`, audit of 10 December 2026): a rule never sees what the spam filter sets aside.
+        FieldDecl { id: "spam", tests: CHOICE_TESTS, choices: &[Choice { id: "spam", phase: NOT_PLANNED }, Choice { id: "doubt", phase: NOT_PLANNED }], open: false, proof: false, phase: NOT_PLANNED },
+        // The folder it arrived in: the inbox, or your provider's spam folder. Not planned (`NOT_PLANNED`):
         // rules act on the inbox's arrivals, as the filters did.
-        later("folder", &[test("is", Value::Text)], 9),
+        later("folder", &[test("is", Value::Text)], NOT_PLANNED),
         // What now is for when it is read (`fetch`: at its fetch), as the clock says it: your days off
         // under way, work, admin, leisure… (the word of 9 December 2026: the agenda knows the holidays).
         FieldDecl { id: "moment", tests: CHOICE_TESTS, choices: MESSAGE_MOMENTS, open: false, proof: false, phase: 7 },
@@ -1309,8 +1316,8 @@ pub const MOMENTS: &[Choice] = &[
     Choice { id: "sleep", phase: 6 },
     Choice { id: "pause", phase: 6 },
     // A busy stretch (`busy`: an event marked busy, a busy task's timer): what do-not-disturb's
-    // preset reads (`dnd-busy`); not raised as a moment of the clock (phase 9, not planned).
-    Choice { id: "busy", phase: 9 },
+    // preset reads (`dnd-busy`); not raised as a moment of the clock (`NOT_PLANNED`).
+    Choice { id: "busy", phase: NOT_PLANNED },
 ];
 
 /// What now is for, as a message's condition reads it (phase 7): the
@@ -1613,6 +1620,20 @@ pub fn needs_condition(kind: &str) -> bool {
     of(kind).is_none_or(|t| !t.yours)
 }
 
+/// Whether a rule about `kind` that does `then_kind`/`action` may have no
+/// condition all the same (decision 6 of 11 December 2026): one that only
+/// tells, about a letter, a text or a site ("tell me of every new letter").
+/// A notice writes nothing, so the condition protected nothing there; mail
+/// and calls keep needing one (new mail has its own notice, a call's is the
+/// phone's). Such a rule needs `TELLS_ALONE`, so that an older Sioul keeps it
+/// as written and never runs it.
+pub fn tells_alone(kind: &str, then_kind: &str, action: &str) -> bool {
+    matches!(kind, "letter" | "text" | "site") && (then_kind, action) == ("none", "tell")
+}
+
+/// The phase a rule that tells without a condition needs (`tells_alone`).
+pub const TELLS_ALONE: u8 = 9;
+
 /// Sioul itself: the actions that belong to no object.
 const SIOUL: TypeDecl = TypeDecl {
     id: "none",
@@ -1909,7 +1930,7 @@ pub struct Preset {
     /// every device keeps alike, its module keeping it as the preset's switch
     /// says).
     pub runs: &'static str,
-    /// The phase in which it moves into the engine; 9 for those that stay
+    /// The phase in which it moves into the engine; `NOT_PLANNED` for those that stay
     /// their module's (`RUN_ELSEWHERE`, the audit of 10 December 2026).
     pub phase: u8,
     /// A rule can start from it now ("Add a rule… ▸ start from a preset"):
@@ -1946,14 +1967,14 @@ const fn preset(id: &'static str, entry: &'static str, when: (&'static str, &'st
 /// is never a rule's), the sharing and the devices' dispatch, the
 /// trainings, files handed by other applications, the extensions' refresh.
 const PRESETS: &[PresetDecl] = &[
-    PresetDecl { with: &[("project", "from:project")], ..preset("conversation-follows-project", "A.2", ("message", "arrives"), ("message", "tie-to-project"), 9) },
-    PresetDecl { conditions: &[("sender-domain", "is", &["github.com"])], ..preset("github-mail", "A.4", ("message", "arrives"), ("message", "tie-to-task"), 9) },
-    PresetDecl { conditions: &[("spam", "is", &["spam"])], setting: Some("spam.actions"), ..preset("spam-filter-moves", "A.8", ("message", "arrives"), ("message", "junk"), 9) },
-    PresetDecl { conditions: &[("folder", "is", &["junk"]), ("circle", "is", &["known"])], with: &[("folder", "inbox")], setting: Some("spam.proven"), ..preset("proven-mail-brought-back", "A.9", ("message", "arrives"), ("message", "move-to-folder"), 9) },
-    PresetDecl { with: &[("topic", "from:topic")], ..preset("topics-given", "A.11", ("message", "arrives"), ("message", "give-topic"), 9) },
+    PresetDecl { with: &[("project", "from:project")], ..preset("conversation-follows-project", "A.2", ("message", "arrives"), ("message", "tie-to-project"), NOT_PLANNED) },
+    PresetDecl { conditions: &[("sender-domain", "is", &["github.com"])], ..preset("github-mail", "A.4", ("message", "arrives"), ("message", "tie-to-task"), NOT_PLANNED) },
+    PresetDecl { conditions: &[("spam", "is", &["spam"])], setting: Some("spam.actions"), ..preset("spam-filter-moves", "A.8", ("message", "arrives"), ("message", "junk"), NOT_PLANNED) },
+    PresetDecl { conditions: &[("folder", "is", &["junk"]), ("circle", "is", &["known"])], with: &[("folder", "inbox")], setting: Some("spam.proven"), ..preset("proven-mail-brought-back", "A.9", ("message", "arrives"), ("message", "move-to-folder"), NOT_PLANNED) },
+    PresetDecl { with: &[("topic", "from:topic")], ..preset("topics-given", "A.11", ("message", "arrives"), ("message", "give-topic"), NOT_PLANNED) },
     PresetDecl { conditions: &[("kind", "is", CODES)], with: &[("level", "now")], ..preset("codes-told", "A.12", ("message", "arrives"), ("none", "tell"), 1) },
-    PresetDecl { with: &[("level", "now")], setting: Some("reminders.mail"), params: &[("newsletters", "reminders.mail_newsletters")], ..preset("new-mail-told", "A.14", ("message", "arrives"), ("none", "tell"), 9) },
-    PresetDecl { setting: Some("mail.leave_on_spam"), ..preset("spam-leaves-list", "A.6", ("message", "is-said-spam"), ("message", "leave-list"), 9) },
+    PresetDecl { with: &[("level", "now")], setting: Some("reminders.mail"), params: &[("newsletters", "reminders.mail_newsletters")], ..preset("new-mail-told", "A.14", ("message", "arrives"), ("none", "tell"), NOT_PLANNED) },
+    PresetDecl { setting: Some("mail.leave_on_spam"), ..preset("spam-leaves-list", "A.6", ("message", "is-said-spam"), ("message", "leave-list"), NOT_PLANNED) },
     PresetDecl { conditions: &[("kind", "is", &["invitation"])], ..preset("invitation-replies-read", "D.5", ("message", "arrives"), ("event", "apply-reply"), 3) },
     PresetDecl { conditions: &[("kind", "is", MONEY)], with: &[("amount", "from:amount")], ..preset("money-mail-planned", "F.1", ("message", "arrives"), ("movement", "plan"), 5) },
     PresetDecl { conditions: &[("kind", "is", MONEY)], ..preset("money-mail-joined", "F.2", ("message", "arrives"), ("movement", "join"), 5) },
@@ -1961,23 +1982,23 @@ const PRESETS: &[PresetDecl] = &[
     PresetDecl { conditions: &[("moment", "is", &["days-off"]), ("kind", "is-not", &["newsletter"])], ..preset("away-reply", "A.20", ("message", "arrives"), ("message", "auto-reply"), 7) },
     PresetDecl { conditions: &[("supplies", "exists", &[])], ..preset("supplies-used", "B.1", ("task", "is-done"), ("supply", "take-out"), 5) },
     PresetDecl { params: &[("list", "supplies.list")], ..preset("resupply-task", "B.2", ("supply", "runs-low"), ("supply", "resupply"), 5) },
-    preset("repeating-task-next-turn", "B.3", ("task", "is-done"), ("task", "set-date"), 9),
+    preset("repeating-task-next-turn", "B.3", ("task", "is-done"), ("task", "set-date"), NOT_PLANNED),
     preset("bigger-task-closes", "B.4", ("task", "is-done"), ("task", "mark-done"), 2),
     PresetDecl { with: &[("level", "now")], setting: Some("reminders.waits"), ..preset("wait-over-told", "B.5", ("task", "is-done"), ("none", "tell"), 2) },
-    preset("time-blocks-follow", "B.6", ("task", "is-put-off"), ("event", "move"), 9),
-    preset("first-estimate", "B.7", ("task", "is-made"), ("task", "estimate"), 9),
+    preset("time-blocks-follow", "B.6", ("task", "is-put-off"), ("event", "move"), NOT_PLANNED),
+    preset("first-estimate", "B.7", ("task", "is-made"), ("task", "estimate"), NOT_PLANNED),
     PresetDecl { with: &[("level", "now")], params: &[("days", "reminders.asked_days")], ..preset("date-asked-reminded", "C.3", ("task", "comes-due"), ("none", "tell"), 2) },
     PresetDecl { with: &[("level", "now")], params: &[("minutes", "reminders.before_event")], ..preset("event-reminded", "C.3", ("event", "starts-soon"), ("none", "tell"), 2) },
     preset("preparation-set-aside", "D.1", ("event", "is-over"), ("task", "set-aside"), 2),
     preset("paired-task-follows", "D.2", ("event", "moves"), ("task", "set-date"), 2),
-    PresetDecl { with: &[("level", "now")], ..preset("child-event-asked", "D.3", ("event", "is-made"), ("none", "tell"), 9) },
-    preset("child-event-follow-up", "D.3", ("event", "is-over"), ("task", "make"), 9),
-    PresetDecl { with: &[("level", "now")], ..preset("conflict-said", "D.4", ("event", "moves"), ("none", "tell"), 9) },
+    PresetDecl { with: &[("level", "now")], ..preset("child-event-asked", "D.3", ("event", "is-made"), ("none", "tell"), NOT_PLANNED) },
+    preset("child-event-follow-up", "D.3", ("event", "is-over"), ("task", "make"), NOT_PLANNED),
+    PresetDecl { with: &[("level", "now")], ..preset("conflict-said", "D.4", ("event", "moves"), ("none", "tell"), NOT_PLANNED) },
     // Kept on every device (`EVERYWHERE`) by `series::keep`: each series that says what it pauses
     // for; its switch is its own (`[presets.series-paused] on`), on unless said.
     preset("series-paused", "D.6", ("clock", "day-comes"), ("event", "pause"), 8),
-    preset("availability-mirrored", "D.7", ("event", "is-made"), ("event", "make"), 9),
-    preset("plan-fills-days", "C.1", ("clock", "day-comes"), ("task", "set-date"), 9),
+    preset("availability-mirrored", "D.7", ("event", "is-made"), ("event", "make"), NOT_PLANNED),
+    preset("plan-fills-days", "C.1", ("clock", "day-comes"), ("task", "set-date"), NOT_PLANNED),
     // Do-not-disturb by its reasons, kept on every device (`crate::everywhere`), each reason its own
     // preset; their switches are the ones they always had (`[dnd] pauses`, `sleep`, `focus`, in What
     // reaches you), which every device and an older Sioul read.

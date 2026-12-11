@@ -165,7 +165,7 @@ fn a_series_pause_records_nothing_to_take_back() {
 }
 
 /// Every preset the audit leaves to its module is never offered, and the
-/// declarations nothing needs any more wait in phase 9, not offered either.
+/// declarations nothing needs any more wait as not planned (`NOT_PLANNED`), not offered either.
 #[test]
 fn what_stays_its_module_s_is_never_offered() {
     for preset in declare::presets().into_iter().filter(|p| declare::RUN_ELSEWHERE.contains(&p.id)) {

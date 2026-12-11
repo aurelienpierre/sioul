@@ -159,6 +159,12 @@ Once what happens is chosen, the card is the rule's, with one condition on that 
 
 Above the two parts, the rule reads as one sentence as you change it, the same sentence the table and the status line will say. Under them, **What it would have done in the last 30 days**: how many messages, the first few by their day, sender and subject, and what it would have done with each. **Also for these messages, once each** is unticked: tick it, and saving does it for them too. **Save** keeps the rule; it acts from then on.
 
+### When a rule tells you {#when-a-rule-tells-you}
+
+A rule whose **Then** is under **Tell me** decides whether you are told; **What reaches you** decides when ([Notifications](notifications.md#sioul-s-own)). Its notice takes the row **What your rules tell you**, told in waking times unless you change it, on the devices that keep the notices; a paper to renew, a contract's notice and an invoice due take the dates' row, as before they became rules. A notice about a message also waits while that sender's own mail would not be told. Held, it is not lost: it comes at the first moment its row allows, within a week. How it reaches you is one of two: **As What reaches you allows**, or **Never told: kept in what this rule did**. A device still on 0.4.0 or before tells a rule's notice as before, at any hour, until it is updated.
+
+A rule that only tells may have no condition about a letter, a text or a site: "When a letter's scan arrives, tell me" is a whole rule. Mail and calls still need one: new mail has its own notice, and a call's is the phone's. Such a rule is kept, and never run, by a device on 0.4.0 or before.
+
 ## What Sioul recognises in a message {#kinds}
 
 A condition can read what a message is: a code, a bill, an order, a payment made or received, a newsletter, and also **a payment refused**, **someone signed in** to your account, **something waits for you on a site**, **a parcel**, **a message not delivered**, **a renewal**. Each is recognised by words of its subject or its first lines (a delivery report by its own shape too), and those words are yours to change in **Settings ▸ Words ▸ What a message is**: a newsletter that speaks of unpaid bills is never taken for a refused payment of yours.

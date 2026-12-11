@@ -50,18 +50,49 @@ fn can_scan() -> bool {
     !crate::attachments::phone() && sioul_sync::antivirus::present()
 }
 
+/// What What reaches you says of a rule's notice now, on this device: its
+/// row, the rule's own, its sender's (`Notice::as_rule`; design of 11
+/// December 2026, §7.3).
+fn matrix(config: &sioul_core::config::Config, notice: &Notice) -> sioul_core::attention::Output {
+    notice.as_rule(&sioul_core::attention::Attention::of(config), &crate::hours::attention_here()).unwrap_or_else(|| sioul_core::notice::told(None))
+}
+
 /// What the phone's notices say of a rule's notice now.
 fn decision(config: &sioul_core::config::Config, notice: &Notice) -> sioul_core::notice::Decision {
     let now = sioul_core::zone::now();
     let moment = sioul_core::notice::moment_from_files(config, &now, true);
-    sioul_core::notice::decide(notice, &sioul_core::notice::told(None), moment, config.notices.minutes(), now.timestamp().as_second())
+    sioul_core::notice::decide(notice, &matrix(config, notice), moment, config.notices.minutes(), now.timestamp().as_second())
 }
 
-/// Whether a rule's notice may come now: on a phone, unless the moment
-/// makes it wait (a pause, a do-not-disturb), when it stays pending and is
-/// told at a later step; a computer's window holds a notice itself.
+/// Whether a rule's notice may come now: as What reaches you says on every
+/// device, and on a phone unless the moment makes it wait (a pause, a
+/// do-not-disturb); else it stays pending and is told at a later pass, the
+/// first moment allowed. A computer's window holds a pause and a
+/// do-not-disturb itself.
 fn moment(config: &sioul_core::config::Config, notice: &Notice) -> bool {
-    !cfg!(target_os = "android") || !matches!(decision(config, notice), sioul_core::notice::Decision::Wait(_))
+    matrix(config, notice).told && (!cfg!(target_os = "android") || !matches!(decision(config, notice), sioul_core::notice::Decision::Wait(_)))
+}
+
+/// The last time the window looked for a rule's notice held for its moment.
+static TOLD_LOOKED: Mutex<i64> = Mutex::new(0);
+
+/// The window's minute, every five: a rule's notice that waited for its
+/// moment (What reaches you held it) is asked again (`settle`), told now if
+/// its moment came. A phone's step does it at each step (`settle_in_background`).
+pub(crate) fn told_tick(qt: &QtThread, shared: &Arc<Shared>) {
+    let now_ms = sioul_core::zone::now().timestamp().as_millisecond();
+    {
+        let Ok(mut last) = TOLD_LOOKED.lock() else { return };
+        if now_ms - *last < 5 * 60_000 {
+            return;
+        }
+        *last = now_ms;
+    }
+    let place = Place::here(&device());
+    let record = sioul_core::wiring::acts::Acts::read(&place.acts);
+    if record.pending(now_ms).iter().any(|a| a.pending == "rules-refused-moment") {
+        settle(qt, shared);
+    }
 }
 
 /// The refusals said already in this run, by rule and reason: each once.

@@ -190,6 +190,7 @@ A mail app's notification on a phone takes the Mail rows (◑ held, since a phon
 | An event's alarms | ● | ● | ● | ● | ◐ | **●** | ◐ | ● | **●** |
 | Reminders before an event | ● | ● | ● | ● | ◐ | ● | ◐ | ● | ● |
 | Dates, waits, payments, papers | ● | ● | ● | ● | ○ | ○ | ○ | ● | ● |
+| What your rules tell you (`told`, 11 December 2026) | ● | ● | ● | ● | ○ | ○ | ○ | ● | ● |
 | Meals, naps and the night | ● | ● | ● | ● | – | – | – | ● | ● |
 | The pause to move | ● | ● | ● | ● | – | – | – | – | – |
 | Work hours are over | – | ● | ● | ● | – | – | – | ● | ● |

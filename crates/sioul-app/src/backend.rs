@@ -9659,6 +9659,8 @@ impl qobject::Sioul {
         }
         // Your rules about tasks and events: what they show now, acted on once (docs/rules.md).
         crate::arrivals::items_tick(&self.qt_thread(), &self.shared());
+        // A rule's notice held by What reaches you, told at its first moment allowed.
+        crate::arrivals::told_tick(&self.qt_thread(), &self.shared());
         // Mail's topic presets start once, when the mail kept here is enough to judge (docs/topics.md).
         crate::topics::day_one_by_itself(&self.qt_thread(), &self.shared());
         // The mail kept here judged by the topics' table, a table that arrived the rest at the next looks.

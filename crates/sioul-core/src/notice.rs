@@ -153,11 +153,33 @@ pub struct Notice {
     /// notice to do (a threshold of the books crossed, which asks a setting
     /// changed and stays until it is: `books::thresholds`). None: its kind's.
     pub class_said: Option<Class>,
+    /// A rule's notice: the rule's id, whose own row an exception may set
+    /// (`attention::rule_row`); "" for any other notice.
+    pub rule: String,
+    /// A rule's notice about a message: its sender as the matrix weighs
+    /// them, whose own mail must be told now for it to come
+    /// (`attention::Attention::rule_notice`).
+    pub sender: Option<attention::Source>,
 }
 
 impl Notice {
     pub fn new(about: impl Into<String>, kind: Kind, title: impl Into<String>, body: impl Into<String>) -> Notice {
-        Notice { about: about.into(), hint: String::new(), kind, title: title.into(), body: body.into(), actions: Vec::new(), until: None, icon: String::new(), relevant: None, class_said: None }
+        Notice { about: about.into(), hint: String::new(), kind, title: title.into(), body: body.into(), actions: Vec::new(), until: None, icon: String::new(), relevant: None, class_said: None, rule: String::new(), sender: None }
+    }
+
+    /// A rule's notice (`rule`, `sender`).
+    pub fn of_rule(mut self, rule: impl Into<String>, sender: Option<attention::Source>) -> Notice {
+        self.rule = rule.into();
+        self.sender = sender;
+        self
+    }
+
+    /// What the matrix says of it now, for a rule's notice (its row, the
+    /// rule's own, its sender's: `attention::Attention::rule_notice`); none
+    /// for another notice, whose source decides.
+    pub fn as_rule(&self, attention: &attention::Attention, now: &attention::Now) -> Option<attention::Output> {
+        let Kind::Own(kind) = self.kind else { return None };
+        (!self.rule.is_empty()).then(|| attention.rule_notice(kind, &self.rule, self.sender.as_ref(), now))
     }
 
     /// With a button.

@@ -158,7 +158,8 @@ pub(crate) fn say_told(notice: &Notice) {
 /// Sioul's own; as its source decided for new mail and the minor notices.
 pub(crate) fn tell(notice: Notice) -> Fate {
     let out = match notice.kind {
-        notice::Kind::Own(kind) => own(kind),
+        // A rule's notice: its row, the rule's own, its sender's (design of 11 December 2026, §7.3).
+        notice::Kind::Own(kind) => notice.as_rule(&crate::hours::attention(), &crate::hours::attention_here()).unwrap_or_else(|| own(kind)),
         notice::Kind::Mail | notice::Kind::Minor => notice::told(None),
     };
     tell_as(notice, out, None)

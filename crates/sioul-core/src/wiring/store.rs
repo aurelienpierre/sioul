@@ -855,7 +855,7 @@ impl Rule {
             return Some("rules-problem-coming");
         }
         // What others send you needs a condition; what you keep has its event to hook on (B68).
-        if self.when.conditions.is_empty() && declare::needs_condition(&self.when.kind) {
+        if self.when.conditions.is_empty() && declare::needs_condition(&self.when.kind) && !declare::tells_alone(&self.when.kind, &self.then.kind, &self.then.action) {
             return Some("rules-problem-no-condition");
         }
         for c in &self.when.conditions {
@@ -932,6 +932,10 @@ impl Rule {
         // condition about what you keep): phase 3, so that a device of phase 2 keeps it and never runs it.
         if !declare::phase_two(&self.when.kind, &self.when.event, &self.then.kind, &self.then.action) || self.when.conditions.is_empty() {
             needs = needs.max(3);
+        }
+        // A letter, a text or a site told of without a condition (decision 6): a Sioul of phase 8 would call it faulty.
+        if self.when.conditions.is_empty() && declare::needs_condition(&self.when.kind) && declare::tells_alone(&self.when.kind, &self.then.kind, &self.then.action) {
+            needs = needs.max(declare::TELLS_ALONE);
         }
         needs
     }

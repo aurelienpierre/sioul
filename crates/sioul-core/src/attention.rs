@@ -171,6 +171,10 @@ pub enum Kind {
     Before,
     /// Dates asked, waits over, payments, papers and contracts, the money watch.
     Dates,
+    /// What your rules tell you (`none/tell`, 11 December 2026): a rule's
+    /// notice, held as this row says and told at its first moment allowed.
+    /// A paper's renewal, a contract's notice and an invoice due take Dates.
+    Told,
     /// Health's notices of a meal, a nap or the night.
     Needs,
     /// The pause to move.
@@ -192,13 +196,14 @@ pub enum Kind {
 }
 
 impl Kind {
-    pub const ALL: [Kind; 15] = [
+    pub const ALL: [Kind; 16] = [
         Kind::Codes,
         Kind::Doses,
         Kind::Wake,
         Kind::Alarms,
         Kind::Before,
         Kind::Dates,
+        Kind::Told,
         Kind::Needs,
         Kind::Move,
         Kind::WorkOver,
@@ -218,6 +223,7 @@ impl Kind {
             Kind::Alarms => "alarms",
             Kind::Before => "before",
             Kind::Dates => "dates",
+            Kind::Told => "told",
             Kind::Needs => "needs",
             Kind::Move => "move",
             Kind::WorkOver => "work-over",
@@ -250,7 +256,7 @@ impl Kind {
     /// the end of work and the time running: those keep the hours' answer
     /// on every device.
     pub fn follows_devices(self) -> bool {
-        matches!(self, Kind::Dates | Kind::Sites | Kind::SitesLive | Kind::AppAutomatons | Kind::AppAtOnce)
+        matches!(self, Kind::Dates | Kind::Told | Kind::Sites | Kind::SitesLive | Kind::AppAutomatons | Kind::AppAtOnce)
     }
 
     /// Its class of notice (docs/notifications.md, "Two classes"): what you
@@ -262,7 +268,7 @@ impl Kind {
         use crate::notice::Class;
         match self {
             Kind::Codes | Kind::Doses | Kind::Wake | Kind::Alarms | Kind::SiteCalls => Some(Class::Actionable),
-            Kind::Before | Kind::Dates | Kind::Needs | Kind::Move | Kind::WorkOver | Kind::Sites | Kind::SitesLive => Some(Class::Informative),
+            Kind::Before | Kind::Dates | Kind::Told | Kind::Needs | Kind::Move | Kind::WorkOver | Kind::Sites | Kind::SitesLive => Some(Class::Informative),
             Kind::Time | Kind::AppAutomatons | Kind::AppAtOnce => None,
         }
     }
@@ -272,7 +278,7 @@ impl Kind {
     pub fn group(self) -> &'static str {
         match self {
             Kind::Codes | Kind::Doses | Kind::Wake | Kind::Alarms => "asked",
-            Kind::Before | Kind::Dates => "reminders",
+            Kind::Before | Kind::Dates | Kind::Told => "reminders",
             Kind::Needs | Kind::Move | Kind::WorkOver | Kind::Time => "day",
             Kind::Sites | Kind::SitesLive | Kind::SiteCalls => "sites",
             Kind::AppAutomatons | Kind::AppAtOnce => "apps",
@@ -282,8 +288,9 @@ impl Kind {
 
 /// How many rows the matrix has (`Row::ALL`): 38 since 28 November 2026,
 /// when "Events, the working day before" (`day-before`, which nothing told
-/// since 13 November) was taken out (`config::migrate_attention`).
-pub const ROWS: usize = 38;
+/// since 13 November) was taken out (`config::migrate_attention`); 39 since
+/// 11 December 2026, with What your rules tell you (`told`).
+pub const ROWS: usize = 39;
 
 /// A row of the matrix: a who on a channel, or a kind.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -324,6 +331,7 @@ impl Row {
         Row::Own(Kind::Alarms),
         Row::Own(Kind::Before),
         Row::Own(Kind::Dates),
+        Row::Own(Kind::Told),
         Row::Own(Kind::Needs),
         Row::Own(Kind::Move),
         Row::Own(Kind::WorkOver),
@@ -568,7 +576,7 @@ pub fn usual(row: Row, column: Column) -> Level {
             Kind::Codes => Now,
             Kind::Doses | Kind::Wake | Kind::Time => Now,
             Kind::Alarms | Kind::Before => if matches!(column, Sleep | Free) { Event } else { Now },
-            Kind::Dates => if rests { Later } else { Now },
+            Kind::Dates | Kind::Told => if rests { Later } else { Now },
             Kind::Needs => if rests { Never } else { Now },
             Kind::Move => if hours { Now } else { Never },
             Kind::WorkOver => if column == Work || rests { Never } else { Now },
@@ -604,7 +612,7 @@ pub fn choices(row: Row, column: Column) -> &'static [Level] {
             Kind::Wake => &[Now],
             Kind::Alarms | Kind::Before if column.ends() => &[Now, Event, Later],
             Kind::Alarms | Kind::Before => &[Now, Later],
-            Kind::Dates | Kind::SitesLive | Kind::SiteCalls | Kind::AppAtOnce => &[Now, Later],
+            Kind::Dates | Kind::Told | Kind::SitesLive | Kind::SiteCalls | Kind::AppAtOnce => &[Now, Later],
             Kind::Needs | Kind::Move | Kind::WorkOver | Kind::Time => &[Now, Never],
             // At once too, from Settings ▸ What reaches you's "Sites and apps" (`behaviours::Group::Sites`).
             Kind::Sites => &[Now, Gathered, Later],
@@ -651,6 +659,13 @@ pub const CONVERSATION_ROW: &str = "conversation.";
 /// first; never for someone on Always through, who has no row of their own.
 /// No name is ever written: the card gives it.
 pub const PERSON_ROW: &str = "person.";
+/// A rule's own row (11 December 2026): `rule.<the rule's id>`, an exception
+/// for what one rule tells (`Attention::rule_notice`), read over What your
+/// rules tell you as an app's row is read over its kind's. A Sioul until
+/// 0.4.0 reads no such key and keeps it when it writes `[attention]`
+/// (`config::set_table_ranked` sets only the keys it names), as it keeps
+/// `told`: until it is updated, it tells a rule's notice as before, at any hour.
+pub const RULE_ROW: &str = "rule.";
 /// A source row's word for its name, written for your other devices
 /// ("name=Discord"); never a column, so an older Sioul leaves it aside.
 pub const NAME: &str = "name=";
@@ -665,14 +680,19 @@ pub fn person_choices(column: Column) -> &'static [Level] {
     if column == Column::Dnd { &[Level::Now, Level::Quiet, Level::Later, Level::As] } else { &[Level::Now, Level::Later, Level::As] }
 }
 
-/// Whether an id names a source's row: `app.<package>`, `conversation.<key>` or `person.<who>`.
+/// Whether an id names a source's row: `app.<package>`, `conversation.<key>`, `person.<who>` or `rule.<id>`.
 pub fn is_source(id: &str) -> bool {
-    [APP_ROW, CONVERSATION_ROW, PERSON_ROW].iter().any(|prefix| id.strip_prefix(prefix).is_some_and(|rest| !rest.is_empty() && !rest.contains(char::is_whitespace)))
+    [APP_ROW, CONVERSATION_ROW, PERSON_ROW, RULE_ROW].iter().any(|prefix| id.strip_prefix(prefix).is_some_and(|rest| !rest.is_empty() && !rest.contains(char::is_whitespace)))
 }
 
 /// Whether an id names a person's own row.
 pub fn is_person(id: &str) -> bool {
     id.starts_with(PERSON_ROW) && is_source(id)
+}
+
+/// A rule's row id (`RULE_ROW`).
+pub fn rule_row(rule: &str) -> String {
+    format!("{RULE_ROW}{}", rule.trim())
 }
 
 /// A person's row id: `who` as the lists write it (`contact:<UID>`, `tel:<key>`, an address).
@@ -1541,6 +1561,28 @@ impl Attention {
         self.decide(&Event::of(Source::Mail { who, circle, always, lane }).for_address(area), now)
     }
 
+    /// A rule's notice now (design of 11 December 2026, §7.3): its row
+    /// (`kind`: What your rules tell you, or Dates for a renewal, a notice
+    /// or an invoice due), read under the rule's own row when an exception
+    /// names it (`rule_row`), which then decides alone; about a message, also
+    /// held whenever its sender's own mail would not be told now (`sender`,
+    /// the stricter of the two). Never piercing: a pause and a do-not-disturb
+    /// hold it, as every notice to know.
+    pub fn rule_notice(&self, kind: Kind, rule: &str, sender: Option<&Source>, now: &Now) -> Output {
+        let sources = if rule.trim().is_empty() { Vec::new() } else { vec![rule_row(rule)] };
+        let own = self.decide(&Event::own(kind).from_sources(sources), now);
+        let own = Output { pierce: false, ..own };
+        if own.step == Step::Chosen {
+            return own;
+        }
+        let Some(source) = sender else { return own };
+        let mail = self.decide(&Event::of(source.clone()), now);
+        if mail.told || mail.level <= own.level {
+            return Output { told: own.told && mail.told, ..own };
+        }
+        Output { level: mail.level, shown: true, told: false, pierce: false, step: mail.step }
+    }
+
     fn own(&self, kind: Kind, event: &Event, now: &Now) -> Output {
         // Another app's, read with its app's and conversation's own rows over the kind's.
         let sources = self.source_cells(&event.sources);
@@ -1979,6 +2021,7 @@ impl Preset {
                 (Row::People(Channel::Messages, Person::Neutral), &[Dnd], Later),
                 (Row::People(Channel::Messages, Person::Groups), &[Dnd], Later),
                 (Row::Own(Kind::Dates), &[Leisure, Meals], Later),
+                (Row::Own(Kind::Told), &[Leisure, Meals], Later),
                 (Row::Own(Kind::SitesLive), &[Leisure, Meals], Later),
             ],
             Preset::Reachable => &[
@@ -2272,7 +2315,8 @@ fn older_notify(row: &str, column: Column) -> &'static str {
         "codes" => if matches!(column, Sleep | Pause) { "never" } else { "now" },
         "doses" | "wake" | "time" => "now",
         "alarms" | "before" => if matches!(column, Sleep | Free) { "event" } else { "now" },
-        "dates" => if held { "later" } else { "now" },
+        // What your rules tell you came after `[notify]`: seeded as the dates are.
+        "dates" | "told" => if held { "later" } else { "now" },
         "needs" => if held { "never" } else { "now" },
         "move" => if hours { "now" } else { "never" },
         "work-over" => if column == Work || held { "never" } else { "now" },
@@ -3008,6 +3052,7 @@ mod tests {
             ("alarms", "●●●●◐●◐●●"),
             ("before", "●●●●◐●◐●●"),
             ("dates", "●●●●○○○●●"),
+            ("told", "●●●●○○○●●"),
             ("needs", "●●●●–––●●"),
             ("move", "●●●●–––––"),
             ("work-over", "–●●●–––●●"),
@@ -4621,7 +4666,9 @@ mod tests {
             let here = if id == "day-before" { None } else { Some(id) };
             assert_eq!(Row::read(id).map(Row::id).as_deref(), here, "{id}: the same row here");
         }
-        assert_eq!(Row::ALL.len(), v0_0_12::ROWS.len() + new_rows.len() - 1, "three rows more, the working day before's taken away");
+        // What your rules tell you came on 11 December 2026 (`told`): 0.0.12 reads none of it either.
+        assert_eq!(v0_0_12::read("told"), None);
+        assert_eq!(Row::ALL.len(), v0_0_12::ROWS.len() + new_rows.len() - 1 + 1, "three rows more and What your rules tell you, the working day before's taken away");
         let dir = std::env::temp_dir().join(format!("sioul-attention-older-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
@@ -4699,6 +4746,106 @@ mod tests {
         std::fs::write(&path, "[attention]\nDay_Before = [\"free\"]\n").unwrap();
         assert!(crate::config::migrate_attention(&path).unwrap());
         assert!(!std::fs::read_to_string(&path).unwrap().contains("Day_Before"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A rule's notice (design of 11 December 2026, §7.3): What your rules
+    /// tell you holds it outside its hours, and lets it come once they begin;
+    /// the engine's pending line asks again meanwhile.
+    #[test]
+    fn a_rule_s_notice_waits_outside_its_hours_and_is_told_when_they_begin() {
+        let a = Attention::usual();
+        let asleep = a.rule_notice(Kind::Told, "rule-1", None, &Now::time(Column::Sleep));
+        assert!(!asleep.told && asleep.level == Level::Later, "{asleep:?}");
+        assert!(a.rule_notice(Kind::Told, "rule-1", None, &Now::time(Column::Work)).told);
+        assert!(a.rule_notice(Kind::Told, "", None, &Now::time(Column::Leisure)).told, "as the dates were: in the evening too");
+        assert_eq!(Row::read("told"), Some(Row::Own(Kind::Told)));
+        assert_eq!(Kind::Told.class(), Some(crate::notice::Class::Informative));
+    }
+
+    /// A paper's renewal, a contract's notice and an invoice due take the
+    /// Dates row again, as before they moved into the rules.
+    #[test]
+    fn a_paper_s_renewal_is_told_as_the_dates_row_says() {
+        let mut a = Attention::usual();
+        a.set(Row::Own(Kind::Dates), Column::Leisure, Level::Later).unwrap();
+        let evening = Now::time(Column::Leisure);
+        assert!(!a.rule_notice(Kind::Dates, "preset:paper-renewal-told", None, &evening).told);
+        assert!(a.rule_notice(Kind::Told, "rule-1", None, &evening).told, "the rules' own row is apart");
+    }
+
+    /// A notice about a message waits whenever its sender's own mail would
+    /// not be told now: the stricter of the two rows.
+    #[test]
+    fn a_notice_about_a_message_never_comes_before_its_sender_s_mail() {
+        let a = Attention::usual();
+        let restricted = Source::Mail { who: Who::Restricted, circle: false, always: false, lane: Lane::Usual };
+        // Restricted senders' mail comes in work hours alone; What your rules tell you comes in admin too.
+        let admin = Now::time(Column::Admin);
+        assert!(a.rule_notice(Kind::Told, "rule-1", None, &admin).told);
+        let held = a.rule_notice(Kind::Told, "rule-1", Some(&restricted), &admin);
+        assert!(!held.told && held.level == Level::Later, "{held:?}");
+        assert!(a.rule_notice(Kind::Told, "rule-1", Some(&restricted), &Now::time(Column::Work)).told);
+        // A safe sender's mail is shown, not told, in the evening: so is the rule's notice about it.
+        let safe = Source::Mail { who: Who::Safe, circle: false, always: false, lane: Lane::Usual };
+        assert!(!a.rule_notice(Kind::Told, "rule-1", Some(&safe), &Now::time(Column::Leisure)).told);
+    }
+
+    /// An exception that names a rule (`rule.<id>`) decides for that rule's
+    /// notices alone, over its row and over its sender's.
+    #[test]
+    fn an_exception_that_names_a_rule_wins() {
+        let mut a = Attention::usual();
+        a.set_source(&rule_row("rule-1"), Column::Sleep, Level::Now).unwrap();
+        a.set_source(&rule_row("rule-1"), Column::Admin, Level::Now).unwrap();
+        let asleep = Now::time(Column::Sleep);
+        let told = a.rule_notice(Kind::Told, "rule-1", None, &asleep);
+        assert!(told.told && told.step == Step::Chosen, "{told:?}");
+        assert!(!a.rule_notice(Kind::Told, "rule-2", None, &asleep).told, "another rule keeps the row");
+        let restricted = Source::Mail { who: Who::Restricted, circle: false, always: false, lane: Lane::Usual };
+        assert!(a.rule_notice(Kind::Told, "rule-1", Some(&restricted), &Now::time(Column::Admin)).told);
+        assert!(is_source("rule.rule-1") && !is_person("rule.rule-1") && Row::read("rule.rule-1").is_none());
+    }
+
+    /// A rule's notice is one to know: a pause and a do-not-disturb hold it,
+    /// whatever its row says, and it waits for them to end.
+    #[test]
+    fn a_rule_s_notice_never_passes_a_pause_or_a_do_not_disturb() {
+        let mut a = Attention::usual();
+        a.set(Row::Own(Kind::Told), Column::Pause, Level::Now).unwrap();
+        let paused = a.rule_notice(Kind::Told, "rule-1", None, &Now::time(Column::Pause));
+        assert!(paused.told && !paused.pierce);
+        let notice = crate::notice::Notice::new("mid:a@b", crate::notice::Kind::Own(Kind::Told), "For one of your rules", "Someone: hello");
+        let (now, told) = (1_000_000, a.rule_notice(Kind::Told, "rule-1", None, &Now::time(Column::Work)));
+        for (paused, silenced) in [(true, false), (false, true)] {
+            let moment = crate::notice::Moment { present: true, paused, silenced, day_ends: now + 3600 };
+            let decided = crate::notice::decide(&notice, &told, moment, 5, now);
+            assert!(!matches!(decided, crate::notice::Decision::Post(_)), "{decided:?}");
+        }
+    }
+
+    /// An older Sioul (0.4.0 and before) reads neither What your rules tell
+    /// you (`told`) nor a rule's own row (`rule.<id>`) and keeps both when it
+    /// writes `[attention]`: it names only its own keys
+    /// (`config::set_table`), and the sharing carries each key apart.
+    #[test]
+    fn an_older_sioul_keeps_the_rules_rows() {
+        let dir = std::env::temp_dir().join(format!("sioul-attention-told-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("config.toml");
+        std::fs::write(&path, "language = \"en\"\n").unwrap();
+        let words = |w: &[&str]| SettingValue::Texts(w.iter().map(|s| s.to_string()).collect());
+        apply(&path, &Config::load(&path).unwrap(), "attention.told", &words(&["leisure:later"])).unwrap();
+        apply(&path, &Config::load(&path).unwrap(), "attention.rule.rule-1", &words(&["sleep"])).unwrap();
+        let config = Config::load(&path).unwrap();
+        let settings = config.attention.clone().unwrap();
+        assert!(v0_0_12::words(&settings, "told").is_none() && v0_0_12::read("rule.rule-1").is_none(), "neither read there");
+        // It writes a row of its own back to the usual, and another changed.
+        crate::config::set_table(&path, "attention", &[("mail.safe".to_string(), None), ("dates".to_string(), Some(vec!["sleep".to_string()]))], &[]).unwrap();
+        let after = Attention::of(&Config::load(&path).unwrap());
+        assert_eq!(after.cell(row("told"), Column::Leisure), Level::Later);
+        assert_eq!(after.source(&rule_row("rule-1")).map(|c| c[Column::Sleep.index()]), Some(Level::Now));
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

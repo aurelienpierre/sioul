@@ -300,7 +300,9 @@ impl Engine<'_> {
     pub fn dispatch(&self, signal: &Signal, subject: &Subject, hooked: &[(&Rule, String, bool)], mode: Mode, pass: &mut Pass, tr: &Translator) {
         let base_object = objects::base_of(&signal.object).to_string();
         for (rule, same, before) in hooked {
-            if !subject.holds(&rule.when) {
+            // A rule that only tells of a letter, a text or a site may have no condition (decision 6).
+            let alone = rule.when.conditions.is_empty() && declare::tells_alone(&rule.when.kind, &rule.then.kind, &rule.then.action);
+            if !alone && !subject.holds(&rule.when) {
                 continue;
             }
             // An agent's rule acts only on what agents may see, whatever its conditions say.

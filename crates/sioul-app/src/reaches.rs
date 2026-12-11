@@ -101,7 +101,7 @@ fn kinds(phone: bool) -> Vec<Kind> {
     if phone {
         out.push(Wake);
     }
-    out.extend([Alarms, Before, Dates, Needs, Move, WorkOver]);
+    out.extend([Alarms, Before, Dates, Told, Needs, Move, WorkOver]);
     if phone {
         out.extend([AppAutomatons, AppAtOnce]);
     } else {

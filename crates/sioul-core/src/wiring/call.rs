@@ -461,7 +461,7 @@ pub fn run_more(calls: &[Seen], rules: &[Rule], acts: &Acts, models: &[crate::wi
                 let level = fixed("level").unwrap_or_else(|| "now".into());
                 if level == "now" {
                     let title = fixed("words").map(|w| crate::masking::text(&w)).unwrap_or_else(|| tr.text("rules-tell-title", None));
-                    out.notices.push(crate::notice::Notice::new(object.clone(), crate::notice::Kind::Minor, title, words.clone()));
+                    out.notices.push(crate::notice::Notice::new(object.clone(), crate::notice::Kind::Own(crate::attention::Kind::Told), title, words.clone()).of_rule(rule.id.clone(), None));
                 }
                 out.acts.push(Act { act: "tell".into(), result: level.clone(), wrote: level == "now", ..base });
                 continue;

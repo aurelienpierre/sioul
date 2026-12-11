@@ -156,6 +156,11 @@ pub const NEWEST: i64 = 7 * 86_400;
 /// The largest file a rule keeps as a paper (bytes).
 pub const LARGEST_FILE: usize = 25 << 20;
 
+/// The presets whose notice takes the Dates row of What reaches you, as
+/// before they moved into the rules (a paper's renewal, a contract's
+/// notice, an invoice due); every other rule's takes What your rules tell you.
+pub const TOLD_AS_DATES: &[&str] = &["preset:paper-renewal-told", "preset:contract-notice-told", "preset:invoice-due-told"];
+
 /// Files a rule keeps only when its "name" names them, whatever their
 /// type: pages and pictures that run code, documents with macros.
 const NAMED_ONLY: &[&str] = &["html", "htm", "xhtml", "mht", "mhtml", "svg", "svgz", "docm", "dotm", "xlsm", "xltm", "xlsb", "pptm", "potm", "ppsm"];
@@ -1069,7 +1074,8 @@ impl<'a> Engine<'a> {
         Ok(vec![doing])
     }
 
-    /// Tell: a notice to know about the object, as the moment allows, from
+    /// Tell: a notice to know about the object, as What reaches you allows
+    /// (its row, the rule's own, its sender's: `Notice::as_rule`), from
     /// the device that keeps the notices; another device leaves a pending
     /// line, told where the lease moves within the week, and so does a
     /// moment that does not let it come (`moment`); quietly, said and kept
@@ -1092,6 +1098,9 @@ impl<'a> Engine<'a> {
         }
         let title = Self::fixed(rule, "words").map(|w| crate::masking::text(&w)).unwrap_or_else(|| tr.text(if matches!(c.subject, Subject::Item(_)) { "rules-tell-title-item" } else { "rules-tell-title" }, None));
         let object = c.base.object.clone();
+        // Its row in What reaches you (design of 11 December 2026, §7.3): a renewal, a notice and an
+        // invoice due as the dates were; any other rule's, What your rules tell you.
+        let row = if TOLD_AS_DATES.contains(&rule.id.as_str()) { crate::attention::Kind::Dates } else { crate::attention::Kind::Told };
         let notice = (level == "now").then(|| match c.subject {
             Subject::Message(seen) => {
                 let card = seen.card();
@@ -1101,14 +1110,17 @@ impl<'a> Engine<'a> {
                 args.set("subject", shown.clone());
                 let body = tr.text("rules-tell-body", Some(&args));
                 let hint = card.path.as_ref().map(|p| p.display().to_string()).unwrap_or_default();
-                Notice::new(object.clone(), notice::Kind::Minor, title.clone(), body).hint(hint.clone()).action(tr.text("notify-open-message", None), notice::Act::Open { address: object.clone(), hint })
+                // Never before its sender's own mail: weighed as the Porch does, nobody when unproven.
+                let who = if seen.facts.unproven { crate::reach::Who::Stranger } else { seen.facts.who.unwrap_or(crate::reach::Who::Stranger) };
+                let sender = crate::attention::Source::Mail { who, circle: false, always: false, lane: crate::attention::Lane::Usual };
+                Notice::new(object.clone(), notice::Kind::Own(row), title.clone(), body).hint(hint.clone()).action(tr.text("notify-open-message", None), notice::Act::Open { address: object.clone(), hint }).of_rule(rule.id.clone(), Some(sender))
             }
             Subject::Item(item) => {
                 let mut args = crate::i18n::args();
                 args.set("title", shown.clone());
                 args.set("event", format!("{}-{}", item.kind, c.event));
                 let body = tr.text("rules-tell-body-item", Some(&args));
-                Notice::new(object.clone(), notice::Kind::Minor, title.clone(), body).action(tr.text("notify-open-message", None), notice::Act::Open { address: item.address.clone(), hint: String::new() })
+                Notice::new(object.clone(), notice::Kind::Own(row), title.clone(), body).action(tr.text("notify-open-message", None), notice::Act::Open { address: item.address.clone(), hint: String::new() }).of_rule(rule.id.clone(), None)
             }
         });
         // Not now (a pause, a do-not-disturb): never recorded as told; a pending line waits for the moment.

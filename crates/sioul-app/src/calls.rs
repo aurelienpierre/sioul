@@ -739,7 +739,9 @@ fn more_of_calls(calls: &[sioul_core::wiring::call::Seen], ruled: &[sioul_core::
 fn post_call_notice(config: &Config, notice: &sioul_core::notice::Notice) -> bool {
     let now = sioul_core::zone::now();
     let moment = sioul_core::notice::moment_from_files(config, &now, true);
-    match sioul_core::notice::decide(notice, &sioul_core::notice::told(None), moment, config.notices.minutes(), now.timestamp().as_second()) {
+    // As What reaches you says of a rule's notice (its row, the rule's own); held, it waits.
+    let out = notice.as_rule(&sioul_core::attention::Attention::of(config), &crate::hours::attention_here()).unwrap_or_else(|| sioul_core::notice::told(None));
+    match sioul_core::notice::decide(notice, &out, moment, config.notices.minutes(), now.timestamp().as_second()) {
         sioul_core::notice::Decision::Post(_) => {
             crate::eventalarms::day_note(&notice.key(), notice);
             true
@@ -773,7 +775,7 @@ pub(crate) fn retell() {
         let Some(seen) = calls.iter().find(|s| s.call.address() == act.object) else { continue };
         let event = call::events(&seen.call, rules::threshold(&config)).into_iter().find(|e| *e == rule.when.event).unwrap_or("ends");
         let title = rule.then.with.get("words").and_then(store::Param::text).filter(|w| !w.is_empty()).map(|w| sioul_core::masking::text(&w)).unwrap_or_else(|| tr().text("rules-tell-title", None));
-        let notice = sioul_core::notice::Notice::new(act.object.clone(), sioul_core::notice::Kind::Minor, title, call::said(seen, event, region, tr()));
+        let notice = sioul_core::notice::Notice::new(act.object.clone(), sioul_core::notice::Kind::Own(sioul_core::attention::Kind::Told), title, call::said(seen, event, region, tr())).of_rule(rule.id.clone(), None);
         if post_call_notice(&config, &notice) {
             told.push(acts::Act { at: now_ms, pending: String::new(), wrote: true, result: "now".into(), ..act });
         }

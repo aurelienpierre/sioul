@@ -340,3 +340,40 @@ fn an_agents_rule_runs_only_within_projects_open_to_agents() {
     assert_eq!(elsewhere.agent_scope(&open), Err("rules-agent-closed"));
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// Decision 6 of 11 December 2026: a rule that only tells may have no
+/// condition about a letter, a text or a site ("tell me of every new
+/// letter"); mail and calls keep needing one, and so does anything else a
+/// rule does to a letter. Such a rule needs phase 9, so that a Sioul of
+/// phase 8, which would call it faulty, keeps it byte for byte and never
+/// runs it (`rules-problem-newer`).
+#[test]
+fn a_rule_that_only_tells_of_a_letter_needs_no_condition() {
+    use crate::wiring::declare;
+    let rule = |kind: &str, event: &str, then: (&str, &str)| Rule {
+        on: true,
+        when: When { kind: kind.into(), event: event.into(), join: Join::All, conditions: Vec::new() },
+        then: Then { kind: then.0.into(), action: then.1.into(), with: BTreeMap::new() },
+        ..Rule::default()
+    };
+    let letter = rule("letter", "scan-arrives", ("none", "tell"));
+    assert_eq!(letter.problem(), None);
+    assert_eq!(letter.needed(), declare::TELLS_ALONE);
+    assert!(declare::available(declare::TELLS_ALONE) && !declare::available(declare::NOT_PLANNED));
+    assert_eq!(rule("site", "notifies", ("none", "tell")).problem(), None);
+    assert_eq!(rule("message", "arrives", ("none", "tell")).problem(), Some("rules-problem-no-condition"), "new mail has its own notice");
+    assert_eq!(rule("call", "is-missed", ("none", "tell")).problem(), Some("rules-problem-no-condition"), "a call's is the phone's");
+    assert_eq!(rule("letter", "scan-arrives", ("task", "make")).problem(), Some("rules-problem-no-condition"));
+    // Saved: it carries its phase, which a Sioul of phase 8 refuses to run and keeps.
+    let dir = scratch("tells-alone");
+    let path = dir.join(FILE);
+    let id = Rules::change(&path, |rules| rules.put(letter.clone(), 1_795_000_000)).unwrap().unwrap();
+    let text = std::fs::read_to_string(&path).unwrap();
+    assert!(text.contains(&format!("needs = {}", declare::TELLS_ALONE)), "{text}");
+    assert_eq!(Rules::load(&path).unwrap().get(&id).unwrap().problem(), None);
+    // With a condition, it is a rule phase 4 runs, as before.
+    let mut with = letter;
+    with.when.conditions.push(Condition { field: "type".into(), test: "is".into(), value: vec!["tax-notice".into()], until: String::new() });
+    assert!(with.needed() < declare::TELLS_ALONE);
+    let _ = std::fs::remove_dir_all(&dir);
+}
