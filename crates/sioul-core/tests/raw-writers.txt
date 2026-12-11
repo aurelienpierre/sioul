@@ -29,6 +29,8 @@ sioul-app/src/appnotes.rs	release_talk	1	sioul_core::filelock::replace(&path, te
 
 # sioul-app/src/faces.rs: the mark that the web has no picture for an address, in the pictures' cache (cache): no item.
 sioul-app/src/faces.rs	said_none	1	crate::files::write(sioul_core::faces::none_mark(folder, name), b"")
+# sioul-core/src/faces.rs: the site a sender's message links to, kept for its domain, in the pictures' cache (cache): no item.
+sioul-core/src/faces.rs	note_site	1	crate::files::write(site_mark(folder, domain), site.unwrap_or_default().as_bytes())
 
 # sioul-app/src/phonemsgs.rs: the codes that came to a phone and that this computer already said, kept a day (state, its own): no item.
 sioul-app/src/phonemsgs.rs	tell_codes_in	1	sioul_core::filelock::replace(path, text.as_bytes())
@@ -933,9 +935,9 @@ sioul-sync/src/extensions/mod.rs	discard_file	1	crate::files::remove_file(state:
 sioul-sync/src/photo.rs	keep	1	crate::files::write(&part, bytes)
 sioul-sync/src/photo.rs	keep	1	crate::files::rename(&part, &path)
 
-# sioul-sync/src/favicon.rs: sites' icons: no item.
-sioul-sync/src/favicon.rs	fetch	1	crate::files::remove_file(old)
-sioul-sync/src/favicon.rs	fetch	1	crate::files::write(&path, bytes)
+# sioul-sync/src/favicon.rs: sites' and senders' domains' icons: no item.
+sioul-sync/src/favicon.rs	keep	1	crate::files::remove_file(old)
+sioul-sync/src/favicon.rs	keep	1	crate::files::write(&path, bytes)
 # sioul-sync/src/favicon.rs: a sender's picture from Gravatar, in the pictures' cache (cache): no item.
 sioul-sync/src/favicon.rs	gravatar	1	crate::files::remove_file(old)
 sioul-sync/src/favicon.rs	gravatar	1	crate::files::write(&path, bytes)
