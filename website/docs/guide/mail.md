@@ -65,6 +65,8 @@ A message opens on the right; the folders fold away while you read.
   <figcaption>A message: who sent it and how far that is verified, then its text, made safe.</figcaption>
 </figure>
 
+**At the top, who wrote to whom.** On a computer with room, it takes two lines: who wrote, with the shield, and when at the right; then their address, and to whom at the right, the first person and **+N** for the others, which opens them all. A narrow window and a phone keep a line each for To, Cc and the date. A name that only repeats its address shows once. Every name and address can be selected and copied; a right click on one (a long press on a touch screen) offers to copy the name, the address, or both as `Name <address>`.
+
 **First, who sent it, and how far that is proven.** Sioul checks every message itself as it arrives, by asking the sender's domain whether the message is really its own:
 
 - **verified**: the domain vouches for it;

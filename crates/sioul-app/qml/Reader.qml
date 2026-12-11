@@ -90,6 +90,9 @@ Panel {
     // The recipients, each name apart from its address; from the joined words where none are given.
     readonly property var toPeople: reader.reading ? reader.reading.to_people || reader.reading.to.map(t => ({ name: "", address: t })) : []
     readonly property var ccPeople: reader.reading ? reader.reading.cc_people || reader.reading.cc.map(t => ({ name: "", address: t })) : []
+    // The header on two lines, the date and the recipients at the right of the sender's:
+    // on a computer whose reader has the room; a phone, and a narrow window, stack them.
+    readonly property bool wideHeader: !reader.theme.touch && !reader.theme.compact && headerColumn.width >= 560
     // What the shield says: the check's word, then what each check found (`view::checks`).
     readonly property string shieldWords: [reader.item && reader.item.trust ? reader.item.trust : "", reader.reading ? reader.reading.checks || "" : ""].filter(w => w !== "").join("\n")
     // The invitation the message carries, if any.
@@ -763,7 +766,11 @@ Panel {
                         anchors.margins: 12
                         spacing: 4
 
+                        // Who wrote, on the first line: their picture, the shield, their name (their
+                        // address when they give none), and on a computer with room, when at the right.
                         RowLayout {
+                            objectName: "readerSenderLine"
+                            Layout.fillWidth: true
                             spacing: 8
 
                             // Who wrote, by their picture (`faces`), else their initials.
@@ -783,15 +790,18 @@ Panel {
                                 tip: reader.shieldWords
                             }
                             // What the message says of itself is plain text: a "<" opens no tag.
-                            // Selectable, and copied by its menu (PersonText.qml).
+                            // Selectable, and copied by its menu (PersonText.qml). A name that only
+                            // repeats the address is no name: the address shows once.
                             PersonText {
+                                id: senderName
+
                                 objectName: "readerSender"
                                 Layout.fillWidth: true
                                 sioul: reader.sioul
                                 theme: reader.theme
                                 name: reader.sender.name
                                 address: reader.sender.address
-                                text: reader.reading ? reader.reading.from_name : ""
+                                text: reader.sender.name || reader.sender.address
                                 font.pixelSize: 18
                                 font.weight: Font.DemiBold
                             }
@@ -801,18 +811,70 @@ Panel {
                                 size: 16
                                 tip: reader.sioul.text("ui-flagged")
                             }
+                            Label {
+                                objectName: "readerDateBeside"
+                                visible: reader.wideHeader
+                                text: reader.reading ? reader.reading.date : ""
+                                textFormat: Text.PlainText
+                                color: reader.theme.muted
+                                font.pixelSize: 13
+                            }
                         }
-                        // The address in the colour of its check; the shield beside the name says
-                        // the check itself ("verified"), in its tip and to a screen reader.
-                        PersonText {
-                            objectName: "readerAddress"
+                        // Under the name: the address, in the colour of its check (the shield says
+                        // the check itself, in its tip and to a screen reader); on a computer with
+                        // room, to whom at the right, the first ones and "+N" (PeopleLine.qml).
+                        RowLayout {
+                            id: secondLine
+
+                            objectName: "readerSecondLine"
+                            visible: reader.sender.name !== "" || (reader.wideHeader && reader.toPeople.length + reader.ccPeople.length > 0)
                             Layout.fillWidth: true
-                            sioul: reader.sioul
-                            theme: reader.theme
-                            name: reader.sender.name
-                            address: reader.sender.address
-                            text: reader.reading ? reader.reading.from_address : ""
-                            color: reader.item ? reader.trustColor(reader.item.trust_level) : reader.theme.muted
+                            Layout.leftMargin: senderName.x
+                            spacing: 12
+
+                            PersonText {
+                                objectName: "readerAddress"
+                                visible: reader.sender.name !== ""
+                                Layout.fillWidth: true
+                                sioul: reader.sioul
+                                theme: reader.theme
+                                name: reader.sender.name
+                                address: reader.sender.address
+                                text: reader.sender.address
+                                color: reader.item ? reader.trustColor(reader.item.trust_level) : reader.theme.muted
+                            }
+                            Item {
+                                visible: reader.sender.name === ""
+                                Layout.fillWidth: true
+                            }
+                            PeopleLine {
+                                id: toBeside
+
+                                objectName: "readerToBeside"
+                                visible: reader.wideHeader && reader.toPeople.length > 0
+                                Layout.maximumWidth: toBeside.maxWidth
+                                sioul: reader.sioul
+                                theme: reader.theme
+                                title: reader.sioul.text("ui-to")
+                                people: reader.toPeople
+                                shown: 1
+                                pixelSize: 13
+                                maxWidth: Math.round(secondLine.width * (reader.ccPeople.length > 0 ? 0.35 : 0.5))
+                            }
+                            PeopleLine {
+                                id: ccBeside
+
+                                objectName: "readerCcBeside"
+                                visible: reader.wideHeader && reader.ccPeople.length > 0
+                                Layout.maximumWidth: ccBeside.maxWidth
+                                sioul: reader.sioul
+                                theme: reader.theme
+                                title: reader.sioul.text("ui-cc")
+                                people: reader.ccPeople
+                                shown: 1
+                                pixelSize: 13
+                                maxWidth: Math.round(secondLine.width * 0.3)
+                            }
                         }
                         // Sent and not delivered (9 December 2026): the delivery report tied to it
                         // (the preset "A delivery report is said on the message sent"), one tap away.
@@ -931,7 +993,10 @@ Panel {
                                 keyBand.reset()
                             }
                         }
+                        // A phone, or a computer's narrow window: to whom and when, a row each.
                         GridLayout {
+                            objectName: "readerRows"
+                            visible: !reader.wideHeader
                             Layout.fillWidth: true
                             Layout.topMargin: 4
                             columns: 2
@@ -948,7 +1013,8 @@ Panel {
                                 sioul: reader.sioul
                                 theme: reader.theme
                                 people: reader.toPeople
-                                shown: 3
+                                shown: 2
+                                maxWidth: headerColumn.width - 60
                             }
                             Label {
                                 visible: reader.reading !== null && reader.reading.cc.length > 0
@@ -962,7 +1028,8 @@ Panel {
                                 sioul: reader.sioul
                                 theme: reader.theme
                                 people: reader.ccPeople
-                                shown: 3
+                                shown: 2
+                                maxWidth: headerColumn.width - 60
                             }
                             Label {
                                 text: reader.sioul.text("compose-date")

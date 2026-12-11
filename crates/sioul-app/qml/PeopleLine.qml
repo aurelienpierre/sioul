@@ -12,7 +12,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 
-Flow {
+Row {
     id: line
 
     required property var sioul
@@ -25,16 +25,20 @@ Flow {
     property string title: ""
     // Smaller words, as the header's right side says them.
     property int pixelSize: 14
+    // The widest the line may be: each person's words are cut past their share of it.
+    property real maxWidth: 400
 
     readonly property int others: Math.max(0, line.people.length - line.shown)
     // The room left for the people's words, beside the title and "+N".
-    readonly property real room: Math.max(60, line.width - (titleLabel.visible ? titleLabel.implicitWidth + line.spacing : 0) - (more.visible ? more.implicitWidth + line.spacing : 0))
+    // Never the line's own width, which its words make: a width following them back would never settle.
+    readonly property real room: Math.max(60, line.maxWidth - (titleLabel.visible ? titleLabel.implicitWidth + line.spacing : 0) - (more.visible ? more.implicitWidth + line.spacing : 0))
 
     spacing: 4
 
     Label {
         id: titleLabel
 
+        anchors.verticalCenter: parent.verticalCenter
         visible: line.title !== ""
         text: line.title
         textFormat: Text.PlainText
@@ -50,6 +54,7 @@ Flow {
             required property var modelData
             required property int index
 
+            anchors.verticalCenter: parent ? parent.verticalCenter : undefined
             PersonText {
                 objectName: "personText"
                 sioul: line.sioul
@@ -74,6 +79,7 @@ Flow {
         id: more
 
         objectName: "peopleMore"
+        anchors.verticalCenter: parent.verticalCenter
         visible: line.others > 0
         flat: true
         padding: 2

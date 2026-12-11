@@ -223,126 +223,131 @@ msgstr ""
 
 #. paragraph
 #: docs/guide/mail.md:68
+msgid "**At the top, who wrote to whom.** On a computer with room, it takes two lines: who wrote, with the shield, and when at the right; then their address, and to whom at the right, the first person and **+N** for the others, which opens them all. A narrow window and a phone keep a line each for To, Cc and the date. A name that only repeats its address shows once. Every name and address can be selected and copied; a right click on one (a long press on a touch screen) offers to copy the name, the address, or both as `Name <address>`."
+msgstr "**En haut, qui a écrit à qui.** Sur un ordinateur qui a la place, cela tient en deux lignes : qui a écrit, avec le bouclier, et quand, à droite ; puis son adresse, et à qui, à droite, la première personne et **+N** pour les autres, qui les ouvre toutes. Une fenêtre étroite et un téléphone gardent une ligne chacun pour À, Cc et la date. Un nom qui ne fait que répéter son adresse ne s’affiche qu’une fois. Chaque nom et chaque adresse se sélectionnent et se copient ; un clic droit sur l’un d’eux (un appui long sur un écran tactile) propose de copier le nom, l’adresse, ou les deux sous la forme `Name <address>`."
+
+#. paragraph
+#: docs/guide/mail.md:70
 msgid "**First, who sent it, and how far that is proven.** Sioul checks every message itself as it arrives, by asking the sender's domain whether the message is really its own:"
 msgstr "**D’abord, qui l’a envoyé, et jusqu’où c’est prouvé.** Sioul vérifie lui-même chaque courriel à son arrivée, en demandant au domaine de l’expéditeur si le courriel est bien le sien :"
 
 #. item
-#: docs/guide/mail.md:70
+#: docs/guide/mail.md:72
 msgid "**verified**: the domain vouches for it;"
 msgstr "**vérifié** : le domaine s’en porte garant ;"
 
 #. item
-#: docs/guide/mail.md:71
+#: docs/guide/mail.md:73
 msgid "**not verified**: nothing proves it either way, and the reason is said;"
 msgstr "**non vérifié** : rien ne prouve ni l’un ni l’autre, et la raison est dite ;"
 
 #. item
-#: docs/guide/mail.md:72
+#: docs/guide/mail.md:74
 msgid "**forged**: the domain says it did not send it, and asks that such mail be kept apart. Forged mail is set aside on the Porch, with the reason, and never deleted."
 msgstr "**falsifié** : le domaine dit qu’il ne l’a pas envoyé, et demande qu’un tel courriel soit tenu à part. Les courriels falsifiés sont mis de côté sur le Porche, avec la raison, et jamais supprimés."
 
 #. paragraph
-#: docs/guide/mail.md:74
+#: docs/guide/mail.md:76
 msgid "A message that borrows the name of a bank, a public service or your own domain, even written with lookalike letters, is set aside as well. The shield beside the sender says it alone, with no word beside the address: hovering over it shows its word and each check, and a screen reader reads them ([how a sender is checked](#how-a-sender-is-checked))."
 msgstr "Un courriel qui emprunte le nom d’une banque, d’un service public ou de votre propre domaine, même écrit avec des lettres qui se ressemblent, est mis de côté lui aussi. Le bouclier à côté de l’expéditeur le dit seul, sans mot à côté de l’adresse : le survoler montre son mot et chaque vérification, et un lecteur d’écran les lit ([comment un expéditeur est vérifié](#how-a-sender-is-checked))."
 
 #. paragraph
-#: docs/guide/mail.md:76
+#: docs/guide/mail.md:78
 msgid "**Then its text, shown safely.** HTML mail keeps its paragraphs, lists, bold text and links, and nothing else: no pictures, no styles, no scripts. Nothing loads from the network and nothing runs, so no tracking picture learns that you opened the message. Earlier messages that a reply quotes are folded under **Show the earlier messages**; a signature is dimmed."
 msgstr "**Puis son texte, affiché sans risque.** Les courriels HTML gardent leurs paragraphes, leurs listes, leur texte en gras et leurs liens, et rien d’autre : pas d’images, pas de styles, pas de scripts. Rien ne se charge depuis le réseau et rien ne s’exécute : aucune image de pistage n’apprend que vous avez ouvert le courriel. Les courriels précédents qu’une réponse cite sont repliés sous **Afficher les courriels précédents** ; une signature est estompée."
 
 #. paragraph
-#: docs/guide/mail.md:78
+#: docs/guide/mail.md:80
 msgid "**Every link says where it goes before it opens**: its site in bold and its full address, under the message, while the pointer is on it. On a touch screen, the first tap shows the address and the second opens it. Only web and mail links open; a mail link opens a new message in Sioul, to that address alone."
 msgstr "**Chaque lien dit où il mène avant de s’ouvrir** : son site en gras et son adresse complète, sous le courriel, tant que le pointeur est dessus. Sur un écran tactile, le premier toucher montre l’adresse et le second l’ouvre. Seuls les liens web et de courriel s’ouvrent ; un lien de courriel ouvre un nouveau courriel dans Sioul, vers cette seule adresse."
 
 #. paragraph
-#: docs/guide/mail.md:80
+#: docs/guide/mail.md:82
 msgid "Above the message, each with its word (on a computer, a row too narrow for them all goes on a second line; on a phone, those it has no room for wait in its **⋮**, with their words, Reply, Archive and Delete staying in the row):"
 msgstr "Au-dessus du courriel, chacune avec son mot (sur un ordinateur, une ligne trop étroite pour toutes passe sur une deuxième ; sur un téléphone, celles qui n’y ont pas de place attendent dans son **⋮**, avec leurs mots, Répondre, Archiver et Supprimer restant sur la ligne) :"
 
 #. item
-#: docs/guide/mail.md:82
+#: docs/guide/mail.md:84
 msgid "**Reply**, **Reply to all** (only when there are others to answer), **Forward**;"
 msgstr "**Répondre**, **Répondre à tous** (seulement quand il y a d’autres personnes à qui répondre), **Transférer** ;"
 
 #. item
-#: docs/guide/mail.md:83
+#: docs/guide/mail.md:85
 msgid "**Add ▾** (anything you make in Sioul, made from the message: a task, an event, a note, the sender to your contacts or as a client, the attachment as a paper, a payment from what it says, a contract, an invoice, a rule for mail like it…; **Reply** answers: [Making something new from a thing](ties.md#add)) and **Link to…** (anything Sioul keeps, of every kind: a task, a note, a project, a paper, a letter, a payment…);"
 msgstr "**Ajouter ▾** (tout ce que vous faites dans Sioul, fait à partir du courriel : une tâche, un événement, une note, l’expéditeur dans vos contacts ou comme client, la pièce jointe comme papier, un paiement d’après ce qu’il dit, un contrat, une facture, une règle pour les courriels comme lui… ; **Répondre** répond : [Faire quelque chose de nouveau à partir d’une chose](ties.md#add)) et **Lier à…** (tout ce que Sioul garde, de chaque type : une tâche, une note, un projet, un papier, un courrier, un paiement…) ;"
 
 #. item
-#: docs/guide/mail.md:84
+#: docs/guide/mail.md:86
 msgid "**Archive** (absent from the archive itself), **Delete**, **Junk**;"
 msgstr "**Archiver** (absent des archives elles-mêmes), **Supprimer**, **Indésirable** ;"
 
 #. item
-#: docs/guide/mail.md:85
+#: docs/guide/mail.md:87
 msgid "**Unsubscribe**, on a newsletter or a list's message that says how to leave it ([below](#unsubscribing))."
 msgstr "**Se désabonner**, sur une infolettre ou le courriel d’une liste qui dit comment la quitter ([plus bas](#unsubscribing))."
 
 #. paragraph
-#: docs/guide/mail.md:87
+#: docs/guide/mail.md:89
 msgid "Archiving, deleting and junking happen at once, with **Undo** in the status line for ten seconds; the server is told only after that. There is no \"are you sure?\". In the trash, **Delete for good** deletes it for good, with the same ten seconds."
 msgstr "Archiver, supprimer et mettre aux indésirables se font tout de suite, avec **Annuler** dans la ligne d’état pendant dix secondes ; le serveur n’est prévenu qu’après. Il n’y a pas de « Voulez-vous vraiment ? ». Dans la corbeille, **Supprimer définitivement** supprime pour de bon, avec les mêmes dix secondes."
 
 #. paragraph
-#: docs/guide/mail.md:89
+#: docs/guide/mail.md:91
 msgid "A message you archive, junk, put in the trash or move **stays on this device**: its copy goes into the other folder at once, where the server put it, so a link, a task or the phone's home card still opens it, and a message you opened from elsewhere stays open. Where a server does not say where it put a message, its copy comes with that folder's next sync, within minutes; meanwhile, opened from elsewhere, it says \"On its way to Archive · work@example.org. It opens as soon as its copy is here.\" and opens when it comes."
 msgstr "Un courriel que vous archivez, mettez aux indésirables, à la corbeille ou déplacez **reste sur cet appareil** : sa copie passe aussitôt dans l’autre dossier, là où le serveur l’a mis, si bien qu’un lien, une tâche ou la carte de l’écran d’accueil sur Android l’ouvre toujours, et qu’un courriel ouvert d’ailleurs reste ouvert. Quand un serveur ne dit pas où il l’a mis, sa copie arrive à la prochaine synchronisation de ce dossier, en quelques minutes ; d’ici là, ouvert d’ailleurs, il dit « En route vers Archives · travail@example.org. Il s’ouvre dès que sa copie est ici. » et s’ouvre quand elle arrive."
 
 #. paragraph
-#: docs/guide/mail.md:91
+#: docs/guide/mail.md:93
 msgid "What you mark **Junk**, or **Not junk** in the junk folder, teaches your own spam filter at its next training ([below](#your-own-spam-filter))."
 msgstr "Ce que vous marquez **Indésirable**, ou **Pas indésirable** dans le dossier des indésirables, apprend à votre propre filtre à son prochain apprentissage ([plus bas](#your-own-spam-filter))."
 
 #. paragraph
-#: docs/guide/mail.md:93
+#: docs/guide/mail.md:95
 msgid "**Spam** and **Not spam** settle a message your filter flagged (probably spam, maybe spam, probably not spam), one your provider called spam, and any message in a junk folder: beside its quiet word on a computer, in its menu (a long press on a touch screen), and in the reader. **Spam** puts it in the junk folder, or keeps it there; **Not spam** takes it out of the junk folder, or leaves it where it is without its mark. Its row changes at once, with **Undo** for ten seconds, and what you said teaches your filter, as on the Porch."
 msgstr "**Indésirable** et **Pas indésirable** tranchent pour un courriel que votre filtre a signalé (probablement indésirable, peut-être indésirable, probablement pas indésirable), un que votre fournisseur dit indésirable, et tout courriel du dossier des indésirables : à côté de son mot discret sur un ordinateur, dans son menu (un appui long sur un écran tactile), et dans le lecteur. **Indésirable** le met dans le dossier des indésirables, ou l’y laisse ; **Pas indésirable** l’en sort, ou le laisse où il est sans sa marque. Sa ligne change aussitôt, avec **Annuler** pendant dix secondes, et ce que vous avez dit apprend à votre filtre, comme sur le Porche."
 
 #. paragraph
-#: docs/guide/mail.md:95
+#: docs/guide/mail.md:97
 msgid "The ⋮ at the end of that row gives the rest: mark as read or unread, flag, **Move to…**, **Keep as a contract…**, **A payment…** (a payment in your budgets, its form filled from the message: [Mail about money](budgets.md#mail-about-money)), **Add to contacts** (or **Open the contact**), **How they reach you…** (their list, where you can also block them, Always through, what reaches you from them: [A person's sheet](notifications.md#a-persons-sheet)) and **Show the source**. In the list, a right click on a message (a long press on a touch screen, or the Menu key) offers **Select**, Reply, Forward, the marks, **Topic…**, Archive, Delete, Junk, **Move to…**, **A payment…**, **Add** and **Link to…**."
 msgstr "Le ⋮ au bout de cette rangée donne le reste : marquer comme lu ou non lu, suivre, **Déplacer vers…**, **Garder comme contrat…**, **Un paiement…** (un paiement dans vos budgets, son formulaire rempli d’après le courriel : [Les courriels qui parlent d’argent](budgets.md#mail-about-money)), **Ajouter aux contacts** (ou **Ouvrir le contact**), **Comment cette personne vous joint…** (sa liste, où vous pouvez aussi la bloquer, Passe toujours, ce qui vous joint de sa part : [La fiche d’une personne](notifications.md#a-persons-sheet)) et **Voir la source**. Dans la liste, un clic droit sur un courriel (un appui long sur un écran tactile, ou la touche Menu) propose **Sélectionner**, Répondre, Transférer, les marques, **Thème…**, Archiver, Supprimer, Indésirable, **Déplacer vers…**, **Un paiement…**, **Ajouter** et **Lier à…**."
 
 #. paragraph
-#: docs/guide/mail.md:97
+#: docs/guide/mail.md:99
 msgid "Opening a message marks it read, as any mail program does. On a device you said is not for its address, it is marked read on that device only, as a line above its text says: it stays new on the device it is for, and **Mark as read** marks it read everywhere ([What each device is for](hours.md#what-each-device-is-for)). Sioul never sends a read receipt."
 msgstr "Ouvrir un courriel le marque comme lu, comme le fait tout logiciel de courriel. Sur un appareil dont vous avez dit qu’il n’est pas fait pour son adresse, il n’est marqué comme lu que sur cet appareil, comme le dit une ligne au-dessus de son texte : il reste nouveau sur l’appareil fait pour elle, et **Marquer comme lu** le marque lu partout ([À quoi sert chaque appareil](hours.md#what-each-device-is-for)). Sioul n’envoie jamais d’accusé de lecture."
 
 #. paragraph
-#: docs/guide/mail.md:99
+#: docs/guide/mail.md:101
 msgid "**A message opened from elsewhere** (a message that new mail's notification names, what a task, an event, a note or a project is tied to, a task's source, a link to a message written in a note, the message a money line in Budgets comes from, **Open the message** on a code's notification or its card on the Porch, **Its invitation** on an event's card) opens in Mail's reader, the first time too, beside the list Mail shows (All addresses, when Mail was not open yet): never a folder in its place. On Android, a message or a code of the home screen card opens on the Porch, in its reader, when the Porch shows it, and in Mail's reader otherwise. The reader says \"Opening the message…\" at once, while Sioul looks for it on this device; where it is not in an inbox, its head says where (\"In Archive · work@example.org\"). A link to a message is the same however it is written (`mid:<…>`, bare or encoded), and opens the copy that ranks first: the inbox before your own folders, the archive, Sent, the junk, the trash and Gmail's \"All Mail\". With no copy here, Sioul asks your servers, read only, as a search does (\"Looking for it on your servers…\"), brings the copy here, unread as it was, and opens it; when none holds it: \"This message is no longer in your mail. It was deleted, here or on another device.\"; when a server cannot be reached: \"Sioul cannot reach your mail server now. It looks again when it can.\" A message Sioul moved whose copy has not come yet says where it is on its way to, and opens when it comes ([above](#reading)). A message Sioul cannot look for on the servers (one without a Message-ID) says \"This message is not on this device now. It may have moved.\" **Back** (or Escape) returns to the page you opened it from, with the card you were on; a message you then open from Mail's own list is Mail's, and Back stays in Mail. A message without a Message-ID (rare, mostly spam) can be tied too: Sioul names it by a digest of its sender, recipients, date and subject, the same on every device. "
 msgstr "**Un courriel ouvert d’ailleurs** (un courriel que nomme la notification de nouveaux courriels, ce à quoi une tâche, un événement, une note ou un projet est lié, la source d’une tâche, un lien vers un courriel écrit dans une note, le courriel d’où vient une ligne d’argent dans Budgets, **Ouvrir le courriel** sur la notification d’un code ou sur sa carte du Porche, **Son invitation** sur la carte d’un événement) s’ouvre dans le lecteur du Courrier, la première fois aussi, à côté de la liste que montre le Courrier (Toutes les adresses, quand le Courrier n’était pas encore ouvert) : jamais un dossier à sa place. Sur Android, un courriel ou un code de la carte de l’écran d’accueil s’ouvre sur le Porche, dans son lecteur, quand le Porche le montre, et sinon dans le lecteur du Courrier. Le lecteur dit « Ouverture du courriel… » aussitôt, pendant que Sioul le cherche sur cet appareil ; quand il n’est pas dans une boîte de réception, son en-tête dit où (« Dans Archives · travail@example.org »). Sans copie ici, Sioul demande à vos serveurs, en lecture seule, comme le fait une recherche (« Recherche sur vos serveurs… »), apporte la copie ici, non lue comme elle l’était, et l’ouvre ; quand aucun ne l’a : « Ce courriel n’est plus dans votre courrier. Il a été supprimé, ici ou sur un autre appareil. » ; quand un serveur ne répond pas : « Sioul ne peut pas joindre votre serveur de courriels pour l’instant. Il cherche de nouveau dès qu’il le peut. » **Retour** (ou Échap) revient à la page d’où vous l’avez ouvert, avec la carte où vous étiez ; un courriel ouvert ensuite depuis la liste du Courrier est au Courrier, et Retour y reste. Un lien vers un courriel est le même quelle que soit son écriture (`mid:<…>`, nu ou encodé), et ouvre la copie qui passe en premier : la boîte de réception avant vos propres dossiers, les archives, les envoyés, les indésirables, la corbeille et « Tous les messages » de Gmail. Un courriel que Sioul a déplacé et dont la copie n’est pas encore arrivée dit vers où il est en route, et s’ouvre quand elle arrive ([plus haut](#reading)). Un courriel qui n’est pas sur cet appareil pour l’instant le dit à la place du lecteur : « Ce courriel n’est pas sur cet appareil pour l’instant. Il a peut-être été déplacé. » Un courriel sans Message-ID (rare, surtout des indésirables) peut lui aussi être lié : Sioul le nomme par une empreinte de son expéditeur, de ses destinataires, de sa date et de son objet, la même sur chaque appareil. "
 
 #. heading
-#: docs/guide/mail.md:101
+#: docs/guide/mail.md:103
 msgid "Several at once"
 msgstr "Plusieurs à la fois"
 
 #. item
-#: docs/guide/mail.md:103
+#: docs/guide/mail.md:105
 msgid "++ctrl++ + click adds a message to the selection or takes it out; ++shift++ + click takes everything since the last one clicked; ++ctrl+a++ takes all; ++escape++ none. On a touch screen, a long press opens a message's menu: **Select**, then a tap chooses more, or leaves one."
 msgstr "++ctrl++ + clic ajoute un courriel à la sélection ou l’en retire ; ++\"Maj\"++ + clic prend tout depuis le dernier cliqué ; ++ctrl+a++ prend tout ; ++\"Échap\"++, rien. Sur un écran tactile, un appui long ouvre le menu d’un courriel : **Sélectionner**, puis un toucher en choisit d’autres, ou en retire un."
 
 #. item
-#: docs/guide/mail.md:104
+#: docs/guide/mail.md:106
 msgid "A bar then marks them read, archives, deletes or moves them, under one **Undo**, however many there are."
 msgstr "Une barre les marque alors comme lus, les archive, les supprime ou les déplace, sous un seul **Annuler**, quel que soit leur nombre."
 
 #. item
-#: docs/guide/mail.md:105
+#: docs/guide/mail.md:107
 msgid "**Drag** them onto any folder of any address, with a mouse or a touchpad: the folder under the pointer is outlined. From a search's results too, which is how a busy inbox is sorted: the folders come back in the search's place while you drag. Into another address, a message is taken off the first one only once the second server has it."
 msgstr "**Glissez-les** sur n’importe quel dossier de n’importe quelle adresse, avec une souris ou un pavé tactile : le dossier sous le pointeur est entouré. Depuis les résultats d’une recherche aussi, et c’est ainsi qu’on trie une boîte chargée : les dossiers reviennent à la place de la recherche le temps du glisser. Vers une autre adresse, un courriel n’est retiré de la première qu’une fois que le second serveur l’a reçu."
 
 #. item
-#: docs/guide/mail.md:106
+#: docs/guide/mail.md:108
 msgid "**Move to…**, in the bar or in a message's menu (right click, ⋮, or the Menu key), does the same from the keyboard, and on a touch screen."
 msgstr "**Déplacer vers…**, dans la barre ou dans le menu d’un courriel (clic droit, ⋮, ou la touche Menu), fait de même au clavier, et sur un écran tactile."
 
 #. paragraph
-#: docs/guide/mail.md:109
+#: docs/guide/mail.md:111
 msgid ""
 "  [![The results of a search, all chosen, held over the folders: the folders are back on the left in the search's place, Archive outlined under the label \"7 messages\"; above the list, \"7 selected\" with Mark as read, Archive, Delete, Move to… and ×.](../assets/screens/mail-search-drag.png){ loading=lazy }](../assets/screens/mail-search-drag.png \"Open the picture at full size\")\n"
 "  <figcaption>Sorting from a search: the messages chosen, dragged onto a folder.</figcaption>"
@@ -351,107 +356,107 @@ msgstr ""
 "  <figcaption>Trier depuis une recherche : les courriels choisis, glissés sur un dossier.</figcaption>"
 
 #. heading
-#: docs/guide/mail.md:113
+#: docs/guide/mail.md:115
 msgid "Topics"
 msgstr "Les thèmes"
 
 #. paragraph
-#: docs/guide/mail.md:115
+#: docs/guide/mail.md:117
 msgid "A topic is a quiet word on a message, such as Health, Tax or Choir: a way to look at your mail, never a folder. Nothing moves, and nothing asks you to tag anything."
 msgstr "Un thème est un mot discret sur un courriel, comme Santé, Impôts ou Chorale : une façon de regarder votre courrier, jamais un dossier. Rien ne bouge, et rien ne vous demande de ranger quoi que ce soit."
 
 #. item
-#: docs/guide/mail.md:117
+#: docs/guide/mail.md:119
 msgid "**Topic…**, under the sender's line in the reader, in a message's menu, or in the bar above a selection, gives a topic to one message or to several at once, changes it or takes it off, in **All addresses** and in each address's folders alike. Choose several with Ctrl and Shift, or on a touch screen with **Select** in a row's menu (a long press), then a tap on each. The topic they share is ticked; a click on the ticked topic takes it off. **New topic…** makes it and gives it in one act. The topics themselves are renamed and removed in the page's ⚙, under **Topics** ([Settings](#settings))."
 msgstr "**Thème…**, sous la ligne de l’expéditeur dans la lecture, dans le menu d’un courriel, ou dans la barre au-dessus d’une sélection, donne un thème à un courriel ou à plusieurs à la fois, le change ou le retire, dans **Toutes les adresses** comme dans les dossiers de chaque adresse. Choisissez-en plusieurs avec Ctrl et Maj, ou sur un écran tactile avec **Sélectionner** dans le menu d’une ligne (un appui long), puis un appui sur chacun. Le thème qu’ils ont en commun est coché ; un clic sur le thème coché le retire. **Nouveau thème…** le crée et le donne d’un seul geste. Les thèmes eux-mêmes se renomment et se retirent dans le ⚙ de la page, sous **Thèmes** ([Réglages](#settings))."
 
 #. item
-#: docs/guide/mail.md:118
+#: docs/guide/mail.md:120
 msgid "**Always <topic> for this sender**, or **Never…**, in the same menu: the sender's mail takes it, or never does. A reply takes the topic you gave its conversation."
 msgstr "**Toujours <thème> pour cet expéditeur**, ou **Jamais…**, dans le même menu : le courrier de l’expéditeur le prend, ou ne le prend jamais. Une réponse prend le thème que vous avez donné à sa conversation."
 
 #. item
-#: docs/guide/mail.md:119
+#: docs/guide/mail.md:121
 msgid "**The Topic filter**, beside the filter by area, shows one topic's mail alone. The topic shows quietly after the subject, in **All addresses** and in each folder, and in the reader with why it has it."
 msgstr "**Le filtre par thème**, à côté du filtre par usage, montre le courrier d’un seul thème. Le thème s’affiche discrètement après l’objet, dans **Toutes les adresses** comme dans chaque dossier, et dans la lecture avec ce qui le lui donne."
 
 #. item
-#: docs/guide/mail.md:120
+#: docs/guide/mail.md:122
 msgid "Each act says what it did, with **Undo**. In the Mail page's ⚙, **Topics** lists them, renames and removes them, and on a computer or a tablet **Groups Sioul noticed** gathers mail no topic names yet, by its words, when you press **Look for groups**: **Name it** gives the whole group a topic, once a thousand messages are kept here, named when a topic preset or a kind of site holds most of it, and, once two hundred messages are kept here, **Always a topic…** files all the mail of a sender who writes to you a lot, and that no topic names yet, under the topic you name (three such senders at most, here only, never on the Porch)."
 msgstr "Chaque geste dit ce qu’il a fait, avec **Annuler**. Dans le ⚙ de la page Courriels, **Thèmes** les liste, les renomme et les retire, et sur un ordinateur ou une tablette **Groupes remarqués par Sioul** rassemble par leurs mots, quand vous appuyez sur **Chercher des groupes**, les courriels qu’aucun thème ne nomme encore : **Le nommer** donne un thème à tout le groupe, une fois mille courriels gardés ici, nommé quand un thème proposé ou un type de site en tient la plupart, et, une fois deux cents courriels gardés ici, **Toujours un thème…** range tout le courrier d’un expéditeur qui vous écrit beaucoup, et qu’aucun thème ne nomme encore, sous le thème que vous nommez (trois tels expéditeurs au plus, ici seulement, jamais sur le Porche)."
 
 #. paragraph
-#: docs/guide/mail.md:122
+#: docs/guide/mail.md:124
 msgid "**To start**, Sioul knows some topics (Bank, Taxes, Health, Phone and internet…) by their senders, those it can prove: once enough mail is here, those that find five messages or more start by themselves, said once on the Porch; the others wait in **Topics**, one tap each. Started, a topic is yours: renamed or removed like any other. Two of them also read a message's subject when nothing else names it, its sender proven: **Sign-in and security** (codes, password resets, new sign-ins) and **Orders and deliveries** (orders, parcels, receipts). A topic of yours named alike, such as \"Passwords\", takes Sign-in and security's words as they are, its name kept."
 msgstr "**Pour commencer**, Sioul connaît quelques thèmes (Banque, Impôts, Santé, Téléphone et internet…) par leurs expéditeurs, ceux qu’il peut prouver : une fois assez de courrier ici, ceux qui trouvent cinq courriels ou plus commencent d’eux-mêmes, dit une fois sur le Porche ; les autres attendent dans **Thèmes**, un toucher chacun. Commencé, un thème est le vôtre : il se renomme ou se retire comme les autres. Deux d’entre eux lisent aussi l’objet d’un courriel que rien d’autre ne nomme, son expéditeur vérifié : **Connexion et sécurité** (codes, mots de passe à réinitialiser, nouvelles connexions) et **Commandes et livraisons** (commandes, colis, reçus). Un thème à vous nommé de même, comme « Identifiants et mots de passe », prend les mots de Connexion et sécurité tels quels, son nom gardé."
 
 #. paragraph
-#: docs/guide/mail.md:124
+#: docs/guide/mail.md:126
 msgid "Topics and projects are independent: a project is something to complete, a topic a standing part of life."
 msgstr "Les thèmes et les projets sont indépendants : un projet est une chose à mener à bien, un thème une part durable de la vie."
 
 #. paragraph
-#: docs/guide/mail.md:126
+#: docs/guide/mail.md:128
 msgid "**Icons and colours.** A topic may show an icon before its name, and a colour if you want one: in the Mail page's ⚙, **Topics**, **Icon and colour…** beside each. Search the icons by a word (bank, package, invoice…) and pick one, or **No icon**; the colour is off until you turn it on, then the palette comes first, any colour after. The icon shows wherever the topic does: the mail's rows, the reader, the Topic filter. A topic Sioul started from what it knows (Bank, Orders and deliveries…) comes with an icon you may change or take away. Every device shows the same."
 msgstr "**Icônes et couleurs.** Un thème peut montrer une icône avant son nom, et une couleur si vous en voulez une : dans le ⚙ de la page Courriel, **Thèmes**, **Icône et couleur…** à côté de chacun. Cherchez une icône par un mot (banque, colis, facture…) et choisissez-la, ou **Pas d’icône** ; la couleur reste éteinte tant que vous ne l’allumez pas, puis la palette vient d’abord, toute autre couleur ensuite. L’icône se montre partout où le thème se montre : les lignes du courrier, le lecteur, le filtre par thème. Un thème que Sioul a commencé à partir de ce qu’il connaît (Banque, Commandes et livraisons…) vient avec une icône que vous pouvez changer ou retirer. Chaque appareil montre la même chose."
 
 #. heading
-#: docs/guide/mail.md:128
+#: docs/guide/mail.md:130
 msgid "Unsubscribing"
 msgstr "Se désabonner"
 
 #. paragraph
-#: docs/guide/mail.md:130
+#: docs/guide/mail.md:132
 msgid "A newsletter or a list's message that says how to leave it has **Unsubscribe** above it. One click, and ten seconds later Sioul does what the list asks:"
 msgstr "Une infolettre ou le courriel d’une liste qui dit comment la quitter a **Se désabonner** au-dessus. Un clic, et dix secondes plus tard Sioul fait ce que la liste demande :"
 
 #. item
-#: docs/guide/mail.md:132
+#: docs/guide/mail.md:134
 msgid "it **tells the list's server**, when the list offers this and its signature proves the request is the list's own: the \"one click\" most newsletters offer;"
 msgstr "il **prévient le serveur de la liste**, quand elle le propose et que sa signature prouve que la demande vient bien d’elle : le « en un clic » que proposent la plupart des infolettres ;"
 
 #. item
-#: docs/guide/mail.md:133
+#: docs/guide/mail.md:135
 msgid "else it **sends the list the message it asks for**, from the address the newsletter came to; the message goes to Sent like any other;"
 msgstr "sinon il **envoie à la liste le courriel qu’elle demande**, depuis l’adresse où l’infolettre est arrivée ; le courriel va dans Envoyés comme les autres ;"
 
 #. item
-#: docs/guide/mail.md:134
+#: docs/guide/mail.md:136
 msgid "else, when only a web page can do it, it **opens that page** in your browser, at once: you finish there."
 msgstr "sinon, quand seule une page web peut le faire, il **ouvre cette page** dans votre navigateur, tout de suite : vous terminez là-bas."
 
 #. paragraph
-#: docs/guide/mail.md:136
+#: docs/guide/mail.md:138
 msgid "**Undo** stays in the status line for those ten seconds. Then the line says \"Unsubscribed from Type & Pixels.\", or why not. The message itself stays where it is."
 msgstr "**Annuler** reste dans la ligne d’état pendant ces dix secondes. Ensuite la ligne dit « Désabonnement de Lettres & Pixels fait. », ou pourquoi pas. Le courriel lui-même reste où il est."
 
 #. paragraph
-#: docs/guide/mail.md:138
+#: docs/guide/mail.md:140
 msgid "Leaving follows proof, not the verdict. From a sender Sioul verified (its domain signed the message), **Unsubscribe** works whatever the spam verdict, yours or a filter's, and in the junk folder too, the message staying there: some spam comes through real mailing services because someone gave them your address without asking, and those services let you leave. The button rests, dimmed, on mail that is forged, borrowing a name, hostile or from a sender you blocked; on spam, a doubt of your filter's or the junk folder's mail from a sender nothing verifies; and when nothing proves that the address it names belongs to the list: answering such mail would tell its sender that your address is read, or reach someone else. Its tip, or a tap on a touch screen, says why. On a message your filter only doubts, **Not spam** brings the button back."
 msgstr "Se désabonner suit la preuve, pas le verdict. D’un expéditeur que Sioul a vérifié (son domaine a signé le courriel), **Se désabonner** fonctionne quel que soit le verdict, le vôtre ou celui d’un filtre, et dans le dossier des indésirables aussi, le courriel y restant : certains indésirables passent par de vrais services d’envoi parce que quelqu’un leur a donné votre adresse sans vous demander, et ces services vous laissent partir. Le bouton reste en retrait, estompé, sur un courriel falsifié, qui emprunte un nom, hostile ou d’un expéditeur que vous avez bloqué ; sur un indésirable, un doute de votre filtre ou un courriel du dossier des indésirables d’un expéditeur que rien ne vérifie ; et quand rien ne prouve que l’adresse qu’il donne appartient à la liste : y répondre dirait à son expéditeur que votre adresse est lue, ou toucherait quelqu’un d’autre. Son info-bulle, ou un toucher sur un écran tactile, dit pourquoi. Sur un courriel dont votre filtre doute seulement, **Pas indésirable** ramène le bouton."
 
 #. paragraph
-#: docs/guide/mail.md:140
+#: docs/guide/mail.md:142
 msgid "A list you left shows **Unsubscribed**, and when. If its mail keeps coming, block the sender: ⋮ ▸ **How they reach you…** ▸ **Blocked**. The lists you left are in the Mail page's ⚙, under **Lists you left**, on this device."
 msgstr "Une liste quittée montre **Abonnement arrêté**, et depuis quand. Si ses courriels continuent d’arriver, bloquez l’expéditeur : ⋮ ▸ **Comment cette personne vous joint…** ▸ **Bloqué**. Les listes quittées sont dans le ⚙ de la page Courriels, sous **Listes quittées**, sur cet appareil."
 
 #. paragraph
-#: docs/guide/mail.md:142
+#: docs/guide/mail.md:144
 msgid "**Leaving the lists of the mail you called spam.** When you say **Spam** on a message whose list offers one click, Sioul leaves that list too, with the same ten seconds and **Undo**; saying **Not spam** in those ten seconds cancels it. To stop this, switch off \"When you say Spam, also leave its list if it offers one click\" in the Mail page's ⚙. For the mail you called spam before, the same ⚙ has a row under **Lists you left**, \"Leave the lists of the mail you called spam\", when there are some: it names them, and **Leave these 2 lists** (or **Leave this list**) does them one after another, with **Undo** for ten seconds, then one line for the end (\"Left 2 lists; 1 did not answer.\"). A list that did not answer stays there for another try."
 msgstr "**Quitter les listes des courriels que vous dites indésirables.** Quand vous dites **Indésirable** sur un courriel dont la liste propose le désabonnement en un clic, Sioul quitte aussi cette liste, avec les mêmes dix secondes et **Annuler** ; dire **Pas indésirable** pendant ces dix secondes l’annule. Pour arrêter cela, décochez « Quand vous dites Indésirable, quitter aussi sa liste si elle propose le désabonnement en un clic » dans le ⚙ de la page Courriels. Pour les courriels que vous avez dits indésirables auparavant, le même ⚙ a une ligne sous **Listes quittées**, « Quitter les listes des courriels que vous dites indésirables », quand il y en a : elle les nomme, et **Quitter ces 2 listes** (ou **Quitter cette liste**) les fait l’une après l’autre, avec **Annuler** pendant dix secondes, puis une ligne pour la fin (« 2 listes quittées ; 1 n’a pas répondu. »). Une liste qui n’a pas répondu y reste pour un autre essai."
 
 #. paragraph
-#: docs/guide/mail.md:144
+#: docs/guide/mail.md:146
 msgid "Sioul only tells a server this for a proven sender: mail you yourself said is spam (a junk folder or a filter's verdict is not your word), a sender it verified, one click and no other way, a list you have not left already and have not said **Not spam** to. A request to anyone else would only tell whoever forged the message that your address is read. On a computer, `sioul mail leave-spam` lists them and contacts nobody; `sioul mail leave-spam --go` leaves them."
 msgstr "Sioul ne prévient un serveur que pour un expéditeur prouvé : un courriel que vous avez dit indésirable vous-même (le dossier des indésirables ou le verdict d’un filtre n’est pas votre parole), un expéditeur vérifié, le désabonnement en un clic et aucune autre façon, une liste que vous n’avez pas déjà quittée et à laquelle vous n’avez pas dit **Pas indésirable**. Une demande à quelqu’un d’autre dirait seulement à celui qui a falsifié le courriel que votre adresse est lue. Sur un ordinateur, `sioul mail leave-spam` les liste sans contacter personne ; `sioul mail leave-spam --go` les quitte."
 
 #. heading
-#: docs/guide/mail.md:146
+#: docs/guide/mail.md:148
 msgid "Invitations"
 msgstr "Les invitations"
 
 #. paragraph
-#: docs/guide/mail.md:148
+#: docs/guide/mail.md:150
 msgid "A message that brings an invitation shows it above the text: **Accept**, **Maybe**, **Decline**. The event goes into your calendar and your answer goes to the organiser. A published event has **Add to my calendar**; a cancelled one, **Take it out of my calendar**. Its time is said on your device's clock; an invitation written on another clock says both, as an event's card does (\"10:00 – 10:30 here · 04:00 – 04:30 New York\"). Your answer goes from your account's name and address, or from the address alone when the account has no name."
 msgstr "Un courriel qui apporte une invitation la montre au-dessus du texte : **Accepter**, **Peut-être**, **Décliner**. L’événement va dans votre agenda et votre réponse part vers la personne qui organise. Un événement publié a **Ajouter à mon agenda** ; un événement annulé, **Le retirer de mon agenda**. Son heure est dite à l’horloge de votre appareil ; une invitation écrite sur une autre horloge dit les deux, comme la carte d’un événement (« 10:00 – 10:30 ici · 04:00 – 04:30 New York »). Votre réponse part avec le nom et l’adresse de votre compte, ou l’adresse seule quand le compte n’a pas de nom."
 

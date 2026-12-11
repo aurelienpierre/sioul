@@ -77,7 +77,7 @@ Item {
             PeopleLine {
                 id: many
 
-                width: 400
+                maxWidth: 400
                 sioul: mock
                 theme: light
                 title: "To"
