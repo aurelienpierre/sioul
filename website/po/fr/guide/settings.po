@@ -1,0 +1,1150 @@
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Sioul website\n"
+"Language: fr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#. front:description
+#: docs/guide/settings.md:2
+msgctxt "front:description"
+msgid "Sioul's settings - one place for what belongs to Sioul as a whole, one ⚙ on each page for that page; each setting said in a sentence and saved at once; your settings shared with your other devices, sealed, never your passwords."
+msgstr "Les paramètres de Sioul – un seul endroit pour ce qui concerne Sioul tout entier, un ⚙ sur chaque page pour cette page ; chaque réglage dit en une phrase et enregistré tout de suite ; vos réglages partagés avec vos autres appareils, scellés, jamais vos mots de passe."
+
+#. heading
+#: docs/guide/settings.md:5
+msgid "Settings"
+msgstr "Les paramètres"
+
+#. heading
+#: docs/guide/settings.md:7
+msgid "In short"
+msgstr "En bref"
+
+#. paragraph
+#: docs/guide/settings.md:9
+msgid "**Settings** is the sliders icon at the bottom of the left column; on a phone, and in any window under 720 pixels wide, the places are in the drawer that ☰ opens, and Settings is at its bottom. It holds what belongs to Sioul as a whole; what belongs to one page is on that page, behind its ⚙ ([below](#each-pages-own-settings)). Each setting says in one sentence what it changes, and is saved as soon as you change it: nothing to confirm, nothing to apply. Your settings follow you to your other devices when you share between them; your passwords never do."
+msgstr "**Paramètres** est l’icône à curseurs en bas de la colonne de gauche ; sur un téléphone, et dans toute fenêtre de moins de 720 pixels de large, les lieux sont dans le tiroir qu’ouvre ☰, et Paramètres est en bas de celui-ci. On y trouve ce qui concerne Sioul tout entier ; ce qui concerne une seule page est sur cette page, derrière son ⚙ ([plus bas](#each-pages-own-settings)). Chaque réglage dit en une phrase ce qu’il change, et s’enregistre dès que vous le changez : rien à confirmer, rien à appliquer. Vos réglages vous suivent sur vos autres appareils quand vous partagez entre eux ; vos mots de passe, jamais."
+
+#. paragraph
+#: docs/guide/settings.md:11
+msgid "The Settings page has a tab for each of the sections below, from **Display** to **AI agents**, across the top of the page. What sets a phone up is on its card in **Devices**. **Words**, after **What reaches you**, holds the words Sioul recognises things by ([further down](#words)). The arrow keys move from one tab to the next once the row of tabs has the focus. In a window too narrow for every name, the row scrolls sideways: its cut end fades, and the arrow at that end brings the next tab into view."
+msgstr "La page Paramètres a un onglet pour chacune des sections ci-dessous, d’**Affichage** à **Agents d’IA**, en haut de la page. Ce qui règle un téléphone est sur sa carte dans **Appareils**. **Mots**, après **Ce qui vous joint**, garde les mots auxquels Sioul reconnaît les choses ([plus bas](#words)). Les flèches du clavier passent d’un onglet à l’autre quand la rangée d’onglets a le focus. Dans une fenêtre trop étroite pour tous les noms, la rangée défile de côté : son bout coupé s’estompe, et la flèche à ce bout amène l’onglet suivant en vue."
+
+#. paragraph
+#: docs/guide/settings.md:14
+msgid ""
+"  [![Settings on a computer, on its first tab: across the top, the tabs Display, Hours, What reaches you, Words, Reminders, Pauses, Sharing, Devices, Invoices and AI agents; under Display, \"Language and appearance\" with Language, Colours, Show the places' names beside their icons and Show passwords as you type, each with its sentence; then \"How text reads\" with Font, Size and Line spacing.](../assets/screens/settings-tabs.png){ loading=lazy }](../assets/screens/settings-tabs.png \"Open the picture at full size\")\n"
+"  <figcaption>A tab for each section, across the top.</figcaption>"
+msgstr ""
+"  [![Les Paramètres sur un ordinateur, sur leur premier onglet : en haut, les onglets Affichage, Heures, Ce qui vous joint, Mots, Rappels, Pauses, Partage, Appareils, Factures et Agents d’IA ; sous Affichage, « Langue et apparence » avec Langue, Couleurs, Afficher le nom des lieux à côté de leur icône et Afficher les mots de passe pendant la saisie, chacun avec sa phrase ; puis « Lecture du texte » avec Police, Taille et Interligne.](../assets/screens/settings-tabs.png){ loading=lazy }](../assets/screens/settings-tabs.png \"Ouvrir l’image en grand\")\n"
+"  <figcaption>Un onglet par section, en haut.</figcaption>"
+
+#. paragraph
+#: docs/guide/settings.md:18
+msgid "On a phone, and in a window as narrow, Settings opens on the list of its sections instead, each with one line saying what it holds. Tap one to open it; Back, or the arrow at the top left, brings you back to the list. A link to a setting, from a notice or another page, opens its section directly, and Back then returns where you were. Settings opens on the list again at your next visit."
+msgstr "Sur un téléphone, et dans une fenêtre aussi étroite, Paramètres s’ouvre plutôt sur la liste de ses sections, chacune avec une ligne qui dit ce qu’elle contient. Touchez-en une pour l’ouvrir ; Retour, ou la flèche en haut à gauche, vous ramène à la liste. Un lien vers un réglage, depuis une notification ou une autre page, ouvre directement sa section, et Retour vous ramène alors là où vous étiez. À votre visite suivante, Paramètres s’ouvre de nouveau sur la liste."
+
+#. paragraph
+#: docs/guide/settings.md:21
+msgid ""
+"  [![Settings on a phone: ☰ and Settings on the bar at the top, then the list of its sections, Display, Hours, What reaches you, Words, Reminders, Pauses, Sharing and Devices, each with a line on what it holds and an arrow, then Invoices, half hidden; the status line at the bottom of the screen.](../assets/screens/settings-phone.png){ loading=lazy }](../assets/screens/settings-phone.png \"Open the picture at full size\")\n"
+"  <figcaption>On a phone, the list of the sections.</figcaption>"
+msgstr ""
+"  [![Les Paramètres sur un téléphone : ☰ et Paramètres sur la barre du haut, puis la liste des sections, Affichage, Heures, Ce qui vous joint, Mots, Rappels, Pauses, Partage et Appareils, chacune avec une ligne sur ce qu’elle contient et une flèche, puis Factures, à moitié cachée ; la ligne d’état au bas de l’écran.](../assets/screens/settings-phone.png){ loading=lazy }](../assets/screens/settings-phone.png \"Ouvrir l’image en grand\")\n"
+"  <figcaption>Sur un téléphone, la liste des sections.</figcaption>"
+
+#. heading
+#: docs/guide/settings.md:25
+msgid "Protected by default"
+msgstr "Protégé par défaut"
+
+#. item
+#: docs/guide/settings.md:27
+msgid "Your settings hold no password, no key and no token: those go to your system's keyring, even when you type them in a settings panel."
+msgstr "Vos réglages ne contiennent aucun mot de passe, aucune clé, aucun jeton : ceux-là vont dans le trousseau de votre système, même quand vous les tapez dans un panneau de réglages."
+
+#. item
+#: docs/guide/settings.md:28
+msgid "Your settings travel to your other devices only if you share between them, and then sealed, with the rest of the sharing."
+msgstr "Vos réglages ne voyagent vers vos autres appareils que si vous partagez entre eux, et alors scellés, avec le reste du partage."
+
+#. item
+#: docs/guide/settings.md:29
+msgid "A settings file found empty, after a crash or with a full disk, is not emptied on your other devices at once: the status line says so, and nothing of it is taken out elsewhere for ten minutes."
+msgstr "Un fichier de réglages trouvé vide, après une panne ou avec un disque plein, n’est pas vidé d’un coup sur vos autres appareils : la ligne d’état le dit, et rien n’en est retiré ailleurs pendant dix minutes."
+
+#. item
+#: docs/guide/settings.md:30
+msgid "**Show passwords as you type** stays on the device where you chose it, and a phone or a tablet whose screen others see can keep its home screen discreet (**Details on the home screen**, below)."
+msgstr "**Afficher les mots de passe pendant la saisie** reste sur l’appareil où vous l’avez choisi, et un téléphone ou une tablette dont d’autres voient l’écran peut garder son écran d’accueil discret (**Détails sur l’écran d’accueil**, plus bas)."
+
+#. heading
+#: docs/guide/settings.md:32
+msgid "Display"
+msgstr "Affichage"
+
+#. item
+#: docs/guide/settings.md:34
+msgid "**Language**: the system's, English or French. Every sentence Sioul says follows it."
+msgstr "**Langue** : celle du système, English ou Français. Toutes les phrases de Sioul la suivent."
+
+#. item
+#: docs/guide/settings.md:35
+msgid "**Colours**: light, dark, or as the system has them. As the system's, Sioul turns dark or light with it, at once, its icons too (Windows 10's dark mode included); with high contrast on, by the lightness of the system's own colours."
+msgstr "**Couleurs** : claires, sombres, ou celles du système. Celles du système, Sioul devient sombre ou clair avec lui, aussitôt, ses icônes aussi (le mode sombre de Windows 10 compris) ; avec le contraste élevé, selon la clarté des couleurs propres du système."
+
+#. item
+#: docs/guide/settings.md:36
+msgid "**Show the places' names beside their icons**: the places on the left of the window show their names beside their icons, in a wider column, for whoever reads words more easily than icons. Without it, their icons alone; each one's name shows when the pointer rests on it, when the keyboard reaches it, or at a long press on a touch screen. It travels with your settings to your other devices, when you [share them](sharing.md). The button at the left end of the title bar, over the places, or ++f9++, changes it too. The drawer that ☰ opens on a phone always shows their names."
+msgstr "**Afficher le nom des lieux à côté de leur icône** : les lieux, à gauche de la fenêtre, montrent leur nom à côté de leur icône, dans une colonne plus large, pour qui lit plus facilement des mots que des icônes. Sans ce réglage, leurs icônes seules ; le nom de chacun s’affiche quand le pointeur s’y arrête, quand le clavier l’atteint, ou par un appui long sur un écran tactile. Il suit vos réglages sur vos autres appareils, quand vous les [partagez](sharing.md). Le bouton à l’extrémité gauche de la barre de titre, au-dessus des lieux, ou ++f9++, le change aussi. Le tiroir qu’ouvre ☰ sur un téléphone montre toujours leur nom."
+
+#. item
+#: docs/guide/settings.md:37
+msgid "**Show passwords as you type**: every password, passphrase and key field shows what you type from the start, on this device. Without it, the eye at the end of each field shows or hides what you typed, at any time."
+msgstr "**Police**, **Taille**, **Interligne**, sous **Lecture du texte** : la lecture des longs textes sur cet écran : les notes, les courriels, les notes d’une tâche, un courriel ouvert sur le Porche. Chaque page de texte long les suit, et ils se règlent ici seulement. Cet appareil seulement."
+
+#. item
+#: docs/guide/settings.md:38
+msgid "**Font**, **Size**, **Line spacing**, under **How text reads**: how long text reads on this screen: notes, mail, a task's notes, a message opened on the Porch. Every page with long text follows them, and they are set here alone. This device only."
+msgstr "**Afficher les mots de passe pendant la saisie** : chaque champ de mot de passe, de phrase de passe ou de clé montre ce que vous tapez dès le départ, sur cet appareil. Sans ce réglage, l’œil au bout de chaque champ affiche ou masque ce que vous avez tapé, à tout moment."
+
+#. item
+#: docs/guide/settings.md:39
+msgid "The sites' colours, **Colours for this screen** and **Calmer colours on sites**, are the Sites page's own, behind its ⚙: only the sites follow them ([Sites](sites.md#colours))."
+msgstr "Les couleurs des sites, **Couleurs adaptées à l’écran** et **Couleurs plus calmes sur les sites**, sont à la page Sites, derrière son ⚙ : seuls les sites les suivent ([Sites](sites.md#colours))."
+
+#. item
+#: docs/guide/settings.md:40
+msgid "**Details on the home screen** (on Android): Sioul's cards on the home screen name what they show: a dose due, a code you just asked a site for, your reminders, a call declined, the next step's title; the latest messages on the Porch, with their sender, subject and first line; the coming events of your calendars, with their titles, and the dates asked of you ([The window and signing in](first-steps.md#on-a-phone)). Turned off, they name nothing: the date, the weather and what now is for, then that a code, a reminder or mail waits, the events' times without their titles, each date by its kind alone, and that a next step waits: for a device whose home screen others see. This device only."
+msgstr "**Détails sur l’écran d’accueil** (sur Android) : les cartes de Sioul sur l’écran d’accueil nomment ce qu’elles montrent : une prise prévue, un code que vous venez de demander à un site, vos rappels, un appel refusé, le titre de la prochaine étape ; les derniers courriels du Porche, avec leur expéditeur, leur objet et leur première ligne ; les prochains événements de vos agendas, avec leur titre, et les dates qu’on vous demande ([La fenêtre et les connexions](first-steps.md#on-a-phone)). Sans ce réglage, elles ne nomment rien : la date, la météo et ce à quoi sert ce moment, puis qu’un code, un rappel ou des courriels attendent, l’heure des événements sans leur titre, chaque date par son seul type, et qu’une prochaine étape attend : pour un appareil dont d’autres voient l’écran d’accueil. Cet appareil seulement."
+
+#. heading
+#: docs/guide/settings.md:42
+msgid "Hours"
+msgstr "Heures"
+
+#. paragraph
+#: docs/guide/settings.md:45
+msgid ""
+"  [![The Hours tab of Settings: \"Working hours\", each day of the week ticked or not, with its ranges of hours (two on weekdays: 09:00–12:00 and 14:00–17:00) and + to add one, with a sentence on what they do; then \"Hours for your admin\", set the same way.](../assets/screens/settings-hours.png){ loading=lazy }](../assets/screens/settings-hours.png \"Open the picture at full size\")\n"
+"  <figcaption>Two weeks: work, your admin.</figcaption>"
+msgstr ""
+"  [![L’onglet Heures des Paramètres : « Heures de travail », chaque jour de la semaine coché ou non, avec ses plages horaires, d’un début à une fin, et une phrase sur ce qu’elles font ; puis « Heures pour vos démarches », réglées de la même façon.](../assets/screens/settings-hours.png){ loading=lazy }](../assets/screens/settings-hours.png \"Ouvrir l’image en grand\")\n"
+"  <figcaption>Deux semaines : travail, vos démarches.</figcaption>"
+
+#. item
+#: docs/guide/settings.md:49
+msgid "**Time zone**, first: **Follow this device** at first (its zone named): the agenda, the plan, the reminders, the home screen's card and today itself follow the zone the device is in, and follow it when it changes (a phone landing elsewhere, a computer's zone changed) within a minute, without restarting. Or **Another time zone…**, found by typing part of its name: for a computer whose clock stays at home while you travel, or to see your days where you are going. An event never moves: only how its time reads changes. This setting stays on this device. Health keeps the system's clock, as its dose alarms do."
+msgstr "**Fuseau horaire**, en premier : **Suivre cet appareil** au début (son fuseau nommé) : l’agenda, le planning, les rappels, la carte de l’écran d’accueil et aujourd’hui même suivent le fuseau où est l’appareil, et le suivent quand il change (un téléphone qui atterrit ailleurs, le fuseau d’un ordinateur changé) en moins d’une minute, sans redémarrer. Ou **Un autre fuseau horaire…**, trouvé en tapant une partie de son nom : pour un ordinateur dont l’horloge reste à la maison pendant un voyage, ou pour voir vos journées là où vous allez. Un événement ne bouge jamais : seule la façon dont son heure se lit change. Ce réglage reste sur cet appareil. Santé garde l’horloge du système, comme ses alarmes de prises."
+
+#. item
+#: docs/guide/settings.md:50
+msgid "**Working hours**: on these days and hours, work can reach you. Outside them, work rests."
+msgstr "**Heures de travail** : ces jours et à ces heures, le travail peut vous joindre. En dehors, il se repose."
+
+#. item
+#: docs/guide/settings.md:51
+msgid "**Hours for your admin**: your own admin comes forward then: offices, bills, letters, health errands."
+msgstr "**Heures pour vos démarches** : vos démarches viennent alors (organismes, factures, courriers, courses de santé)."
+
+#. item
+#: docs/guide/settings.md:52
+msgid "**Meals, rest and sleep**, under their own heading: your usual meals, naps and night, the alarm at waking, the notice before each and how far **Later** moves one ([Meals, rest and sleep](health.md#meals-rest-and-sleep)). Every page follows them: what now is for, the plan, what reaches you. A day that differs is changed on the Health page, that day only. Leisure is every other time, neither work nor admin: there is nothing to set for it."
+msgstr "**Repas, repos et sommeil**, sous leur propre titre : vos repas, siestes et nuit habituels, le réveil au lever, l’avis avant chacun et de combien **Plus tard** en décale un ([Repas, repos et sommeil](health.md#meals-rest-and-sleep)). Toutes les pages les suivent : ce à quoi sert le moment présent, le plan, ce qui vous joint. Un jour qui diffère se change sur la page Santé, ce jour-là seulement. Les loisirs, c’est tout le reste du temps, ni travail ni démarches : il n’y a rien à régler pour eux."
+
+#. item
+#: docs/guide/settings.md:53
+msgid "**Vacations and holidays**: your vacations, sick leave and other days off, quiet from the first day to the last, each with a word and its kind; then each calendar of public or school holidays you subscribed to, with its box to tick, **its days count as my days off** (ticked for public holidays, not for school holidays, until you change it), and **Subscribe to a calendar of holidays…** ([Vacations and holidays](hours.md#vacations-and-holidays))."
+msgstr "**Vacances et jours fériés** : vos vacances, arrêts maladie et autres jours sans travail, calmes du premier jour au dernier, chacun avec un mot et son type ; puis chaque agenda de jours fériés ou de vacances scolaires auquel vous êtes abonné, avec sa case à cocher, **ses jours comptent comme mes jours sans travail** (cochée pour les jours fériés, pas pour les vacances scolaires, tant que vous ne la changez pas), et **S’abonner à un agenda de vacances…** ([Vacances et jours fériés](hours.md#vacations-and-holidays))."
+
+#. paragraph
+#: docs/guide/settings.md:55
+msgid "Each day of each week is on or off, with one range of hours or several: **+** adds a range, **×** takes one away. What each kind of hours brings, and what waits: [Hours](hours.md)."
+msgstr "Chaque jour de chaque semaine est actif ou non, avec une plage horaire ou plusieurs : **+** en ajoute une, **×** en retire une. Ce que chaque type d’heures apporte, et ce qui attend : [Les heures](hours.md)."
+
+#. heading
+#: docs/guide/settings.md:57
+msgid "What reaches you"
+msgstr "Ce qui vous joint"
+
+#. paragraph
+#: docs/guide/settings.md:59
+msgid "One page for when each thing reaches you: Sioul decides what gets through, and when; Android's do-not-disturb only decides whether it makes a sound. On top, what holds now in a sentence and the three states (As usual, Do not disturb, Reachable). Then:"
+msgstr "Une seule page pour quand chaque chose vous joint : Sioul décide de ce qui passe, et quand ; le « Ne pas déranger » d’Android décide seulement si cela fait du bruit. En haut, ce qui vaut maintenant en une phrase et les trois états (Comme d’habitude, Ne pas déranger, Joignable). Puis :"
+
+#. item
+#: docs/guide/settings.md:61
+msgid "**The usual rule**: a sentence per circle (Always through, Your people, Safe, Your contacts, Restricted, Everyone else, Blocked), with how many each holds, and **Start from**: **As Sioul does now**, **Quieter** or **More reachable**."
+msgstr "**La règle habituelle** : une phrase par cercle (Passent toujours, Vos proches, Sûrs, Vos contacts, Restreints, Tous les autres, Bloqués), avec ce que chacun compte, et **Partir de** : **Comme Sioul le fait maintenant**, **Plus calme** ou **Plus joignable**."
+
+#. item
+#: docs/guide/settings.md:62
+msgid "**Your exceptions**: what differs from the usual rule, a sentence each, with **Edit** and **✕**; **Add an exception…** opens one card: **What**, **From whom**, **Where**, **When it reaches you** ([Your exceptions](notifications.md#your-exceptions))."
+msgstr "**Vos exceptions** : ce qui diffère de la règle habituelle, une phrase chacune, avec **Modifier** et **✕** ; **Ajouter une exception…** ouvre une carte : **Quoi**, **De qui**, **Où**, **Quand cela vous joint** ([Vos exceptions](notifications.md#your-exceptions))."
+
+#. item
+#: docs/guide/settings.md:63
+msgid "**Do not disturb comes on by itself**: while you sleep, during the pauses, while busy, and Free time's **Nothing at all**."
+msgstr "**« Ne pas déranger » se met tout seul** : pendant le sommeil, pendant les pauses, pendant une indisponibilité, et **Rien du tout** pour le temps libre."
+
+#. item
+#: docs/guide/settings.md:64
+msgid "**Other apps on this phone** (on a computer, **Notifications on this computer**): on a phone, its switches for other apps; **Gathered at** (09:00, 13:00 and 18:00 unless you set others; [The gathered times](notifications.md#the-gathered-times)) and, on a computer, **Informative notices last** (5 minutes unless you change it)."
+msgstr "**Les autres applications de ce téléphone** (sur un ordinateur, **Les notifications sur cet ordinateur**) : sur un téléphone, ses interrupteurs pour les autres applications ; **Regroupées à** (09:00, 13:00 et 18:00 sauf si vous en réglez d’autres ; [Les heures de regroupement](notifications.md#the-gathered-times)) et, sur un ordinateur, **Les notifications pour information durent** (5 minutes sauf si vous le changez)."
+
+#. item
+#: docs/guide/settings.md:65
+msgid "Folded: **Who is in which circle**, Always through beside the lists Safe, Restricted and Blocked; **What comes when, worked out**, every row at every time, read-only, a press saying which line decides a cell."
+msgstr "Repliés : **Qui est dans quel cercle**, Passent toujours à côté des listes Sûrs, Restreints et Bloqués ; **Ce qui vient quand, en détail**, chaque ligne à chaque moment, en lecture seule, un appui disant quelle ligne décide d’une case."
+
+#. paragraph
+#: docs/guide/settings.md:67
+msgid "See [What reaches you, and when](notifications.md)."
+msgstr "Voir [Ce qui vous joint, et quand](notifications.md)."
+
+#. heading
+#: docs/guide/settings.md:69
+msgid "Reminders"
+msgstr "Rappels"
+
+#. paragraph
+#: docs/guide/settings.md:71
+msgid "Each reminder comes once, as a quiet notification, without sound, never repeated. Remembering \"on the 30th\" is what fails most, with autism and with ADHD (Landsiedel, Williams & Abbot-Smith 2017; Altgassen, Kretschmer & Kliegel 2014), and reminders help where memory is the bottleneck (Jamieson et al. 2014)."
+msgstr "Chaque rappel vient une fois, en notification discrète, sans son, jamais répété. Se souvenir « le 30 » de ce qui était prévu est ce qui échoue le plus souvent, avec l’autisme et avec le TDAH (Landsiedel, Williams & Abbot-Smith 2017 ; Altgassen, Kretschmer & Kliegel 2014), et les rappels aident là où c’est la mémoire qui fait défaut (Jamieson et al. 2014)."
+
+#. paragraph
+#: docs/guide/settings.md:73
+msgid "Three reminders are set with the things they remind you of: **Before an event** in the [Agenda's ⚙](agenda.md#the-agenda-settings), **A wait over** in the [Tasks' ⚙](tasks.md#the-tasks-settings), **Payments planned: working days before** in the [Budgets page's ⚙](budgets.md#the-bank-watch) ([below](#each-pages-own-settings)). Here, the others:"
+msgstr "Trois rappels se règlent avec ce qu’ils vous rappellent : **Avant un événement** dans le [⚙ de l’Agenda](agenda.md#the-agenda-settings), **Une attente finie** dans le [⚙ des Tâches](tasks.md#the-tasks-settings), **Paiements prévus : jours travaillés avant** dans le [⚙ de la page Budgets](budgets.md#the-bank-watch) ([plus bas](#each-pages-own-settings)). Ici, les autres :"
+
+#. item
+#: docs/guide/settings.md:75
+msgid "**Dates asked: working days before**: when work starts, so many working days before a task's date asked (2 unless you change it); 0 for none."
+msgstr "**Dates demandées : jours travaillés avant** : au début du travail, tant de jours travaillés avant la date demandée d’une tâche (2, sauf si vous changez ce nombre) ; 0 pour aucun."
+
+#. item
+#: docs/guide/settings.md:76
+msgid "**With Sioul's window closed**: your session starts a small watcher that tells reminders when the window is closed; nothing else runs, no mail is fetched. It needs the `sioul` command installed next to Sioul ([Install](install.md#into-your-application-menu)). It goes on after an update, and starts again if it was stopped otherwise than by this setting (on Linux and macOS, and each time the window starts). Not on Windows yet; on Android the switch shows, but cannot be turned on, and says why."
+msgstr "**Fenêtre de Sioul fermée** : votre session lance un petit veilleur qui dit les rappels quand la fenêtre est fermée ; rien d’autre ne tourne, aucun courriel n’est relevé. Il faut pour cela la commande `sioul` installée à côté de Sioul ([Installer](install.md#into-your-application-menu)). Il continue après une mise à jour, et repart s’il a été arrêté autrement que par ce réglage (sous Linux et macOS, et à chaque ouverture de la fenêtre). Pas encore sous Windows ; sur Android, l’interrupteur s’affiche, mais ne peut pas être activé, et dit pourquoi."
+
+#. paragraph
+#: docs/guide/settings.md:78
+msgid "When each reminder may come, and new mail, is in [What reaches you](#what-reaches-you); so are the gathered times (**Gathered at**), at which what your sites notify comes in one notification and, on Android, other apps' notifications from automatons come back. Doses of medicine are reminded from the [Health](health.md) page, and papers to renew from [Papers](papers.md). On a phone, the doses, the events and new mail are told; the other reminders come on a computer or a tablet ([On a phone or a tablet](first-steps.md#on-a-phone))."
+msgstr "Quand chaque rappel peut venir, et les nouveaux courriels, c’est [Ce qui vous joint](#what-reaches-you) ; les heures de regroupement (**Regroupées à**) y sont aussi : ce que vos sites notifient vient alors en une seule notification, et, sur Android, les notifications des automates des autres applications reviennent. Les prises de médicaments sont rappelées depuis la page [Santé](health.md), et les papiers à renouveler depuis [Papiers](papers.md). Sur un téléphone, les prises, les événements et les nouveaux courriels sont dits ; les autres rappels viennent sur un ordinateur ou une tablette ([Sur un téléphone ou une tablette](first-steps.md#on-a-phone))."
+
+#. heading
+#: docs/guide/settings.md:80
+msgid "Pauses"
+msgstr "Pauses"
+
+#. paragraph
+#: docs/guide/settings.md:82
+msgid "Free time and the pause, set up on a calm day: how far the end of work may move, whether movement is offered; for the pause, what helps you, your line, the breathing guide, what the rest of the day holds after it, whose numbers show; **Try the pause screen**; **Forget the last pause**, once there was one. Free time's **Nothing at all** is in [What reaches you](#what-reaches-you), under **Do not disturb comes on by itself**. See [Pauses](pauses.md)."
+msgstr "Le temps libre et la pause, préparés un jour calme : jusqu’où la fin du travail peut se décaler, si le mouvement est proposé ; pour la pause, ce qui vous aide, votre ligne, le guide de respiration, ce que tient le reste de la journée ensuite, de quel pays sont les numéros ; **Essayer l’écran de pause** ; **Oublier la dernière pause**, une fois qu’il y en a eu une. **Rien du tout**, pour le temps libre, est dans [Ce qui vous joint](#what-reaches-you), sous **« Ne pas déranger » se met tout seul**. Voir [Les pauses](pauses.md)."
+
+#. heading
+#: docs/guide/settings.md:84
+msgid "A phone's card"
+msgstr "La carte d’un téléphone"
+
+#. paragraph
+#: docs/guide/settings.md:86
+msgid "What sets a phone up is on its own card in [Devices](#devices), under its **Details**: each section opens when you press its name, at every width, and stays as you left it until you fold it."
+msgstr "Ce qui règle un téléphone est sur sa propre carte dans [Appareils](#devices), dans ses **Détails** : chaque section s’ouvre quand vous appuyez sur son nom, quelle que soit la largeur, et reste comme vous l’avez laissée jusqu’à ce que vous la repliiez."
+
+#. item
+#: docs/guide/settings.md:88
+msgid "**Calls**, on every phone's card, set from any of your devices: a profile to start from, **Professional**, **Personal**, **Both** or **As Android does**, each with what it does in a line; one small table of who rings in your work hours, the rest of the day, the night and while you are busy, each cell **Rings** or **Voicemail**, while busy also **As usual** (on a phone, a list of rows, each opening its four choices); **Give a group its row…**; the switches, each one setting: commercial and automated callers never ring, a second call within 15 minutes rings, numbers you called in the last 14 days ring as your contacts do, and under **More** numbers that cannot be a caller's or that your network could not verify. Until you change it, the table shows what the phone does today, a cell that differs between moments of the day saying **Varies**; calls are set there alone, and What reaches you's presets leave them. Android does not tell Sioul which SIM a call comes on: the card says so, and on the phone opens Android's SIM page. See [Each phone its own calls](calls.md#calls-per-phone)."
+msgstr "**Appels**, sur la carte de chaque téléphone, réglés depuis n’importe lequel de vos appareils : un profil de départ, **Professionnel**, **Personnel**, **Les deux** ou **Comme Android**, chacun avec ce qu’il fait en une ligne ; un petit tableau de qui sonne pendant vos heures de travail, le reste de la journée, la nuit et quand vous êtes indisponible, chaque case **Sonne** ou **Messagerie**, quand vous êtes indisponible aussi **Comme d’habitude** (sur un téléphone, une liste de lignes, chacune ouvrant ses quatre choix) ; **Donner sa ligne à un groupe…** ; les interrupteurs, chacun un seul réglage : les appels commerciaux et automatisés ne sonnent jamais, un second appel dans les 15 minutes sonne, les numéros appelés ces 14 derniers jours sonnent comme vos contacts, et sous **Plus** les numéros qui ne peuvent pas être ceux d’un appelant ou que votre réseau n’a pas pu vérifier. Tant que vous ne le changez pas, le tableau montre ce que fait le téléphone aujourd’hui, une case qui diffère selon les moments de la journée disant **Varie** ; les appels se règlent là seulement, et les préréglages de Ce qui vous joint n’y touchent pas. Android ne dit pas à Sioul sur quelle SIM arrive un appel : la carte le dit, et sur le téléphone ouvre la page des SIM d’Android. Voir [À chaque téléphone ses appels](calls.md#calls-per-phone)."
+
+#. item
+#: docs/guide/settings.md:89
+msgid "On the phone itself, its card also holds:"
+msgstr "Sur le téléphone lui-même, sa carte a aussi :"
+
+#. item
+#: docs/guide/settings.md:90
+msgid "**What Android must allow**: the role for calls, contacts, the call log, notification access, the texts' permissions, Do Not Disturb access, exact alarms and no battery restriction, and **Modify contacts** while your Always through people are kept in step with the phone's starred contacts, each with what it is for, whether it is given, and one button; then Sioul's own notifications."
+msgstr "**Ce qu’Android doit permettre** : le rôle pour les appels, les contacts, le journal d’appels, l’accès aux notifications, les autorisations des SMS, l’accès à « Ne pas déranger », les alarmes exactes et aucune restriction de batterie, et **Modifier les contacts** tant que les personnes qui passent toujours sont tenues en accord avec les favoris du téléphone, chacun avec ce à quoi il sert, s’il est donné, et un bouton ; puis les notifications de Sioul."
+
+#. item
+#: docs/guide/settings.md:91
+msgid "**Android's restricted settings**, for Sioul installed from a file: three steps, each a button, each ticked once Sioul sees it worked ([Install](install.md#on-android))."
+msgstr "**Paramètres restreints d’Android**, pour Sioul installé depuis un fichier : trois étapes, chacune un bouton, chacune cochée dès que Sioul voit qu’elle a marché ([Installer](install.md#on-android))."
+
+#. item
+#: docs/guide/settings.md:92
+msgid "**Other apps' notifications**: Android's **Notification access**, **Hold other apps' notifications until their time** and, under it, **Hold people's messages too, by who writes and when** and **Say in the phone's notifications what Sioul holds**, the apps that began to ring before Sioul held them, with **Make it silent**; **Let Sioul make them silent**, linked to your computer. See [Other apps' notifications, on Android](notifications.md#other-apps-on-a-phone)."
+msgstr "**Notifications des autres applications** : l’**Accès aux notifications** d’Android, **Retenir les notifications des autres applications jusqu’à leur heure** et, dessous, **Retenir aussi les messages des personnes, selon qui écrit et quand** et **Dire dans les notifications du téléphone ce que Sioul retient**, les applications qui ont commencé à sonner avant que Sioul les retienne, avec **Rendre silencieux** ; **Laisser Sioul les rendre silencieuses**, lié à votre ordinateur. Voir [Les notifications des autres applications, sur Android](notifications.md#other-apps-on-a-phone)."
+
+#. item
+#: docs/guide/settings.md:93
+msgid "**Each app, conversation and site, by time**: each app and conversation that has times of its own (as usual, at once, gathered or held at each time), then every app, conversation and site seen, each with its choice."
+msgstr "**Chaque application, conversation et site, selon le moment** : chaque application et chaque conversation qui a ses propres moments (comme d’habitude, tout de suite, regroupé ou retenu à chaque moment), puis toutes les applications, conversations et sites vus, chacun avec son choix."
+
+#. item
+#: docs/guide/settings.md:94
+msgid "**Messages on your computers**: the part **Messages from your phone**, and for each app whether its messages go to your computers' Porch; **Answer from your computers**. See [On your computers](notifications.md#messages-on-your-computers)."
+msgstr "**Messages sur vos ordinateurs** : la partie **Messages de votre téléphone**, et pour chaque application si ses messages vont sur le Porche de vos ordinateurs ; **Répondre depuis vos ordinateurs**. Voir [Sur vos ordinateurs](notifications.md#messages-on-your-computers)."
+
+#. item
+#: docs/guide/settings.md:95
+msgid "**Texts**: what Sioul does with your texts once you allow it, the part **Texts**, what your phone holds and what has gone to your computers, what its carrier takes for a multimedia message. See [Texts](texts.md)."
+msgstr "**SMS** : ce que Sioul fait de vos SMS une fois que vous l’autorisez, la partie **SMS**, ce que garde votre téléphone et ce qui est parti vers vos ordinateurs, ce que prend son opérateur pour un message multimédia. Voir [Les SMS](texts.md)."
+
+#. item
+#: docs/guide/settings.md:96
+msgid "**The call screening on this phone**, on a phone that takes calls: the screening a phone keeps while its Calls say nothing, where a declined call goes, and Android's own blocked numbers ([The call screening](calls.md#the-call-screening))."
+msgstr "**Le filtrage des appels sur ce téléphone**, sur un téléphone qui reçoit des appels : le filtrage qu’un téléphone garde tant que ses Appels ne disent rien, où va un appel refusé, et les numéros bloqués d’Android ([Le filtrage des appels](calls.md#the-call-screening))."
+
+#. item
+#: docs/guide/settings.md:97
+msgid "**Do not disturb on this phone**: Android's Do Not Disturb access and what each mode lets through; who of your Always through people is starred there; **Keep this phone in step in the background**; and, off unless you turn it on, **Fetch mail every two minutes after an unlock, for a code on its way** (more battery and data, not measured yet). See [What each system does](notifications.md#what-each-system-does)."
+msgstr "**« Ne pas déranger » sur ce téléphone** : l’accès « Ne pas déranger » d’Android et ce que chaque mode laisse passer ; qui, parmi les personnes qui passent toujours, y est en favori ; **Garder ce téléphone à jour en arrière-plan** ; et, désactivé tant que vous ne l’activez pas, **Relever le courrier toutes les deux minutes après un déverrouillage, pour un code en route** (plus de batterie et de données, pas encore mesuré). Voir [Ce que fait chaque système](notifications.md#what-each-system-does)."
+
+#. item
+#: docs/guide/settings.md:98
+msgid "**Diagnosis**: **Let a computer read Sioul's files over USB (for diagnosis)**, off until you turn it on. While it is on, anything with adb's access to this phone can list and read the files Sioul keeps on it, such as its settings, lists, mail and logs, so that a problem seen only there can be found: a computer you allowed to debug the phone (USB or wireless debugging, in Android's developer options), and also an app you gave that access on the phone itself, such as Shizuku or an adb app through wireless debugging. Nothing can change the files that way. Your passwords, your tokens, the secret parts of your OpenPGP keys, the codes Sioul's card on the home screen shows and your health records stay out of reach; a request Sioul refuses may leave a line in Android's own log. The switch belongs to this phone alone and never travels to your other devices: turn it off once the diagnosis is done. The commands are in the [developers' notes](https://github.com/aurelienpierre/sioul/blob/main/docs/android.md#siouls-files-over-usb)."
+msgstr "**Diagnostic** : **Laisser un ordinateur lire les fichiers de Sioul par USB (pour un diagnostic)**, désactivé tant que vous ne l’activez pas. Tant qu’il est activé, tout ce qui a l’accès adb à ce téléphone peut lister et lire les fichiers que Sioul y garde, comme ses réglages, ses listes, ses courriels et ses journaux, pour trouver un problème qui ne se voit que là : un ordinateur que vous avez autorisé à déboguer le téléphone (débogage USB ou sans fil, dans les options pour les développeurs d’Android), et aussi une application à qui vous avez donné cet accès sur le téléphone lui-même, comme Shizuku ou une application adb par le débogage sans fil. Rien ne peut changer les fichiers par ce moyen. Vos mots de passe, vos jetons, les parties secrètes de vos clés OpenPGP, les codes que montre la carte de Sioul sur l’écran d’accueil et vos données de santé restent hors d’atteinte ; une demande que Sioul refuse peut laisser une ligne dans le journal d’Android. Ce réglage n’appartient qu’à ce téléphone et ne va jamais vers vos autres appareils : désactivez-le une fois le diagnostic fait. Les commandes sont dans les [notes pour les développeurs](https://github.com/aurelienpierre/sioul/blob/main/docs/android.md#siouls-files-over-usb) (en anglais)."
+
+#. item
+#: docs/guide/settings.md:99
+msgid "Another phone's card says that what Android allows is set on that phone. On a computer, it also lists each app, conversation and site that has times of its own, once some are set on the phone: they can be changed there too."
+msgstr "La carte d’un autre téléphone dit que ce qu’Android permet se règle sur ce téléphone-là. Sur un ordinateur, elle liste aussi chaque application, conversation et site qui a ses propres moments, une fois que le téléphone en a réglé : ils se changent là aussi."
+
+#. heading
+#: docs/guide/settings.md:101
+msgid "Sharing"
+msgstr "Partage"
+
+#. paragraph
+#: docs/guide/settings.md:103
+msgid "The notes folder is the Notes page's, in its ⚙ ([Your notes folder](notes.md#your-notes-folder)); one line here says which it is, since your notes travel from it. Below it, one line says where Sioul keeps its own lists on this device (still in your notes folder, or in its own folder, with the papers' and the letters' folders), and **Where Sioul keeps its lists** opens the window of their move ([Where Sioul keeps its lists](sharing.md#where-sioul-keeps-its-lists)). Once they have moved, a line counts Sioul's old files still in your notes folder, with **Take them out**."
+msgstr "Le dossier des notes est à la page Notes, dans son ⚙ ([Votre dossier de notes](notes.md#your-notes-folder)) ; une ligne dit ici lequel c’est, puisque vos notes partent de lui. En dessous, une ligne dit où Sioul garde ses propres listes sur cet appareil (encore dans votre dossier de notes, ou dans son propre dossier, avec le dossier des papiers et celui des courriers), et **Où Sioul garde ses listes** ouvre la fenêtre de leur déplacement ([Où Sioul garde ses listes](sharing.md#where-sioul-keeps-its-lists)). Une fois les listes déplacées, une ligne compte les anciens fichiers de Sioul encore dans votre dossier de notes, avec **Les retirer**."
+
+#. item
+#: docs/guide/settings.md:105
+msgid "**Between your devices**: sharing with your other devices what Sioul keeps on this one, part by part, sealed with a passphrase; your notes and papers too, if you switch them on. See [Sharing between your devices](sharing.md)."
+msgstr "**Entre vos appareils** : partager avec vos autres appareils ce que Sioul garde sur celui-ci, partie par partie, scellé par une phrase de passe ; vos notes et vos papiers aussi, si vous les activez. Voir [Partager entre vos appareils](sharing.md)."
+
+#. item
+#: docs/guide/settings.md:106
+msgid "**Show earlier versions**: what another device's change replaced here, kept on this device, with **Put back** ([Putting back an older version](sharing.md#putting-back-an-older-version))."
+msgstr "**Voir les versions précédentes** : ce qu’un changement venu d’un autre appareil a remplacé ici, gardé sur cet appareil, avec **Remettre** ([Remettre une version précédente](sharing.md#putting-back-an-older-version))."
+
+#. item
+#: docs/guide/settings.md:107
+msgid "**What Sioul keeps on this device**: one link to [Sealing](#sealing), its own tab: it is about this device, not about sharing."
+msgstr "**Ce que Sioul garde sur cet appareil** : un lien vers [Scellement](#sealing), son propre onglet : il concerne cet appareil, pas le partage."
+
+#. heading
+#: docs/guide/settings.md:109
+msgid "Sealing"
+msgstr "Scellement"
+
+#. paragraph
+#: docs/guide/settings.md:111
+msgid "What Sioul keeps on this device, in one place, on a computer as on a phone. The page opens on how things are now:"
+msgstr "Ce que Sioul garde sur cet appareil, en un seul endroit, sur un ordinateur comme sur un téléphone. La page s’ouvre sur l’état présent :"
+
+#. item
+#: docs/guide/settings.md:113
+msgid "**Sealed** or **in clear** on this device, and what that covers: everything in Sioul's own folders (your mail, agendas, contacts, tasks, drafts, settings and Sioul's own lists)."
+msgstr "**Scellé** ou **en clair** sur cet appareil, et ce que cela couvre : tout ce qui est dans les dossiers propres à Sioul (vos courriels, agendas, contacts, tâches, brouillons, réglages et les listes de Sioul)."
+
+#. item
+#: docs/guide/settings.md:114
+msgid "**What stays in clear**, where other programs read it: your notes, papers and letters, each with its folder, or a line saying that the folder lies inside Sioul's folders and is sealed with the rest."
+msgstr "**Ce qui reste en clair**, là où d’autres logiciels le lisent : vos notes, papiers et courriers, chacun avec son dossier, ou une ligne qui dit que le dossier est dans ceux de Sioul et scellé avec le reste."
+
+#. item
+#: docs/guide/settings.md:115
+msgid "**How it opens**: a list of the ways it opens at a start, your keyring on a computer or Android's keystore on a phone, each with **Details…**."
+msgstr "**Comment il s’ouvre** : la liste des façons dont il s’ouvre au démarrage, votre trousseau sur un ordinateur ou le trousseau d’Android sur un téléphone, chacune avec **Détails…**."
+
+#. item
+#: docs/guide/settings.md:116
+msgid "**Ways back**: the ones you kept, each with the day it was made."
+msgstr "**Moyens de retour** : ceux que vous avez gardés, chacun avec le jour où il a été fait."
+
+#. paragraph
+#: docs/guide/settings.md:118
+msgid "Each change opens its own card, says what it does first, and shows its progress on the page. One runs at a time, and each can be stopped (Sioul closed, the battery out) without losing anything."
+msgstr "Chaque changement ouvre sa propre carte, dit d’abord ce qu’il fait, et montre sa progression sur la page. Un seul à la fois, et chacun peut être interrompu (Sioul fermé, la batterie vide) sans rien perdre."
+
+#. item
+#: docs/guide/settings.md:120
+msgid "**Seal what Sioul keeps here…**: as at the first sealing ([Privacy and security](privacy-security.md#what-stays-on-your-computer)), a recovery code first, required, with **Copy**, **Save as file…** and **Print…**, and ticked as kept; then a passphrase, if you like. Nothing is written before **Seal now**; **Cancel** leaves everything as it was."
+msgstr "**Sceller ce que Sioul garde ici…** : comme au premier scellement ([Confidentialité et sécurité](privacy-security.md#what-stays-on-your-computer)), d’abord un code de récupération, obligatoire, avec **Copier**, **Enregistrer dans un fichier…** et **Imprimer…**, coché comme gardé ; puis une phrase de passe, si vous voulez. Rien n’est écrit avant **Sceller maintenant** ; **Annuler** laisse tout comme avant."
+
+#. item
+#: docs/guide/settings.md:121
+msgid "**Put it back in clear…**: every file goes back in clear where it lies, then the key and the ways back are no longer needed. On a computer Sioul stays open and does not seal again by itself; on a phone it closes, and you open it again."
+msgstr "**Le remettre en clair…** : chaque fichier revient en clair là où il est, puis la clé et les moyens de retour ne servent plus. Sur un ordinateur, Sioul reste ouvert et ne scelle plus de lui-même ; sur un téléphone, il se ferme, et vous le rouvrez."
+
+#. item
+#: docs/guide/settings.md:122
+msgid "**Change the passphrase…**, **Add a passphrase…**, **Take out…**: first the passphrase you keep now, or **Ask my keyring instead**. The passphrase before stops working at once as a way back. On a system with no keyring, where a passphrase opens Sioul at each start, that one is not changed here."
+msgstr "**Changer la phrase de passe…**, **Ajouter une phrase de passe…**, **Retirer…** : d’abord la phrase de passe que vous gardez, ou **Demander plutôt à mon trousseau**. L’ancienne phrase de passe cesse aussitôt de marcher comme moyen de retour. Sur un système sans trousseau, où une phrase de passe ouvre Sioul à chaque démarrage, celle-là ne change pas ici."
+
+#. item
+#: docs/guide/settings.md:123
+msgid "**Make a new recovery code…**: the new code is shown once, with **Copy**, **Save as file…** and **Print…**. It replaces the one before only once you tick that you kept it and press **Keep this code**; closed any other way (Cancel, Escape, Back), nothing changes and the code you kept before still opens."
+msgstr "**Faire un nouveau code de récupération…** : le nouveau code est montré une seule fois, avec **Copier**, **Enregistrer dans un fichier…** et **Imprimer…**. Il ne remplace l’ancien qu’une fois que vous avez coché l’avoir gardé et appuyé sur **Garder ce code** ; fermée autrement (Annuler, Échap, Retour), la carte ne change rien et le code gardé jusque-là ouvre toujours."
+
+#. item
+#: docs/guide/settings.md:124
+msgid "**Add my security key as a way back**, and **Take out…** on each key kept."
+msgstr "**Ajouter ma clé de sécurité comme moyen de retour**, et **Retirer…** sur chaque clé gardée."
+
+#. item
+#: docs/guide/settings.md:125
+msgid "**The last way back** is taken out only once you tick (a security key that opens nothing any more, reset or given a new encryption key, does not count as one), in plain words, that you accept losing what only this device holds if your keyring ever loses Sioul's key. The card says what would still come back: your mail, agendas and contacts from their servers, and what your sharing carries from your other devices."
+msgstr "**Le dernier moyen de retour** (une clé de sécurité qui n’ouvre plus rien, réinitialisée ou dotée d’une nouvelle clé de chiffrement, ne compte pas comme un moyen) ne se retire qu’une fois que vous avez coché, en toutes lettres, que vous acceptez de perdre ce que seul cet appareil garde si votre trousseau perd un jour la clé de Sioul. La carte dit ce qui reviendrait quand même : vos courriels, agendas et contacts de leurs serveurs, et ce que votre partage porte depuis vos autres appareils."
+
+#. item
+#: docs/guide/settings.md:126
+msgid "**Earlier versions**: how many earlier versions of each file Sioul keeps."
+msgstr "**Versions précédentes** : combien de versions précédentes de chaque fichier Sioul garde."
+
+#. item
+#: docs/guide/settings.md:127
+msgid "**Make a copy in clear…**: every file Sioul keeps, written into a folder you choose (empty, outside Sioul's own folders, and never one a sync app or a drive carries), in the formats Sioul has always used, which other programs read. The card says plainly that the copy is not sealed. Your clients' files go only if you tick them; the copies of your keys' passphrases never go. Its end counts the files written and those left out. The same as `sioul store export` ([Without Sioul](without-sioul.md))."
+msgstr "**Faire une copie en clair…** : chaque fichier que Sioul garde, écrit dans un dossier que vous choisissez (vide, hors des dossiers de Sioul, et jamais un dossier qu’une application de synchronisation ou un nuage emporte), dans les formats que Sioul a toujours utilisés et que d’autres logiciels lisent. La carte dit clairement que la copie n’est pas scellée. Les fichiers de vos clients n’y vont que si vous les cochez ; les copies des phrases de passe de vos clés n’y vont jamais. À la fin, elle compte les fichiers écrits et ceux laissés de côté. C’est la même chose que `sioul store export` ([Sans Sioul](without-sioul.md))."
+
+#. item
+#: docs/guide/settings.md:128
+msgid "**Check now** opens every file and says how many are whole; **Check and mend…**, after a confirmation, sets damaged copies aside and puts back a whole one where there is one. The summary counts; `sioul store check` names the files."
+msgstr "**Vérifier maintenant** ouvre chaque fichier et dit combien sont entiers ; **Vérifier et réparer…**, après une confirmation, met de côté les copies abîmées et remet une copie entière là où il y en a une. Le résumé compte ; `sioul store check` nomme les fichiers."
+
+#. paragraph
+#: docs/guide/settings.md:130
+msgid "**Why it works this way.** A field report of 8 December 2026 showed that sealing first and offering the ways back after left it unclear what had been sealed and which step was needed: so the page, like the first sealing, asks for the recovery code before anything is sealed. A change of passphrase asks for the current one, as security guidelines for any password change ask ([OWASP ASVS 4.0.3](https://github.com/OWASP/ASVS/blob/v4.0.3/4.0/en/0x11-V2-Authentication.md), 2.1.6), or for your keyring's answer, which only your session reaches: a passphrase you forgot never locks you out of changing it. A new recovery code replaces the old one only once you say you kept it, so that there is never a moment when the only working code is one nobody has seen. The last way back stays unless you say otherwise because, with none, a lost keyring costs what only this device holds; it is still your choice, since every protection in Sioul is one you choose. The copy in clear leaves the passphrases' copies out so that a key and what opens it never lie in clear side by side. The list of how it opens leaves room for other ways, such as a security key alone, without a choice that does nothing today."
+msgstr "**Pourquoi cela fonctionne ainsi.** Un retour d’usage du 8 décembre 2026 a montré que sceller d’abord et proposer les moyens de retour ensuite laissait flou ce qui avait été scellé et quelle étape était nécessaire : la page, comme le premier scellement, demande donc le code de récupération avant de rien sceller. Changer de phrase de passe demande l’actuelle, comme le demandent les règles de sécurité pour tout changement de mot de passe ([OWASP ASVS 4.0.3](https://github.com/OWASP/ASVS/blob/v4.0.3/4.0/en/0x11-V2-Authentication.md), 2.1.6), ou la réponse de votre trousseau, que seule votre session atteint : une phrase de passe oubliée ne vous empêche jamais de la changer. Un nouveau code de récupération ne remplace l’ancien qu’une fois que vous dites l’avoir gardé, pour qu’il n’y ait jamais un moment où le seul code qui marche est un code que personne n’a vu. Le dernier moyen de retour reste sauf si vous dites le contraire, car sans aucun, un trousseau perdu coûte ce que seul cet appareil garde ; c’est quand même votre choix, puisque chaque protection de Sioul est une protection que vous choisissez. La copie en clair laisse de côté les copies des phrases de passe pour qu’une clé et ce qui l’ouvre ne soient jamais en clair côte à côte. La liste des façons dont il s’ouvre laisse la place à d’autres, comme une clé de sécurité seule, sans un choix qui ne ferait rien aujourd’hui."
+
+#. heading
+#: docs/guide/settings.md:132
+msgid "Calls"
+msgstr "Appels"
+
+#. paragraph
+#: docs/guide/settings.md:134
+msgid "A tab of its own, before **Devices**, so that calls are easy to find: it opens this phone's card in Devices (on a computer, the first phone's), its **Calls** and its call screening unfolded. Numbers not in your contacts, hidden numbers, who rings when and blocking are set there, on each phone's card. See [Calls](calls.md#the-call-screening)."
+msgstr "Un onglet à part, avant **Appareils**, pour trouver les appels facilement : il ouvre la fiche de ce téléphone dans Appareils (sur un ordinateur, celle du premier téléphone), ses **Appels** et son filtrage des appels dépliés. Les numéros absents de vos contacts, les numéros masqués, qui sonne quand et le blocage se règlent là, sur la fiche de chaque téléphone. Voir [Les appels](calls.md#the-call-screening)."
+
+#. heading
+#: docs/guide/settings.md:136
+msgid "Devices"
+msgstr "Appareils"
+
+#. paragraph
+#: docs/guide/settings.md:138
+msgid "Every device you share with, this one first, each on a short card; in a wide window, the cards line up as a table of four columns: the device, what it is, how it is now, what it is for. The rest is under each card's **Details**, closed until you open it; each card stays as you left it, on this device."
+msgstr "Chaque appareil avec lequel vous partagez, celui-ci d’abord, chacun sur une carte courte ; dans une fenêtre large, les cartes s’alignent en un tableau de quatre colonnes : l’appareil, ce qu’il est, où il en est maintenant, ce à quoi il sert. Le reste est dans les **Détails** de chaque carte, fermés jusqu’à ce que vous les ouvriez ; chaque carte reste comme vous l’avez laissée, sur cet appareil."
+
+#. item
+#: docs/guide/settings.md:140
+msgid "**What it is** and how it is **now**, as each device says them; unless it is in use, when it was **last opened**, under it."
+msgstr "**Ce qu’il est** et où il en est **maintenant**, tels que chaque appareil les dit ; sauf s’il est utilisé, sa **dernière ouverture**, en dessous."
+
+#. item
+#: docs/guide/settings.md:141
+msgid "**For**: **Work**, **Your admin**, **Leisure**, any of them together; nothing ticked, everything comes there. You can say it of any device, from any device. It travels with your settings, to each device that shares **Settings and accounts**. Each device then brings forward only what it is for, at the hours for it."
+msgstr "**Pour** : **Travail**, **Vos démarches**, **Loisirs**, plusieurs à la fois si vous voulez ; sans rien de coché, tout y arrive. Vous pouvez le dire de n’importe quel appareil, depuis n’importe lequel. Cela voyage avec vos réglages, vers chaque appareil qui partage **Réglages et comptes**. Chaque appareil ne fait alors venir que ce pour quoi il est fait, aux heures prévues pour cela."
+
+#. item
+#: docs/guide/settings.md:142
+msgid "On this phone, while Android has not given an access, a line counts them, with **What Android must allow**, which opens them."
+msgstr "Sur ce téléphone, tant qu’Android n’a pas donné un accès, une ligne les compte, avec **Ce qu’Android doit permettre**, qui les ouvre."
+
+#. item
+#: docs/guide/settings.md:143
+msgid "Under **Details**: **Rename…**, a name of your own for the device, which travels with your settings (left empty, the name its system gives it comes back); on this device's own card, **What this device is**, its one place: a phone, a tablet or a computer, as the system says unless you choose. A phone is carried: your other devices call it \"the phone\", and only the events' reminders come there. A tablet, like a computer, also reminds you of dates, waits, payments, papers and contracts, and your other devices call it \"the tablet\". The window's layout follows its size whatever you choose: a tablet held sideways gets a computer's layout, and narrowed in split screen, a phone's. Unless you choose, Android under 600 dp wide is a phone, Android from 600 dp a tablet, and any other system a computer; this device only; when it **last opened** (while in use), when it **last shared**, its **Sioul**; **Shares**, the parts the device shares (a part is switched on the device itself; this device's own are in [Sharing](#your-folder-and-sharing), which **Change what travels from this device…** opens); **Sioul's files**, whether what Sioul keeps on that device is sealed there or in clear; on this device's own card, one link to [Sealing](#sealing), where what Sioul keeps on this device is set; in a narrow window, what comes forward on it at each time; a phone's own sections, its **Calls**, and on the phone itself what Android must allow and what sets it up ([A phone's card](#this-phone)); last, for another device, **Count it again**, **Forget this device**, **Forget it now** and **Forget it and remove its files…**."
+msgstr "Dans les **Détails** : **Renommer…**, un nom à vous pour l’appareil, qui voyage avec vos réglages (laissé vide, le nom que lui donne son système revient) ; sur la carte de cet appareil, **Ce qu’est cet appareil**, sa seule place : un téléphone, une tablette ou un ordinateur, comme le système le dit sauf si vous choisissez. Un téléphone se porte sur soi : vos autres appareils l’appellent « le téléphone », et seuls les rappels des événements y viennent. Une tablette, comme un ordinateur, rappelle aussi les dates, les attentes, les paiements, les papiers et les contrats, et vos autres appareils l’appellent « la tablette ». La disposition de la fenêtre suit sa taille, quoi que vous choisissiez : une tablette tenue en largeur a celle d’un ordinateur, et rétrécie en écran partagé, celle d’un téléphone. Sans choix de votre part, Android de moins de 600 dp de large est un téléphone, Android à partir de 600 dp une tablette, et tout autre système un ordinateur ; cet appareil seulement ; sa **dernière ouverture** (tant qu’il est utilisé), son **dernier partage**, son **Sioul** ; **Partage**, les parties que l’appareil partage (une partie se change sur l’appareil lui-même ; celles de cet appareil sont dans [Partage](#your-folder-and-sharing), que **Changer ce qui voyage depuis cet appareil…** ouvre) ; **Fichiers de Sioul**, si ce que Sioul garde sur cet appareil y est scellé ou en clair ; sur la carte de cet appareil, un lien vers [Scellement](#sealing), où se règle ce que Sioul garde sur cet appareil ; dans une fenêtre étroite, ce qui arrive sur lui à chaque moment ; les sections propres à un téléphone, ses **Appels**, et sur le téléphone lui-même ce qu’Android doit permettre et ce qui le règle ([La carte d’un téléphone](#this-phone)) ; en dernier, pour un autre appareil, **Le compter de nouveau**, **Oublier cet appareil**, **L’oublier maintenant** et **L’oublier et retirer ses fichiers…**."
+
+#. item
+#: docs/guide/settings.md:144
+msgid "**What comes forward, and when**, under the devices: for each device, what comes at each time your week has (work, admin time, leisure, meals, sleep). Press a cell to change it; **As its areas say** puts it back. One sentence says what this device brings now ([What each device is for](hours.md#what-each-device-is-for))."
+msgstr "**Ce qui arrive, et quand**, sous les appareils : pour chaque appareil, ce qui arrive à chaque moment de votre semaine (travail, démarches, loisirs, repas, sommeil). Appuyez sur une case pour la changer ; **Selon ce à quoi il sert** la remet. Une phrase dit ce que cet appareil fait venir en ce moment ([À quoi sert chaque appareil](hours.md#what-each-device-is-for))."
+
+#. paragraph
+#: docs/guide/settings.md:146
+msgid "While this device does not share, it is the only one listed. See [Your devices](sharing.md#your-devices)."
+msgstr "Tant que cet appareil ne partage pas, il est le seul de la liste. Voir [Vos appareils](sharing.md#your-devices)."
+
+#. heading
+#: docs/guide/settings.md:148
+msgid "Invoices"
+msgstr "Factures"
+
+#. paragraph
+#: docs/guide/settings.md:150
+msgid "What your invoices print and how your books count, as your country asks. Your country comes first, then what it requires; the rest is folded under **More** and **The books**. Each value is saved when you leave its field, a choice at once, as everywhere in Settings."
+msgstr "Ce qu’impriment vos factures et comment comptent vos livres, comme votre pays le demande. Votre pays vient d’abord, puis ce qu’il exige ; le reste est replié sous **Plus** et **Les livres**. Chaque valeur est enregistrée quand vous quittez son champ, un choix aussitôt, comme partout dans les Paramètres."
+
+#. paragraph
+#: docs/guide/settings.md:153
+msgid ""
+"  [![Settings ▸ Invoices: its sentence at the top; Your country's rules, France; Legal form; Your name or business name; what your country asks before an invoice is issued; Your identifiers, a SIRET, printed; \"VAT today: Small-business exemption (franchise).\"; then More, folded.](../assets/screens/settings-invoices.png){ loading=lazy }](../assets/screens/settings-invoices.png \"Open the picture at full size\")\n"
+"  <figcaption>Your country first, then what it asks.</figcaption>"
+msgstr ""
+"  [![Paramètres ▸ Factures : sa phrase en haut ; Les règles de votre pays, France ; Forme juridique ; Votre nom ou raison sociale ; ce que votre pays demande avant qu’une facture soit émise ; Vos identifiants, un SIRET, imprimé ; « TVA aujourd’hui : Franchise en base de TVA. » ; puis Plus, replié.](../assets/screens/settings-invoices.png){ loading=lazy }](../assets/screens/settings-invoices.png \"Ouvrir l’image en grand\")\n"
+"  <figcaption>Votre pays d’abord, puis ce qu’il demande.</figcaption>"
+
+#. item
+#: docs/guide/settings.md:157
+msgid "**At the top, once**, when your invoice settings were made before November 2026: your legal form, with a button for each. An entrepreneur individuel (micro-entrepreneur included) prints « EI » after the name; a company does not."
+msgstr "**En haut, une fois**, quand vos réglages des factures ont été faits avant novembre 2026 : votre forme juridique, avec un bouton pour chacune. Un entrepreneur individuel (micro-entrepreneur compris) imprime « EI » après son nom ; une société non."
+
+#. item
+#: docs/guide/settings.md:158
+msgid "**Your country's rules**: France, Germany, Belgium, the United Kingdom, Switzerland, or **Elsewhere** for any other country, where every identifier and line is your own. Spain and Italy are listed as not supported, and Sioul says why ([Your country's rules](time.md#your-countrys-rules))."
+msgstr "**Les règles de votre pays** : la France, l’Allemagne, la Belgique, le Royaume-Uni, la Suisse, ou **Ailleurs** pour tout autre pays, où chaque identifiant et chaque ligne sont les vôtres. L’Espagne et l’Italie sont listées comme non prises en charge, et Sioul dit pourquoi ([Les règles de votre pays](time.md#your-countrys-rules))."
+
+#. item
+#: docs/guide/settings.md:159
+msgid "**Legal form**, when your country's rules name forms: in France, *Sole trader (entrepreneur individuel, micro-entrepreneur included)*, EURL, SASU, SARL, SAS or SA; in Germany, Belgium, the United Kingdom and Switzerland, a sole trader or a company. *Not said yet* comes first: settings made before November 2026 say none, and your next invoice waits until you choose, so that a company under the VAT franchise never reads « EI »."
+msgstr "**Forme juridique**, quand les règles de votre pays nomment des formes : en France, *Entrepreneur individuel (micro-entrepreneur compris)*, EURL, SASU, SARL, SAS ou SA ; en Allemagne, en Belgique, au Royaume-Uni et en Suisse, *Entrepreneur individuel* ou *Société*. *Pas encore dite* vient en premier : les réglages faits avant novembre 2026 n’en disent aucune, et votre prochaine facture attend que vous choisissiez, pour qu’une société en franchise de TVA ne porte jamais « EI »."
+
+#. item
+#: docs/guide/settings.md:160
+msgid "**Your name or business name**. French law asks an entrepreneur individuel's name to carry « EI »: Sioul prints it right after the name for you (« Camille Exemple EI ») when your legal form says you are one, and a name that says it already keeps it once."
+msgstr "**Votre nom ou raison sociale**. La loi demande que le nom d’un entrepreneur individuel porte « EI » : Sioul l’imprime pour vous juste après le nom (« Camille Exemple EI ») quand votre forme juridique le dit, et un nom qui le dit déjà ne le porte qu’une fois."
+
+#. item
+#: docs/guide/settings.md:161
+msgid "**Before an invoice is issued, your country asks:** what it requires of you, in sentences."
+msgstr "**Avant qu’une facture soit émise, votre pays demande :** ce qu’il exige de vous, en phrases."
+
+#. item
+#: docs/guide/settings.md:162
+msgid "**Your identifiers**: each with its kind (a SIREN or a SIRET, a VAT number, your trade register's city, another your country names), its number, and **printed** (an identifier not printed does not count for what your country requires). In France, a number that fails its check (a digit wrong) holds the invoice back until it is right. While your SIRET is being given, write « en cours d'attribution » as your SIRET: your invoices print « SIRET en cours d'attribution », the wording service-public.gouv.fr gives for it. A SIRET written in your settings before November 2026 is printed until you say an identifier here."
+msgstr "**Vos identifiants** : chacun avec son type (un SIREN ou un SIRET, un numéro de TVA, la ville de votre registre du commerce, un autre que nomme votre pays), son numéro, et **imprimé** (un identifiant qui ne s’imprime pas ne compte pas pour ce qu’exige votre pays). En France, un numéro qui ne passe pas sa vérification (un chiffre faux) retient la facture jusqu’à ce qu’il soit juste. Tant que votre SIRET n’est pas encore attribué, écrivez « en cours d’attribution » comme SIRET : vos factures impriment « SIRET en cours d’attribution », la formule que donne service-public.gouv.fr. Un SIRET écrit dans vos réglages avant novembre 2026 est imprimé tant que vous ne dites pas d’identifiant ici."
+
+#. item
+#: docs/guide/settings.md:163
+msgid "**VAT today**, in a sentence: \"VAT today: Small-business exemption (franchise).\""
+msgstr "**La TVA aujourd’hui**, en une phrase : « TVA aujourd’hui : Franchise en base de TVA. »"
+
+#. paragraph
+#: docs/guide/settings.md:165
+msgid "**More**, folded:"
+msgstr "**Plus**, replié :"
+
+#. item
+#: docs/guide/settings.md:167
+msgid "**Income regime for the books**: in France, micro or réel."
+msgstr "**Régime d’imposition pour les livres** : en France, micro ou réel."
+
+#. item
+#: docs/guide/settings.md:168
+msgid "**VAT scheme, from a day on**: not registered, the small-business exemption (franchise), or liable for VAT, each from its day, which you pick or type in a date field (2027-01-01); the first scheme needs no day, and holds until the next one's. Under the franchise, write its line in your own words when you want another than your country's (« TVA non applicable, article 293 B du CGI » in France). **From another day** adds the next scheme, with today as its day until you pick another: when your turnover passes a threshold, add the day VAT applies from ([What reaches you](notifications.md#sioul-s-own)). A day typed with slashes is read day first, whatever language the window speaks: 01/02/2027 is 1 February 2027, and the field then shows 2027-02-01. A day written by hand in the configuration file is read the same way (2027-01-01, or 01/01/2027 with the day first); one that does not read is said at the top of this block, and your invoices wait until it reads: it is never ignored."
+msgstr "**Régime de TVA, à partir d’un jour** : pas assujetti à la TVA, la franchise en base de TVA, ou redevable de la TVA, chacun à partir de son jour, que vous choisissez ou tapez dans un champ de date (2027-01-01) ; le premier régime n’a pas besoin de jour, et vaut jusqu’à celui du suivant. En franchise, écrivez sa mention avec vos mots quand vous en voulez une autre que celle de votre pays (« TVA non applicable, article 293 B du CGI » en France). **À partir d’un autre jour** ajoute le régime suivant, avec aujourd’hui pour jour tant que vous n’en choisissez pas un autre : quand votre chiffre d’affaires dépasse un seuil, ajoutez le jour à partir duquel la TVA s’applique ([Ce qui vous joint](notifications.md#sioul-s-own)). Un jour tapé avec des barres obliques se lit le jour d’abord, quelle que soit la langue de la fenêtre : 01/02/2027 est le 1er février 2027, et le champ montre alors 2027-02-01. Un jour écrit à la main dans le fichier de configuration se lit de la même façon (2027-01-01, ou 01/01/2027, le jour d’abord) ; un jour qui ne se lit pas est dit en haut de ce bloc, et vos factures attendent qu’il se lise : il n’est jamais ignoré."
+
+#. item
+#: docs/guide/settings.md:169
+msgid "**Trade name**, **Your address**, **Postcode**, **City**, **Country**, and the **Email printed on invoices**. **Write the mail** sends from that address when it is one of your accounts."
+msgstr "**Nom commercial**, **Votre adresse**, **Code postal**, **Ville**, **Pays**, et le **Courriel imprimé sur les factures**. **Écrire le courriel** envoie depuis cette adresse quand elle est l’un de vos comptes."
+
+#. item
+#: docs/guide/settings.md:170
+msgid "**Bank accounts**: holder, IBAN and BIC, printed on your invoices; an IBAN that does not pass its check is said. **The payment QR code on euro invoices**: on an invoice in euros, the first IBAN whose key holds goes into a QR code to pay by transfer, with the holder's name."
+msgstr "**Comptes bancaires** : titulaire, IBAN et BIC, imprimés sur vos factures ; un IBAN qui ne passe pas sa vérification est signalé. **Le QR code de paiement sur les factures en euros** : sur une facture en euros, le premier IBAN dont la clé est juste va dans un code QR pour payer par virement, avec le nom du titulaire."
+
+#. item
+#: docs/guide/settings.md:171
+msgid "**Payment details**: printed at the bottom. In France, Sioul prints the late-payment lines itself for business clients (no discount for early payment, the penalties, the €40 fee): leave them out of these details. Details that speak of late fees hold an invoice to a business back until you keep yours or Sioul's, so that an invoice never states two rates: take them out of the details (and give your own rate below, when it differs), or turn Sioul's lines off under **Lines printed**."
+msgstr "**Modalités de paiement** : imprimées en bas. En France, Sioul imprime lui-même les mentions de retard de paiement pour les clients professionnels (pas d’escompte pour paiement anticipé, les pénalités, l’indemnité de 40 €) : laissez-les hors de ces modalités. Des modalités qui parlent de pénalités de retard retiennent une facture à un professionnel jusqu’à ce que vous gardiez les vôtres ou celles de Sioul, pour qu’une facture n’indique jamais deux taux : retirez-les de vos modalités (et donnez votre taux plus bas, s’il diffère), ou éteignez les mentions de Sioul sous **Lignes imprimées**."
+
+#. item
+#: docs/guide/settings.md:172
+msgid "**Payable within, in days**, and **at the end of that month**: when payment is due, unless a client's profile says otherwise."
+msgstr "**Payable sous, en jours**, et **fin de mois** : quand le paiement est dû, sauf si la fiche d’un client dit autre chose."
+
+#. item
+#: docs/guide/settings.md:173
+msgid "**Late-payment rate, in percent**: yours, when it is not your country's default (in France, the ECB's rate plus 10 points)."
+msgstr "**Taux des pénalités de retard, en pourcentage** : le vôtre, quand ce n’est pas celui de votre pays par défaut (en France, le taux de la BCE majoré de 10 points)."
+
+#. item
+#: docs/guide/settings.md:174
+msgid "The invoices' language (Sioul's language, English or French) and currency (three letters, such as EUR, USD, CHF), unless a client's profile gives others."
+msgstr "La langue des factures (la langue de Sioul, l’anglais ou le français) et leur devise (trois lettres, comme EUR, USD, CHF), sauf si la fiche d’un client en donne d’autres."
+
+#. item
+#: docs/guide/settings.md:175
+msgid "**Numbering**: `{YYYY}-{N:3}` gives 2026-001, 2026-002… (the year `{YYYY}` or `{YY}`, the month `{MM}`, and one counter, `{N}`, or `{N:4}` for four digits at least), **from 1 each year** or **never from 1 again**, shown as your numbering follows it: with no numbering written, your choice applies to the usual one, and a prefix of your own without the year, from settings made before November 2026, cannot start from 1 each year, which Sioul says in words; **Credit notes' own numbering**, when credit notes have a series of their own. With the year in the numbering, **never from 1 again** goes on from the last number you issued: chosen after 2025-041 and 2026-016, it gives 2026-017 next (2027-017 if that invoice is issued the year after), never 2026-042. \"The next number: 2026-002\" shows what comes, so a change of this choice shows its effect at once; a numbering that does not read says why, and is not kept. Settings made before November 2026 keep their prefix until you write a numbering here."
+msgstr "**Numérotation** : `{YYYY}-{N:3}` donne 2026-001, 2026-002… (l’année `{YYYY}` ou `{YY}`, le mois `{MM}`, et un seul compteur, `{N}`, ou `{N:4}` pour quatre chiffres au moins), **depuis 1 chaque année** ou **jamais depuis 1 à nouveau**, montré comme votre numérotation le suit : sans numérotation écrite, votre choix vaut pour la numérotation habituelle, et un préfixe à vous sans l’année, venu de réglages faits avant novembre 2026, ne peut pas repartir de 1 chaque année, ce que Sioul dit en mots ; **Numérotation propre aux avoirs**, quand les avoirs ont leur propre série. Avec l’année dans la numérotation, **jamais depuis 1 à nouveau** continue après le dernier numéro que vous avez émis : choisi après 2025-041 et 2026-016, il donne ensuite 2026-017 (2027-017 si cette facture est émise l’année suivante), jamais 2026-042. « Le prochain numéro : 2026-002 » montre ce qui vient, si bien qu’un changement de ce choix montre aussitôt son effet ; une numérotation qui ne se lit pas dit pourquoi, et n’est pas gardée. Les réglages faits avant novembre 2026 gardent leur préfixe tant que vous n’écrivez pas de numérotation ici."
+
+#. item
+#: docs/guide/settings.md:176
+msgid "**Lines printed**: each of your country's lines with its switch and, when you want, its text in your own words; then your own lines, with **A line of your own**. France's are the no-discount line, the penalties, the €40 fee, a company's capital and VAT on debits."
+msgstr "**Lignes imprimées** : chaque mention de votre pays avec son interrupteur et, quand vous le voulez, son texte avec vos mots ; puis vos propres lignes, avec **Une ligne à vous**. Celles de la France sont la ligne de l’escompte, les pénalités, l’indemnité de 40 €, le capital d’une société et la TVA sur les débits."
+
+#. item
+#: docs/guide/settings.md:177
+msgid "**Professional insurance, as printed** (insurer, contact, coverage), and a company's **Share capital, as printed**."
+msgstr "**Assurance professionnelle, telle qu’imprimée** (assureur, coordonnées, couverture), et le **Capital social, tel qu’imprimé** d’une société."
+
+#. paragraph
+#: docs/guide/settings.md:179
+msgid "**The books**, folded, in France ([The declaration](budgets.md#the-declaration)):"
+msgstr "**Les livres**, replié, en France ([La déclaration](budgets.md#the-declaration)) :"
+
+#. item
+#: docs/guide/settings.md:181
+msgid "**Your activities**: what you sell, one or two: sales of goods (BIC), commercial or craft services (BIC), other services, liberal (BNC), or a regulated liberal profession (CIPAV). Your declarations have a line for each; a payment's goods go to your goods activity, its services to your services one. With none ticked, your turnover is counted with no contribution estimated, and the declaration says so."
+msgstr "**Vos activités** : ce que vous vendez, une ou deux : ventes de marchandises (BIC), prestations de services commerciales ou artisanales (BIC), autres prestations de services, libérales (BNC), ou profession libérale réglementée (CIPAV). Vos déclarations ont une ligne pour chacune ; les biens d’un paiement vont à votre activité de biens, ses services à celle de services. Aucune cochée, votre chiffre d’affaires est compté sans cotisations estimées, et la déclaration le dit."
+
+#. item
+#: docs/guide/settings.md:182
+msgid "**Declare**: each quarter or each month, as you chose with URSSAF; not said, as your work budget says, else each quarter."
+msgstr "**Déclarer** : chaque trimestre ou chaque mois, comme vous l’avez choisi auprès de l’URSSAF ; non dit, comme le dit votre budget de travail, et à défaut chaque trimestre."
+
+#. item
+#: docs/guide/settings.md:183
+msgid "**Versement libératoire, paid with each declaration**: when you chose it, income tax paid with each declaration, 1 %, 1.7 % or 2.2 % of your turnover."
+msgstr "**Versement libératoire, payé avec chaque déclaration** : quand vous l’avez choisi, l’impôt sur le revenu payé avec chaque déclaration, 1 %, 1,7 % ou 2,2 % de votre chiffre d’affaires."
+
+#. item
+#: docs/guide/settings.md:184
+msgid "**Training contribution, as a trade of**: commerce, craft or a liberal profession, for the training contribution (CFP: 0.1 %, 0.3 % or 0.2 %); **As your activity tells** takes it from your activity where it tells (sales of goods: commerce; BNC or CIPAV: liberal), and otherwise the CFP is said not counted."
+msgstr "**Contribution à la formation, au titre de** : le commerce, l’artisanat ou une profession libérale, pour la contribution à la formation professionnelle (CFP : 0,1 %, 0,3 % ou 0,2 %) ; **Comme votre activité le dit** la prend de votre activité quand elle le dit (ventes de marchandises : commerce ; BNC ou CIPAV : profession libérale), et sinon la CFP est dite non comptée."
+
+#. item
+#: docs/guide/settings.md:185
+msgid "**The day you started** (2026-06-12): your first year's thresholds are prorated to your days of activity, your first declaration gathers your first months as URSSAF asks (declaring each month, the month you started and the three after; each quarter, the quarter you started and the next), and your books begin that day. Without it, they begin with the first invoice or receipt Sioul knows of. A day Sioul cannot read is said at the top, and left aside."
+msgstr "**Le jour où vous avez commencé** (2026-06-12) : les seuils de votre première année sont calculés au prorata de vos jours d’activité, votre première déclaration regroupe vos premiers mois comme l’URSSAF le demande (en déclarant chaque mois, le mois où vous avez commencé et les trois suivants ; chaque trimestre, le trimestre où vous avez commencé et le suivant), et vos livres commencent ce jour-là. Sans lui, ils commencent avec la première facture ou recette que Sioul connaît. Un jour que Sioul ne sait pas lire est dit en haut, et reste de côté."
+
+#. item
+#: docs/guide/settings.md:186
+msgid "**The VAT summary**: each month, or each quarter, when you are liable for VAT."
+msgstr "**Le récapitulatif de TVA** : chaque mois, ou chaque trimestre, quand vous êtes redevable de la TVA."
+
+#. item
+#: docs/guide/settings.md:187
+msgid "**VAT on debits (an option taken with the tax office)**."
+msgstr "**TVA sur les débits (une option prise auprès des impôts)**."
+
+#. item
+#: docs/guide/settings.md:188
+msgid "**Rates of your own (ACRE, a rate URSSAF gave you)**: social contributions, the versement libératoire or the training contribution; the activity (for the training contribution, your trade: `commerce`, `craft` or `liberal`); the rate in percent; from a day, until a day. ACRE is one: Sioul cannot know it was granted to you, so write its rate, until the end of the third quarter after your start."
+msgstr "**Des taux à vous (ACRE, un taux que l’Urssaf vous a donné)** : les cotisations sociales, le versement libératoire ou la contribution à la formation professionnelle ; l’activité (pour la contribution à la formation professionnelle, votre métier : `commerce`, `craft` ou `liberal`) ; le taux en pourcentage ; à partir d’un jour, jusqu’à un jour. L’ACRE en est un : Sioul ne peut pas savoir qu’elle vous a été accordée, alors écrivez son taux, jusqu’à la fin du troisième trimestre qui suit votre début."
+
+#. paragraph
+#: docs/guide/settings.md:190
+msgid "**Your e-invoicing platform**: the name of the approved platform (a PA) you use. From 1 September 2027, your invoices to French businesses go through such a platform, and your sales to private clients are reported there instead (e-reporting); until Sioul sends through yours, upload those invoices' PDFs there."
+msgstr "**Votre plateforme de facturation électronique** : le nom de la plateforme agréée (une PA) que vous utilisez. À partir du 1er septembre 2027, vos factures aux entreprises françaises passent par une telle plateforme, et vos ventes aux particuliers y sont déclarées à la place (e-reporting) ; tant que Sioul n’envoie pas par la vôtre, déposez-y le PDF de ces factures."
+
+#. paragraph
+#: docs/guide/settings.md:192
+msgid "Under the block, two more:"
+msgstr "Sous ce bloc, deux de plus :"
+
+#. item
+#: docs/guide/settings.md:194
+msgid "**Invoices go into**: the folder where a copy of each invoice's file goes when it is issued or printed again, `Invoices` in your documents folder when empty; the file itself is kept beside the invoice, and travels with it;"
+msgstr "**Les factures vont dans** : le dossier où va une copie du fichier de chaque facture quand elle est émise ou imprimée à nouveau, `Factures` dans votre dossier Documents s’il est vide ; le fichier lui-même est gardé à côté de la facture, et voyage avec elle ;"
+
+#. item
+#: docs/guide/settings.md:195
+msgid "**An hour costs**: the rate when a project does not set its own."
+msgstr "**Une heure coûte** : le tarif quand un projet ne fixe pas le sien."
+
+#. paragraph
+#: docs/guide/settings.md:197
+msgid "Since November 2026, an invoice is checked before it is issued against what your country's rules ask: a missing SIREN, a business client's address (a client without a profile is billed as a business), a client's country when their address leaves it unknown, or, for settings made before, your legal form, holds it back, with a sentence saying what to add. So do a line that charges VAT while your VAT scheme on the day of issue is the franchise, or none, since VAT shown on an invoice is owed; a line \"VAT at a rate\" without its rate; and a VAT scheme's day that does not read. The editor shows them before you press **Issue** ([The editor](time.md#the-editor))."
+msgstr "Depuis novembre 2026, une facture est vérifiée avant d’être émise d’après ce que demandent les règles de votre pays : un SIREN qui manque, l’adresse d’un client professionnel (un client sans fiche est facturé comme une entreprise), le pays d’un client quand son adresse le laisse inconnu ou, pour des réglages faits avant, votre forme juridique, la retient, avec une phrase qui dit quoi ajouter. De même pour une ligne qui facture de la TVA alors que votre régime de TVA le jour de l’émission est la franchise, ou aucun, puisqu’une TVA portée sur une facture est due ; une ligne « TVA à un taux » sans son taux ; et un jour de régime de TVA qui ne se lit pas. L’éditeur les montre avant que vous appuyiez sur **Émettre** ([L’éditeur](time.md#the-editor))."
+
+#. paragraph
+#: docs/guide/settings.md:199
+msgid "**Still in the configuration file** ([Where settings are kept](#where-settings-are-kept), under `[invoice]`), one setting of your books:"
+msgstr "**Encore dans le fichier de configuration** ([Où les réglages sont gardés](#where-settings-are-kept), sous `[invoice]`), un réglage de vos livres :"
+
+#. item
+#: docs/guide/settings.md:201
+msgid "`[[invoice.threshold]]`: a threshold of your own over Sioul's of the same `id`, from a day: `amount`, in euros, and `from`. The `id`s are `franchise-services`, `franchise-services-higher`, `franchise-goods`, `franchise-goods-higher`, `micro-services` and `micro-goods`. Lawyers and authors, whose franchise thresholds differ, are not in Sioul's rules: write yours."
+msgstr "`[[invoice.threshold]]` : un seuil à vous par-dessus celui de Sioul de même `id`, à partir d’un jour : `amount`, en euros, et `from`. Les `id` sont `franchise-services`, `franchise-services-higher`, `franchise-goods`, `franchise-goods-higher`, `micro-services` et `micro-goods`. Les avocats et les auteurs, dont les seuils de franchise diffèrent, ne sont pas dans les règles de Sioul : écrivez les vôtres."
+
+#. code
+#: docs/guide/settings.md:204
+msgid ""
+"[invoice]\n"
+"trade = \"liberal\"\n"
+"\n"
+"[[invoice.threshold]]\n"
+"id = \"franchise-services\"\n"
+"amount = 50000\n"
+"from = \"2026-01-01\""
+msgstr ""
+"[invoice]\n"
+"trade = \"liberal\"\n"
+"\n"
+"[[invoice.threshold]]\n"
+"id = \"franchise-services\"\n"
+"amount = 50000\n"
+"from = \"2026-01-01\""
+
+#. paragraph
+#: docs/guide/settings.md:213
+msgid "Everything Settings ▸ Invoices shows is kept in that same table, `[invoice]`, which you can still read and change by hand: [the developers' notes](../dev/projects.md#invoices) list every key. The rates and thresholds are France's for 2026, as URSSAF and the tax administration publish them, each with its day: an update of Sioul brings the next ones, and yours stay over them."
+msgstr "Tout ce que montre Paramètres ▸ Factures est gardé dans cette même table, `[invoice]`, que vous pouvez toujours lire et changer à la main : [les notes de conception (en anglais)](../dev/projects.md#invoices) en listent chaque clé. Les taux et les seuils sont ceux de la France pour 2026, tels que l’URSSAF et l’administration fiscale les publient, chacun avec son jour : une mise à jour de Sioul apporte les suivants, et les vôtres restent par-dessus."
+
+#. heading
+#: docs/guide/settings.md:215
+msgid "Extensions"
+msgstr "Extensions"
+
+#. paragraph
+#: docs/guide/settings.md:217
+msgid "An extension brings data from a service Sioul does not speak to itself, such as a pupil's timetable on a school platform. Settings ▸ Extensions lists what the extensions' list offers, and says for each, before you enable anything, what it brings, the sites it talks to and whether it keeps a sign-in."
+msgstr "Une extension apporte des données d’un service que Sioul ne parle pas lui-même, comme l’emploi du temps d’un élève sur un ENT. Paramètres ▸ Extensions liste ce que propose la liste des extensions, et dit pour chacune, avant que vous n’activiez quoi que ce soit, ce qu’elle apporte, les sites auxquels elle parle et si elle garde une connexion."
+
+#. title
+#: docs/guide/settings.md:219
+msgid "Independent, unofficial, and not yet proven"
+msgstr "Indépendantes, non officielles, et pas encore éprouvées"
+
+#. paragraph
+#: docs/guide/settings.md:220
+msgid "The extensions are independent and unofficial: neither Planity nor any school platform makes, endorses or supports them. They read a service as its own apps do, so a change on the service's side can stop one until a new version follows. How far each was tried: Planity's, by its authors against recorded answers, and with a real Planity Pro account, on a computer and a phone, since 26 November 2026; Skolengo's, against recorded answers, and on a real school platform on a phone and a computer since December 2026. [What is built, and how far it was tried](status.md#extensions)"
+msgstr "Les extensions sont indépendantes et non officielles : ni Planity ni aucune plateforme scolaire ne les font, ne les approuvent ni ne les prennent en charge. Elles lisent un service comme le font ses propres applications, si bien qu’un changement du côté du service peut en arrêter une jusqu’à ce qu’une nouvelle version suive. Jusqu’où chacune a été essayée : celle de Planity, par ses auteurs contre des réponses enregistrées, et avec un vrai compte Planity Pro, sur un ordinateur et un téléphone, depuis le 26 novembre 2026 ; celle de Skolengo, contre des réponses enregistrées, et sur une vraie plateforme scolaire, sur un téléphone et un ordinateur, depuis décembre 2026. [Ce qui est construit, et jusqu’où c’est essayé](status.md#extensions)"
+
+#. item
+#: docs/guide/settings.md:222
+msgid "**Enable** downloads its file and checks it against the list; **Sign in…** opens the site's own page in a window of Sioul's (on a phone, a screen of Sioul's), its name always shown above it: you type your password there, never in Sioul. That page shares nothing with your Sites, so signing in there never signs a site out. The sign-in stays in this device's keyring."
+msgstr "**Activer** télécharge son fichier et le vérifie d’après la liste ; **Se connecter…** ouvre la page du site lui-même dans une fenêtre de Sioul (sur un téléphone, un écran de Sioul), son nom toujours affiché au-dessus : vous y tapez votre mot de passe, jamais dans Sioul. Cette page ne partage rien avec vos Sites : vous y connecter ne déconnecte aucun site. La connexion reste dans le trousseau de cet appareil."
+
+#. item
+#: docs/guide/settings.md:223
+msgid "It then refreshes by itself every three hours. Each agenda it brings (a pupil's timetable each) goes into **a calendar of yours** that you choose on its line: a new one on one of your accounts, or on this device only, made with the form of Agenda ⚙'s **New agenda…** (the pupil's name proposed), which asks whose it is; or one you already have. The list offers every calendar of yours that holds events, each saying whose it is (“Yours”, “Partner · Kim”); one its server lets you only read, a subscription, or Sioul's own calendar of your busy times shows with its reason and cannot be chosen; two of one name each say how many events they hold. A calendar you keep read only or for its busy times (Agenda ⚙ ▸ Your agendas, “You may”) can be chosen all the same: whose it is decides what reaches you, and the extension writes there; a line under the list says so. Until you choose, nothing is written. Once chosen, the line says whose that calendar is (\"Timetable is Kim's agenda.\"); whose it is, and whether its events count as your busy time (the calendar's **Busy time** switch), change in Agenda ⚙ ▸ Your agendas, on the calendar's row. Another person's (a co-worker's timetable, say) reminds you of nothing and never counts: their events are never your time, and they are written free, so that your server and your phone's own calendar app do not count them as yours either. Share that calendar with the other parent from Agenda ⚙ or from its server: they need no Sioul."
+msgstr "Elle se met ensuite à jour d’elle-même toutes les trois heures. Chaque agenda qu’elle apporte (l’emploi du temps d’un élève) va dans **un de vos calendriers**, que vous choisissez sur sa ligne : un nouveau sur l’un de vos comptes, ou sur cet appareil seulement, créé avec le formulaire de **Nouvel agenda…** d’Agenda ⚙ (le nom de l’élève proposé), qui demande à qui il est ; ou un que vous avez déjà. La liste propose chaque calendrier à vous qui tient des événements, chacun disant à qui il est (« Vous », « Partenaire · Kim ») ; un que son serveur vous laisse en lecture seule, un abonnement, ou le calendrier de vos temps occupés que tient Sioul se montre avec sa raison et ne peut pas être choisi ; deux d’un même nom disent chacun combien d’événements ils tiennent. Un calendrier que vous gardez en lecture seule ou pour vos temps occupés (Agenda ⚙ ▸ Vos agendas, « Vous pouvez ») peut être choisi quand même : c’est à qui il est qui décide de ce qui vous parvient, et l’extension y écrit ; une ligne sous la liste le dit. Tant que vous n’avez pas choisi, rien n’est écrit. Une fois choisi, la ligne dit à qui est ce calendrier (« Emploi du temps est l’agenda de Kim. ») ; à qui il est, et si ses événements comptent comme votre temps occupé (l’interrupteur **Temps occupé** du calendrier), se changent dans Agenda ⚙ ▸ Vos agendas, sur la ligne du calendrier. Celui d’une autre personne (l’emploi du temps d’un ou d’une collègue, par exemple) ne vous rappelle rien et ne compte jamais : ses événements ne sont jamais votre temps, et ils sont écrits libres, pour que votre serveur et l’application d’agenda de votre téléphone ne les comptent pas non plus comme les vôtres. Partagez ce calendrier avec l’autre parent depuis Agenda ⚙ ou depuis son serveur : il n’a pas besoin de Sioul."
+
+#. item
+#: docs/guide/settings.md:224
+msgid "Sioul writes there only events it marks as the extension's: each carries the extension's name as its category (\"Skolengo\"), its description ends with where it comes from, and its card in Sioul says \"From Skolengo\". An extension may add categories of its own after its name: Planity gives each booking's services (\"Planity, Coupe, Couleur\"), which Nextcloud and Thunderbird show beside the event. An extension that also brings contacts may say whom each event is with: Sioul then ties the appointment to that client's card, in the calendar itself (a contact, as the calendar standard writes it, with the client's name as the service gives it; never a guest, so no one is invited), and the appointment and the card each list the other under **Ties**. A client without a card yet is tied once their card is made; a card removed or merged into another is followed at the next refresh. Nothing else in that calendar is ever read as the school's, changed or removed. An event changed at its service is written again; one that did not change is left as it is, notes added on it included; a cancelled event stays, struck through, its title \"Cancelled: …\", and counts as free time (Skolengo's since 0.2.0, Planity's bookings with their history), unless its extension asks that its cancelled events leave the calendar (neither does); one the service no longer gives is taken out; a day the platform could not answer changes nothing. Whether its events count as your busy time is the calendar's **Busy time** switch, on its row in Agenda ⚙ ▸ Your agendas: set at first as the extension suggests (a pupil's events free, a salon's bookings busy), and off for another person's agenda (above)."
+msgstr "Sioul n’y écrit que des événements qu’il marque comme ceux de l’extension : chacun porte le nom de l’extension comme catégorie (« Skolengo »), sa description finit par d’où il vient, et sa fiche dans Sioul dit « Vient de Skolengo ». Une extension peut ajouter des catégories à elle après son nom : Planity donne les prestations de chaque réservation (« Planity, Coupe, Couleur »), que Nextcloud et Thunderbird montrent à côté de l’événement. Une extension qui apporte aussi des contacts peut dire avec qui est chaque événement : Sioul relie alors le rendez-vous à la fiche de ce client, dans l’agenda même (un contact, comme l’écrit la norme des agendas, avec le nom du client tel que le service le donne ; jamais un participant, si bien que personne n’est invité), et le rendez-vous et la fiche se citent l’un l’autre sous **Liens**. Un client qui n’a pas encore de fiche est relié dès que sa fiche est faite ; une fiche supprimée ou fusionnée avec une autre est suivie à l’actualisation suivante. Rien d’autre dans ce calendrier n’est jamais lu comme venant de l’établissement, changé ni retiré. Un événement changé par son service est réécrit ; un événement inchangé est laissé tel quel, notes ajoutées comprises ; un événement annulé reste, barré, son titre « Annulé : … », et compte comme du temps libre (ceux de Skolengo depuis 0.2.0, les réservations de Planity avec leur historique), sauf si son extension demande que ses événements annulés quittent l’agenda (aucune des deux ne le fait) ; un événement que le service ne donne plus est retiré ; un jour où la plateforme n’a pas répondu ne change rien. Que ses événements comptent comme votre temps occupé, c’est l’interrupteur **Temps occupé** du calendrier, sur sa ligne dans Agenda ⚙ ▸ Vos agendas : réglé d’abord comme l’extension le propose (les événements d’un élève libres, les réservations d’un salon occupées), et éteint pour l’agenda d’une autre personne (plus haut)."
+
+#. item
+#: docs/guide/settings.md:225
+msgid "Its line says when it last ran, and for each agenda which calendar its events go into, how many and when they were read, or why nothing was written (a calendar gone or no longer writable: choose another on the same line). **Disable** stops it on this device and leaves everything; **Remove** forgets its sign-in and asks whether to leave its events in your calendars or to take them out. The calendars themselves always stay."
+msgstr "Sa ligne dit quand elle a tourné, et pour chaque agenda dans quel calendrier vont ses événements, combien et quand ils ont été lus, ou pourquoi rien n’a été écrit (un calendrier disparu ou qui ne peut plus être écrit : choisissez-en un autre sur la même ligne). **Désactiver** l’arrête sur cet appareil et laisse tout ; **Retirer** oublie sa connexion et demande s’il faut laisser ses événements dans vos calendriers ou les en retirer. Les calendriers eux-mêmes restent toujours."
+
+#. item
+#: docs/guide/settings.md:226
+msgid "When something went wrong, its line says it in one sentence, and under it what the extension itself said, in its own words (in English, as it writes them): which step failed and why, such as a password refused or a sign-in that ended. **Details…** shows the last lines of its log on this device, the newest first, on a phone too: what was asked of which site and what it answered, what the keyring did, what became of the sign-in form. Sioul takes passwords, tokens, cookies and the part of a web address after its question mark out of every line, so you can **Copy** it for whoever helps you, after a look at what it holds."
+msgstr "Quand quelque chose s’est mal passé, sa ligne le dit en une phrase, et dessous ce qu’a dit l’extension elle-même, dans ses propres mots (en anglais, comme elle les écrit) : quelle étape a échoué et pourquoi, comme un mot de passe refusé ou une connexion arrivée à son terme. **Détails…** montre les dernières lignes de son journal sur cet appareil, les plus récentes d’abord, sur un téléphone aussi : ce qui a été demandé à quel site et ce qu’il a répondu, ce qu’a fait le trousseau, ce qu’est devenu le formulaire de connexion. Sioul retire de chaque ligne les mots de passe, les jetons, les cookies et ce qui suit le point d’interrogation d’une adresse web : vous pouvez le **Copier** pour qui vous aide, après un coup d’œil à ce qu’il contient."
+
+#. item
+#: docs/guide/settings.md:227
+msgid "An extension that signs in with a form of Sioul's (an email, a password, a link to paste) runs only once you signed in on this device. A field may carry its publisher's own name and a line of help: Planity's link is its “iCal private link”, and the form says where Planity Pro shows it (the Admin tab, then « Paramètres Agenda » in the list on the left, « Gestion des agendas », then the link « Synchroniser avec partenaires » at the top). The form waits 15 minutes: you can leave Sioul to copy the link in another app and come back. If nobody answers by then it closes by itself, sends nothing, and the line says so."
+msgstr "Une extension qui se connecte par un formulaire de Sioul (un e-mail, un mot de passe, un lien à coller) ne tourne qu’une fois connectée sur cet appareil. Un champ peut porter le nom que lui donne son éditeur et une ligne d’aide : le lien de Planity est son « Lien iCal privé », et le formulaire dit où Planity Pro le montre (l’onglet Admin, puis « Paramètres Agenda » dans la liste de gauche, « Gestion des agendas », puis le lien « Synchroniser avec partenaires » en haut). Le formulaire attend 15 minutes : vous pouvez quitter Sioul pour copier le lien dans une autre application et revenir. Si personne ne répond d’ici là, il se ferme de lui-même, n’envoie rien, et la ligne le dit."
+
+#. item
+#: docs/guide/settings.md:228
+msgid "An extension may instead ask for an **access token** you make on the service's own site and paste (GitHub's reads your issues and nothing more): **Make one on github.com** opens that page in your browser, its rights filled in. The token field is masked, and the token goes into the extension's own entry in the keyring."
+msgstr "Une extension peut demander à la place un **jeton d’accès** que vous créez sur le site du service et collez (celui de GitHub lit vos tickets et rien d’autre) : **En créer un sur github.com** ouvre cette page dans votre navigateur, ses droits remplis. Le champ du jeton est masqué, et le jeton va dans la propre entrée de l’extension dans le trousseau."
+
+#. item
+#: docs/guide/settings.md:229
+msgid "**Tasks** an extension brings (GitHub's issues assigned to you) go into **a task list of yours** that you choose on each set's line, or stay **Not brought**. A task you already have in the list chosen for it, with the same link, is marked as the extension's and not made a second time; from then on its state follows the service's (done when the issue is closed, dropped when it leaves your sets), while its title, notes and dates stay as you wrote them. A task with that link in another list is not looked for, so a second one is made in the chosen list. A task the extension made follows the service's title and dates while you have not changed them; one you ticked done stays done while the issue is open; what you add stays; one the service no longer lists as yours is dropped once, never deleted. Its card says where it comes from (\"From GitHub\"), with its labels, who it is assigned to and why it is yours. GitHub's notification mail is tied to its task as it arrives, and, once its signature proves it is GitHub's, has the extension refresh within a quarter of an hour rather than at its next three-hourly run."
+msgstr "Les **tâches** qu’apporte une extension (les tickets GitHub qui vous sont confiés) vont dans **une de vos listes de tâches**, que vous choisissez sur la ligne de chaque ensemble, ou restent **Pas apportées**. Une tâche que vous avez déjà dans la liste choisie pour lui, avec le même lien, est marquée comme celle de l’extension et n’est pas faite une deuxième fois ; dès lors, son état suit celui du service (faite quand le ticket est fermé, abandonnée quand il quitte vos ensembles), tandis que son titre, ses notes et ses dates restent tels que vous les avez écrits. Une tâche qui porte ce lien dans une autre liste n’est pas cherchée : une deuxième est alors faite dans la liste choisie. Une tâche que l’extension a faite suit le titre et les dates du service tant que vous ne les avez pas changés ; une tâche que vous avez cochée reste faite tant que le ticket est ouvert ; ce que vous ajoutez reste ; une tâche que le service ne compte plus comme vôtre est abandonnée une fois, jamais supprimée. Sa fiche dit d’où elle vient (« Vient de GitHub »), avec ses étiquettes, à qui elle est confiée et pourquoi elle est à vous. Les courriels de notification de GitHub sont liés à leur tâche à leur arrivée et, une fois leur signature prouvée comme celle de GitHub, font passer l’extension dans le quart d’heure plutôt qu’à son passage suivant, toutes les trois heures."
+
+#. item
+#: docs/guide/settings.md:230
+msgid "**Contacts** an extension brings go into an address book of yours, as tasks go into a list. For the people of your GitHub threads, a card you delete in Sioul never comes back, on any of your devices."
+msgstr "Les **contacts** qu’apporte une extension vont dans un de vos carnets d’adresses, comme les tâches dans une liste. Pour les personnes de vos fils GitHub, une fiche que vous supprimez dans Sioul ne revient jamais, sur aucun de vos appareils."
+
+#. item
+#: docs/guide/settings.md:231
+msgid "An extension runs apart from Sioul and is given only what its list says: the sites it names, its own entry in the keyring. It may keep a short memo on this device between its runs (what it read last), never shared. An update that asks for more waits for your yes; one that asks for less applies at once. An extension taken out of the list stops, and its line says so."
+msgstr "Une extension tourne à part de Sioul et ne reçoit que ce que dit sa liste : les sites qu’elle nomme, sa propre entrée dans le trousseau. Elle peut garder un court mémo sur cet appareil entre deux passages (ce qu’elle a lu la dernière fois), jamais partagé. Une mise à jour qui demande plus attend votre accord ; une qui demande moins s’applique aussitôt. Une extension retirée de la liste s’arrête, et sa ligne le dit."
+
+#. item
+#: docs/guide/settings.md:232
+msgid "Each card says the version that runs on this device, and the one the list offers when it differs. A newer version that asks for no more is taken by itself when the list is read; if it could not be, **Update to version …** takes it. One that asks for more says what, and waits for **Take the update**. When several wait, **Update all** takes them at once, after one question if some ask for more. At the page's foot, the list in use says its number, when it was read and where it came from; **Read the list again** reads it now and says what it found."
+msgstr "Chaque fiche dit la version qui tourne sur cet appareil, et celle que propose la liste quand elle diffère. Une version plus récente qui ne demande rien de plus est prise d’elle-même quand la liste est lue ; si elle n’a pas pu l’être, **Mettre à jour vers la version…** la prend. Une qui demande plus dit quoi, et attend **Prendre la mise à jour**. Quand plusieurs attendent, **Tout mettre à jour** les prend d’un coup, après une question si certaines demandent plus. Au pied de la page, la liste en service dit son numéro, quand elle a été lue et d’où elle vient ; **Relire la liste** la lit maintenant et dit ce qu’elle a trouvé."
+
+#. item
+#: docs/guide/settings.md:233
+msgid "**Another address for the list** (`[extensions] manifest` in the configuration, for trials): Sioul shows it at the top of the page and reads nothing from it until you press **Trust this address**, once on each device; it is then read from that site alone."
+msgstr "**Une autre adresse pour la liste** (`[extensions] manifest` dans la configuration, pour des essais) : Sioul l’affiche en haut de la page et n’en lit rien tant que vous n’appuyez pas sur **Faire confiance à cette adresse**, une fois sur chaque appareil ; elle est ensuite lue depuis ce seul site."
+
+#. paragraph
+#: docs/guide/settings.md:235
+msgid "**Why it works this way.** The list is trusted by where it comes from: Sioul reads it only from the extensions' repository on GitHub, over a connection whose certificate your system checks, and follows the way only within GitHub's own sites. Each extension's file must then match the fingerprint (SHA-256) the list gives for it, and a list older than the one this device already took is refused. So a file changed on the way, or on a copy elsewhere, never runs, and an older list served again is not taken. What it does not protect against: whoever controls the repository's account on GitHub can publish a list and its files, and your devices take them at their next reading; an update that asks for more (another site, a sign-in) still waits for your yes. Until December 2026 the list also carried a signature made by hand at each release; it is no longer asked, so that publishing an update takes no hand step with a security key. A device that still runs an earlier Sioul refuses a list without a signature and keeps its extensions as they are, without updates, until Sioul is updated there."
+msgstr "**Pourquoi cela fonctionne ainsi.** La liste est reconnue à sa provenance : Sioul ne la lit que dans le dépôt des extensions sur GitHub, par une connexion dont votre système vérifie le certificat, et ne suit le chemin qu’entre les propres sites de GitHub. Le fichier de chaque extension doit ensuite correspondre à l’empreinte (SHA-256) que la liste donne pour lui, et une liste plus ancienne que celle que cet appareil a déjà prise est refusée. Ainsi un fichier modifié en chemin, ou sur une copie ailleurs, ne tourne jamais, et une ancienne liste servie à nouveau n’est pas prise. Ce que cela ne protège pas : qui contrôle le compte du dépôt sur GitHub peut publier une liste et ses fichiers, et vos appareils les prennent à leur lecture suivante ; une mise à jour qui demande plus (un autre site, une connexion) attend toujours votre accord. Jusqu’en décembre 2026, la liste portait aussi une signature faite à la main à chaque publication ; elle n’est plus demandée, pour que publier une mise à jour ne demande plus de geste à la main avec une clé de sécurité. Un appareil où tourne encore un Sioul plus ancien refuse une liste sans signature et garde ses extensions telles quelles, sans mise à jour, jusqu’à ce que Sioul y soit mis à jour."
+
+#. paragraph
+#: docs/guide/settings.md:237
+msgid "[The developers' notes](../dev/extensions.md) describe the interface and every check."
+msgstr "[Les notes de conception (en anglais)](../dev/extensions.md) décrivent l’interface et chaque vérification."
+
+#. heading
+#: docs/guide/settings.md:239
+msgid "AI agents"
+msgstr "Agents d’IA"
+
+#. paragraph
+#: docs/guide/settings.md:241
+msgid "What an AI agent you connect with `sioul mcp` may use. The tab says first what holds for all of them: what an agent reads goes to the provider of its model; it never sends mail or texts, makes payments or issues invoices, and never sees a password, a code or a whole account number. At your request, it may change or delete an event, task or financial record; the window says so and lets you undo it."
+msgstr "Ce qu’un agent d’IA que vous connectez avec `sioul mcp` peut utiliser. L’onglet dit d’abord ce qui vaut pour tous : ce qu’un agent lit part chez le fournisseur de son modèle ; il n’envoie, ne supprime et ne paie jamais rien, et ne voit jamais un mot de passe, un code ni un numéro de compte entier."
+
+#. item
+#: docs/guide/settings.md:243
+msgid "**Things in no project**: the Porch's other mail, the tasks and notes of no project, the agenda, contacts, the phone's messages, papers, contracts, and the budgets no project uses. Closed unless you open it; while closed, agents see only the projects you open, each on its page ([Projects](projects.md)), with nothing to set here for them."
+msgstr "**Ce qui n’est dans aucun projet** : les autres courriels du Porche, les tâches et les notes d’aucun projet, l’agenda, les contacts, les messages du téléphone, les papiers, les contrats et les budgets qu’aucun projet n’utilise. Ouvert, sauf si vous le fermez ; fermé, les agents ne voient que les projets que vous ouvrez, chacun sur sa page ([Projets](projects.md)), sans rien à régler ici pour eux."
+
+#. item
+#: docs/guide/settings.md:244
+msgid "**Texts and calls**: off unless you turn it on, as texts carry other people's words and calls say whom you speak with. A missed call you are to return still reaches an agent as its task."
+msgstr "**SMS et appels** : désactivé tant que vous ne l’activez pas, car les SMS portent les mots d’autres personnes et les appels disent avec qui vous parlez. Un appel manqué à rendre parvient toujours à un agent comme sa tâche."
+
+#. item
+#: docs/guide/settings.md:245
+msgid "**The spam filter's tools**: an agent may run, test and judge your own spam filter, on computers. On unless you turn it off."
+msgstr "**Les outils de votre filtre à indésirables** : un agent peut faire tourner, tester et juger votre propre filtre à indésirables, sur les ordinateurs. Activé, sauf si vous le désactivez."
+
+#. item
+#: docs/guide/settings.md:246
+msgid "**Work and school Microsoft accounts**, shown when you have one: their mail stays closed to agents unless you open it here."
+msgstr "**Comptes Microsoft professionnels et scolaires**, affiché quand vous en avez un : leurs courriels restent fermés aux agents tant que vous ne les ouvrez pas ici."
+
+#. paragraph
+#: docs/guide/settings.md:248
+msgid "See [Using an AI agent](ai-agent.md#choosing-what-an-agent-sees)."
+msgstr "Voir [Avec un agent d’IA](ai-agent.md#choosing-what-an-agent-sees)."
+
+#. heading
+#: docs/guide/settings.md:250
+msgid "Each page's own settings"
+msgstr "Les réglages propres à chaque page"
+
+#. paragraph
+#: docs/guide/settings.md:252
+msgid "One setting, one place. What belongs to a page is behind the ⚙ at the end of that page's first row (on Sites, under the list of sites):"
+msgstr "Un réglage, un seul endroit. Ce qui appartient à une page est derrière le ⚙ au bout de la première rangée de cette page (sur Sites, sous la liste des sites) :"
+
+#. cell
+#: docs/guide/settings.md:254
+msgctxt "table: Page"
+msgid "Page"
+msgstr "Page"
+
+#. cell
+#: docs/guide/settings.md:254
+msgctxt "table: Page"
+msgid "Behind its ⚙"
+msgstr "Derrière son ⚙"
+
+#. cell
+#: docs/guide/settings.md:256
+msgctxt "column: Page"
+msgid "[Porch](porch.md#the-porchs-settings)"
+msgstr "[Porche](porch.md#the-porchs-settings)"
+
+#. cell
+#: docs/guide/settings.md:256
+msgctxt "column: Behind its ⚙"
+msgid "the projects shown there, the calls your phones declined, how mail is sorted and the senders you know"
+msgstr "les projets qui y sont montrés, les appels refusés par vos téléphones, comment les courriels sont triés et les expéditeurs connus"
+
+#. cell
+#: docs/guide/settings.md:257
+msgctxt "column: Page"
+msgid "[Mail](mail.md#settings)"
+msgstr "[Courriels](mail.md#settings)"
+
+#. cell
+#: docs/guide/settings.md:257
+msgctxt "column: Behind its ⚙"
+msgid "by conversation, your filters, your own spam filter, whether saying Spam also leaves a list, mail's topics, the lists you left"
+msgstr "par conversation, vos filtres, votre propre filtre à indésirables, si dire Indésirable quitte aussi une liste, les thèmes des courriels, les listes quittées"
+
+#. cell
+#: docs/guide/settings.md:258
+msgctxt "column: Page"
+msgid "[Tasks](tasks.md#the-tasks-settings)"
+msgstr "[Tâches](tasks.md#the-tasks-settings)"
+
+#. cell
+#: docs/guide/settings.md:258
+msgctxt "column: Behind its ⚙"
+msgid "office hours, kinds, categories, task lists (those that take no events: a calendar that takes tasks too is renamed with the calendars), how long a task without an estimate counts, where new tasks go, where time blocks go and their alarm, the reminder when a wait is over, what a day holds, what is work and what is yours"
+msgstr "heures de bureau, types, catégories, listes de tâches (celles qui ne prennent pas d’événements : un agenda qui prend aussi des tâches se renomme avec les agendas), combien compte une tâche sans durée, où vont les nouvelles tâches, où vont les créneaux et leur alarme, le rappel quand une attente est finie, ce que tient une journée, ce qui est du travail et ce qui est à vous"
+
+#. cell
+#: docs/guide/settings.md:259
+msgctxt "column: Page"
+msgid "[Agenda](agenda.md#the-agenda-settings)"
+msgstr "[Agenda](agenda.md#the-agenda-settings)"
+
+#. cell
+#: docs/guide/settings.md:259
+msgctxt "column: Behind its ⚙"
+msgid "your agendas and what each is (each calendar renamed or removed on its line), your availability, the conflicts compared, where new events go, the hour the day opens on, the time kept between two events, how long a new event lasts, the reminder before an event, addresses suggested as you type"
+msgstr "vos agendas et ce qu’est chacun (chaque agenda renommé ou supprimé sur sa ligne), vos disponibilités, les conflits comparés, où vont les nouveaux événements, l’heure à laquelle commence la journée, le temps gardé entre deux événements, combien dure un nouvel événement, le rappel avant un événement, les adresses suggérées pendant la saisie"
+
+#. cell
+#: docs/guide/settings.md:260
+msgctxt "column: Page"
+msgid "[Budgets](budgets.md#the-bank-watch)"
+msgstr "[Budgets](budgets.md#the-bank-watch)"
+
+#. cell
+#: docs/guide/settings.md:260
+msgctxt "column: Behind its ⚙"
+msgid "the reminder before a planned payment"
+msgstr "le rappel avant un paiement prévu"
+
+#. cell
+#: docs/guide/settings.md:261
+msgctxt "column: Page"
+msgid "[Contacts](contacts.md#the-contacts-settings)"
+msgstr "[Contacts](contacts.md#the-contacts-settings)"
+
+#. cell
+#: docs/guide/settings.md:261
+msgctxt "column: Behind its ⚙"
+msgid "address books, the changes made to many contacts at once, the map, the country of phone numbers written without one"
+msgstr "carnets d’adresses, les changements faits à de nombreux contacts à la fois, la carte, le pays des numéros de téléphone écrits sans indicatif"
+
+#. cell
+#: docs/guide/settings.md:262
+msgctxt "column: Page"
+msgid "[Notes](notes.md#your-notes-folder)"
+msgstr "[Notes](notes.md#your-notes-folder)"
+
+#. cell
+#: docs/guide/settings.md:262
+msgctxt "column: Behind its ⚙"
+msgid "the notes folder, where new notes go"
+msgstr "le dossier des notes, où vont les nouvelles notes"
+
+#. cell
+#: docs/guide/settings.md:263
+msgctxt "column: Page"
+msgid "[Papers](papers.md#where-papers-live)"
+msgstr "[Papiers](papers.md#where-papers-live)"
+
+#. cell
+#: docs/guide/settings.md:263
+msgctxt "column: Behind its ⚙"
+msgid "the papers' folder"
+msgstr "le dossier des papiers"
+
+#. cell
+#: docs/guide/settings.md:264
+msgctxt "column: Page"
+msgid "[Letters](papers.md#setting-it-up)"
+msgstr "[Courrier](papers.md#setting-it-up)"
+
+#. cell
+#: docs/guide/settings.md:264
+msgctxt "column: Behind its ⚙"
+msgid "the letters' folder, where scans arrive"
+msgstr "le dossier des courriers, où arrivent les scans"
+
+#. cell
+#: docs/guide/settings.md:265
+msgctxt "column: Page"
+msgid "[Texts](texts.md#pictures-and-files)"
+msgstr "[SMS](texts.md#pictures-and-files)"
+
+#. cell
+#: docs/guide/settings.md:265
+msgctxt "column: Behind its ⚙"
+msgid "the multimedia messages sent from here, on a device without telephony"
+msgstr "les messages multimédias envoyés d’ici, sur un appareil sans téléphonie"
+
+#. cell
+#: docs/guide/settings.md:266
+msgctxt "column: Page"
+msgid "[Sites](sites.md#colours)"
+msgstr "[Sites](sites.md#colours)"
+
+#. cell
+#: docs/guide/settings.md:266
+msgctxt "column: Behind its ⚙"
+msgid "the sites' colours: this screen's own, calmer colours (your Bitwarden account is in [Accounts](accounts.md#your-password-manager) alone); none on a phone, whose Sites page opens each site in the browser"
+msgstr "les couleurs des sites : celles de cet écran, des couleurs plus calmes (votre compte Bitwarden est dans [Comptes](accounts.md#your-password-manager) seulement) ; aucun sur un téléphone, dont la page Sites ouvre chaque site dans le navigateur"
+
+#. cell
+#: docs/guide/settings.md:267
+msgctxt "column: Page"
+msgid "[Health](health.md#prescriptions)"
+msgstr "[Santé](health.md#prescriptions)"
+
+#. cell
+#: docs/guide/settings.md:267
+msgctxt "column: Behind its ⚙"
+msgid "where the errands go, the pause to move, the limit on chats"
+msgstr "où vont les démarches, la pause pour bouger, la limite des discussions"
+
+#. paragraph
+#: docs/guide/settings.md:269
+msgid "The ⚙ opens them on the page's right, the page staying beside them: two fifths of the window and a little more, from 520 to 760 pixels; in a window under 720 pixels wide (a phone's, a tablet's in split screen), over the whole window. Escape or a click outside closes them."
+msgstr "Le ⚙ les ouvre à droite de la page, qui reste à côté : deux cinquièmes de la fenêtre et un peu plus, de 520 à 760 pixels ; dans une fenêtre de moins de 720 pixels de large (celle d’un téléphone, d’une tablette en écran partagé), sur toute la fenêtre. Échap ou un clic à côté les ferme."
+
+#. paragraph
+#: docs/guide/settings.md:271
+msgid "Each address's own settings, and how often every address is fetched, are in [Accounts](accounts.md#a-mail-address). How long text reads (the font, its size and the space between lines) is in [Display](#display), and the time zone in [Hours](#hours): each setting has one place."
+msgstr "Les réglages propres à chaque adresse, et le rythme auquel toutes les adresses sont relevées, sont dans [Comptes](accounts.md#a-mail-address). La lecture du texte long (la police, sa taille et l’interligne) est dans [Affichage](#display), et le fuseau horaire dans [Heures](#hours) : chaque réglage a une seule place."
+
+#. heading
+#: docs/guide/settings.md:273
+msgid "Your filters"
+msgstr "Vos filtres"
+
+#. paragraph
+#: docs/guide/settings.md:275
+msgid "In the Mail page's ⚙, under **Filters**: what is done to new mail on its server, by conditions (into a folder, archived, to spam, flagged, marked read, to the trash, a keyword), one list for all your addresses, each filter in a sentence. **Run them on the inboxes…** says first what would change. Your filters travel with your settings. How to make one, and when they act: [Mail, Filters](mail.md#filters)."
+msgstr "Dans le ⚙ de la page Courriels, sous **Filtres** : ce qui est fait aux courriels qui arrivent, sur leur serveur, selon des conditions (dans un dossier, archivé, en indésirable, suivi, marqué comme lu, à la corbeille, un mot-clé), une seule liste pour toutes vos adresses, chaque filtre en une phrase. **Les appliquer aux boîtes de réception…** dit d’abord ce qui changerait. Vos filtres voyagent avec vos réglages. Comment en faire un, et quand ils agissent : [Courriels, Filtres](mail.md#filters)."
+
+#. heading
+#: docs/guide/settings.md:277
+msgid "Your own spam filter"
+msgstr "Votre filtre à indésirables"
+
+#. paragraph
+#: docs/guide/settings.md:279
+msgid "In the Mail page's ⚙, under **Your own spam filter**: what it does with each of its verdicts on a stranger's mail (**Move to spam**, **Flag only** or **Do nothing**), how sure it must be (**Spam from**, 95% unless you change it; **Maybe spam from**, 50%), and its training, on each device, your phone too: by hand with **Train now**, then by itself once a week while that device charges and is idle (**Train here**, this device's own switch), its download on any network or only on Wi-Fi and other unmetered ones, as you choose on each device. Its settings: [Mail, Your own spam filter](mail.md#your-own-spam-filter); what it does on the Porch: [Spam, and your own filter](porch.md#spam-and-your-own-filter); what training reads and keeps: [Privacy and security](privacy-security.md#your-own-spam-filter)."
+msgstr "Dans le ⚙ de la page Courriels, sous **Votre filtre à indésirables** : ce qu’il fait de chacun de ses avis sur les courriels d’un inconnu (**Déplacer dans les indésirables**, **Signaler seulement** ou **Ne rien faire**), à quel point il doit être sûr (**Indésirable à partir de**, 95 % sauf si vous le changez ; **Peut-être indésirable à partir de**, 50 %), et son apprentissage, sur chaque appareil, votre téléphone aussi : à la main avec **Entraîner maintenant**, puis de lui-même une fois par semaine pendant que cet appareil charge et reste inactif (**Apprendre ici**, l’interrupteur propre à cet appareil), son téléchargement sur tout réseau ou seulement en Wi-Fi et sur les autres réseaux non limités, comme vous le choisissez sur chaque appareil. Ses réglages : [Courriels, Votre filtre à indésirables](mail.md#your-own-spam-filter) ; ce qu’il fait sur le Porche : [Les indésirables, et votre propre filtre](porch.md#spam-and-your-own-filter) ; ce que l’apprentissage lit et garde : [Vie privée et sécurité](privacy-security.md#your-own-spam-filter)."
+
+#. heading
+#: docs/guide/settings.md:281
+msgid "What travels with you"
+msgstr "Ce qui voyage avec vous"
+
+#. paragraph
+#: docs/guide/settings.md:283
+msgid "When you [share between your devices](sharing.md), your settings go with the part **Settings and accounts**, sealed like everything there. A setting changed on two devices keeps the later change, setting by setting. What you say of each device in [Devices](#devices), its name and what it is for, travels with them, so that you can say it once, from the device in your hand."
+msgstr "Quand vous [partagez entre vos appareils](sharing.md), vos réglages partent avec la partie **Réglages et comptes**, scellés comme tout ce qui s’y trouve. Un réglage changé sur deux appareils garde le changement le plus récent, réglage par réglage. Ce que vous dites de chaque appareil dans [Appareils](#devices), son nom et ce à quoi il sert, voyage avec eux : vous le dites une fois, depuis l’appareil que vous avez en main."
+
+#. paragraph
+#: docs/guide/settings.md:285
+msgid "What stays on each device: where its folders are (the notes folder, the papers' and the letters' folders, where scans arrive), whether Sioul's lists have moved out of its notes folder, how text reads on its screen (**How text reads**, in Display), the time zone it shows (**Time zone**, in Hours), **Show passwords as you type**, the **Details on the home screen** on Android, **What this device is**, whether its own spam filter trains there (**Train here**) and on which networks it downloads, **Keep this phone in step in the background**, and how its pages were left. Passwords, keys and tokens never travel: each device keeps its own in its keyring."
+msgstr "Ce qui reste sur chaque appareil : l’endroit où sont ses dossiers (le dossier des notes, celui des papiers et celui des courriers, celui où arrivent les scans), si les listes de Sioul sont sorties de son dossier de notes, la lecture du texte sur son écran (**Lecture du texte**, dans Affichage), le fuseau horaire qu’il montre (**Fuseau horaire**, dans Heures), **Afficher les mots de passe pendant la saisie**, les **Détails sur l’écran d’accueil** sur Android, **Ce qu’est cet appareil**, si son propre filtre à indésirables apprend là (**Apprendre ici**) et sur quels réseaux il télécharge, **Garder ce téléphone à jour en arrière-plan**, et la façon dont ses pages ont été laissées. Les mots de passe, les clés et les jetons ne voyagent jamais : chaque appareil garde les siens dans son trousseau."
+
+#. heading
+#: docs/guide/settings.md:287
+msgid "Where settings are kept"
+msgstr "Où les réglages sont gardés"
+
+#. paragraph
+#: docs/guide/settings.md:289
+msgid "In one plain text file, `config.toml`, in your configuration folder (`~/.config/sioul/` on Linux). You can read it and change it by hand: when Sioul writes it, your comments and your order stay. It holds no secret: the keys and tokens you type in a settings panel (the AI shield's key, an extension's sign-in) go to your system's keyring, like passwords."
+msgstr "Dans un seul fichier de texte brut, `config.toml`, dans votre dossier de configuration (`~/.config/sioul/` sous Linux). Vous pouvez le lire et le modifier à la main : quand Sioul l’écrit, vos commentaires et votre ordre restent. Il ne contient aucun secret : les clés et les jetons que vous tapez dans un panneau de réglages (la clé du bouclier IA, la connexion d’une extension) vont dans le trousseau de votre système, comme les mots de passe."
+
+#. heading
+#: docs/guide/settings.md:291
+msgid "Going further"
+msgstr "Pour aller plus loin"
+
+#. item
+#: docs/guide/settings.md:293
+msgid "**Back to the default**: clearing a setting takes its line out of `config.toml`, and its default comes back."
+msgstr "**Revenir à la valeur par défaut** : effacer un réglage retire sa ligne de `config.toml`, et sa valeur par défaut revient."
+
+#. item
+#: docs/guide/settings.md:294
+msgid "**Some lists travel whole**: your hours and your mail filters each travel as one list, so that when two devices change the same list before they exchange, the later list is kept. Change such a list on one device at a time. Your pinned sites, your days off, your routines, your kinds of tasks and the words you added or took away travel one by one: two devices adding to them at the same moment both keep theirs. While one of your devices runs an older Sioul, these travel whole too ([Devices on different versions of Sioul](sharing.md#devices-on-different-versions))."
+msgstr "**Certaines listes voyagent entières** : vos heures et vos filtres de courriel voyagent chacun comme une seule liste ; quand deux appareils changent la même liste avant de s’échanger leurs changements, la liste la plus récente est gardée. Changez une telle liste sur un appareil à la fois. Vos sites épinglés, vos jours de congé, vos routines, vos types de tâches et les mots que vous avez ajoutés ou retirés voyagent un par un : deux appareils qui y ajoutent au même moment gardent chacun le leur. Tant qu’un de vos appareils a un Sioul plus ancien, ces listes voyagent entières aussi ([Des appareils sur des versions différentes de Sioul](sharing.md#devices-on-different-versions))."
+
+#. item
+#: docs/guide/settings.md:295
+msgid "**Not emptied everywhere at once**: a settings file found empty or gone, after a crash or with a full disk, counts as taken out only if it stays so for ten minutes; meanwhile the status line says so, and nothing of it is taken out on your other devices."
+msgstr "**Pas vidé partout d’un coup** : un fichier de réglages trouvé vide ou disparu, après une panne ou avec un disque plein, ne compte comme retiré que s’il le reste dix minutes ; entre-temps, la ligne d’état le dit, et rien n’en est retiré sur vos autres appareils."
+
+#. heading
+#: docs/guide/settings.md:297
+msgid "Words Sioul looks for"
+msgstr "Mots que Sioul repère"
+
+#. paragraph
+#: docs/guide/settings.md:299
+msgid "Sioul recognises things by their words: a code in a message, a bill, a letter from the tax office, the folder that is your Junk, a call ringing in a chat, a sender borrowing a bank's name. Those words come in language packs (French and English; German, Spanish and Italian for codes, approvals, folders, replies and dates) and country packs (France), and **Settings ▸ Words** shows them: add your own, take away those that misfire."
+msgstr "Sioul reconnaît les choses à leurs mots : un code dans un courriel, une facture, un courrier des impôts, le dossier de vos courriels indésirables, un appel qui sonne dans une messagerie, un expéditeur qui emprunte le nom d’une banque. Ces mots viennent de paquets de langue (le français et l’anglais ; l’allemand, l’espagnol et l’italien pour les codes, les validations, les dossiers, les réponses et les dates) et de paquets de pays (la France), et **Paramètres ▸ Mots** les montre : ajoutez les vôtres, retirez ceux qui se trompent."
+
+#. item
+#: docs/guide/settings.md:301
+msgid "**Languages read** and **Countries**, at the top: a tick for each language Sioul has words for, and for each country it has names for (its public bodies, its banks' approval services, its brands). A ticked language adds its words to every list. Once, when you start with Sioul, it ticks your interface's language, English and the languages your mail is written in (at least one message in twenty, and twenty messages, of the newest 500), and says so. After that it never ticks one by itself: when a good share of your mail comes in a language you do not read, a quiet notice asks once on each device, during your working or admin hours, \"Some of your mail is in German\" and \"Read German too?\", with **Read German too**."
+msgstr "**Langues lues** et **Pays**, en haut : une case pour chaque langue dont Sioul a les mots, et pour chaque pays dont il a les noms (ses organismes publics, les services de validation de ses banques, ses marques). Une langue cochée ajoute ses mots à chaque liste. Une fois, à vos débuts avec Sioul, il coche la langue de son interface, l’anglais et les langues dans lesquelles vos courriels sont écrits (au moins un courriel sur vingt, et vingt courriels, parmi les 500 plus récents), et le dit. Ensuite il n’en coche jamais une de lui-même : quand une bonne part de vos courriels arrive dans une langue que vous ne lisez pas, une notification discrète demande une fois sur chaque appareil, pendant vos heures de travail ou de démarches, « Une partie de vos courriels est en allemand » et « Les lire aussi en allemand ? », avec **Lire aussi en allemand**."
+
+#. item
+#: docs/guide/settings.md:302
+msgid "**One line for each thing recognised**, in four groups (mail; money and papers; the phone; tasks and a public address), with how many words it holds and, once you changed it, how many you added and took away. Open a line: a sentence says what its words do, then each list, one word to a chip: **×** takes a word away, the field adds one. Whole words; capitals and accents do not matter. **Back to the defaults** takes that line's changes out."
+msgstr "**Une ligne pour chaque chose reconnue**, en quatre groupes (les courriels ; l’argent et les papiers ; le téléphone ; les tâches et une adresse publique), avec le nombre de ses mots et, une fois que vous l’avez changée, combien vous en avez ajouté et retiré. Ouvrez une ligne : une phrase dit ce que font ses mots, puis chaque liste, un mot par pastille : **×** retire un mot, le champ en ajoute un. Mots entiers ; les majuscules et les accents ne comptent pas. **Revenir aux mots par défaut** retire les changements de cette ligne."
+
+#. item
+#: docs/guide/settings.md:303
+msgid "**Your changes are kept as differences**: the words you added and those you took away, never a copy of a list, so the words a newer Sioul brings still reach you. A word you take away and add again is there. Your changes travel with your other settings."
+msgstr "**Vos changements sont gardés comme des différences** : les mots ajoutés et ceux retirés, jamais une copie d’une liste, pour que les mots d’un Sioul plus récent vous parviennent encore. Un mot retiré puis ajouté de nouveau est là. Vos changements voyagent avec vos autres réglages."
+
+#. item
+#: docs/guide/settings.md:304
+msgid "**Your provider's spam marks** (\"[SPAM]\" at the start of a subject) are taken off before your own spam filter reads a message. A change counts from the filter's next training, on every device at once."
+msgstr "**Les marques de spam de votre fournisseur** (« [SPAM] » au début d’un objet) sont enlevées avant que votre filtre à indésirables lise un courriel. Un changement compte à partir du prochain entraînement du filtre, sur tous les appareils à la fois."
+
+#. item
+#: docs/guide/settings.md:305
+msgid "**Voicemail by mail** is read only from the operators you name, by the domain their mail comes from; none is named at first ([Calls](calls.md#afterwards-on-the-porch))."
+msgstr "**La messagerie vocale par courriel** n’est lue que pour les opérateurs que vous nommez, par le domaine d’où viennent leurs courriels ; aucun n’est nommé au départ ([Appels](calls.md#afterwards-on-the-porch))."
+
+#. item
+#: docs/guide/settings.md:306
+msgid "**A public address**: the words that make a message to it hostile or rude, and those of each topic. Add the words of your own field to the support topic."
+msgstr "**Une adresse publique** : les mots qui rendent un courriel hostile ou grossier, et ceux de chaque sujet. Ajoutez au sujet de l’assistance les mots de votre propre domaine."
+
+#. heading
+#: docs/guide/settings.md:308
+msgid "Compared with other apps"
+msgstr "Comparé à d’autres applications"
+
+#. paragraph
+#: docs/guide/settings.md:310
+msgid "Every app has settings, and a table would compare nothing you choose an app for, so there is none here. What Sioul does its own way is said above: one place for each setting, a sentence for each, saved at once, the same settings on each of your devices, and no secret among them."
+msgstr "Toute application a des réglages, et un tableau ne comparerait rien de ce pour quoi on choisit une application : il n’y en a donc pas ici. Ce que Sioul fait à sa façon est dit plus haut : un seul endroit pour chaque réglage, une phrase pour chacun, enregistré tout de suite, les mêmes réglages sur chacun de vos appareils, et aucun secret parmi eux."
+
+#. heading
+#: docs/guide/settings.md:312
+msgid "For technical readers"
+msgstr "Côté technique"
+
+#. item
+#: docs/guide/settings.md:314
+msgid "**The file**: `config.toml` in `~/.config/sioul/` on Linux (or `$XDG_CONFIG_HOME/sioul/`), `%APPDATA%\\sioul\\` on Windows, `~/Library/Application Support/sioul/` on macOS. Sioul writes it in place (`toml_edit`), one key at a time, keeping comments and order; an empty value removes the key, so its default comes back."
+msgstr "**Le fichier** : `config.toml` dans `~/.config/sioul/` sous Linux (ou `$XDG_CONFIG_HOME/sioul/`), `%APPDATA%\\sioul\\` sous Windows, `~/Library/Application Support/sioul/` sous macOS. Sioul l’écrit sur place (`toml_edit`), une clé à la fois, en gardant les commentaires et l’ordre ; une valeur vide retire la clé, et sa valeur par défaut revient."
+
+#. item
+#: docs/guide/settings.md:315
+msgid "**Secrets**: account passwords, the AI shield's key and each extension's sign-in go to the system's keyring (the Secret Service, the macOS Keychain, the Windows Credential Manager, Android's KeyStore), never to `config.toml`."
+msgstr "**Les secrets** : les mots de passe des comptes, la clé du bouclier IA et la connexion de chaque extension vont dans le trousseau du système (le Secret Service, le trousseau de macOS, le gestionnaire d’identifiants de Windows, le KeyStore d’Android), jamais dans `config.toml`."
+
+#. item
+#: docs/guide/settings.md:316
+msgid "**Shared entry by entry**: each setting is one entry, and each account one entry, keyed by its `id`; so are each pinned site (`[[site]]`), each routine, each kind of task, each day off, and the words you added to or took away from a list, once every device of the sharing reads that form (until then each of these lists travels whole); a list such as your hours (`[[window]]`) or your filters (`[[mail.filter]]`) travels whole, as one entry. The later change wins by a hybrid logical clock, so that a change made after seeing another always comes after it. Each entry is a sealed record (XChaCha20-Poly1305, under a key made from your passphrase by Argon2id), as for the rest of the [sharing](sharing.md#what-it-protects-and-what-it-cannot-hide)."
+msgstr "**Partagé entrée par entrée** : chaque réglage est une entrée, et chaque compte une entrée, repérée par son `id` ; de même chaque site épinglé (`[[site]]`), chaque routine, chaque type de tâche, chaque jour de congé, et les mots que vous avez ajoutés à une liste ou retirés d’elle, une fois que chaque appareil du partage lit cette forme (jusque-là, chacune de ces listes voyage entière) ; une liste comme vos heures (`[[window]]`) ou vos filtres (`[[mail.filter]]`) voyage entière, en une seule entrée. Le changement le plus récent l’emporte selon une horloge logique hybride, pour qu’un changement fait après en avoir vu un autre vienne toujours après lui. Chaque entrée est un enregistrement scellé (XChaCha20-Poly1305, sous une clé faite à partir de votre phrase de passe par Argon2id), comme le reste du [partage](sharing.md#what-it-protects-and-what-it-cannot-hide)."
+
+#. item
+#: docs/guide/settings.md:317
+msgid "**What you said of each device** (`[device.\"<id>\"]`, `<id>` being the device's id in the sharing, as `sioul devices` prints it): `name`, and `area` (`work`, `admin`, `leisure`, joined by `+`); each one entry, so a name given on one device and an area set on another both stay. Under it, `[device.\"<id>\".at]` holds the cells you changed, a key per time (`work`, `admin`, `leisure`, `meals`, `sleep`): areas joined by `+`, or `none` for nothing; each cell one entry too. A device without a table is for everything, under its system's name."
+msgstr "**Ce que vous avez dit de chaque appareil** (`[device.\"<id>\"]`, `<id>` étant l’identifiant de l’appareil dans le partage, tel que `sioul devices` l’écrit) : `name`, et `area` (`work`, `admin`, `leisure`, joints par `+`) ; chacun est une entrée : un nom donné sur un appareil et ce à quoi il sert, dit sur un autre, restent tous les deux. Dessous, `[device.\"<id>\".at]` garde les cases que vous avez changées, une clé par moment (`work`, `admin`, `leisure`, `meals`, `sleep`) : des usages joints par `+`, ou `none` pour rien ; chaque case est une entrée aussi. Un appareil sans table sert à tout, sous le nom de son système."
+
+#. item
+#: docs/guide/settings.md:318
+msgid "**Kept on each device**: `case_store` (the notes folder), `papers.folder` and `letters.folder` (the papers' and the letters' folders, read once Sioul's lists have moved), `reading`, `history_weeks`, `letters.inbox` (where scans arrive), `dnd.background`, `agenda.time_zone`, `spam.train_here` and `spam.train_network`, `device_kind`, and each account's `maildir` and `history_weeks`. The senders' lists travel in their own part, **Senders**. Per-device view choices (passwords shown, the home screen's details, how pages were left) are kept in the window's state, outside `config.toml`. Whether this device's lists have moved is never a setting: it is `storage.toml` in Sioul's state folder (`~/.local/state/sioul/` on Linux), which nothing that travels can change."
+msgstr "**Gardé sur chaque appareil** : `case_store` (le dossier des notes), `papers.folder` et `letters.folder` (le dossier des papiers et celui des courriers, lus une fois les listes de Sioul déplacées), `reading`, `history_weeks`, `letters.inbox` (où arrivent les scans), `dnd.background`, `agenda.time_zone`, `spam.train_here` et `spam.train_network`, `device_kind`, et pour chaque compte `maildir` et `history_weeks`. Les listes d’expéditeurs voyagent dans leur propre partie, **Expéditeurs**. Les choix d’affichage propres à un appareil (mots de passe affichés, détails de l’écran d’accueil, façon dont les pages ont été laissées) sont gardés dans l’état de la fenêtre, hors de `config.toml`. Que les listes de cet appareil aient été déplacées ou non n’est jamais un réglage : c’est `storage.toml` dans le dossier d’état de Sioul (`~/.local/state/sioul/` sous Linux), que rien de ce qui voyage ne peut changer."
+
+#. item
+#: docs/guide/settings.md:319
+msgid "**The panels**: a page's ⚙ opens on its right, 42% of the window, between 520 and 760 pixels and leaving the page 240; under 720 pixels (a phone, a narrow window: the window's size decides, never the system), the whole width. Settings' tabs span the page; each section reads 720 pixels wide at most, centred, while Devices and What reaches you's **What comes when** take the whole width, the devices' fields lining up as a table from 900 pixels."
+msgstr "**Les panneaux** : le ⚙ d’une page s’ouvre à sa droite, sur 42 % de la fenêtre, entre 520 et 760 pixels, en laissant 240 à la page ; sous 720 pixels (un téléphone, une fenêtre étroite : la taille de la fenêtre décide, jamais le système), sur toute la largeur. Les onglets de Paramètres couvrent la page ; chaque section se lit sur 720 pixels de large au plus, centrée, tandis qu’Appareils et **Ce qui vient quand, en détail**, dans Ce qui vous joint, prennent toute la largeur, les champs des appareils s’alignant en tableau à partir de 900 pixels."
+
+#. item
+#: docs/guide/settings.md:320
+msgid "**The words** (`[words]`): `languages` and `countries`, then a table for each list you changed, such as `[words.folders.trash]`, with `add` (your words) and `remove` (the shipped ones you took away); for a list of names, such as the brands, `add` gives each name its words and `remove` lists names. A configuration from before October 2026 gets `languages = [\"fr\", \"en\"]` and `countries = [\"FR\"]` at its first start, so that nothing changes until you change it. The packs are in `crates/sioul-core/data/words/`; one installed in `$XDG_DATA_HOME/sioul/words/` or `$XDG_DATA_DIRS/sioul/words/` replaces Sioul's own when its `checked` date is later. The spam filter's table keeps the words it was trained with, so that every device reads alike. How the lists are made: [the words Sioul looks for](../dev/words.md)."
+msgstr "**Les mots** (`[words]`) : `languages` et `countries`, puis une table pour chaque liste que vous avez changée, comme `[words.folders.trash]`, avec `add` (vos mots) et `remove` (les mots livrés que vous avez retirés) ; pour une liste de noms, comme les marques, `add` donne à chaque nom ses mots et `remove` liste des noms. Une configuration d’avant octobre 2026 reçoit `languages = [\"fr\", \"en\"]` et `countries = [\"FR\"]` à son premier démarrage, pour que rien ne change tant que vous ne changez rien. Les paquets sont dans `crates/sioul-core/data/words/` ; un paquet installé dans `$XDG_DATA_HOME/sioul/words/` ou `$XDG_DATA_DIRS/sioul/words/` remplace celui de Sioul quand sa date `checked` est plus récente. La table du filtre à indésirables garde les mots avec lesquels elle a été entraînée, pour que chaque appareil lise de la même façon. Comment les listes sont faites : [les mots que Sioul repère](../dev/words.md) (en anglais)."

@@ -1,0 +1,189 @@
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Sioul website\n"
+"Language: fr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#. front:description
+#: docs/guide/how-it-is-built.md:2
+msgctxt "front:description"
+msgid "How Sioul is built - no server and no central database, the phone doing the work that never stops, one configuration for every device, a drive you already have as the meeting point, mail sorted on the server for every client, and where it comes from, Virtual Secretary."
+msgstr "Comment Sioul est construit - aucun serveur ni base de données centrale, le téléphone qui fait le travail qui ne s’arrête jamais, une seule configuration pour tous les appareils, un espace de stockage que vous avez déjà comme point de rencontre, des courriels triés sur le serveur pour tous les logiciels de messagerie, et d’où cela vient, Virtual Secretary."
+
+#. heading
+#: docs/guide/how-it-is-built.md:5
+msgid "How Sioul is built"
+msgstr "Comment Sioul est construit"
+
+#. paragraph
+#: docs/guide/how-it-is-built.md:7
+msgid "A tool meant to take admin off a person cannot hand them a server to run. So Sioul has none: your devices do the work between them, through the accounts and the drive you already have. This page says how, what it makes possible, and where it stops today. The details of each part are on their own pages: [Sharing between your devices](sharing.md), [Privacy and security](privacy-security.md), [Your admin stays usable without Sioul](without-sioul.md)."
+msgstr "Un outil fait pour décharger une personne de ses démarches ne peut pas lui confier un serveur à faire tourner. Sioul n’en a donc aucun : vos appareils font le travail entre eux, par les comptes et l’espace de stockage que vous avez déjà. Cette page dit comment, ce que cela rend possible, et où cela s’arrête aujourd’hui. Le détail de chaque partie est sur sa propre page : [Partager entre vos appareils](sharing.md), [Vie privée et sécurité](privacy-security.md), [Votre administratif reste utilisable sans Sioul](without-sioul.md)."
+
+#. heading
+#: docs/guide/how-it-is-built.md:9
+msgid "No server, by design"
+msgstr "Aucun serveur, par principe"
+
+#. item
+#: docs/guide/how-it-is-built.md:11
+msgid "**No central database.** Nothing holds anyone's data in one place: each of your devices keeps its own complete copy, in ordinary files and standard formats, Sioul's own sealed on a computer's disk. Your mail, calendars, tasks and contacts stay on the servers of your own accounts (IMAP, CalDAV, CardDAV), where any other program reads them too. Nothing reaches the developer."
+msgstr "**Aucune base de données centrale.** Rien ne rassemble les données de qui que ce soit en un seul endroit : chacun de vos appareils en garde sa propre copie complète, dans des fichiers ordinaires et des formats standard, ceux de Sioul scellés sur le disque d’un ordinateur. Vos courriels, vos agendas, vos tâches et vos contacts restent sur les serveurs de vos propres comptes (IMAP, CalDAV, CardDAV), où n’importe quel autre logiciel les lit aussi. Rien ne parvient au développeur."
+
+#. item
+#: docs/guide/how-it-is-built.md:12
+msgid "**No server of Sioul's to run.** There is nothing to install on a machine of your own, to rent, to update or to keep safe."
+msgstr "**Aucun serveur de Sioul à faire tourner.** Rien à installer sur une machine à vous, à louer, à mettre à jour ou à protéger."
+
+#. item
+#: docs/guide/how-it-is-built.md:13
+msgid "**No background jobs to set up.** No scripts to write, no scheduled tasks, no Cron. What must keep running runs on a device you already carry (below)."
+msgstr "**Aucune tâche de fond à mettre en place.** Pas de scripts à écrire, pas de tâches planifiées, pas de Cron. Ce qui doit continuer de tourner tourne sur un appareil que vous avez déjà sur vous (ci-dessous)."
+
+#. heading
+#: docs/guide/how-it-is-built.md:15
+msgid "The phone does the work that never stops"
+msgstr "Le téléphone fait le travail qui ne s’arrête jamais"
+
+#. paragraph
+#: docs/guide/how-it-is-built.md:17
+msgid "A computer sleeps, closes and travels in a bag. An Android phone stays on all day, on the network, close to you, and Sioul ties it closely to your computers. So what must go on while every computer is closed runs on the phone, in the background, with one quiet notification (\"Sioul keeps your devices in step\"):"
+msgstr "Un ordinateur se met en veille, se ferme et voyage dans un sac. Un téléphone Android reste allumé toute la journée, sur le réseau, près de vous, et Sioul le lie étroitement à vos ordinateurs. Ce qui doit continuer pendant que tous les ordinateurs sont fermés tourne donc sur le téléphone, en arrière-plan, avec une seule notification discrète (« Sioul tient vos appareils à jour ») :"
+
+#. item
+#: docs/guide/how-it-is-built.md:19
+msgid "**your devices kept in step**: do-not-disturb pressed at a computer reaches the phone within minutes, and a dose marked on one device is known on the others ([Sharing, on Android](sharing.md#on-a-phone));"
+msgstr "**vos appareils tenus à jour** : « Ne pas déranger » activé sur un ordinateur arrive sur le téléphone en quelques minutes, et une prise notée sur un appareil est connue des autres ([Partager, sur Android](sharing.md#on-a-phone)) ;"
+
+#. item
+#: docs/guide/how-it-is-built.md:20
+msgid "**calls screened** by the rules you set, from any device ([Calls](calls.md));"
+msgstr "**les appels filtrés** selon les règles que vous fixez, depuis n’importe quel appareil ([Les appels](calls.md)) ;"
+
+#. item
+#: docs/guide/how-it-is-built.md:21
+msgid "**your mail fetched and sorted**: each new message checked, your own spam filter moving what it should into the Junk folder, your mail filters acting on the server ([below](#mail-sorted-for-every-client))."
+msgstr "**vos courriels relevés et triés** : chaque nouveau courriel vérifié, votre propre filtre à indésirables déplaçant ce qu’il doit dans le dossier des indésirables, vos filtres des courriels agissant sur le serveur ([ci-dessous](#mail-sorted-for-every-client))."
+
+#. paragraph
+#: docs/guide/how-it-is-built.md:23
+msgid "The phone wakes every two to fifteen minutes, and sleeps in between. Measured on a phone in October 2026, on mobile data, it cost about 4 % of the battery over almost fifteen hours."
+msgstr "Le téléphone se réveille toutes les deux à quinze minutes, et dort entre deux. Mesuré sur un téléphone en octobre 2026, en données mobiles, cela a coûté environ 4 % de la batterie en près de quinze heures."
+
+#. paragraph
+#: docs/guide/how-it-is-built.md:25
+msgid "**What it needs**: sharing set up on the phone (the background work starts with it); **Keep this phone in step in the background**, on unless you turn it off, in **Settings ▸ Devices**, this phone's card; **Allow in the background** there too, or Android may stop Sioul to save the battery; and each mail account's password typed once on the phone, since passwords never travel."
+msgstr "**Ce qu’il lui faut** : le partage mis en place sur le téléphone (le travail en arrière-plan commence avec lui) ; **Garder ce téléphone à jour en arrière-plan**, activé tant que vous ne le désactivez pas, dans **Paramètres ▸ Appareils**, la carte de ce téléphone ; **Autoriser en arrière-plan** au même endroit, sinon Android peut arrêter Sioul pour ménager la batterie ; et le mot de passe de chaque compte de courriel saisi une fois sur le téléphone, puisque les mots de passe ne voyagent jamais."
+
+#. paragraph
+#: docs/guide/how-it-is-built.md:27
+msgid "**When the phone fetches mail**: every quarter of an hour, while some new mail could reach you then, as your hours and [what reaches you](notifications.md) say, with new mail's notifications on. While you sleep, during a pause, or while every address rests, the phone fetches no mail, and the next round sorts what came in the meantime. A computer whose Sioul is open, or that runs `sioul watch`, fetches and sorts at any hour."
+msgstr "**Quand le téléphone relève les courriels** : tous les quarts d’heure, tant qu’un nouveau courriel pourrait vous parvenir à ce moment-là, comme le disent vos heures et [ce qui vous joint](notifications.md), avec les notifications des nouveaux courriels activées. Pendant votre sommeil, pendant une pause, ou tant que toutes vos adresses se reposent, le téléphone ne relève aucun courriel, et le passage suivant trie ce qui est arrivé entre-temps. Un ordinateur dont Sioul est ouvert, ou qui fait tourner `sioul watch`, relève et trie à toute heure."
+
+#. heading
+#: docs/guide/how-it-is-built.md:29
+msgid "Configure once, every device follows"
+msgstr "Configurer une fois, chaque appareil suit"
+
+#. item
+#: docs/guide/how-it-is-built.md:31
+msgid "**One configuration for all your devices.** Your accounts, mail filters, rules, hours, who may reach you and the rest of your settings are set on one device and reach the others, sealed, setting by setting, the later change winning. Accounts travel without their passwords: each device asks for its own once, typed or [from Bitwarden](accounts.md#an-account-from-your-other-device)."
+msgstr "**Une seule configuration pour tous vos appareils.** Vos comptes, vos filtres des courriels, vos règles, vos heures, qui peut vous joindre et le reste de vos paramètres se règlent sur un appareil et parviennent aux autres, scellés, paramètre par paramètre, le changement le plus récent l’emportant. Les comptes voyagent sans leur mot de passe : chaque appareil demande le sien une fois, saisi ou [tiré de Bitwarden](accounts.md#an-account-from-your-other-device)."
+
+#. item
+#: docs/guide/how-it-is-built.md:32
+msgid "**What belongs to one device is said of it, from any device.** Its name; what it is for (**Work**, **Your admin**, **Leisure**: a phone kept for work, another for personal matters) and what comes forward on it at each time; a phone's number and who may ring on it. You say it once, from the device in your hand, and it travels with the rest ([What each device is for](hours.md#what-each-device-is-for), [Several phones](calls.md#several-phones))."
+msgstr "**Ce qui appartient à un appareil se dit de lui, depuis n’importe quel appareil.** Son nom ; ce à quoi il sert (**Travail**, **Vos démarches**, **Loisirs** : un téléphone gardé pour le travail, un autre pour la vie personnelle) et ce qui y vient à chaque moment ; le numéro d’un téléphone et qui peut y sonner. Vous le dites une fois, depuis l’appareil que vous avez en main, et cela voyage avec le reste ([À quoi sert chaque appareil](hours.md#what-each-device-is-for), [Plusieurs téléphones](calls.md#several-phones))."
+
+#. item
+#: docs/guide/how-it-is-built.md:33
+msgid "**What stays on one device alone**: where its folders are, its time zone, how text reads on its screen, what it is, whether it keeps in step in the background, whether its spam filter trains there, and which parts it shares ([What travels with you](settings.md#what-travels-with-you))."
+msgstr "**Ce qui reste sur un seul appareil** : l’endroit où sont ses dossiers, son fuseau horaire, la lecture du texte sur son écran, ce qu’il est, s’il se tient à jour en arrière-plan, si son filtre à indésirables y apprend, et les parties qu’il partage ([Ce qui voyage avec vous](settings.md#what-travels-with-you))."
+
+#. heading
+#: docs/guide/how-it-is-built.md:35
+msgid "A drive you already have, as the meeting point"
+msgstr "Un espace de stockage que vous avez déjà, comme point de rencontre"
+
+#. item
+#: docs/guide/how-it-is-built.md:37
+msgid "**Any drive with a sync app.** Your devices meet in a folder that a sync app you already use carries: Nextcloud, Dropbox, Syncthing, Google Drive, OneDrive, or another. With a Nextcloud server (Murena's and ownCloud's included), Sioul can also read and write that folder itself over WebDAV, so that a phone needs no other app ([Works with](compatibility.md#sharing-between-your-devices))."
+msgstr "**N’importe quel stockage avec une application de synchronisation.** Vos appareils se retrouvent dans un dossier que transporte une application de synchronisation que vous utilisez déjà : Nextcloud, Dropbox, Syncthing, Google Drive, OneDrive, ou une autre. Avec un serveur Nextcloud (celui de Murena et ownCloud compris), Sioul peut aussi lire et écrire ce dossier lui-même par WebDAV, et un téléphone n’a alors besoin d’aucune autre application ([Fonctionne avec](compatibility.md#sharing-between-your-devices))."
+
+#. item
+#: docs/guide/how-it-is-built.md:38
+msgid "**No races between devices.** Each device writes only its own file in the folder, and never touches the others': two devices never write the same file, so the sync app never has to choose between them. Each change is merged entry by entry, the later one winning, by a clock that never runs backwards; a note changed on two devices keeps both versions. The sync app only has to carry new files and files that grow, late or out of order ([How it works](sharing.md#how-it-works))."
+msgstr "**Aucune course entre appareils.** Chaque appareil n’écrit que son propre fichier dans le dossier, et ne touche jamais à ceux des autres : deux appareils n’écrivent jamais le même fichier, si bien que l’application de synchronisation n’a jamais à choisir entre eux. Chaque changement est fusionné entrée par entrée, le plus récent l’emportant, selon une horloge qui ne revient jamais en arrière ; une note changée sur deux appareils garde ses deux versions. L’application de synchronisation n’a qu’à transporter les nouveaux fichiers et ceux qui grandissent, en retard ou dans le désordre ([Comment cela marche](sharing.md#how-it-works))."
+
+#. item
+#: docs/guide/how-it-is-built.md:39
+msgid "**Only sealed data there.** Every change is encrypted on your device before it is written into the folder, with a key made from a passphrase you choose: the drive and whoever runs it see which device wrote, when and how much, never what ([What it protects](sharing.md#what-it-protects-and-what-it-cannot-hide)). One exception is yours to choose: your notes, papers and letters may go to your Nextcloud as plain files, so that Nextcloud Notes and Obsidian read them there ([Plain files on your server](sharing.md#plain-files-on-your-server))."
+msgstr "**Seulement des données scellées.** Chaque changement est chiffré sur votre appareil avant d’être écrit dans le dossier, avec une clé tirée d’une phrase de passe que vous choisissez : le stockage et qui le fait tourner voient quel appareil a écrit, quand et combien, jamais quoi ([Ce que cela protège](sharing.md#what-it-protects-and-what-it-cannot-hide)). Une exception est à votre choix : vos notes, vos papiers et vos courriers peuvent aller sur votre Nextcloud en fichiers ordinaires, pour que Nextcloud Notes et Obsidian les y lisent ([Fichiers ordinaires sur votre serveur](sharing.md#plain-files-on-your-server))."
+
+#. heading
+#: docs/guide/how-it-is-built.md:41
+msgid "What it makes possible: mail sorted for every client"
+msgstr "Ce que cela rend possible : des courriels triés pour tous les logiciels"
+
+#. paragraph
+#: docs/guide/how-it-is-built.md:43
+msgid "Your mail filters and your own spam filter act on the IMAP server itself: a message is moved, archived, marked read, flagged, given a keyword or put in the Junk folder there, not only in Sioul's window. So every mail program finds the inbox already sorted: Sioul on your other devices, and equally a webmail, Thunderbird or your phone's own mail app."
+msgstr "Vos filtres des courriels et votre propre filtre à indésirables agissent sur le serveur IMAP lui-même : un courriel y est déplacé, archivé, marqué comme lu, suivi, doté d’un mot-clé ou mis dans le dossier des indésirables, pas seulement dans la fenêtre de Sioul. Tout logiciel de messagerie trouve donc la boîte de réception déjà triée : Sioul sur vos autres appareils, et tout autant un webmail, Thunderbird ou l’application de messagerie de votre téléphone."
+
+#. item
+#: docs/guide/how-it-is-built.md:45
+msgid "**Set once, run by whichever device fetches first.** Your filters travel with your settings. The first device that fetches a new message marks it on the server and acts on it; the others leave it alone. If that device stops half-way (closed, out of battery), another one finishes the work ten minutes later ([Filters](mail.md#filters))."
+msgstr "**Réglés une fois, appliqués par l’appareil qui relève le premier.** Vos filtres voyagent avec vos paramètres. Le premier appareil qui relève un nouveau courriel le marque sur le serveur et agit ; les autres n’y touchent pas. Si cet appareil s’arrête en chemin (fermé, sans batterie), un autre termine le travail dix minutes plus tard ([Filtres](mail.md#filters))."
+
+#. item
+#: docs/guide/how-it-is-built.md:46
+msgid "**Kept going by the phone.** With the phone in the background, this goes on while every computer is closed, at the rhythm above."
+msgstr "**Tenus par le téléphone.** Avec le téléphone en arrière-plan, cela continue pendant que tous les ordinateurs sont fermés, au rythme dit plus haut."
+
+#. paragraph
+#: docs/guide/how-it-is-built.md:48
+msgid "Sorting that every client sees usually takes a server of your own, running scripts on a schedule. Here it takes the phone you carry anyway, and the accounts you already have."
+msgstr "Un tri que tous les logiciels voient demande d’habitude un serveur à soi, qui fait tourner des scripts à heures fixes. Ici, il demande le téléphone que vous avez de toute façon sur vous, et les comptes que vous avez déjà."
+
+#. heading
+#: docs/guide/how-it-is-built.md:50
+msgid "Where it comes from: Virtual Secretary"
+msgstr "D’où cela vient : Virtual Secretary"
+
+#. paragraph
+#: docs/guide/how-it-is-built.md:52
+msgid "Sioul's author wrote [Virtual Secretary](https://github.com/aurelienpierreeng/VirtualSecretary), begun in October 2022: \"a Python framework to connect to email/contacts/agendas servers and write automated rules for efficient workflows\". It was the prototype of Sioul's workflow: filters that cross-check mail, contacts and calendars, and sort the mail on the IMAP server. Each filter was a Python script, and running them in the background took a server and a Cron job every ten minutes. That works for someone who runs a server; it is out of reach for most of the people Sioul is for."
+msgstr "L’auteur de Sioul a écrit [Virtual Secretary](https://github.com/aurelienpierreeng/VirtualSecretary), commencé en octobre 2022 : un cadriciel Python pour se connecter aux serveurs de courriels, de contacts et d’agendas, et écrire des règles automatiques pour un travail efficace (en anglais : « a Python framework to connect to email/contacts/agendas servers and write automated rules for efficient workflows »). C’était le prototype de la façon de travailler de Sioul : des filtres qui recoupent courriels, contacts et agendas, et trient les courriels sur le serveur IMAP. Chaque filtre était un script Python, et les faire tourner en arrière-plan demandait un serveur et une tâche Cron toutes les dix minutes. Cela convient à qui fait tourner un serveur ; c’est hors de portée de la plupart des personnes pour qui Sioul est fait."
+
+#. paragraph
+#: docs/guide/how-it-is-built.md:54
+msgid "Sioul carries that workflow on without Python scripts, Cron or a server: filters are sentences in a calm editor, and the phone does the watching."
+msgstr "Sioul prolonge cette façon de travailler sans scripts Python, sans Cron et sans serveur : les filtres sont des phrases dans un éditeur calme, et c’est le téléphone qui veille."
+
+#. paragraph
+#: docs/guide/how-it-is-built.md:56
+msgid "Sioul's language tools come from there too. Its tokenizer, which both the spam filter and the mail topics read with, is Virtual Secretary's, rewritten in Rust: the same normalisation, the same placeholders for links, dates, prices and the like, the same stemmer for French and English. Virtual Secretary's way of classifying mail (word vectors learned with fastText, averaged over a message and handed to a support-vector machine, whose scores Platt's method turns into probabilities) lives on as one of the spam filter's two models. Its default is now fastText's own classifier, which measured better on real mail; both are folded into a compact table that every device, phones included, reads ([Your own spam filter](mail.md#your-own-spam-filter); for developers, [what the spam filter took from Virtual Secretary](../dev/virtual-secretary.md#what-the-spam-filter-took-from-virtual-secretary))."
+msgstr "Les outils de langue de Sioul viennent aussi de là. Son découpage du texte, par lequel lisent le filtre à indésirables comme les sujets des courriels, est celui de Virtual Secretary, réécrit en Rust : la même normalisation, les mêmes marques à la place des liens, des dates, des prix et autres, la même racinisation pour le français et l’anglais. La façon dont Virtual Secretary classait les courriels (des vecteurs de mots appris avec fastText, moyennés sur un courriel et confiés à une machine à vecteurs de support, dont la méthode de Platt change les scores en probabilités) survit comme l’un des deux modèles du filtre à indésirables. Celui par défaut est désormais le classifieur de fastText lui-même, qui s’est mesuré meilleur sur de vrais courriels ; tous deux sont repliés en une table compacte que lit chaque appareil, téléphones compris ([Votre filtre à indésirables](mail.md#your-own-spam-filter) ; pour qui développe, [ce que le filtre à indésirables a pris à Virtual Secretary, en anglais](../dev/virtual-secretary.md#what-the-spam-filter-took-from-virtual-secretary))."
+
+#. heading
+#: docs/guide/how-it-is-built.md:58
+msgid "Not there yet"
+msgstr "Pas encore là"
+
+#. item
+#: docs/guide/how-it-is-built.md:60
+msgid "**Mail fetched by the phone at every hour**: today it waits while no mail could reach you (above)."
+msgstr "**Des courriels relevés par le téléphone à toute heure** : aujourd’hui, il attend tant qu’aucun courriel ne pourrait vous parvenir (ci-dessus)."
+
+#. item
+#: docs/guide/how-it-is-built.md:61
+msgid "**A phone that does not share**: the background work runs only once sharing is set up on the phone."
+msgstr "**Un téléphone qui ne partage pas** : le travail en arrière-plan ne tourne qu’une fois le partage mis en place sur le téléphone."
+
+#. item
+#: docs/guide/how-it-is-built.md:62
+msgid "**Phones other than Android's**: none yet."
+msgstr "**D’autres téléphones que ceux d’Android** : aucun encore."

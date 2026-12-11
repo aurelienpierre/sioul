@@ -108,9 +108,9 @@ Avec l’export de PayPal ou de Stripe pris, un versement est un virement entre 
 
 Du plus récent au plus ancien, la recherche en haut et les filtres repliés, comme dans Mouvements, chaque ligne dit ce qu’il est devenu : *le même paiement que* un mouvement déjà compté (une facture et son prélèvement, un reçu et son paiement par carte, que le courriel rejoint de lui-même, ou *sans doute* le même quand Sioul n’en est pas sûr) ; *fait partie* d’un versement ; *compté* dans un budget ; *pas compté*, comme vous l’avez dit ; ou *lié à aucun mouvement*, avec **Ajouter** et **Pas un paiement**. Lié ou non est un filtre à part, jamais celui par défaut, jamais compté. **Pas un paiement** cesse aussi de compter les courriels du même type de cet expéditeur (son objet, ses nombres mis à part), dit une fois sur sa ligne avec **Le compter à nouveau**. Quand le courriel d’un paiement nomme l’un de vos contacts, il lui est lié. Une ligne venue d’un expéditeur nouveau et non vérifié demande de vérifier d’abord que le courriel est authentique, et ne rejoint rien d’elle-même. Les courriels falsifiés, les indésirables et les expéditeurs bloqués ne sont jamais lus comme des paiements. Un montant dans une autre monnaie est marqué « à convertir » : Sioul ne le convertit pas encore.
 
-Des règles dans le fichier des budgets peuvent envoyer d’elles-mêmes vers un budget les paiements d’un expéditeur, ou ceux qui portent un mot.
-
 **Un paiement…**, dans le menu d’un courriel, dans la liste de Courriels et sur la carte d’un courrier papier, fait de n’importe quel courriel ou courrier un paiement, quoi que Sioul y ait lu : un court formulaire rempli de ce qu’il dit (qui, le montant, le jour), n’importe quel budget. Le courriel ou le courrier en reste la source. Un paiement qu’un courriel annonce est compté une fois : ajouté de nouveau, depuis une autre vue, par un agent d’IA ou sur un autre de vos appareils, il reste une seule ligne, et Sioul dit qu’il est déjà compté ; une autre partie, un autre montant ou un autre jour, est une ligne à part.
+
+Des règles dans le fichier des budgets peuvent envoyer d’elles-mêmes vers un budget les paiements d’un expéditeur, ou ceux qui portent un mot.
 
 ## La déclaration {#the-declaration}
 

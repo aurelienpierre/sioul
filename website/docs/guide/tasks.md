@@ -309,7 +309,7 @@ A task marked **Needs an open office** is proposed only while its office is open
 
 ### If you want, and when you say so {#if-you-want-and-when-you-say-so}
 
-A task tagged `joy` is offered under **If you want**, never proposed as the next step. One tagged `someday` waits at the end of the list. Neither takes room in the plan.
+A task tagged `joy` is offered under **If you want**, never proposed as the next step. One tagged `someday` waits at the end of the list, under **When you say so**. Neither takes room in the plan.
 
 ### The plan {#the-plan}
 

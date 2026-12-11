@@ -1,0 +1,386 @@
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Sioul website\n"
+"Language: fr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#. front:title
+#: docs/index.md:2
+msgctxt "front:title"
+msgid "Admin that adapts to you"
+msgstr "Des démarches qui s’adaptent à vous"
+
+#. front:description
+#: docs/index.md:3
+msgctxt "front:description"
+msgid "Sioul is a personal administrative environment, trauma-informed and designed from research for the people admin costs most: neurodivergent people, people affected by PTSD or trauma, by ME/CFS, long COVID, an eating disorder or admin anxiety, and anyone whose energy or thinking is limited. It fits the demands of work, institutions and money around what a person can give (attention, energy, health and rest first), lets them decide what may reach them and when, and keeps the links between mail, tasks, appointments, papers and payments. Free software, on your own devices, designed as an act of care, from research."
+msgstr "Sioul est un environnement administratif personnel, sensible au trauma et conçu à partir de la recherche pour les personnes à qui l’administratif coûte le plus : les personnes neuroatypiques, celles que touchent un TSPT ou un traumatisme, une EM/SFC, un covid long, un trouble des conduites alimentaires ou l’anxiété administrative, et toute personne dont l’énergie ou la pensée est limitée. Il ajuste les exigences du travail, des institutions et de l’argent à ce qu’une personne peut donner (l’attention, l’énergie, la santé et le repos d’abord), lui laisse décider de ce qui peut la joindre et quand, et garde les liens entre les courriels, les tâches, les rendez-vous, les papiers et les paiements. Un logiciel libre, sur vos propres appareils, conçu comme un acte de soin, à partir de la recherche."
+
+#. heading
+#: docs/index.md:6
+msgid "Sioul"
+msgstr "Sioul"
+
+#. paragraph
+#: docs/index.md:8
+msgid "*Sioul* [siwl] is Breton for calm, peaceful, silent."
+msgstr "*Sioul* [siwl] veut dire calme, paisible, silencieux, en breton."
+
+#. paragraph
+#: docs/index.md:10
+msgid "**Most software expects people to adapt to it. Sioul adapts the demands of the world to the person.**"
+msgstr "**La plupart des logiciels attendent des gens qu’ils s’adaptent à eux. Sioul adapte les exigences du monde à la personne.**"
+
+#. paragraph
+#: docs/index.md:12
+msgid "Modern admin assumes someone always available and always at full strength. Sioul starts instead from what you can give today, your attention, your energy, your health and your rest, and fits work, institutions and money around it."
+msgstr "La vie administrative moderne suppose quelqu’un de toujours disponible et toujours en pleine forme. Sioul part au contraire de ce que vous pouvez donner aujourd’hui, votre attention, votre énergie, votre santé et votre repos, et y ajuste le travail, les institutions et l’argent."
+
+#. paragraph
+#: docs/index.md:15
+msgid ""
+"**Download Sioul**, the latest version:\n"
+"<a class=\"md-button md-button--primary\" href=\"https://github.com/aurelienpierre/sioul/releases/latest/download/Sioul-windows-setup.exe\">Windows</a>\n"
+"<a class=\"md-button md-button--primary\" href=\"https://github.com/aurelienpierre/sioul/releases/latest/download/Sioul-macos-universal.dmg\">macOS</a>\n"
+"<a class=\"md-button md-button--primary\" href=\"https://github.com/aurelienpierre/sioul/releases/latest/download/Sioul-x86_64.AppImage\">Linux (AppImage)</a>\n"
+"<a class=\"md-button\" href=\"https://github.com/aurelienpierre/sioul/releases/latest/download/Sioul.flatpak\">Linux (Flatpak)</a>\n"
+"<a class=\"md-button md-button--primary\" href=\"https://github.com/aurelienpierre/sioul/releases/latest/download/Sioul-android-arm64.apk\">Android</a>"
+msgstr ""
+"**Télécharger Sioul**, la dernière version :\n"
+"<a class=\"md-button md-button--primary\" href=\"https://github.com/aurelienpierre/sioul/releases/latest/download/Sioul-windows-setup.exe\">Windows</a>\n"
+"<a class=\"md-button md-button--primary\" href=\"https://github.com/aurelienpierre/sioul/releases/latest/download/Sioul-macos-universal.dmg\">macOS</a>\n"
+"<a class=\"md-button md-button--primary\" href=\"https://github.com/aurelienpierre/sioul/releases/latest/download/Sioul-x86_64.AppImage\">Linux (AppImage)</a>\n"
+"<a class=\"md-button\" href=\"https://github.com/aurelienpierre/sioul/releases/latest/download/Sioul.flatpak\">Linux (Flatpak)</a>\n"
+"<a class=\"md-button md-button--primary\" href=\"https://github.com/aurelienpierre/sioul/releases/latest/download/Sioul-android-arm64.apk\">Android</a>"
+
+#. paragraph
+#: docs/index.md:22
+msgid "[How to install](guide/install.md) · [what each system lacks](guide/compatibility.md#systems) · [every version and its notes](https://github.com/aurelienpierre/sioul/releases) · [source code on GitHub](https://github.com/aurelienpierre/sioul). It is young and changes often."
+msgstr "[Installer](guide/install.md) · [ce qui manque sur chaque système](guide/compatibility.md#systems) · [toutes les versions et leurs notes](https://github.com/aurelienpierre/sioul/releases) · [le code source sur GitHub](https://github.com/aurelienpierre/sioul). Il est jeune et change souvent."
+
+#. paragraph
+#: docs/index.md:25
+msgid "A letter from the tax office, the task it asks for, the appointment, the document, the person who sent it and the payment all belong to one matter. You do not have to keep their relationships in your head: Sioul keeps them."
+msgstr "Une lettre des impôts, la tâche qu’elle demande, le rendez-vous, le document, la personne qui l’a envoyée et le paiement forment une seule affaire. Vous n’avez pas à garder en tête ce qui les relie : Sioul le garde pour vous."
+
+#. paragraph
+#: docs/index.md:27
+msgid "**Sioul is a personal administrative environment.** It gathers what modern life scatters across mailboxes, websites, calendars, task lists, folders and banks, and brings forward only what belongs in your attention now. It runs on your own devices."
+msgstr "**Sioul est un environnement administratif personnel.** Il rassemble ce que la vie moderne éparpille entre les boîtes de courriel, les sites, les agendas, les listes de tâches, les fichiers et les banques, et ne met en avant que ce qui a sa place dans votre attention maintenant. Il fonctionne sur vos propres appareils."
+
+#. paragraph
+#: docs/index.md:29
+msgid "**It is not an ecosystem: it is a binding interface between open standards.** Your mail stays on its IMAP server, your agendas and tasks on CalDAV, your contacts on CardDAV, your files on WebDAV or any drive, your notes in Markdown, your sealed mail in OpenPGP, your passwords in Bitwarden, your security keys on WebAuthn and FIDO2. Sioul binds them through the links it keeps between the things they hold (a message, its task, its appointment, the person who wrote; from any of them, **See them all** opens its network graph, [Ties](guide/ties.md)), and the people around you are never trapped in it: they keep their own standard tools. A parent brings the school timetable from Skolengo into a CalDAV calendar shared with the other parent, who reads it and adds to it with DAVx⁵, Thunderbird or Nextcloud, without Sioul. Planity's bookings become a calendar and an address book, GitHub's issues a task list, the same way. Sioul's mail filters sort your mail on the IMAP server itself, so that any other mail program finds it sorted. [Your admin stays usable without Sioul](guide/without-sioul.md)"
+msgstr "**Ce n’est pas un écosystème : c’est une interface qui relie des standards ouverts.** Vos courriels restent sur leur serveur IMAP, vos agendas et vos tâches en CalDAV, vos contacts en CardDAV, vos fichiers en WebDAV ou sur n’importe quel disque en ligne, vos notes en Markdown, vos courriels scellés en OpenPGP, vos mots de passe dans Bitwarden, vos clés de sécurité en WebAuthn et FIDO2. Sioul les relie par les liens qu’il garde entre les choses qu’ils tiennent (un courriel, sa tâche, son rendez-vous, la personne qui a écrit ; depuis n’importe laquelle, **Les voir tous** ouvre le graphe de ses [liens](guide/ties.md)), et les personnes autour de vous n’y sont jamais enfermées : elles gardent leurs propres outils standard. Un parent fait venir l’emploi du temps de l’école depuis Skolengo dans un agenda CalDAV partagé avec l’autre parent, qui le lit et y ajoute avec DAVx⁵, Thunderbird ou Nextcloud, sans Sioul. Les rendez-vous de Planity deviennent un agenda et un carnet d’adresses, les tickets de GitHub une liste de tâches, de la même façon. Les filtres de courriel de Sioul trient vos courriels sur le serveur IMAP lui-même : n’importe quel autre logiciel de courriel les trouve triés. [Votre administratif reste utilisable sans Sioul](guide/without-sioul.md)"
+
+#. paragraph
+#: docs/index.md:31
+msgid "**It is not a productivity app.** It does not try to make you do more, answer faster or keep up with everything: it tries to make admin ask less of you. It is designed as [an act of care](guide/why.md#an-act-of-care)."
+msgstr "**Ce n’est pas un logiciel de productivité.** Il ne cherche pas à vous faire faire plus, répondre plus vite ou tout tenir à jour : il cherche à ce que les démarches vous demandent moins. Il est conçu comme [un acte de soin](guide/why.md#an-act-of-care)."
+
+#. paragraph
+#: docs/index.md:33
+msgid "**For anyone whose capacity is limited or changes from day to day.** Sioul is designed, from published research, for the people admin costs most: neurodivergent people, people affected by trauma, anxiety, depression or burnout, by an illness that limits energy or thinking, and anyone who knows admin anxiety. It needs no diagnosis and guesses nothing: you say what you can do. [Who it is for, and why](guide/why.md#who-it-is-for)"
+msgstr "**Pour toute personne dont les forces sont limitées ou changent d’un jour à l’autre.** Sioul est conçu, à partir d’études publiées, pour les personnes à qui l’administratif coûte le plus : les personnes neuroatypiques, celles que touchent un traumatisme, l’anxiété, une dépression ou un épuisement, une maladie qui limite l’énergie ou la pensée, et toutes celles qui connaissent l’anxiété administrative. Il ne demande aucun diagnostic et ne devine rien : vous dites ce que vous pouvez faire. [Pour qui, et pourquoi](guide/why.md#who-it-is-for)"
+
+#. heading
+#: docs/index.md:35
+msgid "The other way round"
+msgstr "À l’envers"
+
+#. cell
+#: docs/index.md:39
+msgctxt "table: Most software"
+msgid "Most software"
+msgstr "La plupart des logiciels"
+
+#. cell
+#: docs/index.md:39
+msgctxt "table: Most software"
+msgid "Sioul"
+msgstr "Sioul"
+
+#. cell
+#: docs/index.md:41
+msgctxt "column: Most software"
+msgid "Your obligations fill the day; your needs fit around them."
+msgstr "Vos obligations remplissent la journée ; vos besoins se logent où ils peuvent."
+
+#. cell
+#: docs/index.md:41
+msgctxt "column: Sioul"
+msgid "Your needs shape the day; the work fits around them."
+msgstr "Vos besoins dessinent la journée ; le travail s’ajuste autour d’eux."
+
+#. cell
+#: docs/index.md:42
+msgctxt "column: Most software"
+msgid "Every app decides when it may interrupt you."
+msgstr "Chaque application décide quand elle peut vous interrompre."
+
+#. cell
+#: docs/index.md:42
+msgctxt "column: Sioul"
+msgid "You decide what may reach you, and when; the rest waits for its time."
+msgstr "Vous décidez de ce qui peut vous joindre, et quand ; le reste attend son moment."
+
+#. cell
+#: docs/index.md:43
+msgctxt "column: Most software"
+msgid "Each kind of thing has its own program, and you keep the links."
+msgstr "Chaque type de chose a son programme, et c’est à vous de garder les liens."
+
+#. cell
+#: docs/index.md:43
+msgctxt "column: Sioul"
+msgid "Each piece is tied to the others, and Sioul keeps the links."
+msgstr "Chaque pièce est reliée aux autres, et c’est Sioul qui garde les liens."
+
+#. cell
+#: docs/index.md:44
+msgctxt "column: Most software"
+msgid "A missed date becomes overdue work."
+msgstr "Une date manquée devient du travail en retard."
+
+#. cell
+#: docs/index.md:44
+msgctxt "column: Sioul"
+msgid "The plan starts again from today. Nothing becomes a debt."
+msgstr "Le plan repart d’aujourd’hui. Rien ne devient une dette."
+
+#. paragraph
+#: docs/index.md:48
+msgid "**These are not four interface choices. They are the four rules from which the rest of Sioul follows.** Mail, calls, the agenda, tasks, health, budgets and the phone are not separate modules side by side: they are the same four rules, each time applied to one kind of thing. They belong together because each one makes demands on the same limited attention: yours."
+msgstr "**Ce ne sont pas quatre choix d’interface. Ce sont les quatre règles dont découle tout le reste de Sioul.** Les courriels, les appels, l’agenda, les tâches, la santé, les budgets et le téléphone ne sont pas des modules posés côte à côte : ce sont les quatre mêmes règles, appliquées chaque fois à un type de choses. Ils vont ensemble parce que chacun réclame la même attention, limitée : la vôtre."
+
+#. heading
+#: docs/index.md:50
+msgid "One matter, from beginning to end"
+msgstr "Une affaire, du début à la fin"
+
+#. paragraph
+#: docs/index.md:52
+msgid "One letter, followed through what Sioul does with it today. Each step leads to the page that says the rest. <small>This walkthrough describes the version being developed; what the download holds: [What is built](guide/status.md).</small>"
+msgstr "Une lettre, suivie dans ce que Sioul en fait aujourd’hui. Chaque étape mène à la page qui dit le reste. <small>Ce parcours décrit la version en développement ; ce que contient le téléchargement : [Ce qui est construit](guide/status.md).</small>"
+
+#. item
+#: docs/index.md:54
+msgid "**A letter arrives.** You scan a letter from the hospital, or a scanner drops it in your letters' folder. Sioul reads it on your computer and, a minute or two later, it waits on the Porch, your inbox for everything that needs your attention, in the hours you chose for it, as a card: who sent it, what it asks, \"An appointment: Thursday 12 November at 14:15.\" Nothing rings. [Paper letters](guide/papers.md#paper-letters)"
+msgstr "**Une lettre arrive.** Vous scannez une lettre de l’hôpital, ou un scanner la dépose dans le dossier de vos lettres. Sioul la lit sur votre ordinateur et, une minute ou deux plus tard, elle attend sur le Porche, votre boîte de réception pour tout ce qui demande votre attention, aux heures que vous lui avez choisies, en carte : qui l’envoie, ce qu’elle demande, « Un rendez-vous : jeudi 12 novembre à 14:15. ». Rien ne sonne. [Les lettres papier](guide/papers.md#paper-letters)"
+
+#. item
+#: docs/index.md:55
+msgid "**The appointment, with its ties.** **Into the agenda** adds the appointment to your agenda; **Add steps and a list**, on its card, makes the task that prepares it: its steps (find the papers, write the questions) and what to bring. The bus there and back belong to the appointment: Sioul keeps that time free and tells you when to leave. The appointment opens its letter, its steps and its rides, and each of them opens it. [A task before an event](guide/tasks.md#a-task-before-an-event) · [Ties](guide/ties.md)"
+msgstr "**Le rendez-vous, et ce qui s’y rattache.** **Dans l’agenda** ajoute le rendez-vous à votre agenda ; **Ajouter des étapes et une liste**, sur sa carte, crée la tâche qui le prépare : ses étapes (trouver les papiers, écrire les questions) et ce qu’il faut emporter. Le bus de l’aller et du retour appartient au rendez-vous : Sioul garde ce temps libre et vous dit quand partir. Le rendez-vous ouvre sa lettre, ses étapes et ses trajets, et chacun d’eux l’ouvre. [Une tâche avant un événement](guide/tasks.md#a-task-before-an-event) · [Les liens](guide/ties.md)"
+
+#. item
+#: docs/index.md:56
+msgid "**The work, planned around you.** Your meals, your rest and your night are kept free first, then the time around the appointment. The steps go into your admin hours, on the days with room, before you leave, one at a time on **Now**, your next task, with the reason it comes now. A day you call foggy holds less; a step not done by its day moves on, never overdue. [Tasks](guide/tasks.md) · [Meals and rest](guide/health.md#meals-rest-and-sleep)"
+msgstr "**Le travail, prévu autour de vous.** Vos repas, votre repos et votre nuit sont gardés libres d’abord, puis le temps autour du rendez-vous. Les étapes vont dans les heures de vos démarches, les jours qui ont de la place, avant le départ, une à la fois sur **Maintenant**, votre prochaine tâche, avec la raison pour laquelle elle vient maintenant. Un jour que vous dites brumeux en porte moins ; une étape pas faite à son jour passe au suivant, jamais en retard. [Les tâches](guide/tasks.md) · [Les repas et le repos](guide/health.md#meals-rest-and-sleep)"
+
+#. item
+#: docs/index.md:57
+msgid "**The bill, matched with its payment.** The bill that follows comes as another letter: its card reads the amount and the day, and **A payment…** puts it in your budgets, expected. When you take in your bank's export, Sioul recognises the bank's line as that payment, first by a reference they share, then by the amount, the day and the payee, and the letter stays beside the bank's line. [A letter's card](guide/papers.md#the-card) · [Budgets](guide/budgets.md)"
+msgstr "**La facture, rapprochée de son paiement.** La facture qui suit arrive comme une autre lettre : sa carte lit le montant et le jour, et **Un paiement…** la met dans vos budgets, attendue. Quand vous importez l’export de votre banque, Sioul reconnaît dans la ligne de la banque ce paiement, d’abord par une référence commune, puis par le montant, le jour et le bénéficiaire, et la lettre reste à côté de la ligne de la banque. [La carte d’une lettre](guide/papers.md#the-card) · [Les budgets](guide/budgets.md)"
+
+#. paragraph
+#: docs/index.md:60
+msgid ""
+"  [![The day: Today, ◂ and ▸ beside its date, then Agendas, All areas and Show; a sentence on what comes next, and a question from Léa's agenda, \"Who takes it?\", with Me, Sam and Later. Below, a column of hours under a legend for work and your admin: the meals, a task done this morning, an event, a line at the current hour, the afternoon's steps at their times beside a block of Sam's, then \"Kept free, in case steps take longer\", \"Time for you\" and the evening's choir rehearsal.](assets/screens/tasks-day.png){ loading=lazy }](assets/screens/tasks-day.png \"Open the picture at full size\")\n"
+"  <figcaption>The day: meals and events first, the steps in the room left.</figcaption>"
+msgstr ""
+"  [![La journée : Aujourd’hui, ◂ et ▸ à côté de sa date, puis Agendas, Tous les domaines et Afficher ; une phrase sur ce qui vient ensuite, et une question de l’agenda de Léa, « Qui s’en charge ? », avec Moi, Sam et Plus tard. En dessous, une colonne d’heures sous une légende pour le travail et vos démarches : les repas, une tâche faite ce matin, un événement, une ligne à l’heure actuelle, les étapes de l’après-midi à leurs horaires à côté d’un créneau de Sam, puis « Gardé libre, si des étapes prennent plus longtemps », « Du temps pour vous » et la répétition de la chorale du soir.](assets/screens/tasks-day.png){ loading=lazy }](assets/screens/tasks-day.png \"Ouvrir l’image en grand\")\n"
+"  <figcaption>La journée : les repas et les événements d’abord, les étapes dans la place qui reste.</figcaption>"
+
+#. heading
+#: docs/index.md:64
+msgid "Rules: automation across your standards"
+msgstr "Les règles : l’automatisation à travers vos standards"
+
+#. paragraph
+#: docs/index.md:66
+msgid "The links above are Sioul's to keep, and they are what binds your standards together. Rules are the automation on top of them: a rule says in one sentence what Sioul does by itself when something happens. A missed call from someone you know becomes a task, \"Call back …\", done by itself once you have spoken with them. A bill that arrives creates a task to pay it. The tax office's mail joins its project as it arrives. Some ties need no rule at all: a contact's card lists, as links, every message that person sent you, when something proves it is theirs. Rules run on your own devices, your phone sorting while your computer sleeps, with no server of ours and nothing to sign up for; what travels between your devices is sealed first. Rules start from messages, calls, texts and paper letters, tasks, appointments, notes, contacts and papers, bookmarks and projects, money movements, invoices, contracts and supplies, your sites and the moments of your day: they act across the standards that hold those things, and each record stays in its own place. We have not surveyed other software; among the tools we know, none acts across the things of your admin this way. Rules have a place of their own, beside Accounts and Settings at the foot of the places. What a rule can start from, test and do, and how what it did comes back: [Rules at a glance](guide/rules.md#at-a-glance)."
+msgstr "Les liens ci-dessus, Sioul les garde, et ce sont eux qui relient vos standards. Les règles sont l’automatisation par-dessus : une règle dit en une phrase ce que Sioul fait de lui-même quand quelque chose arrive. Un appel manqué d’une personne que vous connaissez devient une tâche, « Rappeler … », faite d’elle-même une fois que vous vous êtes parlé. Une facture qui arrive crée une tâche pour la payer. Les courriels des impôts rejoignent leur projet en arrivant. Certains liens ne demandent aucune règle : la fiche d’un contact liste, en liens, chaque courriel que cette personne vous a envoyé, quand quelque chose prouve qu’il vient d’elle. Les règles tournent sur vos propres appareils, votre téléphone triant pendant que votre ordinateur dort, sans serveur de notre part et sans inscription ; ce qui voyage entre vos appareils est d’abord scellé. Les règles partent des courriels, des appels, des textos et des lettres papier, des tâches, des rendez-vous, des notes, des contacts et des papiers, des signets et des projets, des mouvements d’argent, des factures, des contrats et des fournitures, de vos sites et des moments de votre journée : elles agissent à travers les standards qui tiennent ces choses, et chaque chose reste à sa place. Nous n’avons pas fait le tour des autres logiciels ; parmi ceux que nous connaissons, aucun n’agit ainsi à travers les choses de votre administratif. Les règles ont leur propre place, à côté de Comptes et Paramètres, au pied des places. Ce dont une règle peut partir, ce qu’elle peut vérifier et faire, et comment ce qu’elle a fait se reprend : [Les règles d’un coup d’œil](guide/rules.md#at-a-glance)."
+
+#. heading
+#: docs/index.md:68
+msgid "Sioul's words"
+msgstr "Les mots de Sioul"
+
+#. paragraph
+#: docs/index.md:70
+msgid "Sioul names its places in words of its own, chosen to say what each is for. The ones you meet first, each with a plain one:"
+msgstr "Sioul nomme ses endroits avec des mots à lui, choisis pour dire à quoi chacun sert. Ceux que vous rencontrez d’abord, chacun avec un mot ordinaire :"
+
+#. item
+#: docs/index.md:72
+msgid "the **Porch**: your inbox for everything that needs your attention;"
+msgstr "le **Porche** : votre boîte de réception pour tout ce qui demande votre attention ;"
+
+#. item
+#: docs/index.md:73
+msgid "**Now**: your next task, and why;"
+msgstr "**Maintenant** : votre prochaine tâche, et pourquoi ;"
+
+#. item
+#: docs/index.md:74
+msgid "**What reaches you**: your notification and interruption rules;"
+msgstr "**Ce qui vous joint** : vos règles de notifications et d’interruptions ;"
+
+#. item
+#: docs/index.md:75
+msgid "**Free time**: time off, taken now; **Pause**: everything stopped for a while, for a moment that is too much;"
+msgstr "**Temps libre** : du temps pour vous, pris maintenant ; **Pause** : tout arrêté un moment, pour un moment de trop ;"
+
+#. item
+#: docs/index.md:76
+msgid "**Ties**: the links between related things."
+msgstr "**Liens** : les liens entre les choses qui vont ensemble."
+
+#. paragraph
+#: docs/index.md:78
+msgid "All of them, with what each does: [Sioul's words](guide/glossary.md)."
+msgstr "Tous, avec ce que chacun fait : [Les mots de Sioul](guide/glossary.md)."
+
+#. heading
+#: docs/index.md:80
+msgid "Where it stands"
+msgstr "Où il en est"
+
+#. paragraph
+#: docs/index.md:82
+msgid "Sioul is young and changes often; it is used every day. This guide describes the version being developed, ahead of the latest release: [what is built, what the latest release holds, and how far each part was tried](guide/status.md). Packages for Windows, macOS (Apple silicon and Intel), Linux (AppImage and Flatpak) and Android (64-bit phones and tablets, Android 9 and later) are on [the releases page](https://github.com/aurelienpierre/sioul/releases/latest) ([Install](guide/install.md)): built and tested by GitHub, used daily on Linux and on an Android phone, little tried elsewhere yet."
+msgstr "Sioul est jeune et change souvent ; il sert tous les jours. Ce guide décrit la version en développement, en avance sur la dernière version publiée : [ce qui est construit, ce que contient la dernière version, et jusqu’où chaque partie a été essayée](guide/status.md). Des paquets pour Windows, macOS (puces Apple et Intel), Linux (AppImage et Flatpak) et Android (téléphones et tablettes 64 bits, Android 9 et suivants) sont sur [la page des versions](https://github.com/aurelienpierre/sioul/releases/latest) ([Installer](guide/install.md)) : construits et testés par GitHub, utilisés chaque jour sur Linux et sur un téléphone Android, encore peu essayés ailleurs."
+
+#. paragraph
+#: docs/index.md:84
+msgid "It is made by one person, in the open: no support is promised. Questions and reports are welcome in [GitHub issues](https://github.com/aurelienpierre/sioul/issues)."
+msgstr "Il est fait par une seule personne, au grand jour : aucune assistance n’est promise. Les questions et les signalements sont les bienvenus dans les [tickets GitHub](https://github.com/aurelienpierre/sioul/issues)."
+
+#. heading
+#: docs/index.md:86
+msgid "Where to start"
+msgstr "Par où commencer"
+
+#. paragraph
+#: docs/index.md:88
+msgid "Start from what you want to do: [What do you want to do?](guide/find-your-way.md) takes each need, from your mail and calendar together to the admin of several people, to the pages that say how."
+msgstr "Partez de ce que vous voulez faire : [Que voulez-vous faire ?](guide/find-your-way.md) mène chaque besoin, de vos courriels et votre agenda réunis aux démarches de plusieurs personnes, aux pages qui disent comment faire."
+
+#. paragraph
+#: docs/index.md:90
+msgid "New to Sioul? [Getting started](guide/getting-started.md) sets up the base in six steps and walks a first calm day with it, and [Going further](guide/going-further.md) follows it. Step by step:"
+msgstr "Vous découvrez Sioul ? [Pour commencer](guide/getting-started.md) met en place la base en six étapes et parcourt une première journée calme avec elle, et [Aller plus loin](guide/going-further.md) la prolonge. Pas à pas :"
+
+#. item
+#: docs/index.md:92
+msgid "[Install Sioul](guide/install.md)."
+msgstr "[Installez Sioul](guide/install.md)."
+
+#. item
+#: docs/index.md:93
+msgid "[Get started](guide/getting-started.md): one mail address, your agenda and your tasks; [The window and signing in](guide/first-steps.md) has each provider's sign-in."
+msgstr "[Commencez](guide/getting-started.md) : une adresse de courriel, votre agenda et vos tâches ; [La fenêtre et les connexions](guide/first-steps.md) donne la connexion de chaque fournisseur."
+
+#. item
+#: docs/index.md:94
+msgid "[Set your hours](guide/hours.md), so that work, admin and rest each have their time."
+msgstr "[Réglez vos heures](guide/hours.md), pour que le travail, les démarches et le repos aient chacun leur temps."
+
+#. item
+#: docs/index.md:95
+msgid "[See what reaches you, and when](guide/notifications.md), said in sentences, and change what does not suit you."
+msgstr "[Voyez ce qui vous joint, et quand](guide/notifications.md), dit en phrases, et changez ce qui ne vous convient pas."
+
+#. item
+#: docs/index.md:96
+msgid "Then read about [the Porch](guide/porch.md), where new mail waits."
+msgstr "Lisez ensuite la page sur [le Porche](guide/porch.md), où les nouveaux courriels attendent."
+
+#. paragraph
+#: docs/index.md:98
+msgid "Or find the page for what you do:"
+msgstr "Ou trouvez la page de ce que vous faites :"
+
+#. item
+#: docs/index.md:100
+msgid "[Parents](guide/for-parents.md): your children's agendas, the school's timetable, one adult for each event, and two homes."
+msgstr "[Les parents](guide/for-parents.md) : les agendas de vos enfants, l’emploi du temps de l’école, un adulte pour chaque événement, et deux maisons."
+
+#. item
+#: docs/index.md:101
+msgid "[Consultants and freelancers](guide/clients.md): a project per client, time counted as you work, the invoice made from it."
+msgstr "[Les consultants et indépendants](guide/clients.md) : un projet par client, le temps compté pendant le travail, la facture faite de ce temps."
+
+#. item
+#: docs/index.md:102
+msgid "[Developers](guide/for-developers.md): GitHub's issues as tasks, its mail tied to them, your notes beside them."
+msgstr "[Les développeurs](guide/for-developers.md) : les tickets de GitHub en tâches, ses courriels liés à elles, vos notes à côté."
+
+#. item
+#: docs/index.md:103
+msgid "[Co-working](guide/for-coworking.md): your busy times shared with the space, never what fills them."
+msgstr "[Le coworking](guide/for-coworking.md) : vos heures occupées partagées avec l’espace, jamais ce qui les remplit."
+
+#. item
+#: docs/index.md:104
+msgid "[Beauticians](guide/for-beauticians.md): a Planity salon's appointments, your stock, gift cards sold by mail."
+msgstr "[Les esthéticiennes](guide/for-beauticians.md) : les rendez-vous d’un salon Planity, votre stock, les cartes cadeaux vendues par courriel."
+
+#. item
+#: docs/index.md:105
+msgid "[Craftsmen and artists](guide/for-makers.md): materials and packaging counted, each sale's shipping as a task, market days."
+msgstr "[Les artisans et artistes](guide/for-makers.md) : les matières et les emballages comptés, l’envoi de chaque vente en tâche, les jours de marché."
+
+#. item
+#: docs/index.md:106
+msgid "[Health professionals](guide/for-health-professionals.md): your own admin, and what Sioul does not hold."
+msgstr "[Les soignants](guide/for-health-professionals.md) : votre propre administratif, et ce que Sioul ne garde pas."
+
+#. heading
+#: docs/index.md:108
+msgid "Read further"
+msgstr "Pour aller plus loin"
+
+#. item
+#: docs/index.md:110
+msgid "**[Why Sioul works this way](guide/why.md)**: what gets through and when, your devices following the same rules, a filter that learns what can wait, your letters back in your mail, sealed; the day around your needs; the links Sioul keeps; your people; working for yourself; an act of care."
+msgstr "**[Pourquoi Sioul fonctionne ainsi](guide/why.md)** : ce qui passe et quand, vos appareils qui suivent les mêmes règles, un filtre qui apprend ce qui peut attendre, vos courriers de retour dans vos courriels, scellés ; la journée autour de vos besoins ; les liens que Sioul garde ; vos proches ; travailler à son compte ; un acte de soin."
+
+#. item
+#: docs/index.md:111
+msgid "**[Built on research, and on refusals](guide/research.md)**: six findings and the rules they give, and what Sioul refuses."
+msgstr "**[Fondé sur la recherche, et sur des refus](guide/research.md)** : six résultats et les règles qu’ils donnent, et ce que Sioul refuse."
+
+#. item
+#: docs/index.md:112
+msgid "**[How Sioul is built](guide/how-it-is-built.md)**: no server to run, the phone doing the work that never stops, one configuration for every device, and mail sorted on the server for every mail program."
+msgstr "**[Comment Sioul est construit](guide/how-it-is-built.md)** : aucun serveur à faire tourner, le téléphone qui fait le travail qui ne s’arrête jamais, une seule configuration pour tous les appareils, et des courriels triés sur le serveur pour tous les logiciels de messagerie."
+
+#. item
+#: docs/index.md:113
+msgid "**[Your admin stays usable without Sioul](guide/without-sioul.md)**: standard protocols and files; what Sioul adds stays readable as plain text."
+msgstr "**[Votre administratif reste utilisable sans Sioul](guide/without-sioul.md)** : des protocoles et des fichiers standard ; ce que Sioul y ajoute reste lisible en texte simple."
+
+#. item
+#: docs/index.md:114
+msgid "**[Privacy and security](guide/privacy-security.md)** and **[A security plan you can live with](guide/security-plan.md)**."
+msgstr "**[Vie privée et sécurité](guide/privacy-security.md)** et **[Un plan de sécurité qu’on peut tenir](guide/security-plan.md)**."
+
+#. item
+#: docs/index.md:115
+msgid "**[For technical readers](guide/technical.md)**: security by default, how mail is checked, the spam filter, OpenPGP and security keys, the sharing's encryption, the standards."
+msgstr "**[Côté technique](guide/technical.md)** : la sécurité par défaut, la vérification des courriels, le filtre à indésirables, OpenPGP et les clés de sécurité, le chiffrement du partage, les normes."
+
+#. item
+#: docs/index.md:116
+msgid "**For developers**: [the design notes, the architecture, and how to build and test](dev/index.md)."
+msgstr "**Pour qui développe** : [les notes de conception, l’architecture, et comment construire et tester (en anglais)](dev/index.md)."
+
+#. paragraph
+#: docs/index.md:118
+msgid "Your Google calendars, contacts and tasks can come too. If you sign in with your Google account, Sioul reads and writes them, only to show them beside the rest of your admin and to save the changes you make there, and keeps a copy on your device. Nothing goes to the developer. What it reads, where it keeps it, and how to take the access back: [privacy policy](privacy.md#google-calendars-contacts-and-tasks)."
+msgstr "Vos agendas, contacts et tâches Google peuvent venir aussi. Si vous vous connectez avec votre compte Google, Sioul les lit et les écrit, seulement pour les montrer à côté du reste de vos démarches et pour enregistrer les changements que vous faites dans Sioul, et en garde une copie sur votre appareil. Rien ne part chez le développeur. Ce qu’il lit, où il le garde, et comment lui retirer l’accès : [politique de confidentialité](privacy.md#google-calendars-contacts-and-tasks)."

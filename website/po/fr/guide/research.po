@@ -1,0 +1,64 @@
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Sioul website\n"
+"Language: fr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#. front:description
+#: docs/guide/research.md:2
+msgctxt "front:description"
+msgid "Built on research, and on refusals - six findings of published studies and the rule each gives Sioul, what Sioul refuses and why, and what is not measured yet."
+msgstr "Fondé sur la recherche, et sur des refus - six résultats d’études publiées et la règle que chacun donne à Sioul, ce que Sioul refuse et pourquoi, et ce qui n’est pas encore mesuré."
+
+#. heading
+#: docs/guide/research.md:5
+msgid "Built on research, and on refusals"
+msgstr "Fondé sur la recherche, et sur des refus"
+
+#. paragraph
+#: docs/guide/research.md:7
+msgid "Each rule in Sioul comes from a chain: what studies observed, why, the rule it gives, what Sioul does, and what it refuses. Six of them:"
+msgstr "Chaque règle de Sioul vient d’une chaîne : ce que des études ont observé, pourquoi, la règle qui en découle, ce que fait Sioul, et ce qu’il refuse. En voici six :"
+
+#. item
+#: docs/guide/research.md:9
+msgid "**Capacity changes, and only you know when.** Autistic burnout eases when expectations are lowered (Raymaker et al. 2020); adults with ADHD liked a \"brain weather\" view, and disliked tools that watch them (Chen, Meng & Nie 2026). So you say how the day is, and nothing is guessed."
+msgstr "**Les forces changent, et il n’y a que vous pour savoir quand.** L’épuisement autistique s’apaise quand on baisse les attentes (Raymaker et al. 2020) ; des adultes avec un TDAH aimaient une vue de leur « météo intérieure », et pas les outils qui les surveillent (Chen, Meng & Nie 2026). Vous dites donc comment est la journée, et rien n’est deviné."
+
+#. item
+#: docs/guide/research.md:10
+msgid "**Fewer, predictable looks at mail.** Checking mail three times a day lowered stress in a randomised trial; batched notifications helped attention and mood, while none at all made people more anxious (Kushlev & Dunn 2015; Fitz et al. 2019). So mail waits for the hours you chose, and Sioul says when they come."
+msgstr "**Regarder ses courriels moins souvent, à des moments prévisibles.** Relever ses courriels trois fois par jour a fait baisser le stress dans un essai randomisé ; regrouper les notifications a amélioré l’attention et l’humeur, alors que n’en recevoir aucune rendait les gens plus anxieux (Kushlev & Dunn 2015 ; Fitz et al. 2019). Les courriels attendent donc les heures que vous avez choisies, et Sioul dit quand elles viennent."
+
+#. item
+#: docs/guide/research.md:11
+msgid "**Starting is the hard part.** Autistic inertia, a difficulty acting on intentions, eases with outside scaffolding (Buckle et al. 2021); with ADHD, help belongs at the point of performance (Barkley 2012). So Sioul picks one small next step, and says why."
+msgstr "**Le plus dur, c’est de commencer.** L’inertie autistique, une difficulté à passer de l’intention à l’action, s’atténue avec un appui extérieur (Buckle et al. 2021) ; avec un TDAH, l’aide a sa place au moment et à l’endroit où l’action se fait (Barkley 2012). Sioul choisit donc une petite étape suivante, et dit pourquoi."
+
+#. item
+#: docs/guide/research.md:12
+msgid "**Evenings are for recovery.** Detaching from work after hours goes with less exhaustion, and merely expecting work mail in the evening does harm (Wendsche & Lohmann-Haislah 2017; Becker et al. 2021). So work rests outside your working hours."
+msgstr "**Les soirées servent à récupérer.** Se détacher du travail après les heures va de pair avec moins d’épuisement, et le simple fait de s’attendre à des courriels professionnels le soir fait du tort (Wendsche & Lohmann-Haislah 2017 ; Becker et al. 2021). Le travail se repose donc en dehors de vos heures de travail."
+
+#. item
+#: docs/guide/research.md:13
+msgid "**Progress, never streaks.** Broken streaks lower later engagement, more so when people blame themselves (Silverman & Barasch 2023). So Sioul shows what got done, and never counts what did not."
+msgstr "**Des progrès, jamais des séries.** Une série rompue fait baisser l’engagement ensuite, d’autant plus quand on s’en fait le reproche (Silverman & Barasch 2023). Sioul montre donc ce qui a été fait, et ne compte jamais ce qui ne l’a pas été."
+
+#. item
+#: docs/guide/research.md:14
+msgid "**Safety, trust and choice first.** Trauma-informed computing asks software for safety, trust, collaboration and the person's own choice (Chen et al. 2022). So nothing in Sioul surprises you, every reason is shown, everything can be undone, and nothing is deleted or sent without you."
+msgstr "**La sécurité, la confiance et le choix d’abord.** L’informatique sensible au trauma demande aux logiciels la sécurité, la confiance, la collaboration et le choix de la personne (Chen et al. 2022). Rien dans Sioul ne vous surprend donc, chaque raison est montrée, tout peut être annulé, et rien n’est supprimé ni envoyé sans vous."
+
+#. paragraph
+#: docs/guide/research.md:16
+msgid "Sioul also refuses what other software does, each time with the evidence: streaks, trophies and points; counts of what is \"overdue\"; repeated reminders; scores, charts and calendars of mood, symptoms or energy; guessing your capacity or your mood from your behaviour or from a watch; a schedule that moves things without asking; an AI or a service that sends, books or pays on its own."
+msgstr "Sioul refuse aussi ce que d’autres logiciels font, chaque fois avec les preuves : les séries, les trophées et les points ; les comptes de ce qui est « en retard » ; les rappels répétés ; les notes, courbes et calendriers d’humeur, de symptômes ou d’énergie ; deviner vos forces ou votre humeur d’après votre comportement ou une montre ; un planning qui déplace les choses sans demander ; une IA ou un service qui envoie, réserve ou paie de lui-même."
+
+#. paragraph
+#: docs/guide/research.md:18
+msgid "All the findings, with their sources and the rule each one gives: [what the research says](../dev/research.md). Each study in detail, how strong its evidence is, and what was built, left for later or refused: [the research notes](../dev/research/README.md). Not known yet: whether Sioul itself lightens admin. That is still to be measured, with the people who use it."
+msgstr "Tous les résultats, avec leurs sources et la règle que chacun donne : [ce que dit la recherche (en anglais)](../dev/research.md). Chaque étude en détail, la force de ses preuves, et ce qui a été fait, remis à plus tard ou refusé : [les notes de recherche (en anglais)](../dev/research/README.md). Ce qu’on ne sait pas encore : si Sioul lui-même allège l’administratif. Cela reste à mesurer, avec les personnes qui s’en servent."

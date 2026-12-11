@@ -1,0 +1,99 @@
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Sioul website\n"
+"Language: fr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#. front:description
+#: docs/guide/technical.md:2
+msgctxt "front:description"
+msgid "For technical readers - no server by design, security by default, each message checked on arrival, the spam filter, attachments and the antivirus, OpenPGP, security keys and Bitwarden, the encryption of the sharing between devices, AI agents, the open standards and the licence."
+msgstr "Côté technique - aucun serveur par principe, la sécurité par défaut, la vérification de chaque courriel, le filtre à indésirables, les pièces jointes et l’antivirus, OpenPGP, les clés de sécurité et Bitwarden, le chiffrement du partage entre appareils, les agents d’IA, les normes ouvertes et la licence."
+
+#. heading
+#: docs/guide/technical.md:5
+msgid "For technical readers"
+msgstr "Côté technique"
+
+#. paragraph
+#: docs/guide/technical.md:7
+msgid "What Sioul does for security and interoperability, said for those who want the details. For developers: [the design notes, the architecture, and how to build and test](../dev/index.md)."
+msgstr "Ce que Sioul fait pour la sécurité et l’interopérabilité, dit pour qui veut les détails. Pour qui développe : [les notes de conception, l’architecture, et comment construire et tester (en anglais)](../dev/index.md)."
+
+#. item
+#: docs/guide/technical.md:10
+msgid "**No server, by design**: no central database and no server or scheduled job to run; an Android phone does the work that never stops, every device shares one configuration, and your mail filters sort the inbox on the IMAP server for every mail program ([How Sioul is built](how-it-is-built.md))."
+msgstr "**Aucun serveur, par principe** : aucune base de données centrale, aucun serveur ni tâche planifiée à faire tourner ; un téléphone Android fait le travail qui ne s’arrête jamais, tous les appareils partagent une seule configuration, et vos filtres des courriels trient la boîte de réception sur le serveur IMAP pour tous les logiciels de messagerie ([Comment Sioul est construit](how-it-is-built.md))."
+
+#. item
+#: docs/guide/technical.md:11
+msgid "**Security by default, with nothing to set up**: no server of ours, no telemetry, no update check; encrypted connections only (TLS through rustls, with no clear-text option); Sioul's folders closed to the computer's other accounts ([Privacy and security](privacy-security.md)). Nothing goes to an outside AI service unless you turn it on: the AI shield of one public address, or an agent you connect yourself ([AI agents](ai-agent.md))."
+msgstr "**La sécurité par défaut, sans rien régler** : aucun serveur à nous, aucune télémétrie, aucune vérification de mise à jour ; des connexions chiffrées seulement (TLS par rustls, sans option en clair) ; les dossiers de Sioul fermés aux autres comptes de l’ordinateur ([Vie privée et sécurité](privacy-security.md)). Rien ne part vers un service d’IA extérieur sauf si vous l’activez : le bouclier IA d’une adresse publique, ou un agent que vous connectez vous-même ([Agents IA](ai-agent.md))."
+
+#. item
+#: docs/guide/technical.md:12
+msgid "**Every message checked on arrival**: SPF, DKIM, DMARC, ARC and reverse DNS, by Sioul itself. Forged mail is set aside with the reason, and a sender that nothing authenticates counts as a stranger, whatever address it shows. Names borrowed from brands and public services are caught, even when written with look-alike letters ([How a sender is checked](mail.md#how-a-sender-is-checked))."
+msgstr "**Chaque courriel vérifié à l’arrivée** : SPF, DKIM, DMARC, ARC et DNS inverse, par Sioul lui-même. Les courriels falsifiés sont mis de côté, avec la raison, et un expéditeur que rien n’authentifie compte comme un inconnu, quelle que soit l’adresse qu’il affiche. Les noms empruntés à des marques et à des services publics sont repérés, même écrits avec des lettres qui se ressemblent ([Comment un expéditeur est vérifié](mail.md#how-a-sender-is-checked))."
+
+#. item
+#: docs/guide/technical.md:13
+msgid "**A spam filter of your own**: a fastText classifier trained from your own mail on each of your devices, phones and tablets included (the headers and the start of each text, never attachments), first when you ask, then again by itself once a week while that device charges and is idle; its compact table stays on the device that made it, and travels, sealed, only to a device of yours that does not learn ([Your own spam filter](mail.md#your-own-spam-filter))."
+msgstr "**Un filtre à indésirables à vous** : un classifieur fastText entraîné à partir de vos propres courriels sur chacun de vos appareils, téléphones et tablettes compris (les en-têtes et le début de chaque texte, jamais les pièces jointes), d’abord quand vous le demandez, puis de lui-même une fois par semaine pendant que cet appareil charge et reste inactif ; sa table compacte reste sur l’appareil qui l’a faite, et ne voyage, scellée, que vers un appareil à vous qui n’apprend pas ([Votre filtre à indésirables](mail.md#your-own-spam-filter))."
+
+#. item
+#: docs/guide/technical.md:14
+msgid "**Attachments scanned before they open**, by your system's antivirus: ClamAV on Linux and macOS, Microsoft Defender (through AMSI) on Windows. Programs never open from a mail, and on Windows and macOS the files you open or save carry the system's mark that they came from the Internet."
+msgstr "**Les pièces jointes analysées avant de s’ouvrir**, par l’antivirus de votre système : ClamAV sur Linux et macOS, Microsoft Defender (par AMSI) sur Windows. Un programme ne s’ouvre jamais depuis un courriel, et sous Windows et macOS les fichiers que vous ouvrez ou enregistrez portent la marque du système qui dit qu’ils viennent d’Internet."
+
+#. item
+#: docs/guide/technical.md:15
+msgid "**HTML mail made safe**: nothing remote loads, ever, and nothing runs; links show their address before they open."
+msgstr "**Les courriels HTML rendus sûrs** : rien de distant ne se charge, jamais, et rien ne s’exécute ; un lien montre son adresse avant de s’ouvrir."
+
+#. item
+#: docs/guide/technical.md:16
+msgid "**Hard authentication**, so that letters can come back to mail, sealed, and logins stop living in your memory:"
+msgstr "**Une authentification forte**, pour que les courriers reviennent au courriel, scellés, et que les identifiants cessent de vivre dans votre mémoire :"
+
+#. item
+#: docs/guide/technical.md:17
+msgid "your OpenPGP key on a security key (any OpenPGP card: a YubiKey, a Nitrokey…): the card itself signs and decrypts, so your private key never enters your device; its PIN never written or logged. On a computer, and on a phone or a tablet held against it (NFC) or plugged into its USB-C port, tested there against a stand-in card so far;"
+msgstr "votre clé OpenPGP sur une clé de sécurité (toute carte OpenPGP : une YubiKey, une Nitrokey…) : la carte elle-même signe et déchiffre, et votre clé privée n’entre jamais dans votre appareil ; son code PIN n’est jamais écrit ni journalisé. Sur un ordinateur, et sur un téléphone ou une tablette, tenue contre son dos (NFC) ou branchée sur son port USB-C, testée là avec une carte de remplacement pour l’instant ;"
+
+#. item
+#: docs/guide/technical.md:18
+msgid "on computers, FIDO2 and WebAuthn security keys, and the passkeys kept on them, in the sites you keep, with the PIN asked in Sioul's own dialog;"
+msgstr "sur les ordinateurs, les clés de sécurité FIDO2 et WebAuthn, et les clés d’accès qu’elles gardent, dans les sites que vous gardez, le code PIN demandé dans la boîte de dialogue de Sioul ;"
+
+#. item
+#: docs/guide/technical.md:19
+msgid "Bitwarden, read by Sioul's own client and never written; on a computer, unlocked with a security key as the second step, or alone as a passkey."
+msgstr "Bitwarden, lu par le client propre à Sioul et jamais écrit ; sur un ordinateur, ouvert avec une clé de sécurité comme deuxième étape, ou avec elle seule comme clé d’accès."
+
+#. item
+#: docs/guide/technical.md:20
+msgid "**OpenPGP**: Sequoia, signing and encrypting as you send, with Autocrypt (keys taken from verified mail only) and the Web Key Directory."
+msgstr "**OpenPGP** : Sequoia, signature et chiffrement à l’envoi, avec Autocrypt (clés prises seulement dans les courriels vérifiés) et le Web Key Directory."
+
+#. item
+#: docs/guide/technical.md:21
+msgid "**Sharing between your devices**, phones and tablets included: each device keeps its own data; a folder that any sync app carries (Nextcloud, Dropbox, Syncthing, Google Drive, OneDrive…) passes changes between them, each device writing only its own file, sealed end to end (XChaCha20-Poly1305, the key made from your passphrase by Argon2id and kept in each device's keyring). Notes and papers travel file by file; earlier versions are kept on each device. No server of ours. [How it works, and what it protects](sharing.md)."
+msgstr "**Partage entre vos appareils**, téléphones et tablettes compris : chaque appareil garde ses propres données ; un dossier que transporte n’importe quelle application de synchronisation (Nextcloud, Dropbox, Syncthing, Google Drive, OneDrive…) fait passer les changements entre eux, chaque appareil n’écrivant que son propre fichier, scellé de bout en bout (XChaCha20-Poly1305, la clé tirée de votre phrase de passe par Argon2id et gardée dans le trousseau de chaque appareil). Les notes et les papiers voyagent fichier par fichier ; les versions précédentes sont gardées sur chaque appareil. Aucun serveur à nous. [Comment cela marche, et ce que cela protège](sharing.md)."
+
+#. item
+#: docs/guide/technical.md:22
+msgid "**AI agents**, only if you connect one: `sioul mcp` serves an agent what Sioul keeps on this device, through the Model Context Protocol. It never sends or pays, and deletes nothing but an event, a task or a money record of your own that you asked it to, with Undo in the window; one-time codes and bank, card and social security numbers are masked, your health and each person you did not open kept from it; each call is logged by the addresses of what was given, never its words ([Using an AI agent](ai-agent.md))."
+msgstr "**Agents d’IA**, seulement si vous en branchez un : `sioul mcp` sert à un agent ce que Sioul garde sur cet appareil, par le Model Context Protocol. Il n’envoie et ne paie jamais rien, et ne supprime qu’un événement, une tâche ou un mouvement d’argent à vous que vous lui demandez de supprimer, avec Annuler dans la fenêtre ; les codes à usage unique et les numéros de compte, de carte et de sécurité sociale sont masqués, votre santé et chaque proche que vous n’avez pas ouvert lui restent fermés ; chaque appel est noté par les adresses de ce qui a été donné, jamais par ses mots ([Avec un agent d’IA](ai-agent.md))."
+
+#. item
+#: docs/guide/technical.md:23
+msgid "**Open standards and plain files**: IMAP, SMTP, CalDAV and CardDAV, tasks tied with RFC 9253's kinds of ties, written in lines of Sioul's own that servers keep, Maildir, TOML, and notes in Markdown, fully compatible with Obsidian vaults (wikilinks, embeds, tags, front matter, aliases) and with Nextcloud Notes (`.txt` or `.md`, categories as folders). What works with what, feature by feature, and how far each was tested: [Works with](compatibility.md)."
+msgstr "**Normes ouvertes et fichiers simples** : IMAP, SMTP, CalDAV et CardDAV, tâches liées avec les types de liens de la RFC 9253, écrits dans des lignes propres à Sioul que les serveurs gardent, Maildir, TOML, et des notes en Markdown, entièrement compatibles avec les coffres Obsidian (liens wiki, images incluses, étiquettes, en-têtes, alias) et avec Nextcloud Notes (`.txt` ou `.md`, catégories en dossiers). Ce qui fonctionne avec quoi, fonction par fonction, et jusqu’où chaque chose a été essayée : [Fonctionne avec](compatibility.md)."
+
+#. item
+#: docs/guide/technical.md:24
+msgid "**Free software**, under the GPL-3.0-or-later licence, written in Rust, with a Qt 6 window."
+msgstr "**Logiciel libre**, sous licence GPL-3.0-or-later, écrit en Rust, avec une fenêtre Qt 6."

@@ -1,0 +1,177 @@
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Sioul website\n"
+"Language: fr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#. front:description
+#: docs/guide/second-device.md:2
+msgctxt "front:description"
+msgid "A second device with Sioul - what keeps your phone, tablet and computers in step, how to start sharing on the first one and join from the next, and what to expect. Sealed end to end, through a folder your own sync carries, with no server of ours."
+msgstr "Un deuxième appareil avec Sioul : ce qui tient votre téléphone, votre tablette et vos ordinateurs accordés, comment commencer le partage sur le premier et rejoindre depuis le suivant, et à quoi vous attendre. Scellé de bout en bout, par un dossier que votre propre synchronisation porte, sans aucun serveur à nous."
+
+#. heading
+#: docs/guide/second-device.md:5
+msgid "A second device"
+msgstr "Un deuxième appareil"
+
+#. paragraph
+#: docs/guide/second-device.md:7
+msgid "A first day is lived on one device. When a second one comes (a phone beside a computer, a laptop beside the desk), this page brings it in step. Each device keeps all of its data and works without the others; three things keep them in step, each in its own way."
+msgstr "Une première journée se vit sur un seul appareil. Quand un deuxième arrive (un téléphone à côté d’un ordinateur, un portable à côté du bureau), cette page l’accorde aux autres. Chaque appareil garde toutes ses données et fonctionne sans les autres ; trois choses les tiennent accordés, chacune à sa façon."
+
+#. cell
+#: docs/guide/second-device.md:9
+msgctxt "table: What"
+msgid "What"
+msgstr "Quoi"
+
+#. cell
+#: docs/guide/second-device.md:9
+msgctxt "table: What"
+msgid "How it reaches your other devices"
+msgstr "Comment cela parvient à vos autres appareils"
+
+#. cell
+#: docs/guide/second-device.md:11
+msgctxt "column: What"
+msgid "Mail, contacts, events and tasks"
+msgstr "Les courriels, les contacts, les événements et les tâches"
+
+#. cell
+#: docs/guide/second-device.md:11
+msgctxt "column: How it reaches your other devices"
+msgid "through their own servers, as with any program"
+msgstr "par leurs propres serveurs, comme avec n’importe quel logiciel"
+
+#. cell
+#: docs/guide/second-device.md:12
+msgctxt "column: What"
+msgid "What Sioul keeps on the device: your settings, your accounts (never their passwords), your hours, who may reach you, the ties between things, drafts, and its own lists (projects, budgets…)"
+msgstr "Ce que Sioul garde sur l’appareil : vos paramètres, vos comptes (jamais leurs mots de passe), vos heures, qui peut vous joindre, les liens entre les choses, les brouillons, et ses propres listes (projets, budgets…)"
+
+#. cell
+#: docs/guide/second-device.md:12
+msgctxt "column: How it reaches your other devices"
+msgid "through Sioul's **sharing**: a folder that carries sealed changes"
+msgstr "par le **partage** de Sioul : un dossier qui porte des changements scellés"
+
+#. cell
+#: docs/guide/second-device.md:13
+msgctxt "column: What"
+msgid "Your notes folder"
+msgstr "Votre dossier de notes"
+
+#. cell
+#: docs/guide/second-device.md:13
+msgctxt "column: How it reaches your other devices"
+msgid "by its own sync app, or through the sharing once you switch it on"
+msgstr "par sa propre application de synchronisation, ou par le partage une fois que vous l’activez"
+
+#. paragraph
+#: docs/guide/second-device.md:15
+msgid "A sync app you already use carries the sharing folder (Nextcloud, Dropbox, Syncthing, Google Drive, OneDrive or another), or Sioul carries it itself when you have a Nextcloud account. Every change is encrypted on your device before it is written there, with a key made from a passphrase you choose: the folder and its server can read nothing. There is no server of ours."
+msgstr "Une application de synchronisation que vous utilisez déjà porte le dossier du partage (Nextcloud, Dropbox, Syncthing, Google Drive, OneDrive, ou une autre), ou bien Sioul le porte lui-même quand vous avez un compte Nextcloud. Chaque changement est chiffré sur votre appareil avant d’y être écrit, avec une clé faite d’une phrase de passe que vous choisissez : le dossier et son serveur ne peuvent rien lire. Il n’y a aucun serveur à nous."
+
+#. heading
+#: docs/guide/second-device.md:17
+msgid "On the first device: start sharing"
+msgstr "Sur le premier appareil : commencer le partage"
+
+#. item
+#: docs/guide/second-device.md:19
+msgid "Open **Settings ▸ Sharing**, and find **Between your devices**."
+msgstr "Ouvrez **Paramètres ▸ Partage**, et trouvez **Entre vos appareils**."
+
+#. item
+#: docs/guide/second-device.md:20
+msgid "**Folder**: choose a folder inside the one your sync app carries, such as a new folder `Sioul` in your Nextcloud folder. With a Nextcloud account in Sioul, you can choose **Sioul keeps it in step with your Nextcloud itself** instead, and need no sync app."
+msgstr "**Dossier** : choisissez un dossier dans celui que votre application de synchronisation porte, par exemple un nouveau dossier `Sioul` dans votre dossier Nextcloud. Avec un compte Nextcloud dans Sioul, vous pouvez choisir à la place **Sioul le tient à jour avec votre Nextcloud**, sans application de synchronisation."
+
+#. item
+#: docs/guide/second-device.md:21
+msgid "**Passphrase**, then **Once more**: a few words you will not forget, at least 12 characters."
+msgstr "**Phrase de passe**, puis **Encore une fois** : quelques mots que vous n’oublierez pas, au moins 12 caractères."
+
+#. item
+#: docs/guide/second-device.md:22
+msgid "**Share**."
+msgstr "**Partager**."
+
+#. title
+#: docs/guide/second-device.md:24
+msgid "A lost passphrase cannot be found again"
+msgstr "Une phrase de passe perdue ne se retrouve pas"
+
+#. paragraph
+#: docs/guide/second-device.md:25
+msgid "It is never sent anywhere, so nobody can recover it for you. If it is lost, stop sharing on every device and start again with a new folder. Nothing on your devices is lost."
+msgstr "Elle n’est jamais envoyée nulle part : personne ne peut donc la retrouver pour vous. Si elle est perdue, arrêtez le partage sur chaque appareil et recommencez avec un nouveau dossier. Rien n’est perdu sur vos appareils."
+
+#. heading
+#: docs/guide/second-device.md:27
+msgid "On the new device: join"
+msgstr "Sur le nouvel appareil : rejoindre"
+
+#. paragraph
+#: docs/guide/second-device.md:29
+msgid "Install Sioul and open it ([Install](install.md)). Its Porch offers **Join your other devices**, with three ways in:"
+msgstr "Installez Sioul et ouvrez-le ([Installer](install.md)). Son Porche propose **Rejoindre vos autres appareils**, par trois chemins :"
+
+#. item
+#: docs/guide/second-device.md:31
+msgid "**Sign in to Murena**, or **Sign in to another Nextcloud**: your Nextcloud's own sign-in page opens in your browser, and Sioul then finds your sharing folder there."
+msgstr "**Se connecter à Murena**, ou **Se connecter à un autre Nextcloud** : la page de connexion de votre Nextcloud s’ouvre dans votre navigateur, puis Sioul y trouve votre dossier de partage."
+
+#. item
+#: docs/guide/second-device.md:32
+msgid "**I use a sync app's folder**: choose the same folder, as your sync app shows it on this device."
+msgstr "**J’utilise une application de synchronisation** : choisissez le même dossier, tel que votre application de synchronisation le montre sur cet appareil."
+
+#. paragraph
+#: docs/guide/second-device.md:34
+msgid "Type your passphrase, once, and choose **Join**. A first exchange brings your settings, your accounts and your hours. Passwords never travel: **Still to sign in on this device** lists the accounts that ask for theirs, mail mostly. Give each its password in **Accounts**."
+msgstr "Tapez votre phrase de passe, une fois, et choisissez **Rejoindre**. Un premier échange apporte vos paramètres, vos comptes et vos heures. Les mots de passe ne voyagent jamais : **Reste à vous connecter sur cet appareil** liste les comptes qui demandent le leur, les courriels surtout. Donnez à chacun son mot de passe dans **Comptes**."
+
+#. paragraph
+#: docs/guide/second-device.md:36
+msgid "On a computer that shares already, **Add a device**, in the same panel, says what the new device needs."
+msgstr "Sur un ordinateur qui partage déjà, **Ajouter un appareil**, dans le même panneau, dit ce dont le nouvel appareil a besoin."
+
+#. heading
+#: docs/guide/second-device.md:38
+msgid "What to expect"
+msgstr "À quoi vous attendre"
+
+#. item
+#: docs/guide/second-device.md:40
+msgid "**Your rules follow you.** Hours, who may reach you and do-not-disturb set on one device hold on the others, usually within minutes."
+msgstr "**Vos règles vous suivent.** Les heures, qui peut vous joindre et le « ne pas déranger » réglés sur un appareil valent sur les autres, le plus souvent en quelques minutes."
+
+#. item
+#: docs/guide/second-device.md:41
+msgid "**Each device chooses what travels from it**, part by part, under **What travels from this device** ([What travels from this device](sharing.md#what-travels-from-this-device))."
+msgstr "**Chaque appareil choisit ce qui voyage depuis lui**, partie par partie, sous **Ce qui voyage depuis cet appareil** ([Ce qui voyage depuis cet appareil](sharing.md#what-travels-from-this-device))."
+
+#. item
+#: docs/guide/second-device.md:42
+msgid "**Update your devices together when you can.** Devices on different versions go on sharing, but a part whose form is newer than a device can read waits on that device until it is updated ([Devices on different versions](sharing.md#devices-on-different-versions))."
+msgstr "**Mettez vos appareils à jour ensemble quand vous le pouvez.** Des appareils sur des versions différentes continuent de partager, mais une partie dont la forme est plus récente que ce qu’un appareil sait lire attend sur cet appareil jusqu’à sa mise à jour ([Des appareils sur des versions différentes](sharing.md#devices-on-different-versions))."
+
+#. item
+#: docs/guide/second-device.md:43
+msgid "**On Android**, a sync app often brings changes only every half hour. Where the folder is on your Nextcloud, Sioul reads your other devices' news there itself: each minute while it is on the screen or another of your devices is in use, and otherwise every few minutes in the background."
+msgstr "**Sur Android**, une application de synchronisation n’apporte souvent les changements que toutes les demi-heures. Quand le dossier est sur votre Nextcloud, Sioul y lit lui-même les nouvelles de vos autres appareils : chaque minute tant qu’il est à l’écran ou qu’un autre de vos appareils est utilisé, et sinon toutes les quelques minutes en arrière-plan."
+
+#. item
+#: docs/guide/second-device.md:44
+msgid "**A phone is not a computer.** What comes on a phone, and what only a computer tells, is in [On a phone or a tablet](first-steps.md#on-a-phone)."
+msgstr "**Un téléphone n’est pas un ordinateur.** Ce qui vient sur un téléphone, et ce que seul un ordinateur dit, se trouve dans [Sur un téléphone ou une tablette](first-steps.md#on-a-phone)."
+
+#. paragraph
+#: docs/guide/second-device.md:46
+msgid "More: [Sharing between your devices](sharing.md), which also says what the sharing protects and what it cannot hide."
+msgstr "La suite : [Partager entre vos appareils](sharing.md), qui dit aussi ce que le partage protège et ce qu’il ne peut cacher."

@@ -1,0 +1,1534 @@
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Sioul website\n"
+"Language: fr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#. front:description
+#: docs/guide/budgets.md:2
+msgctxt "front:description"
+msgid "Budgets, reserves and bank accounts in Sioul - each account until its next income and each budget in words, never in red; payments read from mail, your bank's export files read on your device, what is coming week by week, and your contracts with their notice deadlines."
+msgstr "Budgets, réserves et comptes bancaires dans Sioul – chaque compte jusqu’à sa prochaine entrée et chaque budget en mots, jamais en rouge ; les paiements lus dans les courriels, les fichiers d’export de votre banque lus sur votre appareil, ce qui arrive semaine par semaine, et vos contrats avec leurs dates de préavis."
+
+#. heading
+#: docs/guide/budgets.md:5
+msgid "Budgets and bank accounts"
+msgstr "Les budgets et les comptes bancaires"
+
+#. heading
+#: docs/guide/budgets.md:7
+msgid "In short"
+msgstr "En bref"
+
+#. paragraph
+#: docs/guide/budgets.md:9
+msgid "Money comes and goes by mail: invoices, receipts, payment notices, payouts, tax notices. Budgets tells you where your money stands, in sentences, and keeps three things apart:"
+msgstr "L’argent va et vient par courriel : factures, reçus, avis de paiement, versements, avis d’impôt. La page Budgets vous dit où en est votre argent, en phrases, et sépare trois choses :"
+
+#. item
+#: docs/guide/budgets.md:11
+msgid "**bank accounts**, where the money is: a current account, PayPal, Stripe;"
+msgstr "les **comptes bancaires**, là où est l’argent : un compte courant, PayPal, Stripe ;"
+
+#. item
+#: docs/guide/budgets.md:12
+msgid "**reserves**, where it is set aside: savings accounts;"
+msgstr "les **réserves**, là où il est mis de côté : un Livret A, une assurance vie ;"
+
+#. item
+#: docs/guide/budgets.md:13
+msgid "**budgets**, what it is for: your duties (rent, energy, food), your leisure, your work, a project."
+msgstr "les **budgets**, ce à quoi il sert : vos charges (loyer, énergie, courses), vos loisirs, votre travail, un projet."
+
+#. paragraph
+#: docs/guide/budgets.md:15
+msgid "Sioul reads your bank's export files and the mail about payments, holds them against the payments you expect, and opens with each account until its next income: whether it holds every payment, what is left for everyday spending, its lowest point. It says calmly when a payment did not leave, or when an account may not hold the next one, early enough to move money. It never connects to your bank, never shows red, and never shows offers."
+msgstr "Sioul lit les fichiers d’export de votre banque et les courriels qui parlent de paiements, les compare aux paiements que vous attendez, et commence par chaque compte jusqu’à sa prochaine entrée : s’il couvre chaque paiement, ce qui reste à vivre, son point le plus bas. Il dit calmement quand un paiement n’est pas sorti, ou quand un compte risque de ne pas tenir le suivant, assez tôt pour virer de l’argent. Il ne se connecte jamais à votre banque, ne montre jamais de rouge, et ne montre jamais d’offres."
+
+#. paragraph
+#: docs/guide/budgets.md:17
+msgid "Each payment keeps what the payer paid, the fees kept on the way, and what reached your account. The page has five tabs: **Overview**, which it always opens on and which follows your hours; **Budgets**, every budget, then your reserves, your bank accounts and your contracts; **Movements**, every movement, newest first; **From mail**, every mail about money you kept; **Invoices**, every invoice and draft you made ([Time and invoices](time.md#invoices)). On a phone, slide the row of tabs sideways to reach the last ones."
+msgstr "Chaque paiement garde ce que le payeur a payé, les frais pris en chemin et ce qui est arrivé sur votre compte. La page a cinq onglets : **Aperçu**, sur lequel elle s’ouvre toujours et qui suit vos heures ; **Budgets**, chaque budget, puis vos réserves, vos comptes bancaires et vos contrats ; **Mouvements**, chaque mouvement, du plus récent au plus ancien ; **Courriels**, chaque courriel qui parle d’argent que vous avez gardé ; **Factures**, chaque facture et chaque brouillon que vous avez faits ([Le temps et les factures](time.md#invoices)). Sur un téléphone, faites glisser la ligne des onglets de côté pour atteindre les derniers."
+
+#. paragraph
+#: docs/guide/budgets.md:20
+msgid ""
+"  [![The Budgets page, \"Budgets, November 2026\", with its area filter and New budget: the main account in sentences (until the next income, whether it holds every payment, what is left for everyday spending and a day, the lowest point), its balance ahead as a step line, then each budget in words: what is paid, what is still to come, what is left of the food, how its month should end.](../assets/screens/budgets.png){ loading=lazy }](../assets/screens/budgets.png \"Open the picture at full size\")\n"
+"  <figcaption>Each account until its next income, each budget in words.</figcaption>"
+msgstr ""
+"  [![La page Budgets, « Budgets, novembre 2026 », avec son filtre par domaine et Nouveau budget : le compte principal en phrases (jusqu’à la prochaine entrée, s’il couvre chaque paiement, le reste à vivre et par jour, le point le plus bas), son solde à venir en marches d’escalier, puis chaque budget en mots : ce qui est payé, ce qui est encore à venir, ce qui reste pour les courses, comment son mois devrait finir.](../assets/screens/budgets.png){ loading=lazy }](../assets/screens/budgets.png \"Ouvrir l’image en grand\")\n"
+"  <figcaption>Chaque compte jusqu’à sa prochaine entrée, chaque budget en mots.</figcaption>"
+
+#. heading
+#: docs/guide/budgets.md:24
+msgid "Protected by default"
+msgstr "Protégé par défaut"
+
+#. item
+#: docs/guide/budgets.md:26
+msgid "**Sioul never logs in to your bank** and holds no bank password: you download your bank's file, and Sioul reads it on your device."
+msgstr "**Sioul ne se connecte jamais à votre banque** et ne garde aucun mot de passe bancaire : vous téléchargez le fichier de votre banque, et Sioul le lit sur votre appareil."
+
+#. item
+#: docs/guide/budgets.md:27
+msgid "**Your budgets, your bank's movements and your contracts are plain files** on your device, in Sioul's own folder; until you move Sioul's lists there, they are in your notes folder ([Where Sioul keeps its lists](sharing.md#where-sioul-keeps-its-lists)). There is no server of Sioul's."
+msgstr "**Vos budgets, les mouvements de votre banque et vos contrats sont des fichiers lisibles** sur votre appareil, dans le propre dossier de Sioul ; tant que vous n’y avez pas déplacé les listes de Sioul, ils sont dans votre dossier de notes ([Où Sioul garde ses listes](sharing.md#where-sioul-keeps-its-lists)). Il n’y a pas de serveur de Sioul."
+
+#. item
+#: docs/guide/budgets.md:28
+msgid "**Between your devices**, they travel sealed through Sioul's sharing, in its part **Projects and money**: the folder and its server can read nothing of them. Before the move, your notes folder's own sync may carry them instead ([Sharing](sharing.md))."
+msgstr "**Entre vos appareils**, ils voyagent scellés par le partage de Sioul, dans sa partie **Projets et argent** : le dossier et son serveur n’en peuvent rien lire. Avant le déplacement, la synchronisation de votre dossier de notes peut les transporter à sa place ([Le partage](sharing.md))."
+
+#. item
+#: docs/guide/budgets.md:29
+msgid "**Mail is read as a payment only once it passed Sioul's checks**: forged mail, spam, a sender borrowing a bank's or a shop's name, and blocked senders are never read as payments. A payment from someone new and not verified says to check it first: a fake \"your payment\" is a common trick."
+msgstr "**Un courriel n’est lu comme un paiement qu’après avoir passé les vérifications de Sioul** : les courriels falsifiés, les indésirables, un expéditeur qui emprunte le nom d’une banque ou d’une boutique, et les expéditeurs bloqués ne sont jamais lus comme des paiements. Un paiement venu de quelqu’un de nouveau et non vérifié demande de vérifier d’abord : un faux « votre paiement » est une ruse courante."
+
+#. item
+#: docs/guide/budgets.md:30
+msgid "**An AI agent**, only if you connect one, reads what you opened to it of your budgets, your movements and the mail about money, writes the record of a movement only when you ask, never moves money, and sees account numbers masked ([With an AI agent](#with-an-ai-agent))."
+msgstr "**Un agent d’IA**, seulement si vous en connectez un, lit ce que vous lui avez ouvert de vos budgets, de vos mouvements et des courriels qui parlent d’argent, n’écrit le relevé d’un mouvement que si vous le demandez, ne déplace jamais d’argent, et voit les numéros de compte masqués ([Avec un agent d’IA](#with-an-ai-agent))."
+
+#. item
+#: docs/guide/budgets.md:31
+msgid "**No offers**, no comparisons, no \"better deals\", no advertising, no analytics."
+msgstr "**Pas d’offres**, pas de comparatifs, pas de « meilleures affaires », pas de publicité, pas de mesure d’audience."
+
+#. heading
+#: docs/guide/budgets.md:33
+msgid "Budgets"
+msgstr "Les budgets"
+
+#. paragraph
+#: docs/guide/budgets.md:35
+msgid "**New budget**:"
+msgstr "**Nouveau budget** :"
+
+#. item
+#: docs/guide/budgets.md:37
+msgid "**Name**."
+msgstr "**Nom**."
+
+#. item
+#: docs/guide/budgets.md:38
+msgid "**Counted by**: the month or the year."
+msgstr "**Compté par** : le mois ou l’année."
+
+#. item
+#: docs/guide/budgets.md:39
+msgid "**Its period starts**: on the 1st, or with an income, your pay or a monthly benefit: from one pay to the next, as you live it."
+msgstr "**Sa période commence** : le 1er, ou avec une entrée, votre salaire ou une prestation mensuelle : d’une paie à la suivante, comme vous la vivez."
+
+#. item
+#: docs/guide/budgets.md:40
+msgid "**Balance to reach** by the end of each period: 0 to break even; more is saving."
+msgstr "**Solde à atteindre** à la fin de chaque période : 0 pour l’équilibre ; au-dessus, c’est de l’épargne."
+
+#. item
+#: docs/guide/budgets.md:41
+msgid "**For**: work, your admin, leisure. It decides the hours the budget is in view ([Hours](hours.md)). None ticked: your admin."
+msgstr "**Pour** : le travail, vos démarches, les loisirs. Cela décide des heures où le budget est en vue ([Les heures](hours.md)). Rien de coché : vos démarches."
+
+#. item
+#: docs/guide/budgets.md:42
+msgid "**Set aside for taxes**, for work: a share of each income, in percent, set aside as it arrives for the declaration, **each month** or **each quarter**. Off until you set it. Paid before the declaration's day, **The same as…** on its row joins it to the bank's line that paid it: counted once, said paid."
+msgstr "**Mettre de côté pour les impôts**, pour le travail : une part de chaque entrée, en pour cent, mise de côté dès son arrivée pour la déclaration, **chaque mois** ou **chaque trimestre**. Rien tant que vous ne la fixez pas. Payée avant le jour de la déclaration, **Le même que…** sur sa ligne la joint à la ligne de la banque qui l’a payée : comptée une fois, dite payée."
+
+#. paragraph
+#: docs/guide/budgets.md:44
+msgid "What a budget did not spend carries over, as an envelope keeps what is left: money set aside in October for a bill due in December is still there in December."
+msgstr "Ce qu’un budget n’a pas dépensé est reporté, comme une enveloppe garde ce qui reste : l’argent mis de côté en octobre pour une facture de décembre est encore là en décembre."
+
+#. heading
+#: docs/guide/budgets.md:46
+msgid "At a glance"
+msgstr "D’un regard"
+
+#. paragraph
+#: docs/guide/budgets.md:48
+msgid "The page opens with each account, in a few sentences, until its next income: \"Until Salary comes in on Saturday 28 November, the account holds every payment. €460 is left for everyday spending, about €25 a day. The lowest point comes on Thursday 26 November, after Rent.\" A client's payment that may come later is said with its doubt (\"If Client A comes in by Friday 20 November, …\"), and so is what the account would do without it, when that changes the answer. With no income expected: \"At your usual pace, the account and Livret A last about 24 weeks.\" One chart shows the balance ahead to the next income, zero dashed; the sentences never need it. Sioul does not sign in to your bank: it reads the exports you take in."
+msgstr "La page commence par chaque compte, en quelques phrases, jusqu’à sa prochaine entrée : « Jusqu’à l’arrivée de Salaire le samedi 28 novembre, le compte couvre chaque paiement. Reste à vivre : 460 €, environ 25 € par jour. Le point le plus bas arrive le jeudi 26 novembre, après Loyer. » Le paiement d’un client qui peut venir plus tard est dit avec son doute (« Si Client A arrive d’ici le vendredi 20 novembre, … »), et ce que ferait le compte sans lui aussi, quand cela change la réponse. Sans entrée attendue : « À votre rythme habituel, le compte et Livret A tiennent environ 24 semaines. » Un seul graphique montre le solde à venir jusqu’à la prochaine entrée, le zéro en tirets ; les phrases n’en ont jamais besoin. Sioul ne se connecte pas à votre banque : il lit les exports que vous prenez."
+
+#. paragraph
+#: docs/guide/budgets.md:50
+msgid "This is **Overview**, the tab the page always opens on, and the only one that follows your hours. Each account says when its bank's file was last read: \"Last bank update: 3 November.\"; once that is older than you usually take them in (a week, until Sioul knows your rhythm), it adds, once: \"Movements since then may be missing.\" What is left for everyday spending is what remains after the payments Sioul knows of, until your next income, from the movements taken in so far: never a promise, nor an allowance. The chart always names its account, \"My bank, until Saturday 28 November\", and the account's name above it chooses another. A work budget that declares says its turnover beside what it sets aside: \"Turnover received this quarter, excluding VAT: €6,940, to declare by 1 February 2027.\""
+msgstr "C’est l’**Aperçu**, l’onglet sur lequel la page s’ouvre toujours, et le seul qui suit vos heures. Chaque compte dit quand le fichier de sa banque a été lu pour la dernière fois : « Dernière mise à jour bancaire : 3 novembre. » ; quand cela date de plus longtemps que vous n’en prenez d’habitude (une semaine, tant que Sioul ne connaît pas votre rythme), il ajoute, une fois : « Des mouvements depuis peuvent manquer. » Le reste à vivre est ce qui reste après les paiements que Sioul connaît, jusqu’à votre prochaine entrée, d’après les mouvements pris jusqu’ici : jamais une promesse, ni une allocation. Le graphique nomme toujours son compte, « Ma banque, jusqu’au samedi 28 novembre », et le nom du compte au-dessus en choisit un autre. Un budget de travail qui déclare dit son chiffre d’affaires à côté de ce qu’il met de côté : « Chiffre d’affaires encaissé ce trimestre, hors TVA : 6 940 €, à déclarer au plus tard le 1er février 2027. »"
+
+#. paragraph
+#: docs/guide/budgets.md:52
+msgid "Each budget then says what remains, in words: \"Paid: Rent, Energy.\" \"Still to come: Phone, €19.99, Thursday 12 November.\" \"Food: €180 left until 27 November.\" Then one sentence about the end of its period, with the savings that cover a gap: \"By 30 November, it should end as planned.\" No percentage, no colour, no bar."
+msgstr "Chaque budget dit ensuite ce qui reste, en mots : « Payé : Loyer, Énergie. » « Encore à venir : Téléphone, 19,99 €, jeudi 12 novembre. » « Courses : reste 180 € jusqu’au 27 novembre. » Puis une phrase sur la fin de sa période, avec l’épargne qui couvre un manque : « D’ici le 30 novembre, il devrait finir comme prévu. » Ni pourcentage, ni couleur, ni barre."
+
+#. paragraph
+#: docs/guide/budgets.md:54
+msgid "**By area**, as in Mail: the filter at the top shows what your hours say (work's budgets in your work hours, admin's in your admin hours, leisure's in your free time, at meals and at night), and you can tick others for a while; **As the hours say** brings them back. On a device you said is for some areas only, the filter starts with those, and its **?** says so ([What each device is for](hours.md#what-each-device-is-for)). What it leaves out is said in a line: \"Work budgets are kept for your work hours.\" An account that would not hold a payment always shows."
+msgstr "**Par domaine**, comme dans Courriels : le filtre en haut montre ce que disent vos heures (les budgets du travail pendant vos heures de travail, ceux des démarches pendant vos heures de démarches, ceux des loisirs pendant votre temps libre, aux repas et la nuit), et vous pouvez en cocher d’autres un moment ; **Selon vos heures** les remet. Sur un appareil que vous avez dit pour certains domaines seulement, le filtre commence par ceux-là, et son **?** le dit ([À quoi sert chaque appareil](hours.md#what-each-device-is-for)). Ce qu’il laisse de côté est dit en une ligne : « Les budgets de travail attendent vos heures de travail. » Un compte qui ne tiendrait pas un paiement s’affiche toujours."
+
+#. heading
+#: docs/guide/budgets.md:56
+msgid "What is coming"
+msgstr "Ce qui arrive"
+
+#. paragraph
+#: docs/guide/budgets.md:58
+msgid "Every payment and every income expected over the next six weeks, or until the income after next, week by week: its day, who, the amount or \"about\", its budget, where it stands (\"expected on…\", \"announced for…\", \"not final yet\", \"if it comes by…\"), and what tells of it, together: the mail's invoice, the letter, the contract, the bank's line. **As a month** lays the same on a calendar beside the list, in a window at least 720 pixels wide: on a computer or a tablet, not on a phone. The past year's unusual spending (a repair, a trip) is counted in the forecast as its own line, about so much a month."
+msgstr "Chaque paiement et chaque entrée attendus sur les six semaines qui viennent, ou jusqu’à l’entrée d’après, semaine par semaine : son jour, qui, le montant ou « environ », son budget, où il en est (« prévu le… », « annoncé pour le… », « pas encore définitif », « s’il arrive d’ici le… »), et ce qui le dit, ensemble : la facture du courriel, le courrier, le contrat, la ligne de la banque. **En mois** pose les mêmes sur un calendrier, à côté de la liste, dans une fenêtre d’au moins 720 pixels de large : sur un ordinateur ou une tablette, pas sur un téléphone. Les dépenses inhabituelles de l’année passée (une réparation, un voyage) sont comptées dans la prévision comme une ligne à part, environ tant par mois."
+
+#. paragraph
+#: docs/guide/budgets.md:60
+msgid "Its **⋮**, on a phone too (a long press or a right click open the same menu): **Where it goes…**, **Split…** between two budgets, **Not the same payment** beside one Sioul thinks is probably the same, **The same as…**, and what tells of it, opened."
+msgstr "Son **⋮**, sur un téléphone aussi (un appui long ou un clic droit ouvrent le même menu) : **Où il va…**, **Répartir…** entre deux budgets, **Pas le même paiement** à côté de celui que Sioul croit sans doute le même, **Le même que…**, et ce qui le dit, ouvert."
+
+#. heading
+#: docs/guide/budgets.md:62
+msgid "A budget, open"
+msgstr "Un budget, ouvert"
+
+#. paragraph
+#: docs/guide/budgets.md:64
+msgid "**Open**, on a budget's card in Overview, or its row in the Budgets tab, opens it on its words and the end of its period, then its balance by **Days**, **Weeks**, **Months** or **Years**, what is planned dotted, and its movements, newest first. The arrows at the top go to the period before and the period after; **Edit** opens its form."
+msgstr "**Ouvrir**, sur la carte d’un budget dans l’Aperçu, ou sa ligne dans l’onglet Budgets, l’ouvre sur ses mots et la fin de sa période, puis sur son solde par **Jours**, **Semaines**, **Mois** ou **Années**, ce qui est prévu en pointillés, et sur ses mouvements, du plus récent au plus ancien. Les flèches en haut mènent à la période d’avant et à la période d’après ; **Modifier** ouvre son formulaire."
+
+#. paragraph
+#: docs/guide/budgets.md:66
+msgid "**Add a movement**: **Once**, or **Recurring** (every month or every year, on a day). An amount is negative for money out (`-650`) and positive for money in (`1200`). For what is spent little by little, such as food, see [Daily spending](#daily-spending)."
+msgstr "**Ajouter un mouvement** : **Une fois**, ou **Régulier** (chaque mois ou chaque année, à un jour donné). Un montant est négatif pour une sortie (`-650`) et positif pour une entrée (`1200`). Pour ce qui se dépense petit à petit, comme les courses, voir [Les dépenses du quotidien](#daily-spending)."
+
+#. paragraph
+#: docs/guide/budgets.md:68
+msgid "A right click on a line you wrote, or a long press on a touch screen: a task, an event or a note made from it, **Link to…** something that exists, **Change this line…**, **Delete this line** (asked once). If the line changed in the file meanwhile (on another device, or by hand), nothing is changed, and Sioul says so: look at it again."
+msgstr "Un clic droit sur une ligne que vous avez écrite, ou un appui long sur un écran tactile : une tâche, un événement ou une note faits à partir d’elle, **Lier à…** quelque chose qui existe, **Modifier cette ligne…**, **Supprimer cette ligne** (avec une confirmation). Si la ligne a changé dans le fichier entre-temps (sur un autre appareil, ou à la main), rien n’est changé, et Sioul le dit : regardez-la de nouveau."
+
+#. paragraph
+#: docs/guide/budgets.md:70
+msgid "A budget can be **For** one of your people (a child's pocket money, an account you keep for a parent you help): chosen in its form, it shows on their page ([Your people](contacts.md#household))."
+msgstr "Un budget peut être **Pour** une personne de vos proches (l’argent de poche d’un enfant, un compte que vous tenez pour un parent que vous aidez) : choisi dans son formulaire, il se montre sur sa page ([Vos proches](contacts.md#household))."
+
+#. paragraph
+#: docs/guide/budgets.md:72
+msgid "**Take this budget out**, in its form, keeps its lines in the file, as they were written; they no longer count."
+msgstr "**Retirer ce budget**, dans son formulaire, garde ses lignes dans le fichier, telles qu’elles ont été écrites ; elles ne comptent plus."
+
+#. heading
+#: docs/guide/budgets.md:74
+msgid "Reserves"
+msgstr "Les réserves"
+
+#. paragraph
+#: docs/guide/budgets.md:76
+msgid "**New reserve**, on the Budgets tab under your budgets: its **Name**, its **Balance** on a day, the amount it should **never** go **below**, and the **days** money asked from it takes **to arrive** (0 for a savings account you can move from at once, longer for others)."
+msgstr "**Nouvelle réserve**, dans l’onglet Budgets, sous vos budgets : son **Nom**, son **Solde** à une date, **Jamais sous** : le montant sous lequel elle ne doit jamais descendre, et **Jours pour arriver** : le temps que met l’argent demandé pour arriver sur votre compte (0 pour un Livret A, dont l’argent arrive tout de suite, une dizaine pour une assurance vie)."
+
+#. paragraph
+#: docs/guide/budgets.md:78
+msgid "Each reserve shows its balance today, the days money asked from it takes to arrive when that is not at once, what moved this month, its balance at the end of the year, how long it lasts at this pace above its floor, and how many weeks of your own spending it covers. **Edit**, on its card, changes it."
+msgstr "Chaque réserve montre son solde aujourd’hui, les jours que met l’argent demandé pour arriver quand ce n’est pas tout de suite, ce qui a bougé ce mois-ci, son solde à la fin de l’année, combien de temps elle tient à ce rythme au-dessus de son plancher, et combien de semaines de vos propres dépenses elle couvre. **Modifier**, sur sa carte, la change."
+
+#. paragraph
+#: docs/guide/budgets.md:80
+msgid "Which reserve covers which budget is written in the budget file: at the end of each period, a budget's shortfall is taken from its reserve."
+msgstr "Quelle réserve couvre quel budget s’écrit dans le fichier des budgets : à la fin de chaque période, ce qui manque à un budget est pris sur sa réserve."
+
+#. heading
+#: docs/guide/budgets.md:82
+msgid "Movements"
+msgstr "Les mouvements"
+
+#. paragraph
+#: docs/guide/budgets.md:84
+msgid "**Movements** lists every movement up to today, newest first, grouped by day (what is still to come is Overview's **What is coming**, or a later day under **Filters**): the search on top (who, your note, the budget, the amount), then each row with its day, who, what moved with its sign, its budget and where it stands in words. **Filters**, folded away, narrow it by account, budget, days, money in or out, amount, and what told of it (the bank, a mail, a recurring payment, your own line); those in use show as words under the search, each with its ×. Like Mail, it starts with the areas your hours say, which the filter by area under the search changes, and a search finds anything, at any hour. There is no running total and no count; a sum shows only when the filters ask a question that has one: \"Money in: €2,340 paid, €2,281 arrived.\""
+msgstr "**Mouvements** liste chaque mouvement jusqu’à aujourd’hui, du plus récent au plus ancien, groupé par jour (ce qui est encore à venir est dans **Ce qui arrive** de l’Aperçu, ou sous **Filtres** avec un jour plus tard) : la recherche en haut (qui, votre note, le budget, le montant), puis chaque ligne avec son jour, qui, ce qui a bougé avec son signe, son budget et où il en est, en mots. **Filtres**, repliés, le restreignent par compte, budget, jours, entrées ou sorties, montant, et ce qui en a parlé (la banque, un courriel, un paiement régulier, votre propre ligne) ; ceux qui servent s’affichent en mots sous la recherche, chacun avec sa ×. Comme dans Courriels, il commence par les domaines que disent vos heures, que le filtre par domaine, sous la recherche, change, et une recherche trouve tout, à toute heure. Pas de total courant ni de compteur ; une somme ne s’affiche que quand les filtres posent une question qui en a une : « Entrées : 2 340 € payés, 2 281 € arrivés. »"
+
+#. paragraph
+#: docs/guide/budgets.md:86
+msgid "A row opened shows everything: what was paid, each fee and where it was read, the day it was paid, what told of it (each opens), what it is tied to, and \"Told on 5 November; changed on 7 November\". Its menu (**⋮**, a long press, a right click): **Change…**, **Where it goes…**, **Split…**, **The same as…**, **Not the same payment**, **Tie to…**, **Its ties**, and its removal. **New movement** sits at the top: who, what arrived or left, the budget, the day, and whether it is still to come; under **What was paid, the fees, a note…**, what the payer paid or the price, its fees, the account, the day it was paid when it reached the account later, and a note. **Tie to…**, on its row, then ties it to a contact, a task or a project."
+msgstr "Une ligne ouverte montre tout : ce qui a été payé, chaque frais et où il a été lu, le jour du paiement, ce qui en a parlé (chacun s’ouvre), ce à quoi il est lié, et « Signalé le 5 novembre ; modifié le 7 novembre ». Son menu (**⋮**, un appui long, un clic droit) : **Modifier…**, **Où il va…**, **Répartir…**, **Le même que…**, **Pas le même paiement**, **Lier à…**, **Ses liens**, et son retrait. **Nouveau mouvement** est en haut : qui, ce qui est arrivé ou parti, le budget, le jour, et s’il est encore à venir ; sous **Ce qui a été payé, les frais, une note…**, ce que le payeur a payé ou le prix, ses frais, le compte, le jour du paiement quand l’argent est arrivé plus tard sur le compte, et une note. **Lier à…**, sur sa ligne, le lie ensuite à un contact, une tâche ou un projet."
+
+#. paragraph
+#: docs/guide/budgets.md:88
+msgid "What can change depends on what the movement is made from, and the form says it:"
+msgstr "Ce qui peut changer dépend de ce dont le mouvement est fait, et le formulaire le dit :"
+
+#. item
+#: docs/guide/budgets.md:90
+msgid "**your own line**: everything; **Delete…**, asked once;"
+msgstr "**votre propre ligne** : tout ; **Supprimer…**, demandé une fois ;"
+
+#. item
+#: docs/guide/budgets.md:91
+msgid "**a recurring payment**: this time's amount and day, its budget, a note; **Not this time** for one month;"
+msgstr "**un paiement régulier** : le montant et le jour de cette fois-ci, son budget, une note ; **Pas cette fois** pour un mois ;"
+
+#. item
+#: docs/guide/budgets.md:92
+msgid "**the bank's line**: its budget, what was paid and its fees, the day paid, a note, who; never its amount nor its day, which are the bank's; **Leave out** for a line of a wrong file;"
+msgstr "**la ligne de la banque** : son budget, ce qui a été payé et ses frais, le jour du paiement, une note, qui ; jamais son montant ni son jour, qui sont ceux de la banque ; **Laisser de côté** pour une ligne d’un mauvais fichier ;"
+
+#. item
+#: docs/guide/budgets.md:93
+msgid "**an invoice you sent**, or **a share set aside for taxes**: changed where they are made, the invoice or the budget."
+msgstr "**une facture que vous avez envoyée**, ou **une part mise de côté pour les impôts** : changées là où elles sont faites, la facture ou le budget."
+
+#. paragraph
+#: docs/guide/budgets.md:95
+msgid "Each change says its effect in one line, \"Home holds €12 more for November 2026.\", with **Undo**. A movement you took out, opened again, says so, with **Put back**."
+msgstr "Chaque changement dit son effet en une ligne, « Maison a 12 € de plus pour novembre 2026. », avec **Annuler**. Un mouvement que vous avez retiré, ouvert de nouveau, le dit, avec **Remettre**."
+
+#. heading
+#: docs/guide/budgets.md:97
+msgid "What was paid, the fees and what arrived"
+msgstr "Ce qui a été payé, les frais et ce qui est arrivé"
+
+#. paragraph
+#: docs/guide/budgets.md:99
+msgid "A payment through PayPal, Stripe, SumUp or a platform such as Malt reaches you less a fee, often later and together with others. Sioul keeps the three amounts, and says the fee inside its payment's row: \"Client A · paid €520 · fees €15.43\". It reads each fee from the most exact record there is: what you wrote, the processor's export, a fee invoice, the mail's own fee line, or a payout's difference. A published rate (PayPal France: 2.90 % plus €0.35) is only used, said \"about\", for what is still to come. When the figures do not add up, the row keeps what arrived and says the fees are not known yet: Sioul never makes one up."
+msgstr "Un paiement par PayPal, Stripe, SumUp ou une plateforme comme Malt vous arrive moins des frais, souvent plus tard et avec d’autres. Sioul garde les trois montants, et dit les frais dans la ligne de leur paiement : « Client A · payé 520 € · frais 15,43 € ». Il lit chaque frais dans le relevé le plus exact qui soit : ce que vous avez écrit, l’export du prestataire, une facture de frais, la ligne de frais du courriel, ou la différence d’un versement. Un tarif publié (PayPal France : 2,90 % plus 0,35 €) ne sert, dit « environ », que pour ce qui doit encore venir. Quand les chiffres ne tombent pas juste, la ligne garde ce qui est arrivé et dit que les frais ne sont pas encore connus : Sioul n’en invente jamais."
+
+#. heading
+#: docs/guide/budgets.md:101
+msgid "Payouts"
+msgstr "Les versements"
+
+#. paragraph
+#: docs/guide/budgets.md:103
+msgid "With PayPal's or Stripe's own export taken in, a payout is a move between your accounts, which says the payments it carried. Without it, the bank's line named by the processor (\"VIR PAYPAL…\") carries the payments its mail told of since the previous one, oldest first, as far as its amount goes: \"carries 3 payments\", the difference being their fees. A payment not on your bank yet waits for the next payout. If Sioul paired them wrongly, **Not a payout** undoes it."
+msgstr "Avec l’export de PayPal ou de Stripe pris, un versement est un virement entre vos comptes, qui dit les paiements qu’il regroupe. Sans lui, la ligne de la banque au nom du prestataire (« VIR PAYPAL… ») regroupe les paiements dont ses courriels ont parlé depuis le précédent, les plus anciens d’abord, autant que son montant le permet : « regroupe 3 paiements », la différence étant leurs frais. Un paiement pas encore sur votre banque attend le versement suivant. Si Sioul les a mal appariés, **Pas un versement** le défait."
+
+#. heading
+#: docs/guide/budgets.md:105
+msgid "Mail about money"
+msgstr "Les courriels qui parlent d’argent"
+
+#. paragraph
+#: docs/guide/budgets.md:107
+msgid "**From mail** holds every mail about money you kept, on every address, Sent mail included: invoices received and sent, receipts, payment and payout notices, bills, tax notices, the fee invoices of platforms. Each message is read for money once, ever, on your device, and only when its sender, its subject or its attachment makes money possible. Sioul reads, in English and French, what a message says: a payment received or made, an order, a bill, a refund; the amount, and the fee when it states one; who paid, or was paid. Your bank's notice of a transfer you made is a payment made too: when no other payment fits it, it is offered as *probably* the payment of the one planned line of its amount in the six weeks after it, a bill you paid early."
+msgstr "**Courriels** garde chaque courriel qui parle d’argent que vous avez gardé, sur chaque adresse, les envoyés compris : les factures reçues et envoyées, les reçus, les avis de paiement et de versement, les factures à payer, les avis d’impôt, les factures de frais des plateformes. Chaque courriel est lu pour l’argent une fois, pour toujours, sur votre appareil, et seulement quand son expéditeur, son objet ou sa pièce jointe rend l’argent possible. Sioul lit, en français et en anglais, ce que dit un courriel : un paiement reçu ou fait, une commande, une facture, un remboursement ; le montant, et les frais quand il les donne ; qui a payé, ou qui a été payé. L’avis de votre banque pour un virement que vous avez fait est aussi un paiement fait : quand aucun autre paiement ne lui correspond, il est proposé comme *sans doute* le paiement de la seule ligne prévue de son montant dans les six semaines qui le suivent, une facture payée en avance."
+
+#. paragraph
+#: docs/guide/budgets.md:109
+msgid "Newest first, the search on top and the filters folded away, as in Movements, each row says what became of it: *the same payment as* a movement already counted (a bill and its debit, a receipt and its card payment, which the message joins by itself, or *probably* so when Sioul is not sure); *part of* a payout; *counted* in a budget; *not counted*, as you said; or *not tied to any movement*, with **Add** and **Not a payment**. Tied or not is a filter of its own, never the default, never counted. **Not a payment** also stops counting mail of the same kind from that sender (its subject, its numbers aside), said once on its row with **Count it again**. When the mail of a payment names one of your contacts, it is tied to them. A line from someone new and not verified says to check it is genuine first, and joins nothing by itself. Forged mail, spam and blocked senders are never read as payments. An amount in another currency is marked \"to convert\": Sioul does not convert it yet."
+msgstr "Du plus récent au plus ancien, la recherche en haut et les filtres repliés, comme dans Mouvements, chaque ligne dit ce qu’il est devenu : *le même paiement que* un mouvement déjà compté (une facture et son prélèvement, un reçu et son paiement par carte, que le courriel rejoint de lui-même, ou *sans doute* le même quand Sioul n’en est pas sûr) ; *fait partie* d’un versement ; *compté* dans un budget ; *pas compté*, comme vous l’avez dit ; ou *lié à aucun mouvement*, avec **Ajouter** et **Pas un paiement**. Lié ou non est un filtre à part, jamais celui par défaut, jamais compté. **Pas un paiement** cesse aussi de compter les courriels du même type de cet expéditeur (son objet, ses nombres mis à part), dit une fois sur sa ligne avec **Le compter à nouveau**. Quand le courriel d’un paiement nomme l’un de vos contacts, il lui est lié. Une ligne venue d’un expéditeur nouveau et non vérifié demande de vérifier d’abord que le courriel est authentique, et ne rejoint rien d’elle-même. Les courriels falsifiés, les indésirables et les expéditeurs bloqués ne sont jamais lus comme des paiements. Un montant dans une autre monnaie est marqué « à convertir » : Sioul ne le convertit pas encore."
+
+#. paragraph
+#: docs/guide/budgets.md:111
+msgid "**A payment…**, in a message's menu, in Mail's list and on a paper letter's card, turns any message or letter into a payment, whatever Sioul read in it: a short form filled from what it says (who, the amount, the day), any budget. The message or the letter stays its source. A payment a message tells is counted once: added again, from another view, by an AI agent or on another of your devices, it stays one line, and Sioul says it is counted already; another part of it, another amount or another day, is a line of its own."
+msgstr "**Un paiement…**, dans le menu d’un courriel, dans la liste de Courriels et sur la carte d’un courrier papier, fait de n’importe quel courriel ou courrier un paiement, quoi que Sioul y ait lu : un court formulaire rempli de ce qu’il dit (qui, le montant, le jour), n’importe quel budget. Le courriel ou le courrier en reste la source. Un paiement qu’un courriel annonce est compté une fois : ajouté de nouveau, depuis une autre vue, par un agent d’IA ou sur un autre de vos appareils, il reste une seule ligne, et Sioul dit qu’il est déjà compté ; une autre partie, un autre montant ou un autre jour, est une ligne à part."
+
+#. paragraph
+#: docs/guide/budgets.md:113
+msgid "Rules in the budget file can send a sender's or a word's payments to a budget by themselves."
+msgstr "Des règles dans le fichier des budgets peuvent envoyer d’elles-mêmes vers un budget les paiements d’un expéditeur, ou ceux qui portent un mot."
+
+#. heading
+#: docs/guide/budgets.md:115
+msgid "The declaration"
+msgstr "La déclaration"
+
+#. paragraph
+#: docs/guide/budgets.md:117
+msgid "**For the declaration**, in Movements or in Invoices, shows your books for one declaration's period, once a work budget sets money aside for taxes (or says how often it declares) or once you issued an invoice: all your invoices and every work budget that declares, together. On the Porch, **Open the declaration** on a declaration's row opens it at that period. The arrows go to the period before and the period after; **Back** returns to the movements, or to Invoices when you came from there. From the top:"
+msgstr "**Pour la déclaration**, dans Mouvements ou dans Factures, montre vos livres pour la période d’une déclaration, dès qu’un budget de travail met de côté pour les impôts (ou dit à quel rythme il déclare) ou dès que vous avez émis une facture : toutes vos factures et chaque budget de travail qui déclare, ensemble. Sur le Porche, **Ouvrir la déclaration** sur la ligne d’une déclaration l’ouvre à cette période. Les flèches mènent à la période d’avant et à la période d’après ; **Retour** revient aux mouvements, ou à Factures quand vous en venez. De haut en bas :"
+
+#. item
+#: docs/guide/budgets.md:119
+msgid "**What to declare, and by when**: the turnover you received in the quarter or the month, excluding VAT, for each of your activities (each line of an invoice in the activity it is for: a meal served or a night's lodging is a sale for URSSAF, though a service for VAT), with the contributions estimated at URSSAF's rates of the day each payment came, the versement libératoire when you chose it, and the training contribution (CFP): \"From 1 October 2026 to 31 December 2026: €6,940 received excluding VAT, to declare by 1 February 2027.\" A period with nothing received is declared too: \"Nothing received from 1 July 2026 to 30 September 2026: declare €0 by 2 November 2026.\" A payment in another currency waits for what it came to in euros, and says so, never \"€0\": \"$1,000 received: say what it came to in euros.\" A period in which you gave back more than you received declares €0, and says that what went back beyond is not taken off: Sioul carries nothing over to another period. A day that falls on a weekend or on one of France's national public holidays moves to the next working day, as URSSAF moves it. The DES's tenth working day is counted as the customs count it, Saturdays included and public holidays left out: the days of their published calendar. Once you say when your activity started, your first declaration gathers your first months, as URSSAF asks: declaring each month, the month you started and the three after, by the end of the fourth month after it (a start in March: by 31 July); each quarter, the quarter you started and the next (a start in April: by 31 October) ([Settings ▸ Invoices](settings.md#invoices)). Nothing is said of the periods before your books begin: the day you started, else your first invoice or your work budget's first receipt. The contributions are an estimate: URSSAF counts them when you declare, on its own site."
+msgstr "**Quoi déclarer, et pour quand** : le chiffre d’affaires encaissé dans le trimestre ou le mois, hors TVA, pour chacune de vos activités (chaque ligne d’une facture dans l’activité dont elle relève : un repas servi ou une nuit d’hébergement est une vente pour l’URSSAF, même s’il est un service pour la TVA), avec les cotisations estimées aux taux de l’URSSAF du jour où chaque paiement est arrivé, le versement libératoire si vous l’avez choisi, et la contribution à la formation professionnelle (CFP) : « Du 1er octobre 2026 au 31 décembre 2026 : 6 940 € encaissés hors TVA, à déclarer au plus tard le 1er février 2027. » Une période où rien n’a été encaissé se déclare aussi : « Rien d’encaissé du 1er juillet 2026 au 30 septembre 2026 : déclarez 0 € au plus tard le 2 novembre 2026. » Un paiement dans une autre devise attend ce qu’il a donné en euros, et le dit, jamais « 0 € » : « 1 000 $ US reçus : dites ce que cela a donné en euros. » Une période où vous avez rendu plus que vous n’avez encaissé déclare 0 €, et dit que ce qui est reparti au-delà n’est pas déduit : Sioul ne reporte rien sur une autre période. Un jour qui tombe un week-end ou un jour férié national passe au jour ouvré suivant, comme l’URSSAF le décale. Le dixième jour ouvrable de la DES se compte comme la douane le compte, samedis compris et jours fériés exclus : les jours de son calendrier publié. Une fois dit le jour où votre activité a commencé, votre première déclaration regroupe vos premiers mois, comme l’URSSAF le demande : en déclarant chaque mois, le mois où vous avez commencé et les trois suivants, au plus tard à la fin du quatrième mois après lui (un début en mars : au plus tard le 31 juillet) ; chaque trimestre, le trimestre où vous avez commencé et le suivant (un début en avril : au plus tard le 31 octobre) ([Paramètres ▸ Factures](settings.md#invoices)). Rien n’est dit des périodes d’avant le début de vos livres : le jour où vous avez commencé, sinon votre première facture ou la première recette de votre budget de travail. Les cotisations sont une estimation : l’URSSAF les calcule quand vous déclarez, sur son propre site."
+
+#. item
+#: docs/guide/budgets.md:120
+msgid "**Money paid back**: a refund on a credit note counts with the money it gives back, the invoice's latest payment first: a refund of €1,000 on an invoice paid €900 in September and €100 in October gives back October's €100 first, then €900 of September's. Each part counts with its own payment. Paid back in the same period as that money, it lowers that period. Paid back later, it lowers the period the money came in, as long as that period is not declared: not said **Declared**, and its day to declare by not passed. After, it lowers no period, and the declaration of the refund's own period says to correct the one you made: \"URSSAF's sheet says to correct the declaration already made for that money (Third quarter 2026): €300 excluding VAT given back on 8 October 2026, counted in no period here.\" This follows URSSAF's sheet on turnover as a search summary gave it: check it with URSSAF before you rely on it ([Why it works this way](#why-it-works-this-way))."
+msgstr "**L’argent rendu** : un remboursement sur un avoir compte avec l’argent qu’il rend, le dernier paiement de la facture d’abord : un remboursement de 1 000 € sur une facture payée 900 € en septembre et 100 € en octobre rend d’abord les 100 € d’octobre, puis 900 € de ceux de septembre. Chaque part compte avec son propre paiement. Rendu dans la même période que cet argent, il baisse cette période. Rendu plus tard, il baisse la période où l’argent est arrivé, tant que cette période n’est pas déclarée : pas dite **Déclarée**, et son jour pour déclarer pas passé. Après, il ne baisse aucune période, et la déclaration de sa propre période dit de corriger celle que vous avez faite : « La fiche de l’Urssaf dit de corriger la déclaration déjà faite pour cet argent (Troisième trimestre 2026) : 300 € hors TVA rendus le 8 octobre 2026, comptés dans aucune période ici. » Cela suit la fiche de l’URSSAF sur le chiffre d’affaires telle qu’un résumé de recherche l’a donnée : vérifiez-la auprès de l’URSSAF avant de vous y fier ([Pourquoi cela marche ainsi](#why-it-works-this-way))."
+
+#. item
+#: docs/guide/budgets.md:121
+msgid "**When you are liable for VAT**: the VAT you collected, month by month (or quarter by quarter, as you set it) and rate by rate: on the payments you received for services, on the invoice's day for goods, and for services too when you chose VAT on debits. \"Sioul prepares your VAT return; it files nothing.\""
+msgstr "**Quand vous êtes redevable de la TVA** : la TVA collectée, mois par mois (ou trimestre par trimestre, si vous l’avez réglé ainsi) et taux par taux : sur les paiements reçus pour des services, au jour de la facture pour des biens, et pour des services aussi quand vous avez opté pour les débits. « Sioul prépare votre déclaration de TVA ; il ne dépose rien. »"
+
+#. item
+#: docs/guide/budgets.md:122
+msgid "**Services to businesses in other EU countries**: the declaration of each month (DES), with the invoices it covers and its day ([The Porch](porch.md#the-sections))."
+msgstr "**Les services à des entreprises d’autres pays de l’UE** : la déclaration de chaque mois (DES), avec les factures qu’elle couvre et son jour ([Le Porche](porch.md#the-sections))."
+
+#. item
+#: docs/guide/budgets.md:123
+msgid "**The quarter's and the year's totals**, until the day shown while the period runs (\"Fourth quarter 2026, until 31 October 2026: €2,080 received.\"), and this year, **where each threshold stands**: \"€30,100 counted this year against the VAT franchise's threshold for services, €37,500.\" Nearing it and passing it are each said once; what asks you to do something (VAT from today or from 1 January, the micro regime's end) stays until it is done ([What reaches you](notifications.md#sioul-s-own))."
+msgstr "**Les totaux du trimestre et de l’année**, jusqu’au jour montré tant que la période court (« Quatrième trimestre 2026, jusqu’au 31 octobre 2026 : 2 080 € encaissés. »), et cette année, **où en est chaque seuil** : « 30 100 € comptés cette année pour le seuil de la franchise en base de TVA pour les services, 37 500 €. » L’approcher et le dépasser se disent chacun une fois ; ce qui vous demande de faire quelque chose (la TVA dès aujourd’hui ou à partir du 1er janvier, la fin du régime micro) reste jusqu’à ce que ce soit fait ([Ce qui vous joint](notifications.md#sioul-s-own))."
+
+#. item
+#: docs/guide/budgets.md:124
+msgid "**Declared**: once a declaration's period is over, and each month's DES too, the view shows **Declared**. Press it when you have declared on URSSAF's site (or the customs' for the DES): the status line says \"Marked as declared.\", with **Undo**, and the line then reads \"Declaration: Fourth quarter 2026, declared on 3 February 2027\", with **Not declared** if you pressed it too soon, which has **Undo** too. It is your word only: nothing is sent anywhere. Said on one device, it holds on all of them, and the declaration leaves the Porch; when two devices say different things, the latest said counts: a word said on a device that already received the other's is the later one, whatever their clocks say, and two devices that have not exchanged yet go by their clocks."
+msgstr "**Déclarée** : une fois la période d’une déclaration finie, et celle de chaque DES aussi, la vue montre **Déclarée**. Appuyez dessus quand vous avez déclaré sur le site de l’URSSAF (ou des douanes pour la DES) : la ligne d’état dit « Notée comme déclarée. », avec **Annuler**, et la ligne se lit alors « Déclaration : Quatrième trimestre 2026, déclarée le 3 février 2027 », avec **Pas déclarée** si vous avez appuyé trop tôt, qui a **Annuler** aussi. C’est votre parole seulement : rien n’est envoyé nulle part. Dite sur un appareil, elle vaut sur tous, et la déclaration quitte le Porche ; quand deux appareils disent autre chose, la dernière dite compte : une parole dite sur un appareil qui a déjà reçu celle de l’autre est la plus récente, quoi que disent leurs horloges, et deux appareils qui n’ont pas encore échangé suivent leurs horloges."
+
+#. item
+#: docs/guide/budgets.md:125
+msgid "**Your receipts book**, below: each payment received, on its day: the client (the invoice's, not your bank's words), what you sold (goods, services or both), the invoice, how it was paid (cash said apart; a receipt no invoice describes is cash when its words say so, \"cash\" or \"espèces\") and, when you are liable for VAT, the amount excluding it. A payment no invoice describes still comes from your work budget, at what the client paid, on the day it was paid, even when it reached your bank later. Every euro your bank received counts once, whether your bank showed a payment, you marked the invoice **Paid**, or both; what a bank line brought beyond the invoices it paid (a client who paid too much, a processor's payout carrying other payments) is a receipt of its own, \"beyond invoice 2026-031\". A refund paid back on a credit note is a line of its own, below zero, on the day the money went back; the declarations count it as **Money paid back** says, above."
+msgstr "**Votre livre des recettes**, en dessous : chaque paiement reçu, à son jour : le client (celui de la facture, pas les mots de votre banque), ce que vous avez vendu (des biens, des services ou les deux), la facture, le moyen de paiement (les espèces dites à part ; une recette qu’aucune facture ne décrit est en espèces quand ses mots le disent, « espèces » ou « cash ») et, quand vous êtes redevable de la TVA, le montant hors TVA. Un paiement qu’aucune facture ne décrit vient toujours de votre budget de travail, à ce que le client a payé, au jour où il a été payé, même s’il est arrivé plus tard sur votre banque. Chaque euro reçu par votre banque compte une fois, que votre banque ait montré un paiement, que vous ayez marqué la facture **Payée**, ou les deux ; ce qu’une ligne de banque a apporté au-delà des factures qu’elle a payées (un client qui a trop payé, un versement d’un prestataire de paiement qui porte d’autres paiements) est une recette à elle, « au-delà de la facture 2026-031 ». Un remboursement versé sur un avoir est une ligne à lui, en dessous de zéro, au jour où l’argent est reparti ; les déclarations le comptent comme le dit **L’argent rendu**, plus haut."
+
+#. paragraph
+#: docs/guide/budgets.md:127
+msgid "**Save the receipts book…** writes the book as a spreadsheet file (CSV: a column for cash, goods and services apart when you sell both, each quarter's total after its days and the year's last) and as a PDF. A payment whose amount paid is not known yet says so, and the totals then read \"at least\"; a payment in another currency counts once you say what reached you in euros, your bank's line of those euros then being that same payment, never counted again; until you say it, the declaration, the Porch and Overview say what waits ([Paid, and credit notes](time.md#paid-and-credit-notes)). Each declaration also waits on the Porch from the day you can make it, until you say it **Declared** or dismiss it ([The Porch](porch.md#the-sections)). Overview's line beside a work budget that declares (the first one, when several do) says the same, from your books: \"Turnover received this quarter, excluding VAT: €6,940, to declare by 1 February 2027.\""
+msgstr "**Enregistrer le livre des recettes…** écrit le livre en fichier de tableur (CSV : une colonne pour les espèces, les biens et les services à part quand vous vendez les deux, le total de chaque trimestre après ses jours et celui de l’année en dernier) et en PDF. Un paiement dont le montant payé n’est pas encore connu le dit, et les totaux se lisent alors « au moins » ; un paiement dans une autre devise compte une fois que vous avez dit ce qui vous est parvenu en euros, la ligne de ces euros sur votre banque étant alors ce même paiement, jamais compté de nouveau ; tant que vous ne l’avez pas dit, la déclaration, le Porche et l’Aperçu disent ce qui attend ([Payée, et les avoirs](time.md#paid-and-credit-notes)). Chaque déclaration attend aussi sur le Porche à partir du jour où vous pouvez la faire, jusqu’à ce que vous la disiez **Déclarée** ou l’écartiez ([Le Porche](porch.md#the-sections)). La phrase de l’Aperçu, à côté d’un budget de travail qui déclare (le premier, quand plusieurs déclarent), dit la même chose, d’après vos livres : « Chiffre d’affaires encaissé ce trimestre, hors TVA : 6 940 €, à déclarer au plus tard le 1er février 2027. »"
+
+#. heading
+#: docs/guide/budgets.md:129
+msgid "Bank accounts"
+msgstr "Les comptes bancaires"
+
+#. paragraph
+#: docs/guide/budgets.md:132
+msgid ""
+"  [![Bank accounts on the Budgets page: two cards, each with its balance from the bank's file, the budgets it fills, Take in an export…, Rules… and Edit; the first with the reserves that top it up and its last movements folded, the second with its last 6 movements unfolded, each saying where it went and why, with \"As the rules say\" and ⋮ beside it.](../assets/screens/bank-accounts.png){ loading=lazy }](../assets/screens/bank-accounts.png \"Open the picture at full size\")\n"
+"  <figcaption>Each account, the budgets it fills, and where each movement went.</figcaption>"
+msgstr ""
+"  [![Les comptes bancaires sur la page Budgets : deux comptes, chacun sur une carte avec son solde d’après le fichier de la banque, les budgets qu’il remplit, Prendre un export…, Règles… et Modifier ; le premier avec les réserves qui le renflouent et ses derniers mouvements repliés, le second avec ses 6 derniers mouvements dépliés, chacun disant où il est allé et pourquoi, avec « Selon les règles » et ⋮ à côté.](../assets/screens/bank-accounts.png){ loading=lazy }](../assets/screens/bank-accounts.png \"Ouvrir l’image en grand\")\n"
+"  <figcaption>Chaque compte, les budgets qu’il remplit, et où est allé chaque mouvement.</figcaption>"
+
+#. paragraph
+#: docs/guide/budgets.md:136
+msgid "A processor's card says how what it receives reaches your bank: \"What you receive waits on PayPal until you move it to My bank.\""
+msgstr "La carte d’un prestataire de paiement dit comment ce qu’il reçoit arrive à votre banque : « Ce que vous recevez attend sur PayPal jusqu’à ce que vous le versiez sur Ma banque. »"
+
+#. paragraph
+#: docs/guide/budgets.md:138
+msgid "**New bank account**, on the Budgets tab under your reserves: its **Name**, its **Kind** (a bank, PayPal, Stripe, or something else), the budgets it **Fills**, the amount it is **Kept above**, and the reserves it is **Topped up by**, in your order. **Edit**, on its card, changes it; **Take it out**, in its form, keeps its movements in the file, and its budgets no longer count them."
+msgstr "**Nouveau compte bancaire**, dans l’onglet Budgets, sous vos réserves : son **Nom**, son **Type** (une banque, PayPal, Stripe, ou autre chose), **Remplit** : les budgets qu’il remplit, **Gardé au-dessus de** : le montant sous lequel il ne doit pas descendre, et **Renfloué par** : les réserves qui le renflouent, dans votre ordre. **Modifier**, sur sa carte, le change ; **Le retirer**, dans son formulaire, garde ses mouvements dans le fichier, et ses budgets ne les comptent plus."
+
+#. paragraph
+#: docs/guide/budgets.md:140
+msgid "**Take in an export…**, on its card: the file your bank gives (OFX or QFX, CAMT.053, or its CSV), PayPal's activity download, Stripe's balance history, or Revolut's or Wise's statement; what each row says the payer paid and the fee kept is read too. Reading the same file twice adds nothing. Nothing is fetched from the bank itself: you download the file, Sioul reads it. Before any account is made, **Take in an export…** sits at the top of the section, and the file only feeds the watch ([What the movements found](#the-bank-watch)). A payment the file says is not final yet (a card hold) waits apart until the bank's line for it comes. Each movement then goes to a budget by your hand, your rules, or the payment it stands for, and says why ([Where each movement goes](#where-each-movement-goes))."
+msgstr "**Prendre un export…**, sur sa carte : le fichier de relevé que donne votre banque (OFX ou QFX, CAMT.053, ou son CSV), le téléchargement d’activité de PayPal, l’historique du solde de Stripe, ou le relevé de Revolut ou de Wise ; ce que chaque ligne dit que le payeur a payé, et les frais pris, est lu aussi. Lire deux fois le même fichier n’ajoute rien. Rien n’est demandé à la banque elle-même : vous téléchargez le fichier, Sioul le lit. Tant qu’aucun compte n’est créé, **Prendre un export…** est en haut de la section, et le fichier ne nourrit que la veille ([Ce que les mouvements ont trouvé](#the-bank-watch)). Un paiement que le fichier dit pas encore définitif (une empreinte de carte) attend à part que la ligne de la banque arrive. Chaque mouvement va ensuite dans un budget selon votre choix, vos règles ou le paiement qu’il représente, et dit pourquoi ([Où va chaque mouvement](#where-each-movement-goes))."
+
+#. paragraph
+#: docs/guide/budgets.md:142
+msgid "An account's card keeps its last movements folded: its line \"Its last 35 movements\" opens them. **Where it goes**, on a movement's row, offers every budget, whatever the hour. Moved, the movement says what it changes (\"Home holds €12 more for October 2026.\") and asks once whether that payee's next payments go there too; **Yes, from now on** writes a rule you find under **Rules…**. **⋮** beside it splits it between two budgets, says it is **Not the same payment** as the one Sioul joined it to, or **The same as…** another; each row says what else tells of it."
+msgstr "La carte d’un compte garde ses derniers mouvements repliés : sa ligne « Ses 35 derniers mouvements » les ouvre. **Où il va**, sur la ligne d’un mouvement, propose tous les budgets, quelle que soit l’heure. Déplacé, le mouvement dit ce que cela change (« Maison a 12 € de plus pour octobre 2026. ») et demande une fois si les prochains paiements de ce bénéficiaire y vont aussi ; **Oui, désormais** écrit une règle, que vous retrouvez dans **Règles…**. **⋮** à côté le répartit entre deux budgets, dit qu’il n’est **Pas le même paiement** que celui auquel Sioul l’a joint, ou qu’il est **Le même que…** un autre ; chaque ligne dit ce qui le dit aussi."
+
+#. heading
+#: docs/guide/budgets.md:144
+msgid "Topped up in time"
+msgstr "Renfloué à temps"
+
+#. paragraph
+#: docs/guide/budgets.md:146
+msgid "Each account is carried to its next income. On the first payment it would not hold above its floor, Sioul says what to move, from which reserve, and by when, counting the days that reserve takes: \"Savings: ask for €590 by Thursday 15 October; it takes about ten days, and the rent leaves on 1 November.\" When asking today is already too late, it says so."
+msgstr "Le solde de chaque compte est projeté jusqu’à sa prochaine entrée. Au premier paiement qu’il ne tiendrait pas au-dessus de son plancher, Sioul dit quoi verser, depuis quelle réserve, et d’ici quand, en comptant les jours que met cette réserve : « Assurance vie : demandez 590 € d’ici le jeudi 15 octobre ; il faut environ 10 jours, et le loyer part le 1er novembre. » Quand demander aujourd’hui est déjà trop tard, il le dit."
+
+#. heading
+#: docs/guide/budgets.md:148
+msgid "What the movements found"
+msgstr "Ce que les mouvements ont trouvé"
+
+#. paragraph
+#: docs/guide/budgets.md:150
+msgid "A debit that stops does not say so. Sioul holds your bank's movements against the payments you expect, and says, in sentences, on the **Budgets** tab:"
+msgstr "Un prélèvement qui s’arrête ne le dit pas. Sioul compare les mouvements de votre banque aux paiements que vous attendez, et dit, en phrases, dans l’onglet **Budgets** :"
+
+#. item
+#: docs/guide/budgets.md:152
+msgid "**what has not left**: \"Phone (€19.99) has not left the account. Expected around 12 September, not in your bank's movements.\";"
+msgstr "**ce qui n’est pas sorti** : « Téléphone (19,99 €) n’est pas sorti du compte. Attendu vers le 12 septembre, absent des mouvements de votre banque. » ;"
+
+#. item
+#: docs/guide/budgets.md:153
+msgid "**what changed**: \"Electricity took €71.40 on 5 September, where €62 was expected.\";"
+msgstr "**ce qui a changé** : « Électricité a pris 71,40 € le 5 septembre, là où 62 € était attendu. » ;"
+
+#. item
+#: docs/guide/budgets.md:154
+msgid "**what may not be held**: an account that would not hold a payment before its next income, with what covers it ([Topped up in time](#topped-up-in-time)), said whatever the hour."
+msgstr "**ce que le compte risque de ne pas tenir** : un compte qui ne tiendrait pas un paiement avant sa prochaine entrée, avec ce qui le couvre ([Renfloué à temps](#topped-up-in-time)), dit quelle que soit l’heure."
+
+#. paragraph
+#: docs/guide/budgets.md:156
+msgid "**Reminders**, each once, when work starts: two working days before (**Payments planned: working days before**, in the page's ⚙ at its top right; 0 for none) a payment you make yourself (a planned bill, a tax, a letter's bill, a recurring payment ticked **You pay it yourself**) or an invoice you send (**You send its invoice**), saying whether the account will hold it; a week after a payment that did not leave; five working days before a day the account would not hold a payment, a direct debit too. A direct debit gets no reminder otherwise. They come from a computer or a tablet, never from a phone; on a computer, while Sioul is open or, if you ask, with its window closed (Settings ▸ [Reminders](settings.md#reminders); not on Windows yet)."
+msgstr "**Des rappels**, une fois chacun, au début du travail : deux jours ouvrés avant (**Paiements prévus : jours travaillés avant**, dans le ⚙ de la page, en haut à droite ; 0 pour aucun) un paiement que vous faites vous-même (une facture prévue, un impôt, la facture d’un courrier, un paiement régulier coché **Vous le payez vous-même**) ou une facture que vous envoyez (**Vous envoyez sa facture**), en disant si le compte le tiendra ; une semaine après un paiement qui n’est pas sorti ; cinq jours ouvrés avant un jour où le compte ne tiendrait pas un paiement, un prélèvement aussi. Un prélèvement n’a pas de rappel sinon. Ils viennent d’un ordinateur ou d’une tablette, jamais d’un téléphone ; sur un ordinateur, quand Sioul est ouvert ou, si vous le demandez, fenêtre fermée (Paramètres ▸ [Rappels](settings.md#reminders) ; pas encore sous Windows)."
+
+#. heading
+#: docs/guide/budgets.md:158
+msgid "Contracts and subscriptions"
+msgstr "Contrats et abonnements"
+
+#. paragraph
+#: docs/guide/budgets.md:160
+msgid "What you are bound to: rent, energy, phone and internet, insurances, health cover, subscriptions, hosting, the bank. Forgotten subscriptions are part of what people with ADHD call the \"ADHD tax\"; knowing what an insurance covers matters before a legal step."
+msgstr "Ce qui vous engage : loyer, énergie, téléphone et internet, assurances, complémentaire santé, abonnements, hébergement, banque. Les abonnements oubliés font partie de ce que les personnes avec un TDAH appellent la « taxe TDAH » ; avant une démarche en justice, il importe de savoir ce que couvre une assurance."
+
+#. paragraph
+#: docs/guide/budgets.md:162
+msgid "**Add a contract**, at the end of the Budgets tab: what it is, its name, with whom, your number with them, the recurring payment that pays it, since when, when it renews (each month, each year, or no renewal), the notice it needs, how to stop it (its cancel page, or where to write), and what it covers."
+msgstr "**Ajouter un contrat**, à la fin de l’onglet Budgets : ce que c’est, son nom, avec qui, votre numéro chez eux, le paiement régulier qui le paie, depuis quand, quand il se renouvelle (chaque mois, chaque année, ou pas de renouvellement), le préavis qu’il demande, comment l’arrêter (sa page de résiliation, ou où écrire), et ce qu’il couvre."
+
+#. item
+#: docs/guide/budgets.md:164
+msgid "**Where it stands**, in a sentence: \"Renews on Tuesday 1 December; to stop it, the notice must leave by 2 October.\""
+msgstr "**Où il en est**, en une phrase : « Se renouvelle le mardi 1er décembre ; pour l’arrêter, le préavis doit partir au plus tard le 2 octobre. »"
+
+#. item
+#: docs/guide/budgets.md:165
+msgid "**The usual notice** for its kind is proposed, with the rule it comes from (in France). Yours is what your contract says."
+msgstr "**Le préavis habituel** pour son type est proposé, avec la règle d’où il vient (en France). Le vôtre est celui que dit votre contrat."
+
+#. item
+#: docs/guide/budgets.md:166
+msgid "**A reminder**, once, two weeks before the last day a notice can leave, for contracts that renew each year. Like the money reminders, it comes from a computer or a tablet, never from a phone."
+msgstr "**Un rappel**, une fois, deux semaines avant le dernier jour où un préavis peut partir, pour les contrats qui se renouvellent chaque année. Comme les rappels sur l’argent, il vient d’un ordinateur ou d’une tablette, jamais d’un téléphone."
+
+#. item
+#: docs/guide/budgets.md:167
+msgid "**Stop it…**: **Open its cancel page**, or **Write the letter**: a formal draft to its address, with your number, asking for a written confirmation. You read it, sign it and send it. **It has ended** keeps it, faded, as a record."
+msgstr "**L’arrêter…** : **Ouvrir sa page de résiliation**, ou **Écrire la lettre** : un brouillon de lettre de résiliation, à son adresse, avec votre numéro, qui demande une confirmation écrite. Vous la relisez, la signez et l’envoyez. **Il est fini** garde le contrat, estompé, comme trace."
+
+#. paragraph
+#: docs/guide/budgets.md:169
+msgid "Recurring payments with no contract yet are listed below, each with **Note it**. A message can become one with **Keep as a contract…**, in its menu."
+msgstr "Les paiements réguliers sans contrat noté sont listés dessous, chacun avec **Le noter**. Un courriel peut en devenir un avec **Garder comme contrat…**, dans son menu."
+
+#. paragraph
+#: docs/guide/budgets.md:171
+msgid "Sioul never shows offers, comparisons or \"better deals\": only facts about your contracts."
+msgstr "Sioul ne montre jamais d’offres, de comparatifs ni de « meilleures affaires » : seulement des faits sur vos contrats."
+
+#. heading
+#: docs/guide/budgets.md:173
+msgid "Where it is kept"
+msgstr "Où tout est gardé"
+
+#. paragraph
+#: docs/guide/budgets.md:175
+msgid "In plain files among Sioul's own lists, in `records/` of Sioul's data folder (`~/.local/share/sioul/records/` on Linux): `sioul-budgets.toml` (budgets, reserves, lines, rules, bank accounts), `sioul-bank.toml` (the bank's movements), `sioul-movements.toml` (what Sioul learnt of your payments: which ones are the same, the holds not final yet, your answers), `sioul-contracts.toml`. Readable, editable by hand, versioned with git if you like. Until you move Sioul's lists out of your notes folder, they are at its root ([Where Sioul keeps its lists](sharing.md#where-sioul-keeps-its-lists)). They travel sealed through Sioul's sharing, in its part **Projects and money** (before the move, your notes folder's own sync may carry them instead: [Sharing](sharing.md)); nothing is sent anywhere else."
+msgstr "Dans des fichiers texte simples, parmi les propres listes de Sioul, dans `records/` du dossier de données de Sioul (`~/.local/share/sioul/records/` sous Linux) : `sioul-budgets.toml` (budgets, réserves, lignes, règles, comptes bancaires), `sioul-bank.toml` (les mouvements de la banque), `sioul-movements.toml` (ce que Sioul a appris de vos paiements : lesquels sont les mêmes, les empreintes pas encore définitives, vos réponses), `sioul-contracts.toml`. Lisibles, modifiables à la main, versionnés avec git si vous voulez. Tant que vous n’avez pas sorti les listes de Sioul de votre dossier de notes, ils sont à sa racine ([Où Sioul garde ses listes](sharing.md#where-sioul-keeps-its-lists)). Ils voyagent scellés par le partage de Sioul, dans sa partie **Projets et argent** (avant le déplacement, la synchronisation de votre dossier de notes peut les transporter à sa place : [Le partage](sharing.md)) ; rien n’est envoyé nulle part ailleurs."
+
+#. paragraph
+#: docs/guide/budgets.md:177
+msgid "Budgets show by area as your hours say, as in Mail ([At a glance](#at-a-glance)); every budget can still be chosen for a payment, at any hour. See [Hours](hours.md)."
+msgstr "Les budgets s’affichent par domaine selon vos heures, comme dans Courriels ([D’un regard](#at-a-glance)) ; tous les budgets restent proposés pour un paiement, à toute heure. Voir [Les heures](hours.md)."
+
+#. heading
+#: docs/guide/budgets.md:179
+msgid "Going further"
+msgstr "Pour aller plus loin"
+
+#. heading
+#: docs/guide/budgets.md:181
+msgid "Where each movement goes"
+msgstr "Où va chaque mouvement"
+
+#. paragraph
+#: docs/guide/budgets.md:183
+msgid "In this order:"
+msgstr "Dans cet ordre :"
+
+#. item
+#: docs/guide/budgets.md:185
+msgid "**Your hand**: **Where it goes**, on a movement's row, places it in a budget, or in none."
+msgstr "**Votre choix** : **Où il va**, sur la ligne d’un mouvement, le place dans un budget, ou dans aucun."
+
+#. item
+#: docs/guide/budgets.md:186
+msgid "**The same payment as a line already counted**, from mail or by hand: counted once."
+msgstr "**Le même paiement qu’une ligne déjà comptée**, venue d’un courriel ou ajoutée à la main : compté une fois."
+
+#. item
+#: docs/guide/budgets.md:187
+msgid "**Money moved between your own accounts**: in no budget, since the other side is read."
+msgstr "**Un virement entre vos propres comptes** : dans aucun budget, puisque l’autre côté est lu aussi."
+
+#. item
+#: docs/guide/budgets.md:188
+msgid "**The first of your rules that holds** (**Rules…**, on the account's card): words in the label, money in or out, and where it goes: a budget, the recurring payment it stands for, a reserve, another account. A rule without words takes every movement its way."
+msgstr "**La première de vos règles qui tient** (**Règles…**, sur la carte du compte) : des mots du libellé, une entrée ou une sortie, et la destination : un budget, le paiement régulier qu’il représente, une réserve, un autre compte. Une règle sans mots prend tous les mouvements de son sens."
+
+#. item
+#: docs/guide/budgets.md:189
+msgid "**The recurring payment it stands for**, by its name or its amount, near its day: the real amount replaces the planned one."
+msgstr "**Le paiement régulier qu’il représente**, par son nom ou son montant, près de son jour : le vrai montant remplace celui qui était prévu."
+
+#. item
+#: docs/guide/budgets.md:190
+msgid "**The account's first budget**."
+msgstr "**Le premier budget du compte**."
+
+#. paragraph
+#: docs/guide/budgets.md:192
+msgid "Each movement says why it went where it did."
+msgstr "Chaque mouvement dit pourquoi il est allé là."
+
+#. paragraph
+#: docs/guide/budgets.md:194
+msgid "The budgets count each payment once. Sioul tells which payment a bank's line is, a line already counted, a recurring payment, a letter's bill, an invoice you sent, first by what they share (a direct debit's mandate, an invoice's or an order's number), then by the amount, the day and the payee's name, each kind with its own room: a debit around its day, a card payment a few percent apart for a tip, a client's transfer weeks after the invoice, a refund up to eight weeks later. What it is only probably the same as, it says so. Two invoices paid by one transfer, an order charged in parts, a deferred-debit card's monthly sum and a purchase in instalments are told together, so nothing counts twice."
+msgstr "Les budgets comptent chaque paiement une fois. Sioul reconnaît quel paiement est une ligne de la banque, une ligne déjà comptée, un paiement régulier, la facture d’un courrier, une facture que vous avez envoyée, d’abord par ce qu’ils partagent (le mandat d’un prélèvement, le numéro d’une facture ou d’une commande), puis par le montant, le jour et le nom du bénéficiaire, chaque type avec sa marge : un prélèvement autour de son jour, un paiement par carte à quelques pour cent près pour un pourboire, le virement d’un client des semaines après la facture, un remboursement jusqu’à huit semaines plus tard. Ce qui n’est que sans doute le même, il le dit. Deux factures réglées par un seul virement, une commande débitée en plusieurs fois, la somme mensuelle d’une carte à débit différé et un achat en plusieurs fois sont reconnus ensemble, pour que rien ne compte deux fois."
+
+#. heading
+#: docs/guide/budgets.md:196
+msgid "Daily spending"
+msgstr "Les dépenses du quotidien"
+
+#. paragraph
+#: docs/guide/budgets.md:198
+msgid "**An estimate (food, cash), not a fixed amount**, on a recurring line, says it is spent little by little: a card payment that stands for nothing else is taken from it, the estimate with the most left first, and only spending beyond it counts more. Real spending is taken from the estimate, never added on top."
+msgstr "**Une estimation (courses, liquide), pas un montant fixe**, sur une ligne régulière, dit que la somme se dépense petit à petit : un paiement par carte qui ne représente rien d’autre est pris dessus, l’estimation à qui il reste le plus d’abord, et seule la dépense au-delà compte en plus. Les vraies dépenses sont prises sur l’estimation, jamais ajoutées par-dessus."
+
+#. heading
+#: docs/guide/budgets.md:200
+msgid "Downloading your bank's file"
+msgstr "Télécharger le fichier de votre banque"
+
+#. paragraph
+#: docs/guide/budgets.md:202
+msgid "Your bank's site can be kept in [Sites](sites.md): Sioul fills your login from Bitwarden, and your security key answers where your bank accepts one. The file you download there is then one **Take in an export…** away."
+msgstr "Le site de votre banque peut être gardé dans [Sites](sites.md) : Sioul remplit votre identifiant depuis Bitwarden, et votre clé de sécurité répond là où votre banque en accepte une. Le fichier que vous y téléchargez n’est alors qu’à un **Prendre un export…** de distance."
+
+#. heading
+#: docs/guide/budgets.md:204
+msgid "In the terminal"
+msgstr "Dans le terminal"
+
+#. paragraph
+#: docs/guide/budgets.md:206
+msgid "`sioul budgets` prints what the page says, every area at once: each account until its next income, each budget in words, what is coming week by week, the reserves, and the payments mail proposes. `sioul movements` lists every movement with the same filters (`--from`, `--to`, `--account`, `--budget`, `--in`, `--out`, `--min`, `--max`, `--area`, `--search`, `--told-by`, `--page`, `--json`); `sioul movement show`, `add`, `change`, `remove` and `back` make, change and remove one, as the window does; `sioul money-mail` lists the mail about money and what became of it; `sioul receipts --csv` writes the receipts book of the declaration's period, and `sioul books` says your declarations, your VAT, your thresholds and your DES ([Time and invoices](time.md#from-the-command-line))."
+msgstr "`sioul budgets` affiche ce que dit la page, tous domaines à la fois : chaque compte jusqu’à sa prochaine entrée, chaque budget en mots, ce qui arrive semaine par semaine, les réserves, et les paiements que proposent les courriels. `sioul movements` liste chaque mouvement avec les mêmes filtres (`--from`, `--to`, `--account`, `--budget`, `--in`, `--out`, `--min`, `--max`, `--area`, `--search`, `--told-by`, `--page`, `--json`) ; `sioul movement show`, `add`, `change`, `remove` et `back` en font, en changent et en retirent un, comme la fenêtre ; `sioul money-mail` liste les courriels qui parlent d’argent et ce qu’ils sont devenus ; `sioul receipts --csv` écrit le livre des recettes de la période de la déclaration, et `sioul books` dit vos déclarations, votre TVA, vos seuils et vos DES ([Le temps et les factures](time.md#from-the-command-line))."
+
+#. heading
+#: docs/guide/budgets.md:208
+msgid "With an AI agent"
+msgstr "Avec un agent d’IA"
+
+#. paragraph
+#: docs/guide/budgets.md:210
+msgid "If you connect an AI agent ([Using an AI agent](ai-agent.md)), it can read what this page says: each account's sentences, each budget in words, what is coming and the reserves, every movement and the mail about money, in the budgets you opened to it; and your books, the payments of the projects and budgets you opened to it only, the thresholds only when nothing is kept from it. It reads your contracts too (with whom, when each renews, its notice, what it covers; never your number with them), while things in no project are open to it. When you ask, it can write, change or remove a movement as the window does, each said in the window with **Undo**; these are records, never payments: it cannot move money, and it sees account numbers masked."
+msgstr "Si vous connectez un agent d’IA ([Avec un agent d’IA](ai-agent.md)), il peut lire ce que dit cette page : les phrases de chaque compte, chaque budget en mots, ce qui arrive et les réserves, chaque mouvement et les courriels qui parlent d’argent, dans les budgets que vous lui avez ouverts ; et vos livres, les paiements des seuls projets et budgets que vous lui avez ouverts, les seuils seulement quand rien ne lui est caché. Il lit aussi vos contrats (avec qui, quand chacun se renouvelle, son préavis, ce qu’il couvre ; jamais votre numéro chez eux), tant que ce qui n’est dans aucun projet lui est ouvert. Quand vous le demandez, il peut écrire, changer ou retirer un mouvement comme la fenêtre, chaque fois dit dans la fenêtre avec **Annuler** ; ce sont des relevés, jamais des paiements : il ne peut pas déplacer d’argent, et il voit les numéros de compte masqués."
+
+#. heading
+#: docs/guide/budgets.md:212
+msgid "Why it works this way"
+msgstr "Pourquoi cela marche ainsi"
+
+#. paragraph
+#: docs/guide/budgets.md:214
+msgid "Money does not flow evenly through a month: spending rises when pay arrives, and bills follow it (Stephens 2003; Gelman et al. 2014); people who keep a budget count by their pay rather than by the calendar (Zhang et al. 2022). So the page starts from today's balance and your next income: whether the account holds every payment until then, what is left for everyday spending, and the lowest point."
+msgstr "L’argent ne s’écoule pas également sur un mois : les dépenses montent quand la paie arrive, et les factures la suivent (Stephens 2003 ; Gelman et al. 2014) ; les personnes qui tiennent un budget comptent selon leur paie plutôt que selon le calendrier (Zhang et al. 2022). La page part donc du solde d’aujourd’hui et de votre prochaine rentrée d’argent : si le compte tient chaque paiement d’ici là, ce qui reste pour les dépenses du quotidien, et le point le plus bas."
+
+#. paragraph
+#: docs/guide/budgets.md:216
+msgid "The same numbers shown in red make people expect worse (Bazley, Cronqvist & Mormann 2021), and lessons in managing money fade within two years (Fernandes, Lynch & Netemeyer 2014). So each budget says in plain words what is paid and what is still to come, with no colour, bar or percentage, and no accounting word to learn."
+msgstr "Les mêmes chiffres, montrés en rouge, font attendre le pire (Bazley, Cronqvist & Mormann 2021), et les leçons de gestion d’argent s’effacent en moins de deux ans (Fernandes, Lynch & Netemeyer 2014). Chaque budget dit donc en mots simples ce qui est payé et ce qui reste à venir, sans couleur, barre ni pourcentage, et sans mot de comptabilité à apprendre."
+
+#. paragraph
+#: docs/guide/budgets.md:218
+msgid "People forecasting their own money count what will come in and forget what will go out, unusual expenses most of all (Berman et al. 2016; Sussman & Alter 2012). So Sioul makes the forecast itself: What is coming lists every payment expected, in and out, and the past year's unusual spending has a line of its own. A forecast that states its doubt is used better, and trusted more after it errs (Joslyn & LeClerc 2012), so an income not yet certain is shown with its condition."
+msgstr "Quand on prévoit son propre argent, on compte ce qui rentrera et on oublie ce qui sortira, surtout les dépenses inhabituelles (Berman et al. 2016 ; Sussman & Alter 2012). Sioul fait donc la prévision lui-même : la liste de ce qui vient donne chaque paiement attendu, entrées et sorties, et les dépenses inhabituelles de l’année passée ont leur propre ligne. Une prévision qui dit son doute sert mieux, et garde la confiance quand elle se trompe (Joslyn & LeClerc 2012) : une rentrée d’argent pas encore sûre est montrée avec sa condition."
+
+#. paragraph
+#: docs/guide/budgets.md:220
+msgid "Arrears grow silently: a debit stops, nothing says so, and nobody looks when accounts go badly (Olafsson & Pagel 2017). Bank alerts cut overdraft charges by a quarter when they came by default (Caflisch et al. 2018), and few people sign up for them on their own. So Sioul reads the bank's own movements, and says when the account will not hold a payment, before it happens, at your next admin window, whichever budgets the hour shows."
+msgstr "Les impayés grossissent en silence : un prélèvement s’arrête, rien ne le dit, et personne ne regarde ses comptes quand ils vont mal (Olafsson & Pagel 2017). Les alertes bancaires ont réduit d’un quart les frais de découvert quand elles venaient d’office (Caflisch et al. 2018), et peu de personnes s’y inscrivent d’elles-mêmes. Sioul lit donc les mouvements de la banque elle-même, et dit quand le compte ne tiendra pas un paiement, avant que cela arrive, à votre prochaine fenêtre d’administration, quels que soient les budgets que l’heure montre."
+
+#. paragraph
+#: docs/guide/budgets.md:222
+msgid "A reminder helps most when it names what the money is for (Karlan et al. 2016), and one that ignores the balance can push an account into overdraft (Medina 2021). So a payment you make by hand has one reminder, a few days ahead, saying whether the account will hold it."
+msgstr "Un rappel aide le plus quand il nomme ce à quoi sert l’argent (Karlan et al. 2016), et un rappel qui ignore le solde peut faire passer un compte à découvert (Medina 2021). Un paiement que vous faites à la main a donc un seul rappel, quelques jours avant, qui dit si le compte le tiendra."
+
+#. paragraph
+#: docs/guide/budgets.md:224
+msgid "A payment is often told by a mail, a letter or an invoice, then by the bank. Sioul keeps them together as one payment and links them itself: keeping records by hand weighs on many people (Rudberg Selin, Unéus & Knudsen 2026), so nothing waits for you to check, and a link that is wrong is undone in one step."
+msgstr "Un paiement est souvent annoncé par un courriel, une lettre ou une facture, puis passé par la banque. Sioul les garde ensemble comme un seul paiement et les relie lui-même : tenir des relevés à la main pèse sur beaucoup de personnes (Rudberg Selin, Unéus & Knudsen 2026), alors rien n’attend votre vérification, et un lien qui se trompe se défait d’un geste."
+
+#. paragraph
+#: docs/guide/budgets.md:226
+msgid "Most people who keep a budget sort money into kinds of their own, from two to one per bill (Zhang et al. 2022), and an expense that fits none of them is the one that escapes (Heath & Soll 1996). So budgets are the kinds you choose, Sioul files every payment, and moving one says what it changes."
+msgstr "La plupart des personnes qui tiennent un budget répartissent leur argent en types à elles, de deux à un par facture (Zhang et al. 2022), et une dépense qui n’entre dans aucun est celle qui s’échappe (Heath & Soll 1996). Les budgets sont donc les types que vous choisissez, Sioul range chaque paiement, et déplacer un paiement dit ce que cela change."
+
+#. paragraph
+#: docs/guide/budgets.md:228
+msgid "Irregular income is common: in a year of household diaries, monthly income varied by about 40 % (Hannagan & Morduch 2015), and getting through a lean month and a large expense together took about six weeks of take-home pay (Farrell, Greig & Yu 2019). So reserves are counted in weeks of your own spending, and a work budget can set aside a share of each payment for taxes as it arrives, as money set apart in an envelope is kept (Soman & Cheema 2011)."
+msgstr "Les revenus irréguliers sont courants : dans une année de journaux tenus par des ménages, le revenu mensuel variait d’environ 40 % (Hannagan & Morduch 2015), et passer un mois maigre avec une grosse dépense demandait environ six semaines de revenu net (Farrell, Greig & Yu 2019). Les réserves se comptent donc en semaines de vos propres dépenses, et un budget de travail peut mettre de côté une part de chaque paiement pour les impôts dès qu’il arrive, comme l’argent mis à part dans une enveloppe est gardé (Soman & Cheema 2011)."
+
+#. paragraph
+#: docs/guide/budgets.md:230
+msgid "A micro-entrepreneur declares what clients paid, before any fee (CGI art. 102 ter), received when the platform or the processor received it, even when it reaches the bank later (BOFiP, BOI-BNC-BASE-20-10-10 §80). So each payment keeps what was paid, its fees and what arrived, and the day it was paid; the budgets count what arrived, the declaration what was paid, and the receipts register lists each payment, never the payout that batched them. Every ledger that handles fees well makes them part of the payment (hledger, GnuCash), and a payout a move between your own accounts; apps without them leave you to split each payment by hand."
+msgstr "Un micro-entrepreneur déclare ce que les clients ont payé, avant tout frais (CGI art. 102 ter), encaissé quand la plateforme ou le prestataire l’a reçu, même s’il arrive plus tard sur la banque (BOFiP, BOI-BNC-BASE-20-10-10 §80). Alors chaque paiement garde ce qui a été payé, ses frais et ce qui est arrivé, et le jour où il a été payé ; les budgets comptent ce qui est arrivé, la déclaration ce qui a été payé, et le livre des recettes liste chaque paiement, jamais le versement qui les a regroupés. Chaque comptabilité qui traite bien les frais en fait une part du paiement (hledger, GnuCash), et d’un versement un virement entre vos propres comptes ; les applications qui n’en ont pas vous laissent partager chaque paiement à la main."
+
+#. paragraph
+#: docs/guide/budgets.md:232
+msgid "The law asks a micro-entrepreneur for a book of receipts in the order of the days they came, each with its client, what was sold, how it was paid (cash apart) and its invoice, totalled each quarter and each year (Code de commerce, L123-28; CGI, art. 50-0, 102 ter and 286; BOFiP, BOI-BIC-DECLA-30-30), and URSSAF asks each month or quarter what was received, a period with nothing too, by a day it moves after a weekend (autoentrepreneur.urssaf.fr). So the book is made from the payments on your invoices, by the day each came, and each period says what to declare and by when, a zero one too, with the contributions as an estimate: URSSAF counts, Sioul prepares, and a day to declare by is a day, never \"late\"."
+msgstr "La loi demande à un micro-entrepreneur un livre des recettes dans l’ordre des jours où elles arrivent, chacune avec son client, ce qui a été vendu, le moyen de paiement (les espèces à part) et sa facture, totalisé chaque trimestre et chaque année (Code de commerce, L123-28 ; CGI, art. 50-0, 102 ter et 286 ; BOFiP, BOI-BIC-DECLA-30-30), et l’URSSAF demande chaque mois ou chaque trimestre ce qui a été encaissé, une période sans rien aussi, pour un jour qu’elle décale après un week-end (autoentrepreneur.urssaf.fr). Alors le livre se fait à partir des paiements de vos factures, au jour où chacun est arrivé, et chaque période dit quoi déclarer et pour quand, une période à zéro aussi, avec les cotisations en estimation : l’URSSAF calcule, Sioul prépare, et un jour pour déclarer est un jour, jamais « en retard »."
+
+#. paragraph
+#: docs/guide/budgets.md:234
+msgid "URSSAF's sheet on turnover, « Déterminer mon chiffre d'affaires », says that a refund made before the declaration lowers it, and that one made after asks to correct the declaration already made. Sioul's research could read that sheet only through a search engine's summary, since URSSAF's site refused automated reading, so a person still has to read the sheet to confirm the rule (finding 82 of [what the research says](../dev/research.md)). So a refund counts with the money it gives back until you say that period is **Declared** or its day passes, and after, the next declaration says what to correct: nothing already declared is lowered behind your back. Sioul cannot see what you sent to URSSAF, so **Declared** is your word, said once on any of your devices."
+msgstr "La fiche de l’URSSAF « Déterminer mon chiffre d’affaires » dit qu’un remboursement fait avant la déclaration la baisse, et qu’un remboursement fait après demande de corriger la déclaration déjà faite. La recherche de Sioul n’a pu lire cette fiche qu’à travers le résumé d’un moteur de recherche, car le site de l’URSSAF refusait la lecture automatique : il reste à une personne de la lire pour confirmer la règle (constat 82 de [ce que dit la recherche, en anglais](../dev/research.md)). Un remboursement compte donc avec l’argent qu’il rend tant que vous n’avez pas dit cette période **Déclarée** et que son jour n’est pas passé, et après, la déclaration suivante dit quoi corriger : rien de déjà déclaré n’est baissé dans votre dos. Sioul ne voit pas ce que vous avez envoyé à l’URSSAF : **Déclarée** est votre parole, dite une fois sur l’un de vos appareils."
+
+#. paragraph
+#: docs/guide/budgets.md:236
+msgid "A small loss feels smaller told with the larger gain it comes with (Thaler 1985; theory, with mixed support). So a fee is said inside its payment's row, never as a row or a total of its own."
+msgstr "Une petite perte pèse moins dite avec le gain plus grand qui l’accompagne (Thaler 1985 ; théorie, au soutien mitigé). Alors les frais se disent dans la ligne de leur paiement, jamais comme une ligne ou un total à part."
+
+#. paragraph
+#: docs/guide/budgets.md:238
+msgid "People find things again by scrolling the recent past and by searching, far more than by filing (Whittaker et al. 2011; Bergman et al. 2008), and checking recent movements is what people do most with a bank on a phone (Federal Reserve 2016). So Movements and From mail open on the latest, the search on top, the filters folded away, with nothing counted."
+msgstr "On retrouve les choses en faisant défiler le passé récent et en cherchant, bien plus qu’en classant (Whittaker et al. 2011 ; Bergman et al. 2008), et consulter ses derniers mouvements est ce qu’on fait le plus avec sa banque sur un téléphone (Federal Reserve 2016). Alors Mouvements et Courriels s’ouvrent sur les plus récents, la recherche en haut, les filtres repliés, sans rien compter."
+
+#. heading
+#: docs/guide/budgets.md:240
+msgid "Compared with other apps"
+msgstr "Comparé à d’autres applications"
+
+#. paragraph
+#: docs/guide/budgets.md:242
+msgid "As of November 2026, from each app's own documentation."
+msgstr "En novembre 2026, d’après la documentation de chaque application."
+
+#. paragraph
+#: docs/guide/budgets.md:244
+msgid "✓ documented; **partly**, with a note; ✗ not found in the app's own documentation (for Sioul: not built); ? not confirmed; — not applicable. Sioul's column was checked against its code."
+msgstr "✓ documenté ; **en partie**, avec une note ; ✗ introuvable dans la documentation de l’application (pour Sioul : pas fait) ; ? pas confirmé ; — sans objet. La colonne de Sioul a été vérifiée dans son code."
+
+#. paragraph
+#: docs/guide/budgets.md:246
+msgid "**For everyone**"
+msgstr "**Pour tout le monde**"
+
+#. cell
+#: docs/guide/budgets.md:248 docs/guide/budgets.md:295
+#: docs/guide/budgets.md:315
+msgctxt "table: "
+msgid "Sioul"
+msgstr "Sioul"
+
+#. cell
+#: docs/guide/budgets.md:248 docs/guide/budgets.md:295
+#: docs/guide/budgets.md:315
+msgctxt "table: "
+msgid "YNAB"
+msgstr "YNAB"
+
+#. cell
+#: docs/guide/budgets.md:248 docs/guide/budgets.md:295
+#: docs/guide/budgets.md:315
+msgctxt "table: "
+msgid "Actual"
+msgstr "Actual"
+
+#. cell
+#: docs/guide/budgets.md:248 docs/guide/budgets.md:295
+#: docs/guide/budgets.md:315
+msgctxt "table: "
+msgid "Firefly III"
+msgstr "Firefly III"
+
+#. cell
+#: docs/guide/budgets.md:248 docs/guide/budgets.md:295
+#: docs/guide/budgets.md:315
+msgctxt "table: "
+msgid "GnuCash"
+msgstr "GnuCash"
+
+#. cell
+#: docs/guide/budgets.md:248 docs/guide/budgets.md:295
+msgctxt "table: "
+msgid "Bankin'"
+msgstr "Bankin’"
+
+#. cell
+#: docs/guide/budgets.md:250
+msgid "Budgets by what money is for; unspent money kept"
+msgstr "Des budgets selon ce à quoi sert l’argent ; ce qui n’est pas dépensé, gardé"
+
+#. cell
+#: docs/guide/budgets.md:250
+msgctxt "column: Firefly III"
+msgid "partly¹"
+msgstr "en partie¹"
+
+#. cell
+#: docs/guide/budgets.md:250
+msgctxt "column: GnuCash"
+msgid "partly²"
+msgstr "en partie²"
+
+#. cell
+#: docs/guide/budgets.md:250
+msgctxt "column: Bankin'"
+msgid "partly³"
+msgstr "en partie³"
+
+#. cell
+#: docs/guide/budgets.md:251
+msgid "Where each budget stands, in words: paid, still to come, left"
+msgstr "Où en est chaque budget, en mots : payé, à venir, ce qui reste"
+
+#. cell
+#: docs/guide/budgets.md:251 docs/guide/budgets.md:317
+msgctxt "column: YNAB"
+msgid "partly⁴"
+msgstr "en partie⁴"
+
+#. cell
+#: docs/guide/budgets.md:251
+msgctxt "column: GnuCash"
+msgid "partly⁵"
+msgstr "en partie⁵"
+
+#. cell
+#: docs/guide/budgets.md:252
+msgid "Payments expected, matched with the bank's movements"
+msgstr "Les paiements attendus, rapprochés des mouvements de la banque"
+
+#. cell
+#: docs/guide/budgets.md:252 docs/guide/budgets.md:261
+msgctxt "column: Bankin'"
+msgid "partly⁶"
+msgstr "en partie⁶"
+
+#. cell
+#: docs/guide/budgets.md:253
+msgid "Says when an expected payment did not leave, or took another amount"
+msgstr "Dit quand un paiement attendu n’est pas sorti, ou a pris un autre montant"
+
+#. cell
+#: docs/guide/budgets.md:253
+msgctxt "column: Actual"
+msgid "partly⁷"
+msgstr "en partie⁷"
+
+#. cell
+#: docs/guide/budgets.md:253
+msgctxt "column: Firefly III"
+msgid "partly⁸"
+msgstr "en partie⁸"
+
+#. cell
+#: docs/guide/budgets.md:254
+msgid "Says ahead that an account will not hold a payment, and what to move by when"
+msgstr "Dit à l’avance qu’un compte ne tiendra pas un paiement, et quoi virer d’ici quand"
+
+#. cell
+#: docs/guide/budgets.md:254
+msgctxt "column: Bankin'"
+msgid "partly⁹"
+msgstr "en partie⁹"
+
+#. cell
+#: docs/guide/budgets.md:255
+msgid "Payments read from your mail, counted once"
+msgstr "Des paiements lus dans vos courriels, comptés une fois"
+
+#. cell
+#: docs/guide/budgets.md:256
+msgid "Contracts: renewal, notice deadline, a cancellation letter"
+msgstr "Des contrats : renouvellement, date limite de préavis, lettre de résiliation"
+
+#. cell
+#: docs/guide/budgets.md:257
+msgid "Reads your bank's export files"
+msgstr "Lit les fichiers d’export de votre banque"
+
+#. cell
+#: docs/guide/budgets.md:258
+msgid "Connects to your bank by itself"
+msgstr "Se connecte à votre banque de lui-même"
+
+#. cell
+#: docs/guide/budgets.md:258
+msgctxt "column: GnuCash"
+msgid "partly¹³"
+msgstr "en partie¹³"
+
+#. cell
+#: docs/guide/budgets.md:259
+msgid "Reports and charts"
+msgstr "Rapports et graphiques"
+
+#. cell
+#: docs/guide/budgets.md:259
+msgctxt "column: Sioul"
+msgid "partly¹⁴"
+msgstr "en partie¹⁴"
+
+#. cell
+#: docs/guide/budgets.md:259
+msgctxt "column: Bankin'"
+msgid "partly¹⁵"
+msgstr "en partie¹⁵"
+
+#. cell
+#: docs/guide/budgets.md:260
+msgid "Investments, several currencies, double-entry books"
+msgstr "Placements, plusieurs monnaies, comptabilité en partie double"
+
+#. cell
+#: docs/guide/budgets.md:260
+msgctxt "column: YNAB"
+msgid "partly¹⁷"
+msgstr "en partie¹⁷"
+
+#. cell
+#: docs/guide/budgets.md:260
+msgctxt "column: Actual"
+msgid "partly¹⁸"
+msgstr "en partie¹⁸"
+
+#. cell
+#: docs/guide/budgets.md:260
+msgctxt "column: Bankin'"
+msgid "partly¹⁹"
+msgstr "en partie¹⁹"
+
+#. cell
+#: docs/guide/budgets.md:261
+msgid "How the account stands until your next income: what is left, the lowest point"
+msgstr "Où en est le compte jusqu’à votre prochaine rentrée d’argent : ce qui reste, le point le plus bas"
+
+#. cell
+#: docs/guide/budgets.md:261
+msgctxt "column: GnuCash"
+msgid "partly²⁰"
+msgstr "en partie²⁰"
+
+#. cell
+#: docs/guide/budgets.md:262
+msgid "What is coming: every payment expected, in and out, by date"
+msgstr "Ce qui vient : chaque paiement attendu, entrées et sorties, par date"
+
+#. cell
+#: docs/guide/budgets.md:262
+msgctxt "column: YNAB"
+msgid "partly²¹"
+msgstr "en partie²¹"
+
+#. cell
+#: docs/guide/budgets.md:262
+msgctxt "column: Actual"
+msgid "partly²²"
+msgstr "en partie²²"
+
+#. cell
+#: docs/guide/budgets.md:262
+msgctxt "column: GnuCash"
+msgid "partly²³"
+msgstr "en partie²³"
+
+#. cell
+#: docs/guide/budgets.md:262
+msgctxt "column: Bankin'"
+msgid "partly²⁴"
+msgstr "en partie²⁴"
+
+#. cell
+#: docs/guide/budgets.md:263
+msgid "One payment with all that tells of it: mail, letter, contract, bank line"
+msgstr "Un paiement avec tout ce qui en parle : courriel, lettre, contrat, ligne de banque"
+
+#. cell
+#: docs/guide/budgets.md:263
+msgctxt "column: YNAB"
+msgid "partly²⁵"
+msgstr "en partie²⁵"
+
+#. cell
+#: docs/guide/budgets.md:263
+msgctxt "column: Firefly III"
+msgid "partly²⁶"
+msgstr "en partie²⁶"
+
+#. cell
+#: docs/guide/budgets.md:263
+msgctxt "column: GnuCash"
+msgid "partly²⁷"
+msgstr "en partie²⁷"
+
+#. item
+#: docs/guide/budgets.md:265
+msgid "By the kind of budget: a fixed amount each period is gone at the next one; \"add money … every month\" makes it grow."
+msgstr "Selon le type de budget : un montant fixe par période disparaît à la suivante ; « add money … every month » le fait grandir."
+
+#. item
+#: docs/guide/budgets.md:266
+msgid "A budget sets planned amounts per account and period against the actual ones, in reports."
+msgstr "Un budget fixe des montants prévus par compte et par période, face aux montants réels, dans des rapports."
+
+#. item
+#: docs/guide/budgets.md:267
+msgid "Budgets by category of spending; carrying over is not described."
+msgstr "Des budgets par catégorie de dépenses ; le report n’est pas décrit."
+
+#. item
+#: docs/guide/budgets.md:268
+msgid "Progress bars in colours against a target; red when spending exceeds what is available."
+msgstr "Des barres de progression en couleurs face à un objectif ; du rouge quand les dépenses dépassent ce qui est disponible."
+
+#. item
+#: docs/guide/budgets.md:269
+msgid "A budget report sets the planned against the actual."
+msgstr "Un rapport de budget met le prévu face au réel."
+
+#. item
+#: docs/guide/budgets.md:270
+msgid "A forecast of the end-of-month balance."
+msgstr "Une prévision du solde de fin de mois."
+
+#. item
+#: docs/guide/budgets.md:271
+msgid "A schedule whose date has passed without its payment shows \"missed\" (from its source code); amounts matched \"approximately\" within 7.5 %."
+msgstr "Une échéance dont la date est passée sans son paiement s’affiche « missed » (d’après son code source) ; les montants rapprochés « approximately », à 7,5 % près."
+
+#. item
+#: docs/guide/budgets.md:272
+msgid "Subscriptions have a minimum and a maximum amount, and a box on the front page \"will tell you how you're doing\"."
+msgstr "Les abonnements ont un montant minimum et maximum, et un encadré de la page d’accueil « will tell you how you’re doing »."
+
+#. item
+#: docs/guide/budgets.md:273
+msgid "A notification before an overdraft, and the end-of-month forecast."
+msgstr "Une notification avant un découvert, et la prévision de fin de mois."
+
+#. item
+#: docs/guide/budgets.md:274
+msgid "On the web and on an iPad, not on phones."
+msgstr "Sur le web et sur un iPad, pas sur les téléphones."
+
+#. item
+#: docs/guide/budgets.md:275
+msgid "Through the Data Importer, installed beside it."
+msgstr "Par le Data Importer, installé à côté."
+
+#. item
+#: docs/guide/budgets.md:276
+msgid "By choice: you download the file from your bank, and Sioul reads it on your device."
+msgstr "Par choix : vous téléchargez le fichier de votre banque, et Sioul le lit sur votre appareil."
+
+#. item
+#: docs/guide/budgets.md:277
+msgid "German banks through HBCI/FinTS, and banks that speak OFX."
+msgstr "Les banques allemandes par HBCI/FinTS, et les banques qui parlent OFX."
+
+#. item
+#: docs/guide/budgets.md:278
+msgid "Each budget's balance by days, weeks, months or years, and the balance ahead until the next income."
+msgstr "Le solde de chaque budget par jours, semaines, mois ou années, et le solde à venir jusqu’à la prochaine rentrée d’argent."
+
+#. item
+#: docs/guide/budgets.md:279
+msgid "Budget history, and this month against last month, in Bankin' Plus."
+msgstr "L’historique des budgets, et ce mois-ci face au mois dernier, dans Bankin’ Plus."
+
+#. item
+#: docs/guide/budgets.md:280
+msgid "An amount in another currency is marked, not converted."
+msgstr "Un montant dans une autre monnaie est marqué, pas converti."
+
+#. item
+#: docs/guide/budgets.md:281
+msgid "Investment accounts kept as tracking accounts; another currency in a separate budget."
+msgstr "Les comptes de placement gardés comme comptes de suivi ; une autre monnaie dans un budget à part."
+
+#. item
+#: docs/guide/budgets.md:282
+msgid "Reports include investment accounts."
+msgstr "Les rapports comprennent les comptes de placement."
+
+#. item
+#: docs/guide/budgets.md:283
+msgid "Savings and stock accounts, in Bankin' Plus."
+msgstr "Comptes d’épargne et de titres, dans Bankin’ Plus."
+
+#. item
+#: docs/guide/budgets.md:284
+msgid "A \"Projected Minimum\" balance in each register's summary bar."
+msgstr "Un solde « Projected Minimum » dans la barre de résumé de chaque registre."
+
+#. item
+#: docs/guide/budgets.md:285
+msgid "Scheduled transactions, at the top of each account's register."
+msgstr "Les opérations programmées, en haut du registre de chaque compte."
+
+#. item
+#: docs/guide/budgets.md:286
+msgid "Schedules in the register, up to a length you choose."
+msgstr "Les échéances dans le registre, jusqu’à une durée que vous choisissez."
+
+#. item
+#: docs/guide/budgets.md:287
+msgid "Scheduled transactions, created or reminded a chosen number of days ahead."
+msgstr "Les opérations programmées, créées ou rappelées un nombre de jours choisi à l’avance."
+
+#. item
+#: docs/guide/budgets.md:288
+msgid "The upcoming operations that some banks send (ING France, Crédit Mutuel)."
+msgstr "Les opérations à venir que certaines banques envoient (ING France, Crédit Mutuel)."
+
+#. item
+#: docs/guide/budgets.md:289
+msgid "One photo per transaction; no PDF."
+msgstr "Une photo par opération ; pas de PDF."
+
+#. item
+#: docs/guide/budgets.md:290
+msgid "Attachments, on transactions among other things."
+msgstr "Des pièces jointes, sur les opérations entre autres."
+
+#. item
+#: docs/guide/budgets.md:291
+msgid "One linked file or web address per transaction."
+msgstr "Un fichier ou une adresse web lié par opération."
+
+#. paragraph
+#: docs/guide/budgets.md:293
+msgid "**For technical readers**"
+msgstr "**Côté technique**"
+
+#. cell
+#: docs/guide/budgets.md:297
+msgid "Where your money's data lives"
+msgstr "Où vivent les données de votre argent"
+
+#. cell
+#: docs/guide/budgets.md:297
+msgctxt "column: Sioul"
+msgid "plain files on your device"
+msgstr "des fichiers lisibles sur votre appareil"
+
+#. cell
+#: docs/guide/budgets.md:297
+msgctxt "column: YNAB"
+msgid "YNAB's servers"
+msgstr "les serveurs de YNAB"
+
+#. cell
+#: docs/guide/budgets.md:297
+msgctxt "column: Actual"
+msgid "your device and your server"
+msgstr "votre appareil et votre serveur"
+
+#. cell
+#: docs/guide/budgets.md:297
+msgctxt "column: Firefly III"
+msgid "your server"
+msgstr "votre serveur"
+
+#. cell
+#: docs/guide/budgets.md:297
+msgctxt "column: GnuCash"
+msgid "a file on your computer"
+msgstr "un fichier sur votre ordinateur"
+
+#. cell
+#: docs/guide/budgets.md:297
+msgctxt "column: Bankin'"
+msgid "Bankin's servers, in Europe"
+msgstr "les serveurs de Bankin’, en Europe"
+
+#. cell
+#: docs/guide/budgets.md:298
+msgid "Needs an account with the maker"
+msgstr "Demande un compte chez l’éditeur"
+
+#. cell
+#: docs/guide/budgets.md:298
+msgctxt "column: Sioul"
+msgid "no"
+msgstr "non"
+
+#. cell
+#: docs/guide/budgets.md:298
+msgctxt "column: YNAB"
+msgid "yes"
+msgstr "oui"
+
+#. cell
+#: docs/guide/budgets.md:298
+msgctxt "column: Actual"
+msgid "no"
+msgstr "non"
+
+#. cell
+#: docs/guide/budgets.md:298
+msgctxt "column: Firefly III"
+msgid "no"
+msgstr "non"
+
+#. cell
+#: docs/guide/budgets.md:298
+msgctxt "column: GnuCash"
+msgid "no"
+msgstr "non"
+
+#. cell
+#: docs/guide/budgets.md:298
+msgctxt "column: Bankin'"
+msgid "yes"
+msgstr "oui"
+
+#. cell
+#: docs/guide/budgets.md:299
+msgid "Encrypted end to end between your devices"
+msgstr "Chiffré de bout en bout entre vos appareils"
+
+#. cell
+#: docs/guide/budgets.md:299
+msgctxt "column: Actual"
+msgid "partly³"
+msgstr "en partie³"
+
+#. cell
+#: docs/guide/budgets.md:300
+msgid "Export formats read"
+msgstr "Formats d’export lus"
+
+#. cell
+#: docs/guide/budgets.md:300
+msgctxt "column: Sioul"
+msgid "OFX, QFX, CAMT.053, CSV, PayPal, Stripe, Revolut, Wise"
+msgstr "OFX, QFX, CAMT.053, CSV, PayPal, Stripe, Revolut, Wise"
+
+#. cell
+#: docs/guide/budgets.md:300
+msgctxt "column: YNAB"
+msgid "CSV, OFX, QFX, QIF"
+msgstr "CSV, OFX, QFX, QIF"
+
+#. cell
+#: docs/guide/budgets.md:300
+msgctxt "column: Actual"
+msgid "CSV, QIF, OFX, QFX, CAMT"
+msgstr "CSV, QIF, OFX, QFX, CAMT"
+
+#. cell
+#: docs/guide/budgets.md:300
+msgctxt "column: Firefly III"
+msgid "CSV, CAMT.053"
+msgstr "CSV, CAMT.053"
+
+#. cell
+#: docs/guide/budgets.md:300
+msgctxt "column: GnuCash"
+msgid "QIF, OFX, QFX, CSV, MT940, MT942, CAMT.052 and more"
+msgstr "QIF, OFX, QFX, CSV, MT940, MT942, CAMT.052 et d’autres"
+
+#. cell
+#: docs/guide/budgets.md:301
+msgid "A file read twice adds nothing"
+msgstr "Un fichier lu deux fois n’ajoute rien"
+
+#. cell
+#: docs/guide/budgets.md:302
+msgid "A bank line matched to what was expected"
+msgstr "Une ligne de banque rapprochée de ce qui était attendu"
+
+#. cell
+#: docs/guide/budgets.md:302
+msgctxt "column: Sioul"
+msgid "a reference first (the bank's id, a SEPA mandate, an invoice number), then amount, days apart and name: sure, probable or apart"
+msgstr "une référence d’abord (l’identifiant de la banque, un mandat SEPA, un numéro de facture), puis le montant, l’écart en jours et le nom : sûr, probable ou à part"
+
+#. cell
+#: docs/guide/budgets.md:302
+msgctxt "column: YNAB"
+msgid "the same amount within 10 days"
+msgstr "le même montant à 10 jours près"
+
+#. cell
+#: docs/guide/budgets.md:302
+msgctxt "column: Actual"
+msgid "a schedule within 2 days; an import by the same amount within 7 days, the same payee first"
+msgstr "une échéance à 2 jours près ; un import par le même montant à 7 jours près, le même bénéficiaire d’abord"
+
+#. cell
+#: docs/guide/budgets.md:302
+msgctxt "column: Firefly III"
+msgid "a rule, the amount between a subscription's minimum and maximum"
+msgstr "une règle, le montant entre le minimum et le maximum d’un abonnement"
+
+#. cell
+#: docs/guide/budgets.md:302
+msgctxt "column: GnuCash"
+msgid "a score of amount, date, cheque number and words"
+msgstr "un score du montant, de la date, du numéro de chèque et des mots"
+
+#. cell
+#: docs/guide/budgets.md:303
+msgid "Bank connections through"
+msgstr "Connexions bancaires par"
+
+#. cell
+#: docs/guide/budgets.md:303
+msgctxt "column: Sioul"
+msgid "none"
+msgstr "aucune"
+
+#. cell
+#: docs/guide/budgets.md:303
+msgctxt "column: YNAB"
+msgid "Plaid, MX"
+msgstr "Plaid, MX"
+
+#. cell
+#: docs/guide/budgets.md:303
+msgctxt "column: Actual"
+msgid "Enable Banking, SimpleFIN, Pluggy.ai, Akahu; GoCardless⁴"
+msgstr "Enable Banking, SimpleFIN, Pluggy.ai, Akahu ; GoCardless⁴"
+
+#. cell
+#: docs/guide/budgets.md:303
+msgctxt "column: Firefly III"
+msgid "GoCardless, Enable Banking, SimpleFIN, FinTS and others"
+msgstr "GoCardless, Enable Banking, SimpleFIN, FinTS et d’autres"
+
+#. cell
+#: docs/guide/budgets.md:303
+msgctxt "column: GnuCash"
+msgid "AqBanking (HBCI/FinTS), OFX"
+msgstr "AqBanking (HBCI/FinTS), OFX"
+
+#. cell
+#: docs/guide/budgets.md:303
+msgctxt "column: Bankin'"
+msgid "its own (Bridge, licensed by the ACPR)"
+msgstr "la sienne (Bridge, agréée par l’ACPR)"
+
+#. cell
+#: docs/guide/budgets.md:304
+msgid "Free software"
+msgstr "Logiciel libre"
+
+#. cell
+#: docs/guide/budgets.md:304
+msgctxt "column: Sioul"
+msgid "✓ GPL-3.0+"
+msgstr "✓ GPL-3.0+"
+
+#. cell
+#: docs/guide/budgets.md:304
+msgctxt "column: Actual"
+msgid "✓ MIT"
+msgstr "✓ MIT"
+
+#. cell
+#: docs/guide/budgets.md:304
+msgctxt "column: Firefly III"
+msgid "✓ AGPL-3.0"
+msgstr "✓ AGPL-3.0"
+
+#. cell
+#: docs/guide/budgets.md:304
+msgctxt "column: GnuCash"
+msgid "✓ GPL"
+msgstr "✓ GPL"
+
+#. item
+#: docs/guide/budgets.md:306
+msgid "XChaCha20-Poly1305, with a key made from your passphrase by Argon2id; once you switch **Projects and money** on."
+msgstr "XChaCha20-Poly1305, avec une clé tirée de votre phrase de passe par Argon2id ; une fois **Projets et argent** activé."
+
+#. item
+#: docs/guide/budgets.md:307
+msgid "Encrypted at rest and in transit on YNAB's servers; end-to-end encryption is not mentioned."
+msgstr "Chiffré au repos et pendant le transport sur les serveurs de YNAB ; le chiffrement de bout en bout n’est pas mentionné."
+
+#. item
+#: docs/guide/budgets.md:308
+msgid "Optional; bank-sync tokens are not covered, and the copy on your device is not encrypted."
+msgstr "Facultatif ; les jetons de synchronisation bancaire ne sont pas couverts, et la copie sur votre appareil n’est pas chiffrée."
+
+#. item
+#: docs/guide/budgets.md:309
+msgid "Listed as \"not accepting new accounts\"."
+msgstr "Indiqué comme « not accepting new accounts »."
+
+#. paragraph
+#: docs/guide/budgets.md:311
+msgid "Others do more in places: YNAB, Actual, Firefly III and Bankin' connect to the bank by themselves, and GnuCash does for German banks; GnuCash and Firefly III keep double-entry books, investments and several currencies; the four budget apps make fuller reports, and their phone apps have more use behind them; PocketSmith, not in the table, forecasts each account's balance for every day, years ahead. What Sioul adds is the account said until your next income, each payment kept with the mail, letter and contract that tell of it, the watch in sentences, and your contracts with their notice deadlines, all without a bank connection."
+msgstr "D’autres en font plus par endroits : YNAB, Actual, Firefly III et Bankin’ se connectent d’eux-mêmes à la banque, et GnuCash le fait pour les banques allemandes ; GnuCash et Firefly III tiennent une comptabilité en partie double, des placements et plusieurs monnaies ; les quatre applications de budget font des rapports plus complets, et leurs applications pour téléphone ont plus d’usage derrière elles ; PocketSmith, hors du tableau, prévoit le solde de chaque compte pour chaque jour, des années à l’avance. Ce que Sioul ajoute, c’est le compte dit jusqu’à votre prochaine rentrée d’argent, chaque paiement gardé avec le courriel, la lettre et le contrat qui en parlent, la veille en phrases, et vos contrats avec leurs dates de préavis, le tout sans connexion bancaire."
+
+#. paragraph
+#: docs/guide/budgets.md:313
+msgid "**Fees, payouts and the mail about money**"
+msgstr "**Les frais, les versements et les courriels qui parlent d’argent**"
+
+#. cell
+#: docs/guide/budgets.md:315
+msgctxt "table: "
+msgid "hledger"
+msgstr "hledger"
+
+#. cell
+#: docs/guide/budgets.md:315
+msgctxt "table: "
+msgid "PocketSmith"
+msgstr "PocketSmith"
+
+#. cell
+#: docs/guide/budgets.md:317
+msgid "A payment keeps what was paid, its fees and what arrived"
+msgstr "Un paiement garde ce qui a été payé, ses frais et ce qui est arrivé"
+
+#. cell
+#: docs/guide/budgets.md:317
+msgctxt "column: Firefly III"
+msgid "partly³"
+msgstr "en partie³"
+
+#. cell
+#: docs/guide/budgets.md:317
+msgctxt "column: Actual"
+msgid "partly⁴"
+msgstr "en partie⁴"
+
+#. cell
+#: docs/guide/budgets.md:318
+msgid "A processor's payout is a move between your accounts"
+msgstr "Le versement d’un prestataire est un virement entre vos comptes"
+
+#. cell
+#: docs/guide/budgets.md:319
+msgid "A payout tied to the payments it carried, without the processor's file"
+msgstr "Un versement lié aux paiements qu’il regroupe, sans le fichier du prestataire"
+
+#. cell
+#: docs/guide/budgets.md:320
+msgid "Every mail about money kept, each saying what became of it"
+msgstr "Chaque courriel qui parle d’argent gardé, chacun disant ce qu’il est devenu"
+
+#. cell
+#: docs/guide/budgets.md:320
+msgctxt "column: PocketSmith"
+msgid "partly⁶"
+msgstr "en partie⁶"
+
+#. cell
+#: docs/guide/budgets.md:321
+msgid "The turnover to declare, by the day paid, and the receipts book from your invoices' payments"
+msgstr "Le chiffre d’affaires à déclarer, au jour du paiement, et le livre des recettes fait des paiements de vos factures"
+
+#. item
+#: docs/guide/budgets.md:323
+msgid "Its PayPal rules write three postings per payment: the gross, the net, the fee; the withdrawal is a transfer between two accounts."
+msgstr "Ses règles pour PayPal écrivent trois écritures par paiement : le brut, le net, les frais ; le retrait est un virement entre deux comptes."
+
+#. item
+#: docs/guide/budgets.md:324
+msgid "A transaction of several splits, a payment's deductions among them."
+msgstr "Une opération de plusieurs parts, les retenues d’un paiement parmi elles."
+
+#. item
+#: docs/guide/budgets.md:325
+msgid "A split transaction of several parts; no field for a fee."
+msgstr "Une opération partagée en plusieurs parts ; pas de champ pour des frais."
+
+#. item
+#: docs/guide/budgets.md:326
+msgid "A split by hand, with a fee line; no field for a fee."
+msgstr "Un partage à la main, avec une ligne de frais ; pas de champ pour des frais."
+
+#. item
+#: docs/guide/budgets.md:327
+msgid "A transfer is a pair of transactions between two of your accounts."
+msgstr "Un virement est une paire d’opérations entre deux de vos comptes."
+
+#. item
+#: docs/guide/budgets.md:328
+msgid "Its attachment inbox keeps receipts waiting for their transaction."
+msgstr "Sa boîte de pièces jointes garde les reçus en attente de leur opération."
+
+#. item
+#: docs/guide/budgets.md:329
+msgid "France's rules: the declaration of each period per activity, with its day and the contributions estimated; for an issuer liable for VAT, the VAT collected; the VAT franchise's thresholds and the micro regime's ceilings, each step said once; the DES. Prepared, never filed."
+msgstr "Les règles de la France : la déclaration de chaque période par activité, avec son jour et les cotisations estimées ; pour qui est redevable de la TVA, la TVA collectée ; les seuils de la franchise en base de TVA et les plafonds du régime micro, chaque étape dite une fois ; la DES. Préparé, jamais déposé."
+
+#. title
+#: docs/guide/budgets.md:331
+msgid "Sources"
+msgstr "Sources"
+
+#. paragraph
+#: docs/guide/budgets.md:332
+msgid "Read on 8 October 2026; the rows on the next income, what is coming, a payment's sources and matching, on 4 November 2026."
+msgstr "Lues le 8 octobre 2026 ; les lignes sur la prochaine rentrée d’argent, ce qui vient, les sources d’un paiement et le rapprochement, le 4 novembre 2026."
+
+#. item
+#: docs/guide/budgets.md:334
+msgid "**YNAB**, its help centre (glossary, progress bars, file import, direct import in Europe, scheduled transactions, overspending, and its index), its security page and its prices: <https://support.ynab.com/en_us/ynab-glossary-a-guide-BJd80SORq>, <https://support.ynab.com/en_us/progress-bars-a-guide-SkDEhot09>, <https://support.ynab.com/en_us/file-based-import-a-guide-Bkj4Sszyo>, <https://support.ynab.com/en_us/direct-import-in-europe-Syae1z_A9>, <https://support.ynab.com/en_us/scheduled-transactions-a-guide-BygrAIFA9>, <https://support.ynab.com/en_us/overspending-in-ynab-a-guide-ryWoxEyi>, <https://support.ynab.com/llms.txt>, <https://ynab.com/security>, <https://www.ynab.com/pricing>"
+msgstr "**YNAB**, son centre d’aide (glossaire, barres de progression, import de fichiers, import direct en Europe, opérations programmées, dépassements, et son index), sa page sur la sécurité et ses prix : <https://support.ynab.com/en_us/ynab-glossary-a-guide-BJd80SORq>, <https://support.ynab.com/en_us/progress-bars-a-guide-SkDEhot09>, <https://support.ynab.com/en_us/file-based-import-a-guide-Bkj4Sszyo>, <https://support.ynab.com/en_us/direct-import-in-europe-Syae1z_A9>, <https://support.ynab.com/en_us/scheduled-transactions-a-guide-BygrAIFA9>, <https://support.ynab.com/en_us/overspending-in-ynab-a-guide-ryWoxEyi>, <https://support.ynab.com/llms.txt>, <https://ynab.com/security>, <https://www.ynab.com/pricing>"
+
+#. item
+#: docs/guide/budgets.md:335
+msgid "**Actual Budget**, its documentation on budgeting, importing, bank sync, rules, schedules, sync, installing and reports, and its repository (`schedules.ts` for \"missed\"): <https://actualbudget.org/docs/budgeting/>, <https://actualbudget.org/docs/transactions/importing>, <https://actualbudget.org/docs/advanced/bank-sync>, <https://actualbudget.org/docs/budgeting/rules/>, <https://actualbudget.org/docs/schedules>, <https://actualbudget.org/docs/getting-started/sync>, <https://actualbudget.org/docs/install/>, <https://actualbudget.org/docs/reports/>, <https://github.com/actualbudget/actual>"
+msgstr "**Actual Budget**, sa documentation sur les budgets, l’import, la synchronisation bancaire, les règles, les échéances, la synchronisation, l’installation et les rapports, et son dépôt (`schedules.ts` pour « missed ») : <https://actualbudget.org/docs/budgeting/>, <https://actualbudget.org/docs/transactions/importing>, <https://actualbudget.org/docs/advanced/bank-sync>, <https://actualbudget.org/docs/budgeting/rules/>, <https://actualbudget.org/docs/schedules>, <https://actualbudget.org/docs/getting-started/sync>, <https://actualbudget.org/docs/install/>, <https://actualbudget.org/docs/reports/>, <https://github.com/actualbudget/actual>"
+
+#. item
+#: docs/guide/budgets.md:336
+msgid "**Firefly III**, its documentation on budgets, subscriptions, file imports and data providers, and its repository: <https://docs.firefly-iii.org/how-to/firefly-iii/finances/budgets/>, <https://docs.firefly-iii.org/explanation/financial-concepts/budgets/>, <https://docs.firefly-iii.org/explanation/financial-concepts/subscriptions/>, <https://docs.firefly-iii.org/how-to/data-importer/import/file/>, <https://docs.firefly-iii.org/tutorials/data-importer/data-providers/>, <https://github.com/firefly-iii/firefly-iii>"
+msgstr "**Firefly III**, sa documentation sur les budgets, les abonnements, l’import de fichiers et les fournisseurs de données, et son dépôt : <https://docs.firefly-iii.org/how-to/firefly-iii/finances/budgets/>, <https://docs.firefly-iii.org/explanation/financial-concepts/budgets/>, <https://docs.firefly-iii.org/explanation/financial-concepts/subscriptions/>, <https://docs.firefly-iii.org/how-to/data-importer/import/file/>, <https://docs.firefly-iii.org/tutorials/data-importer/data-providers/>, <https://github.com/firefly-iii/firefly-iii>"
+
+#. item
+#: docs/guide/budgets.md:337
+msgid "**GnuCash**, its features page, its manual on importing and on preferences, and its guide's chapter on budgets: <https://www.gnucash.org/features.phtml>, <https://www.gnucash.org/docs/v5/C/gnucash-manual/trans-import.html>, <https://www.gnucash.org/docs/v5/C/gnucash-manual/set-prefs.html>, <https://code.gnucash.org/docs/C/gnucash-guide/chapter_budgets.html>"
+msgstr "**GnuCash**, sa page des fonctions, son manuel sur l’import et les préférences, et le chapitre de son guide sur les budgets : <https://www.gnucash.org/features.phtml>, <https://www.gnucash.org/docs/v5/C/gnucash-manual/trans-import.html>, <https://www.gnucash.org/docs/v5/C/gnucash-manual/set-prefs.html>, <https://code.gnucash.org/docs/C/gnucash-guide/chapter_budgets.html>"
+
+#. item
+#: docs/guide/budgets.md:338
+msgid "**Bankin'**, its own description in Apple's App Store (its help centre could not be read), its Plus and Pro page and its home page: <https://apps.apple.com/fr/app/bankin-la-meilleure-app-pour-g%C3%A9rer-mon-argent/id447040033>, <https://bankin.com/fr/pluspro.html>, <https://bankin.com>"
+msgstr "**Bankin’**, sa propre description dans l’App Store d’Apple (son centre d’aide n’a pas pu être lu), sa page Plus et Pro et sa page d’accueil : <https://apps.apple.com/fr/app/bankin-la-meilleure-app-pour-g%C3%A9rer-mon-argent/id447040033>, <https://bankin.com/fr/pluspro.html>, <https://bankin.com>"
+
+#. item
+#: docs/guide/budgets.md:339
+msgid "**Added on 5 November 2026**, for fees, payouts and the mail about money: hledger 1.19's manual, the PayPal example, <https://hledger.org/1.19/csv.html>; GnuCash's guide, simple and split transactions, through a search summary, <https://code.gnucash.org/docs/C/gnucash-guide/txns-registers-txntypes.html>; Firefly III's split transactions, as the generated client documents them, <https://docs.rs/crate/firefly-iii/latest/source/docs/TransactionSplit.md>; YNAB's split transactions, through a search summary, <https://support.ynab.com/en_us/split-transactions-a-guide-SJLEKwY0q.md>; Actual's transfers and splits, in its documentation as read on 4 November; PocketSmith's attachments, as read on 4 November for the budgets' research."
+msgstr "**Ajoutées le 5 novembre 2026**, pour les frais, les versements et les courriels qui parlent d’argent : le manuel de hledger 1.19, l’exemple de PayPal, <https://hledger.org/1.19/csv.html> ; le guide de GnuCash, les opérations simples et partagées, par un résumé de recherche, <https://code.gnucash.org/docs/C/gnucash-guide/txns-registers-txntypes.html> ; les opérations partagées de Firefly III, telles que les documente son client généré, <https://docs.rs/crate/firefly-iii/latest/source/docs/TransactionSplit.md> ; les opérations partagées de YNAB, par un résumé de recherche, <https://support.ynab.com/en_us/split-transactions-a-guide-SJLEKwY0q.md> ; les virements et les partages d’Actual, dans sa documentation lue le 4 novembre ; les pièces jointes de PocketSmith, lues le 4 novembre pour la recherche sur les budgets."
+
+#. item
+#: docs/guide/budgets.md:340
+msgid "**Added on 4 November 2026**: YNAB on matching and photos, <https://support.ynab.com/en_us/approving-and-matching-transactions-a-guide-ByYNZaQ1i>, <https://support.ynab.com/en_us/add-context-to-transactions-HyCpTR4bg>; Actual's matching in its repository, `packages/loot-core/src/server/accounts/sync.ts`; Firefly III's attachments, <https://docs.firefly-iii.org/api/storeattachment/> (through a search summary); GnuCash's register, <https://www.gnucash.org/docs/v5/C/gnucash-manual/gui-acct-reg.html>, its scheduled transactions and linked documents, through a search summary, <https://code.gnucash.org/docs/C/gnucash-manual/trans-sched-slr.html>, <https://code.gnucash.org/docs/C/gnucash-manual/trans-assoc.html>, and its matching, `gnucash/import-export/import-backend.cpp` at <https://github.com/Gnucash/gnucash>; Bankin' on upcoming operations, through a search summary, <https://support.bankin.com/hc/fr/articles/360027356511-Op%C3%A9rations-%C3%A0-venir>; PocketSmith's forecast, <https://www.pocketsmith.com/features/budgets-and-planning>"
+msgstr "**Ajoutées le 4 novembre 2026** : YNAB sur le rapprochement et les photos, <https://support.ynab.com/en_us/approving-and-matching-transactions-a-guide-ByYNZaQ1i>, <https://support.ynab.com/en_us/add-context-to-transactions-HyCpTR4bg> ; le rapprochement d’Actual dans son dépôt, `packages/loot-core/src/server/accounts/sync.ts` ; les pièces jointes de Firefly III, par un résumé de moteur de recherche, <https://docs.firefly-iii.org/api/storeattachment/> ; le registre de GnuCash, <https://www.gnucash.org/docs/v5/C/gnucash-manual/gui-acct-reg.html>, ses opérations programmées et ses documents liés, par un résumé de moteur de recherche, <https://code.gnucash.org/docs/C/gnucash-manual/trans-sched-slr.html>, <https://code.gnucash.org/docs/C/gnucash-manual/trans-assoc.html>, et son rapprochement, `gnucash/import-export/import-backend.cpp` dans <https://github.com/Gnucash/gnucash> ; Bankin’ sur les opérations à venir, par un résumé de moteur de recherche, <https://support.bankin.com/hc/fr/articles/360027356511-Op%C3%A9rations-%C3%A0-venir> ; la prévision de PocketSmith, <https://www.pocketsmith.com/features/budgets-and-planning>"
+
+#. heading
+#: docs/guide/budgets.md:342
+msgid "For technical readers"
+msgstr "Côté technique"
+
+#. paragraph
+#: docs/guide/budgets.md:344
+msgid "**Files.** `sioul-budgets.toml` (budgets, recurring payments, lines, reserves, covers, mail rules, bank accounts, their rules and your single choices), `sioul-bank.toml` (each account's movements by the bank's own id, its newest balance), `sioul-movements.toml` (which payments are the same, the holds not final yet, your answers), `sioul-contracts.toml`: TOML in `records/` of Sioul's data folder (at the root of your notes folder until Sioul's lists move), written with their comments kept. Messages you said are not payments are listed in `~/.local/state/sioul/money.toml` on Linux. Amounts are kept in whole cents, so sums never drift, and amounts written in every national style are read (\"1 234,56 €\", \"€1,234.56\", \"(62.00)\")."
+msgstr "**Les fichiers.** `sioul-budgets.toml` (budgets, paiements réguliers, lignes, réserves, couvertures, règles des courriels, comptes bancaires, leurs règles et vos choix au cas par cas), `sioul-bank.toml` (les mouvements de chaque compte par l’identifiant de la banque, son solde le plus récent), `sioul-movements.toml` (quels paiements sont les mêmes, les empreintes pas encore définitives, vos réponses), `sioul-contracts.toml` : du TOML dans `records/` du dossier de données de Sioul (à la racine de votre dossier de notes tant que les listes de Sioul n’ont pas été déplacées), écrit en gardant ses commentaires. Les courriels dont vous avez dit qu’ils ne sont pas des paiements sont listés dans `~/.local/state/sioul/money.toml` sous Linux. Les montants sont gardés en centimes entiers, pour que les sommes ne dérivent jamais, et les montants écrits à la façon de chaque pays sont lus (« 1 234,56 € », « €1,234.56 », « (62.00) »)."
+
+#. paragraph
+#: docs/guide/budgets.md:346
+msgid "**Exports.** OFX 1.x (SGML) and 2.x (XML), by each movement's `FITID`; ISO 20022 camt.053, versions 001.02 to 001.08 (booked entries, the closing booked balance, names under `Pty`); a bank's CSV, its header found by its words, with `;` or `,`, decimal commas, debit and credit apart or not, and a balance written above the table; PayPal's activity (each row's net, with its gross and its fee when they add up, kept beside it in `sioul-movements.toml`; pending, refused and memo rows left out, and rows in another currency than most of the file's); Stripe's balance history (its Amount and Fee too); Revolut's statement (its fee on top of its amount) and Wise's (its total fees inside it), as each file's running balance shows; CAMT.053's charges when the bank says they are inside the entry. A movement without an id gets one made from its day, amount and label: a file read twice adds nothing."
+msgstr "**Les exports.** OFX 1.x (SGML) et 2.x (XML), par le `FITID` de chaque mouvement ; camt.053 de l’ISO 20022, des versions 001.02 à 001.08 (les écritures comptabilisées, le solde de clôture comptabilisé, les noms sous `Pty`) ; le CSV d’une banque, son en-tête trouvé par ses mots, avec `;` ou `,`, la virgule décimale, débit et crédit séparés ou non, et un solde écrit au-dessus du tableau ; l’activité de PayPal (le net de chaque ligne, avec son brut et ses frais quand ils tombent juste, gardés à côté dans `sioul-movements.toml` ; les lignes en attente, refusées et pour mémoire laissées de côté, ainsi que celles dans une autre monnaie que la plupart du fichier) ; l’historique du solde de Stripe (son Amount et ses frais aussi) ; le relevé de Revolut (ses frais en plus de son montant) et celui de Wise (ses frais totaux compris dedans), comme le dit le solde courant de chaque fichier ; les frais d’un camt.053 quand la banque dit qu’ils sont compris dans l’écriture. Un mouvement sans identifiant en reçoit un, fait de son jour, de son montant et de son libellé : un fichier lu deux fois n’ajoute rien."
+
+#. paragraph
+#: docs/guide/budgets.md:348
+msgid "**From one income to the next.** An account's balance is the bank's last one with the lines read after it, carried with every movement expected (planned, announced, a card hold) to its next income: money in that is neither a move between your accounts nor a refund, worth a fifth of the largest coming and €50 at least, your regular income among them when one recurs (the pay, the benefits), else the first; never a payment a message says you received already, which is in and waits for nothing. A recurring or announced one is sure, a planned line or an invoice of yours is said with its doubt. When the income is expected today, what is left is said without a per-day amount. Left for everyday spending is the lowest point above what the account keeps, less the past year's unusual spending for those days: the payments standing for no recurring one, three times the usual payment and €50 at least, per month. With no income within two months, the account and its savings are counted in weeks of your payments of the past thirteen weeks. A budget's end is judged at the middle pace of its past periods once it has three with unplanned movements; before that, what has come in or left beyond the plan is weighed against the part of the period gone, and what is ahead or behind today is carried to the end. Within 5 % of what the period moves (and never closer than 10), it ends as planned."
+msgstr "**D’une entrée à la suivante.** Le solde d’un compte est le dernier de la banque, avec les lignes lues après lui, projeté avec chaque mouvement attendu (prévu, annoncé, une empreinte de carte) jusqu’à sa prochaine entrée : une entrée qui n’est ni un virement entre vos comptes ni un remboursement, d’au moins un cinquième de la plus grosse à venir et de 50 €, votre revenu régulier parmi elles quand il revient (le salaire, les prestations), sinon la première ; jamais un paiement qu’un message dit déjà reçu, qui est là et n’attend rien. Une entrée régulière ou annoncée est sûre, une ligne prévue ou une facture à vous est dite avec son doute. Quand l’entrée est attendue aujourd’hui, le reste à vivre est dit sans montant par jour. Le reste à vivre est le point le plus bas au-dessus de ce que le compte garde, moins la part des dépenses inhabituelles de l’année passée pour ces jours : les paiements qui ne représentent aucun paiement régulier, trois fois le paiement habituel et 50 € au moins, par mois. Sans entrée sous deux mois, le compte et son épargne sont comptés en semaines de vos paiements des treize dernières semaines. La fin d’un budget est jugée au rythme du milieu de ses périodes passées dès qu’il en a trois avec des mouvements non prévus ; avant cela, ce qui est entré ou sorti au-delà du prévu est rapporté à la part de la période écoulée, et l’avance ou le retard d’aujourd’hui est reporté jusqu’à la fin. À moins de 5 % de ce que la période fait bouger (et jamais plus près que 10), il finit comme prévu."
+
+#. paragraph
+#: docs/guide/budgets.md:350
+msgid "**The watch.** A payment is not seen when its days (three before to seven after) passed inside what its account's exports cover with no line for it. \"Took another amount\" means more than 5 % and €2 apart. A top-up is rounded up to ten and asked as many days ahead as its reserve takes. The budgets' filter is kept on each device, in `~/.local/state/sioul/budgets-view.toml`, and a copy of the money movements made from your files in `~/.cache/sioul/money-books.json`, made anew whenever a file changes: neither is shared, and deleting them loses nothing."
+msgstr "**La veille.** Un paiement n’est pas vu quand ses jours (de trois avant à sept après) sont passés dans ce que couvrent les exports de son compte, sans ligne pour lui. « A pris un autre montant » veut dire plus de 5 % et 2 € d’écart. Un renflouement est arrondi à la dizaine au-dessus et demandé autant de jours à l’avance que sa réserve en met. Le filtre des budgets est gardé sur chaque appareil, dans `~/.local/state/sioul/budgets-view.toml`, et une copie des mouvements d’argent faite à partir de vos fichiers dans `~/.cache/sioul/money-books.json`, refaite dès qu’un fichier change : ni l’un ni l’autre n’est partagé, et les supprimer ne fait rien perdre."
+
+#. paragraph
+#: docs/guide/budgets.md:352
+msgid "**Mail.** Only mail that passed the authentication checks is read for payments ([Every message checked](privacy-security.md#every-message-checked)): never mail set aside (forged, spam, a borrowed name, a blocked sender), nor the review queue. Payments are read by rules, in French and English, from the subject and the start of the text; a share capital in a legal footer is never taken for an amount. Each message is read for money once, ever, into a money index on the device (`~/.cache/sioul/money-index/`, never shared), opened only when its sender's domain is a processor's, a mail rule names it, its subject holds a payment's word or an amount, or an attachment is named like an invoice; on 20,000 stand-in messages, its first reading took 1.4 s on a computer."
+msgstr "**Les courriels.** Seuls les courriels qui ont passé les vérifications d’authentification sont lus pour y trouver des paiements ([Chaque courriel vérifié](privacy-security.md#every-message-checked)) : jamais les courriels mis de côté (falsifiés, indésirables, un nom emprunté, un expéditeur bloqué), ni la file à examiner. Les paiements sont lus par des règles, en français et en anglais, dans l’objet et le début du texte ; un capital social dans des mentions légales n’est jamais pris pour un montant. Chaque courriel est lu pour l’argent une fois, pour toujours, dans un index de l’argent sur l’appareil (`~/.cache/sioul/money-index/`, jamais partagé), ouvert seulement quand le domaine de son expéditeur est celui d’un prestataire, qu’une règle des courriels le nomme, que son objet porte un mot de paiement ou un montant, ou qu’une pièce jointe est nommée comme une facture ; sur 20 000 courriels inventés, sa première lecture a pris 1,4 s sur un ordinateur."
+
+#. paragraph
+#: docs/guide/budgets.md:354
+msgid "**Sealed between devices.** With **Projects and money** on, each change to the four files is sealed with XChaCha20-Poly1305 (a random 192-bit nonce each), bound to the device that wrote it, its place and its time, under a key made from your passphrase by Argon2id (64 MiB, three passes) and kept in each device's keyring ([Sharing](sharing.md#what-it-protects-and-what-it-cannot-hide))."
+msgstr "**Scellé entre vos appareils.** Avec **Projets et argent** activé, chaque changement des quatre fichiers est scellé avec XChaCha20-Poly1305 (un nonce aléatoire de 192 bits chacun), lié à l’appareil qui l’a écrit, à sa place et à son heure, sous une clé tirée de votre phrase de passe par Argon2id (64 Mio, trois passes) et gardée dans le trousseau de chaque appareil ([Le partage](sharing.md#what-it-protects-and-what-it-cannot-hide))."
+
+#. paragraph
+#: docs/guide/budgets.md:356
+msgid "**The AI agent.** Its `budgets`, `movements`, `get_movement` and `money_mail` tools read through the same views as the window, in the budgets opened to agents, and mask IBANs (\"[IBAN …0189]\"); `add_movement`, `update_movement`, `delete_movement` and `same_movement` write as the window's acts do, each said in the window with Undo, never a payment. Its `books` tool reads the books, leaving out and counting what is kept from it."
+msgstr "**L’agent d’IA.** Ses outils `budgets`, `movements`, `get_movement` et `money_mail` lisent par les mêmes vues que la fenêtre, dans les budgets ouverts aux agents, et masquent les IBAN (« [IBAN …0189] ») ; `add_movement`, `update_movement`, `delete_movement` et `same_movement` écrivent comme le font les actes de la fenêtre, chaque fois dit dans la fenêtre avec Annuler, jamais un paiement. Son outil `books` lit les livres, en laissant de côté et en comptant ce qui lui est caché."
+
+#. paragraph
+#: docs/guide/budgets.md:358
+msgid "**The books.** Made from your invoices' payments, each read in one place, a credit note's below zero, the \"paid\" of an invoice made before November 2026 on its bank line's day when your bank showed it, its refund placed by that day too, and from your work budgets' receipts that no invoice describes, a movement that an invoice's payment came from counted once; the declarations, the VAT summary, the thresholds and the DES follow France's rules, kept as dated data (`crates/sioul-core/data/invoice-presets/fr.toml`), which a rate or a threshold of your own in `[invoice]` replaces from a day ([Settings ▸ Invoices](settings.md#invoices)). A day to declare by is the last day of the month after the period, moved past a weekend; the DES's, the 10th weekday of the next month. A declaration or a DES you said **Declared** is written in your invoices' life files too (`[[declared]]`, with the day you said it; **Not declared** takes it back, each word dated after the latest its device has read for that declaration, whatever its clock says), so that it leaves the Porch on every device, and a refund after it is said as a correction. A threshold's step, once told, is written in your invoices' life files (`[[told]]`), which travel with **Drafts and invoices**, so that no device tells it as new again: with sharing on, only a computer that shares **Drafts and invoices** tells them, once it has exchanged its files since it started. What asks you to do something is told again each time Sioul starts, until it is done. Only France's thresholds are watched: Germany's are not, until research says how they count."
+msgstr "**Les livres.** Faits des paiements de vos factures, chacun lu à un seul endroit, ceux d’un avoir en dessous de zéro, le « payée » d’une facture faite avant novembre 2026 au jour de sa ligne de banque quand votre banque l’a montrée, son remboursement placé d’après ce jour aussi, et des recettes de vos budgets de travail qu’aucune facture ne décrit, un mouvement dont vient le paiement d’une facture compté une fois ; les déclarations, le récapitulatif de TVA, les seuils et la DES suivent les règles de la France, gardées en données datées (`crates/sioul-core/data/invoice-presets/fr.toml`), qu’un taux ou un seuil à vous dans `[invoice]` remplace à partir d’un jour ([Paramètres ▸ Factures](settings.md#invoices)). Le jour pour déclarer est le dernier jour du mois qui suit la période, décalé après un week-end ; celui de la DES, le dixième jour de semaine du mois suivant. Une déclaration ou une DES que vous avez dite **Déclarée** est écrite aussi dans les fichiers de vie de vos factures (`[[declared]]`, avec le jour où vous l’avez dite ; **Pas déclarée** la reprend, chaque parole datée après la dernière que son appareil a lue pour cette déclaration, quoi que dise son horloge), si bien qu’elle quitte le Porche sur chaque appareil, et qu’un remboursement d’après elle est dit comme une correction. L’étape d’un seuil, une fois dite, est écrite dans les fichiers de vie de vos factures (`[[told]]`), qui voyagent avec **Brouillons et factures**, si bien qu’aucun appareil ne la redit comme nouvelle : le partage activé, seul un ordinateur qui partage **Brouillons et factures** les dit, une fois ses fichiers échangés depuis qu’il a démarré. Ce qui vous demande de faire quelque chose est redit à chaque démarrage de Sioul, jusqu’à ce que ce soit fait. Seuls les seuils de la France sont suivis : ceux de l’Allemagne ne le sont pas, tant que la recherche ne dit pas comment ils se comptent."
+
+#. paragraph
+#: docs/guide/budgets.md:360
+msgid "**Contracts.** The usual notices proposed are France's: three months for a tenant (one in a furnished flat or a tight area); one month for insurances and health covers after their first year (loi Hamon); at most ten days for phone and internet after twelve months; none for energy (art. L224-13 of the consumer code). Online, a cancel button has been required since 1 June 2023 (loi 2022-1158)."
+msgstr "**Les contrats.** Les préavis habituels proposés sont ceux de la France : trois mois pour un locataire (un mois en meublé ou en zone tendue) ; un mois pour les assurances et les complémentaires santé après leur première année (loi Hamon) ; dix jours au plus pour le téléphone et internet après douze mois ; aucun pour l’énergie (art. L224-13 du code de la consommation). En ligne, un bouton de résiliation est obligatoire depuis le 1er juin 2023 (loi 2022-1158)."

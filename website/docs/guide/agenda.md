@@ -320,6 +320,7 @@ On Android, Sioul syncs your calendars itself and keeps its own copy of them: th
 ## The Agenda settings
 
 The ⚙ at the top of the page. In its panel, **Your agendas**, **Your availability** and **Conflicts** come first. A calendar or a list is renamed, recoloured and removed in its **Details…** in **Your agendas** (**Remove** removes it whole, a copy kept); a list that takes tasks alone also in the Tasks page's ⚙, **Task lists**. One you can only read says so, and is never offered for a new event. Each takes events, tasks or both, as your server says: the agenda shows the calendars that take events, the Tasks page the lists that take tasks; one that takes both shows in both, and says "events and tasks" wherever it is offered. The time zone the agenda shows is in [Settings ▸ Hours](settings.md#hours), since every page says times by it.
+
 - **New events go into**: the calendar a new event is put in; until you choose, the first one that takes events.
 - **Time kept between two events**: 0 at first. Closer than this, two events are tight, never at the same time.
 - **Your agendas**: every agenda at a glance: whose, what for, when it reaches you, what you may do with it, whether it counts as busy time, who sees it, when it was synced ([Several agendas](#several-agendas)); new agendas, their names, colours, removal and who sees them ([Your agendas on their servers](#agendas-on-their-servers)).

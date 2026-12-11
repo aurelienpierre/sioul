@@ -1,0 +1,352 @@
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Sioul website\n"
+"Language: fr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#. front:description
+#: docs/guide/getting-started.md:2
+msgctxt "front:description"
+msgid "Getting started with Sioul - the four ideas it rests on, then its base set up in six steps (install, one mail address, your hours, your agenda and tasks, a first task, who may reach you) and a first calm day lived with it, morning to evening."
+msgstr "Pour commencer avec Sioul : les quatre idées sur lesquelles il repose, puis sa base mise en place en six étapes (l’installer, une adresse de courriel, vos heures, votre agenda et vos tâches, une première tâche, qui peut vous joindre) et une première journée calme vécue avec lui, du matin au soir."
+
+#. heading
+#: docs/guide/getting-started.md:5
+msgid "Getting started"
+msgstr "Pour commencer"
+
+#. paragraph
+#: docs/guide/getting-started.md:7
+msgid "This page takes you to a first calm day with Sioul's base: your mail, your agenda, your tasks and your notes, around the Porch, your inbox for everything that needs your attention, where new things wait. It keeps to the common case, and each step ends with the page that says the rest."
+msgstr "Cette page vous mène à une première journée calme avec la base de Sioul : vos courriels, votre agenda, vos tâches et vos notes, autour du Porche, votre boîte de réception pour tout ce qui demande votre attention, où attend ce qui arrive. Elle s’en tient au cas courant, et chaque étape finit par la page qui dit le reste."
+
+#. paragraph
+#: docs/guide/getting-started.md:9
+msgid "Nothing has to be done at once. Each step is useful on its own, Sioul works with whatever you give it, and whatever you move, delete or send can be undone for ten seconds. The other places of the left column (projects, budgets, papers, health…) wait until you need them."
+msgstr "Rien n’est à faire d’un coup. Chaque étape sert à elle seule, Sioul fonctionne avec ce que vous lui donnez, et tout ce que vous déplacez, supprimez ou envoyez peut s’annuler pendant dix secondes. Les autres places de la colonne de gauche (projets, budgets, papiers, santé…) attendent que vous en ayez besoin."
+
+#. heading
+#: docs/guide/getting-started.md:11
+msgid "Four ideas to know first"
+msgstr "Quatre idées à connaître d’abord"
+
+#. item
+#: docs/guide/getting-started.md:13
+msgid "**You decide what gets through, and when**: you say once which hours are for work and which for your own admin, and nobody's work reaches your evening."
+msgstr "**Vous décidez de ce qui passe, et quand** : vous dites une fois quelles heures sont au travail et lesquelles à vos démarches, et le travail de personne n’atteint votre soirée."
+
+#. item
+#: docs/guide/getting-started.md:14
+msgid "**Being shown is not being interrupted**: new things wait on the **Porch**, checked and sorted, until you look; only what you allowed may interrupt you, such as a code you just asked a site for."
+msgstr "**Être affiché n’est pas être dérangé** : ce qui arrive attend sous le **Porche**, vérifié et trié, que vous regardiez ; seul ce que vous avez permis peut vous interrompre, comme un code que vous venez de demander à un site."
+
+#. item
+#: docs/guide/getting-started.md:15
+msgid "**One next step, and nothing is overdue**: Sioul lays your tasks around your events, meals and rest, shows the one step to take now with its reason, and starts again from today when a date has passed."
+msgstr "**Une seule étape suivante, et rien n’est en retard** : Sioul dispose vos tâches autour de vos événements, de vos repas et de votre repos, montre la seule étape à faire maintenant avec sa raison, et repart d’aujourd’hui quand une date est passée."
+
+#. item
+#: docs/guide/getting-started.md:16
+msgid "**Sioul keeps the links**: a message, the task it asks for, the appointment and the person who wrote open one another, so you do not have to remember where things are."
+msgstr "**Sioul garde les liens** : un courriel, la tâche qu’il demande, le rendez-vous et la personne qui a écrit s’ouvrent l’un l’autre, et vous n’avez pas à vous rappeler où sont les choses."
+
+#. paragraph
+#: docs/guide/getting-started.md:18
+msgid "Sioul names its places in words of its own; this page gives each with a plain one the first time, and [Sioul's words](glossary.md) lists them all."
+msgstr "Sioul nomme ses endroits avec des mots à lui ; cette page donne chacun avec un mot ordinaire la première fois, et [Les mots de Sioul](glossary.md) les liste tous."
+
+#. paragraph
+#: docs/guide/getting-started.md:20
+msgid "Your mail, calendars, tasks and contacts stay in your own accounts, on your providers' servers; Sioul keeps copies of them on your devices to work with. Everything else stays on your devices, and travels between them only through a sync service of your own, sealed before it leaves (your notes and papers may stay plain files there, as you choose). Nothing reaches the developer. [What Sioul is for, and for whom](../index.md)"
+msgstr "Vos courriels, vos agendas, vos tâches et vos contacts restent dans vos propres comptes, sur les serveurs de vos fournisseurs ; Sioul en garde des copies sur vos appareils pour travailler avec. Tout le reste demeure sur vos appareils, et ne voyage entre eux que par un service de synchronisation à vous, scellé avant de partir (vos notes et vos papiers peuvent y rester des fichiers ordinaires, comme vous le choisissez). Rien ne parvient au développeur. [À quoi sert Sioul, et pour qui](../index.md)"
+
+#. paragraph
+#: docs/guide/getting-started.md:23
+msgid ""
+"  [![The Porch in working hours. At the top, \"Open until 17:00.\" and its settings, Show all mail now under them; then its sections, each a title with its chevron and its \"?\": Right now, a confirmation link and a code from verified senders, the code with Copy; a project's mail; From yourself; From people you know; Sites, a chat's news with Open; each message with Mark read and Dismiss beside it.](../assets/screens/porch.png){ loading=lazy }](../assets/screens/porch.png \"Open the picture at full size\")\n"
+"  <figcaption>Codes on top, then each section, a row per new thing.</figcaption>"
+msgstr ""
+"  [![Le Porche aux heures de travail. En haut, « Ouvert jusqu’à 17:00. » et ses réglages, Montrer tous les courriels maintenant en dessous ; puis ses sections, chacune un titre avec son chevron et son « ? » : Tout de suite, un lien de confirmation et un code d’expéditeurs vérifiés, le code avec Copier ; les courriels d’un projet ; De vous-même ; De personnes que vous connaissez ; Sites, les nouvelles d’une discussion avec Ouvrir ; chaque courriel avec Marquer comme lu et Écarter à côté.](../assets/screens/porch.png){ loading=lazy }](../assets/screens/porch.png \"Ouvrir l’image en grand\")\n"
+"  <figcaption>Les codes en haut, puis chaque section, une ligne par nouveauté.</figcaption>"
+
+#. heading
+#: docs/guide/getting-started.md:27
+msgid "Set it up"
+msgstr "La mise en place"
+
+#. paragraph
+#: docs/guide/getting-started.md:29
+msgid "Six steps. After the third you have a calm mailbox: you can stop there and come back another day."
+msgstr "Six étapes. Après la troisième, vous avez une boîte aux lettres calme : vous pouvez vous arrêter là, et revenir un autre jour."
+
+#. heading
+#: docs/guide/getting-started.md:31
+msgid "1. Install Sioul"
+msgstr "1. Installer Sioul"
+
+#. paragraph
+#: docs/guide/getting-started.md:33
+msgid "Download the package for your system from [the releases page](https://github.com/aurelienpierre/sioul/releases/latest), and confirm the first opening as your system asks: [Install](install.md) says what to press on Windows, macOS, Linux and Android."
+msgstr "Téléchargez le paquet de votre système sur [la page des versions](https://github.com/aurelienpierre/sioul/releases/latest), et confirmez la première ouverture comme votre système le demande : [Installer](install.md) dit quoi presser sous Windows, macOS, Linux et Android."
+
+#. paragraph
+#: docs/guide/getting-started.md:35
+msgid "Sioul opens on the **Porch**. On a new device its first cards ask once, each until you answer it or leave it as it is: **Join your other devices** (on your first device, **Leave as is**: [a second device](second-device.md) comes later), **Your hours are not set** and **Your night is not set**."
+msgstr "Sioul s’ouvre sur le **Porche**. Sur un nouvel appareil, ses premières cartes demandent une fois, chacune jusqu’à ce que vous répondiez ou la laissiez telle quelle : **Rejoindre vos autres appareils** (sur votre premier appareil, **Laisser ainsi** : [un deuxième appareil](second-device.md) viendra plus tard), **Vos heures ne sont pas réglées** et **Votre nuit n’est pas réglée**."
+
+#. paragraph
+#: docs/guide/getting-started.md:37
+msgid "Sioul is made to stay open. On a computer, closing its window hides it in the system tray, where it goes on fetching mail and keeping your reminders; **Quit Sioul** is in the tray icon's menu, or ++ctrl+q++ ([Keep Sioul open](first-steps.md#keep-sioul-open))."
+msgstr "Sioul est fait pour rester ouvert. Sur un ordinateur, fermer sa fenêtre le range dans la zone de notification, où il continue de relever les courriels et de tenir vos rappels ; **Quitter Sioul** est dans le menu de son icône, ou ++ctrl+q++ ([Garder Sioul ouvert](first-steps.md#keep-sioul-open))."
+
+#. heading
+#: docs/guide/getting-started.md:39
+msgid "2. Add one mail address"
+msgstr "2. Ajouter une adresse de courriel"
+
+#. item
+#: docs/guide/getting-started.md:41
+msgid "Open **Accounts** (the person icon, at the bottom of the left column), then the **Add an account** tab."
+msgstr "Ouvrez **Comptes** (l’icône de la personne, en bas de la colonne de gauche), puis l’onglet **Ajouter un compte**."
+
+#. item
+#: docs/guide/getting-started.md:42
+msgid "Type your **email address** and choose **Find the server**. Sioul says what it found, and where from."
+msgstr "Tapez votre **adresse électronique** et choisissez **Trouver le serveur**. Sioul dit ce qu’il a trouvé, et d’où cela vient."
+
+#. item
+#: docs/guide/getting-started.md:43
+msgid "Type your **password**, which goes to your system's keyring and nowhere else, then **Connect and add**. Gmail, Yahoo Mail and Microsoft's addresses take an app password or their own sign-in page instead: [The window and signing in](first-steps.md#gmail-and-google-workspace) has each."
+msgstr "Tapez votre **mot de passe**, qui va dans le trousseau de votre système et nulle part ailleurs, puis **Se connecter et ajouter**. Les adresses de Gmail, de Yahoo Mail et de Microsoft prennent à la place un mot de passe d’application ou leur propre page de connexion : [La fenêtre et les connexions](first-steps.md#gmail-and-google-workspace) les décrit chacune."
+
+#. item
+#: docs/guide/getting-started.md:44
+msgid "On the address's card in **Your accounts**, unfold **Settings for this address** and tick **What this address is for**: work, your admin, leisure, or several. Until you say, an address counts as work, so that it never reaches your evenings."
+msgstr "Sur la carte de l’adresse, dans **Vos comptes**, dépliez **Réglages de cette adresse** et cochez **À quoi sert cette adresse** : travail, démarches, loisirs, ou plusieurs. Tant que vous ne l’avez pas dit, une adresse compte pour le travail, afin qu’elle n’atteigne jamais vos soirées."
+
+#. paragraph
+#: docs/guide/getting-started.md:46
+msgid "**What you see**: within a minute the Porch fills, each message in its lane (people you know, newsletters, what is set aside), and the codes and sign-in links you ask a site for come in **Right now**. **Mail** keeps everything, newest first, with no counts. Fetching changes nothing on your mail server: Sioul writes there only when you act. [The Porch](porch.md), [Mail](mail.md)"
+msgstr "**Ce que vous voyez** : en une minute, le Porche se remplit, chaque courriel dans sa voie (des personnes que vous connaissez, les lettres d’information, ce qui est mis de côté), et les codes et liens de connexion que vous demandez à un site arrivent dans **Tout de suite**. **Courriels** garde tout, du plus récent au plus ancien, sans compteur. Relever ne change rien sur votre serveur de courriel : Sioul n’y écrit que lorsque vous agissez. [Le Porche](porch.md), [Les courriels](mail.md)"
+
+#. heading
+#: docs/guide/getting-started.md:48
+msgid "3. Set your hours"
+msgstr "3. Régler vos heures"
+
+#. paragraph
+#: docs/guide/getting-started.md:50
+msgid "The Porch's **Set my hours** opens **Settings ▸ Hours**: your **Working hours** and your **Hours for your admin**, each day on or off, with one range of hours or several; every other time is leisure. Your usual meals and your night are set in the same tab (the Porch's **Set my night**)."
+msgstr "**Régler mes heures**, sur le Porche, ouvre **Paramètres ▸ Heures** : vos **Heures de travail** et vos **Heures pour vos démarches**, chaque jour actif ou non, avec une plage d’heures ou plusieurs ; tout le reste du temps est aux loisirs. Vos repas et votre nuit habituels se règlent dans le même onglet (**Régler ma nuit**, sur le Porche)."
+
+#. paragraph
+#: docs/guide/getting-started.md:52
+msgid "**What you see**: the Porch says \"Open until 17:00.\" in your hours, and outside them only when it opens next; a work address's mail waits for work hours, your admin's for its own. This is the step that makes Sioul calm. [Hours](hours.md)"
+msgstr "**Ce que vous voyez** : le Porche dit « Ouvert jusqu’à 17:00. » à vos heures, et en dehors seulement quand il ouvre de nouveau ; les courriels d’une adresse de travail attendent les heures de travail, ceux de vos démarches les leurs. C’est cette étape qui rend Sioul calme. [Les heures](hours.md)"
+
+#. heading
+#: docs/guide/getting-started.md:54
+msgid "4. Bring your agenda and your tasks"
+msgstr "4. Apporter votre agenda et vos tâches"
+
+#. paragraph
+#: docs/guide/getting-started.md:56
+msgid "They come from the server that already holds them:"
+msgstr "Ils viennent du serveur qui les garde déjà :"
+
+#. item
+#: docs/guide/getting-started.md:58
+msgid "**The same provider as your mail** (Nextcloud, Fastmail, iCloud, your host): **What this server offers**, on the mail address's card, adds its calendars, task lists and address books in one click."
+msgstr "**Le même fournisseur que vos courriels** (Nextcloud, Fastmail, iCloud, votre hébergeur) : **Ce que ce serveur offre**, sur la carte de l’adresse, ajoute ses agendas, ses listes de tâches et ses carnets d’adresses en un clic."
+
+#. item
+#: docs/guide/getting-started.md:59
+msgid "**Another CalDAV and CardDAV server**: **Accounts ▸ Add an account**, under \"Add contacts and calendars\"."
+msgstr "**Un autre serveur CalDAV et CardDAV** : **Comptes ▸ Ajouter un compte**, sous « Ajouter des contacts et agendas »."
+
+#. item
+#: docs/guide/getting-started.md:60
+msgid "**Google**: under \"Google calendars, contacts and tasks\", **Sign in with Google**, on Google's own page."
+msgstr "**Google** : sous « Agendas, contacts et tâches Google », **Se connecter avec Google**, sur la page de Google."
+
+#. item
+#: docs/guide/getting-started.md:61
+msgid "**No server**: Sioul keeps lists on this device only. With no list yet, the Tasks page shows the form of a new list in its place: choose this device there."
+msgstr "**Sans serveur** : Sioul garde des listes sur cet appareil seulement. Tant qu’il n’y a aucune liste, la page Tâches montre à sa place le formulaire d’une nouvelle liste : choisissez-y cet appareil."
+
+#. paragraph
+#: docs/guide/getting-started.md:63
+msgid "Microsoft's calendars and contacts are out of reach: Microsoft does not offer them through the open standards Sioul speaks."
+msgstr "Les agendas et les contacts de Microsoft restent hors d’atteinte : Microsoft ne les offre pas par les standards ouverts que Sioul parle."
+
+#. paragraph
+#: docs/guide/getting-started.md:65
+msgid "**What you see**: **Agenda** opens on **What comes**: today in full, then only the days that hold something. Your events stay standard events on their server, which your phone and your other programs see. [The window and signing in](first-steps.md#add-your-calendars-tasks-and-contacts), [Agenda](agenda.md)"
+msgstr "**Ce que vous voyez** : l’**Agenda** s’ouvre sur **Ce qui vient** : aujourd’hui en entier, puis seulement les jours qui contiennent quelque chose. Vos événements restent des événements standard sur leur serveur, que votre téléphone et vos autres logiciels voient. [La fenêtre et les connexions](first-steps.md#add-your-calendars-tasks-and-contacts), [L’agenda](agenda.md)"
+
+#. heading
+#: docs/guide/getting-started.md:67
+msgid "5. Make one task"
+msgstr "5. Faire une tâche"
+
+#. paragraph
+#: docs/guide/getting-started.md:69
+msgid "On **Tasks**, **New task**. Its list and what it is for come first, ticked in advance from your hours and the list; then its title, \"Call the tax office\", and, if you like, how long it takes. The task is made as soon as it has a title."
+msgstr "Sur **Tâches**, **Nouvelle tâche**. Sa liste et ce à quoi elle sert viennent d’abord, cochés d’avance d’après vos heures et la liste ; puis son titre, « Appeler les impôts », et, si vous voulez, combien de temps elle prend. La tâche est créée dès qu’elle a un titre."
+
+#. paragraph
+#: docs/guide/getting-started.md:71
+msgid "**What you see**: **Now**, your next task and why, shows one step, why it comes now and about how long it takes, with **Start**, **Done** and **Not now**. **Not now** is honoured without argument: the step comes back tomorrow. [Tasks](tasks.md)"
+msgstr "**Ce que vous voyez** : **Maintenant**, votre prochaine tâche et pourquoi, montre une étape, pourquoi elle vient maintenant et à peu près combien de temps elle prend, avec **Commencer**, **Fait** et **Pas maintenant**. **Pas maintenant** est respecté sans discussion : l’étape revient demain. [Les tâches](tasks.md)"
+
+#. heading
+#: docs/guide/getting-started.md:73
+msgid "6. Read who may reach you, once"
+msgstr "6. Lire qui peut vous joindre, une fois"
+
+#. paragraph
+#: docs/guide/getting-started.md:75
+msgid "Nothing to set. **Settings ▸ What reaches you**, your notification and interruption rules, says the usual rule in a sentence per circle of people (your contacts when you are awake, their mail in your work and admin hours; everyone else in your work and admin hours), then your exceptions: none yet. The people in your address books are your contacts; a stranger's first message waits in the Porch's screener, and **Let this address in** lets their next ones through. [What reaches you, and when](notifications.md)"
+msgstr "Rien à régler. **Paramètres ▸ Ce qui vous joint**, vos règles de notifications et d’interruptions, dit la règle habituelle en une phrase par cercle de personnes (vos contacts quand vous ne dormez pas, leurs courriels aux heures de travail et de démarches ; tous les autres aux heures de travail et de démarches), puis vos exceptions : aucune pour l’instant. Les personnes de vos carnets d’adresses sont vos contacts ; le premier courriel d’un inconnu attend votre accord sous le Porche, et **Accepter cette adresse** laisse passer les suivants. [Ce qui vous joint, et quand](notifications.md)"
+
+#. heading
+#: docs/guide/getting-started.md:77
+msgid "A first calm day"
+msgstr "Une première journée calme"
+
+#. paragraph
+#: docs/guide/getting-started.md:79
+msgid "Nothing more to set. This is a day once the six steps are done."
+msgstr "Plus rien à régler. Voici une journée, une fois les six étapes faites."
+
+#. item
+#: docs/guide/getting-started.md:81
+msgid "**Morning.** The Porch opens with your first hours, and says until when. A code you ask your bank's site for comes at once in **Right now**, with **Copy**, whatever the hour. **Done for now** closes the Porch on what it showed: nothing is deleted, nothing is marked read."
+msgstr "**Le matin.** Le Porche ouvre avec vos premières heures, et dit jusqu’à quand. Un code que vous demandez au site de votre banque arrive aussitôt dans **Tout de suite**, avec **Copier**, à toute heure. **Terminé pour l’instant** ferme le Porche sur ce qu’il a montré : rien n’est supprimé, rien n’est marqué comme lu."
+
+#. item
+#: docs/guide/getting-started.md:82
+msgid "**The first step.** **Now** gives one step and why it comes now. **Start** opens a focus session on it; **Done** ticks it and gives the next."
+msgstr "**La première étape.** **Maintenant** donne une étape et pourquoi elle vient maintenant. **Commencer** ouvre une séance de concentration ; **Fait** la coche et donne la suivante."
+
+#. item
+#: docs/guide/getting-started.md:83
+msgid "**Before an appointment.** One quiet reminder, a quarter of an hour before it and the time you keep to get there: \"14:00 · Town hall, in 45 minutes\". No sound, never repeated ([Reminders](agenda.md#reminders))."
+msgstr "**Avant un rendez-vous.** Un rappel discret, un quart d’heure avant lui et le temps que vous gardez pour y aller : « 14:00 · Mairie, dans 45 minutes ». Sans son, jamais répété ([Les rappels](agenda.md#reminders))."
+
+#. item
+#: docs/guide/getting-started.md:84
+msgid "**Lunch.** Your usual meal stays yours: the plan lays your tasks around it, and around your events."
+msgstr "**Le déjeuner.** Votre repas habituel reste à vous : le plan dispose vos tâches autour de lui, et autour de vos événements."
+
+#. item
+#: docs/guide/getting-started.md:85
+msgid "**The end of work.** The status line offers **Work done for today**, and one quiet notification says \"Work hours are over\", once. A short screen says when work comes back and its first step, and nothing of what was not done ([The end of the day](tasks.md#the-end-of-the-day)). Until then work rests: its mail waits, and Now shows only what fits the hour ([Quiet time](hours.md#quiet-time))."
+msgstr "**La fin du travail.** La ligne d’état propose **Travail fini pour aujourd’hui**, et une notification discrète dit « Les heures de travail sont finies », une fois. Un court écran dit quand le travail revient et sa première étape, et rien de ce qui n’a pas été fait ([La fin de la journée](tasks.md#the-end-of-the-day)). D’ici là, le travail se repose : ses courriels attendent, et Maintenant ne montre que ce qui va à l’heure ([Le calme](hours.md#quiet-time))."
+
+#. item
+#: docs/guide/getting-started.md:86
+msgid "**Evening.** Your admin's mail comes in its hours, if some are in the evening; the rest is leisure. **Day done, before sleep**, at the bottom of the places, closes the whole day."
+msgstr "**Le soir.** Les courriels de vos démarches viennent à leurs heures, s’il y en a le soir ; le reste est aux loisirs. **Journée finie, avant de dormir**, en bas des places, clôt la journée entière."
+
+#. item
+#: docs/guide/getting-started.md:87
+msgid "**The next morning.** A task whose date passed is not late: the plan starts again from today."
+msgstr "**Le lendemain matin.** Une tâche dont la date est passée n’est pas en retard : le plan repart d’aujourd’hui."
+
+#. paragraph
+#: docs/guide/getting-started.md:90
+msgid ""
+"  [![The Tasks page on \"Now\". At the top, the views Now, The day, List, Board, Gantt and Search, then New task, New task list, Routines and three choices: every project, all kinds, any category; under them, \"How is today?\" with Clear, Haze and Fog. In the middle, a line saying how long the steps until Monday take and how much room there is, then one card, \"The next step\": its title, the project it is part of, why it comes now, about how long it takes and where you stopped, with Start, Done, Not now, Details and What makes it hard?. Below, \"After that\" and the following step, about how long it takes and what it waits for; then \"Other choices\" and \"Done this week\", folded.](../assets/screens/tasks-now.png){ loading=lazy }](../assets/screens/tasks-now.png \"Open the picture at full size\")\n"
+"  <figcaption>Now: one step, why it comes now, and the one after it.</figcaption>"
+msgstr ""
+"  [![La page Tâches sur « Maintenant ». En haut, les vues Maintenant, La journée, Liste, Tableau, Gantt et Recherche, puis Nouvelle tâche, Nouvelle liste de tâches, Routines et trois choix : tous les projets, tous les types, toute catégorie ; dessous, « Comment est aujourd’hui ? » avec Clair, Brume et Brouillard. Au milieu, une ligne qui dit combien de temps prennent les étapes jusqu’à lundi et combien de place il reste, puis une carte, « La prochaine étape » : son titre, le projet dont elle fait partie, pourquoi elle vient maintenant, à peu près combien de temps elle prend et où vous vous étiez arrêté, avec Commencer, Fait, Pas maintenant, Détails et Qu’est-ce qui rend cela difficile ?. Dessous, « Ensuite » et l’étape suivante, à peu près combien de temps elle prend et ce qu’elle attend ; puis « Autres choix » et « Fait cette semaine », repliés.](../assets/screens/tasks-now.png){ loading=lazy }](../assets/screens/tasks-now.png \"Ouvrir l’image en grand\")\n"
+"  <figcaption>Maintenant : une étape, pourquoi elle vient maintenant, et celle d’après.</figcaption>"
+
+#. heading
+#: docs/guide/getting-started.md:94
+msgid "When you need it"
+msgstr "Quand vous en avez besoin"
+
+#. item
+#: docs/guide/getting-started.md:96
+msgid "**Your notes**: **Notes** asks once for a folder, with **Choose a folder…**. Your notes stay Markdown files there, an Obsidian vault or Nextcloud Notes' folder as it is, and their boxes tick as you read ([Notes](notes.md))."
+msgstr "**Vos notes** : **Notes** demande une fois un dossier, avec **Choisir un dossier…**. Vos notes y restent des fichiers Markdown, un coffre Obsidian ou le dossier de Nextcloud Notes tel quel, et leurs cases se cochent pendant que vous lisez ([Les notes](notes.md))."
+
+#. item
+#: docs/guide/getting-started.md:97
+msgid "**The sites you check**, your bank's secure mailbox, the tax office, a chat: **Sites ▸ Pin a site**, logged in once, their notifications held for your hours ([Sites](sites.md))."
+msgstr "**Les sites que vous consultez**, la messagerie sécurisée de votre banque, les impôts, une discussion : **Sites ▸ Épingler un site**, connecté une fois, leurs notifications gardées pour vos heures ([Les sites](sites.md))."
+
+#. item
+#: docs/guide/getting-started.md:98
+msgid "**A second device**, a phone beside a computer: [A second device](second-device.md)."
+msgstr "**Un deuxième appareil**, un téléphone à côté d’un ordinateur : [Un deuxième appareil](second-device.md)."
+
+#. item
+#: docs/guide/getting-started.md:99
+msgid "**A moment off**: at the end of the status line, **Free time** takes time off now (now is leisure, and work waits), and **Pause** stops everything for a while, for a moment that is too much ([Pauses](pauses.md))."
+msgstr "**Un moment à soi** : au bout de la ligne d’état, **Temps libre** prend du temps pour vous maintenant (maintenant devient du loisir, et le travail attend), et **Pause** arrête tout un moment, pour un moment de trop ([Les pauses](pauses.md))."
+
+#. item
+#: docs/guide/getting-started.md:100
+msgid "**What goes with what**: **Ties**, at the foot of any card, shows the links between related things, a message, its task, the appointment and the payment ([Ties](ties.md))."
+msgstr "**Ce qui va avec quoi** : **Liens**, au pied de chaque carte, montre les liens entre les choses qui vont ensemble, un courriel, sa tâche, le rendez-vous et le paiement ([Les liens](ties.md))."
+
+#. item
+#: docs/guide/getting-started.md:101
+msgid "**The window, its keys, and each provider's sign-in**: [The window and signing in](first-steps.md)."
+msgstr "**La fenêtre, ses touches, et la connexion de chaque fournisseur** : [La fenêtre et les connexions](first-steps.md)."
+
+#. item
+#: docs/guide/getting-started.md:102
+msgid "**Mail that can wait, labels, tasks that wait for each other**: [Going further](going-further.md)."
+msgstr "**Les courriels qui peuvent attendre, les étiquettes, les tâches qui s’attendent** : [Aller plus loin](going-further.md)."
+
+#. heading
+#: docs/guide/getting-started.md:104
+msgid "Sioul for…"
+msgstr "Sioul pour…"
+
+#. paragraph
+#: docs/guide/getting-started.md:106
+msgid "What Sioul adds for what you do, one page each, each stringing the places above into a setup and a day:"
+msgstr "Ce que Sioul ajoute pour ce que vous faites, une page chacun, chacune reliant les places ci-dessus en une mise en place et une journée :"
+
+#. item
+#: docs/guide/getting-started.md:108
+msgid "[Parents](for-parents.md): your children's agendas, the school's timetable, one adult for each event, and two homes."
+msgstr "[Les parents](for-parents.md) : les agendas de vos enfants, l’emploi du temps de l’école, un adulte pour chaque événement, et deux maisons."
+
+#. item
+#: docs/guide/getting-started.md:109
+msgid "[Consultants and freelancers](clients.md): a project per client, time counted as you work, the invoice made from it."
+msgstr "[Les consultants et indépendants](clients.md) : un projet par client, le temps compté pendant le travail, la facture faite de ce temps."
+
+#. item
+#: docs/guide/getting-started.md:110
+msgid "[Developers](for-developers.md): GitHub's issues as tasks, its mail tied to them, your notes beside them."
+msgstr "[Les développeurs](for-developers.md) : les tickets de GitHub en tâches, ses courriels liés à elles, vos notes à côté."
+
+#. item
+#: docs/guide/getting-started.md:111
+msgid "[Co-working](for-coworking.md): your busy times shared with the space, never what fills them."
+msgstr "[Le coworking](for-coworking.md) : vos heures occupées partagées avec l’espace, jamais ce qui les remplit."
+
+#. item
+#: docs/guide/getting-started.md:112
+msgid "[Beauticians](for-beauticians.md): a Planity salon's appointments, your stock, gift cards sold by mail."
+msgstr "[Les esthéticiennes](for-beauticians.md) : les rendez-vous d’un salon Planity, votre stock, les cartes cadeaux vendues par courriel."
+
+#. item
+#: docs/guide/getting-started.md:113
+msgid "[Craftsmen and artists](for-makers.md): materials and packaging counted, each sale's shipping as a task, market days."
+msgstr "[Les artisans et artistes](for-makers.md) : les matières et les emballages comptés, l’envoi de chaque vente en tâche, les jours de marché."
+
+#. item
+#: docs/guide/getting-started.md:114
+msgid "[Health professionals](for-health-professionals.md): your own admin, and what Sioul does not hold."
+msgstr "[Les soignants](for-health-professionals.md) : votre propre administratif, et ce que Sioul ne garde pas."

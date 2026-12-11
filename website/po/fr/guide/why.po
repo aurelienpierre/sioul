@@ -1,0 +1,463 @@
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Sioul website\n"
+"Language: fr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#. front:description
+#: docs/guide/why.md:2
+msgctxt "front:description"
+msgid "Why Sioul works this way - whom it is made for, what gets through to you and when, your devices following the same rules, a filter that learns what can wait, your letters back in your mail, sealed, the day around your needs, the links Sioul keeps, your people, working for yourself, and an act of care."
+msgstr "Pourquoi Sioul fonctionne ainsi - pour qui il est fait, ce qui passe jusqu’à vous et quand, vos appareils qui suivent les mêmes règles, un filtre qui apprend ce qui peut attendre, vos courriers de retour dans vos courriels, scellés, la journée autour de vos besoins, les liens que Sioul garde, vos proches, travailler à son compte, et un acte de soin."
+
+#. heading
+#: docs/guide/why.md:5
+msgid "Why Sioul works this way"
+msgstr "Pourquoi Sioul fonctionne ainsi"
+
+#. paragraph
+#: docs/guide/why.md:7
+msgid "The home page says the thesis and the four rules; this page says what follows from them, and for whom."
+msgstr "La page d’accueil dit la thèse et les quatre règles ; cette page dit ce qui en découle, et pour qui."
+
+#. heading
+#: docs/guide/why.md:9
+msgid "Not an ecosystem"
+msgstr "Pas un écosystème"
+
+#. paragraph
+#: docs/guide/why.md:11
+msgid "**It is not an ecosystem: it is a binding interface between open standards.** Your mail stays on its IMAP server, your agendas and tasks on CalDAV, your contacts on CardDAV, your files on WebDAV or any drive, your notes in Markdown, your sealed mail in OpenPGP, your passwords in Bitwarden, your security keys on WebAuthn and FIDO2. Sioul binds them through the links it keeps between the things they hold (a message, its task, its appointment, the person who wrote; from any of them, **See them all** opens its network graph, [Ties](ties.md)), and the people around you are never trapped in it: they keep their own standard tools. A parent brings the school timetable from Skolengo into a CalDAV calendar shared with the other parent, who reads it and adds to it with DAVx⁵, Thunderbird or Nextcloud, without Sioul. Planity's bookings become a calendar and an address book, GitHub's issues a task list, the same way. Sioul's mail filters sort your mail on the IMAP server itself, so that any other mail program finds it sorted. The rules are automation on top of those links: when something happens, they act across the boundaries between standards, a missed call making a task in a CalDAV list, a message read over IMAP going to its project ([Rules](rules.md)). What opens each kind of data without Sioul: [Your admin stays usable without Sioul](without-sioul.md)."
+msgstr "**Ce n’est pas un écosystème : c’est une interface qui relie des standards ouverts.** Vos courriels restent sur leur serveur IMAP, vos agendas et vos tâches en CalDAV, vos contacts en CardDAV, vos fichiers en WebDAV ou sur n’importe quel disque en ligne, vos notes en Markdown, vos courriels scellés en OpenPGP, vos mots de passe dans Bitwarden, vos clés de sécurité en WebAuthn et FIDO2. Sioul les relie par les liens qu’il garde entre les choses qu’ils tiennent (un courriel, sa tâche, son rendez-vous, la personne qui a écrit ; depuis n’importe laquelle, **Les voir tous** ouvre le graphe de ses [liens](ties.md)), et les personnes autour de vous n’y sont jamais enfermées : elles gardent leurs propres outils standard. Un parent fait venir l’emploi du temps de l’école depuis Skolengo dans un agenda CalDAV partagé avec l’autre parent, qui le lit et y ajoute avec DAVx⁵, Thunderbird ou Nextcloud, sans Sioul. Les rendez-vous de Planity deviennent un agenda et un carnet d’adresses, les tickets de GitHub une liste de tâches, de la même façon. Les filtres de courriel de Sioul trient vos courriels sur le serveur IMAP lui-même : n’importe quel autre logiciel de courriel les trouve triés. Les règles sont de l’automatisation par-dessus ces liens : quand quelque chose arrive, elles agissent par-delà les frontières entre standards, un appel manqué faisant une tâche dans une liste CalDAV, un courriel lu en IMAP allant à son projet ([Les règles](rules.md)). Ce qui ouvre chaque type de données sans Sioul : [Votre administratif reste utilisable sans Sioul](without-sioul.md)."
+
+#. heading
+#: docs/guide/why.md:13
+msgid "Who it is for"
+msgstr "Pour qui"
+
+#. paragraph
+#: docs/guide/why.md:15
+msgid "**It is made for the people who need it most, from research rather than taste.** Sioul is designed for the people for whom admin costs most, whose energy or thinking is limited or changes from day to day: neurodivergent people, including autistic people and people with ADHD; people affected by PTSD or the effects of trauma; people living with anxiety, depression or burnout; with ME/CFS (chronic fatigue syndrome), long COVID or another illness that limits energy or thinking; with an eating disorder; and everyone who knows admin anxiety, the dread that a letter, a form or a call from an office can bring: ADHD makes admin harder to start and to keep track of, PTSD can turn an office's demands into a reminder of harm, and the two often come together. Its design is trauma-informed: safety, predictability and choice come first, nothing surprises or blames you, and everything can be undone. Its design decisions are grounded in published research: for each one, the notes say what the studies found, how strong their evidence is, and what that evidence led Sioul to build or to refuse ([what the research says](../dev/research.md))."
+msgstr "**Il est fait pour les personnes qui en ont le plus besoin, à partir de la recherche plutôt que du goût.** Sioul est conçu pour les personnes à qui l’administratif coûte le plus, celles dont l’énergie ou la pensée est limitée ou change d’un jour à l’autre : les personnes neuroatypiques, dont les personnes autistes et celles qui ont un TDAH ; les personnes touchées par un trouble de stress post-traumatique (TSPT) ou par les effets d’un traumatisme ; celles qui vivent avec de l’anxiété, une dépression ou un épuisement ; avec une encéphalomyélite myalgique (EM/SFC, le syndrome de fatigue chronique), un covid long ou une autre maladie qui limite l’énergie ou la pensée ; avec un trouble des conduites alimentaires ; et toutes les personnes qui connaissent l’anxiété administrative, l’appréhension qu’une lettre, un formulaire ou un appel d’une administration peut provoquer : le TDAH rend les démarches plus difficiles à commencer et à suivre, le TSPT peut faire d’une demande d’administration le rappel d’un mal subi, et les deux vont souvent ensemble. Sa conception est sensible au trauma : la sécurité, la prévisibilité et le choix passent d’abord, rien ne vous surprend ni ne vous blâme, et tout peut être annulé. Ses choix de conception sont fondés sur des études publiées : pour chacun, les notes disent ce que les études ont trouvé, la force de leurs preuves, et ce que ces preuves ont conduit Sioul à construire ou à refuser ([ce que dit la recherche, en anglais](../dev/research.md))."
+
+#. heading
+#: docs/guide/why.md:17
+msgid "You decide what gets through"
+msgstr "Vous décidez de ce qui passe"
+
+#. paragraph
+#: docs/guide/why.md:19
+msgid "The world does not get direct access to your attention. Mail, calls, messages from other apps, the websites you keep, reminders and doses all pass through the same rules, and you set them. Each kind of time in your day has rules of its own: work, your admin, leisure, meals, sleep, and the free time or the pause you take at the press of a button."
+msgstr "Le monde n’accède pas directement à votre attention. Les courriels, les appels, les messages des autres applications, les sites que vous gardez, les rappels et les prises passent tous par les mêmes règles, et c’est vous qui les fixez. Chaque moment de votre journée a les siennes : le travail, vos démarches, les loisirs, les repas, le sommeil, et le temps libre ou la pause que vous prenez d’un appui sur un bouton."
+
+#. paragraph
+#: docs/guide/why.md:21
+msgid "Some things come at once: the code you just asked a website for, a dose, a call from someone you chose. Some wait for their time: a client's mail waits for your working hours, the tax office's for your admin hours, and nobody's work reaches your evening. Mail keeps every address in one list, each address in view in the hours it is for. Some are shown where you look, on the Porch or on your phone's home screen, without a notification. Some never reach you, such as the senders you blocked."
+msgstr "Certaines choses arrivent tout de suite : le code que vous venez de demander à un site, une prise, l’appel de quelqu’un que vous avez choisi. D’autres attendent leur moment : les courriels d’un client attendent vos heures de travail, ceux des impôts vos heures de démarches, et le travail de personne n’atteint votre soirée. La page Courriels réunit toutes vos adresses en une seule liste, chacune montrée aux heures auxquelles elle sert. D’autres s’affichent là où vous regardez, sous le Porche ou sur l’écran d’accueil de votre téléphone, sans notification. D’autres ne vous joignent jamais, comme les expéditeurs que vous avez bloqués."
+
+#. paragraph
+#: docs/guide/why.md:23
+msgid "**Being shown is not being interrupted.** What waits on the Porch asks nothing of you until you look; only what you allowed may interrupt you."
+msgstr "**Être affiché n’est pas être dérangé.** Ce qui attend sous le Porche ne vous demande rien tant que vous ne regardez pas ; seul ce que vous avez permis peut vous interrompre."
+
+#. paragraph
+#: docs/guide/why.md:25
+msgid "Most software lets each app decide when it may interrupt you. Sioul turns that around: you set the rules once, and they hold for your mail, calls, messages, sites and reminders. [What reaches you, and when](notifications.md)"
+msgstr "La plupart des logiciels laissent chaque application décider quand elle peut vous interrompre. Sioul fait l’inverse : vous fixez les règles une fois, et elles valent pour vos courriels, vos appels, vos messages, vos sites et vos rappels. [Ce qui vous joint, et quand](notifications.md)"
+
+#. paragraph
+#: docs/guide/why.md:28
+msgid ""
+"  [![Sioul's window. On the left, the places, one icon each. On the right, the Porch, open until 17:00: a confirmation link and a one-time code with its Copy button, then the mail of a project, from yourself and from people you know, then a chat's news.](../assets/screens/porch.png){ loading=lazy }](../assets/screens/porch.png \"Open the picture at full size\")\n"
+"  <figcaption>The Porch: what came in waits for the hours you chose; the codes you just asked for come at once.</figcaption>"
+msgstr ""
+"  [![La fenêtre de Sioul. À gauche, les lieux, une icône chacun. À droite, le Porche, ouvert jusqu’à 17:00 : un lien de confirmation et un code à usage unique avec son bouton Copier, puis les courriels d’un projet, de vous-même et de personnes que vous connaissez, puis les nouvelles d’une discussion.](../assets/screens/porch.png){ loading=lazy }](../assets/screens/porch.png \"Ouvrir l’image en grand\")\n"
+"  <figcaption>Le Porche : ce qui est arrivé attend les heures que vous avez choisies ; les codes que vous venez de demander arrivent tout de suite.</figcaption>"
+
+#. heading
+#: docs/guide/why.md:32
+msgid "Your devices follow your boundaries"
+msgstr "Vos appareils suivent vos limites"
+
+#. paragraph
+#: docs/guide/why.md:34
+msgid "Your attention does not belong to each device separately. Your computer and your phone are two ways into the same rules: what you set on one travels to the others, sealed, through a folder your own sync app carries. When your working hours end, work waits on all of them."
+msgstr "Votre attention n’appartient pas à chaque appareil séparément. Votre ordinateur et votre téléphone sont deux accès aux mêmes règles : ce que vous réglez sur l’un voyage vers les autres, scellé, par un dossier que votre propre application de synchronisation transporte. Quand vos heures de travail finissent, le travail attend sur tous."
+
+#. paragraph
+#: docs/guide/why.md:36
+msgid "Do-not-disturb is one switch for every device: turned on at your computer, it holds on your phone, usually within minutes, and the other way round. A pause and Free time travel the same way. Each device then silences its own system, as far as that system lets an application do it."
+msgstr "« Ne pas déranger » est un seul interrupteur pour tous vos appareils : mis sur votre ordinateur, il vaut sur votre téléphone, en général en quelques minutes, et inversement. Une pause et le temps libre voyagent de la même façon. Chaque appareil met alors son propre système en silence, autant que ce système le permet à une application."
+
+#. paragraph
+#: docs/guide/why.md:38
+msgid "Calls follow the same rules. On an Android phone, Sioul screens them: a call from someone who may not reach you now is declined plainly and goes to your voicemail, and the Porch tells you later who called. A call you missed from someone you know can become a task, \"Call back\", which closes itself once you have spoken. Sioul never answers a call and never listens. When you expect a call from a number you may not know, a click on any of your devices, your computer included, lets such numbers ring for an hour. [Do not disturb on every device](notifications.md#do-not-disturb-on-every-device) · [Calls](calls.md)"
+msgstr "Les appels suivent les mêmes règles. Sur un téléphone Android, Sioul les filtre : l’appel de quelqu’un qui ne peut pas vous joindre maintenant est refusé simplement et part sur votre messagerie, et le Porche vous dit ensuite qui a appelé. Un appel manqué de quelqu’un que vous connaissez peut devenir une tâche, « Rappeler », qui se fait d’elle-même une fois que vous vous êtes parlé. Sioul ne répond jamais à un appel et n’écoute jamais. Quand vous attendez l’appel d’un numéro que vous ne connaissez peut-être pas, un clic sur n’importe lequel de vos appareils, votre ordinateur compris, laisse sonner ces numéros pendant une heure. [« Ne pas déranger » sur tous vos appareils](notifications.md#do-not-disturb-on-every-device) · [Les appels](calls.md)"
+
+#. heading
+#: docs/guide/why.md:40
+msgid "A filter that learns what can wait"
+msgstr "Un filtre qui apprend ce qui peut attendre"
+
+#. paragraph
+#: docs/guide/why.md:42
+msgid "Most spam filters keep an inbox tidy. Sioul's protects your attention: it decides what can wait. It learns from your own mail, on each of your devices, your phone too: from your junk folders, and from every message you mark as spam or not spam, on any of them. Sioul sends your mail to no filtering service."
+msgstr "La plupart des filtres à indésirables gardent une boîte de réception en ordre. Celui de Sioul protège votre attention : il décide de ce qui peut attendre. Il apprend de vos propres courriels, sur chacun de vos appareils, votre téléphone aussi : de vos dossiers d’indésirables, et de chaque courriel que vous marquez comme indésirable ou non, sur n’importe lequel d’entre eux. Sioul n’envoie vos courriels à aucun service de filtrage."
+
+#. paragraph
+#: docs/guide/why.md:44
+msgid "It judges strangers' mail only, never that of someone you know, a code you asked for or a project's mail. It does not pretend to be sure either: what looks like spam, or might be, waits in a folded queue on the Porch, without a count or a notification, until you have time to look. You choose what it does with each verdict; until you do, it moves nothing. [Spam, and your own filter](porch.md#spam-and-your-own-filter)"
+msgstr "Il ne juge que les courriels des inconnus, jamais ceux de quelqu’un que vous connaissez, un code que vous avez demandé ou les courriels d’un projet. Il ne prétend pas non plus être sûr : ce qui ressemble à un indésirable, ou pourrait en être un, attend dans une file repliée sous le Porche, sans compte ni notification, que vous ayez le temps d’y regarder. Vous choisissez ce qu’il fait de chaque avis ; tant que vous n’avez pas choisi, il ne déplace rien. [Les indésirables, et votre propre filtre](porch.md#spam-and-your-own-filter)"
+
+#. heading
+#: docs/guide/why.md:46
+msgid "Your letters back in your mail, sealed"
+msgstr "Vos courriers de retour dans vos courriels, scellés"
+
+#. paragraph
+#: docs/guide/why.md:48
+msgid "Ordinary mail is not reliably encrypted end to end: servers encrypt it between them only when both agree, and it waits, readable, in every mailbox it reaches. So banks, insurers and public offices each built a \"secure mailbox\" behind its own login and code. Your own mailbox gets, at most, a note that something is waiting, and each office is one more place to remember, one more password, one more code: work that weighs most when memory, planning or energy are short, as they can be with ADHD, depression, burnout or PTSD. Nor did these portals keep the stores behind them safe: since 2020, breaches at France Travail, at two third-party payers of health insurance and at France Titres exposed the data of tens of millions of people."
+msgstr "Le courriel ordinaire n’est pas chiffré de bout en bout de façon fiable : les serveurs ne le chiffrent entre eux que si les deux l’acceptent, et il attend, lisible, dans chaque boîte qu’il traverse. Alors les banques, les assurances et les administrations ont chacune bâti une « messagerie sécurisée », derrière son identifiant et son code. Votre propre boîte reçoit tout au plus un avis : quelque chose vous attend. Chaque organisme devient un endroit de plus à retenir, un mot de passe de plus, un code de plus : un travail qui pèse le plus quand la mémoire, l’organisation ou l’énergie manquent, comme cela peut arriver avec un TDAH, une dépression, un épuisement professionnel ou un TSPT. Et les réserves de données derrière ces portails n’étaient pas sûres non plus : depuis 2020, des violations de données chez France Travail, chez deux opérateurs de tiers payant des complémentaires santé et chez France Titres ont exposé les données de dizaines de millions de personnes."
+
+#. paragraph
+#: docs/guide/why.md:50
+msgid "Sioul does not encrypt mail for its own sake. OpenPGP, a key that stays on your security key (on a computer, and on a phone or a tablet held against it or plugged in), a password manager and second factors are there so that letters can come back to mail, sealed for you alone: no office then needs one store of everyone's messages, and on your side everything is in one window. That depends on the office: Sioul can receive and send encrypted mail, but cannot make an office write it. Until offices do, Sioul gathers their portals in one place too. [Why, with the sources](privacy-security.md#why-sioul-encrypts-mail)"
+msgstr "Sioul ne chiffre pas les courriels pour le principe. OpenPGP, une clé qui reste sur votre clé de sécurité (sur un ordinateur, et sur un téléphone ou une tablette, tenue contre lui ou branchée), un gestionnaire de mots de passe et la deuxième étape de connexion sont là pour que les courriers puissent revenir au courriel, scellés pour vous seul : aucun organisme n’a plus besoin d’une réserve unique des messages de tout le monde, et de votre côté tout tient dans une fenêtre. Cela dépend de l’organisme : Sioul peut recevoir et envoyer des courriels chiffrés, mais ne peut pas obliger un organisme à en écrire. En attendant qu’ils le fassent, Sioul réunit aussi leurs portails en un seul endroit. [Pourquoi, avec les sources](privacy-security.md#why-sioul-encrypts-mail)"
+
+#. heading
+#: docs/guide/why.md:52
+msgid "Day to day"
+msgstr "Au quotidien"
+
+#. heading
+#: docs/guide/why.md:54
+msgid "Your needs first, then the work"
+msgstr "Vos besoins d’abord, ensuite le travail"
+
+#. paragraph
+#: docs/guide/why.md:56
+msgid "You set your meals, your rest and your sleep first. They are kept free in the plan, and so is the time to get ready, get there and come back around each event. Each day, you can say how it is: clear, haze or fog; a hazy or foggy day holds less. At its end, you can say whether it was too much, about right or too empty, and from that the plan learns how much a day holds for you; it never guesses your state from what you do. The work goes in the hours you have given it, as one next step, with the reason it comes now. Nothing is ever overdue: a date in the plan is not a debt."
+msgstr "Vous réglez d’abord vos repas, votre repos et votre sommeil. Ils sont gardés libres dans le plan, comme le temps de vous préparer, d’y aller et de revenir autour de chaque événement. Chaque jour, vous pouvez dire comment il est : clair, brume ou brouillard ; un jour de brume ou de brouillard tient moins. En fin de journée, vous pouvez dire si c’était trop plein, juste ce qu’il faut ou trop vide, et le plan en apprend ce que tient une journée pour vous ; il ne devine jamais votre état d’après ce que vous faites. Le travail va dans les heures que vous lui avez données, sous la forme d’une seule étape suivante, avec la raison pour laquelle elle vient maintenant. Rien n’est jamais en retard : une date dans le plan n’est pas une dette."
+
+#. heading
+#: docs/guide/why.md:58
+msgid "Leave it open, all day"
+msgstr "Ouvert toute la journée"
+
+#. paragraph
+#: docs/guide/why.md:60
+msgid "Sioul is made to stay open around the clock, on the computer and in the background on a phone or a tablet, and to go unnoticed there, on the battery too. It works only when something changed. The Porch isn't made again when no mail came, and a calendar or a shared file is read again only once it has changed. A window put away draws nothing. The phone gathers its network work into one short step, and spaces its looks out while nothing happens. Work that can wait, such as training the spam filter, waits until the device is charging and idle."
+msgstr "Sioul est fait pour rester ouvert jour et nuit, sur l’ordinateur comme en arrière-plan sur un téléphone ou une tablette, et pour s’y faire oublier, sur batterie aussi. Il ne travaille que quand quelque chose a changé. Le Porche n’est pas refait quand aucun courriel n’est venu, et un agenda ou un fichier partagé n’est relu qu’une fois qu’il a changé. Une fenêtre mise de côté ne dessine rien. Le téléphone rassemble son travail sur le réseau en une courte étape, et espace ses coups d’œil tant que rien ne se passe. Le travail qui peut attendre, comme l’entraînement du filtre anti-spam, attend que l’appareil soit en charge et au repos."
+
+#. paragraph
+#: docs/guide/why.md:62
+msgid "On 11 November 2026, on a laptop in daily use (several mail addresses, calendars, sites kept open, sharing with a phone), Sioul's window at rest took 1.1 % of one processor core, against 3 % with the version of 8 November. Its phone, in step with that computer every two minutes, took 0.8 % of one core. Before this work, on 7 and 8 November, Android counted 0.7 % of the battery for Sioul over 16 hours off the charger, and the laptop's window averaged 3.7 % of one core over 17 hours, between Signal and Chromium, with 651 MB of memory where each of the others took 1.4 to 5.2 GB. [The measures, and what they leave out](install.md#resources-needed)."
+msgstr "Le 11 novembre 2026, sur un ordinateur portable en usage quotidien (plusieurs adresses de courriel, des agendas, des sites gardés ouverts, le partage avec un téléphone), la fenêtre de Sioul au repos a pris 1,1 % d’un cœur du processeur, contre 3 % avec la version du 8 novembre. Son téléphone, au pas de cet ordinateur toutes les deux minutes, a pris 0,8 % d’un cœur. Avant ce travail, les 7 et 8 novembre, Android lui a compté 0,7 % de la batterie sur 16 heures hors du chargeur, et la fenêtre de l’ordinateur a pris en moyenne 3,7 % d’un cœur sur 17 heures, entre Signal et Chromium, avec 651 Mo de mémoire quand chacun des autres en prenait de 1,4 à 5,2 Go. [Les mesures, et ce qu’elles laissent de côté](install.md#resources-needed)."
+
+#. heading
+#: docs/guide/why.md:64
+msgid "A porch between the world and your attention"
+msgstr "Un porche entre le monde et votre attention"
+
+#. paragraph
+#: docs/guide/why.md:66
+msgid "Nothing new walks straight in: arriving is not entering. Mail, the news from the \"secure mailboxes\" of banks and offices, chats, your phone's calls and texts, paper letters read from their scans, a payment your account may not hold, two events that need you at once: each waits on the Porch, sorted, for its time. The question is not what has arrived, but what belongs in your attention now. Each message is checked first, genuine or forged. The codes you just asked a website for come at once."
+msgstr "Rien de nouveau n’entre directement : arriver n’est pas entrer. Les courriels, les nouvelles des « messageries sécurisées » des banques et des administrations, les discussions, les appels et les SMS de votre téléphone, le courrier papier lu sur ses scans, un paiement que votre compte risque de ne pas tenir, deux événements qui vous demandent au même moment : chaque chose attend son moment sous le Porche, triée. La question n’est pas ce qui est arrivé, mais ce qui a sa place dans votre attention maintenant. Chaque courriel est d’abord vérifié : authentique ou falsifié. Les codes que vous venez de demander à un site arrivent tout de suite."
+
+#. heading
+#: docs/guide/why.md:68
+msgid "Nothing to be afraid of getting wrong"
+msgstr "Sans peur de se tromper"
+
+#. paragraph
+#: docs/guide/why.md:70
+msgid "No unread counts, no badges, no red, no streaks; new mail makes no sound, except, on a phone, the mail of someone on your Always through list during do-not-disturb, a pause or Free time; and nothing moves under your eyes. Anything moved, deleted or sent can be undone for ten seconds. Forged mail is set aside, with the reason. Nothing is sent, deleted or paid without you, not even by an AI agent. The words get the same care: a reminder says what it is, without calling you ill or praising you; stopping early is said as the ordinary thing it is; no forced cheer, no talking down."
+msgstr "Pas de compteur de non-lus, pas de pastilles, pas de rouge, pas de séries ; les nouveaux courriels arrivent sans bruit, sauf, sur un téléphone, ceux d’une personne de votre liste Passent toujours pendant « Ne pas déranger », une pause ou le temps libre ; et rien ne bouge sous vos yeux. Tout ce qui est déplacé, supprimé ou envoyé peut être annulé pendant dix secondes. Les courriels falsifiés sont mis de côté, avec la raison. Rien n’est envoyé, supprimé ou payé sans vous, pas même par un agent d’IA. Les mots reçoivent le même soin : un rappel dit ce qu’il est, sans vous dire malade ni vous féliciter ; s’arrêter tôt est dit comme la chose ordinaire que c’est ; pas de gaieté forcée, pas de condescendance."
+
+#. heading
+#: docs/guide/why.md:72
+msgid "The software keeps the links"
+msgstr "Le logiciel garde les liens"
+
+#. paragraph
+#: docs/guide/why.md:74
+msgid "Most software splits one matter across a mail program, a calendar, a task list, a folder and a bank's website, and leaves you to remember how the pieces relate. Yet you never think \"now I use my mail program\"; you think \"now I deal with this client\". Sioul is built the second way."
+msgstr "La plupart des logiciels éparpillent les pièces d’une même affaire entre le logiciel de courriel, l’agenda, la liste de tâches, vos fichiers et le site de la banque, et vous laissent vous souvenir de ce qui les relie. Pourtant, vous ne vous dites jamais « maintenant, j’utilise mon logiciel de courriel » ; vous vous dites « maintenant, je m’occupe de ce client ». Sioul est construit de la seconde façon."
+
+#. paragraph
+#: docs/guide/why.md:76
+msgid "**One appointment, the whole undertaking.** You scan a letter from the hospital. Sioul reads it on your computer and finds the appointment: one click puts it in your agenda, another adds the task that prepares it, where you write its steps (find the papers, write the questions) and what to bring. The bus there and back belong to the appointment, so Sioul knows when you must leave and when you are home again: it keeps that time free, lays the steps before you leave, and moves the buses when the appointment moves. The appointment opens its letter, its steps and its rides, and each of them opens it. The bill that follows, read from its own letter, is matched with the payment on your account."
+msgstr "**Un rendez-vous, toute l’affaire.** Vous scannez une lettre de l’hôpital. Sioul la lit sur votre ordinateur et y trouve le rendez-vous : un clic le met dans votre agenda, un autre ajoute la tâche qui le prépare, où vous écrivez ses étapes (retrouver les papiers, écrire les questions) et ce qu’il faut emporter. Le bus de l’aller et celui du retour font partie du rendez-vous : Sioul sait donc quand vous devez partir et quand vous serez de retour, garde ce temps libre, place les étapes avant votre départ, et déplace les bus quand le rendez-vous bouge. Le rendez-vous ouvre sa lettre, ses étapes et ses trajets, et chacun d’eux l’ouvre. La facture qui suit, lue sur sa propre lettre, est rapprochée du paiement sur votre compte."
+
+#. paragraph
+#: docs/guide/why.md:78
+msgid "Money works the same way: the Budgets page counts each account from one income to the next, and each payment keeps the mail, the invoice or the letter that told of it beside your bank's line. A matter you follow for months, a tax return, a lease, a client's work, can be a project: its mail comes to it by itself, and it lays its tasks, events, notes and people on one line of time."
+msgstr "L’argent fonctionne de la même façon : la page Budgets suit chaque compte d’un revenu au suivant, et chaque paiement garde le courriel, la facture ou la lettre qui l’a annoncé à côté de la ligne de votre banque. Une affaire que vous suivez des mois, une déclaration d’impôts, un bail, le travail pour un client, peut être un projet : ses courriels lui arrivent tout seuls, et il pose ses tâches, ses événements, ses notes et ses personnes sur une ligne de temps."
+
+#. heading
+#: docs/guide/why.md:80
+msgid "Your admin stays usable without Sioul"
+msgstr "Votre administratif reste utilisable sans Sioul"
+
+#. paragraph
+#: docs/guide/why.md:82
+msgid "Interoperability is the ground of Sioul. Your mail stays on your mail server, your agenda and your contacts on your calendar and contacts server, your notes in a folder of Markdown files, your papers and letters as the PDF files and images they are: every program that speaks these standards opens them, with Sioul or without it. What Sioul adds, its own lines inside those files and its own records beside them, is plain text you can read and take out, though other programs do not act on it. Sioul gathers only the management of your admin and the links between things, in one application on each system you use, with fewer parts on a phone ([Platform limits](compatibility.md#platform-limits)). Its extensions turn closed services, such as a school's timetable or a salon's bookings, into ordinary calendars and address books, which you can share with people who do not use Sioul. What opens each kind of data, and the few places where this does not hold yet: [Your admin stays usable without Sioul](without-sioul.md)"
+msgstr "L’interopérabilité est le socle de Sioul. Vos courriels restent sur votre serveur de courriel, votre agenda et vos contacts sur votre serveur d’agendas et de contacts, vos notes dans un dossier de fichiers Markdown, vos papiers et vos courriers sous forme des fichiers PDF et des images qu’ils sont : tout programme qui parle ces normes les ouvre, avec Sioul ou sans lui. Ce que Sioul y ajoute, ses propres lignes dans ces fichiers et ses propres fichiers à côté, est du texte simple que vous pouvez lire et sortir, même si les autres programmes n’agissent pas d’après lui. Sioul ne rassemble que la gestion de votre administratif et les liens entre les choses, dans une même application sur chaque système que vous utilisez, avec moins de parties sur un téléphone ([Les limites selon le système](compatibility.md#platform-limits)). Ses extensions changent des services fermés, comme l’emploi du temps d’un établissement scolaire ou les réservations d’un salon, en agendas et en carnets d’adresses ordinaires, que vous pouvez partager avec des personnes qui n’utilisent pas Sioul. Ce qui ouvre chaque type de données, et les quelques endroits où ce n’est pas encore vrai : [Votre administratif reste utilisable sans Sioul](without-sioul.md)"
+
+#. heading
+#: docs/guide/why.md:84
+msgid "Your people"
+msgstr "Vos proches"
+
+#. paragraph
+#: docs/guide/why.md:86
+msgid "Admin is done for others too: a child, a parent you help, a partner. Sioul is made for people who carry it for others, or alone, or both: parents alone with their children, people who are autistic, have ADHD or both, the self-employed."
+msgstr "Les démarches se font aussi pour d’autres : un enfant, un parent que vous aidez, un ou une partenaire. Sioul est fait pour les personnes qui les portent pour d’autres, ou seules, ou les deux : les parents seuls avec leurs enfants, les personnes autistes, avec un TDAH ou les deux, les indépendants."
+
+#. item
+#: docs/guide/why.md:88
+msgid "**A page for each of your people**, in Contacts: their papers and where each stands, their agendas, their letters, the budgets and sites you keep for them. A child's identity card, the dentist, the school's letter and the pocket money, in one place."
+msgstr "**Une page pour chacun de vos proches**, dans Contacts : ses papiers et où en est chacun, ses agendas, ses lettres, les budgets et les sites que vous tenez pour cette personne. La carte d’identité d’un enfant, le dentiste, la lettre de l’école et l’argent de poche, au même endroit."
+
+#. item
+#: docs/guide/why.md:89
+msgid "**The other parent's part, without a score**: each of a child's events says who takes it; **Who does what** never counts who did more."
+msgstr "**La part de l’autre parent, sans score** : chaque événement d’un enfant dit qui s’en charge ; **Qui fait quoi** ne compte jamais qui en a fait le plus."
+
+#. item
+#: docs/guide/why.md:90
+msgid "**The hand-over**: at 16 and at 18, one line says what passes to the child, with what Sioul keeps about them ready to give them."
+msgstr "**Le relais** : à 16 et à 18 ans, une ligne dit ce qui revient à l’enfant, avec ce que Sioul garde à son sujet, prêt à lui être remis."
+
+#. item
+#: docs/guide/why.md:91
+msgid "**Work money kept apart**: work budgets show in your working hours, and a share of each payment can be set aside for the declaration."
+msgstr "**L’argent du travail à part** : les budgets du travail se montrent dans vos heures de travail, et une part de chaque paiement peut être mise de côté pour la déclaration."
+
+#. item
+#: docs/guide/why.md:92
+msgid "**The whole outing counted**: the time to get ready, to get there and to come back."
+msgstr "**Toute la sortie comptée** : le temps de vous préparer, d’y aller et d’en revenir."
+
+#. paragraph
+#: docs/guide/why.md:94
+msgid "Each of your people stays on your own devices, never written into a contact card, closed to AI agents until you open them; and Sioul watches nobody. [Sioul for parents](for-parents.md) · [Why it works this way](contacts.md#why-it-works-this-way) · [What the research says](../dev/research.md#who-the-findings-are-about)"
+msgstr "Vos proches restent sur vos propres appareils, jamais écrits dans une fiche de contact, chacun fermé aux agents d’IA tant que vous ne l’ouvrez pas ; et Sioul ne surveille personne. [Sioul pour les parents](for-parents.md) · [Pourquoi cela fonctionne ainsi](contacts.md#why-it-works-this-way) · [Ce que dit la recherche (en anglais)](../dev/research.md#who-the-findings-are-about)"
+
+#. heading
+#: docs/guide/why.md:96
+msgid "Working for yourself"
+msgstr "Travailler à son compte"
+
+#. paragraph
+#: docs/guide/why.md:98
+msgid "Freelancers, consultants, the self-employed: the work you sell and the admin it brings live in the same window, from the client's first mail to the paid invoice."
+msgstr "Indépendants, consultants, micro-entrepreneurs : le travail que vous vendez et les démarches qu’il entraîne vivent dans la même fenêtre, du premier courriel du client à la facture payée."
+
+#. item
+#: docs/guide/why.md:100
+msgid "**A project per client**, whose mail comes to it by itself: by the client's domain or addresses, by words in a subject or in an attachment's name."
+msgstr "**Un projet par client**, dont les courriels lui arrivent tout seuls : par le domaine ou les adresses du client, par des mots d’un objet ou du nom d’une pièce jointe."
+
+#. item
+#: docs/guide/why.md:101
+msgid "**Time counted while you work**, by the focus timer, or for a meeting or a call in a few keys: `1h30`. The same record teaches the plan [how long things take](time.md#how-long-things-take)."
+msgstr "**Le temps compté pendant le travail**, par le minuteur de concentration, ou en quelques touches pour une réunion ou un appel : `1h30`. Le même relevé apprend au plan [combien de temps prennent les choses](time.md#how-long-things-take)."
+
+#. item
+#: docs/guide/why.md:102
+msgid "**What is left to bill**, for each project, in hours and in money, always in view."
+msgstr "**Ce qui reste à facturer**, pour chaque projet, en heures et en argent, toujours en vue."
+
+#. item
+#: docs/guide/why.md:103
+msgid "**The invoice made from your time**: a draft with a line per task at the project's rate, any other line beside them, and what your country's law asks said before you issue it; numbers that never skip or repeat, the mentions that law asks for (in France, « EI » after your name), a PDF/A-3 carrying its Factur-X electronic invoice, kept as it was issued and mailed from Sioul; then the money expected in your budget until it is paid."
+msgstr "**La facture faite de votre temps** : un brouillon avec une ligne par tâche au taux du projet, toute autre ligne à côté, et ce que demande la loi de votre pays dit avant que vous l’émettiez ; des numéros qui ne sautent ni ne se répètent, les mentions que demande cette loi (en France, « EI » après votre nom), un PDF/A-3 qui porte sa facture électronique Factur-X, gardé tel qu’émis et envoyé depuis Sioul ; puis l’argent attendu dans votre budget jusqu’au paiement."
+
+#. item
+#: docs/guide/why.md:104
+msgid "**A spreadsheet for your accountant**, and the same time and invoices on your desktop and your laptop, sealed end to end."
+msgstr "**Un tableur pour votre comptable**, et le même temps et les mêmes factures sur votre ordinateur de bureau et votre portable, scellés de bout en bout."
+
+#. paragraph
+#: docs/guide/why.md:106
+msgid "No time tracker, timesheet or invoicing service beside it, and no subscription: your clients and your invoices stay in your own files. [Sioul for consultants and freelancers](clients.md)"
+msgstr "Pas d’outil de suivi du temps, de feuille d’heures ni de service de facturation à côté, et pas d’abonnement : vos clients et vos factures restent dans vos propres fichiers. [Sioul pour les consultants et indépendants](clients.md)"
+
+#. paragraph
+#: docs/guide/why.md:109
+msgid ""
+"  [![The Projects page: three projects listed on the left, with New project; one open on the right: \"For a client\", its rate, Board, List, Gantt, Note time and Make the invoice; its tasks open and done, the time noted and left to bill; \"Mail that comes here by itself\", folded; its invoices, one marked Paid; then \"On one line of time\", what is coming and what happened before.](../assets/screens/projects.png){ loading=lazy }](../assets/screens/projects.png \"Open the picture at full size\")\n"
+"  <figcaption>A client's project: its tasks, its time, its mail and its invoices, on one line of time.</figcaption>"
+msgstr ""
+"  [![La page Projets : trois projets listés à gauche, avec Nouveau projet ; l’un ouvert à droite : « Pour un client », son taux, Tableau, Liste, Gantt, Noter du temps et Faire la facture ; ses tâches ouvertes et faites, le temps noté et à facturer ; « Les courriels qui arrivent ici tout seuls », replié ; ses factures, l’une marquée Payée ; puis « Sur une ligne de temps », ce qui vient et ce qui s’est passé avant.](../assets/screens/projects.png){ loading=lazy }](../assets/screens/projects.png \"Ouvrir l’image en grand\")\n"
+"  <figcaption>Le projet d’un client : ses tâches, son temps, ses courriels et ses factures, sur une ligne de temps.</figcaption>"
+
+#. heading
+#: docs/guide/why.md:113
+msgid "When capacity changes"
+msgstr "Quand les forces changent"
+
+#. paragraph
+#: docs/guide/why.md:115
+msgid "Sioul was designed first for the people named at the top of this page; the same needs come with irregular eating, with caring for someone, with a bad stretch of life."
+msgstr "Sioul a d’abord été pensé pour les personnes nommées en haut de cette page ; les mêmes besoins viennent avec des repas irréguliers, avec le soin d’un proche, avec une mauvaise passe."
+
+#. paragraph
+#: docs/guide/why.md:117
+msgid "Admin anxiety is not laziness: putting off a letter protects your mood for now (Sirois & Pychyl 2013). And administrative burden weighs most on the people with the fewest resources left, executive function and health among them (Christensen et al. 2020): people reporting ADHD, anxiety or chronic pain find tax and student-aid rules more burdensome, and those with ADHD or pain lose the aid more often (Bell et al. 2023). Sioul works from what a day can hold, which changes, not from a diagnosis: it needs none, and guesses nothing about your state. You say what you can do, and it plans around that."
+msgstr "L’anxiété administrative n’est pas de la paresse : repousser une lettre protège votre humeur, pour le moment (Sirois & Pychyl 2013). Et la charge administrative pèse le plus sur les personnes à qui il reste le moins de ressources, fonctions exécutives et santé comprises (Christensen et al. 2020) : les personnes qui déclarent un TDAH, de l’anxiété ou une douleur chronique trouvent plus lourdes les règles des impôts et des aides aux études, et celles avec un TDAH ou une douleur perdent plus souvent l’aide (Bell et al. 2023). Sioul part de ce que peut tenir une journée, qui change, et non d’un diagnostic : il n’en demande aucun, et ne devine rien de votre état. Vous dites ce que vous pouvez faire, et il s’organise autour."
+
+#. paragraph
+#: docs/guide/why.md:119
+msgid "People with a disability or a long-term health condition work for themselves more often than others (U.S. Bureau of Labor Statistics 2026), and studies link ADHD to self-employment (Verheul et al. 2016); some say they left jobs that would not adapt to them (Adams et al. 2019). Working for yourself brings the admin an employer would otherwise do, of exactly the hard kind: quotes and invoices, taxes, contributions, clients, the bank. So Sioul carries a small business too ([above](#working-for-yourself))."
+msgstr "Les personnes avec un handicap ou une maladie de longue durée travaillent plus souvent à leur compte que les autres (U.S. Bureau of Labor Statistics 2026), et des études relient le TDAH au travail indépendant (Verheul et al. 2016) ; certaines disent avoir quitté des emplois qui refusaient de s’adapter à elles (Adams et al. 2019). Travailler à son compte apporte l’administratif qu’un employeur ferait autrement, justement du plus dur : devis et factures, impôts, cotisations, clients, banque. Sioul porte donc aussi une petite activité ([plus haut](#working-for-yourself))."
+
+#. heading
+#: docs/guide/why.md:121
+msgid "In the window"
+msgstr "Dans la fenêtre"
+
+#. item
+#: docs/guide/why.md:125
+msgid ":lucide-inbox:{ .lg .middle } __The Porch__"
+msgstr ":lucide-inbox:{ .lg .middle } __Le Porche__"
+
+#. paragraph
+#: docs/guide/why.md:129
+msgid "New mail from every address, checked and sorted into lanes; calls, texts, letters, money and the sites you keep, each in its section; the codes you asked for, at once."
+msgstr "Les nouveaux courriels de toutes vos adresses, vérifiés et triés en files ; les appels, les SMS, le courrier, l’argent et les sites que vous gardez, chacun dans sa section ; les codes que vous avez demandés, tout de suite."
+
+#. paragraph
+#: docs/guide/why.md:131
+msgid "[The Porch](porch.md)"
+msgstr "[Le Porche](porch.md)"
+
+#. item
+#: docs/guide/why.md:133
+msgid ":lucide-list-checks:{ .lg .middle } __One next step__"
+msgstr ":lucide-list-checks:{ .lg .middle } __Une seule étape suivante__"
+
+#. paragraph
+#: docs/guide/why.md:137
+msgid "The one step to take now, and why; the day laid out around your meals and appointments. Starting is helped, and stopping counts."
+msgstr "L’étape à faire maintenant, et pourquoi ; la journée organisée autour de vos repas et de vos rendez-vous. On vous aide à commencer, et s’arrêter compte."
+
+#. paragraph
+#: docs/guide/why.md:139
+msgid "[Tasks](tasks.md)"
+msgstr "[Les tâches](tasks.md)"
+
+#. item
+#: docs/guide/why.md:141
+msgid ":lucide-sunrise:{ .lg .middle } __Hours set in advance__"
+msgstr ":lucide-sunrise:{ .lg .middle } __Des heures fixées d’avance__"
+
+#. paragraph
+#: docs/guide/why.md:145
+msgid "Work, your own admin, leisure, meals and sleep, Free time and Pause. Each address, site, budget and task belongs to one or several; the rest waits, out of sight. While you sleep, only what you let through disturbs, such as your doses."
+msgstr "Le travail, vos démarches, les loisirs, les repas et le sommeil, le temps libre et la pause. Chaque adresse, chaque site, chaque budget et chaque tâche appartient à un ou plusieurs de ces moments ; le reste attend, hors de vue. Pendant le sommeil, seul ce que vous laissez passer dérange, comme vos prises."
+
+#. paragraph
+#: docs/guide/why.md:147
+msgid "[Hours](hours.md)"
+msgstr "[Les heures](hours.md)"
+
+#. item
+#: docs/guide/why.md:149
+msgid ":lucide-heart-pulse:{ .lg .middle } __Meals, rest, medicines__"
+msgstr ":lucide-heart-pulse:{ .lg .middle } __Repas, repos, médicaments__"
+
+#. paragraph
+#: docs/guide/why.md:153
+msgid "Meals, naps and the night kept free in your plan, and moved for one day in a tap. Each dose reminded once; when Sioul cannot know whether it was taken, it says so. Nothing about food: no portions, no numbers, no \"missed\"."
+msgstr "Les repas, les siestes et la nuit gardés libres dans votre plan, et déplacés pour un jour d’un geste. Chaque prise rappelée une fois ; quand Sioul ne peut pas savoir si elle a été prise, il le dit. Rien sur la nourriture : ni portions, ni chiffres, ni « manqué »."
+
+#. paragraph
+#: docs/guide/why.md:155
+msgid "[Health](health.md)"
+msgstr "[La santé](health.md)"
+
+#. item
+#: docs/guide/why.md:157
+msgid ":lucide-folder-open:{ .lg .middle } __Everything tied together__"
+msgstr ":lucide-folder-open:{ .lg .middle } __Tout relié__"
+
+#. paragraph
+#: docs/guide/why.md:161
+msgid "Mail from every address in one list, your phone's texts and calls, agenda, contacts and your people, notes, projects, time and invoices, budgets and bank accounts, papers, paper letters read and filed, medicines, and the websites you have to check."
+msgstr "Les courriels de toutes vos adresses en une liste, les SMS et les appels de votre téléphone, agenda, contacts et proches, notes, projets, temps et factures, budgets et comptes bancaires, papiers, courrier papier lu et rangé, médicaments, et les sites que vous devez consulter."
+
+#. paragraph
+#: docs/guide/why.md:163
+msgid "[The window](first-steps.md#the-window)"
+msgstr "[La fenêtre](first-steps.md#the-window)"
+
+#. item
+#: docs/guide/why.md:165
+msgid ":lucide-house:{ .lg .middle } __Yours__"
+msgstr ":lucide-house:{ .lg .middle } __À vous__"
+
+#. paragraph
+#: docs/guide/why.md:169
+msgid "Plain files and your own accounts. What your devices share goes sealed end to end, through a folder your own sync app carries. No server of ours."
+msgstr "De simples fichiers et vos propres comptes. Ce que vos appareils partagent passe scellé de bout en bout, par un dossier que votre propre application de synchronisation transporte. Aucun serveur à nous."
+
+#. paragraph
+#: docs/guide/why.md:171
+msgid "[Sharing between your devices](sharing.md)"
+msgstr "[Partager entre vos appareils](sharing.md)"
+
+#. paragraph
+#: docs/guide/why.md:178
+msgid ""
+"  [![The Tasks page on \"Now\": one step, the reason it comes now, and buttons to start it, mark it done, or put it off until tomorrow.](../assets/screens/tasks-now.png){ loading=lazy }](../assets/screens/tasks-now.png \"Open the picture at full size\")\n"
+"  <figcaption>Tasks: one next step, and why.</figcaption>"
+msgstr ""
+"  [![La page Tâches sur « Maintenant » : une étape, la raison pour laquelle elle vient maintenant, et des boutons pour la commencer, la marquer comme faite, ou la remettre à demain.](../assets/screens/tasks-now.png){ loading=lazy }](../assets/screens/tasks-now.png \"Ouvrir l’image en grand\")\n"
+"  <figcaption>Tâches : une étape suivante, et pourquoi.</figcaption>"
+
+#. paragraph
+#: docs/guide/why.md:183
+msgid ""
+"  [![The Sites page: the sites for these hours listed on the left (a chat, with a dot for its news, and video calls), then those of other hours (a bank, the tax office, a health insurer), shown muted, and Pin a site and Usual sites below.](../assets/screens/sites.png){ loading=lazy }](../assets/screens/sites.png \"Open the picture at full size\")\n"
+"  <figcaption>Sites: secure mailboxes and chats, logged in once.</figcaption>"
+msgstr ""
+"  [![La page Sites : à gauche, les sites de ces heures-ci (une discussion, avec un point pour ses nouvelles, et les appels vidéo), puis ceux des autres heures (une banque, les impôts, une caisse d’assurance maladie), en grisé, et dessous Épingler un site et Sites courants.](../assets/screens/sites.png){ loading=lazy }](../assets/screens/sites.png \"Ouvrir l’image en grand\")\n"
+"  <figcaption>Sites : messageries sécurisées et discussions, connectées une fois.</figcaption>"
+
+#. paragraph
+#: docs/guide/why.md:188
+msgid ""
+"  [![The Budgets page on its Overview: each account in sentences until its next income (whether it holds every payment, what is left for everyday spending, about how much a day, the lowest point), the balance ahead as a step line, then each budget in words: what is paid, what is left until the end of its period, and whether it should end as planned.](../assets/screens/budgets.png){ loading=lazy }](../assets/screens/budgets.png \"Open the picture at full size\")\n"
+"  <figcaption>Budgets: each account until its next income, said in words.</figcaption>"
+msgstr ""
+"  [![La page Budgets sur son Aperçu : chaque compte en phrases jusqu’à son prochain revenu (s’il couvre chaque paiement, le reste à vivre, environ combien par jour, le point le plus bas), le solde à venir en ligne en escalier, puis chaque budget en mots : ce qui est payé, ce qui reste jusqu’à la fin de sa période, et s’il devrait finir comme prévu.](../assets/screens/budgets.png){ loading=lazy }](../assets/screens/budgets.png \"Ouvrir l’image en grand\")\n"
+"  <figcaption>Budgets : chaque compte jusqu’à son prochain revenu, dit en mots.</figcaption>"
+
+#. paragraph
+#: docs/guide/why.md:193
+msgid ""
+"  [![The Hours tab of the Settings page: working hours, then hours for your admin, each day of the week ticked or not, from a start to an end.](../assets/screens/settings-hours.png){ loading=lazy }](../assets/screens/settings-hours.png \"Open the picture at full size\")\n"
+"  <figcaption>Hours: work, your admin.</figcaption>"
+msgstr ""
+"  [![L’onglet Heures de la page Paramètres : les heures de travail, puis les heures pour vos démarches, chaque jour de la semaine coché ou non, d’un début à une fin.](../assets/screens/settings-hours.png){ loading=lazy }](../assets/screens/settings-hours.png \"Ouvrir l’image en grand\")\n"
+"  <figcaption>Heures : travail, démarches.</figcaption>"
+
+#. heading
+#: docs/guide/why.md:199
+msgid "An act of care"
+msgstr "Un acte de soin"
+
+#. paragraph
+#: docs/guide/why.md:201
+msgid "Sioul is the working counterpart of a book by the same author, *Design and Engineering, in Spite of Open-Source* ([free, in PDF and EPUB](https://editions.aurelienpierre.com/en/concevoir/)). Its conclusion uses \"a word engineering never utters: to design is to care\". It also describes what happens to the people least equipped for it: \"First, everyone is conscripted to the computer, for tasks that got done fine without it; then the least equipped are technically set up to fail; then they are made to carry the blame.\" Everyday admin is where this happens most, and where Sioul applies the book's method. One test decides everything added to it: does it take work off the person, rather than move it somewhere else?"
+msgstr "Sioul est la contrepartie en actes d’un livre du même auteur, *La conception et l’ingénierie malgré l’open-source* ([gratuit, en PDF et en EPUB](https://editions.aurelienpierre.com/concevoir/)). Sa conclusion emploie « un mot que l’ingénierie ne prononce jamais : concevoir, c’est prendre soin ». Le livre décrit aussi ce qui arrive aux moins armés : « On conscrit d’abord tout le monde à l’ordinateur, pour des tâches qui se faisaient bien sans lui ; puis on met techniquement en échec les moins équipés ; puis on leur fait porter la faute. » C’est dans les démarches du quotidien que cela arrive le plus, et c’est là que Sioul applique la méthode du livre. Une seule épreuve décide de tout ce qu’on lui ajoute : est-ce que cela enlève du travail à la personne, au lieu de le déplacer ailleurs ?"
+
+#. paragraph
+#: docs/guide/why.md:203
+msgid "The same reasoning decides [how Sioul is built](how-it-is-built.md). Your data stays on your devices, in plain files and open formats, and in your own accounts. Your notes are a folder of Markdown files that Obsidian and Nextcloud Notes read as their own ([Notes](notes.md#the-same-folder-as-obsidian-and-nextcloud-notes)). What travels between your devices goes sealed, through a folder your own sync app carries. There is no server of ours, and nothing reaches the developer. The code is free software, under the GPL. A tool meant to lift the weight of administrative machinery cannot, without contradicting itself, tie you to a service you cannot leave: as the book puts it, \"a tool serves its user, or it betrays them\"."
+msgstr "Le même raisonnement décide de [la façon dont Sioul est construit](how-it-is-built.md). Vos données restent sur vos appareils, dans de simples fichiers et des formats ouverts, et dans vos propres comptes. Vos notes sont un dossier de fichiers Markdown qu’Obsidian et Nextcloud Notes lisent comme les leurs ([Les notes](notes.md#the-same-folder-as-obsidian-and-nextcloud-notes)). Ce qui passe d’un appareil à l’autre voyage scellé, par un dossier que votre propre application de synchronisation transporte. Il n’y a pas de serveur à nous, et rien ne parvient au développeur. Le code est un logiciel libre, sous licence GPL. Un outil fait pour alléger le poids de la machinerie administrative ne peut pas, sans se contredire, vous attacher à un service que vous ne pourriez pas quitter : comme le dit le livre, « un outil sert son utilisateur, ou il le trahit »."

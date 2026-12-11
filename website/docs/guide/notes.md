@@ -111,7 +111,7 @@ A linked note that has not arrived yet shows faded, with "Not on this device yet
 - **Links with a heading or other words**: `[[Plan#Budget]]`, which names a heading of the note as Obsidian writes it, opens the note at that heading (its words, capitals aside, or as a web page writes them, `#budget-2026`; a heading not found opens the note at its top), and `[[Plan|the plan]]` shows other words for the link, as in Obsidian.
 - **Tags with a slash**: `#admin/letters` is read as one tag, as Obsidian writes its nested tags; searching "admin" finds it.
 - **Earlier versions**: before another device's change replaces or removes a note here, the note as it was is kept on this device. Most often it is kept as a pointer to its copy in the sharing folder, which keeps a replaced note two weeks: the pointer goes after 12 days, however few versions there are. A note whose copy has left the folder is copied here instead, as other files are: its last 20 copies, and every copy of the last 30 days. A note deleted on another device is kept as a copy too, moved here, which costs no room: its copy in the sharing folder then leaves it as soon as each of your devices has read that it was deleted. Edits you make on this device do not make versions; your sync app or your server may keep its own (Nextcloud does).
-- **Sounds to work by**: sounds you put in a `sounds` folder of your notes are offered by the sounds button while you work ([Tasks](tasks.md#sounds)).
+- **Sounds to work by**: sounds you put in a `sounds` folder of your notes (or `sons`, its French name) are offered by the sounds button while you work ([Tasks](tasks.md#sounds)).
 
 ## Compared with other apps {#compared-with-other-apps}
 

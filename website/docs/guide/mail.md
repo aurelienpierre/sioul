@@ -178,7 +178,7 @@ The message leaves as HTML for those who read HTML, and as plain text, the Markd
 
 - **On Android**, Sioul is in the system's share sheet: share a photo, a PDF, a link or some text to **Sioul**, and a new message opens with it, from your usual address. Your addresses are there too, each on its own (Android 10 and later): choose one, and the message goes from it. A long press on Sioul's icon shows them as well, **Write from …**.
 - **Files** are copied into Sioul as they come. The window says "Attaching 2 files…" until they are there, and **Send** waits for them. The copies go once the message is sent or deleted.
-- **Mail links** (`mailto:`), in a browser or another app, open a new message in Sioul, with its address, subject and text, when Sioul is your mail app. On Android, the system asks which app opens them the first time. On Linux, choose Sioul as your mail program: KDE, **System Settings ▸ Default Applications**; GNOME, **Settings ▸ Apps ▸ Default Apps**. A link clicked while Sioul is open opens there. Not yet on Windows and macOS.
+- **Mail links** (`mailto:`), in a browser or another app, open a new message in Sioul, with its address, subject and text, when Sioul is your mail app. On Android, the system asks which app opens them the first time. On Linux, choose Sioul as your mail program: KDE, **System Settings ▸ Default Applications**; GNOME, **Settings ▸ Apps ▸ Default Apps**; on any desktop, in a terminal, `xdg-mime default com.aurelienpierre.Sioul.desktop x-scheme-handler/mailto`. A link clicked while Sioul is open opens there. Not yet on Windows and macOS.
 - **Nothing is sent** until you press **Send**. Other apps see nothing of your accounts but the addresses in the share sheet.
 
 ### Signing and encrypting {#signing-and-encrypting}
@@ -239,7 +239,7 @@ Filters act on new mail as it arrives, on its server: into a folder, archived, t
 </figure>
 
 - **Add a filter** opens it in place, with one condition and one action. Choose what the condition reads (From, To, Cc, Reply-To, Subject, Text, Anywhere, an attachment, its kind, who the sender is to you, a newsletter or a list, the day or the time it arrived, its size), how it compares (contains, does not contain, is, is not; before, after, between; larger, smaller), and what it looks for. **Add a condition** for another; with two or more, choose whether **every condition holds** or **one of them holds**. Case and accents do not matter, as in the search.
-- **Then**: move it to a folder, archive it, mark it as spam, flag it, mark it as read, move it to the trash, or add a keyword. **Add an action** for another. Filters do not forward or answer mail.
+- **Then**: move it to a folder, archive it, mark it as spam, flag it, mark it as read, move it to the trash, or add a keyword. **Add an action** for another. Filters do not forward or answer mail; a rule can send an automatic reply ([Rules](rules.md#on-the-server)).
 - **A sentence** says the filter as you build it, and what is missing if anything is: "Choose the folder it moves messages into." Every change is kept at once.
 - Folded under one line: **On which addresses** it acts (every address, or some), and **Once it acts, the filters below are not asked**.
 - **Try it on the inboxes** counts what it takes in your inboxes now, read or not, and names a few.

@@ -1,0 +1,249 @@
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Sioul website\n"
+"Language: fr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#. front:description
+#: docs/guide/for-parents.md:2
+msgctxt "front:description"
+msgid "Sioul for parents - your children as people with their own agenda, the school's timetable read by its link or an extension, one adult for each child's event, what to bring to an appointment and between two homes, a child's papers, and a day lived with it. What Sioul will not do, and what is not there yet."
+msgstr "Sioul pour les parents : vos enfants comme des personnes avec leur propre agenda, l’emploi du temps de l’école lu par son lien ou par une extension, un adulte pour chaque événement d’un enfant, ce qu’il faut emporter à un rendez-vous et entre deux maisons, les papiers d’un enfant, et une journée vécue avec lui. Ce que Sioul ne fera pas, et ce qui n’existe pas encore."
+
+#. heading
+#: docs/guide/for-parents.md:5
+msgid "Sioul for parents"
+msgstr "Sioul pour les parents"
+
+#. paragraph
+#: docs/guide/for-parents.md:7
+msgid "\"I carry my children's admin, and sometimes it lives in two homes.\""
+msgstr "« Je porte l’administratif de mes enfants, et parfois il vit dans deux maisons. »"
+
+#. paragraph
+#: docs/guide/for-parents.md:9
+msgid "Sioul gives each child a page and an agenda of their own, reads the school's timetable, and gives each of a child's events one adult who takes it, without counting who did more. This page strings the places that do it into one setup and one day; each step ends with the page that says the rest."
+msgstr "Sioul donne à chaque enfant une page et un agenda à lui, lit l’emploi du temps de l’école, et donne à chaque événement d’un enfant un adulte qui s’en charge, sans compter qui en a fait le plus. Cette page relie les places qui le font en une mise en place et une journée ; chaque étape finit par la page qui dit le reste."
+
+#. heading
+#: docs/guide/for-parents.md:11
+msgid "Set it up, once"
+msgstr "La mise en place, une fois"
+
+#. item
+#: docs/guide/for-parents.md:13
+msgid "**Your people.** On **Contacts**, the row **Your people** holds you, then the people your admin is done for; **Add a person** adds each child, and a child's other parent. Sioul also makes them from what your agendas and papers already name, and says once on the Porch who it made. A person is not a contact: a baby is a person with no card. [Your people](contacts.md#household)"
+msgstr "**Vos proches.** Sur **Contacts**, la rangée **Proches** tient vous, puis les personnes pour qui vous faites des démarches ; **Ajouter une personne** ajoute chaque enfant, et l’autre parent d’un enfant. Sioul les crée aussi d’après ce que vos agendas et vos papiers nomment déjà, et dit une fois sous le Porche qui il a créé. Une personne n’est pas un contact : un bébé est une personne sans fiche. [Vos proches](contacts.md#household)"
+
+#. item
+#: docs/guide/for-parents.md:14
+msgid "**Each child's agenda.** Agenda ⚙ ▸ **Your agendas** ▸ **New agenda…**, and **Whose it is**: a child's, that child. In its **Details…**, who may take its events (you, and the other parent with the address their invitations go to) and how the other parent answers: by an invitation in their mail, or in their own Sioul. **Who sees it**, on its row, shares it with the other parent (\"Sam can change it\"): they need no Sioul. [Several agendas](agenda.md#several-agendas), [Your agendas on their servers](agenda.md#agendas-on-their-servers)"
+msgstr "**L’agenda de chaque enfant.** Agenda ⚙ ▸ **Vos agendas** ▸ **Nouvel agenda…**, et **À qui il est** : à un enfant, cet enfant. Dans ses **Détails…**, qui peut se charger de ses événements (vous, et l’autre parent avec l’adresse où vont ses invitations) et comment l’autre parent répond : par une invitation dans sa messagerie, ou dans son propre Sioul. **Qui le voit**, sur sa ligne, le partage avec l’autre parent (« Sam peut le modifier ») : il ou elle n’a pas besoin de Sioul. [Plusieurs agendas](agenda.md#several-agendas), [Vos agendas sur leurs serveurs](agenda.md#agendas-on-their-servers)"
+
+#. item
+#: docs/guide/for-parents.md:15
+msgid "**The other parent's agenda**, if it is shared with you: on its row, **Whose it is**: another parent's. Their events show in the Agenda and on their page, and remind you of nothing, never count as your day nor your busy time. [Several agendas](agenda.md#several-agendas)"
+msgstr "**L’agenda de l’autre parent**, s’il est partagé avec vous : sur sa ligne, **À qui il est** : à l’autre parent. Ses événements se montrent dans l’Agenda et sur sa page, et ne vous rappellent rien, ne comptent jamais comme votre journée ni comme votre temps occupé. [Plusieurs agendas](agenda.md#several-agendas)"
+
+#. item
+#: docs/guide/for-parents.md:16
+msgid "**The school's timetable.** Into the child's agenda, or an agenda of its own whose it is the child's:"
+msgstr "**L’emploi du temps de l’école.** Dans l’agenda de l’enfant, ou un agenda à lui dont il est l’enfant :"
+
+#. item
+#: docs/guide/for-parents.md:17
+msgid "**PRONOTE** gives its timetable and its agenda (the school's events) each as an iCal link, where the school allows it; choose the link, never the file, which is not brought up to date. Then Agenda ⚙ ▸ Your agendas ▸ **Subscribe to a calendar…**, its address, **Whose it is**: the child. Sioul reads it again every three hours on a computer. PRONOTE was not tried with a real address yet. [Calendars by their address](agenda.md#calendars-by-their-address)"
+msgstr "**PRONOTE** donne son emploi du temps et son agenda (les événements de l’établissement) chacun en lien iCal, là où l’établissement le permet ; choisissez le lien, jamais le fichier, qui n’est pas mis à jour. Puis Agenda ⚙ ▸ Vos agendas ▸ **S’abonner à un agenda…**, son adresse, **À qui il est** : l’enfant. Sioul le relit toutes les trois heures sur un ordinateur. PRONOTE n’a pas encore été essayé avec une vraie adresse. [Les agendas par leur adresse](agenda.md#calendars-by-their-address)"
+
+#. item
+#: docs/guide/for-parents.md:18
+msgid "**A school platform built on Skolengo**: Settings ▸ Extensions ▸ **Skolengo timetable (unofficial)** ▸ **Enable**, then **Sign in…** on the school platform's own page, and the calendar each pupil's events go into: the whole school year, from 1 September to the summer holidays, as far as the school has published it (the next four weeks at each refresh, the rest of the year once a day). Since Skolengo 0.2.0, a French school's holidays come too, from the Ministry of Education's school calendar for the school's académie: whole free days in an agenda of their own, which you place in the calendar you choose (the child's, or another). An event the school cancels stays, struck through and said cancelled, and counts as free time. The extension is independent and unofficial: Skolengo neither makes nor supports it, and a change of the platform can stop it ([What is built, and how far it was tried](status.md#extensions)). [Extensions](settings.md#extensions)"
+msgstr "**Un ENT bâti sur Skolengo** : Paramètres ▸ Extensions ▸ **Emploi du temps Skolengo (non officiel)** ▸ **Activer**, puis **Se connecter…** sur la page de l’ENT lui-même, et l’agenda où vont les événements de chaque élève : toute l’année scolaire, du 1er septembre aux vacances d’été, aussi loin que l’établissement l’a publiée (les quatre semaines à venir à chaque actualisation, le reste de l’année une fois par jour). Depuis Skolengo 0.2.0, les vacances d’un établissement français viennent aussi, du calendrier scolaire du ministère de l’Éducation nationale pour son académie : des journées entières libres dans un agenda à elles, que vous placez dans l’agenda de votre choix (celui de l’enfant, ou un autre). Un événement que l’établissement annule reste, barré et dit annulé, et compte comme du temps libre. L’extension est indépendante et non officielle : Skolengo ne la fait ni ne la prend en charge, et un changement de la plateforme peut l’arrêter ([Ce qui est construit, et jusqu’où c’est essayé](status.md#extensions)). [Les extensions](settings.md#extensions)"
+
+#. item
+#: docs/guide/for-parents.md:19
+msgid "**School holidays**: **Subscribe to a calendar…** ▸ an official calendar of holidays, your zone; a weekly event can then pause during them. With Skolengo 0.2.0 the school's holidays come already: keep one of the two, or they show twice. [Vacations and holidays](hours.md#vacations-and-holidays)"
+msgstr "**Les vacances scolaires** : **S’abonner à un agenda…** ▸ un agenda officiel de vacances, votre zone ; un événement de chaque semaine peut alors s’y mettre en pause. Avec Skolengo 0.2.0, les vacances de l’établissement viennent déjà : gardez l’un des deux, sinon elles se montrent deux fois. [Vacances et jours fériés](hours.md#vacations-and-holidays)"
+
+#. item
+#: docs/guide/for-parents.md:20
+msgid "**Custody days.** In the child's agenda, whole-day events titled with the parent's name (\"With Sam\"), repeating **Every** 2 weeks if that is the rhythm. Sioul reads them for one thing: proposing who takes an event that falls that day. [Children's events](agenda.md#childrens-events)"
+msgstr "**Les jours de garde.** Dans l’agenda de l’enfant, des événements d’une journée entière titrés du nom du parent (« Avec Sam »), qui se répètent **Toutes les** 2 semaines si c’est le rythme. Sioul les lit pour une seule chose : proposer qui se charge d’un événement qui tombe ce jour-là. [Les événements des enfants](agenda.md#childrens-events)"
+
+#. heading
+#: docs/guide/for-parents.md:22
+msgid "One adult for each event"
+msgstr "Un adulte pour chaque événement"
+
+#. paragraph
+#: docs/guide/for-parents.md:24
+msgid "Nothing to set. An event that comes into a child's agenda with nobody to take it is asked about once, under the Agenda's head line: \"Tom: “Dentist”, Tuesday 10 November at 10:00. Who takes it?\", with who usually takes that kind, else who has the child that day, proposed first."
+msgstr "Rien à régler. Un événement qui arrive dans l’agenda d’un enfant sans personne pour s’en charger est demandé une fois, sous la ligne de tête de l’Agenda : « Tom : « Dentiste », mardi 10 novembre à 10:00. Qui s’en charge ? », avec, proposé en premier, qui se charge d’habitude de ce type, sinon qui a l’enfant ce jour-là."
+
+#. item
+#: docs/guide/for-parents.md:26
+msgid "**Me** puts a stand-in in your own agenda, which follows the child's event, with your time around it, your reminder and your rides; in a work agenda, a health or school event says only \"Away\"."
+msgstr "**Moi** met une doublure dans votre propre agenda, qui suit l’événement de l’enfant, avec votre temps autour, votre rappel et vos trajets ; dans un agenda de travail, un événement de santé ou d’école dit seulement « Absence »."
+
+#. item
+#: docs/guide/for-parents.md:27
+msgid "**Ask Sam to take it**: with Sioul, the other parent's own asks them; without it, an invitation waits in your Drafts until you send it."
+msgstr "**Demander à Sam de s’en charger** : avec Sioul, celui de l’autre parent le lui demande ; sans lui, une invitation attend dans vos brouillons que vous l’envoyiez."
+
+#. item
+#: docs/guide/for-parents.md:28
+msgid "**Who does what**, beside the child's agenda in **Agendas**, shows the week with who takes each event and task, never a count of who did more."
+msgstr "**Qui fait quoi**, à côté de l’agenda de l’enfant dans **Agendas**, montre la semaine avec qui se charge de chaque événement et de chaque tâche, jamais un compte de qui en a fait le plus."
+
+#. item
+#: docs/guide/for-parents.md:29
+msgid "**After the dentist's or a check-up** you took, a task \"Book Tom's next dentist appointment\" comes in the child's list; one switch turns these off."
+msgstr "**Après le dentiste ou un bilan** dont vous vous êtes chargé·e, une tâche « Prendre le prochain rendez-vous de dentiste de Tom » arrive dans la liste de l’enfant ; un interrupteur les arrête."
+
+#. paragraph
+#: docs/guide/for-parents.md:31
+msgid "So far, the stand-in and the invitations were tested against stand-ins of the servers only, not against Google, Outlook or Nextcloud. [Children's events](agenda.md#childrens-events)"
+msgstr "Jusqu’ici, la doublure et les invitations n’ont été essayées que sur des imitations des serveurs, pas sur Google, Outlook ou Nextcloud. [Les événements des enfants](agenda.md#childrens-events)"
+
+#. heading
+#: docs/guide/for-parents.md:33
+msgid "What to bring"
+msgstr "Ce qu’il faut emporter"
+
+#. item
+#: docs/guide/for-parents.md:35
+msgid "**To an appointment.** On the child's event, its card's **Add steps and a list**: \"Bring: health booklet, carte Vitale\". Your reminder to leave names the things not ticked yet, three at most; tick them at the desk. A list written in the event's own notes (**Add a list to tick**, in its form) ticks too, without the reminder naming it. [A list to tick](tasks.md#a-list-to-tick), [An appointment and what leads to it](going-further.md#an-appointment-and-its-steps)"
+msgstr "**À un rendez-vous.** Sur l’événement de l’enfant, **Ajouter des étapes et une liste** sur sa carte : « À emporter : carnet de santé, carte Vitale ». Votre rappel pour partir nomme ce qui n’est pas encore coché, trois choses au plus ; cochez-les au guichet. Une liste écrite dans les notes de l’événement lui-même (**Ajouter une liste à cocher**, dans son formulaire) se coche aussi, sans que le rappel la nomme. [Une liste à cocher](tasks.md#a-list-to-tick), [Un rendez-vous et ce qui y mène](going-further.md#an-appointment-and-its-steps)"
+
+#. item
+#: docs/guide/for-parents.md:36
+msgid "**The bag between two homes.** A task, \"Tom's bag for Sam's\", with its list to tick (sports kit, flute, a copy of the carte Vitale), tied to the custody day with **Its appointment…**, so that its date follows that day. **Not needed this time** on an item is neither done nor missed. A task's **Comes back** offers every day, week, month or year, not every other week: make the bag's task again for each stay. [A task before an event](tasks.md#a-task-before-an-event)"
+msgstr "**Le sac entre deux maisons.** Une tâche, « Le sac de Tom pour chez Sam », avec sa liste à cocher (affaires de sport, flûte, une copie de la carte Vitale), liée au jour de garde par **Son rendez-vous…**, pour que sa date suive ce jour-là. **Pas besoin cette fois** sur un élément n’est ni fait ni manqué. **Revient**, sur une tâche, propose chaque jour, semaine, mois ou année, pas une semaine sur deux : refaites la tâche du sac pour chaque séjour. [Une tâche avant un événement](tasks.md#a-task-before-an-event)"
+
+#. item
+#: docs/guide/for-parents.md:37
+msgid "**Rides.** On the appointment's card, **Add a ride or a walk…**; when one parent drops the child off and the other picks them up, **Who brings Tom back**. [Getting there and back](going-further.md#getting-there-and-back)"
+msgstr "**Les trajets.** Sur la carte du rendez-vous, **Ajouter un trajet…** ; quand un parent dépose l’enfant et l’autre le reprend, **Qui ramène Tom**. [Y aller, et en revenir](going-further.md#getting-there-and-back)"
+
+#. heading
+#: docs/guide/for-parents.md:39
+msgid "A child's papers"
+msgstr "Les papiers d’un enfant"
+
+#. paragraph
+#: docs/guide/for-parents.md:41
+msgid "In **Papers**, a paper's **For** names the child: identity card, carte Vitale, health booklet, each with where it stands, also on the child's page. At 16 and at 18, one line on the child's page says what passes to them, and **What Sioul keeps about Tom…** makes one PDF of their papers, agendas and letters for you to hand to them. [Papers](papers.md#papers), [Your people](contacts.md#household)"
+msgstr "Dans **Papiers**, le champ **Pour** d’un papier nomme l’enfant : carte d’identité, carte Vitale, carnet de santé, chacun avec où il en est, aussi sur la page de l’enfant. À 16 et à 18 ans, une ligne sur la page de l’enfant dit ce qui lui revient, et **Ce que Sioul garde sur Tom…** fait un PDF de ses papiers, agendas et lettres, à lui remettre. [Les papiers](papers.md#papers), [Vos proches](contacts.md#household)"
+
+#. heading
+#: docs/guide/for-parents.md:43
+msgid "A day with Sioul"
+msgstr "Une journée avec Sioul"
+
+#. paragraph
+#: docs/guide/for-parents.md:45
+msgid "Noa, Léa (12) and Sam, Léa's other parent, in the invented town of Exempleville. A Thursday, the day before Léa goes to Sam's."
+msgstr "Noa, Léa (12 ans) et Sam, l’autre parent de Léa, dans la ville inventée d’Exempleville. Un jeudi, la veille du départ de Léa chez Sam."
+
+#. item
+#: docs/guide/for-parents.md:47
+msgid "**07:30.** **What comes**: Léa's lessons from the school's link, read again in the night, Thursday's 15:00 lesson now at 16:00; Noa's own day under them. Nothing rang for the timetable: Léa's lessons are Léa's time, not Noa's."
+msgstr "**7 h 30.** **Ce qui vient** : les cours de Léa venus du lien de l’école, relus dans la nuit, le cours de 15:00 du jour désormais à 16:00 ; la journée de Noa dessous. Rien n’a sonné pour l’emploi du temps : les cours de Léa sont le temps de Léa, pas celui de Noa."
+
+#. item
+#: docs/guide/for-parents.md:48
+msgid "**09:00**, Noa's admin hours. Under the Agenda's head line, once: \"Léa: “Orthodontist”, Tuesday 10:00. Who takes it?\", Sam proposed first, since Tuesday is a \"With Sam\" day. **Ask Sam to take it**."
+msgstr "**9 h**, les heures de démarches de Noa. Sous la ligne de tête de l’Agenda, une fois : « Léa : « Orthodontiste », mardi 10:00. Qui s’en charge ? », Sam proposé en premier, puisque mardi est un jour « Avec Sam ». **Demander à Sam de s’en charger**."
+
+#. item
+#: docs/guide/for-parents.md:49
+msgid "**09:10.** The school's mail about a trip becomes a task, \"Sign Léa's trip form\", asked for Friday; the plan places it in admin hours."
+msgstr "**9 h 10.** Le courriel de l’école sur une sortie devient une tâche, « Signer l’autorisation de sortie de Léa », demandée pour vendredi ; le plan la place aux heures de démarches."
+
+#. item
+#: docs/guide/for-parents.md:50
+msgid "**13:20.** The dentist, which Noa takes. The reminder said when to leave, which bus, and \"Bring: health booklet, carte Vitale\"; both are ticked at the desk. Back home, \"Book Léa's next dentist appointment\" waits in Léa's list."
+msgstr "**13 h 20.** Le dentiste, dont Noa se charge. Le rappel a dit quand partir, quel bus, et « À emporter : carnet de santé, carte Vitale » ; les deux sont cochés au guichet. De retour, « Prendre le prochain rendez-vous de dentiste de Léa » attend dans la liste de Léa."
+
+#. item
+#: docs/guide/for-parents.md:51
+msgid "**17:30.** \"Léa's bag for Sam's\", before tomorrow's \"With Sam\", is the step on **Now**, its list open; the flute is **Not needed this time**."
+msgstr "**17 h 30.** « Le sac de Léa pour chez Sam », avant le « Avec Sam » de demain, est l’étape de **Maintenant**, sa liste ouverte ; la flûte est **Pas besoin cette fois**."
+
+#. item
+#: docs/guide/for-parents.md:52
+msgid "**Evening.** Nothing of the school or the other home reaches Noa. **Who does what** is there if Noa looks, with no score."
+msgstr "**Le soir.** Rien de l’école ni de l’autre maison n’atteint Noa. **Qui fait quoi** est là si Noa regarde, sans score."
+
+#. heading
+#: docs/guide/for-parents.md:54
+msgid "What Sioul will not do for you"
+msgstr "Ce que Sioul ne fera pas pour vous"
+
+#. item
+#: docs/guide/for-parents.md:56
+msgid "Count or compare what each parent did: it keeps acts (\"Sam took it on 3 November\"), never a score."
+msgstr "Compter ou comparer ce que chaque parent a fait : il garde des actes (« Sam s’en est chargé le 3 novembre »), jamais un score."
+
+#. item
+#: docs/guide/for-parents.md:57
+msgid "Watch a child: no location, no reading of a child's messages."
+msgstr "Surveiller un enfant : aucune position, aucune lecture des messages d’un enfant."
+
+#. item
+#: docs/guide/for-parents.md:58
+msgid "Write to the school or to the other parent by itself: an invitation waits in your Drafts."
+msgstr "Écrire à l’école ou à l’autre parent de lui-même : une invitation attend dans vos brouillons."
+
+#. item
+#: docs/guide/for-parents.md:59
+msgid "Give what another parent shares of their time to anyone, an AI agent included: it only says \"Sam is busy then\" when you choose who takes an event."
+msgstr "Donner à qui que ce soit, un agent d’IA compris, ce qu’un autre parent partage de son temps : cela dit seulement « Sam est occupé à ce moment-là » quand vous choisissez qui se charge d’un événement."
+
+#. item
+#: docs/guide/for-parents.md:60
+msgid "Decide custody, or keep a record meant as proof."
+msgstr "Décider de la garde, ou tenir un registre fait pour servir de preuve."
+
+#. heading
+#: docs/guide/for-parents.md:62
+msgid "Not there yet"
+msgstr "Pas encore là"
+
+#. item
+#: docs/guide/for-parents.md:64
+msgid "**Homework**: Sioul brings no homework, from PRONOTE or Skolengo."
+msgstr "**Les devoirs** : Sioul n’apporte aucun travail à faire, ni de PRONOTE ni de Skolengo."
+
+#. item
+#: docs/guide/for-parents.md:65
+msgid "**A custody calendar of its own**, with days swapped, asked and answered."
+msgstr "**Un agenda de garde à lui**, avec des jours échangés, demandés et répondus."
+
+#. item
+#: docs/guide/for-parents.md:66
+msgid "**A task that comes back every other week**."
+msgstr "**Une tâche qui revient une semaine sur deux**."
+
+#. item
+#: docs/guide/for-parents.md:67
+msgid "**Children with Skolengo accounts of their own**: the extension reads the pupils of one sign-in."
+msgstr "**Des enfants avec chacun son compte Skolengo** : l’extension lit les élèves d’une seule connexion."
+
+#. item
+#: docs/guide/for-parents.md:68
+msgid "**Tried for real**: a PRONOTE link, Skolengo's whole year and holidays (0.2.0), and the stand-in and invitations against Google, Outlook or Nextcloud."
+msgstr "**Essayé pour de vrai** : un lien PRONOTE, l’année entière et les vacances de Skolengo (0.2.0), et la doublure et les invitations sur Google, Outlook ou Nextcloud."
+
+#. heading
+#: docs/guide/for-parents.md:70
+msgid "Why it works this way"
+msgstr "Pourquoi cela fonctionne ainsi"
+
+#. paragraph
+#: docs/guide/for-parents.md:72
+msgid "The research on parents, children and two homes is in the developers' notes: [Agendas](../dev/research/agendas.md) and [Persons](../dev/research/persons.md), and on the Contacts page's [Why it works this way](contacts.md#why-it-works-this-way)."
+msgstr "La recherche sur les parents, les enfants et les deux maisons est dans les notes des développeurs : [Agendas (en anglais)](../dev/research/agendas.md) et [Persons (en anglais)](../dev/research/persons.md), et dans le [Pourquoi cela fonctionne ainsi](contacts.md#why-it-works-this-way) de la page Contacts."

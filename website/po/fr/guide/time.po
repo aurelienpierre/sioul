@@ -1,0 +1,1382 @@
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Sioul website\n"
+"Language: fr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#. front:description
+#: docs/guide/time.md:2
+msgctxt "front:description"
+msgid "Time spent in Sioul - from the focus timer and noted by hand, kept to bill clients and to learn how long things really take; what is left to bill, a spreadsheet export, and invoices numbered without gaps, all in files on your devices."
+msgstr "Le temps passé et les factures dans Sioul – le temps du minuteur de concentration et celui noté à la main, gardé pour facturer les clients et pour apprendre combien de temps les choses prennent vraiment ; ce qui reste à facturer, un export en tableur, et des factures numérotées sans trou, le tout dans des fichiers sur vos appareils."
+
+#. heading
+#: docs/guide/time.md:5
+msgid "Time and invoices"
+msgstr "Le temps et les factures"
+
+#. heading
+#: docs/guide/time.md:7
+msgid "In short"
+msgstr "En bref"
+
+#. paragraph
+#: docs/guide/time.md:9
+msgid "Sioul notes the time you spend, while you work or afterwards by hand, and keeps it for two uses. For clients, it becomes invoices: what is left to bill stays in view, each hour is billed once, and invoice numbers follow each other without a gap. For you, set beside your guesses, it shows how long things really take, and the plan of your days takes that into account ([How long things take](#how-long-things-take)). Your time and your invoices stay in plain files on your own devices."
+msgstr "Sioul note le temps que vous passez, pendant que vous travaillez ou après coup, à la main, et le garde pour deux usages. Pour les clients, il devient des factures : ce qui reste à facturer reste en vue, chaque heure n’est facturée qu’une fois, et les numéros de facture se suivent sans trou. Pour vous, mis à côté de vos estimations, il montre combien de temps les choses prennent vraiment, et le plan de vos journées en tient compte ([Combien de temps prennent les choses](#how-long-things-take)). Votre temps et vos factures restent dans des fichiers lisibles, sur vos propres appareils."
+
+#. paragraph
+#: docs/guide/time.md:12
+msgid ""
+"  [![The Time page on \"Week\": a bar per day, stacked in a few calm colours by project; under it, each project's hours and what is left to bill, then each stretch of time, newest first.](../assets/screens/time.png){ loading=lazy }](../assets/screens/time.png \"Open the picture at full size\")\n"
+"  <figcaption>A week of time, by project, and what is left to bill.</figcaption>"
+msgstr ""
+"  [![La page Temps sur « Semaine » : une barre par jour, empilée par projet en quelques couleurs calmes ; dessous, les heures de chaque projet et ce qui reste à facturer, puis chaque plage de temps, de la plus récente à la plus ancienne.](../assets/screens/time.png){ loading=lazy }](../assets/screens/time.png \"Ouvrir l’image en grand\")\n"
+"  <figcaption>Une semaine de temps, par projet, et ce qui reste à facturer.</figcaption>"
+
+#. heading
+#: docs/guide/time.md:16
+msgid "Protected by default"
+msgstr "Protégé par défaut"
+
+#. item
+#: docs/guide/time.md:18
+msgid "Your time, your clients and your invoices stay in plain files on your devices. There is no account to open, no subscription, and no server of Sioul's."
+msgstr "Votre temps, vos clients et vos factures restent dans des fichiers lisibles sur vos appareils. Pas de compte à ouvrir, pas d’abonnement, pas de serveur de Sioul."
+
+#. item
+#: docs/guide/time.md:19
+msgid "An invoice number is never given twice, even with several devices: one device numbers the invoices, and Sioul waits rather than risk a number twice. Sioul writes down the last number it gave, so a number stays given even if its file is deleted."
+msgstr "Un numéro de facture n’est jamais donné deux fois, même avec plusieurs appareils : un seul appareil numérote les factures, et Sioul attend plutôt que de risquer un numéro en double. Sioul note le dernier numéro donné, si bien qu’un numéro reste donné même si son fichier est supprimé."
+
+#. item
+#: docs/guide/time.md:20
+msgid "An issued invoice is never changed: a credit note that cites it corrects it. If its record or its file is changed outside Sioul, Sioul says so."
+msgstr "Une facture émise n’est jamais changée : un avoir qui la cite la corrige. Si son enregistrement ou son fichier est changé hors de Sioul, Sioul le dit."
+
+#. item
+#: docs/guide/time.md:21
+msgid "Time already billed cannot be changed, nor billed again."
+msgstr "Le temps déjà facturé ne peut plus être changé, ni facturé de nouveau."
+
+#. item
+#: docs/guide/time.md:22
+msgid "The spreadsheets for your accountant cannot carry a hidden formula: a task title or a client's name that came from someone's mail is written as plain text."
+msgstr "Les tableurs pour votre comptable ne peuvent pas porter de formule cachée : un titre de tâche ou un nom de client venu d’un courriel de quelqu’un est écrit comme du simple texte."
+
+#. item
+#: docs/guide/time.md:23
+msgid "A payment counts once, whatever your devices did: Paid ticked on two devices, the same bank export taken in on two, or the same payment typed on two counts once; and when your bank shows the transfer for an invoice you already marked paid, the transfer counts in place of your Paid, rather than adding to it."
+msgstr "Un paiement compte une fois, quoi qu’aient fait vos appareils : la case Payée cochée sur deux appareils, le même export de la banque pris sur deux, ou le même paiement tapé sur deux compte une fois ; et quand votre banque montre le virement d’une facture que vous avez déjà marquée payée, ce virement compte à la place de la case Payée, au lieu de s’y ajouter."
+
+#. item
+#: docs/guide/time.md:24
+msgid "When your devices share, your time and your invoices travel sealed, through a folder your own sync carries: the folder and its server see that something changed, never what ([Sharing](sharing.md))."
+msgstr "Quand vos appareils partagent, votre temps et vos factures voyagent scellés, par un dossier que votre propre synchronisation transporte : le dossier et son serveur voient que quelque chose a changé, jamais quoi ([Le partage](sharing.md))."
+
+#. heading
+#: docs/guide/time.md:26
+msgid "The Time page"
+msgstr "La page Temps"
+
+#. paragraph
+#: docs/guide/time.md:28
+msgid "**Week**, **Month** or **Year**, the tabs at the top of the page, for **All projects** or one; **Today** and the arrows ◂ ▸ move through time:"
+msgstr "**Semaine**, **Mois** ou **Année**, les onglets en haut de la page, pour **Tous les projets** ou un seul ; **Aujourd’hui** et les flèches ◂ ▸ font avancer ou reculer dans le temps :"
+
+#. item
+#: docs/guide/time.md:30
+msgid "a bar per day (per month, over a year), stacked by project; point at a bar to read its day and its time;"
+msgstr "une barre par jour (par mois, sur une année), empilée par projet ; pointez une barre pour lire son jour et son temps ;"
+
+#. item
+#: docs/guide/time.md:31
+msgid "**Done in this period, by area**: for the tasks done in the period, the time spent on them beside what you first estimated, one line for work, your admin and leisure each, so that you see where your guesses are off (each task counts once: a leisure task in a personal project counts as leisure). The table shows once a task done in the period has an estimate and time noted; an area with no such task has no line;"
+msgstr "**Fait pendant cette période, par domaine** : pour les tâches faites pendant la période, le temps passé dessus à côté de ce que vous aviez d’abord estimé, une ligne pour le travail, vos démarches et les loisirs, pour voir où vos estimations s’écartent (chaque tâche compte une fois : une tâche de loisirs dans un projet personnel compte en loisirs). Le tableau s’affiche dès qu’une tâche faite pendant la période a une estimation et du temps noté ; un domaine sans tâche de ce type n’a pas de ligne ;"
+
+#. item
+#: docs/guide/time.md:32
+msgid "each project's hours, and what is left to bill, in hours and in money at its rate, the money counted line by line as its invoice will count it, so that the two agree to the cent;"
+msgstr "les heures de chaque projet, et ce qui reste à facturer, en heures et en argent à son taux, l’argent compté ligne par ligne comme sa facture le comptera, pour que les deux s’accordent au centime près ;"
+
+#. item
+#: docs/guide/time.md:33
+msgid "then each stretch of time, newest first."
+msgstr "puis chaque plage de temps, de la plus récente à la plus ancienne."
+
+#. paragraph
+#: docs/guide/time.md:35
+msgid "On a narrow screen, such as a phone's, the period's name and the choice of project go under the arrows, **Note time** shows as its icon alone, and each stretch takes two lines."
+msgstr "Sur un écran étroit, comme celui d’un téléphone, le nom de la période et le choix du projet passent sous les flèches, **Noter du temps** ne montre que son icône, et chaque plage de temps tient sur deux lignes."
+
+#. heading
+#: docs/guide/time.md:37
+msgid "Where time comes from"
+msgstr "D’où vient le temps"
+
+#. item
+#: docs/guide/time.md:39
+msgid "**The focus timer**: the minutes of a [focus session](tasks.md#starting-and-stopping) count for its task, and for the task's project. Any task, whatever it is for and whatever the hour: your admin and leisure count as work does, with or without a project."
+msgstr "**Le minuteur de concentration** : les minutes d’une [séance de concentration](tasks.md#starting-and-stopping) comptent pour sa tâche, et pour le projet de la tâche. N’importe quelle tâche, quel que soit son usage et quelle que soit l’heure : vos démarches et vos loisirs comptent comme le travail, avec ou sans projet."
+
+#. item
+#: docs/guide/time.md:40
+msgid "**Note time**, on this page, on a project's page, or with **New ▾ ▸ Time spent**: a meeting, a call, work done away from the timer. **Task** (or *No task*), **For** (a project; *The task's own project* unless you choose one), **When**, **From** and **To** (the form opens on the half hour just gone, and says how long that makes), **What it was**, and **Not to bill**, which shows once **For** names a client's project. Time is noted for a project or a task, one of the two at least. An end before the beginning is read as past midnight."
+msgstr "**Noter du temps**, sur cette page, sur la page d’un projet, ou avec **Nouveau ▾ ▸ Du temps passé** : une réunion, un appel, un travail fait loin du minuteur. **Tâche** (ou *Pas de tâche*), **Pour** (un projet ; *Le projet de la tâche* tant que vous n’en choisissez pas un), **Quand**, **De** et **À** (le formulaire s’ouvre sur la demi-heure qui vient de passer, et dit la durée que cela fait), **Ce que c’était**, et **Ne pas facturer**, qui s’affiche une fois que **Pour** nomme le projet d’un client. Le temps se note pour un projet ou pour une tâche, l’un des deux au moins. Une fin placée avant le début se lit comme après minuit."
+
+#. paragraph
+#: docs/guide/time.md:42
+msgid "While a focus session runs, on Linux and on Android, a notification shows it: its task, since when, and **Pause** (**Go on** once paused) and **Stop**, which do what the focus window's buttons do. On a Linux desktop it stays among the desktop's notifications while Sioul is open (in KDE Plasma, under the bell once its popup goes), and goes when Sioul quits. On Android, a chronometer counts in it, and its buttons work with Sioul in the background or closed. Paused or stopped elsewhere, in the focus window or on another device, it follows. On Windows and macOS, the focus window alone shows the time running, for now."
+msgstr "Pendant une séance de concentration, sous Linux et sur Android, une notification la montre : sa tâche, depuis quand, et **Pause** (**Reprendre** une fois en pause) et **Arrêter**, qui font ce que font les boutons de la fenêtre de concentration. Sur un bureau Linux, elle reste parmi les notifications du bureau tant que Sioul est ouvert (dans KDE Plasma, sous la cloche une fois sa bulle partie), et s’en va quand Sioul se ferme. Sur Android, un chronomètre y tourne, et ses boutons marchent avec Sioul en arrière-plan ou fermé. Mise en pause ou arrêtée ailleurs, dans la fenêtre de concentration ou sur un autre appareil, elle suit. Sous Windows et macOS, seule la fenêtre de concentration montre le temps qui court, pour l’instant."
+
+#. paragraph
+#: docs/guide/time.md:44
+msgid "Click any stretch of time, timed or noted by hand, to change it: its task, its project, its day, from when to when, and what it was; the time the timer kept after a pause you missed comes back that way. A right click, or a long press on a touch screen, offers **Change this time** and **Take this time out**. Time already on an invoice stays as it was billed."
+msgstr "Cliquez sur n’importe quel moment, chronométré ou noté à la main, pour le changer : sa tâche, son projet, son jour, de quand à quand, et ce que c’était ; le temps que le minuteur a gardé après une pause manquée se corrige ainsi. Un clic droit, ou un appui long sur un écran tactile, propose **Modifier ce temps** et **Enlever ce temps**. Le temps déjà sur une facture reste tel qu’il a été facturé."
+
+#. paragraph
+#: docs/guide/time.md:46
+msgid "A timer you forgot is cut when you stop it: past twice the time you chose (or that time and half an hour more, whichever is longer), only the time you chose counts; a session without an end counts three hours at most."
+msgstr "Un minuteur oublié est coupé quand vous l’arrêtez : au-delà du double du temps choisi (ou de ce temps et une demi-heure de plus, si c’est plus long), seul le temps choisi compte ; une séance sans fin fixée compte trois heures au plus."
+
+#. paragraph
+#: docs/guide/time.md:48
+msgid "Each stretch says quietly how its minutes were known:"
+msgstr "Chaque moment dit discrètement comment ses minutes ont été connues :"
+
+#. item
+#: docs/guide/time.md:50
+msgid "*timed*;"
+msgstr "*chronométré* ;"
+
+#. item
+#: docs/guide/time.md:51
+msgid "*noted by hand*;"
+msgstr "*noté à la main* ;"
+
+#. item
+#: docs/guide/time.md:52
+msgid "*timed, then corrected*, once you changed a timed stretch's length, or Sioul cut a timer left running;"
+msgstr "*chronométré, puis corrigé*, une fois que vous avez changé la durée d’un moment chronométré, ou que Sioul a coupé un minuteur resté lancé ;"
+
+#. item
+#: docs/guide/time.md:53
+msgid "*not known how*, for time noted before Sioul kept this."
+msgstr "*on ne sait pas comment*, pour le temps noté avant que Sioul ne le garde."
+
+#. heading
+#: docs/guide/time.md:55
+msgid "Billed or not"
+msgstr "Facturé ou non"
+
+#. paragraph
+#: docs/guide/time.md:57
+msgid "Work for a client is billed. A task can say otherwise, under **Billed** in its panel: *As its project says*, *Its time is billed*, or *Not billed*."
+msgstr "Le travail pour un client se facture. Une tâche peut dire autre chose, sous **Facturé** dans son panneau : *Comme son projet*, *Son temps se facture*, ou *Non facturé*."
+
+#. heading
+#: docs/guide/time.md:59
+msgid "How long things take"
+msgstr "Combien de temps prennent les choses"
+
+#. paragraph
+#: docs/guide/time.md:61
+msgid "A task's **Takes about** is a guess. The time noted for it is what it took. Sioul sets the two side by side, and corrects your guesses in the plan only: each task takes its corrected length in the plan and in the day, while **Takes about** stays as you wrote it. The focus timer runs for the length you choose when you press **Start**, whatever the task's **Takes about**. Only finished tasks teach it, recent ones most; minutes noted by hand count less than timed ones, because remembered durations are less sure. How it learns, in detail: [below](#how-the-plan-learns-from-your-time)."
+msgstr "Le **Prend environ** d’une tâche est une estimation. Le temps noté pour elle est ce qu’elle a pris. Sioul met les deux côte à côte, et corrige vos estimations dans le plan seulement : chaque tâche prend sa durée corrigée dans le plan et dans la journée, tandis que **Prend environ** reste tel que vous l’avez écrit. Le minuteur de concentration dure le temps que vous choisissez en appuyant sur **Commencer**, quel que soit le **Prend environ** de la tâche. Seules les tâches finies lui apprennent, les récentes le plus ; les minutes notées à la main comptent moins que celles qui sont chronométrées, parce que les durées dont on se souvient sont moins sûres. Comment il apprend, en détail : [plus bas](#how-the-plan-learns-from-your-time)."
+
+#. paragraph
+#: docs/guide/time.md:63
+msgid "It never scores you, never shows anything as late, never fills in **Takes about** for you, and never compares you with anyone."
+msgstr "Il ne vous note jamais, ne montre jamais rien en retard, ne remplit jamais **Prend environ** à votre place, et ne vous compare jamais à personne."
+
+#. paragraph
+#: docs/guide/time.md:65
+msgid "Timing your admin and leisure is up to you, and it teaches the plan as work's does: each area's tasks learn their own length. Gaps are fine: time not noted is left out, not counted against anything."
+msgstr "Chronométrer vos démarches et vos loisirs, c’est à vous de voir, et cela apprend au plan comme le travail : les tâches de chaque domaine apprennent leur propre durée. Les trous ne posent pas de problème : le temps non noté est laissé de côté, il ne compte contre rien."
+
+#. heading
+#: docs/guide/time.md:67
+msgid "A spreadsheet of billable time"
+msgstr "Un tableur du temps facturable"
+
+#. paragraph
+#: docs/guide/time.md:69
+msgid "The export button, at the top right of the Time page: **Billable time, as a spreadsheet (CSV)…**, for one project, and a stretch of time (this week, last week, this month, last month, all time, or from one day to another). One line per task, with its hours, the hourly rate and the amount, then the total. In French, the file uses `;` and a decimal comma, as French spreadsheets read them. A task title that came from someone's mail is written as plain text: a spreadsheet never runs it as a formula."
+msgstr "Le bouton d’export, en haut à droite de la page Temps : **Le temps facturable, en tableur (CSV)…**, pour un projet et une période (cette semaine, la semaine dernière, ce mois-ci, le mois dernier, depuis toujours, ou d’un jour à un autre). Une ligne par tâche, avec ses heures, le taux horaire et le montant, puis le total. En français, le fichier utilise `;` et la virgule décimale, comme les tableurs français les lisent. Un titre de tâche venu d’un courriel de quelqu’un est écrit comme du simple texte : un tableur ne l’exécute jamais comme une formule."
+
+#. heading
+#: docs/guide/time.md:71
+msgid "Invoices"
+msgstr "Les factures"
+
+#. paragraph
+#: docs/guide/time.md:73
+msgid "Every invoice and draft waits in **Budgets ▸ Invoices**, the fifth tab of the [Budgets](budgets.md) page. Drafts come first, then your invoices, the newest first. Each row says who it bills and its amount; under them, its number, its day and where it stands: *draft*, *not paid yet*, *partly paid*, *paid*, *credited*, *credit note* or *to pay back*, with what is left (\"€120.00 left to pay\") and the day it was sent. An invoice past its due day simply reads *not paid yet*. Once you have several clients, years or states, the choices above the list show one of them."
+msgstr "Toutes les factures et tous les brouillons attendent dans **Budgets ▸ Factures**, le cinquième onglet de la page [Budgets](budgets.md). Les brouillons viennent d’abord, puis vos factures, de la plus récente à la plus ancienne. Chaque ligne donne le client et le montant ; dessous, le numéro, le jour et où en est la facture : *brouillon*, *pas encore payée*, *payée en partie*, *payée*, *annulée par un avoir*, *avoir* ou *à rembourser*, avec ce qui reste (« 120,00 € restent à payer ») et le jour de son envoi. Une facture dont l’échéance est passée se lit simplement *pas encore payée*. Dès que vous avez plusieurs clients, plusieurs années ou plusieurs états, les choix au-dessus de la liste en montrent un seul."
+
+#. paragraph
+#: docs/guide/time.md:76
+msgid ""
+"  [![Budgets ▸ Invoices: the page's five tabs, Invoices pressed; New and For the declaration above the list; then each invoice and draft, its client and its amount on its first line, its number, its day and where it stands under them.](../assets/screens/invoices.png){ loading=lazy }](../assets/screens/invoices.png \"Open the picture at full size\")\n"
+"  <figcaption>Every invoice and draft, each saying where it stands.</figcaption>"
+msgstr ""
+"  [![Budgets ▸ Factures : les cinq onglets de la page, Factures enfoncé ; Nouvelle et Pour la déclaration au-dessus de la liste ; puis chaque facture et chaque brouillon, son client et son montant sur sa première ligne, son numéro, son jour et où il en est dessous.](../assets/screens/invoices.png){ loading=lazy }](../assets/screens/invoices.png \"Ouvrir l’image en grand\")\n"
+"  <figcaption>Toutes les factures et tous les brouillons, chacun disant où il en est.</figcaption>"
+
+#. paragraph
+#: docs/guide/time.md:80
+msgid "Three ways to start one:"
+msgstr "Trois façons d’en commencer une :"
+
+#. item
+#: docs/guide/time.md:82
+msgid "**Make the invoice**, on a project's page, when billable time waits (on the Time page, the same button beside a project opens its page): a draft of that time, one line per task at the project's rate. If the project already has a draft, Sioul opens the one that holds its time and adds only the time that no draft holds yet, leaving out the time you took out of it; time noted since for a task goes into that task's line, when the draft still has it with the same words and price an hour, and the status line says what was added (\"2 lines of time added to the draft (1 h 30).\"). So the same hours are never in two drafts, and the draft agrees to the cent with what the project says is left to bill."
+msgstr "**Faire la facture**, sur la page d’un projet, quand du temps facturable attend (sur la page Temps, le même bouton à côté d’un projet ouvre sa page) : un brouillon de ce temps, une ligne par tâche au taux du projet. Si le projet a déjà un brouillon, Sioul ouvre celui qui garde son temps et n’y ajoute que le temps qu’aucun brouillon ne garde encore, en laissant de côté le temps que vous en avez retiré ; le temps noté depuis pour une tâche va dans la ligne de cette tâche, quand le brouillon l’a encore avec les mêmes mots et le même prix de l’heure, et la ligne d’état dit ce qui a été ajouté (« 2 lignes de temps ajoutées au brouillon (1 h 30). »). Les mêmes heures ne sont donc jamais dans deux brouillons, et le brouillon s’accorde au centime près avec ce que le projet dit rester à facturer."
+
+#. item
+#: docs/guide/time.md:83
+msgid "**Bill this client**, on a contact's page: a blank draft for that client ([Your clients](#your-clients))."
+msgstr "**Facturer ce client**, sur la page d’un contact : un brouillon vierge pour ce client ([Vos clients](#your-clients))."
+
+#. item
+#: docs/guide/time.md:84
+msgid "**New**, above the list: a blank draft. You choose its client in it."
+msgstr "**Nouvelle**, au-dessus de la liste : un brouillon vierge. Vous y choisissez son client."
+
+#. paragraph
+#: docs/guide/time.md:86
+msgid "Each opens in the editor. Its **⋮**, on a phone too, shows what you can do with a row (a long press or a right click as well): **Open**, **Paid…**, **Write the mail**, **Print again**, **Credit note…**, or **Discard** for a draft. A draft written by a newer version of Sioul is read only here too: its menu has no **Discard**. **For the declaration**, above the list, opens your books ([The declaration](budgets.md#the-declaration)); its **Back** brings you here again."
+msgstr "Chacun s’ouvre dans l’éditeur. Son **⋮**, sur un téléphone aussi, montre ce que vous pouvez faire d’une ligne (un appui long ou un clic droit aussi) : **Ouvrir**, **Payée…**, **Écrire le courriel**, **Imprimer à nouveau**, **Avoir…**, ou **Supprimer** pour un brouillon. Un brouillon écrit par une version plus récente de Sioul est en lecture seule ici aussi : son menu n’a pas de **Supprimer**. **Pour la déclaration**, au-dessus de la liste, ouvre vos livres ([La déclaration](budgets.md#the-declaration)) ; son **Retour** vous ramène ici."
+
+#. heading
+#: docs/guide/time.md:88
+msgid "The editor"
+msgstr "L’éditeur"
+
+#. paragraph
+#: docs/guide/time.md:91
+msgid ""
+"  [![The editor of a draft made by a project's Make the invoice: Keep as draft and the draft's title at the top; Client, with the client's name, then whether it is a business, its country and its email, a field to bill another client and Kind and country…; \"Issued on …, when you press Issue.\"; Service, with its first and last days; Lines, the lines of time folded under one row; + A line; Terms, notes, language and currency, folded; the totals and the amount due; Issue, Deposit invoice… and Discard; Preview, folded.](../assets/screens/invoice-editor.png){ loading=lazy }](../assets/screens/invoice-editor.png \"Open the picture at full size\")\n"
+"  <figcaption>A draft as it would be issued today, saved as you type.</figcaption>"
+msgstr ""
+"  [![L’éditeur d’un brouillon fait par Faire la facture d’un projet : Garder en brouillon et le titre du brouillon en haut ; Client, avec le nom du client, puis s’il est une entreprise, son pays et son courriel, un champ pour facturer un autre client et Type et pays… ; « Émise le …, quand vous appuyez sur Émettre. » ; Prestation, avec son premier et son dernier jour ; Lignes, les lignes de temps repliées sous une seule ; + Une ligne ; Conditions, notes, langue et devise, replié ; les totaux et le montant dû ; Émettre, Facture d’acompte… et Supprimer ; Aperçu, replié.](../assets/screens/invoice-editor.png){ loading=lazy }](../assets/screens/invoice-editor.png \"Ouvrir l’image en grand\")\n"
+"  <figcaption>Un brouillon tel qu’il serait émis aujourd’hui, gardé pendant que vous tapez.</figcaption>"
+
+#. paragraph
+#: docs/guide/time.md:95
+msgid "The editor shows the draft as it would be issued today. It saves what you type as you type it, in the lines as in the notes, the purchase order, the terms and the currency: there is no Save button. What you just typed is written before you leave the draft and before Sioul quits (on a phone, also when you put Sioul away), so closing the window loses nothing. If a save fails, the status line says why, and what you typed waits to be written again; **Back** then keeps the editor open once, and says that a second **Back** leaves without those changes. If the draft was discarded or issued elsewhere meanwhile, there is nothing to try again: the status line says so, and **Back** leaves at once."
+msgstr "L’éditeur montre le brouillon tel qu’il serait émis aujourd’hui. Il garde ce que vous tapez au fur et à mesure, dans les lignes comme dans les notes, le bon de commande, les conditions et la devise : il n’y a pas de bouton Enregistrer. Ce que vous venez de taper est écrit avant que vous quittiez le brouillon et avant que Sioul se ferme (sur un téléphone, aussi quand vous mettez Sioul en arrière-plan), si bien que fermer la fenêtre ne perd rien. Si un enregistrement échoue, la ligne d’état dit pourquoi, et ce que vous avez tapé attend d’être écrit de nouveau ; **Retour** garde alors l’éditeur ouvert une fois, et dit qu’un second **Retour** quitte sans ces changements. Si le brouillon a été supprimé ou émis ailleurs entre-temps, il n’y a rien à réessayer : la ligne d’état le dit, et **Retour** quitte aussitôt."
+
+#. paragraph
+#: docs/guide/time.md:97
+msgid "Each save sends only what you changed. When the draft changed meanwhile on this device, by a change your sharing already brought in or from the command line, those changes are kept with yours, and the status line says so; a line you changed that was taken out elsewhere stays out, and the status line says that too. When the open draft changed elsewhere while nothing you typed was waiting, or while you were on another page, the editor reads it again and says so (\"This draft changed elsewhere: it is shown as it is now.\"). Between your devices, a draft travels as one whole file: when two devices each change the same draft before they exchange, the later version replaces the other whole ([On several devices](#on-several-computers)). A draft written by a newer version of Sioul opens to be read only, and says why: update Sioul on this device to change it."
+msgstr "À chaque fois, l’éditeur n’envoie que ce que vous avez changé. Quand le brouillon a changé entre-temps sur cet appareil, par un changement que votre partage a déjà apporté ou en ligne de commande, ces changements sont gardés avec les vôtres, et la ligne d’état le dit ; une ligne que vous avez changée et qui a été retirée ailleurs reste retirée, et la ligne d’état le dit aussi. Quand le brouillon ouvert a changé ailleurs alors que rien de ce que vous aviez tapé n’attendait, ou pendant que vous étiez sur une autre page, l’éditeur le relit et le dit (« Ce brouillon a changé ailleurs : il est montré tel qu’il est maintenant. »). Entre vos appareils, un brouillon voyage comme un seul fichier entier : quand deux appareils changent chacun le même brouillon avant d’échanger, la version la plus récente remplace l’autre en entier ([Sur plusieurs appareils](#on-several-computers)). Un brouillon écrit par une version plus récente de Sioul s’ouvre en lecture seule, et dit pourquoi : mettez Sioul à jour sur cet appareil pour le modifier."
+
+#. item
+#: docs/guide/time.md:99
+msgid "**Client**: type a few letters of a client, a contact or an organisation, then choose; or bill a name as you wrote it. Under the name, the editor says whether the client is a business, a person or a public body, its country and its email. **Kind and country…** changes the kind and the country. Sioul writes them in the client's profile, and makes one when there is none, so the next invoice knows them too."
+msgstr "**Client** : tapez quelques lettres d’un client, d’un contact ou d’une organisation, puis choisissez ; ou facturez un nom tel que vous l’avez écrit. Sous le nom, l’éditeur dit si le client est une entreprise, un particulier ou un organisme public, son pays et son courriel. **Type et pays…** change le type et le pays. Sioul les écrit dans la fiche du client, et en fait une quand il n’y en a pas, pour que la facture suivante les connaisse aussi."
+
+#. item
+#: docs/guide/time.md:100
+msgid "**The day of issue**: \"Issued on 17 November 2026, when you press Issue.\" You do not choose it: it is the day you press **Issue**."
+msgstr "**Le jour de l’émission** : « Émise le 17 novembre 2026, quand vous appuyez sur Émettre. » Vous ne le choisissez pas : c’est le jour où vous appuyez sur **Émettre**."
+
+#. item
+#: docs/guide/time.md:101
+msgid "**Service**: the day, or the first and last days, of what you bill. Left empty, it is the day of issue, and the editor says so. A deposit invoice has none, since its service is still to come."
+msgstr "**Prestation** : le jour, ou le premier et le dernier jour, de ce que vous facturez. Laissée vide, c’est le jour de l’émission, et l’éditeur le dit. Une facture d’acompte n’en a pas, puisque sa prestation est encore à venir."
+
+#. item
+#: docs/guide/time.md:102
+msgid "**Lines**: the lines of time wait folded under one row (\"2 lines of time\"). Unfold it to see each task with its hours and its price an hour. Any other line has what it is, a quantity, a unit (hours, days, units, months, kilometres, a lump sum) and a unit price. Type numbers as your window's language writes them: \"1,500.50\" in English, « 1 500,50 » in French. What each number reads as shows beside its field as you type: a price or a discount with its currency (\"= €1,500.00\"), a quantity or a rate without one (\"= 2.5\"). A number that does not read says so beside its field, and so does a quantity, a price or a rate left empty (\"Type a number.\"): it stays as you typed it, it is not saved, and **Issue** waits, saying why under it (\"A number above does not read, so it was not saved: correct it, then issue.\"). When the window is in French, a dot followed by exactly three digits, such as « 1.500 », is refused rather than guessed, since some hands mean one thousand five hundred by it and others one and a half: write « 1500 » or « 1 500 », or « 1,5 »; « 12.50 » and « 1.5 » stay decimals, and a space groups three digits only (« 12 5 » is refused). **More**, under a line, holds its details (printed under it), a discount, a service or goods, the activity it belongs to when you have two, and its tax. The tax follows your country's rules, and the editor says it in words (\"Its tax: VAT 20%\"); **Its own tax, not your country's rule** lets you choose another, and say in words why the line bears no VAT: **VAT at a rate** takes your country's standard rate, shown as it is, which you can change; under **Elsewhere**, which has no rates of its own, you type the rate. **+ A line** adds a line; **×** takes one out. A line of time you take out leaves its time for a later invoice: **Make the invoice** does not put it back in this draft. A quiet row under the lines then says how much time was taken out (\"1 h 30 of time taken out of this draft, not billed here.\"), with **Put back**, which gives the draft that time's lines again."
+msgstr "**Lignes** : les lignes de temps attendent repliées sous une seule (« 2 lignes de temps »). Dépliez-la pour voir chaque tâche avec ses heures et son prix de l’heure. Toute autre ligne a ce que c’est, une quantité, une unité (heures, jours, unités, mois, kilomètres, forfait) et un prix unitaire. Tapez les nombres comme la langue de votre fenêtre les écrit : « 1 500,50 » en français, « 1,500.50 » en anglais. Ce que chaque nombre donne se montre à côté de son champ pendant que vous tapez : un prix ou une remise avec sa devise (« = 1 500,00 € »), une quantité ou un taux sans devise (« = 2,5 »). Un nombre qui ne se lit pas le dit à côté de son champ, et une quantité, un prix ou un taux laissé vide aussi (« Saisissez un nombre. ») : il reste tel que vous l’avez tapé, il n’est pas enregistré, et **Émettre** attend, en disant pourquoi dessous (« Un nombre ci-dessus ne se lit pas, donc n’a pas été enregistré : corrigez-le, puis émettez. »). Quand la fenêtre est en français, un point suivi d’exactement trois chiffres, comme « 1.500 », est refusé plutôt que deviné, puisque certaines mains y écrivent mille cinq cents et d’autres un et demi : écrivez « 1500 » ou « 1 500 », ou « 1,5 » ; « 12.50 » et « 1.5 » restent des décimales, et une espace ne groupe que trois chiffres (« 12 5 » est refusé). **Plus**, sous une ligne, garde ses détails (imprimés dessous), une remise, une prestation de services ou des biens, l’activité dont elle relève quand vous en avez deux, et sa taxe. La taxe suit les règles de votre pays, et l’éditeur la dit en mots (« Sa taxe : TVA 20 % ») ; **Sa propre taxe, pas la règle de votre pays** permet d’en choisir une autre, et de dire en mots pourquoi la ligne ne porte pas de TVA : **TVA à un taux** prend le taux normal de votre pays, montré tel quel, que vous pouvez changer ; sous **Ailleurs**, qui n’a pas de taux à lui, vous tapez le taux. **+ Une ligne** ajoute une ligne ; **×** en retire une. Une ligne de temps retirée laisse son temps pour une facture suivante : **Faire la facture** ne le remet pas dans ce brouillon. Une ligne discrète sous les lignes dit alors combien de temps a été retiré (« 1 h 30 de temps retiré de ce brouillon, non facturé ici. »), avec **Remettre**, qui redonne au brouillon les lignes de ce temps."
+
+#. item
+#: docs/guide/time.md:103
+msgid "**Deposits it deducts**, on an invoice: the deposit invoices of the same client and currency that no invoice deducts yet, each for what is left of it after its credit notes; one that deducts less than it billed says why (\"of €300.00, its credit notes gave the rest back\"). Tick those it deducts ([Deposits](#deposits)). What each deducts is counted again as it is now whenever the draft shows or changes, so that the editor, the preview and the issued invoice agree."
+msgstr "**Acomptes qu’elle déduit**, sur une facture : les factures d’acompte du même client et de la même devise qu’aucune facture ne déduit encore, chacune pour ce qui en reste après ses avoirs ; celle qui déduit moins que ce qu’elle a facturé dit pourquoi (« sur 300,00 €, ses avoirs ont rendu le reste »). Cochez celles qu’elle déduit ([Les acomptes](#deposits)). Ce que chacune déduit est compté de nouveau tel qu’il est maintenant chaque fois que le brouillon se montre ou change, pour que l’éditeur, l’aperçu et la facture émise s’accordent."
+
+#. item
+#: docs/guide/time.md:104
+msgid "**Terms, notes, language and currency**, folded: payable within so many days, or at the end of that month, with the day this gives (\"Payable by 17 December 2026\"); the client's purchase order; the invoice's language and currency; your notes, printed under the lines; and the legal lines your country prints for this client."
+msgstr "**Conditions, notes, langue et devise**, replié : payable sous tant de jours, ou fin de mois, avec le jour que cela donne (« Payable au plus tard le 17 décembre 2026 ») ; le bon de commande du client ; la langue et la devise de la facture ; vos notes, imprimées sous les lignes ; et les mentions que votre pays imprime pour ce client."
+
+#. item
+#: docs/guide/time.md:105
+msgid "**The totals**: the total or, when the invoice bears VAT, the amount excluding VAT, the VAT on each rate and the amount including VAT; then the deposits deducted, and the amount due."
+msgstr "**Les totaux** : le total ou, quand la facture porte de la TVA, le montant hors TVA, la TVA de chaque taux et le montant TTC ; puis les acomptes déduits, et le montant dû."
+
+#. item
+#: docs/guide/time.md:106
+msgid "**What is missing**, under the totals, each thing in a sentence. What your country's rules require comes first (\"The client's address (Code de commerce L441-9).\"), and **Issue** waits until none is left. A line's tax must fit your VAT scheme on the day of issue: a line that charges VAT while you are under the franchise, or have no VAT scheme, holds **Issue** back, since VAT shown on an invoice is owed, and so does a line \"VAT at a rate\" without its rate. Advice comes under it, quieter, and holds nothing back: \"The client's SIREN: asked on invoices to French businesses from September 2027.\", a PDF that will carry no electronic data, an IBAN with a character wrong, a deposit invoice of this client not deducted yet."
+msgstr "**Ce qui manque**, sous les totaux, chaque chose en une phrase. Ce que les règles de votre pays exigent vient d’abord (« L’adresse du client (code de commerce, L441-9). »), et **Émettre** attend qu’il n’en reste rien. La taxe d’une ligne doit convenir à votre régime de TVA le jour de l’émission : une ligne qui facture de la TVA alors que vous êtes en franchise, ou sans régime de TVA, retient **Émettre**, puisqu’une TVA portée sur une facture est due, et une ligne « TVA à un taux » sans son taux aussi. Les conseils viennent dessous, plus discrets, et ne retiennent rien : « Le SIREN du client : demandé sur les factures aux entreprises françaises à partir de septembre 2027. », un PDF qui ne portera pas de données électroniques, un IBAN avec un caractère faux, une facture d’acompte de ce client pas encore déduite."
+
+#. item
+#: docs/guide/time.md:107
+msgid "**Preview**, folded: the invoice as it will print, in its own language."
+msgstr "**Aperçu de la facture**, replié : la facture telle qu’elle s’imprimera, dans sa propre langue."
+
+#. paragraph
+#: docs/guide/time.md:110
+msgid ""
+"  [![The same editor, scrolled down to its Preview: the invoice as it will print, \"Draft invoice\", the dates of the service, when it is payable and the project, then each line of time with its quantity, its price an hour and its amount, the total, the VAT mention, your bank details and how to pay, and what a late payment costs.](../assets/screens/invoice-preview.png){ loading=lazy }](../assets/screens/invoice-preview.png \"Open the picture at full size\")\n"
+"  <figcaption>The preview, as the invoice will print.</figcaption>"
+msgstr ""
+"  [![Le même éditeur, descendu jusqu’à son Aperçu : la facture telle qu’elle s’imprimera, « Brouillon de facture », les dates de la prestation, la date de paiement et le projet, puis chaque ligne de temps avec sa quantité, son prix de l’heure et son montant, le total, la mention de TVA, vos coordonnées bancaires et comment payer, et ce que coûte un retard de paiement.](../assets/screens/invoice-preview.png){ loading=lazy }](../assets/screens/invoice-preview.png \"Ouvrir l’image en grand\")\n"
+"  <figcaption>L’aperçu, tel que la facture s’imprimera.</figcaption>"
+
+#. paragraph
+#: docs/guide/time.md:114
+msgid "Each line's unit is one Sioul knows, no unit price is below zero (less to pay is a discount, or a credit note), and a country is its two letters or its name. Writing from right to left (Hebrew, Arabic) cannot be printed yet: Sioul asks for Latin letters."
+msgstr "L’unité de chaque ligne est une unité que Sioul connaît, aucun prix unitaire n’est sous zéro (moins à payer, c’est une remise, ou un avoir), et un pays s’écrit en deux lettres ou par son nom. L’écriture de droite à gauche (hébreu, arabe) ne s’imprime pas encore : Sioul demande des lettres latines."
+
+#. paragraph
+#: docs/guide/time.md:116
+msgid "When the draft is ready:"
+msgstr "Quand le brouillon est prêt :"
+
+#. item
+#: docs/guide/time.md:118
+msgid "**Keep as draft**, at the top, brings you back to the list. The draft is kept already, with what you just typed; if that could not be saved, the editor stays open once and says why (above). A draft that **New** or **Bill this client** just made, left exactly as it was made, is taken out without a word when you leave it; once you chose or typed anything in it, it stays."
+msgstr "**Garder en brouillon**, en haut, vous ramène à la liste. Le brouillon est déjà gardé, avec ce que vous venez de taper ; si cela n’a pas pu être enregistré, l’éditeur reste ouvert une fois et dit pourquoi (ci-dessus). Un brouillon que **Nouvelle** ou **Facturer ce client** vient de faire, laissé tel qu’il a été fait, est retiré sans un mot quand vous le quittez ; dès que vous y avez choisi ou tapé quelque chose, il reste."
+
+#. item
+#: docs/guide/time.md:119
+msgid "**Issue** gives the invoice its number, makes its PDF and keeps it, puts a copy where your invoices go, and opens it in your PDF reader. The invoice's pane then opens. If something holds it back, the editor says why beside **Issue** and in the status line, and keeps the draft. **Issue** numbers the draft as the editor shows it: if the draft changed elsewhere since the editor read it, nothing is issued, and the editor reads it again and says so (\"This draft changed elsewhere since it was read: it is read again here; look at it, then issue.\"). If your invoices are numbered on another of your devices, it says so there and offers **Make invoices on this device** ([On several devices](#on-several-computers))."
+msgstr "**Émettre** donne son numéro à la facture, fait son PDF et le garde, en met une copie là où vont vos factures, et l’ouvre dans votre lecteur de PDF. Le volet de la facture s’ouvre ensuite. Si quelque chose la retient, l’éditeur dit pourquoi à côté d’**Émettre** et dans la ligne d’état, et garde le brouillon. **Émettre** numérote le brouillon tel que l’éditeur le montre : si le brouillon a changé ailleurs depuis que l’éditeur l’a lu, rien n’est émis, et l’éditeur le relit et le dit (« Ce brouillon a changé ailleurs depuis sa lecture : il est relu ici ; regardez-le, puis émettez. »). Si vos factures sont numérotées sur un autre de vos appareils, il le dit là et propose **Faire les factures sur cet appareil** ([Sur plusieurs appareils](#on-several-computers))."
+
+#. item
+#: docs/guide/time.md:120
+msgid "**Deposit invoice…** makes a deposit invoice for this draft's client ([Deposits](#deposits))."
+msgstr "**Facture d’acompte…** fait une facture d’acompte pour le client de ce brouillon ([Les acomptes](#deposits))."
+
+#. item
+#: docs/guide/time.md:121
+msgid "**Discard** throws the draft away, with **Undo** in the status line, which puts its file back exactly as it was."
+msgstr "**Supprimer** jette le brouillon, avec **Annuler** dans la ligne d’état, qui remet son fichier exactement tel qu’il était."
+
+#. paragraph
+#: docs/guide/time.md:123
+msgid "An issued invoice never opens in the editor again: it is never changed. A credit note answers it ([Paid, and credit notes](#paid-and-credit-notes))."
+msgstr "Une facture émise ne s’ouvre plus jamais dans l’éditeur : elle n’est jamais changée. Un avoir y répond ([Payée, et les avoirs](#paid-and-credit-notes))."
+
+#. heading
+#: docs/guide/time.md:125
+msgid "What an issued invoice holds"
+msgstr "Ce que garde une facture émise"
+
+#. item
+#: docs/guide/time.md:127
+msgid "**Numbers.** With the usual numbering, the year then three digits, numbers start again at 001 each January: 2026-001, 2026-002. With a numbering that never starts from 1 again (or a prefix of your own, in settings made before November 2026), they go on from the last number issued, year after year: chosen after 2025-041 and 2026-016, **never from 1 again** gives 2026-017 next (2027-017 if that invoice is issued the year after), never 2026-042. Sioul writes down the last number given in each series: a number is never given twice, even if its file is deleted by hand, and a number with no invoice on this device is said, never given again. An invoice cannot be deleted from Sioul."
+msgstr "**Les numéros.** Avec la numérotation habituelle, l’année puis trois chiffres, les numéros repartent de 001 chaque mois de janvier : 2026-001, 2026-002. Avec une numérotation qui ne repart jamais de 1 (ou votre propre préfixe, dans des réglages faits avant novembre 2026), ils continuent après le dernier numéro émis, d’une année sur l’autre : choisi après 2025-041 et 2026-016, **jamais depuis 1 à nouveau** donne ensuite 2026-017 (2027-017 si cette facture est émise l’année suivante), jamais 2026-042. Sioul note le dernier numéro donné dans chaque série : un numéro n’est jamais donné deux fois, même si son fichier est supprimé à la main, et un numéro sans facture sur cet appareil est signalé, jamais redonné. Une facture ne peut pas être supprimée depuis Sioul."
+
+#. item
+#: docs/guide/time.md:128
+msgid "**Lines**: those of time, one per task (or per note of time noted without a task), its time at the project's rate, to the cent; the others as you wrote them in the editor."
+msgstr "**Les lignes** : celles du temps, une par tâche (ou par temps noté sans tâche), avec son temps au taux du projet, au centime près ; les autres telles que vous les avez écrites dans l’éditeur."
+
+#. item
+#: docs/guide/time.md:129
+msgid "**Billed once**: the time an invoice bills is listed in it, and carries its number; the next invoice leaves it out, and that time can no longer be changed. What your issued invoices list is what counts: before each new invoice, Sioul marks your time again from them, so that the same hour is never billed twice, even after a crash."
+msgstr "**Facturé une fois** : le temps facturé est listé dans sa facture, et porte son numéro ; la facture suivante le laisse de côté, et ce temps ne peut plus être changé. Ce que listent vos factures émises fait foi : avant chaque nouvelle facture, Sioul marque de nouveau votre temps d’après elles, pour qu’une même heure ne soit jamais facturée deux fois, même après un plantage."
+
+#. item
+#: docs/guide/time.md:130
+msgid "**What it prints**, as [your country's rules](#your-countrys-rules) say: your name, with « EI » after it for a French entrepreneur individuel, your address and your identifiers (your SIREN or SIRET in France); the client's name, address and identifiers, and where goods are delivered when that differs; its number; the day it is issued, the date or period of the service (the first and last days of the sessions it bills, or their one day; for an invoice not made from time, the day it is issued, unless a day was given), and the day payment is due; what it sells (services, goods, or both); each line with its quantity, unit, unit price and amount; the VAT per rate when you are liable for it, and the totals; the VAT franchise's line when you are under it (« TVA non applicable, article 293 B du CGI » in France), or, for a business abroad, the words that say where the VAT is due; for a business client, the late-payment lines (in France: no discount for early payment, penalties at the ECB's rate plus 10 points, kept with the invoice, and the €40 recovery fee), none of them for a private person, nor for a public body, whose own rules Sioul's sources did not cover; your payment details and your own lines; on an invoice in euros with your IBAN, a QR code a banking app scans to fill in the transfer."
+msgstr "**Ce qu’elle imprime**, comme le disent [les règles de votre pays](#your-countrys-rules) : votre nom, suivi de « EI » pour un entrepreneur individuel en France, votre adresse et vos identifiants (votre SIREN ou votre SIRET en France) ; le nom, l’adresse et les identifiants du client, et l’adresse de livraison des biens quand elle est autre ; son numéro ; le jour où elle est émise, la date ou la période de la prestation (le premier et le dernier jour des séances qu’elle facture, ou leur seul jour ; pour une facture qui n’est pas faite de temps, le jour où elle est émise, sauf si un jour a été donné), et le jour où le paiement est dû ; ce qu’elle vend (des prestations de services, des biens, ou les deux) ; chaque ligne avec sa quantité, son unité, son prix unitaire et son montant ; la TVA par taux quand vous y êtes assujetti, et les totaux ; la mention de la franchise en base de TVA quand vous en relevez (« TVA non applicable, article 293 B du CGI » en France), ou, pour une entreprise à l’étranger, les mots qui disent où la TVA est due ; pour un client professionnel, les mentions sur le retard de paiement (en France : pas d’escompte pour paiement anticipé, des pénalités au taux de la BCE majoré de 10 points, gardé avec la facture, et l’indemnité forfaitaire de 40 € pour frais de recouvrement), aucune pour un particulier, ni pour un organisme public, dont les règles propres échappent aux sources de Sioul ; vos modalités de paiement et vos propres lignes ; sur une facture en euros avec votre IBAN, un code QR qu’une application bancaire scanne pour remplir le virement."
+
+#. item
+#: docs/guide/time.md:131
+msgid "**In its own language and currency**: English or French, and the currency of the client's profile, else of your settings, whatever language the window speaks. Its amounts show in that currency everywhere in Sioul."
+msgstr "**Dans sa propre langue et sa propre devise** : le français ou l’anglais, et la devise de la fiche du client, sinon celle de vos réglages, quelle que soit la langue de la fenêtre. Ses montants s’affichent dans cette devise partout dans Sioul."
+
+#. item
+#: docs/guide/time.md:132
+msgid "**The file.** An issued invoice is a PDF/A-3 (A4), the form of PDF made to be kept, which also carries the invoice as electronic data (Factur-X, in the European standard's profile): the same invoice, read by a program. Under France's VAT franchise without a VAT number, your SIREN stands where the standard asks for a tax number. Sioul makes it once, when the invoice is issued, keeps it beside the invoice with its fingerprint, and puts a copy in `Invoices` in your documents folder, or the folder you chose. **Print again** gives back that very file, never a new one: a file changed or missing since is made again as it was issued, when Sioul can; otherwise nothing is handed out, and Sioul says where the invoice and its file are. If the folder of copies cannot be written (a drive not plugged in), the invoice is issued all the same, and the status line says so. If an issue was stopped halfway (the computer turned off), the next one sets its file aside in the invoices' `leftovers` folder, and says so once. It travels to your other devices with your invoices. Invoices made before November 2026 print as they always did."
+msgstr "**Le fichier.** Une facture émise est un PDF/A-3 (A4), la forme de PDF faite pour être gardée, qui porte aussi la facture en données électroniques (Factur-X, dans le profil de la norme européenne) : la même facture, lue par un programme. En franchise en base de TVA sans numéro de TVA, votre SIREN est donné là où la norme demande un numéro fiscal. Sioul le fait une fois, quand la facture est émise, le garde à côté de la facture avec son empreinte, et en met une copie dans `Factures` de votre dossier Documents, ou dans le dossier choisi. **Imprimer à nouveau** rend ce fichier-là, jamais un nouveau : un fichier changé ou absent depuis est refait tel qu’il a été émis, quand Sioul le peut ; sinon rien n’est remis, et Sioul dit où sont la facture et son fichier. Si le dossier des copies ne peut pas être écrit (un disque débranché), la facture est émise quand même, et la ligne d’état le dit. Si une émission s’est arrêtée en chemin (l’ordinateur éteint), la suivante met son fichier de côté dans le dossier `leftovers` des factures, et le dit une fois. Il va sur vos autres appareils avec vos factures. Les factures faites avant novembre 2026 s’impriment comme elles l’ont toujours fait."
+
+#. item
+#: docs/guide/time.md:133
+msgid "**The QR code**, on invoices in euros with an IBAN: the amount due, your account's holder and IBAN, and the invoice's number as the transfer's reference, the same as printed beside it. **The payment QR code on euro invoices**, in [Settings ▸ Invoices](settings.md#invoices), turns it off."
+msgstr "**Le code QR**, sur les factures en euros avec un IBAN : le montant dû, le titulaire et l’IBAN de votre compte, et le numéro de la facture comme référence du virement, les mêmes qu’imprimés à côté. **Le QR code de paiement sur les factures en euros**, dans [Paramètres ▸ Factures](settings.md#invoices), l’éteint."
+
+#. item
+#: docs/guide/time.md:134
+msgid "**Your budget**: the amount due is expected in the project's budget on the day it is due: thirty days later, unless your settings or the client's profile say otherwise. Your budgets count in euros, so an invoice in another currency is not expected there for now."
+msgstr "**Votre budget** : le montant dû est attendu dans le budget du projet le jour de son échéance : trente jours plus tard, sauf si vos réglages ou la fiche du client disent autre chose. Vos budgets comptent en euros : une facture dans une autre devise n’y est pas attendue, pour l’instant."
+
+#. paragraph
+#: docs/guide/time.md:136
+msgid "Your name, your identifiers, your bank account, your numbering and your hourly rate are set once, in [Settings ▸ Invoices](settings.md#invoices)."
+msgstr "Votre nom, vos identifiants, votre compte bancaire, votre numérotation et votre taux horaire se règlent une fois, dans [Paramètres ▸ Factures](settings.md#invoices)."
+
+#. heading
+#: docs/guide/time.md:138
+msgid "An issued invoice's pane"
+msgstr "Le volet d’une facture émise"
+
+#. paragraph
+#: docs/guide/time.md:141
+msgid ""
+"  [![An issued invoice's pane: Back and its title at the top; its client, its project and its day; its amount, \"not paid yet\" and what is left; \"Payable by …\"; Paid…, Write the mail, Print again and Credit note…; then its lines, each with the time it bills.](../assets/screens/invoice-issued.png){ loading=lazy }](../assets/screens/invoice-issued.png \"Open the picture at full size\")\n"
+"  <figcaption>An issued invoice, where it stands, and what you can do with it.</figcaption>"
+msgstr ""
+"  [![Le volet d’une facture émise : Retour et son titre en haut ; son client, son projet et son jour ; son montant, « pas encore payée » et ce qui reste ; « Payable au plus tard le … » ; Payée…, Écrire le courriel, Imprimer à nouveau et Avoir… ; puis ses lignes, chacune avec le temps qu’elle facture.](../assets/screens/invoice-issued.png){ loading=lazy }](../assets/screens/invoice-issued.png \"Ouvrir l’image en grand\")\n"
+"  <figcaption>Une facture émise, où elle en est, et ce que vous pouvez en faire.</figcaption>"
+
+#. paragraph
+#: docs/guide/time.md:145
+msgid "Open an invoice from the list, or from its project's page, and its pane shows its client, project and day; its amount, where it stands, what is left and the day it was sent; its payments, each with its day and how it was paid; the credit notes that credit it; its lines, with the time each bills. What you can do:"
+msgstr "Ouvrez une facture depuis la liste, ou depuis la page de son projet, et son volet montre son client, son projet et son jour ; son montant, où elle en est, ce qui reste et le jour de son envoi ; ses paiements, chacun avec son jour et son moyen ; les avoirs qui la créditent ; ses lignes, avec le temps que chacune facture. Ce que vous pouvez faire :"
+
+#. item
+#: docs/guide/time.md:147
+msgid "**Paid…**: a payment received ([Paid, and credit notes](#paid-and-credit-notes)). On a credit note with money to give back, **Paid back…**."
+msgstr "**Payée…** : un paiement reçu ([Payée, et les avoirs](#paid-and-credit-notes)). Sur un avoir qui a de l’argent à rendre, **Remboursé…**."
+
+#. item
+#: docs/guide/time.md:148
+msgid "**Write the mail**: a mail to the client, ready in the writing window, with the invoice's PDF attached ([Write the mail](#write-the-mail))."
+msgstr "**Écrire le courriel** : un courriel au client, prêt dans la fenêtre d’écriture, le PDF de la facture joint ([Écrire le courriel](#write-the-mail))."
+
+#. item
+#: docs/guide/time.md:149
+msgid "**Print again**: the very file issued, copied where your invoices go, and opened."
+msgstr "**Imprimer à nouveau** : le fichier émis lui-même, copié là où vont vos factures, et ouvert."
+
+#. item
+#: docs/guide/time.md:150
+msgid "**Credit note…**: a credit note for all of its lines, or for some ([Paid, and credit notes](#paid-and-credit-notes))."
+msgstr "**Avoir…** : un avoir pour toutes ses lignes, ou pour certaines ([Payée, et les avoirs](#paid-and-credit-notes))."
+
+#. item
+#: docs/guide/time.md:151
+msgid "**Final invoice…**, on a deposit invoice: the invoice that deducts it ([Deposits](#deposits))."
+msgstr "**Facture finale…**, sur une facture d’acompte : la facture qui la déduit ([Les acomptes](#deposits))."
+
+#. paragraph
+#: docs/guide/time.md:153
+msgid "**Back** returns to the list."
+msgstr "**Retour** revient à la liste."
+
+#. paragraph
+#: docs/guide/time.md:155
+msgid "**Changed outside Sioul.** When an invoice is issued, Sioul keeps a fingerprint of its record and of its file. If either is changed later, by hand or by another program, the pane says so, calmly, and its row in the list says \"changed outside Sioul\". For the record: \"This invoice's record was changed outside Sioul since it was issued (…): an issued invoice is never changed; a credit note answers it.\" For the file: \"This invoice's file was changed outside Sioul since it was issued (…): Print again gives back the file issued, made again from its record.\" Sioul changes nothing back by itself. An invoice issued with an earlier version of Sioul has no fingerprint of its record, so only its file is checked; one made before November 2026 is not checked."
+msgstr "**Modifiée hors de Sioul.** Quand une facture est émise, Sioul garde une empreinte de son enregistrement et de son fichier. Si l’un des deux est changé ensuite, à la main ou par un autre programme, le volet le dit, calmement, et sa ligne dans la liste dit « modifiée hors de Sioul ». Pour l’enregistrement : « L’enregistrement de cette facture a été modifié hors de Sioul depuis son émission (…) : une facture émise ne se modifie jamais ; un avoir y répond. » Pour le fichier : « Le fichier de cette facture a été modifié hors de Sioul depuis son émission (…) : Imprimer à nouveau rend le fichier émis, refait depuis son enregistrement. » Sioul ne remet rien en place de lui-même. Une facture émise avec une version plus ancienne de Sioul n’a pas d’empreinte de son enregistrement : seul son fichier est vérifié ; une facture faite avant novembre 2026 ne l’est pas."
+
+#. heading
+#: docs/guide/time.md:157
+msgid "Write the mail"
+msgstr "Écrire le courriel"
+
+#. paragraph
+#: docs/guide/time.md:159
+msgid "**Write the mail**, in an invoice's pane or its row's menu, prepares a mail to the client in the writing window:"
+msgstr "**Écrire le courriel**, dans le volet d’une facture ou le menu de sa ligne, prépare un courriel au client dans la fenêtre d’écriture :"
+
+#. item
+#: docs/guide/time.md:161
+msgid "to the client's address as the invoice keeps it, else the one in their profile or on their contact card;"
+msgstr "à l’adresse du client telle que la facture la garde, sinon à celle de sa fiche client ou de sa fiche de contact ;"
+
+#. item
+#: docs/guide/time.md:162
+msgid "from your address that your invoices print, else from your first account;"
+msgstr "depuis votre adresse qu’impriment vos factures, sinon depuis votre premier compte ;"
+
+#. item
+#: docs/guide/time.md:163
+msgid "in the invoice's language: \"Hello, Please find attached: Invoice No. 2026-001, of €1,200.00, payable by 17 December 2026. Kind regards,\" then your name and your account's signature;"
+msgstr "dans la langue de la facture : « Bonjour, Vous trouverez en pièce jointe : Facture n° 2026-001, d’un montant de 1 200,00 €, à régler au plus tard le 17 décembre 2026. Bien cordialement, » puis votre nom et la signature de votre compte ;"
+
+#. item
+#: docs/guide/time.md:164
+msgid "with the invoice's PDF attached: the very file issued, made again first if it went missing."
+msgstr "le PDF de la facture joint : le fichier émis lui-même, refait d’abord s’il a disparu."
+
+#. paragraph
+#: docs/guide/time.md:166
+msgid "Read it, change it, and send it when you choose. The invoice is marked sent on the day a mail leaves Sioul carrying its PDF, the very file issued, to its client. For the mail **Write the mail** prepared, that is once its server took at least one recipient who is not one of your own addresses: an address you typed in it counts, for a client whose address Sioul does not know too, while a copy to yourself alone does not. For any other mail tied to the invoice and carrying the file, its server must have taken an address Sioul knows for the client: the invoice's, their profile's or their contact card's. A mail without the file, such as a reminder, marks nothing; nor does a send whose server refused every such address, nor a draft written or saved. For an invoice made before November 2026, Sioul attaches its printed copy: press **Print again** first if there is none."
+msgstr "Relisez-le, changez-le, et envoyez-le quand vous le choisissez. La facture est marquée envoyée le jour où un courriel quitte Sioul en portant son PDF, le fichier émis lui-même, à son client. Pour le courriel qu’**Écrire le courriel** a préparé, c’est dès que son serveur a accepté au moins un destinataire qui n’est pas l’une de vos propres adresses : une adresse que vous y avez tapée compte, pour un client dont Sioul ne connaît pas l’adresse aussi, alors qu’une copie envoyée à vous-même seulement ne compte pas. Pour tout autre courriel lié à la facture et portant le fichier, son serveur doit avoir accepté une adresse que Sioul connaît pour le client : celle de la facture, de sa fiche de client ou de sa fiche de contact. Un courriel sans le fichier, comme une relance, ne marque rien ; un envoi dont le serveur a refusé toutes ces adresses non plus, ni un brouillon écrit ou gardé. Pour une facture faite avant novembre 2026, Sioul joint sa copie imprimée : appuyez d’abord sur **Imprimer à nouveau** s’il n’y en a pas."
+
+#. paragraph
+#: docs/guide/time.md:168
+msgid "From 1 September 2027, your invoices to French businesses go through an approved platform (« plateforme agréée »), and your sales to private clients are reported there instead (e-reporting). Name yours in [Settings ▸ Invoices](settings.md#invoices); until Sioul sends through it, upload those invoices' PDFs there."
+msgstr "À partir du 1er septembre 2027, vos factures aux entreprises françaises passent par une plateforme agréée, et vos ventes aux particuliers y sont déclarées à la place (e-reporting). Nommez la vôtre dans [Paramètres ▸ Factures](settings.md#invoices) ; tant que Sioul n’envoie pas par elle, déposez-y le PDF de ces factures."
+
+#. heading
+#: docs/guide/time.md:170
+msgid "Paid, and credit notes"
+msgstr "Payée, et les avoirs"
+
+#. paragraph
+#: docs/guide/time.md:173
+msgid ""
+"  [![The Paid… window over an invoice's pane: On, today's date; By, Bank transfer; Amount, what is left to pay; a sentence saying that a part is a partial payment, the payments adding up; Paid and Cancel.](../assets/screens/invoice-paid.png){ loading=lazy }](../assets/screens/invoice-paid.png \"Open the picture at full size\")\n"
+"  <figcaption>A payment received: its day, how, and how much.</figcaption>"
+msgstr ""
+"  [![La fenêtre Payée… au-dessus du volet d’une facture : Le, la date du jour ; Par, Virement ; Montant, ce qui reste à payer ; une phrase qui dit qu’une partie est un paiement partiel, les paiements s’additionnant ; Payée et Annuler.](../assets/screens/invoice-paid.png){ loading=lazy }](../assets/screens/invoice-paid.png \"Ouvrir l’image en grand\")\n"
+"  <figcaption>Un paiement reçu : son jour, son moyen, son montant.</figcaption>"
+
+#. item
+#: docs/guide/time.md:177
+msgid "**Paid…**, in an invoice's pane: **On** (today, unless you choose another day), **By** (a bank transfer, unless you choose a card, cash, a cheque, a direct debit or something else) and **Amount** (what is left, written as your window's language writes an amount, and read that way, as in the editor). Give a smaller amount for a partial payment: payments add up, and the rest stays not paid yet. When the invoice is paid in full, the money it was expected to bring becomes real in your budget, on that day. The status line says it (\"€400.00 received on invoice 2026-001.\"), with **Undo**, which takes the payment back. When that payment made the money real in your budget, **Undo** plans it again as it was, as long as your budget still holds it as Paid… wrote it; if it was changed since, nothing is undone, and the status line says it is too late."
+msgstr "**Payée…**, dans le volet d’une facture : **Le** (aujourd’hui, sauf si vous choisissez un autre jour), **Par** (un virement, sauf si vous choisissez une carte, des espèces, un chèque, un prélèvement ou autre chose) et **Montant** (ce qui reste, écrit comme la langue de votre fenêtre écrit un montant, et lu ainsi, comme dans l’éditeur). Donnez un montant plus petit pour un paiement partiel : les paiements s’additionnent, et le reste attend d’être payé. Quand la facture est payée en entier, l’argent qu’elle devait apporter devient réel dans votre budget, ce jour-là. La ligne d’état le dit (« 400,00 € reçus sur la facture 2026-001. »), avec **Annuler**, qui reprend le paiement. Quand ce paiement a rendu l’argent réel dans votre budget, **Annuler** le prévoit de nouveau tel qu’il était, tant que votre budget le garde tel que Payée… l’a écrit ; s’il a changé depuis, rien n’est défait, et la ligne d’état dit qu’il est trop tard."
+
+#. item
+#: docs/guide/time.md:178
+msgid "**Paid**, the box on a project's page or on the invoice's card in the agenda, says the invoice is paid, by transfer, today: it covers whatever is left to pay, and the money counts in the budget; **Undo** takes it back. Unticked, what you said by hand is taken back; what your bank showed stays."
+msgstr "**Payée**, la case sur la page d’un projet ou sur la carte de la facture dans l’agenda, dit que la facture est payée, par virement, à la date du jour, en couvrant tout ce qui reste à payer, et l’argent compte dans le budget ; **Annuler** revient en arrière. Une fois la case décochée, ce que vous aviez indiqué à la main est retiré ; ce que votre banque a montré reste."
+
+#. item
+#: docs/guide/time.md:179
+msgid "**From your bank**: when you take in your bank's export, a transfer that Sioul pairs with your invoices pays them, on the bank's day: one invoice, or several when one transfer pays them together, split among them, the oldest first. An invoice never receives more than it has left to pay, and what came beyond is said. An invoice you already marked **Paid** gains no second payment: the transfer counts, and **Paid** covers only what it leaves. A payment you wrote with its amount takes in the transfer of that very amount, else the nearest in days, and keeps its own day; one you said was paid in cash never does. Through PayPal or Stripe, what the client paid counts, on the day they paid, when the processor's export says it, its fee kept apart; when only what reached your bank is known, an amount short of what the invoice asks by no more than the processor's usual fee still pays it, and the difference is said as that fee. The status line says so (\"Paid, as your bank says: invoice 2026-004.\"), with **Undo**, which takes those payments back and keeps that transfer apart from the invoices from then on; **Not the same payment**, on that movement in [Budgets](budgets.md), does the same later. There is nothing to confirm. Sioul pairs a transfer with an invoice whose money is expected in a budget, the project's **Invoices expected in**, and in the invoice's own currency only: a transfer in euros never pays an invoice in dollars."
+msgstr "**Depuis votre banque** : quand vous prenez l’export de votre banque (**Prendre un export…**), un virement que Sioul rapproche de vos factures les paie, au jour de la banque : une facture, ou plusieurs quand un seul virement les paie ensemble, réparti entre elles, de la plus ancienne à la plus récente. Une facture ne reçoit jamais plus que ce qui lui reste à payer, et ce qui est arrivé en plus est dit. Une facture que vous avez déjà marquée **Payée** ne reçoit pas de second paiement : le virement compte, et **Payée** ne couvre que ce qu’il laisse. Un paiement que vous avez inscrit avec son montant prend pour lui le virement de ce montant exact, sinon le plus proche en jours, et garde son propre jour ; un paiement indiqué en espèces ne le fait jamais. Par PayPal ou Stripe, ce que le client a payé compte, au jour où il l’a payé, quand l’export du prestataire de paiement le dit, sa commission à part ; quand seul ce qui est arrivé sur votre compte est connu, un montant inférieur à ce que demande la facture d’au plus la commission habituelle du prestataire la paie quand même, et la différence est dite comme cette commission. La ligne d’état le dit (« Payée, d’après votre banque : facture 2026-004. »), avec **Annuler**, qui reprend ces paiements et garde désormais ce virement à part des factures ; **Pas le même paiement**, sur ce mouvement dans [Les budgets](budgets.md), fait de même plus tard. Il n’y a rien à confirmer. Sioul rapproche un virement d’une facture dont l’argent est attendu dans un budget, le champ **Factures attendues dans** du projet, et dans la devise de la facture seulement : un virement en euros ne paie jamais une facture en dollars."
+
+#. item
+#: docs/guide/time.md:180
+msgid "**Partly paid**: payments add up; until they reach the amount due, the invoice is partly paid, and its row says what is left. A payment is never more than what is left to pay. Sioul never calls an invoice overdue."
+msgstr "**Payée en partie** : les paiements s’additionnent ; tant qu’ils n’atteignent pas le montant dû, la facture est payée en partie, et sa ligne dit ce qui reste. Un paiement n’est jamais plus grand que ce qui reste à payer. Sioul ne dit jamais d’une facture qu’elle est en retard."
+
+#. item
+#: docs/guide/time.md:181
+msgid "**Paid in another currency**: your books count euros (in France; your country's currency elsewhere), so a payment on an invoice in dollars, pounds or francs counts in them at what reached you in euros. Say it once, from the command line: `sioul invoices received 2026-031 92.50`, or `--received 92.50` with `sioul invoices pay` ([below](#from-the-command-line)). Until then, the payment shows in its own currency in your receipts book and counts in no total, declaration nor threshold, and where its amount would be, Sioul says what waits: \"$1,000 received: say what it came to in euros\", in the declaration, on the Porch and in Overview, never \"declare €0\". Once said, your bank's line of those euros is that same payment, never counted again. Sioul never converts at a rate of its own."
+msgstr "**Payée dans une autre devise** : vos livres comptent en euros (en France ; ailleurs, dans la monnaie de votre pays), si bien qu’un paiement sur une facture en dollars, en livres ou en francs y compte pour ce qui vous est parvenu en euros. Dites-le une fois, en ligne de commande : `sioul invoices received 2026-031 92.50`, ou `--received 92.50` avec `sioul invoices pay` ([plus bas](#from-the-command-line)). D’ici là, le paiement se montre dans sa propre devise dans votre livre des recettes et ne compte dans aucun total, aucune déclaration ni aucun seuil, et là où son montant serait, Sioul dit ce qui attend : « 1 000 $ US reçus : dites ce que cela a donné en euros », dans la déclaration, sur le Porche et dans l’Aperçu, jamais « déclarez 0 € ». Une fois dit, la ligne de ces euros sur votre banque est ce même paiement, jamais comptée de nouveau. Sioul ne convertit jamais à un taux à lui."
+
+#. item
+#: docs/guide/time.md:182
+msgid "**A wrong invoice** is never changed: **Credit note…**, in its pane, makes a credit note that cites it. Every line comes ticked, which cancels the invoice; untick some to correct only the others. The credit note opens in the editor, where you check it and press **Issue**. Each line keeps the VAT it was billed with. It takes the next number of the same series. Issued, it settles what it credits, and the time of each line it cancels whole can be billed again. It never credits more than the invoice has left to credit: one beyond that, such as a second credit note for an invoice already credited whole, is refused, and the credit notes already issued are named. A deposit invoice that an invoice already deducts is credited through that invoice: a credit note on the deposit itself waits, and the editor says the way out (\"Deposit invoice 2026-010 is deducted by invoice 2026-020: credit invoice 2026-020 instead, or cancel it first.\"). A credit note is never paid nor unpaid: it says which invoice it credits. When that invoice was paid beyond what it now asks, the credit note also says what you have to pay back (\"€120.00 to pay back\"); **Paid back…**, in its pane, says what you paid back, on which day and how, as Paid… does (the **Paid back** box on its project's page says it all, today). The money the invoice was expected to bring into your budget goes down by the credit note's amount, or goes out when the invoice is credited whole, so that the client's next transfer is never paired with it. An invoice credited in part and not paid is not \"partly paid\": it simply has less left to pay."
+msgstr "**Une facture erronée** n’est jamais changée : **Avoir…**, dans son volet, fait un avoir qui la cite. Toutes les lignes viennent cochées, ce qui annule la facture ; décochez-en pour ne corriger que les autres. L’avoir s’ouvre dans l’éditeur, où vous le vérifiez et appuyez sur **Émettre**. Chaque ligne garde la TVA dont elle a été facturée. Il prend le numéro suivant de la même série. Émis, il règle ce qu’il crédite, et le temps de chaque ligne qu’il annule en entier peut être facturé de nouveau. Il ne crédite jamais plus que ce qui reste à créditer sur la facture : un avoir au-delà, comme un second avoir pour une facture déjà annulée en entier, est refusé, et les avoirs déjà émis sont nommés. Une facture d’acompte qu’une facture déduit déjà se crédite à travers cette facture : un avoir sur l’acompte lui-même attend, et l’éditeur dit comment faire (« La facture d’acompte 2026-010 est déduite par la facture 2026-020 : faites plutôt un avoir sur la facture 2026-020, ou annulez-la d’abord. »). Un avoir n’est jamais payé ni impayé : il dit quelle facture il crédite. Quand cette facture a été payée au-delà de ce qu’elle demande désormais, l’avoir dit aussi ce que vous avez à rembourser (« 120,00 € à rembourser ») ; **Remboursé…**, dans son volet, dit ce que vous avez rendu, quel jour et comment, comme le fait Payée… (la case **Remboursé** sur la page de son projet dit tout rendu, aujourd’hui). L’argent que la facture devait apporter à votre budget baisse du montant de l’avoir, ou s’en va quand la facture est annulée en entier, pour que le prochain virement du client ne lui soit jamais rapproché. Une facture annulée en partie et pas payée n’est pas « payée en partie » : il lui reste simplement moins à payer."
+
+#. item
+#: docs/guide/time.md:183
+msgid "**Refunds**: money you pay back to a client on a credit note is a line below zero in your receipts book, on the day it goes back. Your declaration counts it with the money it gives back: the payments the credited invoice received, the latest first, after what earlier refunds of it gave back. So a refund may count in parts, each with its own payment. A part paid back in the same month or quarter as its payment lowers that period. Paid back later, it lowers the period that money came in, as long as that period is not declared yet: you have not said **Declared** for it ([The declaration](budgets.md#the-declaration)), and its day to declare by has not passed. A part of money from a period already declared lowers no period, and the declaration of the refund's own period says to correct the one you made: \"URSSAF's sheet says to correct the declaration already made for that money (Third quarter 2026): €300 excluding VAT given back on 8 October 2026, counted in no period here.\" For an invoice paid €900 in September and €100 in October, then paid back whole in October after you declared the third quarter, the fourth quarter is lowered by €100, and its declaration says to correct the third quarter's by €900. This follows URSSAF's own sheet, which Sioul's research could read only through a search summary: check it with URSSAF before you rely on it ([Why it works this way](#why-it-works-this-way)). Only money paid back counts: a credit note for what the client never paid needs no refund, lowers what is due, and counts nothing. A period with more given back than received declares €0, and says that the rest is not taken off. When you are liable for VAT, the VAT on services comes off on the day the money goes back, and a credit note on services with money still to pay back is named in your VAT summary."
+msgstr "**Les remboursements** : l’argent que vous rendez à un client sur un avoir est une ligne en dessous de zéro dans votre livre des recettes, le jour où il repart. Votre déclaration le compte avec l’argent qu’il rend : les paiements que la facture créditée a reçus, le plus récent d’abord, après ce que ses remboursements précédents ont rendu. Un remboursement peut donc compter en parts, chacune avec son propre paiement. Une part rendue dans le même mois ou le même trimestre que son paiement baisse cette période. Rendue plus tard, elle baisse la période où cet argent est arrivé, tant que cette période n’est pas encore déclarée : vous ne l’avez pas dite **Déclarée** ([La déclaration](budgets.md#the-declaration)), et son jour pour déclarer n’est pas passé. Une part de l’argent d’une période déjà déclarée ne baisse aucune période, et la déclaration de la propre période du remboursement dit de corriger celle que vous avez faite : « La fiche de l’Urssaf dit de corriger la déclaration déjà faite pour cet argent (Troisième trimestre 2026) : 300 € hors TVA rendus le 8 octobre 2026, comptés dans aucune période ici. » Pour une facture payée 900 € en septembre et 100 € en octobre, puis entièrement remboursée en octobre après que vous avez déclaré le troisième trimestre, le quatrième trimestre baisse de 100 €, et sa déclaration dit de corriger celle du troisième trimestre de 900 €. Cela suit la fiche de l’URSSAF elle-même, que la recherche de Sioul n’a pu lire qu’à travers le résumé d’un moteur de recherche : vérifiez-la auprès de l’URSSAF avant de vous y fier ([Pourquoi cela fonctionne ainsi](#why-it-works-this-way)). Seul l’argent rendu compte : un avoir pour ce que le client n’a jamais payé n’a pas besoin de remboursement, baisse ce qui est dû, et ne compte pour rien. Une période où plus a été rendu qu’encaissé déclare 0 €, et dit que le reste n’est pas déduit. Quand vous êtes redevable de la TVA, la TVA sur les services est ôtée le jour où l’argent repart, et un avoir sur des services avec de l’argent encore à rendre est nommé dans votre récapitulatif de TVA."
+
+#. heading
+#: docs/guide/time.md:185
+msgid "Deposits"
+msgstr "Les acomptes"
+
+#. paragraph
+#: docs/guide/time.md:187
+msgid "A deposit invoice bills part of a job before it is done. In the editor of a draft invoice, **Deposit invoice…** asks for a share of the draft's total excluding VAT (30 % is proposed) or an amount excluding VAT, typed as your window's language writes it, and what it is for; it makes a draft deposit invoice for the same client and project, which you issue as any invoice, and it remembers the draft it was made from. It has no day of service: the service is still to come."
+msgstr "Une facture d’acompte facture une part d’un travail avant qu’il soit fait. Dans l’éditeur d’un brouillon de facture, **Facture d’acompte…** demande une part du total hors TVA du brouillon (30 % est proposé) ou un montant hors TVA, tapé comme la langue de votre fenêtre l’écrit, et ce qu’elle paie d’avance ; elle fait un brouillon de facture d’acompte pour le même client et le même projet, que vous émettez comme toute facture, et elle se souvient du brouillon dont elle vient. Elle n’a pas de jour de prestation : la prestation est encore à venir."
+
+#. paragraph
+#: docs/guide/time.md:189
+msgid "Once it is issued, **Final invoice…**, in its pane, opens the invoice that deducts it, never a second draft beside the one that holds the work: the draft the deposit was made from, while that draft is there; else the project's draft that holds its time, with the time noted since added, which the status line says as **Make the invoice** does; else a new draft of the project's time not billed yet; else a new draft for the client. The deposit you pressed it on comes ticked in it, and the draft's other ticks stay as you left them: a deposit you unticked is not ticked again. Only when this press just made the draft does it also tick the project's other deposits not deducted yet, and those made from the same draft. The client's other deposits not deducted yet, another project's among them, are named under the totals as advice, for you to tick or leave. In that invoice's editor, **Deposits it deducts** lists them, each for what is left of it after its credit notes, and the totals take off those ticked: untick one this invoice does not deduct. A deposit of another client or another currency is never deducted: if you change the draft's client or currency, it is unticked, and the status line says so. A draft invoice that leaves a deposit of its client undeducted says it under the totals, as advice: \"Deposit invoice 2026-010 of this client is not deducted yet: tick it under Deposits if this invoice is the final one.\" A deposit is deducted once, unless a credit note cancels its final invoice whole, and once an invoice deducts it, a credit note goes on that invoice, not on the deposit ([Paid, and credit notes](#paid-and-credit-notes)); your books count its money once too, as what the final invoice sells. The pane offers **Final invoice…** as long as no final invoice deducts the deposit (a final invoice credited whole gives it back) and something of it is left."
+msgstr "Une fois qu’elle est émise, **Facture finale…**, dans son volet, ouvre la facture qui la déduit, jamais un second brouillon à côté de celui qui garde le travail : le brouillon dont l’acompte vient, tant que ce brouillon est là ; sinon le brouillon du projet qui garde son temps, le temps noté depuis ajouté, ce que la ligne d’état dit comme le fait **Faire la facture** ; sinon un nouveau brouillon du temps du projet pas encore facturé ; sinon un nouveau brouillon pour le client. L’acompte sur lequel vous avez appuyé y vient coché, et les autres coches du brouillon restent comme vous les avez laissées : un acompte que vous avez décoché n’est pas coché de nouveau. C’est seulement quand cet appui vient de faire le brouillon qu’il coche aussi les autres acomptes du projet pas encore déduits, et ceux faits depuis le même brouillon. Les autres acomptes du client pas encore déduits, ceux d’un autre projet compris, sont nommés sous les totaux comme un conseil, à cocher ou à laisser. Dans l’éditeur de cette facture, **Acomptes qu’elle déduit** les liste, chacune pour ce qui en reste après ses avoirs, et les totaux retirent celles qui sont cochées : décochez-en une que cette facture ne déduit pas. Un acompte d’un autre client ou d’une autre devise n’est jamais déduit : si vous changez le client ou la devise du brouillon, il est décoché, et la ligne d’état le dit. Un brouillon de facture qui laisse un acompte de son client non déduit le dit sous les totaux, comme un conseil : « La facture d’acompte 2026-010 de ce client n’est pas encore déduite : cochez-la sous Acomptes si cette facture est la facture finale. » Un acompte n’est déduit qu’une fois, sauf si un avoir annule en entier sa facture finale, et une fois qu’une facture le déduit, un avoir se fait sur cette facture, pas sur l’acompte ([Payée, et les avoirs](#paid-and-credit-notes)) ; vos livres ne comptent aussi son argent qu’une fois, comme ce que vend la facture finale. Le volet propose **Facture finale…** tant qu’aucune facture finale ne déduit l’acompte (une facture finale annulée en entier le rend) et qu’il en reste quelque chose."
+
+#. heading
+#: docs/guide/time.md:191
+msgid "On a phone"
+msgstr "Sur un téléphone"
+
+#. paragraph
+#: docs/guide/time.md:193
+msgid "On a phone, the Budgets page's five tab names stay in one row: slide it sideways to reach **Invoices**. The editor, an invoice's pane and their windows are one column, each field within the screen's width. A long press on a row shows its menu. **Back**, the phone's or the arrow at the top, closes the editor, an invoice's pane, an open budget or the declaration view, and brings you back to the list, what you typed written first; if it could not be saved, the editor stays open once and says why ([The editor](#the-editor))."
+msgstr "Sur un téléphone, les cinq noms d’onglets de la page Budgets restent sur une ligne : faites-la glisser de côté pour atteindre **Factures**. L’éditeur, le volet d’une facture et leurs fenêtres tiennent en une colonne, chaque champ dans la largeur de l’écran. Un appui long sur une ligne montre son menu. **Retour**, celui du téléphone ou la flèche en haut, ferme l’éditeur, le volet d’une facture, un budget ouvert ou la vue de la déclaration, et vous ramène à la liste, ce que vous avez tapé écrit d’abord ; si cela n’a pas pu être enregistré, l’éditeur reste ouvert une fois et dit pourquoi ([L’éditeur](#the-editor))."
+
+#. paragraph
+#: docs/guide/time.md:198
+msgid ""
+"  [![Budgets ▸ Invoices on a phone: the row of tabs slid to Invoices, then New and the list, each invoice on two lines.](../assets/screens/invoices-phone.png){ loading=lazy }](../assets/screens/invoices-phone.png \"Open the picture at full size\")\n"
+"  <figcaption>The list.</figcaption>"
+msgstr ""
+"  [![Budgets ▸ Factures sur un téléphone : la ligne d’onglets glissée jusqu’à Factures, puis Nouvelle et la liste, chaque facture sur deux lignes.](../assets/screens/invoices-phone.png){ loading=lazy }](../assets/screens/invoices-phone.png \"Ouvrir l’image en grand\")\n"
+"  <figcaption>La liste.</figcaption>"
+
+#. paragraph
+#: docs/guide/time.md:203
+msgid ""
+"  [![The editor on a phone, in one column: Keep as draft and the draft's title, then the client, the day of issue and the service, one under another.](../assets/screens/invoice-editor-phone.png){ loading=lazy }](../assets/screens/invoice-editor-phone.png \"Open the picture at full size\")\n"
+"  <figcaption>The editor.</figcaption>"
+msgstr ""
+"  [![L’éditeur sur un téléphone, en une colonne : Garder en brouillon et le titre du brouillon, puis le client, le jour de l’émission et la prestation, l’un sous l’autre.](../assets/screens/invoice-editor-phone.png){ loading=lazy }](../assets/screens/invoice-editor-phone.png \"Ouvrir l’image en grand\")\n"
+"  <figcaption>L’éditeur.</figcaption>"
+
+#. paragraph
+#: docs/guide/time.md:208
+msgid ""
+"  [![An issued invoice's pane on a phone: Back and its title, its client and its day, its amount and where it stands, its buttons under them.](../assets/screens/invoice-issued-phone.png){ loading=lazy }](../assets/screens/invoice-issued-phone.png \"Open the picture at full size\")\n"
+"  <figcaption>An issued invoice.</figcaption>"
+msgstr ""
+"  [![Le volet d’une facture émise sur un téléphone : Retour et son titre, son client et son jour, son montant et où elle en est, ses boutons dessous.](../assets/screens/invoice-issued-phone.png){ loading=lazy }](../assets/screens/invoice-issued-phone.png \"Ouvrir l’image en grand\")\n"
+"  <figcaption>Une facture émise.</figcaption>"
+
+#. heading
+#: docs/guide/time.md:214
+msgid "Your country's rules"
+msgstr "Les règles de votre pays"
+
+#. paragraph
+#: docs/guide/time.md:216
+msgid "What an invoice must say depends on your country, and in France on three things that do not imply one another: your legal form (an entrepreneur individuel, a micro-entrepreneur included, or a company), your income regime (micro or réel), and your VAT scheme (the franchise, or liable for VAT), which can change on a given day. The invoice of a micro-entrepreneur liable for VAT carries « EI » and the VAT per rate; a company's under the franchise carries the franchise's line, its form and its capital."
+msgstr "Ce qu’une facture doit dire dépend de votre pays, et en France de trois choses qui ne s’impliquent pas l’une l’autre : votre forme juridique (entrepreneur individuel, micro-entrepreneur compris, ou société), votre régime d’imposition (micro ou réel), et votre régime de TVA (la franchise en base, ou redevable de la TVA), qui peut changer à un jour donné. La facture d’un micro-entrepreneur redevable de la TVA porte « EI » et la TVA par taux ; celle d’une société en franchise porte la mention de la franchise, sa forme et son capital."
+
+#. paragraph
+#: docs/guide/time.md:218
+msgid "Sioul knows the rules of France, Germany, Belgium, the United Kingdom and Switzerland, and **Elsewhere**, for any other country: no legal claim, every identifier and line your own. Each country's rules are data that Sioul reads, with their sources:"
+msgstr "Sioul connaît les règles de la France, de l’Allemagne, de la Belgique, du Royaume-Uni et de la Suisse, et **Ailleurs**, pour tout autre pays : aucune affirmation juridique, chaque identifiant et chaque ligne sont les vôtres. Les règles de chaque pays sont des données que Sioul lit, avec leurs sources :"
+
+#. item
+#: docs/guide/time.md:220
+msgid "**Spain and Italy are not supported**, and Sioul says why rather than offer a template that would be illegal there: Spain asks invoicing software to be certified, its invoices chained and signed (VERI\\*FACTU); Italian invoices go through the state's exchange system (SdI), in its own format."
+msgstr "**L’Espagne et l’Italie ne sont pas prises en charge**, et Sioul dit pourquoi plutôt que d’offrir un modèle qui y serait illégal : l’Espagne demande un logiciel de facturation certifié, aux factures chaînées et signées (VERI\\*FACTU) ; les factures italiennes passent par le système d’échange de l’État (SdI), dans son propre format."
+
+#. item
+#: docs/guide/time.md:221
+msgid "**Belgium**: between Belgian businesses, invoices are structured electronic invoices sent through Peppol since 2026, and a PDF by mail no longer suffices. Sioul does not reach Peppol: it makes the PDF, and sending the invoice through your access point is yours. Under the franchise, write its line yourself: Sioul does not know the exact wording the law asks for."
+msgstr "**La Belgique** : entre entreprises belges, les factures sont des factures électroniques structurées, envoyées par Peppol depuis 2026, et un PDF par courriel ne suffit plus. Sioul n’atteint pas Peppol : il fait le PDF, et envoyer la facture par votre point d’accès vous revient. En franchise, écrivez-en vous-même la mention : Sioul ne connaît pas la formulation exacte qu’exige la loi."
+
+#. item
+#: docs/guide/time.md:222
+msgid "**France, liable for VAT, with private clients**: software that records their payments must have a certificate or an attestation (article 286 I 3° bis of the CGI), and Sioul has neither. Under the franchise, nothing is asked."
+msgstr "**La France, redevable de la TVA, avec des clients particuliers** : un logiciel qui enregistre leurs paiements doit être certifié ou attesté (article 286 I 3° bis du CGI), et Sioul n’a ni l’un ni l’autre. En franchise, rien n’est demandé."
+
+#. item
+#: docs/guide/time.md:223
+msgid "**France, the franchise's line**: VAT law moves into a new code, the CIBS, on 1 January 2027, and the article to cite there is not settled yet (L. 223-3 or L. 233-3). « TVA non applicable, article 293 B du CGI » stays valid until 30 June 2028 and is the default; you can write another."
+msgstr "**La France, la mention de la franchise** : le droit de la TVA passe dans un nouveau code, le CIBS, le 1er janvier 2027, et l’article à y citer n’est pas encore tranché (L. 223-3 ou L. 233-3). « TVA non applicable, article 293 B du CGI » reste valable jusqu’au 30 juin 2028 et est la mention par défaut ; vous pouvez en écrire une autre."
+
+#. item
+#: docs/guide/time.md:224
+msgid "**VAT rates**: Sioul ships each country's rates as they were known in mid-2026; check them before you rely on them."
+msgstr "**Les taux de TVA** : Sioul livre ceux de chaque pays tels qu’ils étaient connus à la mi-2026 ; vérifiez-les avant de vous y fier."
+
+#. item
+#: docs/guide/time.md:225
+msgid "**Clients in other countries**: where the VAT is due depends on where the client is, whether it is a business, and what you sell, and your country's rules place each line. In France, a service to a business in another EU country carries « Autoliquidation » and both VAT numbers, under the franchise too; liable for VAT, goods sold to such a business carry « Exonération, art. 262 ter I du CGI » and both VAT numbers; a service to a business outside the EU carries « TVA non applicable – article 259-1 du CGI ». Where Sioul's sources give no words (an export of goods; in the other countries, every case but the EU's reverse charge, such as a service to a business outside the EU, in Germany and Belgium under their small-business exemption too), Sioul asks you to write them on the line before the invoice is issued. A VAT number is checked by the rules of its own country."
+msgstr "**Des clients dans d’autres pays** : là où la TVA est due dépend de l’endroit où est le client, de ce qu’il est une entreprise ou non, et de ce que vous vendez, et les règles de votre pays placent chaque ligne. En France, une prestation de services à une entreprise d’un autre pays de l’UE porte « Autoliquidation » et les deux numéros de TVA, en franchise aussi ; redevable de la TVA, des biens vendus à une telle entreprise portent « Exonération, art. 262 ter I du CGI » et les deux numéros de TVA ; une prestation de services à une entreprise hors de l’UE porte « TVA non applicable – article 259-1 du CGI ». Là où les sources de Sioul ne donnent pas les mots (une exportation de biens ; dans les autres pays, tous les cas sauf l’autoliquidation de l’UE, comme une prestation de services à une entreprise hors de l’UE, en Allemagne et en Belgique sous leur régime de franchise des petites entreprises aussi), Sioul vous demande de les écrire sur la ligne avant que la facture soit émise. Un numéro de TVA est vérifié selon les règles de son propre pays."
+
+#. item
+#: docs/guide/time.md:226
+msgid "**The client's country** comes from their profile, else from the last line of their contact's address when it names a country, in any of the usual languages (\"Belgique\", \"Deutschland\", \"Maroc\"), else from the two letters their VAT number starts with. An address whose last line is a postcode and a town is taken as one in your own country, and Sioul says so before the invoice is issued. When that line names no country Sioul knows, or there is no address at all, Sioul asks for the client's country before the invoice is issued, wherever your country's rules place the VAT by it. A client in Monaco is billed as one in France for VAT, and their address says Monaco. The country prints by its name, in the invoice's language."
+msgstr "**Le pays du client** vient de sa fiche, sinon de la dernière ligne de l’adresse de son contact quand elle nomme un pays, dans l’une des langues courantes (« Belgique », « Deutschland », « Maroc »), sinon des deux lettres par lesquelles commence son numéro de TVA. Une adresse dont la dernière ligne est un code postal et une ville est prise pour une adresse de votre propre pays, et Sioul le dit avant que la facture soit émise. Quand cette ligne ne nomme aucun pays que Sioul connaisse, ou qu’il n’y a aucune adresse, Sioul demande le pays du client avant que la facture soit émise, partout où les règles de votre pays placent la TVA selon lui. Un client à Monaco est facturé comme un client en France pour la TVA, et son adresse dit Monaco. Le pays s’imprime par son nom, dans la langue de la facture."
+
+#. paragraph
+#: docs/guide/time.md:228
+msgid "These choices are in [Settings ▸ Invoices](settings.md#invoices): your country first, then what it asks. Invoice settings made before keep working as they were: a VAT line citing article 293 B means France, the micro regime and the franchise; any other VAT line means Elsewhere, its lines printed as before. With a VAT line citing article 293 B, your legal form is asked once, at the top of Settings ▸ Invoices, before your next invoice is issued: a company under the franchise must not read « EI », so « EI » is printed only once you choose *Sole trader (entrepreneur individuel, micro-entrepreneur included)*. If your payment details already speak of late fees, as Sioul's earlier help asked, Sioul asks you to keep either your words or its own lines, so that an invoice never states two rates ([Settings ▸ Invoices](settings.md#invoices))."
+msgstr "Ces choix sont dans [Paramètres ▸ Factures](settings.md#invoices) : votre pays d’abord, puis ce qu’il demande. Les réglages des factures faits avant continuent de fonctionner comme avant : une mention de TVA qui cite l’article 293 B veut dire la France, le régime micro et la franchise ; toute autre mention veut dire Ailleurs, ses lignes imprimées comme avant. Avec une mention qui cite l’article 293 B, votre forme juridique est demandée une fois, en haut de Paramètres ▸ Factures, avant que votre prochaine facture soit émise : une société en franchise ne doit pas porter « EI », si bien que « EI » n’est imprimé qu’une fois que vous avez choisi *Entrepreneur individuel (micro-entrepreneur compris)*. Si vos modalités de paiement parlent déjà de pénalités de retard, comme le demandait l’aide d’avant de Sioul, Sioul vous demande de garder soit vos mots, soit ses propres mentions, pour qu’une facture n’indique jamais deux taux ([Paramètres ▸ Factures](settings.md#invoices))."
+
+#. heading
+#: docs/guide/time.md:230
+msgid "Your clients"
+msgstr "Vos clients"
+
+#. paragraph
+#: docs/guide/time.md:232
+msgid "A client can have a profile, tied to their contact and kept in `sioul-clients.toml`, among Sioul's own lists (in your notes folder until you move them: [Where Sioul keeps its lists](sharing.md#where-sioul-keeps-its-lists)): a business, a person or a public body; the legal name; the billing address and, when it differs, the delivery address; their identifiers (a SIREN, a VAT number); the language, currency and payment terms of their invoices; the address invoices are mailed to; a purchase order to print."
+msgstr "Un client peut avoir une fiche, liée à son contact et gardée dans `sioul-clients.toml`, parmi les propres listes de Sioul (dans votre dossier de notes tant que vous ne les avez pas déplacées : [Où Sioul garde ses listes](sharing.md#where-sioul-keeps-its-lists)) : une entreprise, un particulier ou un organisme public ; la dénomination ; l’adresse de facturation et, quand elle est autre, l’adresse de livraison ; ses identifiants (un SIREN, un numéro de TVA) ; la langue, la devise et le délai de paiement de ses factures ; l’adresse où elles sont envoyées ; un bon de commande à imprimer."
+
+#. paragraph
+#: docs/guide/time.md:235
+msgid ""
+"  [![A client's project on the Projects page: under its title, the client's profile in one line, with Client profile… beside it; Make the invoice among the project's buttons; its time and its invoices below.](../assets/screens/project-client.png){ loading=lazy }](../assets/screens/project-client.png \"Open the picture at full size\")\n"
+"  <figcaption>A client's project, with its client's profile.</figcaption>"
+msgstr ""
+"  [![Le projet d’un client sur la page Projets : sous son titre, la fiche du client en une ligne, avec Fiche client… à côté ; Faire la facture parmi les boutons du projet ; son temps et ses factures plus bas.](../assets/screens/project-client.png){ loading=lazy }](../assets/screens/project-client.png \"Ouvrir l’image en grand\")\n"
+"  <figcaption>Le projet d’un client, avec la fiche de son client.</figcaption>"
+
+#. paragraph
+#: docs/guide/time.md:239
+msgid "On every contact's page, **Bill this client** starts a draft for them, and **Client profile…** opens their profile. Once made, the profile shows in one line above these buttons (\"Client profile: A business · Belgium · BE0123456789 · invoices in French\"); with none yet, the button reads **Make its client profile…**, and the form starts from the contact's card. A project for a client shows the same line, or \"No client profile yet: invoices bill it as a business, from its card.\", and the same button. A project whose **For** names that contact, or the profile's name, bills with that profile. In the editor, **Kind and country…** writes those two in the profile too ([The editor](#the-editor))."
+msgstr "Sur la page de chaque contact, **Facturer ce client** commence un brouillon pour ce contact, et **Fiche client…** ouvre sa fiche de client. Une fois faite, la fiche se montre en une ligne au-dessus de ces boutons (« Fiche client : Une entreprise · Belgique · BE0123456789 · factures en français ») ; sans fiche encore, le bouton dit **Faire sa fiche client…**, et le formulaire part de sa fiche de contact. Un projet pour un client montre la même ligne, ou « Pas encore de fiche client : les factures le facturent comme une entreprise, d’après sa fiche de contact. », et le même bouton. Un projet dont le **Pour** nomme ce contact, ou le nom de la fiche, facture avec elle. Dans l’éditeur, **Type et pays…** écrit aussi ces deux-là dans la fiche ([L’éditeur](#the-editor))."
+
+#. paragraph
+#: docs/guide/time.md:241
+msgid "The form gives the delivery address field by field, as the billing address (street, postcode, city, country), and each identifier with **Printed**; an identifier of a kind the form does not offer shows by its own name, and so does a kind of client the form does not offer, which stays unless you choose another. Saving writes only what you changed: what the file holds besides, such as your comments, an identifier you left unprinted or what a newer Sioul wrote, stays as written. If the profile was taken out elsewhere while its form was open, saving is refused rather than making a partial profile: \"This profile changed elsewhere: open it again.\""
+msgstr "Le formulaire donne l’adresse de livraison champ par champ, comme l’adresse de facturation (rue, code postal, ville, pays), et chaque identifiant avec **Imprimé** ; un identifiant d’un type que le formulaire ne propose pas se montre sous son propre nom, et un type de client que le formulaire ne propose pas aussi, qui reste tant que vous n’en choisissez pas un autre. Enregistrer n’écrit que ce que vous avez changé : ce que le fichier garde d’autre, comme vos commentaires, un identifiant que vous avez laissé non imprimé ou ce qu’un Sioul plus récent a écrit, reste tel qu’il a été écrit. Si la fiche a été retirée ailleurs pendant que son formulaire était ouvert, l’enregistrement est refusé plutôt que de faire une fiche partielle : « Cette fiche a changé ailleurs : rouvrez-la. »"
+
+#. paragraph
+#: docs/guide/time.md:243
+msgid "Without a profile, an invoice takes the contact's name and first postal address, and bills the client as a business, whatever the contact holds. Only a profile that says *A person* bills a private person, whose address is then advised rather than required, since a private person may ask that it not be printed. Until it is issued, a draft follows its client's profile, or their contact card: a profile changed meanwhile counts."
+msgstr "Sans fiche, une facture prend le nom du contact et sa première adresse postale, et facture le client comme une entreprise, quoi que porte le contact. Seule une fiche qui dit *Un particulier* facture un particulier, dont l’adresse est alors conseillée plutôt qu’exigée, car un particulier peut demander qu’elle ne soit pas imprimée. Jusqu’à son émission, un brouillon suit la fiche de son client, ou sa fiche de contact : une fiche changée entre-temps compte."
+
+#. heading
+#: docs/guide/time.md:245
+msgid "On several devices"
+msgstr "Sur plusieurs appareils"
+
+#. paragraph
+#: docs/guide/time.md:247
+msgid "An invoice number must never be given twice. When you [share between your devices](sharing.md), one device numbers the invoices: another says \"Invoices are numbered on …\", and **Make invoices on this device** takes them over, after a minute and a half, once your other devices know. If your sharing folder cannot be written, or another device has not been heard from for a few minutes, Sioul waits rather than risk a number twice."
+msgstr "Un numéro de facture ne doit jamais être donné deux fois. Quand vous [partagez entre vos appareils](sharing.md), un seul appareil numérote les factures : un autre dit « Les factures sont numérotées sur … », et **Faire les factures sur cet appareil** les reprend, après une minute et demie, une fois que vos autres appareils le savent. Si votre dossier de partage ne peut pas être écrit, ou si un autre appareil ne s’est pas manifesté depuis quelques minutes, Sioul attend plutôt que de risquer un numéro en double."
+
+#. paragraph
+#: docs/guide/time.md:249
+msgid "Each device also tells the others the last number it gave in each series, right after each invoice and when Sioul closes, so a device whose invoices have not arrived yet still never gives one of those numbers again. A device that shares, but leaves out **Drafts and invoices**, issues no invoice: it says so, and you issue them on a device that shares them. Nor does a device whose sharing cannot read its key, such as when the keyring is locked: it waits until it can. With sharing on, `sioul invoices issue` numbers an invoice only while Sioul's window runs on that computer and keeps the invoices there, by the same rules as the window, and tells your other devices the new number at once."
+msgstr "Chaque appareil dit aussi aux autres le dernier numéro qu’il a donné dans chaque série, juste après chaque facture et quand Sioul se ferme, si bien qu’un appareil dont les factures ne sont pas encore arrivées ne redonne jamais l’un de ces numéros. Un appareil qui partage, mais laisse de côté **Brouillons et factures**, n’émet aucune facture : il le dit, et vous les émettez sur un appareil qui les partage. Un appareil dont le partage ne peut pas lire sa clé, par exemple quand le trousseau est verrouillé, n’en émet pas non plus : il attend de pouvoir la lire. Le partage allumé, `sioul invoices issue` ne numérote une facture que tant que la fenêtre de Sioul tourne sur cet ordinateur et y garde les factures, selon les mêmes règles que la fenêtre, et dit aussitôt le nouveau numéro à vos autres appareils."
+
+#. paragraph
+#: docs/guide/time.md:251
+msgid "A payment counts once, whatever your devices did: **Paid** ticked on two devices, the same bank export taken in on both, or the same payment (its day, amount and means) typed on both before they exchange counts once. Each device writes what happens to your invoices in a file of its own (their payments, the day each was sent, what you said of each declaration), and an issued invoice itself is never written again. **Declared** and **Not declared** are dated: the latest you said counts on every device, so that an older **Undo** on another device never takes back a newer **Declared**. A word you say on a device that already received the other's is the later one, even if that device's clock runs behind; two devices that have not exchanged yet go by their clocks. A draft travels between your devices as one whole file: when two devices each change the same draft before they exchange, the later version replaces the other whole. The device whose version was replaced keeps it among its earlier versions ([Sharing](sharing.md#putting-back-an-older-version)), and when you had changed that draft in its window since the last exchange, its status line says so: \"The draft for Studio Lumen was changed on another device before your changes here went out: its version replaced yours, kept among the earlier versions.\" Sioul remembers which drafts you changed only while its window stays open: if you close Sioul before the exchange, nothing is said. So let your devices exchange before you go on with a draft on another one. Should two devices still give one number at the same moment, Budgets ▸ Invoices and `sioul invoices list` say so, and so does one calm row on the Porch in your working hours: issue a credit note for one of the two invoices, then invoice it again. Client profiles travel with your projects, once each of your devices has a Sioul that knows them."
+msgstr "Un paiement compte une fois, quoi qu’aient fait vos appareils : la case **Payée** cochée sur deux appareils, le même export de la banque pris sur les deux, ou le même paiement (son jour, son montant et son moyen) tapé sur les deux avant qu’ils échangent compte une fois. Chaque appareil écrit ce qui arrive à vos factures dans un fichier à lui (leurs paiements, le jour de leur envoi, ce que vous avez dit de chaque déclaration), et une facture émise n’est elle-même jamais réécrite. **Déclarée** et **Pas déclarée** sont des mots datés : le dernier que vous avez dit compte sur chaque appareil, si bien qu’un **Annuler** plus ancien sur un autre appareil ne reprend jamais un **Déclarée** plus récent. Un mot que vous dites sur un appareil qui a déjà reçu celui de l’autre est le plus récent, même si l’horloge de cet appareil retarde ; deux appareils qui n’ont pas encore échangé suivent leurs horloges. Un brouillon voyage entre vos appareils comme un seul fichier entier : quand deux appareils changent chacun le même brouillon avant d’échanger, la version la plus récente remplace l’autre en entier. L’appareil dont la version a été remplacée la garde parmi ses versions précédentes ([Le partage](sharing.md#putting-back-an-older-version)), et quand vous aviez changé ce brouillon dans sa fenêtre depuis le dernier échange, sa ligne d’état le dit : « Le brouillon pour Studio Lumen a été changé sur un autre appareil avant que vos changements d’ici soient partis : sa version a remplacé la vôtre, gardée parmi les versions précédentes. » Sioul ne se souvient des brouillons que vous avez changés que tant que sa fenêtre reste ouverte : si vous fermez Sioul avant l’échange, rien n’est dit. Laissez donc vos appareils échanger avant de continuer un brouillon sur un autre. Si deux appareils donnaient malgré tout un même numéro au même moment, Budgets ▸ Factures et `sioul invoices list` le disent, et une ligne calme sur le Porche aussi, pendant vos heures de travail : émettez un avoir pour l’une des deux factures, puis facturez-la à nouveau. Les fiches des clients voyagent avec vos projets, une fois que chacun de vos appareils a un Sioul qui les connaît."
+
+#. heading
+#: docs/guide/time.md:253
+msgid "By your hours"
+msgstr "Selon vos heures"
+
+#. paragraph
+#: docs/guide/time.md:255
+msgid "The Time page has the [Projects](projects.md#in-quiet-time) page's filter, and shares its ticks: time on a project whose use is not ticked folds out of the bars, the projects and the list, and time on a project with no use ticked shows only under All areas; time with no project counts by its task's use; time noted on nothing always shows. Choosing one project shows its time whatever the ticks, and the filter's button leaves the page meanwhile. The table **Done in this period, by area** follows too: it counts the tasks of the areas ticked, or of the project chosen. What folds is said: the total gives the whole beside what shows (\"12 h shown, 31 h in all\"; everything folded, \"Nothing noted for what is ticked; 31 h in all.\"), and the line of time with no project says when part of it folds (\"45 min of 2 h\"). What is left to bill never folds, nor does the export. Nothing covers the page. See [Hours](hours.md)."
+msgstr "La page Temps a le filtre de la page [Projets](projects.md#in-quiet-time), et partage ses cases : le temps d’un projet dont l’usage n’est pas coché se replie hors des barres, des projets et de la liste, et celui d’un projet sans usage coché ne s’affiche que sous Tous les domaines ; le temps sans projet compte selon l’usage de sa tâche ; le temps noté sur rien s’affiche toujours. Choisir un projet montre son temps quelles que soient les cases, et le bouton du filtre quitte la page pendant ce temps. Le tableau **Fait pendant cette période, par domaine** suit aussi : il compte les tâches des domaines cochés, ou celles du projet choisi. Ce qui se replie est dit : le total donne le tout à côté de ce qui s’affiche (« 12 h pour ce qui est coché, 31 h en tout » ; tout replié, « Rien de noté pour ce qui est coché ; 31 h en tout. »), et la ligne du temps sans projet dit quand une part s’en replie (« 45 min sur 2 h »). Ce qui reste à facturer ne se replie jamais, ni l’export. Rien ne couvre la page. Voir [Les heures](hours.md)."
+
+#. heading
+#: docs/guide/time.md:257
+msgid "Not there yet"
+msgstr "Pas encore là"
+
+#. item
+#: docs/guide/time.md:259
+msgid "**Sending electronic invoices.** From 1 September 2027, a French micro-enterprise, under the VAT franchise too, must issue its invoices to French businesses electronically, through an approved platform (« plateforme agréée »), in UBL, CII or a mixed format such as Factur-X, with the client's SIREN; from the same date, the data of sales to private individuals and abroad must be reported (e-reporting). An invoice Sioul issues carries its Factur-X, which most platforms take as a file: name your platform in [Settings ▸ Invoices](settings.md#invoices), and from that date upload there the PDFs of your invoices to French businesses. Sending through your platform from Sioul is planned before September 2027."
+msgstr "**L’envoi des factures électroniques.** À partir du 1er septembre 2027, une micro-entreprise française, en franchise de TVA aussi, doit émettre ses factures aux entreprises françaises sous forme électronique, par une plateforme agréée, en UBL, en CII ou dans un format mixte comme Factur-X, avec le SIREN du client ; à partir de la même date, les données des ventes aux particuliers et à l’étranger doivent être transmises (e-reporting). Une facture que Sioul émet porte sa Factur-X, que la plupart des plateformes acceptent en fichier : nommez votre plateforme dans [Paramètres ▸ Factures](settings.md#invoices), et à partir de cette date déposez-y le PDF de vos factures aux entreprises françaises. L’envoi par votre plateforme depuis Sioul est prévu avant septembre 2027."
+
+#. item
+#: docs/guide/time.md:260
+msgid "Quotes."
+msgstr "Les devis."
+
+#. item
+#: docs/guide/time.md:261
+msgid "Merging a draft changed on two devices before they exchange: for now the later version replaces the other whole, Sioul says so on the device whose changes were replaced, and keeps that version among its earlier versions ([On several devices](#on-several-computers))."
+msgstr "Fusionner un brouillon changé sur deux appareils avant qu’ils échangent : pour l’instant la version la plus récente remplace l’autre en entier, Sioul le dit sur l’appareil dont les changements ont été remplacés, et garde cette version parmi ses versions précédentes ([Sur plusieurs appareils](#on-several-computers))."
+
+#. item
+#: docs/guide/time.md:262
+msgid "Saying in the window what a payment in another currency came to in euros: for now, `sioul invoices received` says it ([Paid, and credit notes](#paid-and-credit-notes))."
+msgstr "Dire dans la fenêtre ce qu’un paiement dans une autre devise a donné en euros : pour l’instant, `sioul invoices received` le dit ([Payée, et les avoirs](#paid-and-credit-notes))."
+
+#. item
+#: docs/guide/time.md:263
+msgid "Taking a client profile out from the window: for now, delete it from `sioul-clients.toml`, among Sioul's own lists (`~/.local/share/sioul/records/` on Linux, or your notes folder until Sioul's lists move)."
+msgstr "Retirer la fiche d’un client depuis la fenêtre : pour l’instant, supprimez-la de `sioul-clients.toml`, parmi les propres listes de Sioul (`~/.local/share/sioul/records/` sous Linux, ou votre dossier de notes tant que les listes de Sioul n’ont pas été déplacées)."
+
+#. item
+#: docs/guide/time.md:264
+msgid "The time running in the notifications of Windows and macOS: the focus window alone shows it there."
+msgstr "Le temps qui court dans les notifications de Windows et de macOS : seule la fenêtre de concentration le montre là."
+
+#. heading
+#: docs/guide/time.md:266
+msgid "Going further"
+msgstr "Pour aller plus loin"
+
+#. heading
+#: docs/guide/time.md:268
+msgid "How the plan learns from your time"
+msgstr "Comment le plan apprend de votre temps"
+
+#. item
+#: docs/guide/time.md:270
+msgid "**Your first guess is kept.** The first time a task gets a length, Sioul keeps it with the task and never changes it, even when you change **Takes about** later. A task given a length before this existed has none kept; its current length is used instead."
+msgstr "**Votre première estimation est gardée.** La première fois qu’une tâche reçoit une durée, Sioul la garde avec la tâche et ne la change jamais, même quand vous changez **Prend environ** ensuite. Une tâche qui avait une durée avant que cela existe n’en a pas de gardée ; sa durée actuelle sert à la place."
+
+#. item
+#: docs/guide/time.md:271
+msgid "**Only finished tasks teach it**, each one's time spent against its first guess, all its stretches added up, its steps' with them: a timer runs on the step you are doing, so a task done through its steps learns from their time, against its own guess. A step alone teaches nothing, and teaches through its task once that task is done."
+msgstr "**Seules les tâches finies lui apprennent**, chacune avec son temps passé face à sa première estimation, tous ses moments additionnés, ceux de ses étapes avec eux : un minuteur tourne sur l’étape que vous faites, donc une tâche faite par ses étapes apprend de leur temps, face à sa propre estimation. Une étape seule n’apprend rien, et apprend par sa tâche une fois celle-ci faite."
+
+#. item
+#: docs/guide/time.md:272
+msgid "Timed minutes count fully, corrected ones too."
+msgstr "Les minutes chronométrées comptent pleinement, corrigées aussi."
+
+#. item
+#: docs/guide/time.md:273
+msgid "Minutes noted by hand count a quarter, because remembered durations are less sure."
+msgstr "Les minutes notées à la main comptent pour un quart, parce que les durées dont on se souvient sont moins sûres."
+
+#. item
+#: docs/guide/time.md:274
+msgid "Dropped tasks never count."
+msgstr "Les tâches abandonnées ne comptent jamais."
+
+#. item
+#: docs/guide/time.md:275
+msgid "**Recent tasks count most**: a task's weight halves every four or five days."
+msgstr "**Les tâches récentes comptent le plus** : le poids d’une tâche diminue de moitié tous les quatre ou cinq jours."
+
+#. item
+#: docs/guide/time.md:276
+msgid "**Few tasks, little correction.** Until about nine tasks stand behind it, the correction leans toward \"a little longer than guessed\"."
+msgstr "**Peu de tâches, peu de correction.** Tant qu’environ neuf tâches ne sont pas derrière elle, la correction penche vers « un peu plus long que prévu »."
+
+#. item
+#: docs/guide/time.md:277
+msgid "**By what tasks are for**: work, your admin and leisure each have their own correction, pulled toward yours until they have enough tasks of their own."
+msgstr "**Selon ce à quoi servent les tâches** : le travail, vos démarches et les loisirs ont chacun leur correction, rapprochée de la vôtre tant qu’ils n’ont pas assez de tâches à eux."
+
+#. item
+#: docs/guide/time.md:278
+msgid "**The plan uses it; you see your own.** Each task takes its corrected length in the plan and in the day, while **Takes about** stays as you wrote it; the focus timer runs for the length you choose at **Start**."
+msgstr "**Le plan s’en sert ; vous voyez la vôtre.** Chaque tâche prend sa durée corrigée dans le plan et dans la journée, tandis que **Prend environ** reste tel que vous l’avez écrit ; le minuteur de concentration dure le temps que vous choisissez avec **Commencer**."
+
+#. item
+#: docs/guide/time.md:279
+msgid "**The margin is the day's, not each task's.** Each day keeps some time free after its last step for steps running long: about enough to cover a day going worse than usual, never more than a third of the day. Once today's first tasks are done, a day going slower keeps more. The next step always keeps part of today."
+msgstr "**La marge est celle de la journée, pas de chaque tâche.** Chaque jour garde un peu de temps libre après sa dernière étape pour les étapes qui débordent : à peu près de quoi couvrir une journée qui va moins bien que d’habitude, jamais plus du tiers de la journée. Une fois les premières tâches d’aujourd’hui finies, une journée qui avance plus lentement en garde davantage. L’étape suivante garde toujours une part d’aujourd’hui."
+
+#. item
+#: docs/guide/time.md:280
+msgid "**On request**, in a task's panel, a line such as \"Tasks like this usually take about 1.3× the first guess; the plan already allows for it\", only once enough tasks stand behind it."
+msgstr "**Sur demande**, dans le panneau d’une tâche, une ligne comme « Les tâches de ce type prennent d’habitude environ 1,3× la première estimation ; le plan en tient déjà compte », seulement une fois que assez de tâches sont derrière elle."
+
+#. paragraph
+#: docs/guide/time.md:282
+msgid "The detail, with what comes from research and what is a guess: [What a day holds](../dev/capacity.md)."
+msgstr "Le détail, avec ce qui vient de la recherche et ce qui est une supposition : [les notes de conception (en anglais)](../dev/capacity.md)."
+
+#. heading
+#: docs/guide/time.md:284
+msgid "From the command line"
+msgstr "En ligne de commande"
+
+#. paragraph
+#: docs/guide/time.md:286
+msgid "`sioul focus start <task> [--minutes 25]`, `sioul focus status` and `sioul focus stop [--done] [--note \"…\"]` run the focus timer from a terminal; its minutes count as the window's do."
+msgstr "`sioul focus start <task> [--minutes 25]`, `sioul focus status` et `sioul focus stop [--done] [--note \"…\"]` mènent le minuteur de concentration depuis un terminal ; ses minutes comptent comme celles de la fenêtre."
+
+#. paragraph
+#: docs/guide/time.md:288
+msgid "Your invoices, from a terminal:"
+msgstr "Vos factures, depuis un terminal :"
+
+#. code
+#: docs/guide/time.md:291
+msgid ""
+"sioul invoices [list] [--client <words>] [--year 2026] [--status draft|issued|sent|partly-paid|paid|credited|credit-note|to-pay-back]\n"
+"sioul invoices show <number or draft>\n"
+"sioul invoices export [--year 2026] | --html <number> | --pdf <number>\n"
+"sioul invoices draft <project>\n"
+"sioul invoices issue <draft>\n"
+"sioul invoices discard <draft>\n"
+"sioul invoices credit <number> [--line 2]…\n"
+"sioul invoices pay <number> [--day 2026-11-16] [--amount 120.50] [--means transfer|card|cash|cheque|direct-debit|other] [--received 92.50]\n"
+"sioul invoices received <number> <amount> [--day 2026-11-16]"
+msgstr ""
+"sioul invoices [list] [--client <mots>] [--year 2026] [--status draft|issued|sent|partly-paid|paid|credited|credit-note|to-pay-back]\n"
+"sioul invoices show <numéro ou brouillon>\n"
+"sioul invoices export [--year 2026] | --html <numéro> | --pdf <numéro>\n"
+"sioul invoices draft <projet>\n"
+"sioul invoices issue <brouillon>\n"
+"sioul invoices discard <brouillon>\n"
+"sioul invoices credit <numéro> [--line 2]…\n"
+"sioul invoices pay <numéro> [--day 2026-11-16] [--amount 120.50] [--means transfer|card|cash|cheque|direct-debit|other] [--received 92.50]\n"
+"sioul invoices received <numéro> <montant> [--day 2026-11-16]"
+
+#. paragraph
+#: docs/guide/time.md:302
+msgid "`list` gives your drafts first, then your invoices, newest first, each with where it stands; it also says a number given twice, a file written by a newer Sioul, and a draft that is a copy your sync app made of another. `show` gives an invoice's lines, totals and payments, its client and whether it is billed as a business, a private person or a public body, the day or period of the service, and for a draft what it still lacks before it can be issued. `export` writes every invoice as a spreadsheet (a client's name as plain text, never as a formula), one invoice's page to print (`--html`), or puts its file, as it was issued, where your invoices go and says where (`--pdf`). `draft` makes a draft of a project's time not billed yet, leaving out the time a draft already holds and the time you took out of one of the project's drafts: nothing is numbered. `issue` numbers a draft and keeps it with its file, as the window does: only on the device that numbers your invoices, and, with sharing on, only while Sioul's window runs there ([On several devices](#on-several-computers)); a draft is never issued twice, nor is a copy of a draft issued since. `discard` throws a draft away: nothing was numbered. `credit` makes a draft credit note, of all of an invoice's lines or of those given, which `issue` then issues, never for more than is left to credit. `pay` writes a payment received, or, on a credit note, money paid back: what is left, unless you give an amount, and never more than what is left; for an invoice in another currency, `--received` says what reached you in euros. `received` says it afterwards: for the payment of the day given, else the last one with nothing said yet."
+msgstr "`list` donne d’abord vos brouillons, puis vos factures, de la plus récente à la plus ancienne, chacune avec où elle en est ; la liste dit aussi un numéro donné deux fois, un fichier écrit par un Sioul plus récent, et un brouillon qui est une copie qu’a faite votre application de synchronisation d’un autre brouillon. `show` donne les lignes, les totaux et les paiements d’une facture, son client et s’il est facturé comme une entreprise, un particulier ou un organisme public, le jour ou la période de la prestation, et pour un brouillon ce qui lui manque encore avant de pouvoir l’émettre. `export` écrit toutes les factures en tableur (le nom d’un client comme du simple texte, jamais comme une formule), la page à imprimer d’une facture (`--html`), ou met son fichier, tel qu’émis, là où vont vos factures et dit où (`--pdf`). `draft` fait un brouillon du temps d’un projet pas encore facturé, en laissant de côté le temps qu’un brouillon garde déjà et celui que vous avez retiré d’un des brouillons du projet : rien n’est numéroté. `issue` numérote un brouillon et le garde avec son fichier, comme le fait la fenêtre : seulement sur l’appareil qui numérote vos factures, et, le partage allumé, seulement tant que la fenêtre de Sioul y tourne ([Sur plusieurs appareils](#on-several-computers)) ; un brouillon n’est jamais émis deux fois, ni la copie d’un brouillon émis depuis. `discard` jette un brouillon : rien n’était numéroté. `credit` fait un brouillon d’avoir, de toutes les lignes d’une facture ou de celles données, que `issue` émet ensuite, jamais pour plus que ce qui reste à créditer. `pay` inscrit un paiement reçu, ou, sur un avoir, de l’argent remboursé : ce qui reste, sauf si vous donnez un montant, et jamais plus que ce qui reste; pour une facture dans une autre devise, `--received` dit ce qui vous est parvenu en euros. `received` le dit après coup : pour le paiement du jour donné, sinon le dernier dont rien n’a encore été dit."
+
+#. paragraph
+#: docs/guide/time.md:304
+msgid "Your books, from a terminal, read only: nothing is declared or filed."
+msgstr "Vos livres, depuis un terminal, en lecture seule : rien n’est déclaré ni déposé."
+
+#. code
+#: docs/guide/time.md:307
+msgid ""
+"sioul books\n"
+"sioul books receipts [--year 2026 | --from 2026-10-01 [--to 2026-12-31]] [--csv | --html]\n"
+"sioul books declarations [--year 2026]\n"
+"sioul books vat [--year 2026]\n"
+"sioul books thresholds\n"
+"sioul books des [--year 2026]\n"
+"sioul receipts [--from 2026-10-01 --to 2026-12-31] [--budget work] [--csv | --html]"
+msgstr ""
+"sioul books\n"
+"sioul books receipts [--year 2026 | --from 2026-10-01 [--to 2026-12-31]] [--csv | --html]\n"
+"sioul books declarations [--year 2026]\n"
+"sioul books vat [--year 2026]\n"
+"sioul books thresholds\n"
+"sioul books des [--year 2026]\n"
+"sioul receipts [--from 2026-10-01 --to 2026-12-31] [--budget travail] [--csv | --html]"
+
+#. paragraph
+#: docs/guide/time.md:316
+msgid "`sioul books` says what is due now: the declarations to make and the one under way, the DES to make, the VAT of the period under way when you are liable for it, where each threshold stands, and the year's totals. `receipts` gives your receipts book, a year's or the days asked, as lines, a spreadsheet or a page to print; `declarations`, `vat` and `des` a year's, until today's; `thresholds` this year's. `sioul receipts` gives the book of the declaration's period that holds today, the declaration first; `--budget` keeps, of the payments no invoice describes, that budget's only."
+msgstr "`sioul books` dit ce qui est à faire maintenant : les déclarations à faire et celle en cours, les DES à faire, la TVA de la période en cours quand vous en êtes redevable, où en est chaque seuil, et les totaux de l’année. `receipts` donne votre livre des recettes, celui d’une année ou des jours demandés, en lignes, en tableur ou en page à imprimer ; `declarations`, `vat` et `des` ceux d’une année, jusqu’à aujourd’hui ; `thresholds` ceux de cette année. `sioul receipts` donne le livre de la période de déclaration qui contient aujourd’hui, la déclaration d’abord ; `--budget` ne garde, des paiements qu’aucune facture ne décrit, que ceux de ce budget."
+
+#. heading
+#: docs/guide/time.md:318
+msgid "Why it works this way"
+msgstr "Pourquoi cela fonctionne ainsi"
+
+#. paragraph
+#: docs/guide/time.md:320
+msgid "Time follows your hours as Projects does, and nothing covers it: a list is for managing, so everything is one tick away."
+msgstr "Le temps suit vos heures comme les Projets, et rien ne le couvre : une liste sert à gérer, aussi tout est-il à une case près."
+
+#. paragraph
+#: docs/guide/time.md:322
+msgid "Your guess of how long a task takes carries information, with a bias: the typical error is 20 to 30 %, short tasks overestimated, long ones underestimated, and a day's total runs over (Halkjelsvik & Jørgensen 2012). People misremember how long past tasks took, and seeing the measured times of similar ones helps (Roy, Christenfeld & McKenzie 2005). So your guess is kept and corrected in the plan, never replaced; timed minutes count more than remembered ones; and the margin is the day's, not each task's."
+msgstr "Votre estimation de la durée d’une tâche porte une information, avec un biais : l’erreur typique est de 20 à 30 %, les tâches courtes surestimées, les longues sous-estimées, et le total d’une journée déborde (Halkjelsvik et Jørgensen 2012). On se souvient mal de la durée des tâches passées, et voir les temps mesurés de tâches semblables aide (Roy, Christenfeld et McKenzie 2005). Votre estimation est donc gardée et corrigée dans le plan, jamais remplacée ; les minutes chronométrées comptent plus que celles dont on se souvient ; et la marge est celle de la journée, pas de chaque tâche."
+
+#. paragraph
+#: docs/guide/time.md:324
+msgid "French law gives each invoice a number from a continuous series when it is issued, and an issued invoice is never changed: a credit note citing its number and date corrects it (CGI, annexe II, art. 242 nonies A; CGI, art. 289; BOFiP, BOI-TVA-DECLA-30-20-20-10 and -20). So a draft has no number, issuing numbers it and freezes it, the last number given is written down apart from the invoices themselves, and a wrong invoice is answered by a credit note. The numbers follow the order of the days, so the day printed is the day you press **Issue**, never one you choose: an invoice numbered today never bears an earlier day than the one before it. Countries differ in what an invoice must say, not in what it is made of: the European standard for electronic invoices, EN 16931, names every part of one, and France's and Germany's electronic invoices carry exactly those parts (Factur-X 1.09.2). So one record holds an invoice in that standard's terms, each country's rules are data, and Spain and Italy, whose invoices need certified software or the state's own channel, are said to be out of reach rather than given a template that would be illegal there."
+msgstr "Le droit français donne à chaque facture un numéro d’une série continue au moment où elle est émise, et une facture émise n’est jamais changée : un avoir qui cite son numéro et sa date la corrige (CGI, annexe II, art. 242 nonies A ; CGI, art. 289 ; BOFiP, BOI-TVA-DECLA-30-20-20-10 et -20). Un brouillon n’a donc pas de numéro, l’émission le numérote et le fige, le dernier numéro donné est noté à part des factures elles-mêmes, et une facture erronée trouve sa réponse dans un avoir. Les numéros suivent l’ordre des jours : le jour imprimé est donc celui où vous appuyez sur **Émettre**, jamais un jour que vous choisissez, et une facture numérotée aujourd’hui ne porte jamais un jour plus ancien que la précédente. Les pays diffèrent par ce qu’une facture doit dire, pas par ce dont elle est faite : la norme européenne de la facture électronique, EN 16931, nomme chacune de ses parties, et les factures électroniques de la France et de l’Allemagne portent exactement ces parties (Factur-X 1.09.2). Un seul enregistrement garde donc une facture dans les termes de cette norme, les règles de chaque pays sont des données, et l’Espagne et l’Italie, dont les factures demandent un logiciel certifié ou le canal de l’État, sont dites hors d’atteinte plutôt que dotées d’un modèle qui y serait illégal."
+
+#. paragraph
+#: docs/guide/time.md:326
+msgid "A micro-entrepreneur declares what clients paid, when they paid it (URSSAF; CGI, art. 50-0 and 102 ter), and what the law asks on an invoice to a business (penalties, the €40 fee) is not asked of one to a private person (Code de commerce, L441-10). So a payment your bank shows is written on its invoice by itself, with Undo, and nothing waits for you to confirm it; the lines for businesses go to businesses only; and an invoice not paid yet is said so, never \"overdue\", in no red: numbers shown in red make people expect worse (Bazley, Cronqvist & Mormann 2021), and people look away from their accounts when they go badly (Olafsson & Pagel 2017)."
+msgstr "Un micro-entrepreneur déclare ce que ses clients ont payé, quand ils l’ont payé (URSSAF ; CGI, art. 50-0 et 102 ter), et ce que la loi demande sur une facture à un professionnel (les pénalités, l’indemnité de 40 €) ne l’est pas sur une facture à un particulier (code de commerce, L441-10). Un paiement que montre votre banque est donc inscrit sur sa facture de lui-même, avec Annuler, sans rien attendre de vous ; les mentions pour les professionnels ne vont qu’aux professionnels ; et une facture pas encore payée est dite telle, jamais « en retard », jamais en rouge : les mêmes chiffres en rouge font attendre le pire (Bazley, Cronqvist et Mormann 2021), et l’on détourne les yeux de ses comptes quand ils vont mal (Olafsson et Pagel 2017)."
+
+#. paragraph
+#: docs/guide/time.md:328
+msgid "An invoice may be written in any currency, but the tax due is set in euros (CGI, art. 289 IV), and your books and declarations count euros; converting at the rate of the payment's day is common practice, not a text. So a payment in another currency counts at what reached you in euros, which you say, never at a rate Sioul would choose."
+msgstr "Une facture peut être écrite dans n’importe quelle devise, mais la taxe due se fixe en euros (CGI, art. 289 IV), et vos livres et vos déclarations comptent en euros ; convertir au taux du jour du paiement est un usage courant, pas un texte. Alors un paiement dans une autre devise compte pour ce qui vous est parvenu en euros, que vous dites, jamais à un taux que Sioul choisirait."
+
+#. paragraph
+#: docs/guide/time.md:330
+msgid "URSSAF counts what was received in each period (autoentrepreneur.urssaf.fr). Its sheet on turnover, « Déterminer mon chiffre d'affaires », says that a refund made before the declaration lowers it, and that one made after asks to correct the declaration already made. Sioul's research could read that sheet only through a search engine's summary, since URSSAF's site refused automated reading: a person still has to read the sheet itself to confirm the rule. So each part of the money paid back counts with the payment it gives back until you say that payment's period is **Declared**, or its day passes; after, no period is lowered behind your back, and the next declaration says to correct the one you made. Which payment a refund gives back, when an invoice was paid in several, the sources do not say: Sioul takes the latest first, since the money given back is the last received. **Declared** is your word: Sioul cannot see what you sent to URSSAF, and declares nothing itself."
+msgstr "L’URSSAF compte ce qui a été encaissé dans chaque période (autoentrepreneur.urssaf.fr). Sa fiche « Déterminer mon chiffre d’affaires » dit qu’un remboursement fait avant la déclaration la baisse, et qu’un remboursement fait après demande de corriger la déclaration déjà faite. La recherche de Sioul n’a pu lire cette fiche qu’à travers le résumé d’un moteur de recherche, car le site de l’URSSAF refusait la lecture automatique : il reste à une personne de lire la fiche elle-même pour confirmer la règle. Chaque part de l’argent rendu compte donc avec le paiement qu’elle rend tant que vous n’avez pas dit la période de ce paiement **Déclarée** et que son jour n’est pas passé ; après, aucune période n’est baissée dans votre dos, et la déclaration suivante dit de corriger celle que vous avez faite. Quel paiement rend un remboursement, quand une facture a été payée en plusieurs fois, les sources ne le disent pas : Sioul prend le plus récent d’abord, puisque l’argent rendu est le dernier reçu. **Déclarée** est votre parole : Sioul ne voit pas ce que vous avez envoyé à l’URSSAF, et ne déclare rien lui-même."
+
+#. paragraph
+#: docs/guide/time.md:332
+msgid "An invoice is kept as it was issued, ten years, and a French business will soon receive it as data (Code de commerce, L123-22; CGI, art. 289). So the file made when it is issued is the one kept and given back, never a new rendering in today's words; it is a PDF/A-3, made to stay readable, carrying the same invoice as Factur-X data, as France and Germany read it; and where the rule a person must read is missing (which number a franchise without a VAT number gives), Sioul leaves the data out and says so rather than guess. For the same reason, Sioul keeps a fingerprint of each invoice's record and file, and says calmly when one was changed outside it, rather than trust or repair it in silence. The payment QR code carries the transfer's details so that nothing is typed again, and the account holder's own name, so that the payer's bank's check of the payee raises no warning (EPC069-12; Regulation (EU) 2024/886)."
+msgstr "Une facture se garde telle qu’elle a été émise, dix ans, et une entreprise française la recevra bientôt en données (code de commerce, L123-22 ; CGI, art. 289). Le fichier fait à l’émission est donc celui qui est gardé et rendu, jamais un nouveau rendu dans les mots du jour ; c’est un PDF/A-3, fait pour rester lisible, qui porte la même facture en données Factur-X, comme la France et l’Allemagne la lisent ; et là où manque la règle qu’une personne doit lire (quel numéro donne une franchise sans numéro de TVA), Sioul laisse les données de côté et le dit plutôt que deviner. Pour la même raison, Sioul garde une empreinte de l’enregistrement et du fichier de chaque facture, et dit calmement quand l’un a été changé hors de lui, plutôt que de s’y fier ou de le réparer en silence. Le code QR de paiement porte les données du virement pour que rien ne soit retapé, et le nom du titulaire du compte lui-même, pour que la vérification du bénéficiaire par la banque du payeur n’alerte pas (EPC069-12 ; règlement (UE) 2024/886)."
+
+#. paragraph
+#: docs/guide/time.md:334
+msgid "A draft has no number and binds no one, so the editor keeps it as you type: nothing to save, nothing lost if the window closes or Sioul quits. A draft may change while it is open, by a change your sharing brings in or from the command line, so each save sends only what you changed, and a change that already reached this device is kept, never written over. Between two devices that have not exchanged yet, a draft still travels as one whole file, the later replacing the other: Sioul says so and keeps the replaced version, rather than promise a merge it does not make yet. An issued invoice cannot be changed, so **Issue** numbers only what the editor shows: a number that does not read holds it back until it is corrected, and a draft that changed elsewhere since it was read is shown again before anything is numbered. Until it is issued, a draft takes its client from the client's profile each time it shows, so that a profile you correct counts; a kind or a country changed in the draft alone would be undone at that moment, so the editor writes them in the profile, where the next invoice finds them too. What your country's rules require holds **Issue** back, since an issued invoice cannot be changed; advice is said and holds nothing back. VAT shown on an invoice is owed, even where none was due (CGI, art. 283-3), so a line that charges VAT under the franchise holds **Issue** back too."
+msgstr "Un brouillon n’a pas de numéro et n’engage personne : l’éditeur le garde donc pendant que vous tapez, sans rien à enregistrer, et rien n’est perdu si la fenêtre ou Sioul se ferme. Un brouillon peut changer pendant qu’il est ouvert, par un changement que votre partage apporte ou en ligne de commande : l’éditeur n’envoie donc que ce que vous avez changé, et un changement déjà arrivé sur cet appareil est gardé, jamais écrasé. Entre deux appareils qui n’ont pas encore échangé, un brouillon voyage quand même comme un seul fichier entier, le plus récent remplaçant l’autre : Sioul le dit et garde la version remplacée, plutôt que de promettre une fusion qu’il ne fait pas encore. Une facture émise ne peut plus être changée : **Émettre** ne numérote donc que ce que l’éditeur montre : un nombre qui ne se lit pas le retient jusqu’à ce qu’il soit corrigé, et un brouillon qui a changé ailleurs depuis sa lecture est montré de nouveau avant que rien ne soit numéroté. Jusqu’à son émission, un brouillon prend son client dans la fiche du client chaque fois qu’il s’affiche, pour qu’une fiche que vous corrigez compte ; un type ou un pays changé dans le seul brouillon serait défait à ce moment-là : l’éditeur les écrit donc dans la fiche, où la facture suivante les trouve aussi. Ce que les règles de votre pays exigent retient **Émettre**, puisqu’une facture émise ne peut plus être changée ; un conseil est dit et ne retient rien. Une TVA portée sur une facture est due, même là où aucune ne l’était (CGI, art. 283-3) : une ligne qui facture de la TVA en franchise retient donc **Émettre** elle aussi."
+
+#. paragraph
+#: docs/guide/time.md:336
+msgid "More in [what the research says](../dev/research.md), findings 24 and 76 to 82, and in [Time estimation](../dev/research/time-estimation.md) and [Invoices](../dev/research/invoicing.md)."
+msgstr "Plus de détails dans [ce que dit la recherche (en anglais)](../dev/research.md), constats 24 et 76 à 82, et dans [Time estimation (en anglais)](../dev/research/time-estimation.md) et [Invoices (en anglais)](../dev/research/invoicing.md)."
+
+#. heading
+#: docs/guide/time.md:338
+msgid "Compared with other apps"
+msgstr "Comparé à d’autres applications"
+
+#. paragraph
+#: docs/guide/time.md:340
+msgid "As of October 2026, from each app's own documentation."
+msgstr "En octobre 2026, d’après la documentation de chaque application."
+
+#. paragraph
+#: docs/guide/time.md:342
+msgid "✓ documented; **partly**, with a note; ✗ not found in the app's own documentation (for Sioul: not built); ? not confirmed; — not applicable. Sioul's column was checked against its code."
+msgstr "✓ documenté ; **en partie**, avec une note ; ✗ introuvable dans la documentation de l’application (pour Sioul : pas fait) ; ? pas confirmé ; — sans objet. La colonne de Sioul a été vérifiée dans son code."
+
+#. paragraph
+#: docs/guide/time.md:344
+msgid "**Time and invoices**"
+msgstr "**Le temps et les factures**"
+
+#. cell
+#: docs/guide/time.md:346 docs/guide/time.md:378
+msgctxt "table: "
+msgid "Sioul"
+msgstr "Sioul"
+
+#. cell
+#: docs/guide/time.md:346 docs/guide/time.md:378
+msgctxt "table: "
+msgid "Toggl Track"
+msgstr "Toggl Track"
+
+#. cell
+#: docs/guide/time.md:346 docs/guide/time.md:378
+msgctxt "table: "
+msgid "Clockify"
+msgstr "Clockify"
+
+#. cell
+#: docs/guide/time.md:346 docs/guide/time.md:378
+msgctxt "table: "
+msgid "Harvest"
+msgstr "Harvest"
+
+#. cell
+#: docs/guide/time.md:346 docs/guide/time.md:378
+msgctxt "table: "
+msgid "Kimai"
+msgstr "Kimai"
+
+#. cell
+#: docs/guide/time.md:346 docs/guide/time.md:378
+msgctxt "table: "
+msgid "Freebe"
+msgstr "Freebe"
+
+#. cell
+#: docs/guide/time.md:348
+msgid "A timer, and time noted by hand"
+msgstr "Un minuteur, et du temps noté à la main"
+
+#. cell
+#: docs/guide/time.md:349
+msgid "A timer left running is caught"
+msgstr "Un minuteur oublié est rattrapé"
+
+#. cell
+#: docs/guide/time.md:349
+msgctxt "column: Sioul"
+msgid "partly¹"
+msgstr "en partie¹"
+
+#. cell
+#: docs/guide/time.md:349
+msgctxt "column: Kimai"
+msgid "partly³"
+msgstr "en partie³"
+
+#. cell
+#: docs/guide/time.md:350
+msgid "Billable or not, with hourly rates"
+msgstr "Facturable ou non, avec des taux horaires"
+
+#. cell
+#: docs/guide/time.md:351
+msgid "What is left to bill, per project"
+msgstr "Ce qui reste à facturer, par projet"
+
+#. cell
+#: docs/guide/time.md:351
+msgctxt "column: Clockify"
+msgid "partly⁶"
+msgstr "en partie⁶"
+
+#. cell
+#: docs/guide/time.md:351
+msgctxt "column: Kimai"
+msgid "partly⁷"
+msgstr "en partie⁷"
+
+#. cell
+#: docs/guide/time.md:352
+msgid "Invoices made from the time"
+msgstr "Des factures faites du temps"
+
+#. cell
+#: docs/guide/time.md:352
+msgctxt "column: Toggl Track"
+msgid "partly⁸"
+msgstr "en partie⁸"
+
+#. cell
+#: docs/guide/time.md:353
+msgid "Each hour billed once, never twice"
+msgstr "Chaque heure facturée une fois, jamais deux"
+
+#. cell
+#: docs/guide/time.md:354
+msgid "Invoice numbers in sequence, by themselves"
+msgstr "Des numéros de facture qui se suivent d’eux-mêmes"
+
+#. cell
+#: docs/guide/time.md:355
+msgid "Quotes, expenses or VAT amounts"
+msgstr "Devis, frais ou montants de TVA"
+
+#. cell
+#: docs/guide/time.md:355
+msgctxt "column: Sioul"
+msgid "partly¹³"
+msgstr "en partie¹³"
+
+#. cell
+#: docs/guide/time.md:355
+msgctxt "column: Toggl Track"
+msgid "partly¹⁴"
+msgstr "en partie¹⁴"
+
+#. cell
+#: docs/guide/time.md:356
+msgid "Credit notes and deposit invoices"
+msgstr "Avoirs et factures d’acompte"
+
+#. cell
+#: docs/guide/time.md:357
+msgid "A spreadsheet for your accountant"
+msgstr "Un tableur pour votre comptable"
+
+#. item
+#: docs/guide/time.md:359
+msgid "Cut when you stop it: past twice the time you chose (or that time and half an hour), the time you chose counts; without an end, three hours at most. Nothing watches whether you are at your computer."
+msgstr "Coupé quand vous l’arrêtez : au-delà du double du temps choisi (ou de ce temps et une demi-heure), le temps choisi compte ; sans fin fixée, trois heures au plus. Rien ne surveille si vous êtes devant votre ordinateur."
+
+#. item
+#: docs/guide/time.md:360
+msgid "Idle detection: Toggl Track in its desktop apps and browser extension; Clockify on Mac, Windows and in Chrome."
+msgstr "La détection d’inactivité : Toggl Track dans ses applications de bureau et son extension de navigateur ; Clockify sur Mac, Windows et dans Chrome."
+
+#. item
+#: docs/guide/time.md:361
+msgid "A longest entry, 8 hours unless the administrator changes it."
+msgstr "Une entrée la plus longue, de 8 heures sauf si l’administrateur la change."
+
+#. item
+#: docs/guide/time.md:362
+msgid "Billable rates from Toggl Track's Starter plan and Clockify's Basic plan."
+msgstr "Les taux facturables à partir de l’offre Starter de Toggl Track et de l’offre Basic de Clockify."
+
+#. item
+#: docs/guide/time.md:363
+msgid "Toggl Track does not mark time as invoiced; its help suggests tagging billed entries by hand."
+msgstr "Toggl Track ne marque pas le temps comme facturé ; son aide propose d’étiqueter à la main les entrées facturées."
+
+#. item
+#: docs/guide/time.md:364
+msgid "Invoiced entries carry an \"Invoiced\" mark in the Detailed report; a left-to-bill total is not described."
+msgstr "Les entrées facturées portent une marque « Invoiced » dans le rapport détaillé ; un total de ce qui reste à facturer n’est pas décrit."
+
+#. item
+#: docs/guide/time.md:365
+msgid "The records not yet exported are what the next invoice takes; a left-to-bill amount is not described."
+msgstr "Les enregistrements pas encore exportés sont ce que prend la facture suivante ; un montant restant à facturer n’est pas décrit."
+
+#. item
+#: docs/guide/time.md:366
+msgid "A PDF made from a report, every field editable; the invoice is not kept in Toggl Track."
+msgstr "Un PDF fait d’un rapport, chaque champ modifiable ; la facture n’est pas gardée dans Toggl Track."
+
+#. item
+#: docs/guide/time.md:367
+msgid "From the Standard plan."
+msgstr "À partir de l’offre Standard."
+
+#. item
+#: docs/guide/time.md:368
+msgid "Never given twice, also across your devices: one device numbers them, and the last number given is written down. With the usual pattern, the series starts again each year."
+msgstr "Jamais donnés deux fois, aussi entre vos appareils : un seul appareil les numérote, et le dernier numéro donné est noté. Avec le modèle habituel, la série repart chaque année."
+
+#. item
+#: docs/guide/time.md:369
+msgid "The invoice ID is typed by hand."
+msgstr "Le numéro de facture se tape à la main."
+
+#. item
+#: docs/guide/time.md:370
+msgid "Automatic by default; it can be changed."
+msgstr "Automatique par défaut ; il peut se changer."
+
+#. item
+#: docs/guide/time.md:371
+msgid "The VAT per rate when you are liable for it; any line beside time, in the editor (a fixed price, days, expenses, goods); no quotes."
+msgstr "La TVA par taux quand vous y êtes assujetti ; toute ligne à côté du temps, dans l’éditeur (un forfait, des jours, des frais, des biens) ; pas de devis."
+
+#. item
+#: docs/guide/time.md:372
+msgid "A tax field, typed on the invoice."
+msgstr "Un champ de taxe, tapé sur la facture."
+
+#. item
+#: docs/guide/time.md:373
+msgid "Quotes, credit notes and deposit invoices."
+msgstr "Devis, avoirs et factures d’acompte."
+
+#. item
+#: docs/guide/time.md:374
+msgid "A credit note citing the invoice, for all of its lines or some; deposit invoices, and a final invoice that deducts them."
+msgstr "Un avoir qui cite la facture, pour toutes ses lignes ou certaines ; les factures d’acompte, et la facture finale qui les déduit."
+
+#. paragraph
+#: docs/guide/time.md:376
+msgid "**France, and where your data lives**"
+msgstr "**La France, et où vivent vos données**"
+
+#. cell
+#: docs/guide/time.md:380
+msgid "French legal mentions printed for you"
+msgstr "Les mentions légales françaises imprimées pour vous"
+
+#. cell
+#: docs/guide/time.md:381
+msgid "Electronic invoices for France (Factur-X, UBL, CII)"
+msgstr "Des factures électroniques pour la France (Factur-X, UBL, CII)"
+
+#. cell
+#: docs/guide/time.md:381
+msgctxt "column: Sioul"
+msgid "partly³"
+msgstr "en partie³"
+
+#. cell
+#: docs/guide/time.md:381
+msgctxt "column: Kimai"
+msgid "partly⁴"
+msgstr "en partie⁴"
+
+#. cell
+#: docs/guide/time.md:382
+msgid "URSSAF declarations, from the payments received"
+msgstr "Les déclarations à l’URSSAF, d’après les paiements reçus"
+
+#. cell
+#: docs/guide/time.md:383
+msgid "Works without a connection"
+msgstr "Fonctionne sans connexion"
+
+#. cell
+#: docs/guide/time.md:384
+msgid "Your time on your own devices, no account"
+msgstr "Votre temps sur vos propres appareils, sans compte"
+
+#. cell
+#: docs/guide/time.md:384
+msgctxt "column: Kimai"
+msgid "partly⁶"
+msgstr "en partie⁶"
+
+#. cell
+#: docs/guide/time.md:385
+msgid "Free software"
+msgstr "Logiciel libre"
+
+#. item
+#: docs/guide/time.md:387
+msgid "From your settings and the client's profile: « EI » after an entrepreneur individuel's name, the SIREN or SIRET, a company's form, capital and register, the VAT franchise's line or the VAT per rate, the client's SIREN and VAT number, the delivery address, the date or period of the service, the nature of the operation; for business clients only, no discount for early payment, the late-payment penalties and the €40 fee. What is missing is said before the invoice is issued."
+msgstr "D’après vos réglages et la fiche du client : « EI » après le nom d’un entrepreneur individuel, le SIREN ou le SIRET, la forme, le capital et le registre d’une société, la mention de la franchise de TVA ou la TVA par taux, le SIREN et le numéro de TVA du client, l’adresse de livraison, la date ou la période de la prestation, la nature de l’opération ; pour les clients professionnels seulement, pas d’escompte pour paiement anticipé, les pénalités de retard et l’indemnité de 40 €. Ce qui manque est dit avant que la facture soit émise."
+
+#. item
+#: docs/guide/time.md:388
+msgid "Its invoice templates are yours to edit; no French template was confirmed."
+msgstr "Ses modèles de facture sont à modifier vous-même ; aucun modèle français n’a été confirmé."
+
+#. item
+#: docs/guide/time.md:389
+msgid "Each issued invoice is a PDF/A-3 carrying its Factur-X (EN 16931 profile), kept as issued. From 1 September 2027, a French micro-enterprise must issue invoices to French businesses electronically, through an approved platform: Settings ▸ Invoices names yours, where you upload those invoices' PDFs; sending there from Sioul comes later."
+msgstr "Chaque facture émise est un PDF/A-3 qui porte sa Factur-X (profil EN 16931), gardé tel qu’émis. À partir du 1er septembre 2027, une micro-entreprise française doit émettre ses factures aux entreprises françaises sous forme électronique, par une plateforme agréée : Paramètres ▸ Factures nomme la vôtre, où vous déposez le PDF de ces factures ; les y envoyer depuis Sioul viendra plus tard."
+
+#. item
+#: docs/guide/time.md:390
+msgid "With a paid plugin, 99 € a year: Factur-X, ZUGFeRD, XRechnung, UBL and CII."
+msgstr "Avec une extension payante, 99 € par an : Factur-X, ZUGFeRD, XRechnung, UBL et CII."
+
+#. item
+#: docs/guide/time.md:391
+msgid "Toggl Track's desktop apps; Clockify on Mac, Windows, Linux, Android and iOS. Both send the time to their servers once back online."
+msgstr "Les applications de bureau de Toggl Track ; Clockify sur Mac, Windows, Linux, Android et iOS. Les deux envoient le temps à leurs serveurs une fois de nouveau en ligne."
+
+#. item
+#: docs/guide/time.md:392
+msgid "On your own server, or in Kimai's cloud."
+msgstr "Sur votre propre serveur, ou dans le nuage de Kimai."
+
+#. item
+#: docs/guide/time.md:393
+msgid "A hosted service under its own terms; no free-software licence is published for it."
+msgstr "Un service hébergé, selon ses propres conditions ; aucune licence libre n’est publiée pour lui."
+
+#. item
+#: docs/guide/time.md:394
+msgid "Each period's turnover per activity, a period with nothing received too, the day to declare by and the contributions estimated, from your receipts book; the VAT collected when you are liable for it; the DES; a word once each when you near and pass the VAT franchise's thresholds or the micro regime's ceilings. Prepared, never filed: you declare on URSSAF's site."
+msgstr "Le chiffre d’affaires de chaque période par activité, une période sans rien d’encaissé aussi, le jour pour déclarer et les cotisations estimées, d’après votre livre des recettes ; la TVA collectée quand vous en êtes redevable ; la DES ; un mot, une fois chacun, quand vous approchez et dépassez les seuils de la franchise en base de TVA ou les plafonds du régime micro. Préparé, jamais déposé : vous déclarez sur le site de l’URSSAF."
+
+#. paragraph
+#: docs/guide/time.md:396
+msgid "Others do more for invoicing itself: idle detection (Toggl Track, Clockify); quotes, expenses and payment links (Clockify, Harvest, Kimai, Freebe); electronic invoices for the French reform (Freebe, and Kimai with a plugin); teams, approvals and integrations (the four commercial ones). Sioul keeps what is left to bill, bills each hour once, numbers without a double even across devices, prints what your country asks from rules kept as data, writes on each invoice the payments your bank shows, makes your receipts book and your declarations from them, feeds the same time to the plan of your days, and keeps it all on your own devices."
+msgstr "D’autres en font plus pour la facturation elle-même : la détection d’inactivité (Toggl Track, Clockify) ; les devis, les frais et les liens de paiement (Clockify, Harvest, Kimai, Freebe) ; les factures électroniques de la réforme française (Freebe, et Kimai avec une extension) ; les équipes, les validations et les intégrations (les quatre services commerciaux). Sioul garde ce qui reste à facturer, ne facture chaque heure qu’une fois, numérote sans double même d’un appareil à l’autre, imprime ce que demande votre pays d’après des règles gardées comme des données, inscrit sur chaque facture les paiements que montre votre banque, en fait votre livre des recettes et vos déclarations, donne ce même temps au plan de vos journées, et garde le tout sur vos propres appareils."
+
+#. title
+#: docs/guide/time.md:398
+msgid "Sources"
+msgstr "Sources"
+
+#. paragraph
+#: docs/guide/time.md:399
+msgid "All read on 8 October 2026."
+msgstr "Toutes lues le 8 octobre 2026."
+
+#. item
+#: docs/guide/time.md:401
+msgid "**Toggl Track**, its help on invoices and on the Windows desktop app, its desktop apps page and its prices: <https://support.toggl.com/creating-invoices-in-toggl-track>, <https://support.toggl.com/en-us/article/toggl-track-desktop-app-for-windows-5w1y5/>, <https://toggl.com/track/toggl-desktop/>, <https://toggl.com/track/pricing/>"
+msgstr "**Toggl Track**, son aide sur les factures et sur l’application de bureau pour Windows, sa page des applications de bureau et ses prix : <https://support.toggl.com/creating-invoices-in-toggl-track>, <https://support.toggl.com/en-us/article/toggl-track-desktop-app-for-windows-5w1y5/>, <https://toggl.com/track/toggl-desktop/>, <https://toggl.com/track/pricing/>"
+
+#. item
+#: docs/guide/time.md:402
+msgid "**Clockify**, its help on invoices and on invoicing tracked time, its invoicing and apps pages, and its prices: <https://clockify.me/help/projects/invoicing>, <https://clockify.me/help/projects/invoicing-tracked-time-expenses>, <https://clockify.me/features/invoicing>, <https://clockify.me/apps>, <https://clockify.me/pricing>"
+msgstr "**Clockify**, son aide sur les factures et sur la facturation du temps suivi, ses pages sur la facturation et les applications, et ses prix : <https://clockify.me/help/projects/invoicing>, <https://clockify.me/help/projects/invoicing-tracked-time-expenses>, <https://clockify.me/features/invoicing>, <https://clockify.me/apps>, <https://clockify.me/pricing>"
+
+#. item
+#: docs/guide/time.md:403
+msgid "**Harvest**, its invoicing page, its API documentation (uninvoiced report, invoices, time entries), its apps and its prices: <https://www.getharvest.com/features/invoicing>, <https://help.getharvest.com/api-v2/reports-api/reports/uninvoiced-report/>, <https://help.getharvest.com/api-v2/invoices-api/invoices/invoices/>, <https://help.getharvest.com/api-v2/timesheets-api/timesheets/time-entries/>, <https://www.getharvest.com/apps>, <https://www.getharvest.com/pricing>"
+msgstr "**Harvest**, sa page sur la facturation, la documentation de son API (rapport du non-facturé, factures, entrées de temps), ses applications et ses prix : <https://www.getharvest.com/features/invoicing>, <https://help.getharvest.com/api-v2/reports-api/reports/uninvoiced-report/>, <https://help.getharvest.com/api-v2/invoices-api/invoices/invoices/>, <https://help.getharvest.com/api-v2/timesheets-api/timesheets/time-entries/>, <https://www.getharvest.com/apps>, <https://www.getharvest.com/pricing>"
+
+#. item
+#: docs/guide/time.md:404
+msgid "**Kimai**, its documentation on invoices, exports and timesheets, its e-invoice plugin and its repository: <https://www.kimai.org/documentation/invoices.html>, <https://www.kimai.org/documentation/export.html>, <https://www.kimai.org/documentation/timesheet.html>, <https://www.kimai.org/store/invoice-bundle.html>, <https://github.com/kimai/kimai>"
+msgstr "**Kimai**, sa documentation sur les factures, les exports et les feuilles de temps, son extension de facture électronique et son dépôt : <https://www.kimai.org/documentation/invoices.html>, <https://www.kimai.org/documentation/export.html>, <https://www.kimai.org/documentation/timesheet.html>, <https://www.kimai.org/store/invoice-bundle.html>, <https://github.com/kimai/kimai>"
+
+#. item
+#: docs/guide/time.md:405
+msgid "**Freebe**, its home page, its pages on time and on invoices, and its prices: <https://www.freebe.me/>, <https://www.freebe.me/fonctionnalite/gestion-du-temps>, <https://www.freebe.me/fonctionnalite/facture-client>, <https://www.freebe.me/tarifs>"
+msgstr "**Freebe**, sa page d’accueil, ses pages sur le temps et sur les factures, et ses prix : <https://www.freebe.me/>, <https://www.freebe.me/fonctionnalite/gestion-du-temps>, <https://www.freebe.me/fonctionnalite/facture-client>, <https://www.freebe.me/tarifs>"
+
+#. item
+#: docs/guide/time.md:406
+msgid "**French law**, service-public.gouv.fr's sheet on an invoice's mandatory mentions (updated 11 August 2026), the BOFiP on invoice numbers, impots.gouv.fr on electronic invoicing (modified 26 May 2026), and service-public.gouv.fr's news of 2 September 2026: <https://entreprendre.service-public.gouv.fr/vosdroits/F31808>, <https://bofip.impots.gouv.fr/bofip/140-PGP.html/identifiant=BOI-TVA-DECLA-30-20-20-10-20131018>, <https://www.impots.gouv.fr/professionnel/je-decouvre-la-facturation-electronique>, <https://entreprendre.service-public.gouv.fr/actualites/A18953>"
+msgstr "**Le droit français**, la fiche de service-public.gouv.fr sur les mentions obligatoires d’une facture (mise à jour le 11 août 2026), le BOFiP sur la numérotation des factures, la page d’impots.gouv.fr sur la facturation électronique (modifiée le 26 mai 2026), et l’actualité de service-public.gouv.fr du 2 septembre 2026 : <https://entreprendre.service-public.gouv.fr/vosdroits/F31808>, <https://bofip.impots.gouv.fr/bofip/140-PGP.html/identifiant=BOI-TVA-DECLA-30-20-20-10-20131018>, <https://www.impots.gouv.fr/professionnel/je-decouvre-la-facturation-electronique>, <https://entreprendre.service-public.gouv.fr/actualites/A18953>"
+
+#. heading
+#: docs/guide/time.md:408
+msgid "For technical readers"
+msgstr "Côté technique"
+
+#. item
+#: docs/guide/time.md:410
+msgid "**Time records**: TOML, one file a month (`~/.local/share/sioul/time/2026-10.toml` on Linux), the running session in `time/running.toml`, so closing the window loses nothing. Each record says how its minutes were known (`kind`: measured, typed, corrected)."
+msgstr "**Le temps noté** : du TOML, un fichier par mois (`~/.local/share/sioul/time/2026-10.toml` sous Linux), la séance en cours dans `time/running.toml`, pour que fermer la fenêtre ne perde rien. Chaque enregistrement dit comment ses minutes ont été connues (`kind` : mesuré, tapé, corrigé)."
+
+#. item
+#: docs/guide/time.md:411
+msgid "**A timer left running**: a session past `max(2 × chosen, chosen + 30)` minutes counts the time chosen; one without an end counts 180 minutes at most; either is then marked corrected."
+msgstr "**Un minuteur oublié** : une séance au-delà de `max(2 × choisi, choisi + 30)` minutes compte le temps choisi ; une séance sans fin fixée compte 180 minutes au plus ; l’une ou l’autre est alors marquée corrigée."
+
+#. item
+#: docs/guide/time.md:412
+msgid "**Invoices**: one record each (`invoices/<number>.toml`), in the terms of the European standard EN 16931 (format 2 since November 2026: kinds 380, 381 and 386, money in integer cents, half away from zero), written once and never again, never over another file, holding your details and the client's as they were that day. What happens to it later is kept apart, each device in its own file (`invoices/life/<device>.toml`): its payments, each with an id made of what it says (typed by hand: the invoice, day, amount and means; from the bank: the line's account, day, amount and a digest of its label), \"Paid\" said on a day, covering what the others leave, the day it was sent (written when a mail leaves Sioul carrying its kept PDF, known by its SHA-256, once its server took a known address of the client or, for the mail **Write the mail** prepared, which names its invoice, any recipient who is not one of your own addresses), and what was taken back; read as the union of all, each id once, so that two devices never change one file and a payment said on two counts once; your books write there too what a payment in another currency came to in euros (`[[booked]]`, the last said counting), each threshold's step told (`[[told]]`), and each word you said on a declaration (`[[declared]]`: **Declared** or **Not declared**, dated to the millisecond, the latest counting on every device, each dated after the latest word its device has read for that declaration, whatever its clock says). Drafts in `invoices/drafts/<id>.toml`, named by when they were made (letters, digits and dashes), never by a number; each line has an id of its own, and a draft keeps the time taken out of it (`set_aside`). Reading a draft never writes it: a line without an id, in a draft from before lines had one, is named from the draft's id and the line's place, alike on every device. Between devices a draft travels as one whole file, the later replacing the other. A record made before November 2026 is read as it is and never written: its own \"paid\" counts as \"Paid\", covering what other payments leave, on its bank line's day when your bank showed it, its refund placed by that day too; a record that no longer reads still holds its number; a file written by a newer Sioul is read where it can be, never written over, and a draft so written opens to be read only, in the list too, which offers no **Discard** for it. The issued file, `invoices/<number>.pdf`, is a PDF/A-3b written in Rust (krilla), A4 with 18 mm margins, Liberation Sans embedded, its Factur-X XML attached (`factur-x.xml`, relationship Alternative, EN 16931 profile) and, in euros, the EPC QR code drawn as squares; its SHA-256 is on the record, and printing again copies it as it is. Invoices of before November 2026 are printed by Qt's `QPdfWriter` from a `QTextDocument`, as before; sample invoices of each country are checked in CI by Mustang (veraPDF, the EN 16931 rules and France's rules)."
+msgstr "**Les factures** : un enregistrement chacune (`invoices/<numéro>.toml`), dans les termes de la norme européenne EN 16931 (format 2 depuis novembre 2026 : types 380, 381 et 386, montants en centimes entiers, arrondis au plus loin de zéro), écrit une seule fois et plus jamais ensuite, jamais par-dessus un autre fichier, qui garde vos coordonnées et celles du client telles qu’elles étaient ce jour-là. Ce qui lui arrive ensuite est gardé à part, chaque appareil dans son propre fichier (`invoices/life/<appareil>.toml`) : ses paiements, chacun avec un identifiant fait de ce qu’il dit (tapé à la main : la facture, le jour, le montant et le moyen ; venu de la banque : le compte, le jour et le montant de la ligne, et une empreinte de son libellé), « Payée » à un jour donné, qui couvre ce que les autres laissent, le jour de son envoi (écrit quand un courriel quitte Sioul en portant son PDF gardé, reconnu par son SHA-256, dès que son serveur a accepté une adresse connue du client ou, pour le courriel qu’**Écrire le courriel** a préparé, qui nomme sa facture, un destinataire qui n’est pas l’une de vos propres adresses), et ce qui a été repris ; lu comme l’union de tous, chaque identifiant une fois, si bien que deux appareils ne changent jamais un même fichier et qu’un paiement indiqué sur deux compte une fois ; vos livres y écrivent aussi ce qu’un paiement dans une autre devise a donné en euros (`[[booked]]`, le dernier dit comptant), chaque étape d’un seuil déjà dite (`[[told]]`), et chaque mot que vous avez dit d’une déclaration (`[[declared]]` : **Déclarée** ou **Pas déclarée**, daté à la milliseconde, le plus récent comptant sur chaque appareil, chacun daté après le dernier mot que son appareil a lu pour cette déclaration, quoi que dise son horloge). Les brouillons dans `invoices/drafts/<id>.toml`, nommés par le moment où ils ont été faits (des lettres, des chiffres et des tirets), jamais par un numéro ; chaque ligne a son propre identifiant, et un brouillon garde le temps qu’on en a retiré (`set_aside`). Lire un brouillon ne l’écrit jamais : une ligne sans identifiant, dans un brouillon d’avant que les lignes en aient un, est nommée d’après l’identifiant du brouillon et la place de la ligne, de la même façon sur chaque appareil. Entre les appareils, un brouillon voyage comme un seul fichier entier, le plus récent remplaçant l’autre. Un enregistrement fait avant novembre 2026 se lit tel qu’il est et n’est jamais écrit : son propre « payée » compte comme « Payée », qui couvre ce que les autres paiements laissent, au jour de sa ligne de banque quand votre banque l’a montrée, son remboursement placé d’après ce jour aussi ; un enregistrement qui ne se lit plus garde quand même son numéro ; un fichier écrit par un Sioul plus récent se lit là où il le peut, sans jamais être réécrit, et un brouillon ainsi écrit s’ouvre en lecture seule, dans la liste aussi, qui ne propose pas **Supprimer** pour lui. Le fichier émis, `invoices/<numéro>.pdf`, est un PDF/A-3b écrit en Rust (krilla), en A4 avec des marges de 18 mm, Liberation Sans incorporée, son XML Factur-X joint (`factur-x.xml`, relation Alternative, profil EN 16931) et, en euros, le code QR de l’EPC dessiné en carrés ; son SHA-256 est dans l’enregistrement, et imprimer à nouveau le copie tel quel. Les factures d’avant novembre 2026 sont imprimées par le `QPdfWriter` de Qt à partir d’un `QTextDocument`, comme avant ; des factures d’exemple de chaque pays sont vérifiées en CI par Mustang (veraPDF, les règles d’EN 16931 et celles de la France)."
+
+#. item
+#: docs/guide/time.md:413
+msgid "**Numbering**: a pattern (`{YYYY}-{N:3}` by default) and its reset, each year or never; each number is one more than the largest of the series journal (`invoices/series/<device>.toml`, each device's own, each series' last number, read as the largest of all), the records and every device's claim. With the year in the numbering and never from 1 again, the counter goes on from the last number issued (the latest invoice's by its day, never below this year's largest), not from the largest of every year. The journal also keeps, for each number its device issued, the SHA-256 of the record's bytes as written (`records`): a record that no longer gives it was changed outside Sioul, and the file's own SHA-256, on the record, says the same of the file. An empty prefix gives the year and three digits, starting again each year; a prefix of your own simply continues. A reset you choose applies to either, but from 1 each year is refused, in words, for a prefix without the year."
+msgstr "**La numérotation** : un modèle (`{YYYY}-{N:3}` par défaut) et son recommencement, chaque année ou jamais ; chaque numéro vaut un de plus que le plus grand du journal des séries (`invoices/series/<appareil>.toml`, celui de chaque appareil, le dernier numéro de chaque série, lu comme le plus grand de tous), des enregistrements et du bail de chaque appareil. Avec l’année dans la numérotation et jamais depuis 1 à nouveau, le compteur continue après le dernier numéro émis (celui de la facture la plus récente par son jour, jamais en dessous du plus grand de cette année), et non après le plus grand de toutes les années. Un préfixe vide donne l’année et trois chiffres, qui repartent chaque année ; un préfixe à vous continue simplement. Le recommencement que vous choisissez vaut pour l’un et l’autre, mais repartir de 1 chaque année est refusé, en mots, pour un préfixe sans l’année. Le journal garde aussi, pour chaque numéro que son appareil a émis, le SHA-256 des octets de l’enregistrement tels qu’ils ont été écrits (`records`) : un enregistrement qui ne le donne plus a été modifié hors de Sioul, et le SHA-256 du fichier, dans l’enregistrement, dit de même du fichier."
+
+#. item
+#: docs/guide/time.md:414
+msgid "**Issued all or nothing**: the number, the record and its file, the journal, the time marked and the budget line (for a credit note, the credited invoice's, lowered) are written together; a step that fails undoes the ones before it. The editor sends each change as it is made (what is typed 600 ms after the typing stops, a choice at once), to the draft's own file (`invoices/drafts/<id>.toml`): only the fields changed, each line named by its id, with the revision it read (the SHA-256 of the draft's file), merged into the draft's file as it is on this device, which is read, changed and written under its lock, the one the sharing takes, so that a change that already reached this device is kept and said. Two devices that each change a draft before they exchange are not merged: the file travels whole, the later replacing the other, and a draft this window changed that an exchange replaced is said, its version kept among the earlier versions. **Issue** is asked with the revision the editor read, and issues nothing when the file moved since. A draft saved tells only the invoices' views: no other store is read again, and the plan of the day is not made again; an invoice issued, paid or otherwise changed also tells the ties between things and the Time page."
+msgstr "**Émise tout ou rien** : le numéro, l’enregistrement et son fichier, le journal, le temps marqué et la ligne du budget (pour un avoir, celle de la facture créditée, baissée) s’écrivent ensemble ; une étape qui échoue défait celles d’avant. L’éditeur envoie chaque changement à mesure qu’il est fait (ce qui est tapé 600 ms après la fin de la frappe, un choix aussitôt), dans le propre fichier du brouillon (`invoices/drafts/<id>.toml`) : seulement les champs changés, chaque ligne nommée par son identifiant, avec la révision qu’il a lue (le SHA-256 du fichier du brouillon), fusionnés dans le fichier du brouillon tel qu’il est sur cet appareil, lu, changé et écrit sous son verrou, celui que prend le partage, pour qu’un changement déjà arrivé sur cet appareil soit gardé et dit. Deux appareils qui changent chacun un brouillon avant d’échanger ne sont pas fusionnés : le fichier voyage entier, le plus récent remplaçant l’autre, et un brouillon changé dans cette fenêtre qu’un échange a remplacé est dit, sa version gardée parmi les versions précédentes. **Émettre** est demandé avec la révision que l’éditeur a lue, et n’émet rien quand le fichier a bougé depuis. Un brouillon gardé ne prévient que les vues des factures : aucune autre donnée n’est relue, et le plan de la journée n’est pas refait ; une facture émise, payée ou autrement changée prévient aussi les liens entre les choses et la page Temps."
+
+#. item
+#: docs/guide/time.md:415
+msgid "**Countries**: one file of rules per country (`crates/sioul-core/data/invoice-presets/`), read by the same code: identifiers and their checks (a SIREN or SIRET by its Luhn key), what is required, VAT schemes and rates, legal lines with their EN 16931 subject codes, payment terms, dated thresholds."
+msgstr "**Les pays** : un fichier de règles par pays (`crates/sioul-core/data/invoice-presets/`), lu par le même code : les identifiants et leur vérification (un SIREN ou un SIRET par sa clé de Luhn), ce qui est exigé, les régimes et les taux de TVA, les mentions avec leurs codes de sujet EN 16931, les délais de paiement, les seuils datés."
+
+#. item
+#: docs/guide/time.md:416
+msgid "**Billed once**: the issued records list the sessions they bill, and a new invoice leaves out every session a record bills; each session also carries its invoice's number, a mark made again from the records before each issue; a credit note frees the sessions of the lines it cancels whole."
+msgstr "**Facturé une fois** : les enregistrements émis listent les séances qu’ils facturent, et une nouvelle facture laisse de côté toute séance qu’un enregistrement facture ; chaque séance porte aussi le numéro de sa facture, une marque refaite d’après les enregistrements avant chaque émission ; un avoir libère les séances des lignes qu’il annule en entier."
+
+#. item
+#: docs/guide/time.md:417
+msgid "**One numbering device**: a lease in the sharing folder (`leases/invoices/<device>.lease`, sealed like the records), renewed every ten minutes and alive for thirty, carrying the last number of each series, brought up to date right after each issue and when Sioul closes; another device acts only after 90 seconds of settling, and only while the other devices were heard from lately; the command line numbers only while its computer's window holds the lease, renewed within the last twenty minutes and never closed, by the same rules as the window ([Sharing](sharing.md#some-things-one-device-at-a-time))."
+msgstr "**Un seul appareil numérote** : un bail dans le dossier de partage (`leases/invoices/<appareil>.lease`, scellé comme les enregistrements), renouvelé toutes les dix minutes et valable trente, qui porte le dernier numéro de chaque série, mis à jour aussi juste après chaque émission et quand Sioul se ferme ; un autre appareil n’agit qu’après 90 secondes d’attente, et seulement si les autres appareils se sont manifestés récemment ; la ligne de commande ne numérote que tant que la fenêtre de son ordinateur tient le bail, renouvelé dans les vingt dernières minutes et jamais fermé, selon les mêmes règles que la fenêtre ([Le partage](sharing.md#some-things-one-device-at-a-time))."
+
+#. item
+#: docs/guide/time.md:418
+msgid "**The spreadsheets** (billable time, and `sioul invoices export`): RFC 4180 quoting; a cell starting with `=`, `+`, `-`, `@`, a tab or a carriage return gets a leading quote, so that a spreadsheet never runs it as a formula (CSV injection); `;` and a decimal comma in French."
+msgstr "**Les tableurs** (le temps facturable, et `sioul invoices export`) : les guillemets de la RFC 4180 ; une cellule qui commence par `=`, `+`, `-`, `@`, une tabulation ou un retour chariot reçoit une apostrophe devant, pour qu’un tableur ne l’exécute jamais comme une formule (injection CSV) ; `;` et la virgule décimale en français."
+
+#. item
+#: docs/guide/time.md:419
+msgid "**Sharing**: the **Time** part carries the time records, the running session and the day's reviews; **Drafts and invoices** carries the invoice records, their life files, their drafts and the series journals; **Projects and money** carries the client profiles (`sioul-clients.toml`), once every device's Sioul knows them. Each record is sealed with XChaCha20-Poly1305 under a key made from your passphrase with Argon2id (64 MiB, 3 passes) and kept in each device's keyring ([Sharing](sharing.md#what-it-protects-and-what-it-cannot-hide))."
+msgstr "**Le partage** : la partie **Temps** porte le temps noté, la séance en cours et les revues du jour ; **Brouillons et factures** porte les enregistrements des factures et ce qui leur arrive ensuite, leurs brouillons et les journaux des séries ; **Projets et argent** porte les fiches des clients (`sioul-clients.toml`), une fois que le Sioul de chaque appareil les connaît. Chaque enregistrement est scellé avec XChaCha20-Poly1305 sous une clé tirée de votre phrase de passe par Argon2id (64 Mio, 3 passes) et gardée dans le trousseau de chaque appareil ([Le partage](sharing.md#what-it-protects-and-what-it-cannot-hide))."
+
+#. item
+#: docs/guide/time.md:420
+msgid "**How long things take, in numbers**: y = ln(time spent ÷ first guess) on finished tasks; weights halve every 4.5 days; typed minutes weigh a quarter; pulled toward 1.1× until about nine tasks, and per area toward yours; robust to outliers (three scaled median deviations, held within ×8 and ÷8); each day keeps the 85th percentile of a seeded simulation as free time, at most a third of the day ([What a day holds](../dev/capacity.md))."
+msgstr "**Combien de temps prennent les choses, en chiffres** : y = ln(temps passé ÷ première estimation) sur les tâches finies ; les poids diminuent de moitié tous les 4,5 jours ; les minutes tapées pèsent un quart ; rapproché de 1,1× tant qu’il n’y a pas environ neuf tâches, et par domaine, de la vôtre ; robuste aux valeurs aberrantes (trois écarts médians mis à l’échelle, tenu entre ×8 et ÷8) ; chaque jour garde comme temps libre le 85e centile d’une simulation à graine, au plus un tiers de la journée ([les notes de conception, en anglais](../dev/capacity.md))."

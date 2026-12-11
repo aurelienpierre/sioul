@@ -1,0 +1,154 @@
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Sioul website\n"
+"Language: fr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#. front:description
+#: docs/guide/for-health-professionals.md:2
+msgctxt "front:description"
+msgid "Sioul for health professionals - your own admin (hours, professional mail, your booking service pinned as a site, your practice's time without names, your own papers and money), what Sioul does not hold for your patients, and where patients' data may go. A day lived with it, and what Sioul will not do."
+msgstr "Sioul pour les soignants : votre propre administratif (vos heures, vos courriels professionnels, votre service de rendez-vous épinglé comme un site, le temps de votre cabinet sans nom, vos propres papiers et votre argent), ce que Sioul ne garde pas pour vos patients, et où les données de vos patients peuvent aller. Une journée vécue avec lui, et ce que Sioul ne fera pas."
+
+#. heading
+#: docs/guide/for-health-professionals.md:5
+msgid "Sioul for health professionals: your own admin, and what Sioul does not hold"
+msgstr "Sioul pour les soignants : votre propre administratif, et ce que Sioul ne garde pas"
+
+#. paragraph
+#: docs/guide/for-health-professionals.md:7
+msgid "\"I care for patients all day; my own admin waits until the evening.\""
+msgstr "« Je soigne des patients toute la journée ; mon propre administratif attend le soir. »"
+
+#. paragraph
+#: docs/guide/for-health-professionals.md:9
+msgid "Sioul is for your own admin: your hours, your mail, your papers, your money, your own calls. This page says first what it does not hold for your patients, then strings the places it uses into one setup and one day; each step ends with the page that says the rest."
+msgstr "Sioul sert à votre propre administratif : vos heures, vos courriels, vos papiers, votre argent, vos propres appels. Cette page dit d’abord ce qu’il ne garde pas pour vos patients, puis relie les places qu’il utilise en une mise en place et une journée ; chaque étape finit par la page qui dit le reste."
+
+#. heading
+#: docs/guide/for-health-professionals.md:11
+msgid "What Sioul does not hold"
+msgstr "Ce que Sioul ne garde pas"
+
+#. item
+#: docs/guide/for-health-professionals.md:13
+msgid "**No patient's record in its window.** Sioul has no place yet in its window for a patient's file, care notes or history of appointments: keep them in your practice's software."
+msgstr "**Aucun dossier de patient dans sa fenêtre.** Sioul n’a pas encore de place dans sa fenêtre pour le dossier d’un patient, ses notes de soins ou l’historique de ses rendez-vous : gardez-les dans le logiciel de votre cabinet."
+
+#. item
+#: docs/guide/for-health-professionals.md:14
+msgid "**Health, in Sioul, is yours**: your meals, rests and nights, your own medicines. Never a patient's. [Health](health.md)"
+msgstr "**La santé, dans Sioul, est la vôtre** : vos repas, vos repos et vos nuits, vos propres médicaments. Jamais celle d’un patient. [La santé](health.md)"
+
+#. item
+#: docs/guide/for-health-professionals.md:15
+msgid "**Your notes, papers and letters are taken as yours**, about you alone, and stay ordinary files that other programs and your server read. Never write a patient's words there. [Yours, and your patients'](health-data.md#yours-and-your-patients)"
+msgstr "**Vos notes, vos papiers et vos lettres sont pris pour les vôtres**, sur vous seul, et restent des fichiers ordinaires que d’autres logiciels et votre serveur lisent. N’y écrivez jamais les mots d’un patient. [À vous, et à vos patients](health-data.md#yours-and-your-patients)"
+
+#. paragraph
+#: docs/guide/for-health-professionals.md:17
+msgid "**Wherever a server carries it, a patient's name is health data.** An appointment, a contact card or a message that names a patient is health data, and where you work the law may ask that whoever keeps it for you be certified to host it, even when Sioul seals it first: in France it does. Your calendar's and your mail's servers, and the folder that carries Sioul's sharing between your devices, are such places. [Health data and a certified host](health-data.md) says what counts, the rule in France, how to choose a host and how to set Sioul up with it, step by step. Where you work, check the law."
+msgstr "**Partout où un serveur le porte, le nom d’un patient est une donnée de santé.** Un rendez-vous, une fiche de contact ou un courriel qui nomme un patient est une donnée de santé, et là où vous exercez, la loi peut demander que qui la garde pour vous soit certifié pour l’héberger, même quand Sioul la scelle d’abord : en France, c’est le cas. Les serveurs de votre agenda et de vos courriels, et le dossier qui porte le partage de Sioul entre vos appareils, sont de tels endroits. [Données de santé et hébergeur certifié](health-data.md) dit ce qui compte, la règle en France, comment choisir un hébergeur et comment y régler Sioul, pas à pas. Là où vous exercez, vérifiez la loi."
+
+#. heading
+#: docs/guide/for-health-professionals.md:19
+msgid "Set it up, once"
+msgstr "La mise en place, une fois"
+
+#. item
+#: docs/guide/for-health-professionals.md:21
+msgid "**Your hours**: your consultations as working hours, and a time for your own admin (an afternoon, an evening). Work's mail waits for work hours, your admin's for its own. [Hours](hours.md)"
+msgstr "**Vos heures** : vos consultations comme heures de travail, et un moment pour vos propres démarches (un après-midi, un soir). Les courriels du travail attendent les heures de travail, ceux de vos démarches les leurs. [Les heures](hours.md)"
+
+#. item
+#: docs/guide/for-health-professionals.md:22
+msgid "**Your professional mail**, sorted and checked, its codes at once; it stays on your provider's server. A mailbox that receives patients' messages is hosting their data: choose its provider as the health-data page says, or keep patients out of ordinary mail. A draft you write in Sioul travels between your devices through Sioul's sharing. [Mail](mail.md), [Setting Sioul up with it](health-data.md#setting-sioul-up-with-it)"
+msgstr "**Vos courriels professionnels**, triés et vérifiés, leurs codes aussitôt ; ils restent sur le serveur de votre fournisseur. Une boîte qui reçoit les courriels de patients héberge leurs données : choisissez son fournisseur comme le dit la page sur les données de santé, ou gardez les patients hors des courriels ordinaires. Un brouillon écrit dans Sioul voyage entre vos appareils par le partage de Sioul. [Les courriels](mail.md), [Y régler Sioul](health-data.md#setting-sioul-up-with-it)"
+
+#. item
+#: docs/guide/for-health-professionals.md:23
+msgid "**Your booking service as a site.** **Sites ▸ Pin a site**, with its address (Doctolib is not among the usual sites): its web agenda opens in Sioul, logged in once, and its notifications wait for your hours. Its data stay with the service. [Sites](sites.md), [Notifications at your pace](sites.md#notifications-at-your-pace)"
+msgstr "**Votre service de rendez-vous comme un site.** **Sites ▸ Épingler un site**, avec son adresse (Doctolib n’est pas parmi les sites habituels) : son agenda en ligne s’ouvre dans Sioul, connecté une fois, et ses notifications attendent vos heures. Ses données restent chez le service. [Les sites](sites.md), [Les notifications à votre rythme](sites.md#notifications-at-your-pace)"
+
+#. item
+#: docs/guide/for-health-professionals.md:24
+msgid "**Your practice's time, without names.** If you want the plan to know when you consult: a repeating event \"Practice\" in your own agenda, busy, with no patient in it. Your admin's tasks then go around it. [Events](agenda.md#events)"
+msgstr "**Le temps de votre cabinet, sans nom.** Si vous voulez que le plan sache quand vous consultez : un événement qui se répète, « Cabinet », dans votre propre agenda, occupé, sans aucun patient dedans. Les tâches de vos démarches se placent alors autour. [Les événements](agenda.md#events)"
+
+#. item
+#: docs/guide/for-health-professionals.md:25
+msgid "**Your own papers and money**: diplomas, professional insurance, the practice's lease, your contributions' calls, as papers, contracts and budgets. [Papers](papers.md), [Budgets](budgets.md)"
+msgstr "**Vos propres papiers et votre argent** : diplômes, assurance professionnelle, bail du cabinet, appels de vos cotisations, en papiers, contrats et budgets. [Les papiers](papers.md), [Les budgets](budgets.md)"
+
+#. item
+#: docs/guide/for-health-professionals.md:26
+msgid "**Your own calls.** Patients' calls follow the usual rule for whoever calls; when you expect a call from a number you may not know, **Expecting a call** lets it ring. [Calls](calls.md#expecting-a-call)"
+msgstr "**Vos propres appels.** Les appels des patients suivent la règle habituelle pour qui appelle ; quand vous attendez l’appel d’un numéro que vous ne connaissez peut-être pas, **J’attends un appel** le laisse sonner. [Les appels](calls.md#expecting-a-call)"
+
+#. item
+#: docs/guide/for-health-professionals.md:27
+msgid "**AI agents**, if you connect one: what it reads goes to the company that runs its model. Keep closed what touches patients. [Setting Sioul up with it](health-data.md#setting-sioul-up-with-it), [Using an AI agent](ai-agent.md)"
+msgstr "**Les agents d’IA**, si vous en connectez un : ce qu’il lit va à l’entreprise qui fait tourner son modèle. Gardez fermé ce qui touche aux patients. [Y régler Sioul](health-data.md#setting-sioul-up-with-it), [Avec un agent d’IA](ai-agent.md)"
+
+#. heading
+#: docs/guide/for-health-professionals.md:29
+msgid "A day with Sioul"
+msgstr "Une journée avec Sioul"
+
+#. paragraph
+#: docs/guide/for-health-professionals.md:31
+msgid "Hélène, an invented physiotherapist with a practice of their own in Exempleville, keeps Thursday afternoon for their own admin."
+msgstr "Hélène, kinésithérapeute inventée avec son propre cabinet à Exempleville, garde le jeudi après-midi pour son propre administratif."
+
+#. item
+#: docs/guide/for-health-professionals.md:33
+msgid "**07:45**, before the first appointment. A code the bank's site sends comes at once; the rest of the mail waits, since the Porch opens with the working hours."
+msgstr "**7 h 45**, avant le premier rendez-vous. Un code que le site de la banque envoie arrive aussitôt ; le reste des courriels attend, puisque le Porche ouvre avec les heures de travail."
+
+#. item
+#: docs/guide/for-health-professionals.md:34
+msgid "**08:00–12:30.** The booking service, pinned in **Sites**, open beside the day; its notifications follow the hours set for it."
+msgstr "**8 h–12 h 30.** Le service de rendez-vous, épinglé dans **Sites**, ouvert à côté de la journée ; ses notifications suivent les heures réglées pour lui."
+
+#. item
+#: docs/guide/for-health-professionals.md:35
+msgid "**12:30.** Lunch, kept by the plan."
+msgstr "**12 h 30.** Le déjeuner, gardé par le plan."
+
+#. item
+#: docs/guide/for-health-professionals.md:36
+msgid "**14:00**, the admin afternoon. The Porch opens on the professional insurer's renewal; **Now** gives \"Renew the professional insurance\", with its reason."
+msgstr "**14 h**, l’après-midi de démarches. Le Porche ouvre sur le renouvellement de l’assureur professionnel ; **Maintenant** donne « Renouveler l’assurance professionnelle », avec sa raison."
+
+#. item
+#: docs/guide/for-health-professionals.md:37
+msgid "**19:00.** Nothing of the practice reaches Hélène."
+msgstr "**19 h.** Rien du cabinet n’atteint Hélène."
+
+#. heading
+#: docs/guide/for-health-professionals.md:39
+msgid "What Sioul will not do for you"
+msgstr "Ce que Sioul ne fera pas pour vous"
+
+#. item
+#: docs/guide/for-health-professionals.md:41
+msgid "Keep a patient's file, care notes, diagnoses, prescriptions or history of appointments in its window."
+msgstr "Garder dans sa fenêtre le dossier d’un patient, des notes de soins, des diagnostics, des ordonnances ou l’historique de ses rendez-vous."
+
+#. item
+#: docs/guide/for-health-professionals.md:42
+msgid "Connect to Doctolib or another booking service: it opens their site."
+msgstr "Se connecter à Doctolib ou à un autre service de rendez-vous : il ouvre leur site."
+
+#. item
+#: docs/guide/for-health-professionals.md:43
+msgid "Bill care acts, or hold a patient identity (INS), secure health messaging or a link to the health insurance: a practice's software does that."
+msgstr "Facturer des actes de soins, ou tenir une identité de patient (INS), une messagerie sécurisée de santé ou un lien avec l’Assurance maladie : le logiciel d’un cabinet le fait."
+
+#. item
+#: docs/guide/for-health-professionals.md:44
+msgid "Be certified, or check your host: a certification is a host's, never a program's. [What Sioul will not do](health-data.md#what-sioul-will-not-do-for-you)"
+msgstr "Être certifié, ou vérifier votre hébergeur : une certification est celle d’un hébergeur, jamais celle d’un logiciel. [Ce que Sioul ne fera pas](health-data.md#what-sioul-will-not-do-for-you)"

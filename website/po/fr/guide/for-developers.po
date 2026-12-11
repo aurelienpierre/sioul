@@ -1,0 +1,174 @@
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Sioul website\n"
+"Language: fr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#. front:description
+#: docs/guide/for-developers.md:2
+msgctxt "front:description"
+msgid "Sioul for developers - GitHub's issues and pull requests as tasks in your plan, what GitHub owns and what stays yours, a project per repository with its mail tied to each task, notes that document the work, and a day lived with it. What Sioul will not do, and what is not there yet."
+msgstr "Sioul pour les développeurs : les tickets et les pull requests de GitHub en tâches dans votre plan, ce qui est à GitHub et ce qui reste à vous, un projet par dépôt avec ses courriels liés à chaque tâche, des notes qui documentent le travail, et une journée vécue avec lui. Ce que Sioul ne fera pas, et ce qui n’existe pas encore."
+
+#. heading
+#: docs/guide/for-developers.md:5
+msgid "Sioul for developers"
+msgstr "Sioul pour les développeurs"
+
+#. paragraph
+#: docs/guide/for-developers.md:7
+msgid "\"My work comes as issues and pull requests, its news as mail, and what I learn ends up nowhere.\""
+msgstr "« Mon travail arrive en tickets et en pull requests, ses nouvelles en courriels, et ce que j’apprends ne finit nulle part. »"
+
+#. paragraph
+#: docs/guide/for-developers.md:9
+msgid "Sioul brings the issues and pull requests that are yours as tasks, in the same plan as the rest of your work, ties GitHub's mail to them, and keeps your notes beside them. It reads GitHub and never writes to it. This page strings the places that do it into one setup and one day; each step ends with the page that says the rest."
+msgstr "Sioul apporte en tâches les tickets et les pull requests qui sont à vous, dans le même plan que le reste de votre travail, y lie les courriels de GitHub, et garde vos notes à côté. Il lit GitHub et n’y écrit jamais. Cette page relie les places qui le font en une mise en place et une journée ; chaque étape finit par la page qui dit le reste."
+
+#. heading
+#: docs/guide/for-developers.md:11
+msgid "Set it up, once"
+msgstr "La mise en place, une fois"
+
+#. item
+#: docs/guide/for-developers.md:13
+msgid "**The GitHub extension, with a token that reads.** In **Settings ▸ Extensions**, GitHub's line: **Enable**, then **Sign in…**. **Make one on github.com** opens GitHub's page with its rights filled in (issues, pull requests and metadata, read only, for a year); choose the repositories, all of yours or some, make the token, and paste it into Sioul's form. It stays in your system's keyring. When it ends, GitHub refuses it, Sioul says so, and a new one goes in the same place. If you used Sioul's own GitHub connector (Sioul 0.1.0), **Enable** moves your list and your token, binding the same tasks rather than copying them. [Extensions](settings.md#extensions)"
+msgstr "**L’extension GitHub, avec un jeton qui lit.** Dans **Réglages ▸ Extensions**, la ligne de GitHub : **Activer**, puis **Se connecter…**. **En créer un sur github.com** ouvre la page de GitHub avec ses droits remplis (tickets, pull requests et métadonnées, en lecture seule, pour un an) ; choisissez les dépôts, tous les vôtres ou certains, créez le jeton, et collez-le dans le formulaire de Sioul. Il reste dans le trousseau de votre système. Quand il prend fin, GitHub le refuse, Sioul le dit, et un nouveau va au même endroit. Si vous utilisiez le connecteur GitHub propre à Sioul (Sioul 0.1.0), **Activer** déplace votre liste et votre jeton, en reliant les mêmes tâches au lieu de les copier. [Extensions](settings.md#extensions)"
+
+#. item
+#: docs/guide/for-developers.md:14
+msgid "**What comes.** Four sets, each brought only when you give it a task list on the extension's line: **Assigned to you**, **Reviews asked of you**, **Opened by you**, **Mentioning you**; a set without a list stays **Not brought**. They are refreshed with the other extensions, and soon after GitHub's own notification mail arrives. A list counts as work if you set it so: its tasks then come in your working hours."
+msgstr "**Ce qui arrive.** Quatre ensembles, chacun apporté seulement quand vous lui donnez une liste de tâches sur la ligne de l’extension : **Qui vous sont attribués**, **Relectures qui vous sont demandées**, **Ouverts par vous**, **Qui vous mentionnent** ; un ensemble sans liste reste **Pas apporté**. Ils sont mis à jour avec les autres extensions, et peu après l’arrivée des courriels de notification de GitHub. Une liste compte comme du travail si vous la réglez ainsi : ses tâches viennent alors à vos heures de travail."
+
+#. item
+#: docs/guide/for-developers.md:15
+msgid "**A project per repository**, or per client: on the project's page, **Mail that comes here by itself** ▸ **Add a route**, with the repository's name in **Words in the subject** (`fernhill-site`). The repository's new tasks go into that project, and so does GitHub's mail about it. [Mail that comes here by itself](projects.md#mail-that-comes-here-by-itself)"
+msgstr "**Un projet par dépôt**, ou par client : sur la page du projet, **Les courriels qui arrivent ici tout seuls** ▸ **Ajouter une règle**, avec le nom du dépôt dans **Mots dans le sujet** (`fernhill-site`). Les nouvelles tâches du dépôt vont dans ce projet, et les courriels de GitHub sur lui aussi. [Les courriels qui arrivent ici tout seuls](projects.md#mail-that-comes-here-by-itself)"
+
+#. item
+#: docs/guide/for-developers.md:16
+msgid "**Look, or plan.** In Agenda ⚙ ▸ **Your agendas**, the GitHub list's **Details…** has **Its tasks in your plan**: on, its tasks take time in your plan like any other; unticked, they stay on the Tasks page to look at, and take no time in **Now**, the Day or the Week. [Several agendas](agenda.md#several-agendas)"
+msgstr "**Regarder, ou planifier.** Dans Agenda ⚙ ▸ **Vos agendas**, les **Détails…** de la liste GitHub ont **Ses tâches dans votre plan** : activé, ses tâches prennent du temps dans votre plan comme les autres ; décoché, elles restent sur la page Tâches pour être regardées, et ne prennent aucun temps dans **Maintenant**, la Journée ou la Semaine. [Plusieurs agendas](agenda.md#several-agendas)"
+
+#. heading
+#: docs/guide/for-developers.md:18
+msgid "What GitHub owns, and what stays yours"
+msgstr "Ce qui est à GitHub, et ce qui reste à vous"
+
+#. item
+#: docs/guide/for-developers.md:20
+msgid "**GitHub's**: the title and the link, written again when they change; whether it is open. Closed there, it is done here (dropped when closed as not planned or a duplicate); reopened there, it comes back."
+msgstr "**À GitHub** : le titre et le lien, réécrits quand ils changent ; s’il est ouvert. Fermé là-bas, il est fait ici (abandonné quand il est fermé comme non prévu ou comme doublon) ; rouvert là-bas, il revient."
+
+#. item
+#: docs/guide/for-developers.md:21
+msgid "**Yours**: a date, a length, steps, a kind, a project, notes, a list to tick. They stay through GitHub's changes. A task you marked done or dropped here stays so while it stays open there."
+msgstr "**À vous** : une date, une durée, des étapes, un type, un projet, des notes, une liste à cocher. Ils restent malgré les changements de GitHub. Une tâche que vous avez marquée faite ou abandonnée ici le reste tant qu’elle reste ouverte là-bas."
+
+#. item
+#: docs/guide/for-developers.md:22
+msgid "**No longer yours** (unassigned, the review given): it is dropped here once, never deleted, and never disappears without a trace."
+msgstr "**Plus à vous** (plus attribué, la relecture donnée) : il est abandonné ici une fois, jamais supprimé, et ne disparaît jamais sans trace."
+
+#. item
+#: docs/guide/for-developers.md:23
+msgid "**Its mail**: GitHub's notification mail about an issue that is yours is tied to its task, and to that task's project, as it arrives. Mail about an issue that is not yours makes nothing. The reply address GitHub puts in a notification, which would post as you, is never shown."
+msgstr "**Ses courriels** : les courriels de notification de GitHub sur un ticket qui est à vous sont liés à sa tâche, et au projet de cette tâche, à leur arrivée. Un courriel sur un ticket qui n’est pas à vous ne crée rien. L’adresse de réponse que GitHub met dans une notification, qui publierait en votre nom, n’est jamais montrée."
+
+#. heading
+#: docs/guide/for-developers.md:25
+msgid "Notes that document the work"
+msgstr "Des notes qui documentent le travail"
+
+#. item
+#: docs/guide/for-developers.md:27
+msgid "**From a task**: its card's **Add ▾ ▸ A note** makes a note tied to the task and its project. [A task, open](tasks.md#a-task-open)"
+msgstr "**Depuis une tâche** : **Ajouter ▾ ▸ Une note**, sur sa carte, crée une note liée à la tâche et à son projet. [Une tâche, ouverte](tasks.md#a-task-open)"
+
+#. item
+#: docs/guide/for-developers.md:28
+msgid "**Plain Markdown**, in your notes folder: an Obsidian vault or Nextcloud Notes' folder as it is, `[[links]]` and `#tags` included. A note shows what is tied to it, and its tasks open from it. [Notes](notes.md)"
+msgstr "**Du Markdown simple**, dans votre dossier de notes : un coffre Obsidian ou le dossier de Nextcloud Notes tel quel, `[[liens]]` et `#étiquettes` compris. Une note montre ce qui lui est lié, et ses tâches s’ouvrent depuis elle. [Les notes](notes.md)"
+
+#. item
+#: docs/guide/for-developers.md:29
+msgid "**A checklist in a note** (\"Release 2.3\": `- [ ] Changelog`, `- [ ] Tag`) ticks as you read it; a line not ticked is one click from a task, **Make it a task**, tied to its note. [Reading and writing](notes.md#reading-and-writing)"
+msgstr "**Une liste à cocher dans une note** (« Version 2.3 » : `- [ ] Changelog`, `- [ ] Tag`) se coche pendant que vous la lisez ; une ligne non cochée est à un clic d’une tâche, **En faire une tâche**, liée à sa note. [Lire et écrire](notes.md#reading-and-writing)"
+
+#. heading
+#: docs/guide/for-developers.md:31
+msgid "A day with Sioul"
+msgstr "Une journée avec Sioul"
+
+#. paragraph
+#: docs/guide/for-developers.md:33
+msgid "Sacha, who maintains an invented free library and works for one client, in the invented town of Exempleville."
+msgstr "Sacha, qui maintient une bibliothèque libre inventée et travaille pour un client, dans la ville inventée d’Exempleville."
+
+#. item
+#: docs/guide/for-developers.md:35
+msgid "**09:00.** **Now**: \"Review: fix the date parser (#88)\", asked by a co-maintainer, in the library's project; why it comes now, about 30 minutes. **Start**."
+msgstr "**9 h.** **Maintenant** : « Relecture : corriger l’analyse des dates (#88) », demandée par une personne qui maintient le projet avec Sacha, dans le projet de la bibliothèque ; pourquoi elle vient maintenant, à peu près 30 minutes. **Commencer**."
+
+#. item
+#: docs/guide/for-developers.md:36
+msgid "**09:40.** Merged on GitHub. At the next round, thirty minutes later at most, the task is done here; its mail stays tied to it."
+msgstr "**9 h 40.** Fusionnée sur GitHub. Au tour suivant, trente minutes plus tard au plus, la tâche est faite ici ; ses courriels lui restent liés."
+
+#. item
+#: docs/guide/for-developers.md:37
+msgid "**10:00.** \"Release 2.3\" is a bigger task with steps; its note \"Release 2.3 checklist\" opens from its card, and its boxes tick as Sacha goes."
+msgstr "**10 h.** « Version 2.3 » est une tâche plus grande, avec des étapes ; sa note « Liste de la version 2.3 » s’ouvre depuis sa carte, et ses cases se cochent au fil du travail."
+
+#. item
+#: docs/guide/for-developers.md:38
+msgid "**14:00.** An issue closed on GitHub as not planned: dropped here, with nothing to answer."
+msgstr "**14 h.** Un ticket fermé sur GitHub comme non prévu : abandonné ici, sans rien à répondre."
+
+#. item
+#: docs/guide/for-developers.md:39
+msgid "**17:00.** **Work done for today**: the GitHub list waits for tomorrow's working hours."
+msgstr "**17 h.** **Travail fini pour aujourd’hui** : la liste GitHub attend les heures de travail de demain."
+
+#. heading
+#: docs/guide/for-developers.md:41
+msgid "What Sioul will not do for you"
+msgstr "Ce que Sioul ne fera pas pour vous"
+
+#. item
+#: docs/guide/for-developers.md:43
+msgid "Write anything to GitHub: no comment, label, close or merge."
+msgstr "Écrire quoi que ce soit sur GitHub : ni commentaire, ni étiquette, ni fermeture, ni fusion."
+
+#. item
+#: docs/guide/for-developers.md:44
+msgid "Read your code or your CI."
+msgstr "Lire votre code ou votre intégration continue."
+
+#. item
+#: docs/guide/for-developers.md:45
+msgid "Reach GitLab, Codeberg or a GitHub Enterprise Server."
+msgstr "Atteindre GitLab, Codeberg ou un serveur GitHub Enterprise."
+
+#. heading
+#: docs/guide/for-developers.md:47
+msgid "Not there yet"
+msgstr "Pas encore là"
+
+#. item
+#: docs/guide/for-developers.md:49
+msgid "**Tried for real**: Sioul's GitHub list was tested against a stand-in of GitHub's interface only, never against GitHub itself nor with real notification mail."
+msgstr "**Essayé pour de vrai** : la liste GitHub de Sioul n’a été essayée que sur une imitation de l’interface de GitHub, jamais sur GitHub lui-même ni avec de vrais courriels de notification."
+
+#. item
+#: docs/guide/for-developers.md:50
+msgid "**GitHub's notifications as such**: they come by mail; Sioul reads none from GitHub's own list of them."
+msgstr "**Les notifications de GitHub en tant que telles** : elles arrivent par courriel ; Sioul n’en lit aucune dans la liste que tient GitHub."
+
+#. item
+#: docs/guide/for-developers.md:51
+msgid "**The people of your threads** as contacts."
+msgstr "**Les personnes de vos fils de discussion** en contacts."

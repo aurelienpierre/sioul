@@ -1,0 +1,1047 @@
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Sioul website\n"
+"Language: fr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#. front:description
+#: docs/guide/hours.md:2
+msgctxt "front:description"
+msgid "Hours in Sioul - working hours and hours for your own admin, set in advance; leisure every other time; meals and sleep set beside them; each address, site, budget and task tied to them; what each of your devices is for, and what comes forward on it when; quiet time, Work now, Reachable, do not disturb and \"Work until tonight\"."
+msgstr "Les heures dans Sioul – heures de travail et heures pour vos démarches, réglées à l’avance ; les loisirs tout le reste du temps ; les repas et le sommeil réglés à côté ; chaque adresse, site, budget et tâche y est rattaché ; à quoi sert chacun de vos appareils, et ce qui y arrive quand ; le calme, « Travailler maintenant », « Joignable », « Ne pas déranger » et « Travailler jusqu’à ce soir »."
+
+#. heading
+#: docs/guide/hours.md:5
+msgid "Hours: work, your admin, leisure, meals, sleep"
+msgstr "Les heures : travail, démarches, loisirs, repas, sommeil"
+
+#. paragraph
+#: docs/guide/hours.md:7
+msgid "Two questions decide what Sioul brings forward, and they are kept apart:"
+msgstr "Deux questions décident de ce que Sioul met en avant, et elles restent séparées :"
+
+#. item
+#: docs/guide/hours.md:9
+msgid "**Who may reach you, and when**: six circles of people (Always through, Safe, Your contacts, Restricted, Everyone else, Blocked), and what each does at each time, for mail and for messages; calls are set for each phone, in Settings ▸ Devices ([What reaches you, and when](notifications.md#by-person))."
+msgstr "**Qui peut vous joindre, et quand** : six cercles de personnes (Passent toujours, Sûrs, Vos contacts, Restreints, Tous les autres, Bloqués), et ce que fait chacun à chaque moment, pour les courriels et pour les messages ; les appels se règlent pour chaque téléphone, dans Paramètres ▸ Appareils ([Ce qui vous joint, et quand](notifications.md#by-person))."
+
+#. item
+#: docs/guide/hours.md:10
+msgid "**What a thing is for, and whether now is for it**: this page."
+msgstr "**À quoi sert une chose, et si ce moment est fait pour elle** : cette page."
+
+#. paragraph
+#: docs/guide/hours.md:12
+msgid "They meet in one place, mail: everyone's mail comes when their row lets it, and a notification tells it only while the address it came to is for what now is for. Your safe senders' mail to an address for another time shows on the Porch meanwhile, and is told when that address's hours begin; the others' (your contacts, restricted, everyone else) waits until then. Your Always through people's mail is told to any address, and everyone's while you are Reachable. An address with nothing ticked keeps your safe senders' times: only the others' mail waits for work's hours. Calls and other apps' messages follow their own rows alone. Mail you send yourself shows at once, and the codes and links you just asked a site for come at once."
+msgstr "Elles se rejoignent en un point, les courriels : ceux de chacun viennent quand leur ligne les laisse, et une notification ne les dit que tant que l’adresse où ils arrivent est faite pour le moment présent. Les courriels de vos expéditeurs sûrs à une adresse faite pour un autre moment s’affichent en attendant sur le Porche, et sont notifiés quand les heures de cette adresse commencent ; ceux des autres (vos contacts, les restreints, tous les autres) attendent jusque-là. Ceux des personnes qui passent toujours sont notifiés à n’importe quelle adresse, et ceux de tous pendant Joignable. Une adresse sans rien de coché garde les moments de vos expéditeurs sûrs : seuls les courriels des autres attendent les heures du travail. Les appels et les messages des autres applications suivent leurs propres lignes, seules. Les courriels que vous vous envoyez s’affichent tout de suite, et les codes et liens que vous venez de demander à un site arrivent tout de suite."
+
+#. paragraph
+#: docs/guide/hours.md:14
+msgid "This is a matter of health before it is a filter. Work that reaches the evening keeps people from recovering, and the risk is highest for those who work from home or for themselves, for whom nothing else marks the end of the day. Admin spread over every evening weighs too, even when nobody is working."
+msgstr "C’est une question de santé avant d’être un filtre. Le travail qui atteint la soirée empêche de récupérer, et le risque est le plus fort pour les personnes qui travaillent chez elles ou à leur compte, pour qui rien d’autre ne marque la fin de la journée. Des démarches étalées sur toutes les soirées pèsent aussi, même pour qui ne travaille pas."
+
+#. heading
+#: docs/guide/hours.md:16
+msgid "What each thing is for"
+msgstr "À quoi sert chaque chose"
+
+#. paragraph
+#: docs/guide/hours.md:18
+msgid "A source or a task is for **work**, for **your admin** (bills, letters, offices, health errands), or for **leisure** (friends, family, chats, what you enjoy). These are switches, not a single choice: an address for everything personal is for admin and leisure; a freelancer's bank account, used for both, is for work and admin; a chat used with colleagues and with friends is for both."
+msgstr "Une source ou une tâche sert au **travail**, à **vos démarches** (factures, courriers, organismes, courses de santé), ou aux **loisirs** (amis, famille, discussions, ce qui vous plaît). Ce sont des interrupteurs, pas un choix unique : une adresse pour tout ce qui est personnel sert aux démarches et aux loisirs ; le compte bancaire d’une activité indépendante, utilisé pour les deux, sert au travail et aux démarches ; un site de discussion utilisé avec des collègues et avec des amis sert aux deux."
+
+#. cell
+#: docs/guide/hours.md:20
+msgctxt "table: Thing"
+msgid "Thing"
+msgstr "Élément"
+
+#. cell
+#: docs/guide/hours.md:20
+msgctxt "table: Thing"
+msgid "Where you say what it is for"
+msgstr "Où dire à quoi il sert"
+
+#. cell
+#: docs/guide/hours.md:20
+msgctxt "table: Thing"
+msgid "When you have not said"
+msgstr "Si vous ne l’avez pas dit"
+
+#. cell
+#: docs/guide/hours.md:22
+msgctxt "column: Thing"
+msgid "A mail address"
+msgstr "Une adresse électronique"
+
+#. cell
+#: docs/guide/hours.md:22
+msgctxt "column: Where you say what it is for"
+msgid "on its card in [Accounts](accounts.md#a-mail-address): **What this address is for**"
+msgstr "sur sa fiche dans [Comptes](accounts.md#a-mail-address) : **À quoi sert cette adresse**"
+
+#. cell
+#: docs/guide/hours.md:22
+msgctxt "column: When you have not said"
+msgid "work: an address you did not classify never reaches your evenings"
+msgstr "le travail : une adresse que vous n’avez pas classée n’atteint jamais vos soirées"
+
+#. cell
+#: docs/guide/hours.md:23
+msgctxt "column: Thing"
+msgid "A budget"
+msgstr "Un budget"
+
+#. cell
+#: docs/guide/hours.md:23
+msgctxt "column: Where you say what it is for"
+msgid "its form: **For**, its boxes Work, Your admin, Leisure"
+msgstr "son formulaire : **Pour**, ses cases Travail, Vos démarches, Loisirs"
+
+#. cell
+#: docs/guide/hours.md:23
+msgctxt "column: When you have not said"
+msgid "your admin"
+msgstr "vos démarches"
+
+#. cell
+#: docs/guide/hours.md:24
+msgctxt "column: Thing"
+msgid "An agenda"
+msgstr "Un agenda"
+
+#. cell
+#: docs/guide/hours.md:24
+msgctxt "column: Where you say what it is for"
+msgid "Agenda ⚙ ▸ **Your agendas**: **For**"
+msgstr "Agenda ⚙ ▸ **Vos agendas** : **Pour**"
+
+#. cell
+#: docs/guide/hours.md:24
+msgctxt "column: When you have not said"
+msgid "work, on an account you said is only for work; else your admin and leisure"
+msgstr "le travail, sur un compte que vous avez dit réservé au travail ; sinon vos démarches et les loisirs"
+
+#. cell
+#: docs/guide/hours.md:25
+msgctxt "column: Thing"
+msgid "A site"
+msgstr "Un site"
+
+#. cell
+#: docs/guide/hours.md:25
+msgctxt "column: Where you say what it is for"
+msgid "its menu: **For**"
+msgstr "son menu : **Pour**"
+
+#. cell
+#: docs/guide/hours.md:25
+msgctxt "column: When you have not said"
+msgid "by its type: secure mailboxes and client areas are admin; chats, social networks and dating are leisure; video calls and other sites are admin and leisure"
+msgstr "selon son type : messageries sécurisées et espaces clients vont aux démarches ; discussions, réseaux sociaux et rencontres aux loisirs ; appels vidéo et autres sites aux démarches et aux loisirs"
+
+#. cell
+#: docs/guide/hours.md:26
+msgctxt "column: Thing"
+msgid "A task"
+msgstr "Une tâche"
+
+#. cell
+#: docs/guide/hours.md:26
+msgctxt "column: Where you say what it is for"
+msgid "its panel: **For**"
+msgstr "son panneau : **Pour**"
+
+#. cell
+#: docs/guide/hours.md:26
+msgctxt "column: When you have not said"
+msgid "by its tags and project: what its project says (having a client or not says nothing), work's (a task an extension brought as work, such as GitHub's, the categories you call work), leisure's (joy, family, friends…), both admin and leisure for personal ones (health); a task that says nothing, in a project that says nothing or in no project at all, counts for every area: it comes at any hours and shows in every view, whatever its filters"
+msgstr "selon ses étiquettes et son projet : ce que dit son projet (avoir un client ou non n’en dit rien), le travail (une tâche qu’une extension a apportée comme du travail, comme celles de GitHub, les catégories que vous appelez travail), les loisirs (joy, famille, amis…), démarches et loisirs à la fois pour les personnelles (santé) ; une tâche qui ne dit rien, dans un projet qui ne dit rien ou dans aucun projet, compte pour tous les domaines : elle vient à toute heure et s’affiche dans chaque vue, quels que soient ses filtres"
+
+#. paragraph
+#: docs/guide/hours.md:28
+msgid "Mail addresses are the one place nothing is guessed for you: saying what each address is for is what separates a business address from a personal one."
+msgstr "Les adresses électroniques sont le seul endroit où rien n’est deviné à votre place : dire à quoi sert chaque adresse, c’est ce qui sépare une adresse professionnelle d’une adresse personnelle."
+
+#. heading
+#: docs/guide/hours.md:30
+msgid "Five times"
+msgstr "Cinq moments"
+
+#. paragraph
+#: docs/guide/hours.md:32
+msgid "Now is always one of five times:"
+msgstr "Le moment présent est toujours l’un de ces cinq :"
+
+#. cell
+#: docs/guide/hours.md:34
+msgctxt "table: Time"
+msgid "Time"
+msgstr "Moment"
+
+#. cell
+#: docs/guide/hours.md:34
+msgctxt "table: Time"
+msgid "What it is"
+msgstr "Ce que c’est"
+
+#. cell
+#: docs/guide/hours.md:34
+msgctxt "table: Time"
+msgid "Where it is set"
+msgstr "Où il se règle"
+
+#. cell
+#: docs/guide/hours.md:36
+msgctxt "column: Time"
+msgid "**Work**"
+msgstr "**Travail**"
+
+#. cell
+#: docs/guide/hours.md:36
+msgctxt "column: What it is"
+msgid "your working hours, and the work you ask for outside them (**Work now**, **Work half an hour more** and the like, **Work until tonight**)"
+msgstr "vos heures de travail, et le travail que vous demandez en dehors (**Travailler maintenant**, **Travailler encore une demi-heure** et les autres, **Travailler jusqu’à ce soir**)"
+
+#. cell
+#: docs/guide/hours.md:36 docs/guide/hours.md:37
+msgctxt "column: Where it is set"
+msgid "[Settings ▸ Hours](settings.md#hours)"
+msgstr "[Paramètres ▸ Heures](settings.md#hours)"
+
+#. cell
+#: docs/guide/hours.md:37
+msgctxt "column: Time"
+msgid "**Admin**"
+msgstr "**Démarches**"
+
+#. cell
+#: docs/guide/hours.md:37
+msgctxt "column: What it is"
+msgid "your hours for your admin"
+msgstr "vos heures pour vos démarches"
+
+#. cell
+#: docs/guide/hours.md:38
+msgctxt "column: Time"
+msgid "**Meals**"
+msgstr "**Repas**"
+
+#. cell
+#: docs/guide/hours.md:38
+msgctxt "column: What it is"
+msgid "each meal, from getting it ready to its end"
+msgstr "chaque repas, de sa préparation à sa fin"
+
+#. cell
+#: docs/guide/hours.md:38 docs/guide/hours.md:39
+msgctxt "column: Where it is set"
+msgid "[Settings ▸ Hours](settings.md#hours), [Meals, rest and sleep](health.md#meals-rest-and-sleep)"
+msgstr "[Paramètres ▸ Heures](settings.md#hours), [Repas, repos et sommeil](health.md#meals-rest-and-sleep)"
+
+#. cell
+#: docs/guide/hours.md:39
+msgctxt "column: Time"
+msgid "**Sleep**"
+msgstr "**Sommeil**"
+
+#. cell
+#: docs/guide/hours.md:39
+msgctxt "column: What it is"
+msgid "the night, from winding down to waking; each nap, with its minutes to come back"
+msgstr "la nuit, du moment de se détendre au réveil ; chaque sieste, avec ses minutes pour revenir"
+
+#. cell
+#: docs/guide/hours.md:40
+msgctxt "column: Time"
+msgid "**Leisure**"
+msgstr "**Loisirs**"
+
+#. cell
+#: docs/guide/hours.md:40
+msgctxt "column: What it is"
+msgid "every other time: evenings, days without hours, time off, the rest of a day closed with **Work done for today**"
+msgstr "tout le reste du temps : les soirées, les jours sans heures, les congés, le reste d’une journée close avec **Travail fini pour aujourd’hui**"
+
+#. cell
+#: docs/guide/hours.md:40
+msgctxt "column: Where it is set"
+msgid "nothing to set"
+msgstr "rien à régler"
+
+#. paragraph
+#: docs/guide/hours.md:42
+msgid "**When they overlap**, sleep comes first, then meals, then the hours: lunch inside your working hours is a meal while it lasts; **Work four hours more** running into the night leaves the night to sleep. Working and admin hours may overlap: then what each brings comes, all together."
+msgstr "**Quand ils se chevauchent**, le sommeil passe d’abord, puis les repas, puis les heures : un déjeuner pendant vos heures de travail est un repas tant qu’il dure ; **Travailler encore quatre heures** qui déborde sur la nuit laisse la nuit au sommeil. Les heures de travail et de démarches peuvent se chevaucher : ce que chacune apporte vient alors, tout ensemble."
+
+#. paragraph
+#: docs/guide/hours.md:44
+msgid "The hour before bed is sleep's: Health keeps it free, and nothing should keep the mind going then. The night's own notice still comes at its start, to say the night begins."
+msgstr "L’heure avant le coucher appartient au sommeil : la Santé la garde libre, et rien ne devrait alors faire tourner la tête. L’avis propre à la nuit vient quand même à son début, pour dire que la nuit commence."
+
+#. heading
+#: docs/guide/hours.md:46
+msgid "The hours"
+msgstr "Les heures"
+
+#. paragraph
+#: docs/guide/hours.md:48
+msgid "In [Settings ▸ Hours](settings.md#hours), two weeks: **Working hours** and **Hours for your admin**. Each day of each is on or off, with one range of hours or several (09:00–12:00 and 14:00–17:00, a lunch between). **Vacations and holidays**, below them, takes your vacations and sick leave, and the calendars of public or school holidays you subscribe to ([below](#vacations-and-holidays)). There is no leisure to set: it is every other time. Between the two, **Meals, rest and sleep** sets your usual meals, naps and night ([Health](health.md#meals-rest-and-sleep) says what they do)."
+msgstr "Dans [Paramètres ▸ Heures](settings.md#hours), deux semaines : **Heures de travail** et **Heures pour vos démarches**. Chaque jour de chacune est actif ou non, avec une plage horaire ou plusieurs (09:00–12:00 et 14:00–17:00, un déjeuner entre les deux). **Vacances et jours fériés**, en dessous, prend vos vacances et vos arrêts maladie, et les agendas de jours fériés ou de vacances scolaires auxquels vous êtes abonné ([plus bas](#vacations-and-holidays)). Il n’y a pas de loisirs à régler : c’est tout le reste du temps. Entre les deux, **Repas, repos et sommeil** règle vos repas, siestes et nuit habituels ([Santé](health.md#meals-rest-and-sleep) dit ce qu’ils font)."
+
+#. heading
+#: docs/guide/hours.md:50
+msgid "Vacations and holidays"
+msgstr "Vacances et jours fériés"
+
+#. paragraph
+#: docs/guide/hours.md:52
+msgid "[Settings ▸ Hours](settings.md#hours) ▸ **Vacations and holidays**:"
+msgstr "[Paramètres ▸ Heures](settings.md#hours) ▸ **Vacances et jours fériés** :"
+
+#. item
+#: docs/guide/hours.md:54
+msgid "**Your vacations**: from a day to another, each typed as 2026-12-24, with a word on them and a kind: a vacation, sick leave, or something else. **Add** keeps the period; **×** on its line takes it away. What you typed before stays as it was."
+msgstr "**Vos vacances** : d’un jour à un autre, chacun tapé comme 2026-12-24, avec un mot dessus et un type : des vacances, un arrêt maladie, ou autre chose. **Ajouter** garde la période ; **×**, sur sa ligne, l’enlève. Ce que vous aviez déjà saisi reste tel quel."
+
+#. item
+#: docs/guide/hours.md:55
+msgid "**Calendars of holidays**: each calendar of public or school holidays you subscribed to ([Calendars by their address](agenda.md#calendars-by-their-address)), with one box to tick, **its days count as my days off**. Public holidays count unless you untick it; school holidays do not, unless you tick it (a parent who stays home with the children, a teacher)."
+msgstr "**Agendas de vacances et de jours fériés** : chaque agenda de jours fériés ou de vacances scolaires auquel vous êtes abonné ([Les agendas par leur adresse](agenda.md#calendars-by-their-address)), avec une case à cocher, **ses jours comptent comme mes jours sans travail**. Les jours fériés comptent, sauf si vous la décochez ; les vacances scolaires non, sauf si vous la cochez (un parent qui reste avec les enfants, un enseignant)."
+
+#. item
+#: docs/guide/hours.md:56
+msgid "**Subscribe to a calendar of holidays…** opens the Agenda's settings at the form, with the official calendars of holidays ready, your country's first: for France, public holidays by territory and school holidays by zone; for the United Kingdom, the bank holidays of each nation."
+msgstr "**S’abonner à un agenda de vacances…** ouvre les réglages de l’Agenda sur le formulaire, avec les agendas officiels de jours fériés et de vacances prêts, ceux de votre pays d’abord : pour la France, les jours fériés par territoire et les vacances scolaires par zone ; pour le Royaume-Uni, les jours fériés de chaque nation."
+
+#. paragraph
+#: docs/guide/hours.md:58
+msgid "A day that counts as a day off is one everywhere: leisure all day, nothing planned in it, \"two working days before\" skips it, work's reminders wait until work comes back, and the agenda shades it. Each device knows the holidays from its own copy of the calendar: one that has not read it yet does not know them, and its line says so."
+msgstr "Un jour qui compte comme jour sans travail l’est partout : loisirs toute la journée, rien de prévu dedans, « deux jours ouvrés avant » le saute, les rappels du travail attendent son retour, et l’agenda le grise. Chaque appareil connaît les jours fériés par sa propre copie de l’agenda : celui qui ne l’a pas encore lu ne les connaît pas, et sa ligne le dit."
+
+#. paragraph
+#: docs/guide/hours.md:60
+msgid "Leisure set as hours by an earlier Sioul (its \"free time\") is left in your settings, untouched, and no longer counts. **Free time** is now a pause you take, whatever the hour: see [Pauses](pauses.md)."
+msgstr "Les loisirs réglés en heures par un Sioul plus ancien (son « temps libre ») restent dans vos paramètres, intacts, et ne comptent plus. Le **temps libre** est maintenant une pause que vous prenez, quelle que soit l’heure : voir [Les pauses](pauses.md)."
+
+#. cell
+#: docs/guide/hours.md:62
+msgctxt "table: Now"
+msgid "Now"
+msgstr "Maintenant"
+
+#. cell
+#: docs/guide/hours.md:62
+msgctxt "table: Now"
+msgid "What comes forward"
+msgstr "Ce qui vient en avant"
+
+#. cell
+#: docs/guide/hours.md:62
+msgctxt "table: Now"
+msgid "What waits"
+msgstr "Ce qui attend"
+
+#. cell
+#: docs/guide/hours.md:64
+msgctxt "column: Now"
+msgid "Work"
+msgstr "Travail"
+
+#. cell
+#: docs/guide/hours.md:64
+msgctxt "column: What comes forward"
+msgid "work; your admin too, until admin has hours of its own; a call to an office, always"
+msgstr "le travail ; vos démarches aussi, tant qu’elles n’ont pas d’heures à elles ; un appel à un bureau, toujours"
+
+#. cell
+#: docs/guide/hours.md:64 docs/guide/hours.md:65
+msgctxt "column: What waits"
+msgid "leisure"
+msgstr "les loisirs"
+
+#. cell
+#: docs/guide/hours.md:65
+msgctxt "column: Now"
+msgid "Admin"
+msgstr "Démarches"
+
+#. cell
+#: docs/guide/hours.md:65
+msgctxt "column: What comes forward"
+msgid "your admin; work too, while work has no hours"
+msgstr "vos démarches ; le travail aussi, tant qu’il n’a pas d’heures"
+
+#. cell
+#: docs/guide/hours.md:66
+msgctxt "column: Now"
+msgid "Leisure"
+msgstr "Loisirs"
+
+#. cell
+#: docs/guide/hours.md:66
+msgctxt "column: What comes forward"
+msgid "leisure, and nothing else"
+msgstr "les loisirs, et rien d’autre"
+
+#. cell
+#: docs/guide/hours.md:66 docs/guide/hours.md:67
+msgctxt "column: What waits"
+msgid "work and admin"
+msgstr "le travail et les démarches"
+
+#. cell
+#: docs/guide/hours.md:67
+msgctxt "column: Now"
+msgid "A meal"
+msgstr "Un repas"
+
+#. cell
+#: docs/guide/hours.md:67
+msgctxt "column: What comes forward"
+msgid "leisure: a meal is a break"
+msgstr "les loisirs : un repas est une pause"
+
+#. cell
+#: docs/guide/hours.md:68
+msgctxt "column: Now"
+msgid "Sleep"
+msgstr "Sommeil"
+
+#. cell
+#: docs/guide/hours.md:68
+msgctxt "column: What comes forward"
+msgid "nothing notifies but doses, the codes you asked for and your Always through people; leisure, if you open Sioul"
+msgstr "rien ne notifie, sauf les prises, les codes demandés et les personnes qui passent toujours ; les loisirs, si vous ouvrez Sioul"
+
+#. cell
+#: docs/guide/hours.md:68
+msgctxt "column: What waits"
+msgid "everything else"
+msgstr "tout le reste"
+
+#. cell
+#: docs/guide/hours.md:69
+msgctxt "column: Now"
+msgid "No working or admin hours set at all"
+msgstr "Aucune heure de travail ni de démarches"
+
+#. cell
+#: docs/guide/hours.md:69
+msgctxt "column: What comes forward"
+msgid "everything, as before any were set (meals and sleep keep their time)"
+msgstr "tout, comme avant d’en régler (repas et sommeil gardent leur temps)"
+
+#. cell
+#: docs/guide/hours.md:69
+msgctxt "column: What waits"
+msgid "nothing"
+msgstr "rien"
+
+#. paragraph
+#: docs/guide/hours.md:71
+msgid "The status line (the window's title bar on a computer, the line at the bottom on a phone) says what now is, and until when: \"Admin time until 19:00: offices, bills, letters.\", \"Meal until 13:00.\", \"Leisure until 22:00: what you enjoy.\", \"Winding down: nothing disturbs until 07:00.\""
+msgstr "La ligne d’état (la barre de titre de la fenêtre sur un ordinateur, la ligne du bas sur un téléphone) dit ce qu’est le moment présent, et jusqu’à quand : « Temps des démarches jusqu’à 19:00 : organismes, factures, courriers. », « Repas jusqu’à 13:00. », « Loisirs jusqu’à 22:00 : ce qui vous plaît. », « Avant de dormir : rien ne dérange jusqu’à 07:00. »"
+
+#. heading
+#: docs/guide/hours.md:73
+msgid "What follows the time"
+msgstr "Ce qui suit le moment présent"
+
+#. item
+#: docs/guide/hours.md:75
+msgid "**Mail**: when the sender's row lets it ([What reaches you, and when](notifications.md#by-person)), and only while the address it came to is for what now is for: a safe colleague's mail to your work address in the evening shows on the Porch, and its notification comes when work begins (\"The Porch opens\"). The others' mail to such an address waits off the Porch until then. Your Always through people's mail is told to any address, and so is everyone's while you are Reachable; to an address with nothing ticked, your safe senders' mail is told at their times. When a row and an address never meet in your week, the row's times alone decide, so that nothing waits for good."
+msgstr "**Les courriels** : quand la ligne de l’expéditeur les laisse ([Ce qui vous joint, et quand](notifications.md#by-person)), et seulement tant que l’adresse où ils arrivent est faite pour le moment présent : le courriel d’un collègue sûr à votre adresse de travail, le soir, s’affiche sur le Porche, et sa notification vient quand le travail commence (« Le Porche ouvre »). Les courriels des autres à une telle adresse attendent hors du Porche jusque-là. Ceux des personnes qui passent toujours sont notifiés à n’importe quelle adresse, et ceux de tous pendant Joignable ; à une adresse sans rien de coché, ceux de vos expéditeurs sûrs sont notifiés à leurs moments. Quand une ligne et une adresse ne se rencontrent jamais dans votre semaine, les moments de la ligne décident seuls, pour que rien n’attende pour toujours."
+
+#. item
+#: docs/guide/hours.md:76
+msgid "**Sites**: the sites for now are listed first; the others fold under \"Other hours\". Their notifications wait for their hours, real time and calls included, and none comes while you sleep."
+msgstr "**Les sites** : ceux du moment présent viennent en premier ; les autres se replient sous « Autres heures ». Leurs notifications attendent leurs heures, temps réel et appels compris, et aucune ne vient pendant le sommeil."
+
+#. item
+#: docs/guide/hours.md:77
+msgid "**Tasks**: Tasks ▸ **Now** keeps what fits, its other tabs show every task, and the plan places each task in the hours meant for it: work in working hours, your admin in admin hours. Leisure has no hours: what is only for leisure takes no room in the plan and waits for none. The next step is never a call to an office that is closed now."
+msgstr "**Les tâches** : Tâches ▸ **Maintenant** garde ce qui convient, ses autres onglets montrent toutes les tâches, et le plan place chaque tâche dans les heures prévues pour elle : le travail aux heures de travail, vos démarches aux heures de démarches. Les loisirs n’ont pas d’heures : ce qui n’est que pour les loisirs ne prend pas de place dans le plan et n’attend rien. La prochaine étape n’est jamais un appel à un bureau fermé à ce moment."
+
+#. item
+#: docs/guide/hours.md:78
+msgid "**Budgets**: by what each one is for."
+msgstr "**Les budgets** : selon ce à quoi chacun sert."
+
+#. item
+#: docs/guide/hours.md:79
+msgid "**What a page shows**: Mail's [All addresses](mail.md#all-addresses), [Budgets](budgets.md#at-a-glance), [Projects and Time](projects.md#in-quiet-time), and the [agenda's **Agendas**](agenda.md#several-agendas) in **What comes**, show at first what now is for. Tick others and they show at once, until your hours change; **As the hours say** gives the hours' ticks back. The Agenda's **Day**, **Week** and **Month** show every agenda at any hour, and **Day** and **Week** the plan's steps of every area, until you untick some."
+msgstr "**Ce qu’une page montre** : [Toutes les adresses](mail.md#all-addresses) dans les courriels, [les budgets](budgets.md#at-a-glance), [les projets et le temps](projects.md#in-quiet-time), et [**Agendas** dans l’agenda](agenda.md#several-agendas), sur **Ce qui vient**, montrent d’abord ce à quoi sert le moment présent. Cochez-en d’autres, et ils se montrent aussitôt, jusqu’à ce que vos heures changent ; **Selon vos heures** rend les coches de vos heures. **Jour**, **Semaine** et **Mois**, dans l’Agenda, montrent tous les agendas à toute heure, et **Jour** et **Semaine** les étapes du plan de tous les domaines, tant que vous n’en décochez pas."
+
+#. heading
+#: docs/guide/hours.md:81
+msgid "What each device is for"
+msgstr "À quoi sert chaque appareil"
+
+#. paragraph
+#: docs/guide/hours.md:83
+msgid "A computer for work, a phone for your admin and your friends, a tablet on the sofa: in **Settings ▸ Devices**, three switches on each device's line (its card, on a narrow screen) say what it is **For**: **Work**, **Your admin**, **Leisure**, any of them together. You can say it of any device, from the one in your hand. Each device then brings forward only what it is for, at the hours for it. With nothing ticked, everything comes there, as before: nothing changes on any device until you say what one is for."
+msgstr "Un ordinateur pour le travail, un téléphone pour vos démarches et vos amis, une tablette sur le canapé : dans **Paramètres ▸ Appareils**, trois interrupteurs sur la ligne de chaque appareil (sa fiche, sur un écran étroit) disent **Pour** quoi il est fait : **Travail**, **Vos démarches**, **Loisirs**, plusieurs à la fois si vous voulez. Vous pouvez le dire de n’importe quel appareil, depuis celui que vous avez en main. Chaque appareil ne fait alors venir que ce pour quoi il est fait, aux heures prévues pour cela. Sans rien de coché, tout y arrive, comme avant : rien ne change sur aucun appareil tant que vous n’avez pas dit à quoi l’un d’eux sert."
+
+#. paragraph
+#: docs/guide/hours.md:85
+msgid "Under the devices, a grid says **what comes forward, and when**: for each device, what comes at each time your week has (no admin column while admin has no hours of its own, no meals column while none is set)."
+msgstr "Sous les appareils, une grille dit **ce qui arrive, et quand** : pour chaque appareil, ce qui arrive à chaque moment de votre semaine (pas de colonne des démarches tant qu’elles n’ont pas d’heures à elles, pas de colonne des repas tant qu’aucun n’est réglé)."
+
+#. cell
+#: docs/guide/hours.md:87
+msgctxt "table: "
+msgid "Work"
+msgstr "Travail"
+
+#. cell
+#: docs/guide/hours.md:87
+msgctxt "table: "
+msgid "Admin"
+msgstr "Démarches"
+
+#. cell
+#: docs/guide/hours.md:87
+msgctxt "table: "
+msgid "Leisure, meals"
+msgstr "Loisirs, repas"
+
+#. cell
+#: docs/guide/hours.md:87
+msgctxt "table: "
+msgid "Sleep"
+msgstr "Sommeil"
+
+#. cell
+#: docs/guide/hours.md:89
+msgid "A computer for work"
+msgstr "Un ordinateur pour le travail"
+
+#. cell
+#: docs/guide/hours.md:89
+msgctxt "column: Work"
+msgid "Work"
+msgstr "Travail"
+
+#. cell
+#: docs/guide/hours.md:89
+msgctxt "column: Admin"
+msgid "Nothing"
+msgstr "Rien"
+
+#. cell
+#: docs/guide/hours.md:89
+msgctxt "column: Leisure, meals"
+msgid "Nothing"
+msgstr "Rien"
+
+#. cell
+#: docs/guide/hours.md:89
+msgctxt "column: Sleep"
+msgid "Nothing"
+msgstr "Rien"
+
+#. cell
+#: docs/guide/hours.md:90
+msgid "A phone for admin and leisure"
+msgstr "Un téléphone pour les démarches et les loisirs"
+
+#. cell
+#: docs/guide/hours.md:90
+msgctxt "column: Work"
+msgid "Admin, while admin has no hours of its own"
+msgstr "Démarches, tant que les démarches n’ont pas leurs propres heures"
+
+#. cell
+#: docs/guide/hours.md:90
+msgctxt "column: Admin"
+msgid "Admin"
+msgstr "Démarches"
+
+#. cell
+#: docs/guide/hours.md:90
+msgctxt "column: Leisure, meals"
+msgid "Leisure"
+msgstr "Loisirs"
+
+#. cell
+#: docs/guide/hours.md:90
+msgctxt "column: Sleep"
+msgid "Leisure, if you open Sioul"
+msgstr "Loisirs, si vous ouvrez Sioul"
+
+#. cell
+#: docs/guide/hours.md:91
+msgid "A device with nothing ticked"
+msgstr "Un appareil sans rien de coché"
+
+#. cell
+#: docs/guide/hours.md:91
+msgctxt "column: Work"
+msgid "as your hours say"
+msgstr "selon vos heures"
+
+#. cell
+#: docs/guide/hours.md:91
+msgctxt "column: Admin"
+msgid "as your hours say"
+msgstr "selon vos heures"
+
+#. cell
+#: docs/guide/hours.md:91
+msgctxt "column: Leisure, meals"
+msgid "as your hours say"
+msgstr "selon vos heures"
+
+#. cell
+#: docs/guide/hours.md:91
+msgctxt "column: Sleep"
+msgid "as your hours say"
+msgstr "selon vos heures"
+
+#. item
+#: docs/guide/hours.md:93
+msgid "**Change a cell** to let something else through on one device at one time: press it, tick what should come. Friends on your phone during work: tick **Leisure** in the phone's Work cell. Nothing at all during meals: untick everything there. A cell you changed is framed, and **As its areas say** puts it back."
+msgstr "**Changez une case** pour laisser passer autre chose sur un appareil à un moment : appuyez dessus, cochez ce qui doit arriver. Vos amis sur votre téléphone pendant le travail : cochez **Loisirs** dans la case Travail du téléphone. Rien du tout pendant les repas : décochez tout dans cette case. Une case que vous avez changée est encadrée, et **Selon ce à quoi il sert** la remet."
+
+#. item
+#: docs/guide/hours.md:94
+msgid "**Now**: one sentence says what this device brings at this moment: \"Now, leisure until 22:00: leisure comes here.\""
+msgstr "**En ce moment** : une phrase dit ce que cet appareil fait venir à l’instant : « En ce moment, les loisirs jusqu’à 22:00 : vos loisirs arrivent ici. »"
+
+#. item
+#: docs/guide/hours.md:95
+msgid "On a phone, each device's card says its cells in words, one line per time."
+msgstr "Sur un téléphone, la fiche de chaque appareil dit ses cases en mots, une ligne par moment."
+
+#. item
+#: docs/guide/hours.md:96
+msgid "`sioul devices` prints the same grid in a terminal; `sioul devices for <device> <areas>` and `sioul devices at <device> <time> <areas>` set what a device is for and one cell (`sioul devices at phone work work+leisure`; `none` for nothing, `usual` to put a cell back)."
+msgstr "`sioul devices` écrit la même grille dans un terminal ; `sioul devices for <appareil> <usages>` et `sioul devices at <appareil> <moment> <usages>` règlent ce à quoi sert un appareil et une case (`sioul devices at phone work work+leisure` ; `none` pour rien, `usual` pour remettre une case)."
+
+#. paragraph
+#: docs/guide/hours.md:98
+msgid "**What it changes on a device.** What is not for a device at this moment folds there exactly as what is not for this hour folds, and the same gestures open it:"
+msgstr "**Ce que cela change sur un appareil.** Ce qui n’est pas pour un appareil à ce moment s’y replie exactement comme ce qui n’est pas pour cette heure, et les mêmes gestes l’ouvrent :"
+
+#. item
+#: docs/guide/hours.md:100
+msgid "**Mail**: [All addresses](mail.md#all-addresses) ticks only the areas that come forward here; tick the others to see them."
+msgstr "**Les courriels** : [Toutes les adresses](mail.md#all-addresses) ne coche que ce qui arrive ici ; cochez le reste pour le voir."
+
+#. item
+#: docs/guide/hours.md:101
+msgid "**Sites**: the others fold under \"Other hours\"."
+msgstr "**Les sites** : les autres se replient sous « Autres heures »."
+
+#. item
+#: docs/guide/hours.md:102
+msgid "**Tasks**: **Now** keeps what comes forward here; the list, the board and the other views show every task, as always."
+msgstr "**Les tâches** : **Maintenant** garde ce qui arrive ici ; la liste, le tableau et les autres vues montrent toutes les tâches, comme toujours."
+
+#. item
+#: docs/guide/hours.md:103
+msgid "**The Porch**: mail to an address this device is not for waits; your safe senders' is shown, without a notification. **Show all mail now** shows everything."
+msgstr "**Le Porche** : les courriels arrivés à une adresse pour laquelle cet appareil n’est pas fait attendent ; ceux de vos expéditeurs sûrs s’affichent, sans notification. **Montrer tous les courriels maintenant** montre tout."
+
+#. item
+#: docs/guide/hours.md:104
+msgid "**Budgets**: as Mail's filter."
+msgstr "**Les budgets** : comme le filtre des courriels."
+
+#. item
+#: docs/guide/hours.md:105
+msgid "**Another app's notifications**, on a phone, when you said what the app is **For**: its automatic notifications wait while the phone is not for it; people's messages come as your hours say, since no other device can tell them for the phone."
+msgstr "**Les notifications d’une autre application**, sur un téléphone, quand vous avez dit **Pour** quoi elle est faite : ses notifications automatiques attendent tant que le téléphone n’est pas fait pour cela ; les messages des personnes arrivent selon vos heures, puisqu’aucun autre appareil ne peut les dire à la place du téléphone."
+
+#. item
+#: docs/guide/hours.md:106
+msgid "**Reminders of your tasks**: on the computers and tablets for the task's own area (a phone does not tell them): an admin task's date comes on the laptop for admin, not on the work computer."
+msgstr "**Les rappels de vos tâches** : sur les ordinateurs et les tablettes faits pour l’usage de la tâche (un téléphone ne les dit pas) : la date d’une démarche arrive sur le portable fait pour vos démarches, pas sur l’ordinateur du travail."
+
+#. paragraph
+#: docs/guide/hours.md:108
+msgid "When the device is the reason, and not the hour, Sioul says so: in the status line (\"This device is for work: leisure waits on your other devices.\"), and in the \"?\" of Mail's and Budgets' filters."
+msgstr "Quand c’est l’appareil qui en est la raison, et non l’heure, Sioul le dit : dans la ligne d’état (« Cet appareil est pour le travail : vos loisirs attendent sur vos autres appareils. »), et dans le « ? » des filtres des courriels et des budgets."
+
+#. paragraph
+#: docs/guide/hours.md:110
+msgid "Nothing is removed from a device: what is folded is still there, and still fetched. Opening it there settles nothing elsewhere: a message you open on a device that is not for its address (an address you never said anything of counts as work's here, as in the filter) is **read there only**, and stays new on the device it is for; the reader says so, and **Mark as read** marks it read everywhere. **Done for now** closes the Porch on what this device is for. What you do to something otherwise is done everywhere, as always."
+msgstr "Rien n’est retiré d’un appareil : ce qui est replié est toujours là, et toujours relevé. L’ouvrir là ne règle rien ailleurs : un courriel que vous ouvrez sur un appareil qui n’est pas fait pour son adresse (une adresse dont vous n’avez rien dit compte ici comme celle du travail, comme dans le filtre) est **lu ici seulement**, et reste nouveau sur l’appareil fait pour lui ; la lecture le dit, et **Marquer comme lu** le marque lu partout. **Terminé pour l’instant** ferme le Porche sur ce pour quoi cet appareil est fait. Ce que vous faites autrement d’une chose est fait partout, comme toujours."
+
+#. paragraph
+#: docs/guide/hours.md:112
+msgid "**Which device tells you.** The device you used last tells you, as before: what comes forward on it now. What does not waits, in view where it belongs, and is told (\"The Porch opens\") when you pick up a device it is for. A device waits for another only while that one says it is for the thing and has heard what the first one is for; otherwise it tells it itself. Your other devices stay quiet about what the one you used last tells; when one of them cannot be sure it was told, it keeps it and tells it when you pick it up: a message may then come twice, never not at all. That can happen on a device whose settings do not travel (its grid says so), and when a message arrives just as a time changes."
+msgstr "**Quel appareil vous le dit.** L’appareil dont vous vous êtes servi en dernier vous le dit, comme avant : ce qui arrive sur lui en ce moment. Le reste attend, en vue là où il a sa place, et vous est dit (« Le Porche ouvre ») quand vous prenez un appareil fait pour lui. Un appareil n’attend un autre que tant que celui-ci dit être fait pour la chose et a appris ce pour quoi le premier est fait ; sinon il la dit lui-même. Vos autres appareils se taisent sur ce que dit celui dont vous vous êtes servi en dernier ; quand l’un d’eux ne peut pas être sûr que ce fut dit, il le garde et vous le dit quand vous le prenez : un courriel peut alors venir deux fois, jamais pas du tout. Cela peut arriver sur un appareil dont les réglages ne voyagent pas (sa grille le dit), et quand un courriel arrive au moment où l’heure change."
+
+#. paragraph
+#: docs/guide/hours.md:114
+msgid "**What always comes, whatever a device is for**:"
+msgstr "**Ce qui arrive toujours, quel que soit ce à quoi sert un appareil** :"
+
+#. item
+#: docs/guide/hours.md:116
+msgid "doses and everything of Health;"
+msgstr "les prises et tout ce qui est de la Santé ;"
+
+#. item
+#: docs/guide/hours.md:117
+msgid "the codes you just asked for;"
+msgstr "les codes que vous venez de demander ;"
+
+#. item
+#: docs/guide/hours.md:118
+msgid "alarms, an event's own reminders and the time to leave for it;"
+msgstr "les alarmes, les rappels propres à un événement et l’heure de partir ;"
+
+#. item
+#: docs/guide/hours.md:119
+msgid "mail and messages from your Always through people;"
+msgstr "les courriels et les messages des personnes qui passent toujours ;"
+
+#. item
+#: docs/guide/hours.md:120
+msgid "everything while you are Reachable, sites, dates and other apps' notifications included;"
+msgstr "tout, pendant que vous êtes Joignable, les sites, les dates et les notifications des autres applications compris ;"
+
+#. item
+#: docs/guide/hours.md:121
+msgid "your safe senders' mail to an address you never said anything of;"
+msgstr "les courriels de vos expéditeurs sûrs à une adresse dont vous n’avez rien dit ;"
+
+#. item
+#: docs/guide/hours.md:122
+msgid "calls and texts, which keep their own table ([Calls](calls.md)), and a call in a site."
+msgstr "les appels et les SMS, qui gardent leur propre tableau ([Les appels](calls.md)), et un appel dans un site."
+
+#. paragraph
+#: docs/guide/hours.md:124
+msgid "**A device lost, forgotten or silent for a week** stops counting: what only that device was for comes on the others again, as your hours say. The grid says it in one sentence: \"No device is for leisure: until one is, that comes on every device, as the hours say.\" For the same reason, a device you use alone folds nothing."
+msgstr "**Un appareil perdu, oublié ou silencieux depuis une semaine** ne compte plus : ce pour quoi lui seul était fait arrive de nouveau sur les autres, selon vos heures. La grille le dit en une phrase : « Aucun appareil n’est pour vos loisirs : en attendant, cela arrive sur tous vos appareils, selon vos heures. » Pour la même raison, un appareil que vous utilisez seul ne replie rien."
+
+#. paragraph
+#: docs/guide/hours.md:126
+msgid "**A device on an older Sioul** does not follow this yet. Its line says \"Its Sioul is older: everything still comes there.\" While it is the device you used last, it tells everything, as before, and the others stay silent. Nothing ever waits for it: until it is updated, what only that device would be for still comes on your other devices, as your hours say, and what was already waiting when you opened it stays on the device it is for."
+msgstr "**Un appareil dont le Sioul est plus ancien** ne suit pas encore cela. Sa ligne dit « Son Sioul est plus ancien : tout y arrive encore. » Tant qu’il est l’appareil dont vous vous êtes servi en dernier, il dit tout, comme avant, et les autres se taisent. Rien ne l’attend jamais : tant qu’il n’est pas mis à jour, ce pour quoi lui seul serait fait arrive encore sur vos autres appareils, selon vos heures, et ce qui attendait déjà quand vous l’avez ouvert reste sur l’appareil fait pour lui."
+
+#. paragraph
+#: docs/guide/hours.md:128
+msgid "**Your plan does not change with the device**: a task's place in your week is the same wherever you look at it."
+msgstr "**Votre plan ne change pas avec l’appareil** : la place d’une tâche dans votre semaine est la même où que vous la regardiez."
+
+#. heading
+#: docs/guide/hours.md:130
+msgid "Compared with other ways to keep work apart"
+msgstr "Comparé à d’autres façons de tenir le travail à part"
+
+#. paragraph
+#: docs/guide/hours.md:132
+msgid "As of 17 November 2026, from Google's and Slack's own help pages. Other tools were not looked at: their absence here says nothing about them. Apple's pages on Focus could not be read, so nothing is said of it."
+msgstr "Au 17 novembre 2026, d’après les pages d’aide de Google et de Slack. Les autres outils n’ont pas été regardés : leur absence ici ne dit rien d’eux. Les pages d’Apple sur Concentration n’ont pas pu être lues : rien n’en est dit."
+
+#. paragraph
+#: docs/guide/hours.md:134
+msgid "✓ documented; **partly**, with a note; ✗ not found on the page read. Sioul's column was checked against its code."
+msgstr "✓ documenté ; **en partie**, avec une note ; ✗ non trouvé sur la page lue. La colonne de Sioul a été vérifiée sur son code."
+
+#. cell
+#: docs/guide/hours.md:136
+msgctxt "table: "
+msgid "Sioul"
+msgstr "Sioul"
+
+#. cell
+#: docs/guide/hours.md:136
+msgctxt "table: "
+msgid "Android's work profile"
+msgstr "Le profil professionnel d’Android"
+
+#. cell
+#: docs/guide/hours.md:136
+msgctxt "table: "
+msgid "Slack"
+msgstr "Slack"
+
+#. cell
+#: docs/guide/hours.md:138
+msgid "Work kept apart from the rest, and silent outside set hours"
+msgstr "Le travail tenu à part du reste, et silencieux hors des heures réglées"
+
+#. cell
+#: docs/guide/hours.md:138
+msgctxt "column: Android's work profile"
+msgid "partly²"
+msgstr "en partie²"
+
+#. cell
+#: docs/guide/hours.md:138
+msgctxt "column: Slack"
+msgid "partly³"
+msgstr "en partie³"
+
+#. cell
+#: docs/guide/hours.md:139
+msgid "You say what each of your devices is for, and each brings only that"
+msgstr "Vous dites à quoi sert chacun de vos appareils, et chacun ne fait venir que cela"
+
+#. cell
+#: docs/guide/hours.md:140
+msgid "A notice goes to the device you are using"
+msgstr "Une notification va à l’appareil que vous utilisez"
+
+#. item
+#: docs/guide/hours.md:142
+msgid "Sioul: three areas, work, your admin and leisure, for each address, site, task, agenda and budget, and for each device; by hours, and by a grid of device and time."
+msgstr "Sioul : trois usages, le travail, vos démarches et les loisirs, pour chaque adresse, site, tâche, agenda et budget, et pour chaque appareil ; par heures, et par une grille des appareils et des moments."
+
+#. item
+#: docs/guide/hours.md:143
+msgid "Android: work apps live in a part of the phone that can be paused, by hand or on a schedule of hours and days: \"When your Work Profile is paused, work apps won't run, generate notifications, or consume data and battery life.\" It is one phone in two parts, set up through an employer's management, and its schedule cannot pause work over consecutive days, such as a weekend (Google, Android Enterprise Help, \"Pause or turn on your Work Profile\")."
+msgstr "Android : les applications de travail vivent dans une partie du téléphone qui peut être mise en pause, à la main ou selon un horaire d’heures et de jours ; en pause, elles ne tournent plus et n’envoient plus de notifications. C’est un seul téléphone en deux parties, mis en place par la gestion d’un employeur, et son horaire ne peut pas mettre le travail en pause plusieurs jours de suite, un week-end par exemple (Google, aide d’Android Enterprise, « Pause or turn on your Work Profile »)."
+
+#. item
+#: docs/guide/hours.md:144
+msgid "Slack: a notification schedule by hours and days, and separate preferences for its mobile app; for Slack's own notifications (Slack Help Center, \"Configure your Slack notifications\")."
+msgstr "Slack : un horaire de notifications par heures et par jours, et des préférences à part pour son application mobile ; pour les notifications de Slack lui-même (centre d’aide de Slack, « Configure your Slack notifications »)."
+
+#. item
+#: docs/guide/hours.md:145
+msgid "One device with a work part, not a word on each of your devices."
+msgstr "Un seul appareil avec une partie pour le travail, pas un mot sur chacun de vos appareils."
+
+#. item
+#: docs/guide/hours.md:146
+msgid "Sioul: the device you used last, for what comes forward on it; what does not waits for the first device it is for that you pick up."
+msgstr "Sioul : l’appareil dont vous vous êtes servi en dernier, pour ce qui arrive sur lui ; le reste attend le premier appareil fait pour lui que vous prenez."
+
+#. item
+#: docs/guide/hours.md:147
+msgid "Slack: \"By default, you'll receive mobile notifications one minute after locking your desktop screen or 10 minutes after Slack stops detecting cursor activity.\""
+msgstr "Slack : par défaut, les notifications mobiles viennent une minute après le verrouillage de l’écran de l’ordinateur, ou dix minutes après que Slack n’y voit plus bouger le curseur."
+
+#. heading
+#: docs/guide/hours.md:149
+msgid "Quiet time"
+msgstr "Le calme"
+
+#. paragraph
+#: docs/guide/hours.md:151
+msgid "Quiet time is whenever it is not work's time: leisure (the evening, days without working hours, time off, the rest of a day you closed with **Work done for today**), admin hours, a meal, sleep. Work rests until it comes back:"
+msgstr "Le calme, c’est chaque fois que ce n’est pas le moment du travail : les loisirs (la soirée, les jours sans heures de travail, les congés, le reste d’une journée close avec **Travail fini pour aujourd’hui**), les heures de démarches, un repas, le sommeil. Le travail se repose jusqu’à son retour :"
+
+#. item
+#: docs/guide/hours.md:153
+msgid "the Porch shows codes, and the mail your lists let through now;"
+msgstr "le Porche montre les codes, et les courriels que vos listes laissent passer à ce moment ;"
+
+#. item
+#: docs/guide/hours.md:154
+msgid "work addresses fold on the Mail page, without their dots, and **All addresses** ticks only what the hours bring ([Mail](mail.md#all-addresses));"
+msgstr "les adresses de travail se replient sur la page Courriels, sans leurs points, et **Toutes les adresses** ne coche que ce que les heures apportent ([Courriels](mail.md#all-addresses)) ;"
+
+#. item
+#: docs/guide/hours.md:155
+msgid "work sites keep their notifications for later;"
+msgstr "les sites de travail gardent leurs notifications pour plus tard ;"
+
+#. item
+#: docs/guide/hours.md:156
+msgid "Projects and Time show the projects for what the hours bring, everything one tick away ([Projects](projects.md#in-quiet-time));"
+msgstr "Projets et Temps montrent les projets de ce que les heures apportent, tout le reste à une case près ([Projets](projects.md#in-quiet-time)) ;"
+
+#. item
+#: docs/guide/hours.md:157
+msgid "Tasks ▸ Now shows only what fits now, and the Agenda's What comes only the plan's steps for now; their other tabs show everything."
+msgstr "Tâches ▸ Maintenant ne montre que ce qui convient au moment présent, et Ce qui vient, dans l’Agenda, que les étapes du plan pour ce moment ; leurs autres onglets montrent tout."
+
+#. paragraph
+#: docs/guide/hours.md:159
+msgid "One sentence in the status line says until when: \"Work comes back tomorrow at 09:00.\""
+msgstr "Une phrase dans la ligne d’état dit jusqu’à quand : « Le travail revient demain à 09:00. »"
+
+#. paragraph
+#: docs/guide/hours.md:161
+msgid "**Closing is offered, never pressed.** Once your last hours of the day are over, the status line offers **Work done for today** ([Tasks](tasks.md#the-end-of-the-day)); in the evening, **Day done, before sleep** ([Health](health.md#before-sleep)). On a small screen, the offer takes the place of the sentence while it stands. Nothing during sleep."
+msgstr "**Clore est proposé, jamais imposé.** Une fois vos dernières heures du jour finies, la ligne d’état propose **Travail fini pour aujourd’hui** ([Tâches](tasks.md#the-end-of-the-day)) ; le soir, **Journée finie, avant de dormir** ([Santé](health.md#before-sleep)). Sur un petit écran, la proposition prend la place de la phrase tant qu’elle est là. Rien pendant le sommeil."
+
+#. paragraph
+#: docs/guide/hours.md:163
+msgid "**The way back is never suggested.** It is there if you need it: the sentence in the status line opens a menu, with **Work half an hour more**, an hour, two hours, four hours; **Back to the usual hours**; or, the day you closed it, **Back to today's plan**. During a meal or sleep, the sentence opens no menu: they come first. **Work now**, beside it, is the one press that works at any time but sleep ([below](#work-now))."
+msgstr "**Le chemin du retour n’est jamais suggéré.** Il est là si vous en avez besoin : la phrase de la ligne d’état ouvre un menu, avec **Travailler encore une demi-heure**, une heure, deux heures, quatre heures ; **Revenir aux heures habituelles** ; ou, le jour où vous l’avez close, **Reprendre le plan du jour**. Pendant un repas ou le sommeil, la phrase n’ouvre pas de menu : ils passent d’abord. **Travailler maintenant**, à côté, est la seule pression qui marche à toute heure sauf pendant le sommeil ([plus bas](#work-now))."
+
+#. heading
+#: docs/guide/hours.md:165
+msgid "Sleep"
+msgstr "Le sommeil"
+
+#. paragraph
+#: docs/guide/hours.md:167
+msgid "From winding down to waking, and during a nap, nothing disturbs:"
+msgstr "Du moment de se détendre au réveil, et pendant une sieste, rien ne dérange :"
+
+#. item
+#: docs/guide/hours.md:169
+msgid "**almost no notification**, unless you change it ([What reaches you, and when](notifications.md#by-time)): no site, no reminder before a date, no pause to move, no meal or nap notice, no message, no call but your Always through people's. What still makes sense when you wake comes then;"
+msgstr "**presque aucune notification**, sauf si vous le changez ([Ce qui vous joint, et quand](notifications.md#by-time)) : ni site, ni rappel avant une date, ni pause pour bouger, ni avis de repas ou de sieste, ni message, ni appel sauf ceux des personnes qui passent toujours. Ce qui a encore du sens au réveil vient alors ;"
+
+#. item
+#: docs/guide/hours.md:170
+msgid "**codes you just asked for come at once**, as at every hour: you asked for one, and it lasts minutes ([The Porch](porch.md#codes-and-links-come-at-once));"
+msgstr "**les codes que vous venez de demander arrivent tout de suite**, comme à toute heure : vous en avez demandé un, et il ne vaut que quelques minutes ([Le Porche](porch.md#codes-and-links-come-at-once)) ;"
+
+#. item
+#: docs/guide/hours.md:171
+msgid "**doses come all the same**: you set their times, and a dose at 05:00 is meant to wake you. To keep them silent while you sleep, choose **Doses at waking** under **What you set or asked for**, in Settings ▸ What reaches you ▸ [Sioul's own notices](notifications.md#doses): they come when you wake. Sioul never silences a dose without that choice;"
+msgstr "**les prises viennent quand même** : c’est vous qui avez réglé leurs heures, et une prise à 05:00 est faite pour vous réveiller. Pour qu’elles restent silencieuses pendant le sommeil, choisissez **Prises au réveil** sous **Ce que vous avez réglé ou demandé**, dans Paramètres ▸ Ce qui vous joint ▸ [Les avis de Sioul](notifications.md#doses) : elles viennent au réveil. Sioul ne fait jamais taire une prise sans ce choix ;"
+
+#. item
+#: docs/guide/hours.md:172
+msgid "if you open Sioul, the Porch shows what your lists let through now, nothing about money or paper letters; a message about a project comes among the people you know;"
+msgstr "si vous ouvrez Sioul, le Porche montre ce que vos listes laissent passer à ce moment, rien sur l’argent ni sur les lettres papier ; un courriel sur un projet vient parmi les personnes que vous connaissez ;"
+
+#. item
+#: docs/guide/hours.md:173
+msgid "every address folds on the Mail page; only the sites for leisure are listed;"
+msgstr "chaque adresse se replie sur la page Courriels ; seuls les sites de loisirs sont listés ;"
+
+#. item
+#: docs/guide/hours.md:174
+msgid "Tasks ▸ Now waits behind one sentence and **Show anyway**; the other tabs show everything. Projects and Time show leisure's, everything one tick away."
+msgstr "Tâches ▸ Maintenant attend derrière une phrase et **Montrer quand même** ; les autres onglets montrent tout. Projets et Temps montrent ceux des loisirs, tout le reste à une case près."
+
+#. paragraph
+#: docs/guide/hours.md:176
+msgid "Without a night set in Settings ▸ Hours, nights are leisure and nothing keeps notifications away: the Porch asks for it in a card, **Set my night** or **Leave as is**."
+msgstr "Sans nuit réglée dans Paramètres ▸ Heures, les nuits sont des loisirs et rien n’éloigne les notifications : le Porche la demande dans une carte, **Régler ma nuit** ou **Laisser ainsi**."
+
+#. heading
+#: docs/guide/hours.md:178
+msgid "Work now, Reachable, and work until tonight"
+msgstr "Travailler maintenant, Joignable, et travailler jusqu’à ce soir"
+
+#. paragraph
+#: docs/guide/hours.md:180
+msgid "**Work now** is one press, always at hand, on a computer and on a phone: in the status line, during a meal, Free time, leisure or your admin's hours, and on Tasks ▸ Now. Work's tasks show at once, as in your working hours, over the meal or Free time. It ends by itself when the time you pressed it in ends (the meal's end, Free time's, the evening's when the night or the next meal begins), at midnight at the latest, or sooner with **Back to the usual hours** in the status line's menu. Pressed in Free time, it ends Free time first, as coming back does; pressing Free time, a pause or **Work done for today** ends it. Your hours are never changed. Sleep comes first: it is not offered while you sleep, nor during a pause. It travels to your other devices like the rest of the moment; an older Sioul reads it as work too, after meals and Free time."
+msgstr "**Travailler maintenant** est une pression, toujours à portée, sur un ordinateur comme sur un téléphone : dans la ligne d’état, pendant un repas, le temps libre, les loisirs ou les heures de vos démarches, et dans Tâches ▸ Maintenant. Les tâches de travail se montrent tout de suite, comme pendant vos heures de travail, par-dessus le repas ou le temps libre. Cela s’arrête de soi-même quand finit le moment où vous l’avez pressé (la fin du repas, du temps libre, de la soirée quand la nuit ou le repas suivant commence), à minuit au plus tard, ou plus tôt avec **Revenir aux heures habituelles** dans le menu de la ligne d’état. Pressé pendant le temps libre, il termine d’abord le temps libre, comme le retour ; presser Temps libre, une pause ou **Travail fini pour aujourd’hui** l’arrête. Vos heures ne sont jamais changées. Le sommeil passe d’abord : ce n’est pas proposé pendant que vous dormez, ni pendant une pause. Cela voyage vers vos autres appareils comme le reste du moment ; un Sioul plus ancien le lit aussi comme du travail, après les repas et le temps libre."
+
+#. paragraph
+#: docs/guide/hours.md:182
+msgid "Reaching you is apart from it:"
+msgstr "Vous joindre est une autre affaire :"
+
+#. paragraph
+#: docs/guide/hours.md:185
+msgid ""
+"  [![The Porch while Reachable: in the title bar, the button of what reaches you says \"Reachable until 15:47.\" in the accent; the Porch open, Show all mail now under its first line, then what came.](../assets/screens/reachable.png){ loading=lazy }](../assets/screens/reachable.png \"Open the picture at full size\")\n"
+"  <figcaption>Reachable for a while: the button says until when.</figcaption>"
+msgstr ""
+"  [![Le Porche pendant que vous êtes joignable : dans la barre de titre, le bouton de ce qui vous joint dit « Joignable jusqu’à 15:50. » dans la couleur d’accent ; le Porche ouvert, Montrer tous les courriels maintenant sous sa première ligne, puis ce qui est arrivé.](../assets/screens/reachable.png){ loading=lazy }](../assets/screens/reachable.png \"Ouvrir l’image en grand\")\n"
+"  <figcaption>Joignable un moment : le bouton dit jusqu’à quand.</figcaption>"
+
+#. item
+#: docs/guide/hours.md:189
+msgid "**To see and hear everything for a while**, choose **Reachable** in the card What reaches you now, behind the status line's button ([What reaches you](notifications.md#reachable)), or in that button's menu (a right click, or a long press): for half an hour, an hour or two hours, until the hours you are in end, until tonight, or until you turn it off; whichever you choose, at the latest at the night's start (pressed at night, until you wake), and the menu says so when a length meets it. While it lasts, on each of your devices that has this version of Sioul, everyone not blocked who writes and the people you know who call reach you at once (a conversation you set to never stays held); the Porch opens with every lane and address, tells new mail and looks for mail every minute; what your phone holds comes back at the press. Neither a busy time, nor the night, nor Free time turns do-not-disturb on meanwhile. Numbers nobody knows stay with the call screening ([Calls](calls.md#the-call-screening)). **As usual**, in the card or the menu, ends it, and so does a pause; it is not offered during one."
+msgstr "**Pour tout voir et tout entendre un moment**, choisissez **Joignable** dans la carte Ce qui vous joint maintenant, derrière le bouton de la ligne d’état ([Ce qui vous joint](notifications.md#reachable)), ou dans le menu de ce bouton (un clic droit, ou un appui long) : pendant une demi-heure, une heure ou deux heures, jusqu’à la fin des heures où vous êtes, jusqu’à ce soir, ou jusqu’à ce que vous l’arrêtiez ; quel que soit votre choix, au plus tard au début de la nuit (choisi la nuit, jusqu’à votre réveil), et le menu le dit quand une durée y arrive. Tant qu’il dure, sur chacun de vos appareils qui a cette version de Sioul, tous ceux qui écrivent et ne sont pas bloqués, et les personnes que vous connaissez qui appellent, vous joignent tout de suite (une conversation que vous avez réglée sur jamais reste retenue) ; le Porche s’ouvre avec toutes ses voies et toutes vos adresses, annonce les nouveaux courriels et les relève chaque minute ; ce que retient votre téléphone revient dès le choix. Ni un moment indisponible, ni la nuit, ni le temps libre ne mettent « Ne pas déranger » pendant ce temps. Les numéros que personne ne connaît restent au filtrage des appels ([Les appels](calls.md#the-call-screening)). **Comme d’habitude**, dans la carte ou le menu, y met fin, et une pause aussi ; il n’est pas proposé pendant une pause."
+
+#. item
+#: docs/guide/hours.md:190
+msgid "**To show work outside your hours**, the status line's menu keeps **Work half an hour more** to **Work four hours more**, and adds **Work until tonight**."
+msgstr "**Pour montrer le travail en dehors de vos heures**, le menu de la ligne d’état garde **Travailler encore une demi-heure** à **Travailler encore quatre heures**, et ajoute **Travailler jusqu’à ce soir**."
+
+#. paragraph
+#: docs/guide/hours.md:192
+msgid "Nothing ends when Sioul starts or closes any more: each has its own end."
+msgstr "Plus rien ne prend fin quand Sioul démarre ou se ferme : chacun a sa propre fin."
+
+#. heading
+#: docs/guide/hours.md:194
+msgid "When no hours are set"
+msgstr "Quand aucune heure n’est réglée"
+
+#. paragraph
+#: docs/guide/hours.md:196
+msgid "The Porch asks, in a card, for the hours not set yet, with **Set my hours**, which opens Settings at them, and **Leave as is**, which stops asking. Nothing changes until you set some. The same for the night, with **Set my night**."
+msgstr "Le Porche demande, dans une carte, les heures pas encore réglées, avec **Régler mes heures**, qui ouvre les Paramètres à cet endroit, et **Laisser ainsi**, qui ne le demande plus. Rien ne change tant que vous n’en réglez pas. De même pour la nuit, avec **Régler ma nuit**."
+
+#. heading
+#: docs/guide/hours.md:198
+msgid "What is not decided for you"
+msgstr "Ce qui n’est pas décidé à votre place"
+
+#. item
+#: docs/guide/hours.md:200
+msgid "**A bank account used for both work and admin** comes in working hours and in admin hours, not in leisure. Sioul does not split its movements between business and personal: that is for you, or your accountant. Keeping the business account apart keeps its alerts out of your evenings."
+msgstr "**Un compte bancaire utilisé à la fois pour le travail et les démarches** vient aux heures de travail et aux heures de démarches, pas pendant les loisirs. Sioul ne répartit pas ses mouvements entre professionnel et personnel : c’est à vous de le faire, ou à votre comptable. Garder le compte professionnel à part tient ses alertes hors de vos soirées."
+
+#. item
+#: docs/guide/hours.md:201
+msgid "**Admin hours in the evening** leave calls to offices for working hours, when offices answer. If you would rather keep working hours for work, give admin a slot during the day, such as Tuesday from 14:00 to 16:00."
+msgstr "**Des heures de démarches le soir** laissent les appels aux bureaux pour les heures de travail, quand les bureaux répondent. Si vous préférez garder les heures de travail pour le travail, donnez aux démarches un créneau en journée, par exemple le mardi de 14:00 à 16:00."
+
+#. item
+#: docs/guide/hours.md:202
+msgid "**Setting only admin hours** keeps work in them: work comes in admin hours while it has none of its own. Outside them, leisure."
+msgstr "**Ne régler que des heures de démarches** y garde le travail : il vient aux heures de démarches tant qu’il n’en a pas à lui. En dehors, les loisirs."
+
+#. heading
+#: docs/guide/hours.md:204
+msgid "Why it works this way"
+msgstr "Pourquoi cela fonctionne ainsi"
+
+#. item
+#: docs/guide/hours.md:206
+msgid "Detaching from work outside working hours goes with less exhaustion (r = −.38 across 91 samples: Wendsche & Lohmann-Haislah 2017), and the most exhausted detach least (Sonnentag et al. 2014)."
+msgstr "Se détacher du travail en dehors des heures de travail va de pair avec moins d’épuisement (r = −0,38 sur 91 échantillons : Wendsche & Lohmann-Haislah 2017), et les personnes les plus épuisées se détachent le moins (Sonnentag et al. 2014)."
+
+#. item
+#: docs/guide/hours.md:207
+msgid "Work messages in the evening cost the evening through their tone (Butts, Becker & Boswell 2015), and merely expecting to check them does harm, read or not (Becker et al. 2021)."
+msgstr "Les messages de travail du soir coûtent la soirée par leur ton (Butts, Becker & Boswell 2015), et le simple fait de s’attendre à les consulter fait du mal, qu’on les lise ou non (Becker et al. 2021)."
+
+#. item
+#: docs/guide/hours.md:208
+msgid "Unfinished tasks feed rumination and poor sleep (Syrek et al. 2017); planning where, when and how they will be done raised evening detachment (Smit 2016). So closing the day gives everything a place, and names the first step."
+msgstr "Les tâches inachevées nourrissent la rumination et le mauvais sommeil (Syrek et al. 2017) ; prévoir où, quand et comment elles seront faites a augmenté le détachement le soir (Smit 2016). Aussi, clore la journée donne une place à chaque chose, et nomme la première étape."
+
+#. item
+#: docs/guide/hours.md:209
+msgid "The hour before bed, kept free of what keeps the mind going, is part of the sleep programmes Health follows (Harvey et al. 2021)."
+msgstr "L’heure avant le coucher, gardée libre de ce qui fait tourner la tête, fait partie des programmes pour le sommeil que suit la Santé (Harvey et al. 2021)."
+
+#. item
+#: docs/guide/hours.md:210
+msgid "The hours shape the calm tabs alone (Tasks ▸ Now, the Agenda's What comes); a full view is for managing, so it hides nothing, and a list's filter (Mail, Budgets, Projects, Time) shows everything one tick away. A design rule of Sioul's, not a finding: fighting a page for the whole picture weighs more than seeing it."
+msgstr "Les heures ne façonnent que les onglets calmes (Tâches ▸ Maintenant, Ce qui vient dans l’Agenda) ; une vue complète sert à gérer, aussi ne cache-t-elle rien, et le filtre d’une liste (Courriels, Budgets, Projets, Temps) montre tout à une case près. Une règle de conception de Sioul, pas un résultat : se battre avec une page pour tout voir pèse plus que de tout voir."
+
+#. item
+#: docs/guide/hours.md:211
+msgid "People already give their devices a role: among 259 UK workers, those who keep work and home apart dedicated their devices more than those who mix them, with as many devices (Fleck, Cox & Robison 2015). That survey did not measure whether it helps, and no study found tests a device for work against one for everything. What goes with less distress is feeling in control of the line, whether one separates or mixes (Kossek et al. 2012, 591 managers); for people who prefer to mix, work on the phone in the evening even went with less conflict at home (Derks et al. 2016). So what a device is for is yours to say, nothing is narrowed until you say it, every cell can be changed and put back, and what is folded says why and opens in one gesture."
+msgstr "Les gens donnent déjà un rôle à leurs appareils : parmi 259 personnes en emploi au Royaume-Uni, celles qui tiennent le travail et la maison à part consacraient davantage leurs appareils à l’un ou à l’autre que celles qui les mêlent, avec autant d’appareils (Fleck, Cox & Robison 2015). Cette enquête n’a pas mesuré si cela aide, et aucune étude trouvée ne compare un appareil pour le travail à un appareil pour tout. Ce qui va de pair avec moins de détresse, c’est de se sentir maître de la limite, qu’on sépare ou qu’on mêle (Kossek et al. 2012, 591 cadres) ; pour les personnes qui préfèrent mêler, travailler sur le téléphone le soir allait même de pair avec moins de conflit à la maison (Derks et al. 2016). Aussi, c’est à vous de dire à quoi sert un appareil, rien n’est restreint tant que vous ne l’avez pas dit, chaque case se change et se remet, et ce qui est replié dit pourquoi et s’ouvre d’un geste."
+
+#. item
+#: docs/guide/hours.md:212
+msgid "A dedicated device does not hold the line alone: 13 of 14 people who wanted \"work is work, home is home\" worked on the home computer too (Dearman & Pierce 2008), and mail read on a phone in the evening was forgotten at the office (Cecchinato, Cox & Bird 2015). So a fold opens, and opening it settles nothing: a message opened on a device that is not for it stays new on the device that is."
+msgstr "Un appareil consacré ne tient pas la limite tout seul : 13 des 14 personnes qui voulaient « le travail au travail, la maison à la maison » travaillaient aussi sur l’ordinateur de la maison (Dearman & Pierce 2008), et des courriels lus sur le téléphone le soir étaient oubliés au bureau (Cecchinato, Cox & Bird 2015). Aussi, ce qui est replié s’ouvre, et l’ouvrir ne règle rien : un courriel ouvert sur un appareil qui n’est pas fait pour lui reste nouveau sur celui qui l’est."
+
+#. item
+#: docs/guide/hours.md:213
+msgid "Asked through the day, 16 people wanted a notification on the device near them and in use: the phone nearly all day, a computer only while used (Weber et al. 2016, read in its first author's thesis). So the device you used last tells what is for it, and what is not waits in view and is told on the device it is for once you pick it up; a device waits for another only while that one has said it is for the thing, so that a message may come twice but never not at all."
+msgstr "Interrogées au fil de la journée, 16 personnes voulaient une notification sur l’appareil près d’elles et en cours d’utilisation : le téléphone presque toute la journée, un ordinateur seulement pendant qu’elles s’en servaient (Weber et al. 2016, lu dans la thèse de son premier auteur). Aussi, l’appareil dont vous vous êtes servi en dernier dit ce qui est pour lui, et le reste attend en vue et vous est dit sur l’appareil fait pour lui dès que vous le prenez ; un appareil n’en attend un autre que tant que celui-ci a dit être fait pour la chose, pour qu’un courriel puisse venir deux fois, jamais pas du tout."
+
+#. item
+#: docs/guide/hours.md:214
+msgid "A public holiday is a day off for most people, and a school holiday is one for few: the parent who stays home, the teacher. So public holidays count by default and school holidays one switch away; a vacation you type counts always. This is a default of Sioul's, not a finding."
+msgstr "Un jour férié est un jour sans travail pour la plupart des gens, une vacance scolaire pour peu : le parent qui reste à la maison, l’enseignant. Les jours fériés comptent donc par défaut, et les vacances scolaires à un interrupteur ; des vacances que vous saisissez comptent toujours. C’est un choix de Sioul, pas un constat."
+
+#. item
+#: docs/guide/hours.md:215
+msgid "No study separates personal admin from leisure: every one found knows two sides, work and the rest. Keeping admin off a device for leisure is Sioul's own inference, from admin being work nobody pays for."
+msgstr "Aucune étude ne sépare les démarches personnelles des loisirs : toutes celles trouvées connaissent deux côtés, le travail et le reste. Tenir les démarches hors d’un appareil pour les loisirs est une déduction de Sioul, les démarches étant un travail que personne ne paie."
+
+#. paragraph
+#: docs/guide/hours.md:217
+msgid "More in [what the research says](../dev/research.md), findings 21 to 23 and 83 to 85."
+msgstr "Plus de détails dans [ce que dit la recherche (en anglais)](../dev/research.md), constats 21 à 23 et 83 à 85."

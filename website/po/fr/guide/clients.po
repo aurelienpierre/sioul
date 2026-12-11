@@ -1,0 +1,287 @@
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Sioul website\n"
+"Language: fr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#. front:description
+#: docs/guide/clients.md:2
+msgctxt "front:description"
+msgid "Sioul for consultants and freelancers - a project per client, its mail routed to it, its time counted as you work, the invoice made from that time and numbered without gaps, GitHub's issues as tasks for those who write code, and a day lived with it. One window, your own files, no subscription."
+msgstr "Sioul pour les consultants et indépendants : un projet par client, ses courriels qui lui arrivent tout seuls, son temps compté pendant le travail, la facture faite de ce temps et numérotée sans trou, les tickets GitHub en tâches pour qui écrit du code, et une journée vécue avec lui. Une seule fenêtre, vos propres fichiers, pas d’abonnement."
+
+#. heading
+#: docs/guide/clients.md:5
+msgid "Sioul for consultants and freelancers"
+msgstr "Sioul pour les consultants et indépendants"
+
+#. paragraph
+#: docs/guide/clients.md:7
+msgid "\"I sell my time, and the admin of selling it eats the time I sell.\""
+msgstr "« Je vends mon temps, et l’administratif de cette vente mange le temps que je vends. »"
+
+#. paragraph
+#: docs/guide/clients.md:9
+msgid "Freelancers, consultants, the self-employed: you sell your time. Usually that takes a time tracker, a spreadsheet of hours, an invoicing service, and your mail open beside them, with your memory holding it all together."
+msgstr "Indépendants, consultants, micro-entrepreneurs : vous vendez votre temps. D’habitude, il y faut un outil de suivi du temps, un tableur des heures, un service de facturation, et votre boîte de courriel ouverte à côté, avec votre mémoire pour tenir le tout."
+
+#. paragraph
+#: docs/guide/clients.md:11
+msgid "In Sioul it is one loop, in one window. The client's mail comes to their project. The work is counted while you do it. The invoice is made from what was counted, and waits in your budget until it is paid."
+msgstr "Dans Sioul, c’est une seule boucle, dans une seule fenêtre. Les courriels du client arrivent à son projet. Le travail se compte pendant que vous le faites. La facture est faite de ce qui a été compté, et attend dans votre budget jusqu’à son paiement."
+
+#. paragraph
+#: docs/guide/clients.md:14
+msgid ""
+"  [![The Projects page: three projects listed on the left, with New project; one open on the right: \"For a client\", its rate, Board, List, Gantt, Note time and Make the invoice; its tasks open and done, the time noted and left to bill; \"Mail that comes here by itself\", folded; its invoices, one marked Paid; then \"On one line of time\", what is coming and what happened before.](../assets/screens/projects.png){ loading=lazy }](../assets/screens/projects.png \"Open the picture at full size\")\n"
+"  <figcaption>A client's project: its tasks, its time, its mail, its invoices, on one line of time.</figcaption>"
+msgstr ""
+"  [![La page Projets : trois projets listés à gauche, avec Nouveau projet ; l’un ouvert à droite : « Pour un client », son taux, Tableau, Liste, Gantt, Noter du temps et Faire la facture ; ses tâches ouvertes et faites, le temps noté et à facturer ; « Les courriels qui arrivent ici tout seuls », replié ; ses factures, l’une marquée Payée ; puis « Sur une ligne de temps », ce qui vient et ce qui s’est passé avant.](../assets/screens/projects.png){ loading=lazy }](../assets/screens/projects.png \"Ouvrir l’image en grand\")\n"
+"  <figcaption>Le projet d’un client : ses tâches, son temps, ses courriels, ses factures, sur une ligne de temps.</figcaption>"
+
+#. heading
+#: docs/guide/clients.md:18
+msgid "The loop, from the first mail to the paid invoice"
+msgstr "La boucle, du premier courriel à la facture payée"
+
+#. item
+#: docs/guide/clients.md:20
+msgid "**A project per client.** **New ▾ ▸ A project**, then **For a client: its time is billed at an hourly rate**: who it is for, what an hour costs, and the budget where its money is expected. When **For** names one of your contacts (their name, or their organisation), the invoice takes the client's profile when they have one ([Your clients](time.md#your-clients)), else the contact's postal address. **Link to…**, on the project's page, ties the client's contact to it, with whatever else belongs there: a note, an event, a site. [Projects](projects.md#making-a-project)"
+msgstr "**Un projet par client.** **Nouveau ▾ ▸ Un projet**, puis **Pour un client : son temps se facture à un taux horaire** : pour qui, ce que coûte une heure, et le budget où son argent est attendu. Quand **Pour** nomme l’un de vos contacts (son nom, ou son organisation), la facture prend la fiche du client quand il en a une ([Vos clients](time.md#your-clients)), sinon l’adresse postale du contact. **Lier à…**, sur la page du projet, y lie le contact du client, avec tout ce qui en fait partie : une note, un événement, un site. [Les projets](projects.md#making-a-project)"
+
+#. item
+#: docs/guide/clients.md:21
+msgid "**Their mail comes by itself.** Give the project the client's domain or addresses, words of a subject, or of an attachment's name (\"quote\"): the messages that match are filed with it as they arrive, each with the reason it came. Replies follow their conversation. Sioul checks who sent each message first: forged mail is never filed with a client's project, even when its address looks like theirs. [Mail that comes here by itself](projects.md#mail-that-comes-here-by-itself)"
+msgstr "**Ses courriels arrivent tout seuls.** Donnez au projet le domaine ou les adresses du client, des mots d’un objet, ou du nom d’une pièce jointe (« devis ») : les courriels qui correspondent y sont rangés à leur arrivée, chacun avec la raison de sa venue. Les réponses suivent leur conversation. Sioul vérifie d’abord qui a envoyé chaque courriel : un courriel falsifié n’est jamais rangé dans le projet d’un client, même quand son adresse ressemble à la sienne. [Les courriels qui arrivent ici tout seuls](projects.md#mail-that-comes-here-by-itself)"
+
+#. item
+#: docs/guide/clients.md:22
+msgid "**The work fits in your working hours.** The project's tasks, as a board, a list or a Gantt chart; the one next step, placed in the hours you keep for work. [Tasks](tasks.md)"
+msgstr "**Le travail tient dans vos heures de travail.** Les tâches du projet, en tableau, en liste ou en diagramme de Gantt ; la prochaine étape, placée dans les heures que vous gardez pour le travail. [Les tâches](tasks.md)"
+
+#. item
+#: docs/guide/clients.md:23
+msgid "**Time counts while you work.** The minutes of a focus session go to its task, and to the task's project. A meeting, a call, work done away from the timer: **Note time**, from when to when. A task can be left off the bill. [Where time comes from](time.md#where-time-comes-from)"
+msgstr "**Le temps se compte pendant que vous travaillez.** Les minutes d’une séance de concentration vont à sa tâche, et au projet de la tâche. Une réunion, un appel, un travail fait loin du minuteur : **Noter du temps**, de quand à quand. Une tâche peut rester hors de la facture. [D’où vient le temps](time.md#where-time-comes-from)"
+
+#. item
+#: docs/guide/clients.md:24
+msgid "**What is left to bill stays in view**: for each project, in hours and in money, on the Time page and beside the project. [The Time page](time.md#the-time-page)"
+msgstr "**Ce qui reste à facturer reste en vue** : pour chaque projet, en heures et en argent, sur la page Temps et à côté du projet. [La page Temps](time.md#the-time-page)"
+
+#. item
+#: docs/guide/clients.md:25
+msgid "**The invoice, from that time.** **Make the invoice** opens a draft of that time in the editor: one line per task, at the project's rate, and any other line you add; what your country's rules ask is said before you press **Issue**. Issued, it takes a number that follows the last one and is never given twice; the time it bills is marked as billed, so that the next invoice leaves it out; its PDF/A-3 carries its Factur-X and is kept as it was issued. **Write the mail** prepares the mail to the client, the PDF attached. [Invoices](time.md#invoices)"
+msgstr "**La facture, faite de ce temps.** **Faire la facture** ouvre un brouillon de ce temps dans l’éditeur : une ligne par tâche, au taux du projet, et toute autre ligne que vous ajoutez ; ce que demandent les règles de votre pays est dit avant que vous appuyiez sur **Émettre**. Émise, elle prend un numéro qui suit le dernier et n’est jamais donné deux fois ; le temps facturé est marqué comme tel, pour que la facture suivante le laisse de côté ; son PDF/A-3 porte sa Factur-X et est gardé tel qu’émis. **Écrire le courriel** prépare le courriel au client, le PDF joint. [Les factures](time.md#invoices)"
+
+#. item
+#: docs/guide/clients.md:26
+msgid "**Until it is paid.** The total is expected in the project's budget on the day it is due, thirty days later unless you said otherwise. When you take in your bank's export, the client's transfer is written on the invoice by itself, with Undo; **Paid…** says it by hand, with its day and how, a part of it too. A wrong invoice is corrected by a credit note, never changed. Every invoice and draft waits in Budgets ▸ Invoices. [Paid, and credit notes](time.md#paid-and-credit-notes), [Budgets](budgets.md)"
+msgstr "**Jusqu’au paiement.** Le total est attendu dans le budget du projet le jour de son échéance, à trente jours sauf si vous avez dit autre chose. Quand vous prenez l’export de votre banque, le virement du client est inscrit sur la facture de lui-même, avec Annuler ; **Payée…** le dit à la main, avec son jour et son moyen, une partie aussi. Une facture erronée se corrige par un avoir, jamais en la changeant. Toutes les factures et tous les brouillons attendent dans Budgets ▸ Factures. [Payée, et les avoirs](time.md#paid-and-credit-notes), [Les budgets](budgets.md)"
+
+#. paragraph
+#: docs/guide/clients.md:29
+msgid ""
+"  [![The Time page on \"Week\": a bar per day, stacked in a few calm colours by project; under it, each project's hours and what is left to bill, then each stretch of time, newest first.](../assets/screens/time.png){ loading=lazy }](../assets/screens/time.png \"Open the picture at full size\")\n"
+"  <figcaption>The week, by project, and what is left to bill.</figcaption>"
+msgstr ""
+"  [![La page Temps sur « Semaine » : une barre par jour, empilée par projet en quelques couleurs calmes ; dessous, les heures de chaque projet et ce qui reste à facturer, puis chaque plage de temps, de la plus récente à la plus ancienne.](../assets/screens/time.png){ loading=lazy }](../assets/screens/time.png \"Ouvrir l’image en grand\")\n"
+"  <figcaption>La semaine, par projet, et ce qui reste à facturer.</figcaption>"
+
+#. heading
+#: docs/guide/clients.md:33
+msgid "Set once"
+msgstr "Réglé une fois"
+
+#. paragraph
+#: docs/guide/clients.md:35
+msgid "**Settings ▸ Invoices**: your country first, then what it asks: your legal form, your name, your identifiers (your SIRET in France); under **More**, your address, your VAT scheme, your bank account, your payment details and your numbering; under **The books**, what you declare and how often; and your hourly rate. Every invoice then carries them. [Settings ▸ Invoices](settings.md#invoices)"
+msgstr "**Paramètres ▸ Factures** : votre pays d’abord, puis ce qu’il demande : votre forme juridique, votre nom, vos identifiants (votre SIRET en France) ; sous **Plus**, votre adresse, votre régime de TVA, votre compte bancaire, vos modalités de paiement et votre numérotation ; sous **Les livres**, ce que vous déclarez et à quel rythme ; et votre taux horaire. Chaque facture les porte ensuite. [Paramètres ▸ Factures](settings.md#invoices)"
+
+#. paragraph
+#: docs/guide/clients.md:37
+msgid "Your country's rules decide the rest: Sioul knows those of France, Germany, Belgium, the United Kingdom and Switzerland, and **Elsewhere** leaves every line to you; Spain and Italy are not supported, and Sioul says why. In France, your legal form, your income regime and your VAT scheme are three settings apart. [Your country's rules](time.md#your-countrys-rules)"
+msgstr "Les règles de votre pays font le reste : Sioul connaît celles de la France, de l’Allemagne, de la Belgique, du Royaume-Uni et de la Suisse, et **Ailleurs** vous laisse chaque ligne ; l’Espagne et l’Italie ne sont pas prises en charge, et Sioul dit pourquoi. En France, votre forme juridique, votre régime d’imposition et votre régime de TVA sont trois réglages à part. [Les règles de votre pays](time.md#your-countrys-rules)"
+
+#. paragraph
+#: docs/guide/clients.md:39
+msgid "For a French micro-entrepreneur, the invoice prints « EI » after your name by itself, your SIREN or SIRET, « TVA non applicable, article 293 B du CGI » under the VAT franchise (the VAT per rate once you are liable for it), the date or period of the service, and what it sells, services or goods. For a business client, it adds no discount for early payment, the late-payment penalties at the ECB's rate plus 10 points, and the €40 recovery fee; for a private person, none of them. For a service to a business in another EU country, it prints « Autoliquidation » (\"Reverse charge\" on an invoice in English) and both VAT numbers, under the franchise too; to a business outside the EU, « TVA non applicable – article 259-1 du CGI ». Before issuing, Sioul says what is missing, such as a business client's SIREN, which micro-enterprises must give from 1 September 2027. Elsewhere, the VAT line and the payment details are yours to word."
+msgstr "Pour un micro-entrepreneur, la facture imprime d’elle-même « EI » après votre nom, votre SIREN ou votre SIRET, « TVA non applicable, article 293 B du CGI » en franchise en base de TVA (la TVA par taux une fois que vous y êtes assujetti), la date ou la période de la prestation, et ce qu’elle vend, des prestations de services ou des biens. Pour un client professionnel, elle ajoute « Escompte pour paiement anticipé : néant », les pénalités de retard au taux de la BCE majoré de 10 points et l’indemnité forfaitaire de 40 € pour frais de recouvrement ; pour un particulier, rien de tout cela. Pour une prestation de services à une entreprise d’un autre pays de l’UE, elle imprime « Autoliquidation » (« Reverse charge » sur une facture en anglais) et les deux numéros de TVA, en franchise aussi ; à une entreprise hors de l’UE, « TVA non applicable – article 259-1 du CGI ». Avant d’émettre, Sioul dit ce qui manque, comme le SIREN d’un client professionnel, que les micro-entreprises doivent donner à partir du 1er septembre 2027. Hors de France, la mention de TVA et les coordonnées de paiement sont à écrire à votre façon."
+
+#. paragraph
+#: docs/guide/clients.md:41
+msgid "Each client can have a profile: their legal name, billing and delivery addresses, identifiers, the language, currency and payment terms of their invoices. You make it and change it on their contact's page or on their project's, with **Client profile…** (**Make its client profile…** the first time); **Bill this client**, on their contact's page, starts a draft for them. Without a profile, a client is billed as a business; a profile says when the client is a private person. [Your clients](time.md#your-clients)"
+msgstr "Chaque client peut avoir une fiche : sa dénomination, ses adresses de facturation et de livraison, ses identifiants, la langue, la devise et le délai de paiement de ses factures. Vous la faites et la changez sur la page de son contact ou sur celle de son projet, avec **Fiche client…** (**Faire sa fiche client…** la première fois) ; **Facturer ce client**, sur la page de son contact, commence un brouillon pour lui. Sans fiche, un client est facturé comme une entreprise ; une fiche dit quand le client est un particulier. [Vos clients](time.md#your-clients)"
+
+#. paragraph
+#: docs/guide/clients.md:43
+msgid "With the usual numbering, the year then three digits, invoice numbers start again each January; a numbering that never starts from 1 again goes on from the last one ([Settings ▸ Invoices](settings.md#invoices))."
+msgstr "Avec la numérotation habituelle, l’année puis trois chiffres, les numéros de facture repartent chaque mois de janvier ; une numérotation qui ne repart jamais de 1 continue après le dernier ([Paramètres ▸ Factures](settings.md#invoices))."
+
+#. heading
+#: docs/guide/clients.md:45
+msgid "For your accountant"
+msgstr "Pour votre comptable"
+
+#. paragraph
+#: docs/guide/clients.md:47
+msgid "**Billable time, as a spreadsheet (CSV)…**, on the Time page: one project, a stretch of time (this month, last month, from one day to another), one line per task with its hours, its rate and its amount, then the total. A title that came from someone's mail is written as plain text, never as a formula. [A spreadsheet of billable time](time.md#a-spreadsheet-of-billable-time)"
+msgstr "**Le temps facturable, en tableur (CSV)…**, sur la page Temps : un projet, une période (ce mois-ci, le mois dernier, d’un jour à un autre), une ligne par tâche avec ses heures, son taux et son montant, puis le total. Un titre venu d’un courriel de quelqu’un est écrit comme du simple texte, jamais comme une formule. [Un tableur du temps facturable](time.md#a-spreadsheet-of-billable-time)"
+
+#. paragraph
+#: docs/guide/clients.md:49
+msgid "**Your receipts book and your declarations**: each payment received on your invoices, on its day, with the client, what you sold, the invoice and how it was paid, totalled by quarter and by year, as a spreadsheet (CSV) and a PDF; for each quarter or month, what to declare to URSSAF and by when, with the contributions estimated, which the Porch shows from the day the declaration can be made until you say it **Declared**. [The declaration](budgets.md#the-declaration)"
+msgstr "**Votre livre des recettes et vos déclarations** : chaque paiement reçu sur vos factures, à son jour, avec le client, ce que vous avez vendu, la facture et le moyen de paiement, totalisé par trimestre et par année, en tableur (CSV) et en PDF ; pour chaque trimestre ou chaque mois, ce qu’il faut déclarer à l’URSSAF et pour quand, avec les cotisations estimées, que le Porche montre à partir du jour où la déclaration peut être faite jusqu’à ce que vous la disiez **Déclarée**. [La déclaration](budgets.md#the-declaration)"
+
+#. heading
+#: docs/guide/clients.md:51
+msgid "On your computer, your phone and your tablet"
+msgstr "Sur votre ordinateur, votre téléphone et votre tablette"
+
+#. paragraph
+#: docs/guide/clients.md:53
+msgid "Time noted on one device is on the others a minute later, and so are the invoices: sealed end to end, through a folder your sync already carries (Nextcloud, Dropbox, Syncthing). There is no server of ours in between. Projects and client profiles travel through the same sharing (until Sioul's lists leave your notes folder, a sync carrying that folder may carry them instead), and so do your clients and what you keep about them, in the part **Clients' files**, between your computers: they are sealed on each computer's disk, and a phone keeps none until its own files are sealed; tasks and events through your calendar's server. One device numbers the invoices, so that a number is never given twice. [Sharing between your devices](sharing.md)"
+msgstr "Le temps noté sur un appareil est sur les autres une minute plus tard, et les factures aussi : scellés de bout en bout, par un dossier que votre synchronisation transporte déjà (Nextcloud, Dropbox, Syncthing). Aucun serveur à nous entre les deux. Les projets et les fiches des clients voyagent par ce même partage (tant que les listes de Sioul n’ont pas quitté votre dossier de notes, une synchronisation qui transporte ce dossier peut les transporter à sa place), et vos clients avec ce que vous gardez sur eux aussi, dans la partie **Dossiers des clients**, entre vos ordinateurs : ils sont scellés sur le disque de chaque ordinateur, et un téléphone n’en garde aucun tant que ses propres fichiers ne sont pas scellés ; les tâches et les événements, par le serveur de votre agenda. Un seul appareil numérote les factures, pour qu’un numéro ne soit jamais donné deux fois. [Partager entre vos appareils](sharing.md)"
+
+#. paragraph
+#: docs/guide/clients.md:55
+msgid "Sioul for Android has shipped with each version since 0.0.2, for 64-bit phones and tablets with Android 9 or later ([Install](install.md#on-android)): the same projects, time and invoices, shared through the same folder when its sync app carries it ([On a phone or a tablet](first-steps.md#on-a-phone))."
+msgstr "Sioul pour Android sort avec chaque version depuis la 0.0.2, pour les téléphones et tablettes 64 bits sous Android 9 ou plus récent ([Installer](install.md#on-android)) : les mêmes projets, le même temps et les mêmes factures, partagés par le même dossier quand son application de synchronisation le transporte ([Sur un téléphone ou une tablette](first-steps.md#on-a-phone))."
+
+#. heading
+#: docs/guide/clients.md:57
+msgid "And then it rests"
+msgstr "Et puis le travail se repose"
+
+#. paragraph
+#: docs/guide/clients.md:59
+msgid "Outside your working hours, the Projects and Time pages show the projects for what the hours bring, client projects one tick away ([Projects](projects.md#in-quiet-time)). Being paid by the hour is no reason to work every evening. [Hours](hours.md)"
+msgstr "En dehors de vos heures de travail, les pages Projets et Temps montrent les projets de ce que les heures apportent, ceux des clients à une case près ([Projets](projects.md#in-quiet-time)). Être payé à l’heure n’oblige pas à travailler tous les soirs. [Les heures](hours.md)"
+
+#. heading
+#: docs/guide/clients.md:61
+msgid "If your work is code"
+msgstr "Si votre travail est du code"
+
+#. paragraph
+#: docs/guide/clients.md:63
+msgid "**The GitHub extension** (Settings ▸ Extensions) brings the issues assigned to you and the reviews asked of you as tasks, into a list you choose, with a read-only token; nothing is written to GitHub. A project's route whose **Words in the subject** name a repository (`fernhill-site`) takes that repository's new tasks into the client's project, and GitHub's notification mail is tied to its task as it arrives. Their time counts as any task's. [Extensions](settings.md#extensions), [Sioul for developers](for-developers.md)"
+msgstr "**L’extension GitHub** (Réglages ▸ Extensions) apporte en tâches les tickets dont vous êtes responsable et les relectures qu’on vous demande, dans une liste que vous choisissez, avec un jeton en lecture seule ; rien n’est écrit sur GitHub. Une route d’un projet dont les **Mots dans le sujet** nomment un dépôt (`fernhill-site`) range les nouvelles tâches de ce dépôt dans le projet du client, et les courriels de notification de GitHub sont liés à leur tâche à leur arrivée. Leur temps compte comme celui de toute tâche. [Extensions](settings.md#extensions), [Sioul pour les développeurs](for-developers.md)"
+
+#. heading
+#: docs/guide/clients.md:65
+msgid "A day with Sioul"
+msgstr "Une journée avec Sioul"
+
+#. paragraph
+#: docs/guide/clients.md:67
+msgid "Noa, a web designer in the invented town of Exempleville, and the client Fernhill Library."
+msgstr "Noa, graphiste web dans la ville inventée d’Exempleville, et le client Fernhill Library."
+
+#. item
+#: docs/guide/clients.md:69
+msgid "**09:00**, work hours open. On the Porch, the library's lane holds a message about the events page, filed by the library's domain; a review asked on GitHub for `fernhill-site` is a task in the library's project."
+msgstr "**9 h**, les heures de travail ouvrent. Sous le Porche, la voie de la bibliothèque tient un courriel sur la page des événements, rangé par le domaine de la bibliothèque ; une relecture demandée sur GitHub pour `fernhill-site` est une tâche du projet de la bibliothèque."
+
+#. item
+#: docs/guide/clients.md:70
+msgid "**09:15.** **Now**: \"Review: calmer footer\", why it comes now, about 20 minutes. **Start**: the timer counts it for the task and its project."
+msgstr "**9 h 15.** **Maintenant** : « Relecture : un pied de page plus calme », pourquoi elle vient maintenant, à peu près 20 minutes. **Commencer** : le minuteur la compte pour la tâche et son projet."
+
+#. item
+#: docs/guide/clients.md:71
+msgid "**11:00**, a call with the library. Afterwards, **Note time** on the project, from when to when."
+msgstr "**11 h**, un appel avec la bibliothèque. Ensuite, **Noter du temps** sur le projet, de quand à quand."
+
+#. item
+#: docs/guide/clients.md:72
+msgid "**16:30.** The Time page: what is left to bill on the library's project, in hours and in money. **Make the invoice** opens a draft, one line per task at the project's rate; Sioul says what the law asks before **Issue**; issued, it takes the next number; **Write the mail** prepares the message with its PDF, for you to send."
+msgstr "**16 h 30.** La page Temps : ce qui reste à facturer sur le projet de la bibliothèque, en heures et en argent. **Faire la facture** ouvre un brouillon, une ligne par tâche au taux du projet ; Sioul dit ce que demande la loi avant **Émettre** ; émise, elle prend le numéro suivant ; **Écrire le courriel** prépare le message avec son PDF, que vous envoyez."
+
+#. item
+#: docs/guide/clients.md:73
+msgid "**17:00**, work ends. **Work done for today**: the project and the Time page wait for tomorrow's work hours."
+msgstr "**17 h**, le travail finit. **Travail fini pour aujourd’hui** : le projet et la page Temps attendent les heures de travail de demain."
+
+#. item
+#: docs/guide/clients.md:74
+msgid "**Twelve days later**, you take in your bank's export: the transfer is written on the invoice by itself, with Undo."
+msgstr "**Douze jours plus tard**, vous prenez l’export de votre banque : le virement s’inscrit sur la facture de lui-même, avec Annuler."
+
+#. heading
+#: docs/guide/clients.md:76
+msgid "What Sioul will not do for you"
+msgstr "Ce que Sioul ne fera pas pour vous"
+
+#. item
+#: docs/guide/clients.md:78
+msgid "Send an invoice, or a reminder to pay, by itself: the mail waits for your **Send**."
+msgstr "Envoyer une facture, ou une relance de paiement, de lui-même : le courriel attend votre **Envoyer**."
+
+#. item
+#: docs/guide/clients.md:79
+msgid "Change an issued invoice: a credit note corrects it."
+msgstr "Changer une facture émise : un avoir la corrige."
+
+#. item
+#: docs/guide/clients.md:80
+msgid "Write to GitHub: no comment, label, close or merge."
+msgstr "Écrire sur GitHub : ni commentaire, ni étiquette, ni fermeture, ni fusion."
+
+#. heading
+#: docs/guide/clients.md:82
+msgid "Not there yet"
+msgstr "Pas encore là"
+
+#. item
+#: docs/guide/clients.md:84
+msgid "**Sending electronic invoices.** From 1 September 2027, a French micro-enterprise, under the VAT franchise too, must issue its invoices to French businesses electronically, through an approved platform (« plateforme agréée »), with the client's SIREN. Each invoice Sioul issues is a PDF/A-3 kept as it was issued, carrying its Factur-X, under the VAT franchise without a VAT number too (your SIREN stands where the standard asks for a tax number), which most platforms take as a file: name your platform in [Settings ▸ Invoices](settings.md#invoices), and upload each PDF there. Sending through your platform from Sioul comes later ([Time and invoices](time.md#not-there-yet))."
+msgstr "**L’envoi des factures électroniques.** À partir du 1er septembre 2027, une micro-entreprise française, en franchise de TVA aussi, doit émettre ses factures aux entreprises françaises sous forme électronique, par une plateforme agréée, avec le SIREN du client. Chaque facture que Sioul émet est un PDF/A-3 gardé tel qu’émis, qui porte sa Factur-X, en franchise de TVA sans numéro de TVA aussi (votre SIREN est donné là où la norme demande un numéro fiscal), et que la plupart des plateformes acceptent en fichier : nommez votre plateforme dans [Paramètres ▸ Factures](settings.md#invoices), et déposez-y chaque PDF. L’envoi par votre plateforme depuis Sioul viendra plus tard ([Le temps et les factures](time.md#not-there-yet))."
+
+#. item
+#: docs/guide/clients.md:85
+msgid "Quotes."
+msgstr "Les devis."
+
+#. heading
+#: docs/guide/clients.md:87
+msgid "Why it works this way"
+msgstr "Pourquoi cela fonctionne ainsi"
+
+#. item
+#: docs/guide/clients.md:89
+msgid "People who work for themselves declare and pay their own taxes, where an employer does it for employees (Milanez & Bratta 2019), and compliance costs weigh most on the smallest businesses (Evans 2003). People with a disability work for themselves more often: 9.1 % of those employed in the US in 2025, against 5.9 % of others (U.S. Bureau of Labor Statistics 2026). So Sioul carries a small business's admin too, from the client's first mail to the paid invoice and its declaration."
+msgstr "Les personnes qui travaillent pour elles-mêmes déclarent et paient leurs propres impôts, là où un employeur le fait pour ses salariés (Milanez & Bratta 2019), et le coût des obligations pèse le plus sur les plus petites entreprises (Evans 2003). Les personnes handicapées travaillent plus souvent pour elles-mêmes : 9,1 % de celles qui avaient un emploi aux États-Unis en 2025, contre 5,9 % des autres (U.S. Bureau of Labor Statistics 2026). Alors Sioul porte aussi les démarches d’une petite entreprise, du premier courriel du client à la facture payée et à sa déclaration."
+
+#. item
+#: docs/guide/clients.md:90
+msgid "With irregular income, what matters is how long the money lasts: monthly income varied by 39 % over a year of household diaries (Hannagan & Morduch 2015). So a work budget can set aside a share of each payment for taxes as it arrives, and reserves count in weeks of your own spending."
+msgstr "Avec des revenus irréguliers, ce qui compte est combien de temps l’argent dure : le revenu mensuel a varié de 39 % sur une année de carnets de ménages (Hannagan & Morduch 2015). Alors un budget de travail peut mettre de côté une part de chaque paiement pour les impôts dès son arrivée, et les réserves se comptent en semaines de vos propres dépenses."
+
+#. paragraph
+#: docs/guide/clients.md:92
+msgid "More in [what the research says](../dev/research.md), findings 31 and 44."
+msgstr "Plus de détails dans [ce que dit la recherche (en anglais)](../dev/research.md), constats 31 et 44."
+
+#. heading
+#: docs/guide/clients.md:94
+msgid "Compared with other apps"
+msgstr "Comparé à d’autres applications"
+
+#. paragraph
+#: docs/guide/clients.md:96
+msgid "Toggl Track, Clockify, Harvest, Kimai and Freebe do more for quotes and expenses, and Freebe already makes the electronic invoices France will ask for. Sioul keeps the whole loop, from the client's mail to the paid invoice, in one window and in files on your devices. The tables, as of October 2026: [Time and invoices](time.md#compared-with-other-apps) and [Projects](projects.md#compared-with-other-apps)."
+msgstr "Toggl Track, Clockify, Harvest, Kimai et Freebe en font plus pour les devis et les frais, et Freebe fait déjà les factures électroniques que la France va demander. Sioul garde toute la boucle, des courriels du client à la facture payée, dans une seule fenêtre et dans des fichiers sur vos appareils. Les tableaux, en octobre 2026 : [Le temps et les factures](time.md#compared-with-other-apps) et [Les projets](projects.md#compared-with-other-apps)."
+
+#. heading
+#: docs/guide/clients.md:98
+msgid "Yours"
+msgstr "À vous"
+
+#. paragraph
+#: docs/guide/clients.md:100
+msgid "Your time, your clients and your invoices stay on your device, in plain files: no account to open, no subscription, no server of ours. Sioul is free software (GPL-3.0-or-later). [Privacy and security](privacy-security.md)"
+msgstr "Votre temps, vos clients et vos factures restent sur votre appareil, en fichiers ordinaires : pas de compte à ouvrir, pas d’abonnement, pas de serveur à nous. Sioul est un logiciel libre (GPL-3.0 ou ultérieure). [Vie privée et sécurité](privacy-security.md)"

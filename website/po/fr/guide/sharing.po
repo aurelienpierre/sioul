@@ -1,0 +1,1305 @@
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Sioul website\n"
+"Language: fr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#. front:description
+#: docs/guide/sharing.md:2
+msgctxt "front:description"
+msgid "Using Sioul on several devices, phones, tablets and computers. How it works (each device keeps its own data; a folder your sync app carries passes sealed changes between them), what it protects and what it cannot hide, what travels part by part, and putting back earlier versions."
+msgstr "Utiliser Sioul sur plusieurs appareils, téléphones, tablettes et ordinateurs. Comment cela marche (chaque appareil garde ses propres données ; un dossier que votre application de synchronisation transporte fait passer entre eux des changements scellés), ce que cela protège et ce que cela ne peut pas cacher, ce qui voyage partie par partie, et comment remettre une version précédente."
+
+#. heading
+#: docs/guide/sharing.md:5
+msgid "Sharing between your devices"
+msgstr "Partager entre vos appareils"
+
+#. heading
+#: docs/guide/sharing.md:7
+msgid "In short"
+msgstr "En bref"
+
+#. paragraph
+#: docs/guide/sharing.md:9
+msgid "Each of your devices keeps all of its data in its own files, and works without the others. What must travel between them goes through a folder that a sync app you already use carries (Nextcloud, Dropbox, Syncthing, Google Drive, OneDrive, or another), sealed on your device first: the folder and its server can read nothing, and change nothing without it showing. There is no server of ours, and nothing reaches the developer. Nothing that happens to that folder can take data away from your devices, and what a device cannot know, it says."
+msgstr "Chacun de vos appareils garde toutes ses données dans ses propres fichiers, et fonctionne sans les autres. Ce qui doit voyager entre eux passe par un dossier que transporte une application de synchronisation que vous utilisez déjà (Nextcloud, Dropbox, Syncthing, Google Drive, OneDrive, ou une autre), scellé d’abord sur votre appareil : le dossier et son serveur ne peuvent rien lire, et rien changer sans que cela se voie. Aucun serveur à nous, et rien ne parvient au développeur. Rien de ce qui arrive à ce dossier ne peut retirer des données à vos appareils, et ce qu’un appareil ne peut pas savoir, il le dit."
+
+#. heading
+#: docs/guide/sharing.md:11
+msgid "How it works"
+msgstr "Comment cela marche"
+
+#. item
+#: docs/guide/sharing.md:13
+msgid "**Your devices hold your data; the folder only passes messages between them.** Each device keeps its own complete copy. The shared folder holds sealed changes, sent from one device to the others. A device that loses the folder, or finds it damaged, keeps everything it had."
+msgstr "**Vos données sont sur vos appareils ; le dossier ne fait que passer des messages entre eux.** Chaque appareil garde sa propre copie, complète. Le dossier partagé contient des changements scellés, envoyés d’un appareil aux autres. Un appareil qui perd le dossier, ou le trouve abîmé, garde tout ce qu’il avait."
+
+#. item
+#: docs/guide/sharing.md:14
+msgid "**One file per device, written by that device alone.** Each device writes its changes at the end of its own file in the folder, one sealed line per change, and never touches the files of the others. A sync app makes \"conflicted copies\" when two devices change the same file. Here two devices never write the same file, so it never has to choose between them for you. A device that stops in the middle of an exchange (the phone ending the app, a crash) never sends back what it had just received as if it were its own change: what an exchange writes is noted on the disk first."
+msgstr "**Un fichier par appareil, écrit par lui seul.** Chaque appareil écrit ses changements à la fin de son propre fichier dans le dossier, une ligne scellée par changement, et ne touche jamais aux fichiers des autres. Une application de synchronisation fait des « copies en conflit » quand deux appareils changent le même fichier. Ici, deux appareils n’écrivent jamais le même fichier : elle n’a donc jamais à choisir entre eux à votre place. Un appareil qui s’arrête au milieu d’un échange (le téléphone qui ferme l’application, un plantage) ne renvoie jamais ce qu’il venait de recevoir comme si c’était son propre changement : ce qu’un échange écrit est d’abord noté sur le disque."
+
+#. item
+#: docs/guide/sharing.md:15
+msgid "**Changes, not copies.** Each minute, Sioul compares your files with what they held at its last look, and sends only what changed, one entry at a time: a setting, a line of time, a dose, a sender, a note. Each device reads the new lines of the others and applies them. In the notes folder, Sioul looks again only at the folders that changed; a note another program rewrites in place, without saving it beside and renaming it, is seen within ten minutes."
+msgstr "**Des changements, pas des copies.** Chaque minute, Sioul compare vos fichiers à ce qu’ils contenaient la dernière fois qu’il les a regardés, et n’envoie que ce qui a changé, une entrée à la fois : un réglage, une ligne de temps, une prise, un expéditeur, une note. Chaque appareil lit les nouvelles lignes des autres et les applique. Dans le dossier des notes, Sioul ne regarde de nouveau que les dossiers qui ont changé ; une note qu’un autre programme réécrit sur place, sans l’enregistrer à côté puis la renommer, est vue dans les dix minutes."
+
+#. item
+#: docs/guide/sharing.md:16
+msgid "**The later change wins, entry by entry.** A setting changed on two devices keeps the later change. Time noted on each device stays on both. A note changed on two devices keeps both versions, one of them under a name that says so. Once all your devices run this version or a later one ([below](#devices-on-different-versions)), a money line, a time session or a pinned site changed on two devices stays one, and two lines alike made on one device stay two: each has an id of its own, given when it is made, or written into it once, when your devices take the newer form. A list you change on a page (words, days off, working hours, who may reach you, mail filters, meals and naps) changes by what you did there, over the list as it is at that moment: a word or a day off added on another device while the page was open stays."
+msgstr "**Le changement le plus récent l’emporte, entrée par entrée.** Un réglage changé sur deux appareils garde le changement le plus récent. Le temps noté sur chaque appareil reste sur les deux. Une note changée sur deux appareils garde les deux versions, l’une sous un nom qui le dit. Une fois que tous vos appareils ont cette version ou une plus récente ([plus bas](#devices-on-different-versions)), une ligne de budget, une séance de temps ou un site épinglé changés sur deux appareils restent un seul, et deux lignes pareilles faites sur un appareil restent deux : chacune a son propre identifiant, donné quand elle est faite, ou écrit en elle une fois, quand vos appareils prennent la forme nouvelle. Une liste que vous changez sur une page (mots, jours de congé, heures de travail, qui peut vous joindre, filtres de courriel, repas et siestes) change de ce que vous y avez fait, sur la liste telle qu’elle est à ce moment-là : un mot ou un jour de congé ajouté sur un autre appareil pendant que la page était ouverte reste."
+
+#. item
+#: docs/guide/sharing.md:17
+msgid "**What the sync app has to do: very little.** It must carry new files, and files that grow, sooner or later and in any order. It does not need to delete, rename or lock anything. That is why any sync app works. A slow one, such as one on Android that looks every half hour, makes changes come late, never wrong."
+msgstr "**Ce que l’application de synchronisation doit faire : très peu.** Elle doit transporter les nouveaux fichiers, et les fichiers qui grandissent, tôt ou tard et dans n’importe quel ordre. Elle n’a besoin de rien effacer, renommer ni verrouiller. C’est pourquoi n’importe quelle application de synchronisation convient. Une application lente, comme celle d’un appareil Android qui regarde toutes les demi-heures, fait arriver les changements en retard, jamais faux."
+
+#. item
+#: docs/guide/sharing.md:18
+msgid "**What a device cannot know, it says.** Each device says in the folder how it is: when it started, when it closed properly, whether it is in use, and when it last shared. Each knows how far it has read the others. A device that closed properly sent everything it marked; one in use is known while its news keeps coming. If something may have happened on a device whose news has not come (a dose marked on the phone while in use, which its sync app has not carried yet), Sioul says it does not know rather than guessing, and names that device. The dose is reminded with \"check first\", never as \"not taken\" ([Health](health.md#on-several-computers))."
+msgstr "**Ce qu’un appareil ne peut pas savoir, il le dit.** Chaque appareil dit dans le dossier où il en est : quand il a démarré, quand il s’est fermé proprement, s’il est utilisé, et quand il a partagé pour la dernière fois. Chacun sait jusqu’où il a lu les autres. Un appareil fermé proprement a envoyé tout ce qu’il avait noté ; un appareil utilisé est connu tant que ses nouvelles continuent d’arriver. Si quelque chose a pu se passer sur un appareil dont les nouvelles ne sont pas arrivées (une prise notée sur le téléphone pendant qu’il était utilisé, que son application de synchronisation n’a pas encore apportée), Sioul dit qu’il ne sait pas plutôt que de deviner, et nomme cet appareil. La prise est rappelée avec « vérifiez d’abord », jamais comme « pas prise » ([Santé](health.md#on-several-computers))."
+
+#. heading
+#: docs/guide/sharing.md:20
+msgid "When the sync app is late"
+msgstr "Quand l’application de synchronisation est en retard"
+
+#. paragraph
+#: docs/guide/sharing.md:22
+msgid "Sync apps carry files at their own pace, and Sioul cannot hurry most of them. A computer's Nextcloud client sends a change within seconds; an app on Android may wait for its next scan, half an hour or more, and can leave some files behind for longer: on 6 October 2026, Murena's eDrive left a computer's changes on the server for hours while it scanned every few minutes. Until a change arrives, the other device does not know it: a do-not-disturb switch, a dose marked taken, whether the computer is still open. A device that cannot know says so (doses: \"check before taking it\"); it never guesses."
+msgstr "Les applications de synchronisation transportent les fichiers à leur rythme, et Sioul ne peut presser la plupart d’entre elles. Le client Nextcloud d’un ordinateur envoie un changement en quelques secondes ; une application sur Android peut attendre son prochain examen, une demi-heure ou plus, et laisser certains fichiers en arrière plus longtemps encore : le 6 octobre 2026, l’eDrive de Murena a laissé des heures sur le serveur les changements d’un ordinateur, tout en examinant le dossier toutes les quelques minutes. Tant qu’un changement n’est pas arrivé, l’autre appareil l’ignore : un « Ne pas déranger » activé, une prise notée, l’ordinateur encore ouvert ou non. Un appareil qui ne peut pas savoir le dit (pour les prises : « vérifiez avant de la prendre ») ; il ne devine jamais."
+
+#. paragraph
+#: docs/guide/sharing.md:24
+msgid "WebDAV is the one protocol for which Sioul takes matters into its own hands. When the shared folder sits on a Nextcloud server Sioul already has an account for (Murena's included), it also reads the other devices' files from the server itself, as a backup, and keeps whichever copy is newer: a phone or a tablet then follows within about a minute, whatever its sync app does. With Nextcloud, a sync app is even optional: Sioul can keep the folder in step itself, sending as well as fetching, so that a phone or a tablet needs no other app ([setting it up](#setting-it-up)). With any other sync app (Syncthing, Dropbox, Google Drive…), changes arrive when that app brings them. That is why Nextcloud is the first choice: [where to get one](compatibility.md#where-to-get-a-nextcloud)."
+msgstr "WebDAV est le seul protocole pour lequel Sioul prend les choses en main. Quand le dossier partagé est sur un serveur Nextcloud où Sioul a déjà un compte (celui de Murena compris), il lit aussi lui-même les fichiers des autres appareils sur le serveur, en secours, et garde la copie la plus récente : un téléphone ou une tablette suit alors en une minute environ, quoi que fasse son application de synchronisation. Avec Nextcloud, une application de synchronisation devient même facultative : Sioul peut tenir le dossier à jour lui-même, en envoyant aussi bien qu’en allant chercher, pour qu’un téléphone ou une tablette n’ait besoin d’aucune autre application ([la mise en place](#setting-it-up)). Avec toute autre application (Syncthing, Dropbox, Google Drive…), les changements arrivent quand elle les apporte. C’est pourquoi Nextcloud est le premier choix : [où en trouver un](compatibility.md#where-to-get-a-nextcloud)."
+
+#. paragraph
+#: docs/guide/sharing.md:26
+msgid "**How often a computer asks the server.** Where the folder is on your Nextcloud, a computer reads your other devices' news there each minute while you are at it, while things change here or on your other devices, while it is the one reminding your doses or telling your notices and another computer is open, and, when it reminds your doses, from ten minutes before a dose until you mark it. Left alone, it asks less and less often: every two minutes, then five, then ten. So something marked on your phone reaches a computer nobody is at within ten minutes, and the one you are at within a minute, as before; coming back to a computer, or **Exchange now**, brings it back to a minute at once. Nextcloud's own client on a computer brings changes within seconds whatever Sioul does. A number for an invoice waits that minute if the computer had not asked lately, so that no number is given twice. Each computer also says that it is still running only every ten minutes, or at once when you move to it. Until 5 December 2026 every computer asked each minute and said it was running each minute: four devices on one account asked a server nearly 3,000 times an hour in our measure, some 640 since, enough to meet a host's limits ([what Sioul asks of a server](accounts.md#why-it-works-this-way))."
+msgstr "**À quelle fréquence un ordinateur interroge le serveur.** Quand le dossier est sur votre Nextcloud, un ordinateur y lit les nouvelles de vos autres appareils chaque minute tant que vous y êtes, tant que quelque chose change ici ou sur vos autres appareils, tant que c’est lui qui rappelle vos prises ou dit vos notifications et qu’un autre ordinateur est ouvert, et, quand c’est lui qui rappelle vos prises, de dix minutes avant une prise jusqu’à ce que vous la notiez. Laissé seul, il demande de moins en moins souvent : toutes les deux minutes, puis cinq, puis dix. Ce que vous notez sur votre téléphone arrive donc en dix minutes au plus sur un ordinateur où personne n’est, et en une minute sur celui où vous êtes, comme avant ; revenir à un ordinateur, ou **Échanger maintenant**, le ramène tout de suite à une minute. Le client de Nextcloud sur un ordinateur apporte les changements en quelques secondes, quoi que fasse Sioul. Un numéro de facture attend cette minute si l’ordinateur n’a pas demandé récemment, pour qu’aucun numéro ne soit donné deux fois. Chaque ordinateur ne dit aussi qu’il tourne encore que toutes les dix minutes, ou tout de suite quand vous passez sur lui. Jusqu’au 5 décembre 2026, chaque ordinateur demandait chaque minute et le disait chaque minute : quatre appareils sur un même compte interrogeaient un serveur près de 3 000 fois par heure dans notre mesure, quelque 640 depuis, assez pour atteindre les limites d’un hébergeur ([ce que Sioul demande à un serveur](accounts.md#why-it-works-this-way))."
+
+#. heading
+#: docs/guide/sharing.md:28
+msgid "Sent at once"
+msgstr "Envoyé tout de suite"
+
+#. paragraph
+#: docs/guide/sharing.md:30
+msgid "A few seconds after you save anything that travels (a dose answered, a setting, a medicine, a project, a budget), Sioul exchanges, without waiting for the minute. And where the folder is on your Nextcloud, Sioul then sends this device's own files there itself, beside your sync app: your other devices have them within seconds, even when this device's sync app is late, and a server that lost them can be given them again (**Send everything again**, [below](#setting-it-up))."
+msgstr "Quelques secondes après que vous enregistrez quoi que ce soit qui voyage (une prise notée, un réglage, un médicament, un projet, un budget), Sioul échange, sans attendre la minute. Et quand le dossier est sur votre Nextcloud, Sioul envoie ensuite lui-même là-bas les fichiers de cet appareil, à côté de votre application de synchronisation : vos autres appareils les ont en quelques secondes, même quand celle de cet appareil tarde, et un serveur qui les a perdus peut les recevoir de nouveau (**Tout renvoyer**, [plus bas](#setting-it-up))."
+
+#. item
+#: docs/guide/sharing.md:32
+msgid "**Only this device's files**, never another's; each goes over what the server holds as Sioul last saw it, so it never undoes a newer copy; this device's records are never sent shorter than they were."
+msgstr "**Seulement les fichiers de cet appareil**, jamais ceux d’un autre ; chacun part par-dessus ce que le serveur garde tel que Sioul l’a vu la dernière fois, il ne défait donc jamais une copie plus récente ; les enregistrements de cet appareil ne partent jamais plus courts qu’ils n’étaient."
+
+#. item
+#: docs/guide/sharing.md:33
+msgid "**Your sync app goes on as before.** When it sends the same file again, nothing changes: Sioul finds it there as it is here and sends nothing twice. Sioul gives each file its date and checksum, so that Nextcloud's client recognises the same file without downloading it."
+msgstr "**Votre application de synchronisation continue comme avant.** Quand elle envoie de nouveau le même fichier, rien ne change : Sioul l’y trouve tel qu’il est ici et n’envoie rien deux fois. Sioul donne à chaque fichier sa date et sa somme de contrôle, pour que le client de Nextcloud reconnaisse le même fichier sans le télécharger."
+
+#. item
+#: docs/guide/sharing.md:34
+msgid "**Small files, on a slow connection too.** Each change sends a small file (tens of kilobytes at most), so a phone's hotspot or mobile data carries it: a computer writing each minute sends about half a megabyte an hour. A large file, now and then, is given the time its size asks; one that does not go through is said in the panel (which file, how long it tried), and tried again later, never sooner: a minute, then two, five, a quarter of an hour, half an hour, up to an hour. On a metered connection, or one measured slow, large files go at most every ten minutes."
+msgstr "**Des petits fichiers, sur une connexion lente aussi.** Chaque changement envoie un petit fichier (quelques dizaines de kilo-octets au plus) : un partage de connexion du téléphone ou ses données mobiles le portent, et un ordinateur qui écrit chaque minute envoie environ un demi-mégaoctet par heure. Un gros fichier, de temps en temps, reçoit le temps que demande sa taille ; celui qui ne passe pas est dit dans le panneau (quel fichier, combien de temps il a essayé), et réessayé plus tard, jamais plus tôt : une minute, puis deux, cinq, un quart d’heure, une demi-heure, jusqu’à une heure. Sur une connexion facturée au volume, ou mesurée lente, les gros fichiers partent au plus toutes les dix minutes."
+
+#. item
+#: docs/guide/sharing.md:35
+msgid "**A text to send goes first.** A text written on a computer travels in a small file of its own, sent first and alone, so that it reaches your phone within its quarter of an hour even while a large file is still on its way."
+msgstr "**Un texto à envoyer part en premier.** Un texto écrit sur un ordinateur voyage dans un petit fichier à lui, envoyé en premier et seul, pour qu’il atteigne votre téléphone dans son quart d’heure même pendant qu’un gros fichier est encore en route."
+
+#. item
+#: docs/guide/sharing.md:36
+msgid "**Beside Nextcloud's client on a computer, Sioul stands back.** The client sends a change within seconds, so Sioul leaves this computer's own files to it. When a file has kept changing for a quarter of an hour (twelve minutes for what says which device reminds your doses) without Sioul seeing the client carry it, Sioul asks the server: if the client has not carried it (stopped, signed out, its space full), Sioul sends this device's files itself, at once, until the client is back. Sending both at once made the client keep your newer file beside now and then, as a \"conflicted copy\". If a sync app still keeps such a copy of one of this device's own files, Sioul takes it out once nothing in it is unsaid elsewhere: you have nothing to delete. Nothing is lost meanwhile, and the other devices never take a dose as known wrongly: at most they say for a minute that they do not know."
+msgstr "**À côté du client de Nextcloud sur un ordinateur, Sioul se met en retrait.** Le client envoie un changement en quelques secondes : Sioul lui laisse donc les fichiers propres à cet ordinateur. Quand un fichier a continué de changer pendant un quart d’heure (douze minutes pour ce qui dit quel appareil rappelle vos prises) sans que Sioul voie le client le porter, Sioul demande au serveur : si le client ne l’a pas porté (arrêté, déconnecté, son espace plein), Sioul envoie lui-même les fichiers de cet appareil, tout de suite, jusqu’au retour du client. Envoyer les deux à la fois faisait que le client gardait de temps en temps votre fichier plus récent à côté, en « copie en conflit ». Si une application de synchronisation garde encore une telle copie d’un fichier propre à cet appareil, Sioul la retire dès que tout ce qu’elle contient est dit ailleurs : vous n’avez rien à supprimer. Rien n’est perdu entre-temps, et les autres appareils ne tiennent jamais une prise pour connue à tort : au plus, ils disent une minute qu’ils ne savent pas."
+
+#. heading
+#: docs/guide/sharing.md:38
+msgid "When something goes wrong in the folder"
+msgstr "Quand quelque chose tourne mal dans le dossier"
+
+#. paragraph
+#: docs/guide/sharing.md:40
+msgid "Nothing that happens in the folder can take your data away from you. Sioul treats every surprise as something it does not know:"
+msgstr "Rien de ce qui arrive dans le dossier ne peut vous retirer vos données. Sioul traite chaque surprise comme quelque chose qu’il ne sait pas :"
+
+#. item
+#: docs/guide/sharing.md:42
+msgid "**A file cut, missing, damaged or out of order** (a sync app that put back an older copy, a disk's damage): what it holds is counted as not known, and said. It is never read as \"taken out\"."
+msgstr "**Un fichier coupé, manquant, abîmé ou dans le désordre** (une application de synchronisation qui a remis une copie plus ancienne, un défaut du disque) : ce qu’il contient compte comme inconnu, et c’est dit. Ce n’est jamais lu comme « retiré »."
+
+#. item
+#: docs/guide/sharing.md:43
+msgid "**A settings file found empty or half written** on this device (a crash, a full disk) is never read as \"everything deleted\". It waits ten minutes, and nothing of it is taken out elsewhere meanwhile."
+msgstr "**Un fichier de réglages trouvé vide ou à moitié écrit** sur cet appareil (un plantage, un disque plein) n’est jamais lu comme « tout effacé ». Il attend dix minutes, et rien n’en est retiré ailleurs entre-temps."
+
+#. item
+#: docs/guide/sharing.md:44
+msgid "**One of Sioul's own lists gone or empty** on a device that read it before (projects, client profiles, budgets, the bank's lines, movements, contracts, the papers' or the letters' list): never read as \"everything taken out\". It is written again from what your devices hold, nothing of it is taken out elsewhere, and the panel says so."
+msgstr "**Une des propres listes de Sioul disparue ou vide** sur un appareil qui l’a déjà lue (les projets, les fiches des clients, les budgets, les lignes de la banque, les mouvements, les contrats, la liste des papiers ou celle des courriers) : jamais lue comme « tout retiré ». Elle est réécrite à partir de ce que vos appareils ont, rien n’en est retiré ailleurs, et le panneau le dit."
+
+#. item
+#: docs/guide/sharing.md:45
+msgid "**A folder suddenly empty, gone or unreadable** (a memory card not mounted, an access withdrawn): nothing of it is taken out on your other devices until you say so."
+msgstr "**Un dossier soudain vide, disparu ou illisible** (une carte mémoire non montée, un accès retiré) : rien n’en est retiré sur vos autres appareils tant que vous ne le dites pas."
+
+#. item
+#: docs/guide/sharing.md:46
+msgid "**Many files deleted at once** from a folder still there: your other devices keep them two weeks, then they leave by themselves, unless you put them back ([Notes and papers](#notes-and-papers))."
+msgstr "**Beaucoup de fichiers effacés d’un coup** d’un dossier toujours là : vos autres appareils les gardent deux semaines, puis ils en partent d’eux-mêmes, à moins que vous ne les remettiez ([Notes et papiers](#notes-and-papers))."
+
+#. item
+#: docs/guide/sharing.md:47
+msgid "**An older copy put back by hand** (a backup restored with its old dates) does not undo your other devices' changes."
+msgstr "**Une copie plus ancienne remise à la main** (une sauvegarde restaurée avec ses anciennes dates) ne défait pas les changements de vos autres appareils."
+
+#. item
+#: docs/guide/sharing.md:48
+msgid "**A device restored from a backup**, or one that lost its memory, carries on from where the folder is and catches up: what it marked after the backup comes back."
+msgstr "**Un appareil restauré d’une sauvegarde**, ou qui a perdu sa mémoire, reprend là où en est le dossier et rattrape le reste : ce qu’il avait noté après la sauvegarde revient."
+
+#. item
+#: docs/guide/sharing.md:49
+msgid "**Before another device's change replaces or removes a file here**, the file as it was is kept on this device, to put back if needed ([below](#putting-back-an-older-version))."
+msgstr "**Avant qu’un changement d’un autre appareil remplace ou retire un fichier ici**, le fichier tel qu’il était est gardé sur cet appareil, pour le remettre au besoin ([plus bas](#putting-back-an-older-version))."
+
+#. item
+#: docs/guide/sharing.md:50
+msgid "**The sharing folder gone, or its seal** (a disk not mounted, a sync app that moved or rebuilt its folder): nothing is written until it is back, and the panel says so. Sioul never makes the folder again, empty, beside the real one."
+msgstr "**Le dossier de partage parti, ou son sceau** (un disque non monté, une application de synchronisation qui a déplacé ou refait son dossier) : rien n’est écrit jusqu’à son retour, et le panneau le dit. Sioul ne refait jamais le dossier, vide, à côté du vrai."
+
+#. item
+#: docs/guide/sharing.md:51
+msgid "**The folder sealed with another passphrase** than this device's (two devices that each set up the folder before the other's seal arrived): this device writes nothing there, and says so; start sharing again on it with the passphrase your other devices use, and they meet."
+msgstr "**Le dossier scellé avec une autre phrase de passe** que celle de cet appareil (deux appareils qui ont chacun mis en place le dossier avant que le sceau de l’autre arrive) : cet appareil n’y écrit rien, et le dit ; reprenez le partage sur lui avec la phrase de passe de vos autres appareils, et ils se retrouvent."
+
+#. item
+#: docs/guide/sharing.md:52
+msgid "**Two devices under one name** (a disk or a phone's data copied to another): each finds the other's lines in its own file, and the panel says so; stop sharing on one of them and start again there, which gives it a name of its own."
+msgstr "**Deux appareils sous un même nom** (un disque ou les données d’un téléphone copiés sur un autre) : chacun trouve les lignes de l’autre dans son propre fichier, et le panneau le dit ; arrêtez le partage sur l’un des deux et reprenez-le là, ce qui lui donne un nom à lui."
+
+#. item
+#: docs/guide/sharing.md:53
+msgid "**A list kept by another program in another encoding** (not text Sioul can read): left as it is, said, and nothing of it is taken out elsewhere."
+msgstr "**Une liste tenue par un autre programme dans un autre codage** (un texte que Sioul ne sait pas lire) : laissée telle quelle, c’est dit, et rien n’en est retiré ailleurs."
+
+#. item
+#: docs/guide/sharing.md:54
+msgid "**A draft sent on one device while another changed it**, neither knowing yet: it stays sent everywhere, whichever came later; the change made meanwhile is kept among that device's earlier versions."
+msgstr "**Un brouillon envoyé sur un appareil pendant qu’un autre le modifiait**, aucun des deux ne le sachant encore : il reste envoyé partout, quel que soit le dernier ; la modification faite entre-temps est gardée parmi les versions précédentes de cet appareil."
+
+#. item
+#: docs/guide/sharing.md:55
+msgid "**The folder's server full**: Sioul writes its records in files of about a megabyte, so that a server with little room left still takes what fits. A restatement of everything a device holds, which Sioul writes now and then, is not begun while the server has no room for it: the panel says how much is left and how much is needed, and your changes still go meanwhile."
+msgstr "**Le serveur du dossier plein** : Sioul écrit ses enregistrements dans des fichiers d’environ un mégaoctet, pour qu’un serveur qui n’a plus guère de place prenne encore ce qui tient. Un récapitulatif de tout ce que tient un appareil, que Sioul écrit de temps en temps, n’est pas commencé tant que le serveur n’a pas la place : le panneau dit ce qui reste et ce qu’il faut, et vos changements passent en attendant."
+
+#. heading
+#: docs/guide/sharing.md:57
+msgid "What it protects, and what it cannot hide"
+msgstr "Ce que cela protège, et ce que cela ne peut pas cacher"
+
+#. item
+#: docs/guide/sharing.md:59
+msgid "**Sealed on your device.** Every change is encrypted before it is written into the folder, with XChaCha20-Poly1305, a cipher that also detects any change made to what it sealed. Notes and papers are compressed, then sealed in pieces of 1 MiB."
+msgstr "**Scellé sur votre appareil.** Chaque changement est chiffré avant d’être écrit dans le dossier, avec XChaCha20-Poly1305, un chiffrement qui détecte aussi toute modification de ce qu’il a scellé. Les notes et les papiers sont compressés, puis scellés en morceaux de 1 Mio."
+
+#. item
+#: docs/guide/sharing.md:60
+msgid "**One passphrase.** The key is made from a passphrase you choose, through Argon2id, which is deliberately slow and costly to try (64 MiB of memory and three passes for each guess). You type it once on each device, which keeps the key made from it in its keyring (on Android, behind its KeyStore); the passphrase itself is kept nowhere and sent nowhere. A wrong one is said at once. It needs at least 12 characters: a few words you will not forget."
+msgstr "**Une phrase de passe.** La clé est tirée d’une phrase de passe que vous choisissez, par Argon2id, qui est volontairement lent et coûteux à essayer (64 Mio de mémoire et trois passes pour chaque essai). Vous la tapez une fois sur chaque appareil, qui garde la clé tirée d’elle dans son trousseau (sur Android, derrière son KeyStore) ; la phrase elle-même n’est gardée nulle part ni envoyée nulle part. Une phrase fausse est signalée tout de suite. Il lui faut au moins 12 caractères : quelques mots que vous n’oublierez pas."
+
+#. item
+#: docs/guide/sharing.md:61
+msgid "**What the folder and its server can see**: which device wrote (an identifier drawn at random, not your name nor the device's), when, and how much. For notes and papers, how big each sealed file is: a well-known document, such as a public form, might be recognised by its size. They can also tell when a change reuses a content already sealed there (a file put back as it was)."
+msgstr "**Ce que le dossier et son serveur peuvent voir** : quel appareil a écrit (un identifiant tiré au hasard, ni votre nom ni celui de l’appareil), quand, et combien. Pour les notes et les papiers, la taille de chaque fichier scellé : un document très répandu, comme un formulaire public, pourrait se reconnaître à sa taille. Ils peuvent aussi voir quand un changement reprend un contenu déjà scellé là (un fichier remis tel qu’il était)."
+
+#. item
+#: docs/guide/sharing.md:62
+msgid "**What they never see**: what the changes are. Not the names of things (addresses, file names, settings), not their content."
+msgstr "**Ce qu’ils ne voient jamais** : ce que sont les changements. Ni le nom des choses (adresses, noms de fichiers, réglages), ni leur contenu."
+
+#. item
+#: docs/guide/sharing.md:63
+msgid "**Tampering shows.** Each line is bound to the device that wrote it, its place in that device's file, and its time. A line changed, moved into another device's file, or put in another order does not open. Each piece of a sealed file is bound to its file and its place, so pieces cannot be swapped, cut or added. Whatever does not open is set aside as damaged and said. It never erases anything."
+msgstr "**Une falsification se voit.** Chaque ligne est liée à l’appareil qui l’a écrite, à sa place dans le fichier de cet appareil, et à son heure. Une ligne modifiée, déplacée dans le fichier d’un autre appareil, ou remise dans un autre ordre ne s’ouvre pas. Chaque morceau d’un fichier scellé est lié à son fichier et à sa place : on ne peut ni échanger, ni couper, ni ajouter de morceaux. Ce qui ne s’ouvre pas est mis de côté comme abîmé, et c’est dit. Cela n’efface jamais rien."
+
+#. item
+#: docs/guide/sharing.md:64
+msgid "**Someone who gets the folder but not the passphrase** (a hacked cloud account, a curious provider) can read nothing and forge nothing. They can delete or damage files: Sioul notices, says so, and your devices lose nothing ([above](#when-something-goes-wrong-in-the-folder))."
+msgstr "**Quelqu’un qui obtient le dossier mais pas la phrase de passe** (un compte cloud piraté, un hébergeur curieux) ne peut rien lire et rien falsifier. Il peut effacer ou abîmer des fichiers : Sioul le remarque, le dit, et vos appareils ne perdent rien ([plus haut](#when-something-goes-wrong-in-the-folder))."
+
+#. item
+#: docs/guide/sharing.md:65
+msgid "**Someone who has the passphrase**, or an unlocked device of yours, can read and send changes like any of your devices. Even then, a change from the folder is written only where it belongs: never through a link, never outside the folder of what it changes (your notes folder for a note), never into Sioul's own state, never in plain into the sharing folder."
+msgstr "**Quelqu’un qui a la phrase de passe**, ou un de vos appareils déverrouillé, peut lire et envoyer des changements comme n’importe lequel de vos appareils. Même alors, un changement venu du dossier n’est écrit qu’à sa place : jamais à travers un lien, jamais hors du dossier de ce qu’il change (votre dossier de notes pour une note), jamais dans l’état propre à Sioul, jamais en clair dans le dossier de partage."
+
+#. item
+#: docs/guide/sharing.md:66
+msgid "**Passwords never travel.** Accounts arrive on another device without their passwords: each device asks once, and keeps them in its own keyring, or takes them from Bitwarden."
+msgstr "**Les mots de passe ne voyagent jamais.** Les comptes arrivent sur un autre appareil sans leurs mots de passe : chaque appareil les demande une fois, et les garde dans son propre trousseau, ou les prend dans Bitwarden."
+
+#. item
+#: docs/guide/sharing.md:67
+msgid "**Not hidden yet**: the sizes and times above. The small note each device leaves in the folder (when it last exchanged, and how far it has read the others) is sealed since 27 November 2026, and also written in clear while one of your devices runs an older Sioul, which reads it so, until you update it."
+msgstr "**Pas encore caché** : les tailles et les heures ci-dessus. La petite note que chaque appareil laisse dans le dossier (quand il a échangé pour la dernière fois, et jusqu’où il a lu les autres) est scellée depuis le 27 novembre 2026, et aussi écrite en clair tant qu’un de vos appareils a un Sioul plus ancien, qui la lit ainsi, jusqu’à sa mise à jour."
+
+#. title
+#: docs/guide/sharing.md:69
+msgid "A lost passphrase cannot be found again"
+msgstr "Une phrase de passe perdue ne se retrouve pas"
+
+#. paragraph
+#: docs/guide/sharing.md:70
+msgid "Nobody can recover it for you: it is never sent anywhere. If it is lost, stop sharing on every device and start again with a new folder. Nothing on your devices is lost."
+msgstr "Personne ne peut la retrouver pour vous : elle n’est jamais envoyée nulle part. Si elle est perdue, arrêtez le partage sur chaque appareil et recommencez avec un nouveau dossier. Rien n’est perdu sur vos appareils."
+
+#. heading
+#: docs/guide/sharing.md:72
+msgid "What travels, and how"
+msgstr "Ce qui voyage, et comment"
+
+#. cell
+#: docs/guide/sharing.md:74 docs/guide/sharing.md:234
+msgctxt "table: What"
+msgid "What"
+msgstr "Quoi"
+
+#. cell
+#: docs/guide/sharing.md:74
+msgctxt "table: What"
+msgid "How it reaches your other devices"
+msgstr "Comment cela rejoint vos autres appareils"
+
+#. cell
+#: docs/guide/sharing.md:76
+msgctxt "column: What"
+msgid "Mail, contacts, events and tasks, with what Sioul writes in your tasks (steps, waits, links, kinds)"
+msgstr "Courriels, contacts, événements et tâches, avec ce que Sioul écrit dans vos tâches (étapes, attentes, liens, types)"
+
+#. cell
+#: docs/guide/sharing.md:76
+msgctxt "column: How it reaches your other devices"
+msgid "by their own servers, as with any program"
+msgstr "par leurs propres serveurs, comme avec n’importe quel programme"
+
+#. cell
+#: docs/guide/sharing.md:77
+msgctxt "column: What"
+msgid "Your notes folder: notes, their pictures and memos"
+msgstr "Votre dossier de notes : les notes, leurs images et mémos vocaux"
+
+#. cell
+#: docs/guide/sharing.md:77
+msgctxt "column: How it reaches your other devices"
+msgid "by the folder's own sync; or, when no sync carries it (often on Android), through the sharing, sealed, once you switch **Notes** on"
+msgstr "par la synchronisation du dossier lui-même ; ou, quand aucune synchronisation ne le transporte (souvent sur Android), par le partage, scellé, une fois **Notes** allumé"
+
+#. cell
+#: docs/guide/sharing.md:78
+msgctxt "column: What"
+msgid "Your papers' files and your letters' scans, each in its folder"
+msgstr "Les fichiers de vos papiers et les numérisations de vos courriers, chacun dans son dossier"
+
+#. cell
+#: docs/guide/sharing.md:78
+msgctxt "column: How it reaches your other devices"
+msgid "by that folder's own sync; or, when no sync carries it, through the sharing, sealed, once you switch **Papers** on"
+msgstr "par la synchronisation de ce dossier ; ou, quand aucune synchronisation ne le transporte, par le partage, scellé, une fois **Papiers** allumé"
+
+#. cell
+#: docs/guide/sharing.md:79
+msgctxt "column: What"
+msgid "Sioul's own lists: projects, client profiles, budgets, the bank's lines, movements, contracts, the lists of your papers and letters"
+msgstr "Les propres listes de Sioul : les projets, les fiches des clients, les budgets, les lignes de la banque, les mouvements, les contrats, les listes de vos papiers et de vos courriers"
+
+#. cell
+#: docs/guide/sharing.md:79
+msgctxt "column: How it reaches your other devices"
+msgid "through the sharing, sealed (**Projects and money**); until you move them out of your notes folder, they are in it: its own sync carries them, or the sharing does, the papers' list with **Papers** and the letters' list and texts with **Notes** ([Where Sioul keeps its lists](#where-sioul-keeps-its-lists))"
+msgstr "par le partage, scellé (**Projets et argent**) ; tant que vous ne les avez pas sorties de votre dossier de notes, elles y sont : sa propre synchronisation les transporte, ou le partage, la liste des papiers avec **Papiers** et la liste des courriers et leurs textes avec **Notes** ([Où Sioul garde ses listes](#where-sioul-keeps-its-lists))"
+
+#. cell
+#: docs/guide/sharing.md:80
+msgctxt "column: What"
+msgid "What Sioul keeps on this device alone: your settings and accounts (without passwords), who may reach you, the ties between things, time spent, drafts, invoices, medicines and doses, lists kept on this device only, where the Porch was closed"
+msgstr "Ce que Sioul garde sur cet appareil seul : vos réglages et vos comptes (sans les mots de passe), qui peut vous joindre, les liens entre les choses, le temps passé, les brouillons, les factures, les médicaments et les prises, les listes gardées sur cet appareil seulement, l’endroit où le Porche a été fermé"
+
+#. cell
+#: docs/guide/sharing.md:80
+msgctxt "column: How it reaches your other devices"
+msgid "through the sharing, sealed"
+msgstr "par le partage, scellé"
+
+#. paragraph
+#: docs/guide/sharing.md:82
+msgid "**Never shared**: what each device chooses to share, where things are on each device (each keeps its own folders), how text reads on this screen, how pages are laid out, this device's browser notices, caches, and your own OpenPGP keys (copy them by hand). Passwords stay in each device's keyring."
+msgstr "**Jamais partagé** : ce que chaque appareil choisit de partager, l’endroit où sont les choses sur chaque appareil (chacun garde ses propres dossiers), la façon dont le texte se lit sur cet écran, la disposition des pages, les notifications du navigateur de cet appareil, les caches, et vos propres clés OpenPGP (copiez-les à la main). Les mots de passe restent dans le trousseau de chaque appareil."
+
+#. heading
+#: docs/guide/sharing.md:84
+msgid "Setting it up"
+msgstr "La mise en place"
+
+#. paragraph
+#: docs/guide/sharing.md:86
+msgid "No cloud yet? Nextcloud is the one Sioul is tested with: [where to get a Nextcloud](compatibility.md#where-to-get-a-nextcloud)."
+msgstr "Pas encore de cloud ? Sioul est testé avec Nextcloud : [où trouver un Nextcloud](compatibility.md#where-to-get-a-nextcloud)."
+
+#. paragraph
+#: docs/guide/sharing.md:88
+msgid "On the first device:"
+msgstr "Sur le premier appareil :"
+
+#. item
+#: docs/guide/sharing.md:90
+msgid "Open **Settings ▸ Sharing**, and find **Between your devices**."
+msgstr "Ouvrez **Paramètres ▸ Partage**, et trouvez **Entre vos appareils**."
+
+#. item
+#: docs/guide/sharing.md:91
+msgid "**Folder**: choose a folder inside the one your sync carries, such as a new folder `Sioul` in your Nextcloud folder."
+msgstr "**Dossier** : choisissez un dossier à l’intérieur de celui que votre synchronisation transporte, par exemple un nouveau dossier `Sioul` dans votre dossier Nextcloud."
+
+#. item
+#: docs/guide/sharing.md:92
+msgid "**Passphrase**, then **Once more**: a few words you will not forget, at least 12 characters."
+msgstr "**Phrase de passe**, puis **Encore une fois** : quelques mots que vous n’oublierez pas, au moins 12 caractères."
+
+#. item
+#: docs/guide/sharing.md:93
+msgid "**Share**."
+msgstr "**Partager**."
+
+#. paragraph
+#: docs/guide/sharing.md:95
+msgid "On the other device, choose the same folder (as your sync shows it there). Sioul sees that another device shares through it, and asks for the passphrase chosen there. Then **Share**."
+msgstr "Sur l’autre appareil, choisissez le même dossier (là où votre synchronisation le place sur cet appareil). Sioul voit qu’un autre appareil partage par ce dossier, et demande la phrase de passe choisie là-bas. Puis **Partager**."
+
+#. paragraph
+#: docs/guide/sharing.md:97
+msgid "With a Nextcloud account in Sioul (Murena's included), a device needs no sync app at all: choose **Sioul keeps it in step with your Nextcloud itself**, the account, and the folder's place among your files there, which you type (`Documents/Sioul`, for example: Sioul never chooses the name; missing there, it is made under the name you typed, and if your account may not make folders, Sioul says so calmly), then the passphrase: typed twice when the folder is new there, once when another device shares through it already. Sioul keeps its own copy of the folder on that device and sends and fetches the files itself; devices that use a sync app on the same folder share with it as before ([why](#when-the-sync-app-is-late))."
+msgstr "Avec un compte Nextcloud dans Sioul (celui de Murena compris), un appareil n’a besoin d’aucune application de synchronisation : choisissez **Sioul le tient à jour avec votre Nextcloud**, le compte, et la place du dossier parmi vos fichiers là-bas, que vous tapez (`Documents/Sioul`, par exemple : Sioul n’en choisit jamais le nom ; absent là-bas, il est créé sous le nom que vous avez tapé, et si votre compte ne peut pas créer de dossier, Sioul le dit calmement), puis la phrase de passe : tapée deux fois quand le dossier est nouveau là-bas, une fois quand un autre appareil partage déjà par lui. Sioul garde sa propre copie du dossier sur cet appareil, et envoie et va chercher les fichiers lui-même ; les appareils qui utilisent une application de synchronisation sur le même dossier partagent avec lui comme avant ([pourquoi](#when-the-sync-app-is-late))."
+
+#. heading
+#: docs/guide/sharing.md:99
+msgid "A new device, through your Nextcloud's sign-in"
+msgstr "Un nouvel appareil, par la connexion de votre Nextcloud"
+
+#. paragraph
+#: docs/guide/sharing.md:101
+msgid "A phone, a tablet or a computer with nothing set up yet joins your other devices through your Nextcloud alone, Murena's included: no sync app, no account to add first, no password typed into Sioul."
+msgstr "Un téléphone, une tablette ou un ordinateur où rien n’est encore réglé rejoint vos autres appareils par votre Nextcloud seul, celui de Murena compris : aucune application de synchronisation, aucun compte à ajouter d’abord, aucun mot de passe tapé dans Sioul."
+
+#. item
+#: docs/guide/sharing.md:103
+msgid "Open Sioul on the new device. On its first start, the Porch offers **Join your other devices**: **Sign in to Murena**, **Sign in to another Nextcloud** (its address, such as `cloud.example.org`) or **I use a sync app's folder**. **Settings ▸ Sharing** offers the same, above the two ways."
+msgstr "Ouvrez Sioul sur le nouvel appareil. À son premier démarrage, le Porche propose **Rejoindre vos autres appareils** : **Se connecter à Murena**, **Se connecter à un autre Nextcloud** (son adresse, par exemple `cloud.example.org`) ou **J’utilise une application de synchronisation**. **Paramètres ▸ Partage** propose la même chose, au-dessus des deux façons."
+
+#. item
+#: docs/guide/sharing.md:104
+msgid "Your Nextcloud's own sign-in page opens in your browser. Sign in there as you do on its site, its second step included, and grant access to \"Sioul (Android)\" (or the system it runs on). Come back to Sioul: it waits for that, twenty minutes at most; **Cancel** stops it."
+msgstr "La page de connexion de votre Nextcloud s’ouvre dans votre navigateur. Connectez-vous-y comme sur son site, sa seconde étape comprise, et donnez l’accès à « Sioul (Android) » (ou au système sur lequel il tourne). Revenez dans Sioul : il l’attend, vingt minutes au plus ; **Annuler** l’arrête."
+
+#. item
+#: docs/guide/sharing.md:105
+msgid "Sioul looks for your sharing folder there: `Documents/Sioul`, `Sioul`, then the folders in `Documents`. It says where it found it; elsewhere, choose **Another place** and type its place. Found nowhere, every place looked at, you may start sharing there, as on a first device. When Sioul could not look through all of them (a slow server, an error), it says so, with **Look again**, and never offers a new sharing then."
+msgstr "Sioul cherche votre dossier de partage là-bas : `Documents/Sioul`, `Sioul`, puis les dossiers de `Documents`. Il dit où il l’a trouvé ; ailleurs, choisissez **Une autre place** et tapez sa place. Trouvé nulle part, chaque place regardée, vous pouvez commencer à partager là-bas, comme sur un premier appareil. Quand Sioul n’a pas pu tout parcourir (un serveur lent, une erreur), il le dit, avec **Chercher de nouveau**, et ne propose alors jamais de nouveau partage."
+
+#. item
+#: docs/guide/sharing.md:106
+msgid "Type the passphrase you chose on your other devices, once (twice for a new sharing), and choose **Join**."
+msgstr "Tapez la phrase de passe choisie sur vos autres appareils, une fois (deux pour un nouveau partage), et choisissez **Rejoindre**."
+
+#. item
+#: docs/guide/sharing.md:107
+msgid "A first exchange runs at once. Sioul then says who this device shares with now, and what came: your settings, your accounts, your hours. Your contacts and calendars on that Nextcloud use the sign-in, through your account for it come with your settings, or one made from the sign-in when there is none; decided once all your other devices' settings came, a little later on a slow first exchange, so that no second account is made beside yours. **Still to sign in on this device** lists the accounts whose passwords never travel: mail, mostly; give each its password in **Accounts**."
+msgstr "Un premier échange a lieu tout de suite. Sioul dit alors avec qui cet appareil partage maintenant, et ce qui est venu : vos réglages, vos comptes, vos heures. Vos contacts et agendas sur ce Nextcloud utilisent la connexion, par votre compte de ce serveur venu avec vos réglages, ou un compte fait d’après la connexion quand il n’y en a pas ; décidé une fois tous les réglages de vos autres appareils arrivés, un peu plus tard sur un premier échange lent, pour qu’aucun second compte ne soit fait à côté du vôtre. **Reste à vous connecter sur cet appareil** liste les comptes dont les mots de passe ne voyagent jamais : le courriel, surtout ; donnez à chacun son mot de passe dans **Comptes**."
+
+#. paragraph
+#: docs/guide/sharing.md:109
+msgid "From then on, Sioul keeps its own copy of the folder in step with your Nextcloud itself, as with **Sioul keeps it in step with your Nextcloud itself**."
+msgstr "Ensuite, Sioul tient à jour sa propre copie du dossier avec votre Nextcloud lui-même, comme avec **Sioul le tient à jour avec votre Nextcloud**."
+
+#. paragraph
+#: docs/guide/sharing.md:111
+msgid "What the sign-in leaves: an app password of its own, made by your Nextcloud for Sioul, kept in this device's keyring, never in a file; your Nextcloud lists it among its devices and sessions (**Settings ▸ Security** there), where you can revoke it. Your own password never reaches Sioul. Sioul sends that app password to that server only, over HTTPS, and refuses a sign-in whose answer names another server. **Cancel** after the sign-in gives it back to the server; so does **Stop sharing**, unless your contacts and calendars use it."
+msgstr "Ce que la connexion laisse : un mot de passe d’application à lui, fait par votre Nextcloud pour Sioul, gardé dans le trousseau de cet appareil, jamais dans un fichier ; votre Nextcloud le liste parmi ses appareils et sessions (**Paramètres ▸ Sécurité** là-bas), où vous pouvez le révoquer. Votre propre mot de passe ne parvient jamais à Sioul. Sioul n’envoie ce mot de passe d’application qu’à ce serveur, en HTTPS, et refuse une connexion dont la réponse nomme un autre serveur. **Annuler** après la connexion le rend au serveur ; **Arrêter le partage** aussi, sauf si vos contacts et agendas l’utilisent."
+
+#. paragraph
+#: docs/guide/sharing.md:113
+msgid "On a computer that shares, **Add a device** (in the same panel) says what the new device needs: the server to sign in to and the folder's place there, or, for another sync app's folder, that same folder on the new device; then the passphrase, the one you chose, which Sioul never shows."
+msgstr "Sur un ordinateur qui partage, **Ajouter un appareil** (dans le même panneau) dit ce dont le nouvel appareil a besoin : le serveur où se connecter et la place du dossier là-bas, ou, pour le dossier d’une autre application de synchronisation, ce même dossier sur le nouvel appareil ; puis la phrase de passe, celle que vous avez choisie, que Sioul ne montre jamais."
+
+#. heading
+#: docs/guide/sharing.md:115
+msgid "A new phone in place of an old one"
+msgstr "Un nouveau téléphone à la place d’un ancien"
+
+#. paragraph
+#: docs/guide/sharing.md:117
+msgid "A phone that shares beside another phone silent for a day or more, as this phone sees it, asks once: \"Does this phone replace Moss, silent since Sat 10 Oct 21:40?\" On a phone that just joined, that is a day after it joined; meanwhile the computer offers **Forget it now** (below). Said of a phone still in use, Yes would leave your doses without that phone's word: both could then remind you of the same dose. **Yes, it replaces it**: its sealed entry says so, and every device then counts the old phone as forgotten: it no longer holds your doses' reminders back, and a computer reminds a dose plainly again once the new phone has said it read its opening. Should the old phone ever share again, it counts again by itself. Nothing it said is lost: its last records, its texts and their pictures stay; its older records, which its last ones restate, and its versions since replaced leave the sharing folder, taken out by your other devices. **No, it is a second phone**: nothing changes."
+msgstr "Un téléphone qui partage à côté d’un autre téléphone silencieux depuis un jour ou plus, comme ce téléphone le voit, demande une fois : « Ce téléphone remplace-t-il Moss, silencieux depuis sam. 10 oct. 21:40 ? » **Oui, il le remplace** : son entrée scellée le dit, et chaque appareil compte alors l’ancien téléphone comme oublié : il ne retient plus les rappels de vos prises, et un ordinateur rappelle de nouveau une prise sans réserve dès que le nouveau téléphone a dit avoir lu son ouverture. Si l’ancien téléphone partage un jour encore, il compte à nouveau de lui-même. Rien de ce qu’il a dit n’est perdu : ses derniers enregistrements, ses SMS et leurs images restent ; ses enregistrements plus anciens, que les derniers reprennent, et ses versions remplacées depuis quittent le dossier de partage, retirés par vos autres appareils. **Non, c’est un second téléphone** : rien ne change. Sur un téléphone qui vient de rejoindre, la question vient un jour après qu’il a rejoint ; en attendant, l’ordinateur propose **L’oublier maintenant** (plus bas). Dit d’un téléphone encore utilisé, Oui laisserait vos prises sans la parole de ce téléphone : tous deux pourraient alors vous rappeler la même prise."
+
+#. paragraph
+#: docs/guide/sharing.md:119
+msgid "On a computer, a phone silent for a day or more can be forgotten at once: **Forget it now**, under its card's **Details** in **Settings ▸ Devices** ([Your devices](#your-devices)), says what it changes first. Without it, a phone that will never share again (lost, broken) holds the doses' reminders back for a week: each comes with \"check first\", a few minutes late. It also keeps your devices' older records in the sharing folder for a month: each device whose records it reads keeps them until it has read them, or until it has been silent a month (half a year for one on Sioul 0.0.6 or older). Back later, it reads from the oldest records kept and finds everything there. Forgotten on a device, it no longer holds that device's records back, and that device takes the old phone's own older records out of the folder; said replaced by a new phone, on every device at once."
+msgstr "Sur un ordinateur, un téléphone silencieux depuis un jour ou plus peut être oublié tout de suite : **L’oublier maintenant**, dans les **Détails** de sa carte dans **Paramètres ▸ Appareils** ([Vos appareils](#your-devices)), dit d’abord ce que cela change. Sans cela, un téléphone qui ne partagera plus jamais (perdu, cassé) retient les rappels des prises une semaine : chacun vient avec « vérifiez d’abord », quelques minutes en retard. Il garde aussi un mois dans le dossier de partage les enregistrements plus anciens de vos appareils : chaque appareil qu’il lit les garde jusqu’à ce qu’il les ait lus, ou qu’il soit resté silencieux un mois (six mois pour un appareil sur Sioul 0.0.6 ou plus ancien). De retour plus tard, il lit à partir des plus anciens enregistrements gardés et y retrouve tout. Oublié sur un appareil, il ne retient plus les enregistrements de cet appareil, et cet appareil retire du dossier les anciens enregistrements du vieux téléphone lui-même ; dit remplacé par un nouveau téléphone, sur tous les appareils à la fois."
+
+#. heading
+#: docs/guide/sharing.md:121
+msgid "Removing a device's files"
+msgstr "Retirer les fichiers d’un appareil"
+
+#. paragraph
+#: docs/guide/sharing.md:123
+msgid "A device that left, that you forgot, or that a new phone replaces keeps its last records in the sharing folder: its last word on each thing, its texts with them. Under **Devices that no longer count**, each one still holding files there has **Remove its files…**; a device that still counts has **Forget it and remove its files…** under its card's **Details** in **Settings ▸ Devices**. Before you press, Sioul says in plain words what goes, with how much room it frees (its records, the small files it kept there, the sealed copies of the notes and papers it was the last to change that no other device names), and what stays: what each of your devices already read of it stays on that device, and the pictures and videos of texts that another phone's log names stay in the folder. A device joining later gets none of its records, unless another device's records carry them, as the texts a new phone restored. Its few small files that your other devices may still need (what it last said of itself, how far it read) stay too, a few hundred bytes. Notes deleted many at once and still held keep their sealed copies, so **Put them back** still works. If it still counts, it is forgotten first, for your doses too; if it was heard from within the last day, Sioul first says it may be in use now, and your doses keep their doubt for it until it says anything newer. If it is still in use after all, it shares again by itself."
+msgstr "Un appareil qui a quitté le partage, que vous avez oublié, ou qu’un nouveau téléphone remplace, garde ses derniers enregistrements dans le dossier de partage : son dernier mot sur chaque chose, ses SMS avec. Sous **Appareils qui ne comptent plus**, chacun qui y tient encore des fichiers a **Retirer ses fichiers…** ; un appareil qui compte encore a **L’oublier et retirer ses fichiers…** dans les **Détails** de sa carte dans **Paramètres ▸ Appareils**. Avant que vous appuyiez, Sioul dit en clair ce qui part, avec la place libérée (ses enregistrements, les petits fichiers qu’il y tenait, les copies scellées des notes et papiers qu’il a changés en dernier et qu’aucun autre appareil ne nomme), et ce qui reste : ce que chacun de vos appareils a déjà lu de lui reste sur cet appareil, et les images et vidéos des SMS que nomme le journal d’un autre téléphone restent dans le dossier. Un appareil qui arrive plus tard ne reçoit aucun de ses enregistrements, sauf si ceux d’un autre appareil les portent, comme les SMS qu’un nouveau téléphone a restaurés. Ses quelques petits fichiers dont vos autres appareils peuvent encore avoir besoin (ce qu’il a dit de lui en dernier, jusqu’où il a lu) restent aussi, quelques centaines d’octets. Les notes effacées d’un coup et encore gardées gardent leurs copies scellées : **Les remettre** fonctionne toujours. S’il compte encore, il est d’abord oublié, pour vos prises aussi ; s’il a donné signe de vie depuis moins d’un jour, Sioul dit d’abord qu’il sert peut-être en ce moment, et vos prises gardent leur doute pour lui jusqu’à ce qu’il dise quoi que ce soit de plus récent. S’il sert encore malgré tout, il partage de nouveau de lui-même."
+
+#. paragraph
+#: docs/guide/sharing.md:126
+msgid "The first time, a copy of what this device had is kept aside, in case. Then the other device's settings come, and what this one alone had goes out: two devices set up apart end with the first one's settings and both of their lists."
+msgstr "La première fois, une copie de ce qu’avait cet appareil est gardée de côté, au cas où. Puis les réglages de l’autre appareil arrivent, et ce que seul celui-ci avait part vers l’autre : deux appareils réglés chacun de leur côté finissent avec les réglages du premier et les listes des deux."
+
+#. paragraph
+#: docs/guide/sharing.md:128
+msgid "From then on, changes are exchanged a few seconds after anything that travels is saved here, each minute, and when you choose **Refresh everything** or **Exchange now**. The panel says through which folder you share, with how many other devices, and when they were last heard from. Your devices themselves are listed in **Settings ▸ Devices**, which one line of the panel leads to ([Your devices](#your-devices)). Under **Devices that no longer count**, those that left, that you forgot or that a new phone replaces, while their files are still in the folder, each with **Remove its files…** ([below](#removing-a-devices-files)). Under them, this device's own: \"This device: Sioul 0.0.3 (eff8661abcde).\", as `sioul --version` says it. **Stop sharing** asks first, saying what stops and what stays, then ends it on this device: each device keeps its own files, and the others go on sharing among themselves."
+msgstr "Ensuite, les changements s’échangent quelques secondes après que quelque chose qui voyage est enregistré ici, chaque minute, et quand vous choisissez **Tout actualiser** ou **Échanger maintenant**. Le panneau dit par quel dossier vous partagez, avec combien d’autres appareils, et quand ils ont donné des nouvelles pour la dernière fois. Vos appareils eux-mêmes sont listés dans **Paramètres ▸ Appareils**, où mène une ligne du panneau ([Vos appareils](#your-devices)). Sous **Appareils qui ne comptent plus**, ceux qui ont quitté le partage, que vous avez oubliés ou qu’un nouveau téléphone remplace, tant que leurs fichiers sont encore dans le dossier, chacun avec **Retirer ses fichiers…** ([plus bas](#removing-a-devices-files)). En dessous, celui de cet appareil : « Cet appareil : Sioul 0.0.3 (eff8661abcde). », comme le dit `sioul --version`. **Arrêter le partage** demande d’abord, en disant ce qui s’arrête et ce qui reste, puis y met fin sur cet appareil ; chaque appareil garde ses propres fichiers, et les autres continuent de partager entre eux."
+
+#. paragraph
+#: docs/guide/sharing.md:130
+msgid "On a Nextcloud (Murena's included), the panel also says whether Sioul reads the folder on the server itself, beside your sync app, and when it last did: **Also fetch them from the server**, on once the folder is found there under the same seal ([why](#when-the-sync-app-is-late)). If Sioul does not find it, give its place there (such as `Documents/Sioul`) and choose **Look there**. Below it, **Also send this device's changes to cloud.example.org directly**, on with it: Sioul sends this device's own files there itself, right after each change ([why](#sent-at-once)), and says when it last did; beside a computer's Nextcloud client, which sends them within seconds, it leaves them to it. If either stops working for an hour after it worked (a password no longer kept on this device, the server out of reach), the status line says so once, calmly; the panel says why for as long as it lasts."
+msgstr "Sur un Nextcloud (celui de Murena compris), le panneau dit aussi si Sioul lit le dossier sur le serveur lui-même, à côté de votre application de synchronisation, et quand il l’a fait pour la dernière fois : **Aller aussi les chercher sur le serveur**, allumé dès que le dossier y est trouvé sous le même sceau ([pourquoi](#when-the-sync-app-is-late)). Si Sioul ne le trouve pas, donnez sa place là-bas (comme `Documents/Sioul`) et choisissez **Chercher là**. En dessous, **Envoyer aussi les changements de cet appareil directement à cloud.example.org**, allumé avec lui : Sioul envoie lui-même là-bas les fichiers de cet appareil, juste après chaque changement ([pourquoi](#sent-at-once)), et dit quand il l’a fait pour la dernière fois. À côté du client Nextcloud d’un ordinateur, qui les envoie en quelques secondes, il les lui laisse. Si l’un ou l’autre cesse de marcher pendant une heure après avoir marché (un mot de passe que cet appareil ne garde plus, le serveur hors d’atteinte), la ligne d’état le dit une fois, calmement ; le panneau dit pourquoi tant que cela dure."
+
+#. paragraph
+#: docs/guide/sharing.md:132
+msgid "**Send everything again**, while you share: each of this device's files the server lacks, or holds otherwise, is sent again, whatever was sent before; then the other devices' news is fetched. For a sync app that was late, or a server that lost files. It says what it did, such as \"Sent 14 files to cloud.example.org at 10:42.\", or why nothing went."
+msgstr "**Tout renvoyer**, tant que vous partagez : chaque fichier de cet appareil que le serveur n’a pas, ou a autrement, est envoyé de nouveau, quoi qu’il ait été envoyé avant ; puis les nouvelles des autres appareils sont cherchées. Pour une application de synchronisation en retard, ou un serveur qui a perdu des fichiers. Il dit ce qu’il a fait, par exemple « 14 fichiers envoyés à cloud.example.org à 10:42. », ou pourquoi rien n’est parti."
+
+#. paragraph
+#: docs/guide/sharing.md:134
+msgid "Your notes folder travels by its own sync, not by Sioul, unless you switch it on below. If it does not seem to be inside a synced folder, the panel says so: your other device would not see your notes (nor your projects, while Sioul's lists are still in that folder). Moved into one (and chosen again in the Notes page's ⚙), they travel too; or switch **Notes**, **Projects and money** and **Papers** on, and Sioul carries them, sealed. Below it, a line says where Sioul keeps its own lists on this device, and **Where Sioul keeps its lists** opens the window of their move ([below](#where-sioul-keeps-its-lists))."
+msgstr "Votre dossier de notes voyage par sa propre synchronisation, pas par Sioul, sauf si vous l’allumez plus bas. S’il ne semble pas être dans un dossier synchronisé, le panneau le dit : votre autre appareil ne verrait pas vos notes (ni vos projets, tant que les listes de Sioul sont encore dans ce dossier). Déplacés dans un dossier synchronisé (et choisis à nouveau dans le ⚙ de la page Notes), ils voyagent aussi ; ou allumez **Notes**, **Projets et argent** et **Papiers**, et Sioul les transporte, scellés. En dessous, une ligne dit où Sioul garde ses propres listes sur cet appareil, et **Où Sioul garde ses listes** ouvre la fenêtre de leur déplacement ([plus bas](#where-sioul-keeps-its-lists))."
+
+#. heading
+#: docs/guide/sharing.md:136
+msgid "Your devices"
+msgstr "Vos appareils"
+
+#. paragraph
+#: docs/guide/sharing.md:138
+msgid "**Settings ▸ Devices** lists every device you share with, this one first, each on a short card; in a wide window the cards line up as a table of four columns. Each card shows four things:"
+msgstr "**Paramètres ▸ Appareils** liste chaque appareil avec lequel vous partagez, celui-ci d’abord, chacun sur une carte courte ; dans une fenêtre large, les cartes s’alignent en un tableau de quatre colonnes. Chaque carte montre quatre choses :"
+
+#. item
+#: docs/guide/sharing.md:140
+msgid "**Its name**: the one you give it, such as \"Work laptop\", shown on each device your settings travel to. Without one, it has the name its system gives it: a computer's name, \"The phone\" with its model. This device's card says **This device**."
+msgstr "**Son nom** : celui que vous lui donnez, comme « Portable du travail », affiché sur chaque appareil où vont vos réglages. Sans cela, il porte le nom que lui donne son système : celui d’un ordinateur, « Le téléphone » avec son modèle. La carte de cet appareil dit **Cet appareil**."
+
+#. item
+#: docs/guide/sharing.md:141
+msgid "**What it is**: a phone, a tablet or a computer."
+msgstr "**Ce qu’il est** : un téléphone, une tablette ou un ordinateur."
+
+#. item
+#: docs/guide/sharing.md:142
+msgid "**Now**: \"In use now.\", \"Closed since 14:02.\", or \"Silent since Tue 3 Nov 09:15: it may have stopped without closing.\" It also says a device you said is off, one silent for a week, one on an older Sioul, and one whose clock runs ahead. Unless it is in use, when Sioul was last opened there, under it."
+msgstr "**Maintenant** : « Utilisé en ce moment. », « Fermé depuis 14:02. », ou « Silencieux depuis mar. 3 nov. 09:15 : il s’est peut-être arrêté sans se fermer. » Il dit aussi un appareil que vous avez dit éteint, un appareil silencieux depuis une semaine, un appareil sur un Sioul plus ancien, et un appareil dont l’horloge avance. Sauf s’il est utilisé, quand Sioul y a été ouvert pour la dernière fois, en dessous."
+
+#. item
+#: docs/guide/sharing.md:143
+msgid "**For**: three switches, **Work**, **Your admin** and **Leisure**, any of them together. With nothing ticked, the card says \"Everything comes here\". You can say it of any device from any device: it travels with your settings, so it reaches each device that shares the part **Settings and accounts**; on a device that does not, what is said there stays there, and the tab says so. Each device then brings forward only what it is for, at the hours for it, and under the devices a grid says what comes on each at each time; a cell of it can be changed ([What each device is for](hours.md#what-each-device-is-for))."
+msgstr "**Pour** : trois cases, **Travail**, **Vos démarches** et **Loisirs**, plusieurs à la fois si vous voulez. Sans rien de coché, la carte dit « Tout arrive ici ». Vous pouvez le dire de n’importe quel appareil depuis n’importe lequel : cela voyage avec vos réglages, et arrive donc sur chaque appareil qui partage la partie **Réglages et comptes** ; sur un appareil qui ne la partage pas, ce qui y est dit y reste, et l’onglet le dit. Chaque appareil ne fait alors venir que ce pour quoi il est fait, aux heures prévues pour cela, et sous les appareils une grille dit ce qui arrive sur chacun à chaque moment ; une de ses cases peut être changée ([À quoi sert chaque appareil](hours.md#what-each-device-is-for))."
+
+#. paragraph
+#: docs/guide/sharing.md:145
+msgid "On the phone itself, while Android has not given Sioul an access, one more line says how many, such as \"Two accesses are missing.\", with **What Android must allow**, which opens them."
+msgstr "Sur le téléphone lui-même, tant qu’Android n’a pas donné à Sioul un accès, une ligne de plus dit combien, comme « Il manque deux accès. », avec **Ce qu’Android doit permettre**, qui les ouvre."
+
+#. paragraph
+#: docs/guide/sharing.md:147
+msgid "**Details**, under the four, holds the rest. It stays open or closed as you left it, on this device alone:"
+msgstr "**Détails**, sous les quatre, tient le reste. Ils restent ouverts ou fermés comme vous les avez laissés, sur cet appareil seulement :"
+
+#. item
+#: docs/guide/sharing.md:149
+msgid "**Rename…**: a name of your own for the device. Emptying the field puts its system's name back; under a name you gave, the card says what its system calls it. On this device's own card, **What this device is** changes what it is: its one place ([Settings](settings.md#devices))."
+msgstr "**Renommer…** : un nom à vous pour l’appareil. Vider le champ fait revenir le nom de son système ; sous un nom que vous avez donné, la carte dit comment son système l’appelle. Sur la carte de cet appareil, **Ce qu’est cet appareil** change ce qu’il est : sa seule place ([Paramètres](settings.md#devices))."
+
+#. item
+#: docs/guide/sharing.md:150
+msgid "**Last opened**, while it is in use (otherwise it is in sight), and **Last shared**: when Sioul was last opened there, and when it last read the other devices and wrote its own changes."
+msgstr "**Dernière ouverture**, tant qu’il est utilisé (sinon elle est en vue), et **Dernier partage** : quand Sioul y a été ouvert pour la dernière fois, et quand il a lu les autres appareils et écrit ses propres changements pour la dernière fois."
+
+#. item
+#: docs/guide/sharing.md:151
+msgid "**Sioul**: the version it runs, such as \"0.0.3 (eff8661abcde)\", with a sentence when it is older than this device's, so that you can update it when you like."
+msgstr "**Sioul** : la version qu’il fait tourner, comme « 0.0.3 (eff8661abcde) », avec une phrase quand elle est plus ancienne que celle de cet appareil, pour que vous le mettiez à jour quand vous voulez."
+
+#. item
+#: docs/guide/sharing.md:152
+msgid "**Shares**: the parts it shares ([What travels from this device](#what-travels-from-this-device)). On this device's card, **Change what travels from this device…** leads to them. Another device's parts cannot be switched from here: a part is switched on or off on the device itself, where its data lands. A device on an older Sioul does not say what it shares."
+msgstr "**Partage** : les parties qu’il partage ([Ce qui voyage depuis cet appareil](#what-travels-from-this-device)). Sur la carte de cet appareil, **Changer ce qui voyage depuis cet appareil…** y mène. Les parties d’un autre appareil ne se changent pas d’ici : une partie s’active ou se coupe sur l’appareil lui-même, là où ses données arrivent. Un appareil sur un Sioul plus ancien ne dit pas ce qu’il partage."
+
+#. item
+#: docs/guide/sharing.md:153
+msgid "**This phone's number**, on a phone's card: the one Android gives it with the permissions Sioul already holds for your texts, else none until you give one; **Give its number…** or **Change the number…**, from any device, typed as you write it. It travels with your settings; emptying it brings Android's back. The lists of calls say it when more than one phone shares its calls ([Several phones](calls.md#several-phones))."
+msgstr "**Le numéro de ce téléphone**, sur la carte d’un téléphone : celui que lui donne Android avec les autorisations que Sioul tient déjà pour vos SMS, sinon aucun tant que vous n’en donnez pas ; **Donner son numéro…** ou **Changer le numéro…**, depuis n’importe quel appareil, tapé comme vous l’écrivez. Il voyage avec vos réglages ; le vider fait revenir celui d’Android. Les listes d’appels le disent quand plus d’un téléphone partage ses appels ([Plusieurs téléphones](calls.md#several-phones))."
+
+#. item
+#: docs/guide/sharing.md:154
+msgid "In a narrow window, what comes forward on it at each time, a line per time."
+msgstr "Dans une fenêtre étroite, ce qui arrive sur lui à chaque moment, une ligne par moment."
+
+#. item
+#: docs/guide/sharing.md:155
+msgid "On a phone's card, its own sections, each opening when you press its name: **Calls**, and on the phone itself what Android must allow and what sets it up ([A phone's card](settings.md#this-phone))."
+msgstr "Sur la carte d’un téléphone, ses propres sections, chacune s’ouvrant quand vous appuyez sur son nom : **Appels**, et sur le téléphone lui-même ce qu’Android doit permettre et ce qui le règle ([La carte d’un téléphone](settings.md#this-phone))."
+
+#. item
+#: docs/guide/sharing.md:156
+msgid "Last, on the card of a device other than this one: **Count it again** for one you said is off; **Forget this device** for one silent for a week; on a computer, **Forget it now** for a phone silent for a day ([a new phone](#a-new-phone-in-place-of-an-old-one)); and **Forget it and remove its files…** ([Removing a device's files](#removing-a-devices-files))."
+msgstr "En dernier, sur la carte d’un autre appareil que celui-ci : **Le compter de nouveau** pour celui que vous avez dit éteint ; **Oublier cet appareil** pour celui qui est silencieux depuis une semaine ; sur un ordinateur, **L’oublier maintenant** pour un téléphone silencieux depuis un jour ([un nouveau téléphone](#a-new-phone-in-place-of-an-old-one)) ; et **L’oublier et retirer ses fichiers…** ([Retirer les fichiers d’un appareil](#removing-a-devices-files))."
+
+#. paragraph
+#: docs/guide/sharing.md:158
+msgid "A door to a phone's section from elsewhere (who rings when, from **What reaches you**; each app by time) opens that card's Details at the section, unfolded."
+msgstr "Une porte vers la section d’un téléphone depuis ailleurs (qui sonne quand, depuis **Ce qui vous joint** ; chaque application selon le moment) ouvre les Détails de cette carte à la section, dépliée."
+
+#. paragraph
+#: docs/guide/sharing.md:160
+msgid "While this device does not share, the tab lists it alone. Its name and what it is for can still be said."
+msgstr "Tant que cet appareil ne partage pas, l’onglet le liste seul. Son nom et ce à quoi il sert peuvent tout de même être dits."
+
+#. paragraph
+#: docs/guide/sharing.md:163
+msgid ""
+"  [![Settings ▸ Devices: \"Your devices\" and its sentence; \"This device does not share with your other devices, so it is the only one listed. Settings ▸ Sharing sets it up.\", with a button to Sharing; then this device's card: its name, Study laptop, with This device and the name its system gives it; A computer; \"In use now.\"; when it was last opened; \"This device does not share.\"; the version of its Sioul; Work, Your admin and Leisure, none ticked, \"Everything comes here\"; Rename… and What this device is. Under it, \"What comes forward, and when\": for this device, a choice for work, admin, leisure, meals and sleep, then \"Now, work until 17:00: work comes here.\"](../assets/screens/settings-devices.png){ loading=lazy }](../assets/screens/settings-devices.png \"Open the picture at full size\")\n"
+"  <figcaption>Each device: its name, what it is, its Sioul, what it is for.</figcaption>"
+msgstr ""
+"  [![Paramètres ▸ Appareils : « Vos appareils » et sa phrase ; « Cet appareil ne partage pas avec vos autres appareils : il est donc le seul de la liste. Le partage se met en place dans Paramètres ▸ Partage. », avec un bouton vers Partage ; puis la carte de cet appareil : son nom, Portable du bureau, avec Cet appareil et le nom que lui donne son système ; Un ordinateur ; « Utilisé en ce moment. » ; quand il a été ouvert pour la dernière fois ; « Cet appareil ne partage pas. » ; la version de son Sioul ; Travail, Vos démarches et Loisirs, aucun coché, « Tout arrive ici » ; Renommer… et Ce qu’est cet appareil. En dessous, « Ce qui arrive, et quand » : pour cet appareil, un choix pour le travail, les démarches, les loisirs, les repas et le sommeil, puis « En ce moment, le travail jusqu’à 17:00 : le travail arrive ici. »](../assets/screens/settings-devices.png){ loading=lazy }](../assets/screens/settings-devices.png \"Ouvrir l’image en grand\")\n"
+"  <figcaption>Chaque appareil : son nom, ce qu’il est, son Sioul, ce à quoi il sert.</figcaption>"
+
+#. paragraph
+#: docs/guide/sharing.md:167
+msgid "On a computer, `sioul devices` prints the same table in a terminal, with what comes forward on each device at each time, and `sioul devices --json` gives it as data; `sioul devices for` and `sioul devices at` say what a device is for ([What each device is for](hours.md#what-each-device-is-for)). While Sioul's window is closed, it says the other devices as the window last saw them, and when that was."
+msgstr "Sur un ordinateur, `sioul devices` écrit le même tableau dans un terminal, avec ce qui arrive sur chaque appareil à chaque moment, et `sioul devices --json` le donne en données ; `sioul devices for` et `sioul devices at` disent à quoi sert un appareil ([À quoi sert chaque appareil](hours.md#what-each-device-is-for)). Tant que la fenêtre de Sioul est fermée, il dit les autres appareils tels que la fenêtre les a vus pour la dernière fois, et quand c’était."
+
+#. heading
+#: docs/guide/sharing.md:169
+msgid "Devices on different versions of Sioul"
+msgstr "Des appareils sur des versions différentes de Sioul"
+
+#. paragraph
+#: docs/guide/sharing.md:171
+msgid "Your devices may run different versions of Sioul for a while, such as a phone updated after the computer. They go on sharing; what they send each other changes form only once all of them can read the new one."
+msgstr "Vos appareils peuvent avoir un temps des versions différentes de Sioul, comme un téléphone mis à jour après l’ordinateur. Ils continuent de partager : ce qu’ils s’envoient ne change de forme qu’une fois que tous peuvent lire la nouvelle."
+
+#. item
+#: docs/guide/sharing.md:173
+msgid "**A device on an older Sioul holds the newer form back.** This version of Sioul shares money lines, time sessions, pinned sites, routines, kinds of task, days off and lists of words in a newer form: one line or one session changed on two devices stays one, and two sites pinned, or two words added, on two devices at the same moment both stay. Until every device of the sharing runs this version or a later one, all of them keep sharing in the form the older one reads, and the panel says so: \"One of your devices runs an older Sioul…\", the device's own line in **Settings ▸ Devices** saying which. Meanwhile, a time session, your pinned sites or a list of words changed on two devices at the same moment keep only the later change, as before. Once that device is updated, your devices take the newer form by themselves, once: each writes into its own files an id for each money line, preset, split and time session that has none (the file as it was is kept among the earlier versions), and sends only what the older form had lost, such as a second line alike. A device retired without **Stop sharing** holds the newer form back until you choose **Forget this device** for it (offered once it has been silent for a week, or at once for a device known only by what it shared before), or for 180 days."
+msgstr "**Un appareil sur un Sioul plus ancien retient la forme nouvelle.** Cette version de Sioul partage les lignes de budget, les séances de temps, les sites épinglés, les routines, les types de tâches, les jours de congé et les listes de mots sous une forme nouvelle : une ligne ou une séance changée sur deux appareils reste une seule, et deux sites épinglés, ou deux mots ajoutés, sur deux appareils au même moment restent tous les deux. Tant que chaque appareil du partage n’a pas cette version ou une plus récente, tous continuent de partager sous la forme que lit le plus ancien, et le panneau le dit : « L’un de vos appareils a un Sioul plus ancien… », la ligne de l’appareil dans **Paramètres ▸ Appareils** disant lequel. D’ici là, une séance de temps, vos sites épinglés ou une liste de mots changés sur deux appareils au même moment ne gardent que le dernier changement, comme avant. Une fois cet appareil mis à jour, vos appareils prennent d’eux-mêmes la forme nouvelle, une fois : chacun écrit dans ses propres fichiers un identifiant pour chaque ligne de budget, préréglage, règle de répartition et séance de temps qui n’en a pas (le fichier tel qu’il était est gardé parmi les versions précédentes), et n’envoie que ce que l’ancienne forme avait perdu, comme une deuxième ligne pareille. Un appareil retiré sans **Arrêter le partage** retient la forme nouvelle jusqu’à ce que vous choisissiez **Oublier cet appareil** pour lui (proposé une fois qu’il est silencieux depuis une semaine, ou tout de suite pour un appareil connu seulement par ce qu’il a partagé avant), ou pendant 180 jours."
+
+#. item
+#: docs/guide/sharing.md:174
+msgid "**A device that needs a newer Sioul.** If your other devices share a part in a form newer than this device's Sioul reads, this device says so once in the status line (\"This device needs a newer Sioul to share “Time”…\") and, as long as it lasts, in **Settings ▸ Sharing**. It still reads what it can. What you change here in that part stays on this device, and what changes on the others waits here. Once you update Sioul on this device, both are applied, the later change winning: a change made here gives way to a later one made on the other device. If the device that shares the newer form stops sharing, you forget it, or it stays silent for 180 days, the part travels again between your other devices, and what waited here from that device is set aside. Should that part be Health, this device says meanwhile that it does not share its doses, after a restart too: your other devices then say they do not know a dose it may have answered, never that it was not taken."
+msgstr "**Un appareil qui a besoin d’un Sioul plus récent.** Si vos autres appareils partagent une partie sous une forme plus récente que celle que lit le Sioul de cet appareil, celui-ci le dit une fois dans la ligne d’état (« Cet appareil a besoin d’un Sioul plus récent pour partager « Temps »… ») et, tant que cela dure, dans **Paramètres ▸ Partage**. Il lit encore ce qu’il peut. Ce que vous changez ici dans cette partie reste sur cet appareil, et ce qui change sur les autres attend ici. Une fois Sioul mis à jour sur cet appareil, les deux s’appliquent, le changement le plus récent l’emportant : un changement fait ici cède à un changement plus récent fait sur l’autre appareil. Si l’appareil qui partage la forme nouvelle arrête de partager, si vous l’oubliez, ou s’il reste silencieux pendant 180 jours, la partie voyage de nouveau entre vos autres appareils, et ce qui attendait ici de cet appareil est mis de côté. Si cette partie est Santé, cet appareil dit d’ici là qu’il ne partage pas ses prises, après un redémarrage aussi : vos autres appareils disent alors ne pas savoir ce qu’il en est d’une prise à laquelle il a pu répondre, et jamais qu’elle n’a pas été prise."
+
+#. item
+#: docs/guide/sharing.md:175
+msgid "**Invoices want every device updated together.** Before you issue an invoice with a newer version, update every device that shares invoices: an older Sioul does not read newer invoices as they are. A file of your invoices that a newer Sioul wrote (an invoice, its payments, the journal of numbers) is read here where it can be, never written over, and `sioul invoices list` names it, so that you know to update Sioul on this device."
+msgstr "**Les factures veulent tous les appareils mis à jour ensemble.** Avant d’émettre une facture avec une version plus récente, mettez à jour chaque appareil qui partage les factures : un Sioul plus ancien ne lit pas les factures plus récentes telles qu’elles sont. Un fichier de vos factures qu’un Sioul plus récent a écrit (une facture, ses paiements, le journal des numéros) se lit ici là où il le peut, sans jamais être réécrit, et `sioul invoices list` le nomme, pour que vous sachiez mettre Sioul à jour sur cet appareil."
+
+#. heading
+#: docs/guide/sharing.md:177
+msgid "What travels from this device"
+msgstr "Ce qui voyage depuis cet appareil"
+
+#. paragraph
+#: docs/guide/sharing.md:179
+msgid "Under **What travels from this device**, each part has its switch, says what it carries, and when it last sent and received a change:"
+msgstr "Sous **Ce qui voyage depuis cet appareil**, chaque partie a son interrupteur, dit ce qu’elle transporte, et quand elle a envoyé et reçu un changement pour la dernière fois :"
+
+#. cell
+#: docs/guide/sharing.md:181
+msgctxt "table: Part"
+msgid "Part"
+msgstr "Partie"
+
+#. cell
+#: docs/guide/sharing.md:181
+msgctxt "table: Part"
+msgid "What it carries"
+msgstr "Ce qu’elle transporte"
+
+#. cell
+#: docs/guide/sharing.md:183
+msgctxt "column: Part"
+msgid "Settings and accounts"
+msgstr "Réglages et comptes"
+
+#. cell
+#: docs/guide/sharing.md:183
+msgctxt "column: What it carries"
+msgid "your settings and accounts (never their passwords), with what each agenda is; the ties between things; [your people](contacts.md#household), once every other device's Sioul knows them; where the Porch was closed, what you dismissed, read or did of its notices, mail you said is no payment, do-not-disturb's switch; your word on mail's topics; a [security key's](accounts.md#security-key) public part, never a private key nor its PIN"
+msgstr "vos réglages et vos comptes (jamais leurs mots de passe), avec ce qu’est chaque agenda ; les liens entre les choses ; [vos proches](contacts.md#household), une fois que le Sioul de chaque autre appareil les connaît ; l’endroit où le Porche a été fermé, ce que vous avez écarté, lu ou fait de ses avis, les courriels dont vous avez dit qu’ils ne sont pas des paiements, l’interrupteur de « Ne pas déranger » ; votre mot sur les thèmes des courriels ; la partie publique d’une [clé de sécurité](accounts.md#security-key), jamais une clé privée ni son code"
+
+#. cell
+#: docs/guide/sharing.md:184
+msgctxt "column: Part"
+msgid "Senders"
+msgstr "Expéditeurs"
+
+#. cell
+#: docs/guide/sharing.md:184
+msgctxt "column: What it carries"
+msgid "who may reach you (the lists: known, blocked, safe, neutral, restricted, with addresses, numbers and cards), who may reach you during do-not-disturb, what the shield read, others' public keys"
+msgstr "qui peut vous joindre (les listes : connus, bloqués, sûrs, neutres, restreints, avec adresses, numéros et fiches), qui peut vous joindre pendant « Ne pas déranger », ce que le bouclier a lu, les clés publiques des autres"
+
+#. cell
+#: docs/guide/sharing.md:185
+msgctxt "column: Part"
+msgid "Calls"
+msgstr "Appels"
+
+#. cell
+#: docs/guide/sharing.md:185
+msgctxt "column: What it carries"
+msgid "the calls your phones screened, declined or let ring, a month of them, and those you dismissed: so that a computer's Porch lists what your phone declined ([Calls](calls.md#on-your-computers))"
+msgstr "les appels filtrés par vos téléphones, refusés ou sonnés, un mois d’entre eux, et ceux que vous avez écartés : pour que le Porche d’un ordinateur liste ce que votre téléphone a refusé ([Les appels](calls.md#on-your-computers))"
+
+#. cell
+#: docs/guide/sharing.md:186
+msgctxt "column: Part"
+msgid "Messages from your phone"
+msgstr "Messages de votre téléphone"
+
+#. cell
+#: docs/guide/sharing.md:186
+msgctxt "column: What it carries"
+msgid "the messages your phone's notifications brought, for the apps you chose there (its texts first), a week of them, and those you dismissed or marked read: so that a computer's Porch shows them; off until you turn it on, on the phone and on each computer that should show them ([What reaches you](notifications.md#messages-on-your-computers))"
+msgstr "les messages qu’ont apportés les notifications de votre téléphone, pour les applications choisies là-bas (ses SMS d’abord), une semaine d’entre eux, et ceux que vous avez écartés ou marqués comme lus : pour que le Porche d’un ordinateur les montre ; désactivé tant que vous ne l’activez pas, sur le téléphone et sur chaque ordinateur qui doit les montrer ([Ce qui vous joint](notifications.md#messages-on-your-computers))"
+
+#. cell
+#: docs/guide/sharing.md:187
+msgctxt "column: Part"
+msgid "Texts"
+msgstr "SMS"
+
+#. cell
+#: docs/guide/sharing.md:187
+msgctxt "column: What it carries"
+msgid "your phone's texts, the whole history with its multimedia messages' media, read on the phone and kept as an archive that only grows; the texts written on a computer for the phone to send, and what became of each; sealed, and sealed again on each device; off until you turn it on, on the phone and on each computer that should read or write them ([Texts](texts.md))"
+msgstr "les SMS de votre téléphone, tout l’historique avec les médias de ses messages multimédias, lus sur le téléphone et gardés comme une archive qui ne fait que grandir ; les SMS écrits sur un ordinateur pour que le téléphone les envoie, et ce qu’il est advenu de chacun ; scellés, et scellés à nouveau sur chaque appareil ; désactivé tant que vous ne l’activez pas, sur le téléphone et sur chaque ordinateur qui doit les lire ou les écrire ([Les SMS](texts.md))"
+
+#. cell
+#: docs/guide/sharing.md:188
+msgctxt "column: Part"
+msgid "Spam filter"
+msgstr "Filtre à indésirables"
+
+#. cell
+#: docs/guide/sharing.md:188
+msgctxt "column: What it carries"
+msgid "what you said is spam or not on each device, and what each device's filter moved and flagged, so that every device learns from the same truth; the newest of the tables its training makes only while one of your devices does not learn (an older Sioul, a new device, one whose training is off), never over the table of a device that learns; the table of mail's topics that the same training makes; never the mail it learned from, nor its words ([Settings](settings.md#your-own-spam-filter))"
+msgstr "ce que vous avez dit indésirable ou pas sur chaque appareil, et ce que le filtre de chaque appareil a déplacé et signalé, pour que chaque appareil apprenne de la même vérité ; la plus récente des tables que fait son apprentissage seulement tant qu’un de vos appareils n’apprend pas (un Sioul plus ancien, un nouvel appareil, un appareil dont l’apprentissage est désactivé), jamais par-dessus la table d’un appareil qui apprend ; la table des thèmes des courriels que fait le même apprentissage ; jamais les courriels dont il a appris, ni ses mots ([les réglages des Courriels](settings.md#your-own-spam-filter))"
+
+#. cell
+#: docs/guide/sharing.md:189
+msgctxt "column: Part"
+msgid "Health"
+msgstr "Santé"
+
+#. cell
+#: docs/guide/sharing.md:189
+msgctxt "column: What it carries"
+msgid "medicines, prescriptions and the doses taken, and what each device did to remind them; your usual meals, naps and night, and the days you changed them"
+msgstr "les médicaments, les ordonnances et les prises, et ce que chaque appareil a fait pour les rappeler ; vos repas, siestes et nuit habituels, et les jours où vous les avez changés"
+
+#. cell
+#: docs/guide/sharing.md:190
+msgctxt "column: Part"
+msgid "Time"
+msgstr "Temps"
+
+#. cell
+#: docs/guide/sharing.md:190
+msgctxt "column: What it carries"
+msgid "time noted, the session running, the day's choices, where you stopped, working late or done for the day, how each day went, the time you keep around meetings with others and Sioul's own lines of them (such as who takes a child's event)"
+msgstr "le temps noté, la séance en cours, les choix du jour, où vous vous êtes arrêté, travailler tard ou fini pour aujourd’hui, comment s’est passé chaque jour, le temps que vous gardez autour des réunions avec d’autres et les propres lignes de Sioul sur elles (comme qui prend l’événement d’un enfant)"
+
+#. cell
+#: docs/guide/sharing.md:191
+msgctxt "column: Part"
+msgid "Drafts and invoices"
+msgstr "Brouillons et factures"
+
+#. cell
+#: docs/guide/sharing.md:191
+msgctxt "column: What it carries"
+msgid "mail being written, invoices made and their files, their payments, the day each was sent and the declarations you said made (each device writes its own, all read together), their drafts and the journal of their numbers"
+msgstr "les courriels en cours d’écriture, les factures faites et leurs fichiers, leurs paiements, le jour de leur envoi et les déclarations que vous avez dites faites (chaque appareil écrit les siens, tous lus ensemble), leurs brouillons et le journal de leurs numéros"
+
+#. cell
+#: docs/guide/sharing.md:192
+msgctxt "column: Part"
+msgid "Projects and money"
+msgstr "Projets et argent"
+
+#. cell
+#: docs/guide/sharing.md:192
+msgctxt "column: What it carries"
+msgid "Sioul's own lists: projects and their mail routes, budgets, bank accounts and movements, contracts, your clients' profiles, and, once they have left your notes folder, the lists of your papers and letters with the letters' texts"
+msgstr "les propres listes de Sioul : les projets et leurs routes de courriels, les budgets, les comptes et mouvements bancaires, les contrats, les fiches de vos clients et, une fois sorties de votre dossier de notes, les listes de vos papiers et de vos courriers avec le texte des courriers"
+
+#. cell
+#: docs/guide/sharing.md:193
+msgctxt "column: Part"
+msgid "Clients' files"
+msgstr "Dossiers des clients"
+
+#. cell
+#: docs/guide/sharing.md:193
+msgctxt "column: What it carries"
+msgid "your clients and what you keep about them: each client's record, its description, notes, records and attachments, and what ties them to your other things; sealed on each device's disk and in the folder, and only between devices whose own files are sealed (a computer: not a phone yet, which keeps no client); they start travelling once every device's Sioul knows them; an attachment over 64 MB stays on its device. Where you work, the law may ask that whoever hosts health data be certified, even sealed: the line under the switch says it, and [Health data and a certified host](health-data.md) says how to keep the folder at such a host"
+msgstr "vos clients et ce que vous gardez sur eux : la fiche de chaque client, sa description, ses notes, ses relevés et ses pièces jointes, et ce qui les lie à vos autres affaires ; scellés sur le disque de chaque appareil et dans le dossier, et seulement entre les appareils dont les propres fichiers sont scellés (un ordinateur : pas encore un téléphone, qui ne garde aucun client) ; ils commencent à voyager une fois que le Sioul de chaque appareil les connaît ; une pièce jointe de plus de 64 Mo reste sur son appareil. Là où vous exercez, la loi peut demander que qui héberge des données de santé soit certifié, même scellées : la ligne sous l’interrupteur le dit, et [Données de santé et hébergeur certifié](health-data.md) dit comment garder le dossier chez un tel hébergeur"
+
+#. cell
+#: docs/guide/sharing.md:194
+msgctxt "column: Part"
+msgid "Lists kept here"
+msgstr "Listes gardées ici"
+
+#. cell
+#: docs/guide/sharing.md:194
+msgctxt "column: What it carries"
+msgid "calendars and contacts kept on this device only"
+msgstr "les agendas et contacts gardés sur cet appareil seulement"
+
+#. cell
+#: docs/guide/sharing.md:195
+msgctxt "column: Part"
+msgid "Notes"
+msgstr "Notes"
+
+#. cell
+#: docs/guide/sharing.md:195
+msgctxt "column: What it carries"
+msgid "your notes folder: notes, their pictures, PDFs and memos, and scanned letters while Sioul's lists are still in it"
+msgstr "votre dossier de notes : les notes, leurs images, PDF et mémos, et les lettres numérisées tant que les listes de Sioul y sont encore"
+
+#. cell
+#: docs/guide/sharing.md:196
+msgctxt "column: Part"
+msgid "Papers"
+msgstr "Papiers"
+
+#. cell
+#: docs/guide/sharing.md:196
+msgctxt "column: What it carries"
+msgid "your papers' files, with the papers' list while Sioul's lists are still in your notes folder; once they have left it, the papers' files and the letters' scans"
+msgstr "les fichiers de vos papiers, avec la liste des papiers tant que les listes de Sioul sont dans votre dossier de notes ; une fois qu’elles en sont sorties, les fichiers des papiers et les numérisations des courriers"
+
+#. paragraph
+#: docs/guide/sharing.md:198
+msgid "Each device chooses for itself: switching a part off on the phone changes nothing on the desktop. A part switched off sends nothing and takes nothing out on your other devices; switched on again, it joins them as a new device would: what they hold comes first, and what only this one holds goes out. A device that never chose shares what Sioul shared before parts had switches: everything but notes and papers, and projects and money if you had ticked them, or once its lists have moved; never the messages from your phone nor the texts, which wait for your choice on each device. Before **Notes** or **Papers** is switched on, the panel says how many files would travel, and how big they are in all."
+msgstr "Chaque appareil choisit pour lui-même : éteindre une partie sur le téléphone ne change rien sur l’ordinateur. Une partie éteinte n’envoie rien et ne retire rien sur vos autres appareils ; rallumée, elle les rejoint comme le ferait un nouvel appareil : ce qu’ils ont arrive d’abord, puis ce que seul celui-ci a part vers eux. Un appareil qui n’a jamais choisi partage ce que Sioul partageait avant que les parties aient leurs interrupteurs : tout sauf les notes et les papiers, et les projets et l’argent si vous les aviez cochés, ou une fois ses listes déplacées ; jamais les messages de votre téléphone ni les SMS, qui attendent votre choix sur chaque appareil. Avant d’allumer **Notes** ou **Papiers**, le panneau dit combien de fichiers voyageraient, et quelle taille ils font en tout."
+
+#. heading
+#: docs/guide/sharing.md:200
+msgid "Notes, papers and letters as plain files on your server"
+msgstr "Notes, papiers et courriers en fichiers ordinaires sur votre serveur"
+
+#. paragraph
+#: docs/guide/sharing.md:202
+msgid "Where no sync app carries your notes folder (a phone with eDrive, a computer without Nextcloud's client), Sioul keeps it in step with a folder of your Nextcloud itself, file by file, as Nextcloud's own client does. Your notes are then ordinary Markdown files there: Nextcloud Notes, Obsidian and your server's own pages read and change them, and your other devices take their changes. Your papers and the scans of your letters go the same way, each to a folder of its own."
+msgstr "Là où aucune application de synchronisation ne transporte votre dossier de notes (un téléphone avec eDrive, un ordinateur sans le client de Nextcloud), Sioul le tient lui-même à jour avec un dossier de votre Nextcloud, fichier par fichier, comme le fait le client de Nextcloud. Vos notes y sont alors des fichiers Markdown ordinaires : Nextcloud Notes, Obsidian et les pages de votre serveur les lisent et les changent, et vos autres appareils prennent leurs changements. Vos papiers et les scans de vos courriers partent de la même façon, chacun dans son propre dossier."
+
+#. item
+#: docs/guide/sharing.md:204
+msgid "**Setting it up**: **Settings ▸ Sharing**, at the top, **Notes, papers and letters on your server**. **As plain files on your server** is the way unless you choose **Sealed, in the sharing between your devices**. Choose **Your server**: one of your Nextcloud accounts for contacts and calendars. The folders there are `Notes` (the one Nextcloud Notes reads), `Papers` and `Letters` unless you name others; your other devices use the same names. Sioul uses those names only when the folders are there already: it makes a folder there only under a name you typed, never by itself, and says so when one is missing or your account may not make it. Each device chooses on its own: until a server is chosen on a device, nothing goes from it. Plain files start once Sioul's lists have left your notes folder ([Where Sioul keeps its lists](#where-sioul-keeps-its-lists)); until then, the sharing carries them, sealed, and the row says so."
+msgstr "**La mise en place** : **Réglages ▸ Partage**, en haut, **Notes, papiers et courriers sur votre serveur**. **En fichiers ordinaires sur votre serveur** est la façon de faire, sauf si vous choisissez **Scellés, dans le partage entre vos appareils**. Choisissez **Votre serveur** : l’un de vos comptes Nextcloud pour les contacts et les agendas. Les dossiers là-bas sont `Notes` (celui que lit Nextcloud Notes), `Papers` et `Letters`, sauf si vous en nommez d’autres ; vos autres appareils utilisent les mêmes noms. Sioul n’utilise ces noms que si les dossiers y sont déjà : il ne crée un dossier là-bas que sous un nom que vous avez tapé, jamais de lui-même, et le dit quand l’un manque ou que votre compte ne peut pas le créer. Chaque appareil choisit pour lui-même : tant qu’aucun serveur n’est choisi sur un appareil, rien n’en part. Les fichiers ordinaires commencent une fois que les listes de Sioul ont quitté votre dossier de notes ([Où Sioul garde ses listes](#where-sioul-keeps-its-lists)) ; d’ici là, le partage les transporte, scellés, et la ligne le dit."
+
+#. item
+#: docs/guide/sharing.md:205
+msgid "**Plain or sealed**: as plain files, any program you allow on your server reads them, and so can whoever runs the server; sealed in the sharing, only your devices running Sioul can read them. A device that already carried your notes sealed keeps doing so until you choose otherwise there. Plain on a device, the sharing's **Notes** (and **Papers**) is not used there: one carrier for a file, never two. **Choose the same way on all your devices**: a device with plain files and one with sealed notes no longer exchange notes, and Settings ▸ Sharing names the device that carries them the other way."
+msgstr "**Ordinaires ou scellés** : en fichiers ordinaires, tout programme que vous autorisez sur votre serveur les lit, et la personne qui gère le serveur aussi ; scellés dans le partage, seuls vos appareils qui ont Sioul peuvent les lire. Un appareil qui transportait déjà vos notes scellées continue ainsi tant que vous n’y choisissez pas autre chose. En fichiers ordinaires sur un appareil, la partie **Notes** du partage (et **Papiers**) n’y sert pas : un seul transporteur par fichier, jamais deux. **Choisissez la même façon sur tous vos appareils** : un appareil en fichiers ordinaires et un autre aux notes scellées n’échangent plus de notes, et Réglages ▸ Partage nomme l’appareil qui les transporte autrement."
+
+#. item
+#: docs/guide/sharing.md:206
+msgid "**Changed on both sides**: before anything is written, Sioul reads the server's version and compares it with yours. The same: nothing to do. Different: both versions are kept, as Nextcloud does: the server's keeps the name, this device's goes beside it as \"Plan (conflict, Phone, 2026-12-02 14.05).md\", on the server too, and the status line says so. Nothing is written over without its content kept."
+msgstr "**Changé des deux côtés** : avant d’écrire quoi que ce soit, Sioul lit la version du serveur et la compare à la vôtre. La même : rien à faire. Différente : les deux versions sont gardées, comme le fait Nextcloud : celle du serveur garde le nom, celle de cet appareil va à côté sous « Plan (conflict, Phone, 2026-12-02 14.05).md », sur le serveur aussi, et la ligne d’état le dit. Rien n’est écrasé sans que son contenu soit gardé."
+
+#. item
+#: docs/guide/sharing.md:207
+msgid "**Deleted and renamed**: a note you delete or rename in Sioul, or a folder you rename there, is deleted or renamed on the server too, even if you type into it before Sioul next talks to the server, and even if the server cannot be reached for a while. A file that goes missing in any other way (another app, a folder not plugged in, an access taken back) is never taken off the server: it comes back from there, and the status line says so. A file renamed or moved by another app on this device is renamed there too. A file deleted on the server goes into the notes folder's `.trash` here."
+msgstr "**Supprimé et renommé** : une note que vous supprimez ou renommez dans Sioul, ou un dossier que vous y renommez, est supprimé ou renommé sur le serveur aussi, même si vous y tapez quelque chose avant que Sioul ne parle de nouveau au serveur, et même si le serveur est injoignable un moment. Un fichier qui disparaît autrement (une autre application, un dossier débranché, un accès retiré) n’est jamais retiré du serveur : il en revient, et la ligne d’état le dit. Un fichier renommé ou déplacé par une autre application sur cet appareil est renommé là-bas aussi. Un fichier supprimé sur le serveur va ici dans le `.trash` du dossier de notes."
+
+#. item
+#: docs/guide/sharing.md:208
+msgid "**When many files go at once**: if the folder here cannot be read, or the folder on the server is gone, nothing is written or taken out on either side, and the status line says so until it reads as before. If most notes vanish from one side at once, nothing is taken out either: Settings ▸ Sharing says, for instance, \"15 notes are no longer on the server\", with **Remove them here too** and **Put them back on the server** (or, when they went from this device, **Remove them from the server too** and **Bring them back on this device**). Nothing happens until you choose, and your choice ends it. On a phone, notes kept in `Documents` go only while Android gives Sioul access to all your files: without it, the files other apps put there are hidden from Sioul. Notes kept in Sioul's own storage need no such access."
+msgstr "**Quand beaucoup de fichiers partent d’un coup** : si le dossier ne se lit pas ici, ou si le dossier n’est plus sur le serveur, rien n’est écrit ni retiré d’aucun côté, et la ligne d’état le dit tant que cela ne se lit pas comme avant. Si la plupart des notes disparaissent d’un coup d’un côté, rien n’est retiré non plus : Réglages ▸ Partage dit par exemple « 15 notes ne sont plus sur le serveur », avec **Les retirer ici aussi** et **Les remettre sur le serveur** (ou, quand elles sont parties de cet appareil, **Les retirer du serveur aussi** et **Les ramener sur cet appareil**). Rien ne se passe tant que vous n’avez pas choisi, et votre choix y met fin. Sur un téléphone, des notes gardées dans `Documents` ne partent que tant qu’Android donne à Sioul l’accès à tous vos fichiers : sans lui, les fichiers que d’autres applications y ont mis sont cachés à Sioul. Des notes gardées dans le stockage propre de Sioul n’ont pas besoin de cet accès."
+
+#. item
+#: docs/guide/sharing.md:209
+msgid "**Left out**: hidden files, anything whose name starts with `sioul-` (Sioul's own lists and their copies), what Sioul and other programs leave while writing, the folders of your notes that never travel, and a file over 64 MB. Names written in another Unicode form (from a Mac) are matched with the server's."
+msgstr "**Laissés de côté** : les fichiers cachés, tout ce dont le nom commence par `sioul-` (les listes de Sioul et leurs copies), ce que Sioul et d’autres programmes laissent en écrivant, les dossiers de vos notes qui ne voyagent jamais, et un fichier de plus de 64 Mo. Des noms écrits sous une autre forme Unicode (venus d’un Mac) sont rapprochés de ceux du serveur."
+
+#. item
+#: docs/guide/sharing.md:210
+msgid "**When**: every two minutes while Sioul is open, every five minutes in the background on a phone (with the rest of the sharing), every fifteen on mobile data or a slow line, and at once after you change the setting. On mobile data, a file of a megabyte or more waits for another connection."
+msgstr "**Quand** : toutes les deux minutes quand Sioul est ouvert, toutes les cinq minutes en arrière-plan sur un téléphone (avec le reste du partage), toutes les quinze sur des données mobiles ou une connexion lente, et tout de suite après un changement du réglage. Sur des données mobiles, un fichier d’un mégaoctet ou plus attend une autre connexion."
+
+#. heading
+#: docs/guide/sharing.md:212
+msgid "Notes and papers"
+msgstr "Les notes et les papiers"
+
+#. paragraph
+#: docs/guide/sharing.md:214
+msgid "Switched on, notes and papers travel through the same sealed folder, one file at a time:"
+msgstr "Allumés, les notes et les papiers voyagent par le même dossier scellé, un fichier à la fois :"
+
+#. item
+#: docs/guide/sharing.md:216
+msgid "**Only what changed**: each file is compressed, sealed apart and sent once; a note changed sends that note alone, not the folder. Files over 64 MB stay on their device, and the panel says which. On a phone or a tablet whose sync app never deletes what was deleted elsewhere (Murena's eDrive), every sealed file it brought stays in the sharing folder there: count on room for your notes and papers twice over. On the server, Sioul takes out what it no longer needs itself, eDrive or not. A device where Sioul keeps the folder in step itself lets go of the sealed copies the server no longer has, apart from those it still needs. On such a device, its background brings the others' new notes and papers, so that they are there when you open Sioul, offline too; on mobile data or a slow connection, one large file at most every ten minutes. A recording or a scan of a megabyte or more travels once it has not changed for ten minutes, or an hour after it began to change: saved again within minutes, only its last save goes."
+msgstr "**Seulement ce qui a changé** : chaque fichier est compressé, scellé à part et envoyé une fois ; une note changée n’envoie que cette note, pas le dossier. Les fichiers de plus de 64 Mo restent sur leur appareil, et le panneau dit lesquels. Sur un téléphone ou une tablette dont l’application de synchronisation n’efface jamais ce qui a été effacé ailleurs (l’eDrive de Murena), chaque fichier scellé qu’elle a apporté reste là-bas dans le dossier de partage : comptez la place de vos notes et de vos papiers deux fois. Sur le serveur, Sioul retire lui-même ce dont il n’a plus besoin, eDrive ou non. Un appareil où Sioul tient lui-même le dossier à jour laisse partir les copies scellées que le serveur n’a plus, sauf celles dont il a encore besoin. Sur un tel appareil, son arrière-plan apporte les nouvelles notes et les nouveaux papiers des autres, pour qu’ils soient là quand vous ouvrez Sioul, hors connexion aussi ; sur les données mobiles ou une connexion lente, un gros fichier toutes les dix minutes au plus. Un enregistrement ou un scan d’un mégaoctet ou plus voyage une fois qu’il n’a pas changé pendant dix minutes, ou une heure après qu’il a commencé à changer : enregistré de nouveau à quelques minutes d’intervalle, seul son dernier enregistrement part."
+
+#. item
+#: docs/guide/sharing.md:217
+msgid "**Left out**: what your sync app or your editor makes beside your files (hidden files, `~` and `.tmp` files, conflicted copies, Office's locks), names that are not text, and what the other parts carry."
+msgstr "**Laissé de côté** : ce que votre application de synchronisation ou votre éditeur crée à côté de vos fichiers (fichiers cachés, fichiers `~` et `.tmp`, copies en conflit, verrous d’Office), les noms qui ne sont pas du texte, et ce que transportent les autres parties."
+
+#. item
+#: docs/guide/sharing.md:218
+msgid "**Changed on two devices at once**: both versions are kept. The later one keeps the name; the other is kept beside it as \"lease (conflict 2026-10-05 16.05).md\", on every device, and the panel says so for a day. Keep the one you want, or merge them by hand. The notes page does the same when you save a note that changed on another device while it was open."
+msgstr "**Changé sur deux appareils à la fois** : les deux versions sont gardées. La plus récente garde le nom ; l’autre est gardée à côté, sous le nom « bail (conflict 2026-10-05 16.05).md », sur chaque appareil, et le panneau le dit pendant un jour. Gardez celle que vous voulez, ou fusionnez-les à la main. La page des notes fait de même quand vous enregistrez une note qui a changé sur un autre appareil pendant qu’elle était ouverte."
+
+#. item
+#: docs/guide/sharing.md:219
+msgid "**An older copy put back by hand** (a backup restored with its old dates) does not undo your other devices' changes: the newer version comes back, the older copy kept beside it, and the panel says so. To send an older version, use **Put back** below."
+msgstr "**Une copie plus ancienne remise à la main** (une sauvegarde restaurée avec ses anciennes dates) ne défait pas les changements de vos autres appareils : la version la plus récente revient, la copie ancienne gardée à côté, et le panneau le dit. Pour envoyer une version plus ancienne, utilisez **Remettre**, plus bas."
+
+#. item
+#: docs/guide/sharing.md:220
+msgid "**Taken out**: a note deleted on one device goes on the others ten minutes later (it may be on its way back), kept there among the earlier versions in case, as a copy: its sealed copy in the sharing folder then leaves it as soon as each of your devices has read that it was deleted. On Android that copy takes room (your notes and Sioul's own storage are apart), so a large deletion is kept a part at a time, over a few exchanges."
+msgstr "**Retiré** : une note effacée sur un appareil part des autres dix minutes plus tard (elle est peut-être en train de revenir), gardée là-bas parmi les versions précédentes, au cas où, comme une copie : sa copie scellée quitte alors le dossier de partage dès que chacun de vos appareils a lu qu’elle était effacée. Sur Android, cette copie prend de la place (vos notes et le stockage propre de Sioul sont séparés) : un grand effacement est donc gardé par parties, sur quelques échanges."
+
+#. item
+#: docs/guide/sharing.md:221
+msgid "**Many deleted at once**: if many files leave a folder at once (deleted in bulk, a folder moved within the notes), your other devices keep them two weeks. The Porch says it once, calmly: how many went, from which folders, when, and when they leave, with **Put them back** (each comes back where it was, dated as it was; a file written there since stays as it is) and **Take them out now** (those files alone). Nothing has to be pressed: two weeks after each went, they leave your other devices by themselves, unless they came back. **Settings ▸ Sharing** says it as long as it lasts, with the same buttons."
+msgstr "**Beaucoup effacés d’un coup** : si beaucoup de fichiers quittent un dossier d’un coup (effacés en nombre, un dossier déplacé dans les notes), vos autres appareils les gardent deux semaines. Le Porche le dit une fois, calmement : combien sont partis, de quels dossiers, quand, et quand ils partent, avec **Les remettre** (chacun revient à sa place, daté comme il l’était ; un fichier écrit là depuis reste tel qu’il est) et **Les retirer maintenant** (ces fichiers seuls). Rien n’est à presser : deux semaines après le départ de chacun, ils partent d’eux-mêmes de vos autres appareils, à moins d’être revenus. **Paramètres ▸ Partage** le dit tant que cela dure, avec les mêmes boutons."
+
+#. item
+#: docs/guide/sharing.md:222
+msgid "**A folder suddenly empty, gone or unreadable** (a disk not mounted, an access withdrawn), or replaced by a link (Sioul never follows links in the notes folder): that is not a deletion. Nothing of it is taken out on your other devices, however long it lasts, and nothing is written into it; the panel says so, with **Take them out everywhere** for when you did it on purpose. Switching Notes off and on fills the folder again from your other devices."
+msgstr "**Un dossier soudain vide, disparu ou illisible** (un disque non monté, un accès retiré), ou remplacé par un lien (Sioul ne suit jamais les liens du dossier de notes) : ce n’est pas un effacement. Rien n’en est retiré sur vos autres appareils, aussi longtemps que cela dure, et rien n’y est écrit ; le panneau le dit, avec **Les retirer partout** pour quand vous l’avez fait exprès. Éteindre puis rallumer Notes remplit à nouveau le dossier depuis vos autres appareils."
+
+#. item
+#: docs/guide/sharing.md:223
+msgid "**Folders that never travel**: under **Notes** in Settings ▸ Sharing, name the folders of your notes that should stay on each device (scans, recordings, an archive). Their files are never sealed into the sharing folder, on any device, and Sioul never touches them: the setting travels, so every device leaves the same folders out. What travelled of them before stays in the sharing, and the panel says so with **Take them out everywhere**: pressed, their sealed copies leave the sharing folder once each device has read that they went, and every device keeps its own copy of the files. A device with an older Sioul stops sharing your notes until you update it, so that it never takes its copy out; it says so on its own Sharing page. The panel also says how much the sharing folder holds on this device, and how much of it will leave by itself."
+msgstr "**Des dossiers qui ne voyagent jamais** : sous **Notes** dans Paramètres ▸ Partage, nommez les dossiers de vos notes qui doivent rester sur chaque appareil (des numérisations, des enregistrements, des archives). Leurs fichiers ne sont jamais scellés dans le dossier de partage, sur aucun appareil, et Sioul n’y touche jamais : le réglage voyage, et chaque appareil laisse de côté les mêmes dossiers. Ce qui en a voyagé avant reste dans le partage, et le panneau le dit avec **Les retirer partout** : pressé, leurs copies scellées quittent le dossier de partage dès que chaque appareil a lu qu’elles sont parties, et chaque appareil garde sa propre copie des fichiers. Un appareil dont le Sioul est plus ancien cesse de partager vos notes jusqu’à sa mise à jour, pour ne jamais retirer sa copie ; il le dit sur sa propre page Partage. Le panneau dit aussi ce que le dossier de partage occupe sur cet appareil, et ce qui en partira de soi-même."
+
+#. item
+#: docs/guide/sharing.md:224
+msgid "**Names Android takes for one**: two notes whose names differ only by case or by how an accent is written (\"Lease.md\" and \"lease.md\") are one file on Android: the second waits, and the panel says so; rename one."
+msgstr "**Des noms qu’Android prend pour un seul** : deux notes dont les noms ne diffèrent que par la casse ou par la façon d’écrire un accent (« Bail.md » et « bail.md ») sont un seul fichier sur Android : la seconde attend, et le panneau le dit ; renommez-en une."
+
+#. item
+#: docs/guide/sharing.md:225
+msgid "**Room**: nothing is written without room for it and some left over; a note that does not fit waits, said, and comes when there is room."
+msgstr "**La place** : rien n’est écrit sans place pour lui, et un peu plus ; une note qui ne tient pas attend, c’est dit, et vient quand il y a de la place."
+
+#. item
+#: docs/guide/sharing.md:226
+msgid "**How long replaced versions stay**: a version replaced leaves the sharing folder, and its server, two weeks later (90 days while one of your devices runs Sioul 0.0.5 or older, which counts on it). A device away longer than two weeks catches up on the latest version of each file only: the versions made meanwhile are gone from the folder. What it held before is kept among its earlier versions there. A device you forgot, or that a new phone replaces, holds nothing back: its versions since replaced leave the folder two weeks later, taken out by a device of yours that shares Notes, Papers and Spam filter (and Texts, with a phone among your devices); its last records stay until you choose **Remove its files** ([below](#removing-a-devices-files)). What Sioul takes out of the server goes to the server's trash; on some servers (Murena's, by its users' reports) it counts against your space until the trash is emptied: in the server's web page, Files ▸ Deleted files, select them all, Delete permanently."
+msgstr "**Combien de temps restent les versions remplacées** : une version remplacée quitte le dossier de partage, et son serveur, deux semaines plus tard (90 jours tant que l’un de vos appareils utilise Sioul 0.0.5 ou plus ancien, qui compte dessus). Un appareil absent plus de deux semaines ne rattrape que la dernière version de chaque fichier : les versions faites entre-temps ont quitté le dossier. Ce qu’il avait avant est gardé là-bas parmi ses versions précédentes. Un appareil que vous avez oublié, ou qu’un nouveau téléphone remplace, ne retient plus rien : ses versions remplacées depuis quittent le dossier deux semaines plus tard, retirées par un appareil à vous qui partage Notes, Papiers et Filtre à indésirables (et SMS, avec un téléphone parmi vos appareils) ; ses derniers enregistrements restent jusqu’à ce que vous choisissiez **Retirer ses fichiers** ([plus bas](#removing-a-devices-files)). Ce que Sioul retire du serveur va dans la corbeille du serveur ; sur certains serveurs (celui de Murena, d’après ses utilisateurs), cela compte dans votre espace tant que la corbeille n’est pas vidée : dans la page web du serveur, Fichiers ▸ Fichiers supprimés, sélectionnez tout, Supprimer définitivement."
+
+#. item
+#: docs/guide/sharing.md:227
+msgid "**Not with a synced notes folder**: if a sync app already carries your notes folder on this device (Nextcloud, Dropbox, Syncthing), Sioul refuses to carry it too, and says why: two carriers would undo each other's changes. On Android, Sioul cannot read the sync app's settings: it asks you before Notes or Papers is switched on, and until you say, takes a notes folder in the same top folder as the sharing one (Documents…) as carried, with a button to say no sync app carries it. Your answer is for that notes folder: move the notes elsewhere and Sioul asks again. Move the notes to a folder no sync carries to let Sioul carry them, or leave them to that sync. Sioul does not recognise every sync app (Google Drive, Insync, rclone, MEGA…): leave Notes off where one carries your notes. Once Sioul's lists have moved, **Papers** is refused the same way while a sync app carries your papers' or your letters' folder (that app carries their files then), and a sync app carrying your notes folder speaks for your notes alone; Sioul's lists, which only Sioul's sharing carries, are never refused."
+msgstr "**Pas avec un dossier de notes déjà synchronisé** : si une application de synchronisation transporte déjà votre dossier de notes sur cet appareil (Nextcloud, Dropbox, Syncthing), Sioul refuse de le transporter aussi, et dit pourquoi : deux transporteurs déferaient les changements l’un de l’autre. Sur Android, Sioul ne peut pas lire les réglages de l’application de synchronisation : il vous le demande avant d’activer Notes ou Papiers, et tant que vous ne l’avez pas dit, compte comme transporté un dossier de notes dans le même dossier de premier niveau que celui du partage (Documents…), avec un bouton pour dire qu’aucune application ne le transporte. Votre réponse vaut pour ce dossier de notes : déplacez les notes ailleurs, et Sioul demande de nouveau. Déplacez les notes dans un dossier qu’aucune synchronisation ne transporte pour que Sioul les transporte, ou laissez-les à cette synchronisation. Sioul ne reconnaît pas toutes les applications de synchronisation (Google Drive, Insync, rclone, MEGA…) : laissez Notes éteint là où l’une d’elles transporte vos notes. Une fois les listes de Sioul déplacées, **Papiers** est refusé de la même façon tant qu’une application de synchronisation transporte le dossier de vos papiers ou celui de vos courriers (cette application transporte alors leurs fichiers), et une application qui transporte votre dossier de notes ne parle plus que de vos notes ; les listes de Sioul, que seul le partage de Sioul transporte, ne sont jamais refusées."
+
+#. item
+#: docs/guide/sharing.md:228
+msgid "**On Android**, notes and papers wait while Sioul lacks Android's access to all your files (without it, Sioul would see only the files it made)."
+msgstr "**Sur Android**, les notes et les papiers attendent tant que Sioul n’a pas l’accès d’Android à tous vos fichiers (sans lui, Sioul ne verrait que les fichiers qu’il a créés)."
+
+#. heading
+#: docs/guide/sharing.md:230
+msgid "Where Sioul keeps its lists"
+msgstr "Où Sioul garde ses listes"
+
+#. paragraph
+#: docs/guide/sharing.md:232
+msgid "Your notes folder is yours. Sioul's own lists used to live at its root, with a `papers` folder and a `letters` folder beside your notes; they move out of it once, on each device, when you say so:"
+msgstr "Votre dossier de notes est à vous. Les propres listes de Sioul vivaient à sa racine, avec un dossier `papers` et un dossier `letters` à côté de vos notes ; elles en sortent une fois, sur chaque appareil, quand vous le dites :"
+
+#. cell
+#: docs/guide/sharing.md:234
+msgctxt "table: What"
+msgid "Before the move"
+msgstr "Avant le déplacement"
+
+#. cell
+#: docs/guide/sharing.md:234
+msgctxt "table: What"
+msgid "After it"
+msgstr "Après"
+
+#. cell
+#: docs/guide/sharing.md:236
+msgctxt "column: What"
+msgid "Sioul's own lists: projects (`sioul-projects.toml`), client profiles (`sioul-clients.toml`), budgets (`sioul-budgets.toml`), the bank's lines (`sioul-bank.toml`), movements (`sioul-movements.toml`), contracts (`sioul-contracts.toml`), the papers' list (`sioul-papers.toml`)"
+msgstr "Les propres listes de Sioul : les projets (`sioul-projects.toml`), les fiches des clients (`sioul-clients.toml`), les budgets (`sioul-budgets.toml`), les lignes de la banque (`sioul-bank.toml`), les mouvements (`sioul-movements.toml`), les contrats (`sioul-contracts.toml`), la liste des papiers (`sioul-papers.toml`)"
+
+#. cell
+#: docs/guide/sharing.md:236
+msgctxt "column: Before the move"
+msgid "the root of your notes folder"
+msgstr "la racine de votre dossier de notes"
+
+#. cell
+#: docs/guide/sharing.md:236
+msgctxt "column: After it"
+msgid "`records/` in Sioul's data folder (`~/.local/share/sioul/records/` on Linux), under the same names"
+msgstr "`records/` dans le dossier de données de Sioul (`~/.local/share/sioul/records/` sous Linux), sous les mêmes noms"
+
+#. cell
+#: docs/guide/sharing.md:237
+msgctxt "column: What"
+msgid "The letters' list and each letter's text"
+msgstr "La liste des courriers et le texte de chacun"
+
+#. cell
+#: docs/guide/sharing.md:237 docs/guide/sharing.md:239
+msgctxt "column: Before the move"
+msgid "`letters/` in your notes folder"
+msgstr "`letters/` dans votre dossier de notes"
+
+#. cell
+#: docs/guide/sharing.md:237
+msgctxt "column: After it"
+msgid "`records/letters/` in Sioul's data folder"
+msgstr "`records/letters/` dans le dossier de données de Sioul"
+
+#. cell
+#: docs/guide/sharing.md:238
+msgctxt "column: What"
+msgid "Your papers' files"
+msgstr "Les fichiers de vos papiers"
+
+#. cell
+#: docs/guide/sharing.md:238
+msgctxt "column: Before the move"
+msgid "`papers/` in your notes folder"
+msgstr "`papers/` dans votre dossier de notes"
+
+#. cell
+#: docs/guide/sharing.md:238
+msgctxt "column: After it"
+msgid "the papers' folder: `Documents/Papers` unless you choose another (**Papers ▸ ⚙**)"
+msgstr "le dossier des papiers : `Documents/Papers`, sauf si vous en choisissez un autre (**Papiers ▸ ⚙**)"
+
+#. cell
+#: docs/guide/sharing.md:239
+msgctxt "column: What"
+msgid "Your letters' scans, filed by year, and the folder scans arrive in"
+msgstr "Les numérisations de vos courriers, rangées par année, et le dossier où elles arrivent"
+
+#. cell
+#: docs/guide/sharing.md:239
+msgctxt "column: After it"
+msgid "the letters' folder: `Documents/Letters` unless you choose another (**Letters ▸ ⚙**)"
+msgstr "le dossier des courriers : `Documents/Letters`, sauf si vous en choisissez un autre (**Courrier ▸ ⚙**)"
+
+#. cell
+#: docs/guide/sharing.md:240
+msgctxt "column: What"
+msgid "Your notes"
+msgstr "Vos notes"
+
+#. cell
+#: docs/guide/sharing.md:240
+msgctxt "column: Before the move"
+msgid "your notes folder"
+msgstr "votre dossier de notes"
+
+#. cell
+#: docs/guide/sharing.md:240
+msgctxt "column: After it"
+msgid "your notes folder, alone"
+msgstr "votre dossier de notes, qui ne garde plus qu’elles"
+
+#. paragraph
+#: docs/guide/sharing.md:242
+msgid "Sioul's lists stay plain text files that you may open and edit by hand, in their new place. A paper or a letter then names its file from its own folder (`passport.pdf`, `2026/…`). A project still names its notes by their path in your notes folder. On a phone, the papers' and letters' folders are by default beside the notes folder when it is on the phone's shared storage, else in Sioul's own storage."
+msgstr "Les listes de Sioul restent des fichiers texte simples, que vous pouvez ouvrir et modifier à la main, à leur nouvelle place. Un papier ou un courrier nomme alors son fichier depuis son propre dossier (`passport.pdf`, `2026/…`). Un projet nomme toujours ses notes par leur chemin dans votre dossier de notes. Sur un téléphone, les dossiers des papiers et des courriers sont par défaut à côté du dossier de notes quand il est dans le stockage partagé du téléphone, sinon dans le stockage propre à Sioul."
+
+#. paragraph
+#: docs/guide/sharing.md:245
+msgid ""
+"  [![The window \"Sioul's lists get a place of their own\" over the Porch: what leaves your notes folder for Sioul's own folder on this device (8 files); the folder your papers' files go to and the one your letters' scans go to, each with its path and Choose…; that your notes stay where they are, with Sioul's old files until you take them out (Settings ▸ Sharing); that a dated copy of everything moved stays thirty days; a warning that Sioul's sharing is not set up on this device, so lists that reached your other devices through the sync of your notes folder will no longer after the move; then Move now and Later.](../assets/screens/storage-move.png){ loading=lazy }](../assets/screens/storage-move.png \"Open the picture at full size\")\n"
+"  <figcaption>What moves, and where, said before anything moves.</figcaption>"
+msgstr ""
+"  [![La fenêtre « Les listes de Sioul ont leur propre place » sur le Porche : ce qui quitte votre dossier de notes pour le propre dossier de Sioul sur cet appareil (8 fichiers) ; le dossier où vont les fichiers de vos papiers et celui où vont les numérisations de vos courriers, chacun avec son chemin et Choisir… ; que vos notes restent où elles sont, avec les anciens fichiers de Sioul jusqu’à ce que vous les retiriez (Paramètres ▸ Partage) ; qu’une copie datée de tout ce qui est déplacé reste trente jours ; un avertissement : le partage de Sioul n’est pas en place sur cet appareil, et les listes qui allaient vers vos autres appareils par la synchronisation du dossier de notes n’y iront plus après le déplacement ; puis Déplacer maintenant et Plus tard.](../assets/screens/storage-move.png){ loading=lazy }](../assets/screens/storage-move.png \"Ouvrir l’image en grand\")\n"
+"  <figcaption>Ce qui part, et où, dit avant que rien ne parte.</figcaption>"
+
+#. item
+#: docs/guide/sharing.md:249
+msgid "**What moves**: only what Sioul's lists name. The lists themselves; each paper the papers' list names under `papers/`; each letter's scan the letters' list names under `letters/`, and each letter's text. Anything else under `papers/` or `letters/` (a note of yours kept there, a scan not read yet, a file dropped there by hand) stays where it is, and the window lists it before the press. No note is ever moved or deleted. Scans still waiting in the old `letters/inbox` are read from there after the move too, as long as you have not chosen where scans arrive yourself."
+msgstr "**Ce qui part** : seulement ce que les listes de Sioul nomment. Les listes elles-mêmes ; chaque papier que la liste des papiers nomme dans `papers/` ; chaque numérisation de courrier que la liste des courriers nomme dans `letters/`, et le texte de chaque courrier. Tout le reste dans `papers/` ou `letters/` (une note à vous rangée là, une numérisation pas encore lue, un fichier posé là à la main) reste où il est, et la fenêtre le liste avant que vous appuyiez. Aucune note n’est jamais déplacée ni effacée. Les numérisations qui attendent encore dans l’ancien `letters/inbox` sont lues de là après le déplacement aussi, tant que vous n’avez pas choisi vous-même où arrivent les numérisations."
+
+#. item
+#: docs/guide/sharing.md:250
+msgid "**When**: once every device you share with knows the new places, a window, \"Sioul's lists get a place of their own\", shows once by itself. It says what moves and where, lets you choose the papers' and the letters' folders, and nothing moves before **Move now**; **Later**, or closing it, leaves everything as it is. **Settings ▸ Sharing ▸ Where Sioul keeps its lists** opens it again at any time, below a line that says where they are on this device; a move begun and not finished (a failure, Sioul closed during it) also shows one line on the Porch that opens it. A device that stopped sharing, that you forgot or that a new phone replaced, or one silent for 180 days, is not waited for: forget a device only when it is gone for good."
+msgstr "**Quand** : une fois que chaque appareil avec lequel vous partagez connaît les nouvelles places, une fenêtre, « Les listes de Sioul ont leur propre place », s’affiche une fois d’elle-même. Elle dit ce qui part et où, vous laisse choisir le dossier des papiers et celui des courriers, et rien ne bouge avant **Déplacer maintenant** ; **Plus tard**, ou la fermer, laisse tout tel quel. **Paramètres ▸ Partage ▸ Où Sioul garde ses listes** la rouvre à tout moment, sous une ligne qui dit où elles sont sur cet appareil ; un déplacement commencé et pas terminé (un échec, Sioul fermé pendant) affiche aussi une ligne sur le Perron qui la rouvre. Un appareil qui a arrêté de partager, que vous avez oublié ou qu’un nouveau téléphone a remplacé, ou un appareil silencieux depuis 180 jours, n’est pas attendu : n’oubliez un appareil que s’il est parti pour de bon."
+
+#. item
+#: docs/guide/sharing.md:251
+msgid "**The folders you choose** must be empty, or not exist yet: everything in them is shared by Sioul with your other devices, so a folder that already holds files is refused, with one sentence. Each needs its own, outside your notes folder and outside Sioul's own folders; the same folder reached by another path (a link, another case) counts as the same. Under each, the window says when a sync program is known to carry that folder: its files would then travel there too, readable on that program's server, not sealed by Sioul."
+msgstr "**Les dossiers que vous choisissez** doivent être vides, ou ne pas exister encore : tout ce qu’ils contiennent est partagé par Sioul avec vos autres appareils, donc un dossier qui contient déjà des fichiers est refusé, en une phrase. Chacun a besoin du sien, hors de votre dossier de notes et hors des dossiers propres à Sioul ; le même dossier atteint par un autre chemin (un lien, une autre casse) compte comme le même. Sous chacun, la fenêtre dit quand un programme de synchronisation est connu pour emporter ce dossier : ses fichiers y voyageraient alors aussi, lisibles sur le serveur de ce programme, sans le scellé de Sioul."
+
+#. item
+#: docs/guide/sharing.md:252
+msgid "**While a device runs an older Sioul**, nothing moves anywhere, since that device would go on writing the old files. The window names it: update it. If Sioul's sharing is set up on this device but cannot be read now (the system's keyring locked), nothing moves either, and the window says so."
+msgstr "**Tant qu’un appareil a un Sioul plus ancien**, rien ne bouge nulle part, puisque cet appareil continuerait d’écrire les anciens fichiers. La fenêtre le nomme : mettez-le à jour. Si le partage de Sioul est en place sur cet appareil mais ne peut pas être lu maintenant (le trousseau du système verrouillé), rien ne bouge non plus, et la fenêtre le dit."
+
+#. item
+#: docs/guide/sharing.md:253
+msgid "**When the notes folder is not there** (a drive not plugged in, a vault not opened), or looks empty, nothing moves: the window says why, and the Notes page asks for the folder. A device with no notes folder at all has nothing to move: its lists begin in Sioul's own folder. So does a new installation, or any device whose notes folder holds nothing of Sioul's yet (no list, no `papers` or `letters` folder) and whose own folder is still empty: once no device of the sharing runs an older Sioul, its lists start in Sioul's own folder, with no window and nothing to move."
+msgstr "**Quand le dossier de notes n’est pas là** (un disque non branché, un coffre non ouvert), ou semble vide, rien ne bouge : la fenêtre dit pourquoi, et la page Notes demande le dossier. Un appareil sans aucun dossier de notes n’a rien à déplacer : ses listes commencent dans le propre dossier de Sioul. De même pour une nouvelle installation, ou tout appareil dont le dossier de notes ne contient encore rien de Sioul (aucune liste, aucun dossier `papers` ni `letters`) et dont le propre dossier est encore vide : dès qu’aucun appareil du partage n’a un Sioul plus ancien, ses listes commencent dans le propre dossier de Sioul, sans fenêtre et sans rien à déplacer."
+
+#. item
+#: docs/guide/sharing.md:254
+msgid "**How it moves**: Sioul copies each file, checks every copy against its original byte for byte, keeps a dated copy of everything moved in its data folder (`moved/<day>/`, a copy of its own, never a second name of the old file), names the papers' and letters' files from their new folders in the lists, looks once more for what came meanwhile, and only then reads from the new places. If anything goes wrong on the way, your lists stay where they were, and the window says why in one sentence, naming the file. A move stopped halfway (Sioul closed, the device off) has changed nothing either: **Move now** again finishes it, and takes back only what its own attempt copied, never a copy an earlier attempt made (if a file left your notes folder in between, its copy stays, and the status line says so)."
+msgstr "**Comment elles se déplacent** : Sioul copie chaque fichier, compare chaque copie à son original octet par octet, garde une copie datée de tout ce qui est déplacé dans son dossier de données (`moved/<jour>/`, une copie à part entière, jamais un second nom de l’ancien fichier), nomme dans les listes les fichiers des papiers et des courriers depuis leurs nouveaux dossiers, regarde une dernière fois ce qui est arrivé entre-temps, et seulement ensuite lit aux nouvelles places. Si quelque chose échoue en route, vos listes restent où elles étaient, et la fenêtre dit pourquoi en une phrase, en nommant le fichier. Un déplacement arrêté à mi-chemin (Sioul fermé, l’appareil éteint) n’a rien changé non plus : **Déplacer maintenant** à nouveau le termine, et ne reprend que ce que sa propre tentative a copié, jamais une copie faite par une tentative précédente (si un fichier a quitté votre dossier de notes entre-temps, sa copie reste, et la ligne d’état le dit)."
+
+#. item
+#: docs/guide/sharing.md:255
+msgid "**The old files** stay in your notes folder until you take them out; Sioul never takes them out by itself. Once this device has moved, **Settings ▸ Sharing** shows one line, \"Sioul's old files are still in your notes folder\", with how many, and **Take them out**. The button stays greyed, naming the devices still to move, until every device that counts has moved. Each old file goes only when its copy is at the new place, reached through no link, with the same bytes at that moment (a list against its dated copy, since your lists change by use after the move); any other stays, and the line says which and why. The dated copy is kept thirty days after the take-out."
+msgstr "**Les anciens fichiers** restent dans votre dossier de notes jusqu’à ce que vous les retiriez ; Sioul ne les retire jamais de lui-même. Une fois que cet appareil a fait le déplacement, **Paramètres ▸ Partage** affiche une ligne, « Les anciens fichiers de Sioul sont encore dans votre dossier de notes », avec leur nombre, et **Les retirer**. Le bouton reste grisé, en nommant les appareils qui n’ont pas encore fait le déplacement, tant que chaque appareil qui compte ne l’a pas fait. Chaque ancien fichier ne part que si sa copie est à la nouvelle place, atteinte sans lien, avec les mêmes octets à ce moment (une liste contre sa copie datée, puisque vos listes changent à l’usage après le déplacement) ; tout autre reste, et la ligne dit lequel et pourquoi. La copie datée est gardée trente jours après le retrait."
+
+#. item
+#: docs/guide/sharing.md:256
+msgid "**A change made in an old file after the move** (by hand, or by a sync from a device not moved yet) is not read: Sioul now reads its own folder. The Porch names the file once, merges nothing by itself, and the take-out leaves it in place: copy over what you need."
+msgstr "**Un changement fait dans un ancien fichier après le déplacement** (à la main, ou par la synchronisation d’un appareil qui n’a pas encore fait le déplacement) n’est pas lu : Sioul lit désormais son propre dossier. Le Perron nomme le fichier une fois, ne fusionne rien de lui-même, et le retrait le laisse en place : recopiez ce qu’il vous faut."
+
+#. item
+#: docs/guide/sharing.md:257
+msgid "**How they travel afterwards**: by Sioul's sharing alone. **Projects and money** then carries every list, the papers' and the letters' with the letters' texts too; if it is off on this device, the window offers to switch it on, ticked. The papers' files and the letters' scans travel in **Papers**, unless a sync app carries the papers' or the letters' folder: **Papers** then stays off on this device, one carrier for a file, never two. **Notes** then carries your notes alone; a folder named `papers` or `letters` at the top of your notes folder is never shared as notes again, since those names stand for Sioul's records."
+msgstr "**Comment elles voyagent ensuite** : par le partage de Sioul seul. **Projets et argent** porte alors toutes les listes, celles des papiers et des courriers avec le texte des courriers aussi ; s’il est éteint sur cet appareil, la fenêtre propose de l’allumer, coché. Les fichiers des papiers et les numérisations des courriers voyagent dans **Papiers**, sauf si une application de synchronisation transporte le dossier des papiers ou celui des courriers : **Papiers** reste alors éteint sur cet appareil, un seul transporteur pour un fichier, jamais deux. **Notes** ne porte plus alors que vos notes ; un dossier nommé `papers` ou `letters` à la racine de votre dossier de notes n’est plus jamais partagé comme des notes, puisque ces noms désignent les fichiers de Sioul."
+
+#. item
+#: docs/guide/sharing.md:258
+msgid "**Without Sioul's sharing**: if your lists reached your other devices through your notes folder's sync, they no longer do after the move. The window says so: set up the sharing on each device first, then move on each."
+msgstr "**Sans le partage de Sioul** : si vos listes allaient vers vos autres appareils par la synchronisation de votre dossier de notes, elles n’y vont plus après le déplacement. La fenêtre le dit : mettez d’abord le partage en place sur chaque appareil, puis faites le déplacement sur chacun."
+
+#. item
+#: docs/guide/sharing.md:259
+msgid "**Move every device the same day.** Until all have moved, change these lists on one device only, as the window says, naming the devices still to move. A device whose lists travelled only through your notes folder's sync does not see the changes made on devices that have moved until it moves too; then it joins them as a part switched on does, what they hold coming first. Until two devices have both moved, a letter's scan made on one reaches the other only once both have; its card comes at once. A device that comes back on an older Sioul and takes a whole list out is never obeyed by a device that moved."
+msgstr "**Faites le déplacement sur chaque appareil le même jour.** Tant que tous ne l’ont pas fait, ne modifiez ces listes que sur un seul appareil, comme le dit la fenêtre, en nommant les appareils qui restent. Un appareil dont les listes ne voyageaient que par la synchronisation de votre dossier de notes ne voit pas les changements faits sur les appareils qui ont fait le déplacement tant qu’il ne l’a pas fait lui aussi ; il les rejoint alors comme le fait une partie rallumée, ce qu’ils ont arrivant d’abord. Tant que deux appareils n’ont pas fait tous les deux le déplacement, la numérisation d’un courrier faite sur l’un n’arrive à l’autre qu’une fois les deux passés ; sa carte arrive tout de suite. Un appareil qui revient avec un Sioul plus ancien et retire une liste entière n’est jamais suivi par un appareil qui a fait le déplacement."
+
+#. item
+#: docs/guide/sharing.md:260
+msgid "**A task or an event made from a letter before the move** keeps its link to the scan's old place; opened, that link opens the moved scan."
+msgstr "**Une tâche ou un événement fait d’un courrier avant le déplacement** garde son lien vers l’ancienne place de la numérisation ; ouvert, ce lien ouvre la numérisation déplacée."
+
+#. item
+#: docs/guide/sharing.md:261
+msgid "**Another papers' or letters' folder later**, chosen in that page's ⚙, goes through the same checks (empty, its own, outside your notes folder and Sioul's), then gets a copy of every file, each checked; the old folder stays as it was. An emptied row is refused."
+msgstr "**Un autre dossier des papiers ou des courriers plus tard**, choisi dans le ⚙ de sa page, passe les mêmes vérifications (vide, à lui, hors de votre dossier de notes et de ceux de Sioul), puis reçoit une copie de chaque fichier, chacune vérifiée ; l’ancien dossier reste tel qu’il était. Une ligne vidée est refusée."
+
+#. item
+#: docs/guide/sharing.md:262
+msgid "**What no guard brings back**: a change written to a list and not sent yet when that list is lost on its device."
+msgstr "**Ce qu’aucune garde ne rapporte** : un changement écrit dans une liste et pas encore envoyé quand cette liste est perdue sur son appareil."
+
+#. heading
+#: docs/guide/sharing.md:264
+msgid "Putting back an older version"
+msgstr "Remettre une version précédente"
+
+#. paragraph
+#: docs/guide/sharing.md:266
+msgid "Before a change from another device is written into a file here, or takes it out, Sioul keeps the file as it was, on this device only: the last 20 versions of each file, and all those of the last 30 days; of a file deleted since, those of the last 30 days; never more than a gigabyte in all, or a twentieth of the device's storage when that is less, the oldest going first. Your versions of events, tasks and contacts set aside when they changed here and on their server too are kept like a file's: the last 20, and all those of the last 30 days, whether the item is still on its server or not, within 64 MB of their own. They are never shared. A note or a paper whose version is still in the sharing folder is kept as a pointer to it, for 12 days, rather than copied (the folder keeps a replaced version two weeks); one no longer there is copied. A note another device deleted is kept as a copy, moved here, which costs no room; on Android, where it cannot be moved, it is copied, a part at a time over a few exchanges."
+msgstr "Avant qu’un changement venu d’un autre appareil soit écrit dans un fichier ici, ou le retire, Sioul garde le fichier tel qu’il était, sur cet appareil seulement : les 20 dernières versions de chaque fichier, et toutes celles des 30 derniers jours ; pour un fichier effacé depuis, celles des 30 derniers jours ; jamais plus d’un gigaoctet en tout, ou d’un vingtième de la mémoire de l’appareil quand c’est moins, les plus anciennes partant d’abord. Vos versions d’événements, de tâches et de contacts mises de côté quand ils ont changé ici et sur leur serveur aussi sont gardées comme celles d’un fichier : les 20 dernières, et toutes celles des 30 derniers jours, que l’élément soit encore sur son serveur ou non, dans 64 Mo à elles. Elles ne sont jamais partagées. Une note ou un papier dont la version est encore dans le dossier de partage est gardé comme un renvoi vers elle, pendant 12 jours, plutôt que copié (le dossier garde une version remplacée deux semaines) ; celle qui n’y est plus est copiée. Une note qu’un autre appareil a effacée est gardée comme une copie, déplacée ici, ce qui ne prend aucune place ; sur Android, où elle ne peut pas être déplacée, elle est copiée, par parties sur quelques échanges."
+
+#. paragraph
+#: docs/guide/sharing.md:268
+msgid "In **Settings ▸ Sharing**, **Show earlier versions** lists them: each part, its files (the one changed last first; type part of a name to find older ones), and under a file its versions, with when and how big. **Put back** first says what it would change, then puts that version back:"
+msgstr "Dans **Paramètres ▸ Partage**, **Voir les versions précédentes** les liste : chaque partie, ses fichiers (le dernier changé d’abord ; tapez une partie d’un nom pour en trouver de plus anciens), et sous un fichier ses versions, avec leur date et leur taille. **Remettre** dit d’abord ce que cela changerait, puis remet cette version :"
+
+#. item
+#: docs/guide/sharing.md:270
+msgid "a note, a paper, a draft goes back whole; the file as it was just before is kept in the list too, so putting back can be undone the same way;"
+msgstr "une note, un papier, un brouillon reviennent entiers ; le fichier tel qu’il était juste avant est gardé dans la liste lui aussi : remettre peut se défaire de la même façon ;"
+
+#. item
+#: docs/guide/sharing.md:271
+msgid "an event, a task or a contact changed here and on its server between two syncs: the server's version was kept, and yours is listed here, under **Your calendars and contacts**, named by its title, on Android too; put back, it goes to its server over the server's version;"
+msgstr "un événement, une tâche ou un contact modifié ici et sur son serveur entre deux synchronisations : la version du serveur a été gardée, et la vôtre est listée ici, sous **Vos agendas et contacts**, nommée par son titre, sur Android aussi ; remise, elle part vers son serveur par-dessus la version du serveur ;"
+
+#. item
+#: docs/guide/sharing.md:272
+msgid "a file of settings or lists (your settings, the doses taken, time noted) goes back entry by entry: each setting or mark the version held is put back as it was, those taken out since come back, and those added since stay. Putting back never takes out, on any device, what was added after that version: a dose marked this morning stays marked."
+msgstr "un fichier de réglages ou de listes (vos réglages, les prises, le temps noté) revient entrée par entrée : chaque réglage ou marque que la version contenait est remis tel qu’il était, ceux retirés depuis reviennent, et ceux ajoutés depuis restent. Remettre ne retire jamais, sur aucun appareil, ce qui a été ajouté après cette version : une prise notée ce matin reste notée."
+
+#. paragraph
+#: docs/guide/sharing.md:274
+msgid "The next exchange sends what was put back to your other devices, as a change you made now."
+msgstr "L’échange suivant envoie ce qui a été remis à vos autres appareils, comme un changement que vous venez de faire."
+
+#. heading
+#: docs/guide/sharing.md:276
+msgid "On Android"
+msgstr "Sur Android"
+
+#. paragraph
+#: docs/guide/sharing.md:278
+msgid "Sioul for Android shares the same way, through the folder your sync app keeps on the phone or the tablet: Murena's eDrive, Syncthing, FolderSync, Autosync, Nextcloud's own app, or any app that keeps a folder on the device in step with your cloud (Nextcloud, Dropbox, Google Drive, OneDrive…). Sioul reads the folder; it asks only that new files, and files that grow, reach the other side some day."
+msgstr "Sioul pour Android partage de la même façon, par le dossier que votre application de synchronisation garde sur le téléphone ou la tablette : l’eDrive de Murena, Syncthing, FolderSync, Autosync, l’application de Nextcloud, ou toute application qui garde un dossier de l’appareil en accord avec votre cloud (Nextcloud, Dropbox, Google Drive, OneDrive…). Sioul lit le dossier ; il demande seulement que les nouveaux fichiers, et les fichiers qui grandissent, arrivent un jour de l’autre côté."
+
+#. item
+#: docs/guide/sharing.md:280
+msgid "**No sync app at all**: a new phone joins through Murena's sign-in, or another Nextcloud's, from **Join your other devices** on its Porch ([a new device](#a-new-device-through-your-nextclouds-sign-in)); with your Nextcloud account in Sioul already, choose **Sioul keeps it in step with your Nextcloud itself** when you start sharing on the phone or the tablet. Sioul then sends and fetches the files itself, and the device needs neither eDrive nor another sync app for the sharing ([setting it up](#setting-it-up))."
+msgstr "**Aucune application de synchronisation** : un nouveau téléphone rejoint par la connexion de Murena, ou d’un autre Nextcloud, depuis **Rejoindre vos autres appareils** sur son Porche ([un nouvel appareil](#a-new-device-through-your-nextclouds-sign-in)) ; avec votre compte Nextcloud déjà dans Sioul, choisissez **Sioul le tient à jour avec votre Nextcloud** quand vous commencez à partager sur le téléphone ou la tablette. Sioul envoie et va chercher alors les fichiers lui-même, et l’appareil n’a besoin ni d’eDrive ni d’une autre application de synchronisation pour le partage ([la mise en place](#setting-it-up))."
+
+#. item
+#: docs/guide/sharing.md:281
+msgid "**Where**: some sync apps carry only a few folders. Murena's eDrive carries your cloud's **Documents** (with Pictures, Music…), not the rest of it: share through a folder inside Documents, such as `Documents/Sioul`. Sioul suggests one there when your synced folder has a Documents folder, and says so when the one chosen is outside it."
+msgstr "**Où** : certaines applications de synchronisation ne transportent que quelques dossiers. L’eDrive de Murena transporte le dossier **Documents** de votre cloud (avec Pictures, Music…), pas le reste : partagez par un dossier dans Documents, comme `Documents/Sioul`. Sioul en propose un là quand votre dossier synchronisé a un dossier Documents, et le dit quand celui choisi est en dehors."
+
+#. item
+#: docs/guide/sharing.md:282
+msgid "**On the phone or the tablet**: Settings ▸ Sharing, **Allow access to files** (Android's switch), then **Choose…** the folder, your passphrase, **Share**."
+msgstr "**Sur le téléphone ou la tablette** : Paramètres ▸ Partage, **Autoriser l’accès aux fichiers** (l’interrupteur d’Android), puis **Choisir…** le dossier, votre phrase de passe, **Partager**."
+
+#. item
+#: docs/guide/sharing.md:283
+msgid "**Accounts** come without their passwords: each asks for its own once, typed or [from Bitwarden](accounts.md#an-account-from-your-other-device)."
+msgstr "**Les comptes** arrivent sans leurs mots de passe : chacun demande le sien une fois, tapé ou [depuis Bitwarden](accounts.md#an-account-from-your-other-device)."
+
+#. item
+#: docs/guide/sharing.md:284
+msgid "**Your notes, projects and papers**: the phone keeps a notes folder of its own, which no sync carries. Switch **Notes**, **Projects and money** and **Papers** on in the same panel, on the phone or the tablet and on each device whose notes folder no sync carries: they then travel sealed with the rest, a note at a time. On a computer whose notes folder a sync app already carries, they stay off while Sioul's lists are still in that folder, and Notes stays off afterwards too: that computer's notes reach the phone only from a folder no sync carries, with Notes switched on there too. Once Sioul's lists have moved, **Projects and money** carries them on every device, and **Papers** carries the papers' and letters' files wherever no sync app carries their folders ([Where Sioul keeps its lists](#where-sioul-keeps-its-lists))."
+msgstr "**Vos notes, vos projets et vos papiers** : le téléphone garde son propre dossier de notes, qu’aucune synchronisation ne transporte. Allumez **Notes**, **Projets et argent** et **Papiers** dans le même panneau, sur le téléphone ou la tablette et sur chaque appareil dont le dossier de notes n’est transporté par aucune synchronisation : ils voyagent alors scellés avec le reste, une note à la fois. Sur un ordinateur dont une application de synchronisation transporte déjà le dossier de notes, ils restent éteints tant que les listes de Sioul sont encore dans ce dossier, et Notes reste éteint ensuite aussi : les notes de cet ordinateur n’arrivent sur le téléphone que depuis un dossier qu’aucune synchronisation ne transporte, avec Notes allumé là aussi. Une fois les listes de Sioul déplacées, **Projets et argent** les transporte sur chaque appareil, et **Papiers** transporte les fichiers des papiers et des courriers partout où aucune application de synchronisation ne transporte leurs dossiers ([Où Sioul garde ses listes](#where-sioul-keeps-its-lists))."
+
+#. item
+#: docs/guide/sharing.md:285
+msgid "**The sync app's pace**: a sync app on Android often brings the cloud's changes only every half hour. Where the folder is found on your Nextcloud, Sioul reads your other devices' news there itself, each minute while it is open and as soon as you come back to it, and leaves the sync app to its own pace. A note or a paper changed on another device comes the same way: Sioul fetches it from there as soon as it learns of it, and writes it within a minute while it is open. Otherwise, when the app offers a way to be asked (Murena's eDrive does), Sioul asks it to look now: after you mark something, when you come back to Sioul, and every five minutes while it is open, so what your other devices marked comes within a minute. Without either, it comes at the app's pace, and the doses say what Sioul cannot know meanwhile. What the phone marks goes the other way at once where the folder is found on your Nextcloud: Sioul sends it there itself ([sent at once](#sent-at-once))."
+msgstr "**Le rythme de l’application de synchronisation** : celle d’un appareil Android n’apporte souvent les changements du cloud que toutes les demi-heures. Quand le dossier est trouvé sur votre Nextcloud, Sioul y lit lui-même les nouvelles de vos autres appareils, chaque minute tant qu’il est ouvert et dès que vous y revenez, et laisse l’application de synchronisation à son rythme. Une note ou un papier changé sur un autre appareil arrive de la même façon : Sioul va l’y chercher dès qu’il en a connaissance, et l’écrit en une minute tant qu’il est ouvert. Sinon, quand l’application offre un moyen de le lui demander (l’eDrive de Murena le fait), Sioul lui demande de regarder tout de suite : après que vous avez noté quelque chose, quand vous revenez dans Sioul, et toutes les cinq minutes tant qu’il est ouvert, pour que ce que vos autres appareils ont noté arrive en une minute. Sans l’un ni l’autre, cela arrive au rythme de l’application, et les prises disent ce que Sioul ne peut pas savoir entre-temps. Ce que le téléphone note part dans l’autre sens tout de suite quand le dossier est trouvé sur votre Nextcloud : Sioul l’y envoie lui-même ([envoyé tout de suite](#sent-at-once))."
+
+#. item
+#: docs/guide/sharing.md:286
+msgid "**With Sioul closed**: Sioul keeps your devices in step in the background, with one quiet notification. Every few minutes (every two while another of your devices runs Sioul, every fifteen while you sleep; at night a computer left on with nobody at it does not count, unless a dose is due and not marked) it reads your other devices' news on your Nextcloud itself, where the folder is found there, and asks the sync app nothing, so that the phone sleeps between two looks; otherwise it asks the sync app to look. It also reads what the sync app brings as soon as it is written: do-not-disturb turned on at your computer follows within a few minutes ([Do not disturb on every device](notifications.md#do-not-disturb-on-every-device)). It is on unless you turn off **Keep this phone in step in the background**, under this device's card's **Details** in **Settings ▸ Devices**, in **Do not disturb on this phone**; turned off, changes come when you open Sioul."
+msgstr "**Sioul fermé** : Sioul garde vos appareils à jour en arrière-plan, avec une notification discrète. Toutes les quelques minutes (toutes les deux minutes quand Sioul tourne sur l’un de vos autres appareils, toutes les quinze pendant votre sommeil ; la nuit, un ordinateur resté allumé sans personne devant ne compte pas, sauf si une prise est due et pas encore notée), il lit lui-même les nouvelles de vos autres appareils sur votre Nextcloud, quand le dossier y est trouvé, sans rien demander à l’application de synchronisation, pour que le téléphone dorme entre deux regards ; sinon, il lui demande de regarder. Il lit aussi ce qu’elle apporte dès que c’est écrit : « Ne pas déranger » activé sur votre ordinateur suit en quelques minutes ([Ne pas déranger sur tous vos appareils](notifications.md#do-not-disturb-on-every-device)). C’est actif, sauf si vous désactivez **Garder ce téléphone à jour en arrière-plan**, dans les **Détails** de la carte de cet appareil dans **Paramètres ▸ Appareils**, sous **« Ne pas déranger » sur ce téléphone** ; désactivé, les changements arrivent quand vous ouvrez Sioul."
+
+#. item
+#: docs/guide/sharing.md:287
+msgid "**Doses while Sioul is not on the screen**: each coming dose is given ahead to Android's alarm clock. At its time, Sioul first reads your other devices' news: on your Nextcloud itself where the folder is found there; else, or when that does not go through within a few seconds, from the sync app, given twenty seconds to bring it. Then it reminds you, or not if another device marked it taken, or with \"check first\" if it cannot know: offline, with no news read since the dose's time, that is the case even for a device last known closed."
+msgstr "**Les prises quand Sioul n’est pas à l’écran** : chaque prise à venir est confiée d’avance au réveil d’Android. À son heure, Sioul lit d’abord les nouvelles de vos autres appareils : sur votre Nextcloud lui-même quand le dossier y est trouvé ; sinon, ou quand cela n’aboutit pas en quelques secondes, auprès de l’application de synchronisation, à qui il laisse vingt secondes pour les apporter. Puis il vous la rappelle, ou non si un autre appareil l’a notée prise, ou avec « vérifiez d’abord » s’il ne peut pas savoir : hors ligne, sans nouvelles lues depuis l’heure de la prise, c’est le cas même pour un appareil connu fermé."
+
+#. item
+#: docs/guide/sharing.md:288
+msgid "**Files kept online only**: if your sync app keeps files on the server until you open them (OneDrive, Google Drive, iCloud, Nextcloud's \"virtual files\"), set the sharing folder to stay **always on this device**."
+msgstr "**Les fichiers gardés en ligne seulement** : si votre application de synchronisation garde les fichiers sur le serveur jusqu’à ce que vous les ouvriez (OneDrive, Google Drive, iCloud, les « fichiers virtuels » de Nextcloud), réglez le dossier de partage pour qu’il reste **toujours sur cet appareil**."
+
+#. item
+#: docs/guide/sharing.md:289
+msgid "**What is never needed**: deletions (eDrive never deletes on one side what was deleted on the other: the old files Sioul clears stay, and are not read again), and nothing it keeps aside, such as conflicted copies, is read."
+msgstr "**Ce qui n’est jamais nécessaire** : les effacements (l’eDrive n’efface jamais d’un côté ce qui a été effacé de l’autre : les anciens fichiers que Sioul retire restent, et ne sont pas relus) ; et rien de ce qu’elle met de côté, comme les copies en conflit, n’est lu."
+
+#. heading
+#: docs/guide/sharing.md:291
+msgid "Some things, one device at a time"
+msgstr "Certaines choses, un appareil à la fois"
+
+#. item
+#: docs/guide/sharing.md:293
+msgid "**Medicines** are reminded by the device you are using only, so that a dose is not reminded twice. A dose marked taken goes to the others at once."
+msgstr "**Les médicaments** ne sont rappelés que par l’appareil que vous utilisez, pour qu’une prise ne soit pas rappelée deux fois. Une prise notée part tout de suite vers les autres."
+
+#. item
+#: docs/guide/sharing.md:294
+msgid "**The sites' gathered notification** comes on the device you are using."
+msgstr "**La notification regroupée des sites** vient sur l’appareil où vous êtes."
+
+#. item
+#: docs/guide/sharing.md:295
+msgid "**Invoices** are numbered on one device only, so that a number is never given twice. Another device says where they are made, and offers **Make invoices on this device**. A device that numbers them and has not been heard from (its sync stopped, or late on Android) still holds them, until it is heard from, closes Sioul, or a day goes by without its news. A device whose sharing leaves **Drafts and invoices** off issues none: the others' numbers would not reach it. Nor does one whose sharing cannot read its key, such as when its keyring is locked: it could not tell which device numbers them. On a computer, the command line issues an invoice only while Sioul's window runs there and keeps the invoices, by the same rules as the window. See [Time and invoices](time.md#on-several-computers)."
+msgstr "**Les factures** sont numérotées sur un seul appareil, pour qu’un numéro ne soit jamais donné deux fois. Un autre appareil dit où elles se font, et propose **Faire les factures sur cet appareil**. Un appareil qui les numérote et dont on n’a pas de nouvelles (sa synchronisation arrêtée, ou en retard sur Android) les garde, jusqu’à ce qu’on en ait, qu’il ferme Sioul, ou qu’une journée passe sans nouvelles de lui. Un appareil dont le partage laisse **Brouillons et factures** éteint n’en émet aucune : les numéros des autres ne lui parviendraient pas. Un appareil dont le partage ne peut pas lire sa clé, par exemple quand son trousseau est verrouillé, n’en émet pas non plus : il ne pourrait pas savoir quel appareil les numérote. Sur un ordinateur, la ligne de commande n’émet une facture que tant que la fenêtre de Sioul y tourne et y garde les factures, selon les mêmes règles que la fenêtre. Voir [Le temps et les factures](time.md#on-several-computers)."
+
+#. heading
+#: docs/guide/sharing.md:297
+msgid "Not there yet"
+msgstr "Pas encore là"
+
+#. paragraph
+#: docs/guide/sharing.md:299
+msgid "Sizes padded to steps, so that the folder tells even less; a database server instead of a folder, for those who would rather have one; phones other than Android's. The format is plain and documented ([the design notes](../dev/database.md)), so that they can come."
+msgstr "Des tailles arrondies par paliers, pour que le dossier en dise encore moins ; un serveur de base de données au lieu d’un dossier, pour qui en préfère un ; les téléphones autres qu’Android. Le format est simple et documenté ([les notes de conception](../dev/database.md), en anglais), pour qu’ils puissent venir."
+
+#. heading
+#: docs/guide/sharing.md:301
+msgid "For technical readers"
+msgstr "Côté technique"
+
+#. item
+#: docs/guide/sharing.md:303
+msgid "**Records** are sealed with XChaCha20-Poly1305 (RustCrypto), a random 192-bit nonce each. The associated data binds each record to its device, its round, its place in the file and its clock: a record moved, reordered or copied into another device's file does not open."
+msgstr "**Les enregistrements** sont scellés avec XChaCha20-Poly1305 (RustCrypto), un nonce aléatoire de 192 bits chacun. Les données associées lient chaque enregistrement à son appareil, à son tour, à sa place dans le fichier et à son horloge : un enregistrement déplacé, remis dans un autre ordre ou copié dans le fichier d’un autre appareil ne s’ouvre pas."
+
+#. item
+#: docs/guide/sharing.md:304
+msgid "**The key**: Argon2id v1.3, 64 MiB, 3 passes, 1 lane, a 16-byte random salt, and a check value sealed under the key, all in the folder's `seal.toml`. A seal asking more than 1 GiB or 16 passes is refused, so that a tampered folder cannot make a device spend unbounded memory. Each device's keyring keeps the 256-bit key; the passphrase, at least 12 characters, is kept nowhere."
+msgstr "**La clé** : Argon2id v1.3, 64 Mio, 3 passes, 1 voie, un sel aléatoire de 16 octets, et une valeur de contrôle scellée sous la clé, le tout dans le `seal.toml` du dossier. Un sceau qui demande plus de 1 Gio ou 16 passes est refusé, pour qu’un dossier falsifié ne puisse pas faire dépenser à un appareil une mémoire sans limite. Le trousseau de chaque appareil garde la clé de 256 bits ; la phrase de passe, d’au moins 12 caractères, n’est gardée nulle part."
+
+#. item
+#: docs/guide/sharing.md:305
+msgid "**Notes and papers**: HKDF-SHA-256 derives a sealing key and a naming key from it. A file is gzip-compressed, then sealed in 1 MiB pieces, each bound to the file's name, its index and whether it is the last, so that pieces cannot be swapped, cut or added. Names are an HMAC-SHA-256 of the content's hash, so that equal files in two folders cannot be linked. A file must open whole and match its record before it replaces anything, and opening stops at 64 MiB, whatever the compressed size claims."
+msgstr "**Les notes et les papiers** : HKDF-SHA-256 en tire une clé de scellement et une clé de nommage. Un fichier est compressé en gzip, puis scellé en morceaux de 1 Mio, chacun lié au nom du fichier, à son rang et au fait qu’il soit le dernier, pour qu’on ne puisse ni échanger, ni couper, ni ajouter de morceaux. Les noms sont un HMAC-SHA-256 de l’empreinte du contenu, pour que deux fichiers égaux dans deux dossiers ne puissent pas être rapprochés. Un fichier doit s’ouvrir en entier et correspondre à son enregistrement avant de remplacer quoi que ce soit, et l’ouverture s’arrête à 64 Mio, quelle que soit la taille compressée annoncée."
+
+#. item
+#: docs/guide/sharing.md:306
+msgid "**Order**: a hybrid logical clock, the later change winning entry by entry."
+msgstr "**L’ordre** : une horloge logique hybride, le changement le plus récent l’emportant entrée par entrée."
+
+#. item
+#: docs/guide/sharing.md:307
+msgid "**Writing** from the folder never goes through a link, outside the part's own folder, in plain into the sharing folder, or into Sioul's own state."
+msgstr "**L’écriture** depuis le dossier ne passe jamais par un lien, ni hors du dossier propre à la partie, ni en clair dans le dossier de partage, ni dans l’état propre à Sioul."
+
+#. item
+#: docs/guide/sharing.md:308
+msgid "**Sioul's lists, moved**: their records keep their names (`notes/sioul-cases.toml`, `notes/sioul-papers.toml`, `files/notes/letters/…`), each device mapping them to where it keeps them, so that devices before and after the move read one another; the letters' scans take a name of their own, `files/letters/…`, written only once every device knows it. `sioul move-lists --notes … --records … --papers … --letters … --kept … --state …` runs the move on folders you give, without the window or the sharing: a trial on a copy of your files (`--plan` lists what would go where and what stays; `--clean` then takes the old files out, each against its copy). It refuses any folder that is, holds or sits inside this device's own configuration, data, state, notes, papers or letters folder. See [the design notes](../dev/notes-folder.md#what-lives-where)."
+msgstr "**Les listes de Sioul, déplacées** : leurs enregistrements gardent leurs noms (`notes/sioul-cases.toml`, `notes/sioul-papers.toml`, `files/notes/letters/…`), chaque appareil les plaçant là où il les garde, pour que les appareils d’avant et d’après le déplacement se lisent les uns les autres ; les numérisations des courriers prennent un nom à elles, `files/letters/…`, écrit seulement une fois que chaque appareil le connaît. `sioul move-lists --notes … --records … --papers … --letters … --kept … --state …` fait le déplacement sur des dossiers que vous donnez, sans la fenêtre ni le partage : un essai sur une copie de vos fichiers (`--plan` dit ce qui irait où et ce qui reste ; `--clean` retire ensuite les anciens fichiers, chacun contre sa copie). Il refuse tout dossier qui est, contient ou se trouve dans le propre dossier de configuration, de données, d’état, de notes, de papiers ou de courriers de cet appareil. Voir [les notes de conception, « What lives where » (en anglais)](../dev/notes-folder.md#what-lives-where)."
+
+#. item
+#: docs/guide/sharing.md:309
+msgid "**From a Nextcloud server**: WebDAV over HTTPS only, never redirected, with that account's password taken from the keyring for each request; a folder there is read only when its `seal.toml` is this folder's, byte for byte."
+msgstr "**Depuis un serveur Nextcloud** : WebDAV en HTTPS seulement, jamais redirigé, avec le mot de passe de ce compte pris dans le trousseau pour chaque requête ; un dossier n’y est lu que si son `seal.toml` est celui de ce dossier, octet pour octet."
+
+#. item
+#: docs/guide/sharing.md:310
+msgid "**To a Nextcloud server**: this device's own files only, each a `PUT` with `If-Match` its ETag as last seen (`If-None-Match: *` where none was), `X-OC-Mtime` and `OC-Checksum: SHA1:…`; refused (`412`), the server's copy is looked at and taken as sent when it is the same (size and checksum, else its bytes). A records file is never sent shorter."
+msgstr "**Vers un serveur Nextcloud** : les fichiers de cet appareil seulement, chacun par un `PUT` avec `If-Match` son ETag tel que vu la dernière fois (`If-None-Match: *` là où il n’y en avait pas), `X-OC-Mtime` et `OC-Checksum: SHA1:…` ; refusé (`412`), la copie du serveur est regardée et tenue pour envoyée quand elle est la même (taille et somme de contrôle, sinon ses octets). Un fichier d’enregistrements ne part jamais plus court."
+
+#. item
+#: docs/guide/sharing.md:311
+msgid "**The build**: each device's version and commit, in its sealed entry and sealed in the first line of each batch of its records; the server never learns them."
+msgstr "**La version** : la version et le commit de chaque appareil, dans son entrée scellée, et scellés dans la première ligne de chaque lot de ses enregistrements ; le serveur ne les apprend jamais."
+
+#. item
+#: docs/guide/sharing.md:312
+msgid "**Unsealed**: sizes and times. Padding to fixed steps is not built. Each device's small note (when it last exchanged, how far it read the others) is sealed with the records' key, bound to its device (XChaCha20-Poly1305), since 27 November 2026; beside a device on an older Sioul its plain fields go with it, the same, until that device is updated."
+msgstr "**Non scellé** : les tailles et les heures. Les tailles arrondies par paliers ne sont pas encore faites. La petite note de chaque appareil (quand il a échangé pour la dernière fois, jusqu’où il a lu les autres) est scellée avec la clé des enregistrements, liée à son appareil (XChaCha20-Poly1305), depuis le 27 novembre 2026 ; à côté d’un appareil dont le Sioul est plus ancien, ses champs en clair l’accompagnent, les mêmes, jusqu’à sa mise à jour."
+
+#. item
+#: docs/guide/sharing.md:313
+msgid "**Format**: [the design notes](../dev/database.md)."
+msgstr "**Le format** : [les notes de conception (en anglais)](../dev/database.md)."

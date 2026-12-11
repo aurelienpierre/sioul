@@ -1,0 +1,411 @@
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Sioul website\n"
+"Language: fr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#. front:description
+#: docs/guide/supplies.md:2
+msgctxt "front:description"
+msgid "Supplies in Sioul - what you use up or sell (stamps, envelopes, cards, cat food) and how many are left, counted from what came in and what your tasks used; a task to resupply made once when one runs low, never a red number."
+msgstr "Les stocks dans Sioul – ce que vous utilisez ou vendez (timbres, enveloppes, cartes, nourriture du chat) et combien il en reste, compté à partir de ce qui est arrivé et de ce que vos tâches ont utilisé ; une tâche pour réapprovisionner créée une fois quand l’un baisse, jamais un chiffre en rouge."
+
+#. heading
+#: docs/guide/supplies.md:5
+msgid "Supplies"
+msgstr "Les stocks"
+
+#. heading
+#: docs/guide/supplies.md:7
+msgid "In short"
+msgstr "En bref"
+
+#. paragraph
+#: docs/guide/supplies.md:9
+msgid "**Supplies** keeps what you use up or sell: stamps, envelopes, cards printed by hand, cat food. Each one says how many are left, counted from what came in and what your tasks used. A task can say what it will use (\"1 stamp, 1 envelope, 1 card\"); ticking it done takes that out of the stock, with no question, and one press changes it when a second envelope went into it. When what is left runs low, a task to resupply is made, once, in the list you choose. Nothing turns red, nothing counts what is low."
+msgstr "**Stocks** garde ce que vous utilisez ou vendez : timbres, enveloppes, cartes imprimées à la main, nourriture du chat. Chaque article dit combien il en reste, compté à partir de ce qui est arrivé et de ce que vos tâches ont utilisé. Une tâche peut dire ce qu’elle utilisera (« 1 timbre, 1 enveloppe, 1 carte ») ; la cocher faite le retire du stock, sans question, et une pression le change quand une deuxième enveloppe y est passée. Quand ce qui reste baisse, une tâche pour réapprovisionner est créée, une fois, dans la liste que vous choisissez. Rien ne devient rouge, rien ne compte ce qui est bas."
+
+#. heading
+#: docs/guide/supplies.md:11
+msgid "Protected by default"
+msgstr "Protégé par défaut"
+
+#. item
+#: docs/guide/supplies.md:13
+msgid "Your supplies are one plain file on your device, among Sioul's own lists, and what came in and went out is a file per device beside it (until you move Sioul's lists, both are in your notes folder: [Where Sioul keeps its lists](sharing.md#where-sioul-keeps-its-lists)). There is no server of Sioul's."
+msgstr "Vos stocks sont un fichier lisible sur votre appareil, parmi les propres listes de Sioul, et ce qui est arrivé et parti, un fichier par appareil à côté (tant que vous n’avez pas déplacé les listes de Sioul, les deux sont dans votre dossier de notes : [Où Sioul garde ses listes](sharing.md#where-sioul-keeps-its-lists)). Il n’y a pas de serveur de Sioul."
+
+#. item
+#: docs/guide/supplies.md:14
+msgid "Between your devices they travel sealed through Sioul's sharing, in **Projects and money**: the folder and its server see that something changed, never what ([Sharing](sharing.md)). Each device writes only its own file of movements, so two devices never write over each other."
+msgstr "Entre vos appareils, ils voyagent scellés par le partage de Sioul, dans **Projets et argent** : le dossier et son serveur voient que quelque chose a changé, jamais quoi ([Le partage](sharing.md)). Chaque appareil n’écrit que son propre fichier de mouvements : deux appareils n’écrivent jamais l’un par-dessus l’autre."
+
+#. item
+#: docs/guide/supplies.md:15
+msgid "What a task plans to use and what it used are written in the task itself, so they travel with it to your calendar server: other programs keep those lines, Google Tasks does not."
+msgstr "Ce qu’une tâche prévoit d’utiliser et ce qu’elle a utilisé sont écrits dans la tâche elle-même, et voyagent donc avec elle jusqu’à votre serveur d’agendas : les autres programmes gardent ces lignes, Google Tasks non."
+
+#. item
+#: docs/guide/supplies.md:16
+msgid "The tasks to resupply go to the list you choose: if that list is on your calendar server, their titles (\"Resupply: Stamps\") are there too."
+msgstr "Les tâches pour réapprovisionner vont dans la liste que vous choisissez : si cette liste est sur votre serveur d’agendas, leurs titres (« Réapprovisionner : timbres ») y sont aussi."
+
+#. heading
+#: docs/guide/supplies.md:18
+msgid "The page"
+msgstr "La page"
+
+#. paragraph
+#: docs/guide/supplies.md:20
+msgid "**Supplies** is among the places, after Projects."
+msgstr "**Stocks** est parmi les lieux, après Projets."
+
+#. item
+#: docs/guide/supplies.md:22
+msgid "**For now**, first: the supplies of what now is for (work in working hours, your admin in its hours, leisure the rest of the time: [Hours](hours.md)), by category, one line each: its name, how many are left once the open tasks have what they plan (\"9 left\"), \"4 planned\" when some is, and a quiet \"low\" or \"none left\". How many are kept for other times is one line under them."
+msgstr "**Pour maintenant**, d’abord : les articles de ce à quoi sert ce moment (le travail aux heures de travail, vos démarches à leurs heures, les loisirs le reste du temps : [Les heures](hours.md)), par catégorie, une ligne chacun : son nom, combien il en reste une fois que les tâches ouvertes ont ce qu’elles prévoient (« reste 9 »), « prévu : 4 » quand il y en a, et un discret « stock bas » ou « épuisé ». Combien sont gardés pour d’autres moments tient en une ligne dessous."
+
+#. item
+#: docs/guide/supplies.md:23
+msgid "**All supplies**, one tab away: every supply whatever the hour, with what is in stock, when it is low and its prices; the archived folded at the end."
+msgstr "**Tous les articles**, à un onglet : chaque article quelle que soit l’heure, avec ce qui est en stock, son seuil et ses prix ; les archivés repliés à la fin."
+
+#. item
+#: docs/guide/supplies.md:24
+msgid "**⚙**: **Tasks to resupply go to**: a task list, else where Health's errands go; **Compare prices with**: the address **Compare prices** opens; **Categories' icons and colours**: each category in use, with **Icon and colour…**. A category's icon shows before its name, at the head of its group, and its colour if you gave it one."
+msgstr "**⚙** : **Les tâches pour réapprovisionner vont dans** : une liste de tâches, sinon là où vont les démarches de Santé ; **Comparer les prix avec** : l’adresse qu’ouvre **Comparer les prix** ; **Icônes et couleurs des catégories** : chaque catégorie utilisée, avec **Icône et couleur…**. L’icône d’une catégorie se voit avant son nom, en tête de son groupe, et sa couleur si vous lui en avez donné une."
+
+#. item
+#: docs/guide/supplies.md:25
+msgid "**Read a code**: a product found or made from its barcode ([Codes](#codes))."
+msgstr "**Lire un code** : un article trouvé ou fait d’après son code-barres ([Les codes](#codes))."
+
+#. heading
+#: docs/guide/supplies.md:27
+msgid "A supply"
+msgstr "Un article"
+
+#. paragraph
+#: docs/guide/supplies.md:29
+msgid "A supply is a **product**, what is the same for every box of it, and its **items**, each lot or box that came in, with its own count and dates."
+msgstr "Un article est un **produit**, ce qui est pareil pour chacune de ses boîtes, et ses **lots**, chaque lot ou boîte arrivé, avec son propre compte et ses dates."
+
+#. paragraph
+#: docs/guide/supplies.md:31
+msgid "**New supply**, then, first:"
+msgstr "**Nouvel article**, puis, d’abord :"
+
+#. item
+#: docs/guide/supplies.md:33
+msgid "**Name**: \"Stamps\", \"Gift cards\"."
+msgstr "**Nom** : « Timbres », « Cartes cadeaux »."
+
+#. item
+#: docs/guide/supplies.md:34
+msgid "**EAN or UPC**: the digits under its barcode, with **Read a code**, **Look it up** and **Compare prices** under it ([below](#codes))."
+msgstr "**EAN ou UPC** : les chiffres sous son code-barres, avec **Lire un code**, **Le chercher** et **Comparer les prix** dessous ([plus bas](#codes))."
+
+#. item
+#: docs/guide/supplies.md:35
+msgid "**Category**: a word of yours (\"Post\", \"Shop\"); the ones in use are offered under the field."
+msgstr "**Catégorie** : un mot à vous (« Poste », « Boutique ») ; celles en usage sont proposées sous le champ."
+
+#. item
+#: docs/guide/supplies.md:36
+msgid "**Packaging**: \"box of 10\", \"500 g\"."
+msgstr "**Conditionnement** : « boîte de 10 », « 500 g »."
+
+#. item
+#: docs/guide/supplies.md:37
+msgid "**Unit**: nothing for a piece, \"g\", \"m\", \"sheets\"."
+msgstr "**Unité** : rien pour une pièce, « g », « m », « feuilles »."
+
+#. item
+#: docs/guide/supplies.md:38
+msgid "**Low at**: under how many it is low, of what is left once planned tasks have theirs; empty, never low."
+msgstr "**Seuil** : en dessous de combien il est bas, de ce qui reste une fois que les tâches prévues ont le leur ; vide, jamais bas."
+
+#. item
+#: docs/guide/supplies.md:39
+msgid "**What it is for**: work, your admin, leisure, as a task's; nothing ticked, it shows at every time."
+msgstr "**À quoi il sert** : le travail, vos démarches, les loisirs, comme pour une tâche ; rien de coché, il se montre à toute heure."
+
+#. item
+#: docs/guide/supplies.md:40
+msgid "**How many there are now**: the first count, its first item."
+msgstr "**Combien il y en a maintenant** : le premier compte, son premier lot."
+
+#. paragraph
+#: docs/guide/supplies.md:42
+msgid "Behind **More**: the **buying price** before VAT and with VAT and the **reselling price**, a unit, as you write them; **Usually bought by** (how many come in an order: what a task to resupply brings when it is done); the **supplier's reference**; **your own code** (SKU); a **link** (the supplier's page); a **note**; **Its tasks to resupply go to the project**; and **your own fields**: **Add a field to every supply…** gives every supply a field of yours (a line, a text, a number, an amount, a day, a choice, yes or no), as clients' records have theirs. Taken off, a field hides; what was written in it stays."
+msgstr "Derrière **Plus** : le **prix d’achat** hors TVA et TVA comprise et le **prix de revente**, à l’unité, comme vous les écrivez ; **Acheté d’habitude par** (combien arrivent par commande : ce qu’apporte une tâche pour réapprovisionner une fois faite) ; la **référence du fournisseur** ; **votre propre code** (SKU) ; un **lien** (la page du fournisseur) ; une **note** ; **Ses tâches pour réapprovisionner vont dans le projet** ; et **vos propres champs** : **Ajouter un champ à tous les articles…** donne à chaque article un champ à vous (une ligne, un texte, un nombre, un montant, un jour, un choix, oui ou non), comme les fiches des clients ont les leurs. Retiré, un champ se cache ; ce qui y était écrit reste."
+
+#. paragraph
+#: docs/guide/supplies.md:44
+msgid "A press on a supply opens its card:"
+msgstr "Une pression sur un article ouvre sa fiche :"
+
+#. item
+#: docs/guide/supplies.md:46
+msgid "**What it is**: the product's fields, each saved as you change it."
+msgstr "**Ce que c’est** : les champs du produit, chacun enregistré quand vous le changez."
+
+#. item
+#: docs/guide/supplies.md:47
+msgid "**In stock**: the product's total, with **Received…** (so many came in: a new item, with its expiry and batch when you know them) and **Count again…** (there are so many now). Counting again is how a number is put right, at any time; nothing ever asks you to check one. A stock under zero is shown as it is, with that word. The nearest expiry shows on the page's line: \"9 left · use by 31 January\"."
+msgstr "**En stock** : le total du produit, avec **Reçu…** (tant sont arrivés : un nouveau lot, avec sa date limite et son numéro de lot quand vous les connaissez) et **Recompter…** (il y en a tant maintenant). Recompter est la façon de remettre un nombre juste, à tout moment ; rien ne vous demande jamais d’en vérifier un. Un stock sous zéro est montré tel quel, avec ce mot. La date limite la plus proche se lit sur la ligne de la page : « reste 9 · à consommer avant le 31 janvier »."
+
+#. item
+#: docs/guide/supplies.md:48
+msgid "**Items**: each lot or box that came in, the one that expires first at the top: how many are left in it, when it came in, its expiry, its batch. **Details** opens its day in, its expiry, its batch, its order (a number or a page), the order's mail (**Choose a mail…** among yours) and **Count** for that item alone. What a task uses is taken from the item that expires first. The used up are folded under the list."
+msgstr "**Lots** : chaque lot ou boîte arrivé, celui qui expire le premier en haut : combien il en reste dedans, quand il est arrivé, sa date limite, son numéro de lot. **Détails** ouvre son jour d’arrivée, sa date limite, son lot, sa commande (un numéro ou une page), le courriel de la commande (**Choisir un courriel…** parmi les vôtres) et **Compter** pour ce lot seul. Ce qu’une tâche utilise est pris dans le lot qui expire le premier. Les épuisés sont repliés sous la liste."
+
+#. item
+#: docs/guide/supplies.md:49
+msgid "**Planned**: the open tasks that will use it, each opening its task."
+msgstr "**Prévu** : les tâches ouvertes qui l’utiliseront, chacune ouvrant sa tâche."
+
+#. item
+#: docs/guide/supplies.md:50
+msgid "**History**: what came in and went out, newest first, each saying why and what was left after it (\"Used: 1 → 11\", with its task); **The whole history** shows past the last ten."
+msgstr "**Historique** : ce qui est arrivé et parti, le plus récent d’abord, chacun disant pourquoi et ce qui restait après (« Utilisé : 1 → 11 », avec sa tâche) ; **Tout l’historique** montre au-delà des dix derniers."
+
+#. item
+#: docs/guide/supplies.md:51
+msgid "**Archive**: a supply with a history is never deleted; archived, it leaves the lists, and **Bring it back** returns it."
+msgstr "**Archiver** : un article qui a un historique n’est jamais supprimé ; archivé, il quitte les listes, et **Le reprendre** le ramène."
+
+#. paragraph
+#: docs/guide/supplies.md:53
+msgid "  [![A supply's card at a phone's width, Cat food, chicken: In stock, 15, \"15 left · use by Saturday 30 January 2027\", Received… and Count again…; Items: \"3 · in on Tuesday 1 September · use by Saturday 30 January 2027 · batch L0912\" first, then \"12 · in on Wednesday 2 December · use by Tuesday 29 June 2027 · batch L1203\", each with Details; Planned; History: Received 12, Used 9, Received 12.](../assets/screens/supply-items.png){ loading=lazy }](../assets/screens/supply-items.png \"Open the picture at full size\")"
+msgstr "  [![La fiche d’un article à la largeur d’un téléphone, Pâtée pour chat, poulet : En stock, 15, « reste 15 · à consommer avant le samedi 30 janvier 2027 », Reçu… et Recompter… ; Lots : « 3 · arrivé le mardi 1er septembre · à consommer avant le samedi 30 janvier 2027 · lot L0912 » d’abord, puis « 12 · arrivé le mercredi 2 décembre · à consommer avant le mardi 29 juin 2027 · lot L1203 », chacun avec Détails ; Prévu ; Historique : Reçu 12, Utilisé 9, Reçu 12.](../assets/screens/supply-items.png){ loading=lazy }](../assets/screens/supply-items.png \"Ouvrir l’image en grand\")"
+
+#. heading
+#: docs/guide/supplies.md:55
+msgid "Codes"
+msgstr "Les codes"
+
+#. paragraph
+#: docs/guide/supplies.md:57
+msgid "**Read a code**, on the page or beside a supply's EAN, reads a barcode or a QR code, then waits for you:"
+msgstr "**Lire un code**, sur la page ou sous l’EAN d’un article, lit un code-barres ou un QR code, puis vous attend :"
+
+#. item
+#: docs/guide/supplies.md:59
+msgid "**On a phone**: the camera opens in a card, with the **torch** when your phone has one and the **zoom**. It opens zoomed in: hold a small code 15 to 20 cm away, where it is sharp. Android asks you once whether Sioul may use the camera; refused, the card says so in one line and offers **Open an image** (a photo of the code). The camera is listed with Sioul's other permissions in Settings ▸ Devices."
+msgstr "**Sur un téléphone** : l’appareil photo s’ouvre dans une fiche, avec la **lampe** quand votre téléphone en a une et le **zoom**. Il s’ouvre zoomé : tenez un petit code à 15 ou 20 cm, là où il est net. Android vous demande une fois si Sioul peut utiliser l’appareil photo ; refusé, la fiche le dit en une ligne et propose **Ouvrir une image** (une photo du code). L’appareil photo est listé avec les autres autorisations de Sioul dans Réglages ▸ Appareils."
+
+#. item
+#: docs/guide/supplies.md:60
+msgid "**On a computer**: **Open an image**, drop one on the card, or paste one (Ctrl+V): a photo, or a screenshot of a supplier's page with its code."
+msgstr "**Sur un ordinateur** : **Ouvrir une image**, en déposer une sur la fiche, ou en coller une (Ctrl+V) : une photo, ou une capture de la page d’un fournisseur avec son code."
+
+#. paragraph
+#: docs/guide/supplies.md:62
+msgid "**Nothing is taken without you.** On a phone, only a code inside the frame in the middle of the view counts, so a label lying at the edge of the table is never taken; each code found there is outlined where it is. Under the view, a line says what each one is, in words: \"A barcode (EAN-13): 3 760 123 456 784, a number only\", \"A medicine's code: use by 31 March 2028, batch AB12 (and its product number)\", \"A code (QRCode): a web address, example.org\". Several codes: tap one, or choose with the arrows. **Use it** (Enter) fills the product's card, which then says what it filled, with **Undo**. **Use it and look it up**, for a plain barcode, also asks the public bases about it, on that press only. **Read again** goes on looking. No sound, no vibration, no flash. Why it works this way: a card that closed at its first read took whatever came first into the camera, and said nothing of what it found."
+msgstr "**Rien n’est pris sans vous.** Sur un téléphone, seul un code dans le cadre au milieu de l’image compte, si bien qu’une étiquette posée au bord de la table n’est jamais prise ; chaque code trouvé là est entouré où il est. Sous l’image, une ligne dit ce qu’est chacun, en mots : « Un code-barres (EAN-13) : 3 760 123 456 784, un numéro seulement », « Le code d’un médicament : à consommer avant le 31 mars 2028, lot AB12 (et son numéro de produit) », « Un code (QRCode) : une adresse web, example.org ». Plusieurs codes : touchez-en un, ou choisissez avec les flèches. **L’utiliser** (Entrée) remplit la fiche de l’article, qui dit ensuite ce qu’elle a rempli, avec **Annuler**. **L’utiliser et le chercher**, pour un simple code-barres, le demande aussi aux bases publiques, seulement sur cet appui. **Lire de nouveau** continue de chercher. Aucun son, aucune vibration, aucun flash. Pourquoi cela marche ainsi : une fiche qui se fermait à sa première lecture prenait ce qui venait en premier devant l’appareil photo, et ne disait rien de ce qu’elle avait trouvé."
+
+#. paragraph
+#: docs/guide/supplies.md:64
+msgid "What it fills:"
+msgstr "Ce qu’il remplit :"
+
+#. item
+#: docs/guide/supplies.md:66
+msgid "**An EAN or UPC** (the barcode on a box): a number only, never a name or a date. The product with that EAN opens, **Add an item** ready; or, if none has it, a new product's form with the EAN filled. On a product without an EAN, the EAN is filled."
+msgstr "**Un EAN ou un UPC** (le code-barres d’une boîte) : un numéro seulement, jamais un nom ni une date. L’article qui a cet EAN s’ouvre, **Ajouter un lot** prêt ; ou, si aucun ne l’a, la fiche d’un nouvel article avec l’EAN rempli. Sur un article sans EAN, l’EAN est rempli."
+
+#. item
+#: docs/guide/supplies.md:67
+msgid "**A GS1 code** (a square Data Matrix on medicines and cosmetics, a long GS1-128 on cartons, a QR code with a GS1 address): the EAN, and the item's **expiry**, **batch** and **count** (or its weight, when the unit is kg or g). The expiry and the batch belong to an item: read from a product's card, it offers **Add an item with this expiry and batch**."
+msgstr "**Un code GS1** (un petit carré Data Matrix sur les médicaments et les cosmétiques, un long GS1-128 sur les cartons, un QR code avec une adresse GS1) : l’EAN, et la **date limite**, le **numéro de lot** et le **nombre** du lot (ou son poids, quand l’unité est kg ou g). La date et le numéro appartiennent à un lot : lu depuis la fiche d’un article, il propose **Ajouter un lot avec cette date et ce numéro de lot**."
+
+#. item
+#: docs/guide/supplies.md:68
+msgid "**Any other QR code**: a web address offered as the product's link, a text as its note."
+msgstr "**Tout autre QR code** : une adresse web proposée comme lien du produit, un texte comme sa note."
+
+#. paragraph
+#: docs/guide/supplies.md:70
+msgid "A code never holds a name or a price. Codes a shop prints itself (starting with 2) and books are kept as they are."
+msgstr "Un code ne contient jamais de nom ni de prix. Les codes qu’un magasin imprime lui-même (qui commencent par 2) et les livres sont gardés tels quels."
+
+#. paragraph
+#: docs/guide/supplies.md:72
+msgid "  [![The card \"Read a code\" on a phone: the camera's view with a frame in its middle and \"Hold the code inside the frame.\"; under it the zoom (and the torch, on a phone that has one), then Open an image and Close.](../assets/screens/supply-camera.png){ loading=lazy }](../assets/screens/supply-camera.png \"Open the picture at full size\")"
+msgstr "  [![La fiche « Lire un code » sur un téléphone : l’image de l’appareil photo avec un cadre au milieu et « Tenez le code dans le cadre. » ; dessous le zoom (et la lampe, sur un téléphone qui en a une), puis Ouvrir une image et Fermer.](../assets/screens/supply-camera.png){ loading=lazy }](../assets/screens/supply-camera.png \"Ouvrir l’image en grand\")"
+
+#. heading
+#: docs/guide/supplies.md:74
+msgid "Look it up and compare prices"
+msgstr "Le chercher et comparer les prix"
+
+#. item
+#: docs/guide/supplies.md:76
+msgid "**Look it up**, only when you press it: asks Open Food Facts and its sister bases (beauty, pet food, other products) for this EAN, and fills what is empty: the name, the packaging and a small picture. What you typed is never replaced. They receive the EAN alone, with your device's internet address (IP), which Open Food Facts keeps 3 years. Outside food, they know few products; when none knows it, Sioul says \"No public base knows this product.\""
+msgstr "**Le chercher**, seulement quand vous appuyez : demande cet EAN à Open Food Facts et à ses bases sœurs (beauté, animaux, autres produits), et remplit ce qui est vide : le nom, le conditionnement et une petite image. Ce que vous avez écrit n’est jamais remplacé. Elles reçoivent l’EAN seul, avec l’adresse internet (IP) de votre appareil, qu’Open Food Facts garde 3 ans. Hors de l’alimentation, elles connaissent peu de produits ; quand aucune ne le connaît, Sioul dit « Aucune base publique ne connaît ce produit. »"
+
+#. item
+#: docs/guide/supplies.md:77
+msgid "**Compare prices**, only when you press it: your browser opens a web search for the EAN, Google Shopping by default. **⚙** ▸ **Compare prices with** takes any other address, `{ean}` standing for the EAN."
+msgstr "**Comparer les prix**, seulement quand vous appuyez : votre navigateur ouvre une recherche web de l’EAN, Google Shopping par défaut. **⚙** ▸ **Comparer les prix avec** prend toute autre adresse, `{ean}` tenant la place de l’EAN."
+
+#. heading
+#: docs/guide/supplies.md:79
+msgid "Tasks that use supplies"
+msgstr "Les tâches qui utilisent des stocks"
+
+#. item
+#: docs/guide/supplies.md:81
+msgid "**In the task's form**, the section **Supplies** (once you keep some): a supply and how many, a line each, **Add a supply**. That is what it plans to use: the page counts it as planned at once, so ten sales coming in with eight cards in stock make the cards \"none left\" when they come in, not when the eighth card goes."
+msgstr "**Dans le formulaire de la tâche**, la section **Stocks** (dès que vous en gardez) : un article et combien, une ligne chacun, **Ajouter un article**. C’est ce qu’elle prévoit d’utiliser : la page le compte aussitôt comme prévu, si bien que dix ventes arrivant avec huit cartes en stock rendent les cartes « épuisé » à leur arrivée, pas quand la huitième carte part."
+
+#. item
+#: docs/guide/supplies.md:82
+msgid "**Ticked done**, wherever you tick it (a list, Now, its card, the focus window, an agent, the command line, your phone, another program), what it planned is taken out of the stock, with no question. The status line says it: \"Done. Used 1 Stamps, 1 Envelopes, 1 Gift cards.\", with **Change…** beside **How was it?**, for a second envelope or a supply nobody planned; for a task that planned nothing, **Supplies used…**."
+msgstr "**Cochée faite**, où que vous la cochiez (une liste, Maintenant, sa fiche, la fenêtre de concentration, un agent, la ligne de commande, votre téléphone, un autre programme), ce qu’elle prévoyait est retiré du stock, sans question. La ligne d’état le dit : « C’est fait. Utilisé : 1 Timbres, 1 Enveloppes, 1 Cartes cadeaux. », avec **Changer…** à côté de **Comment c’était ?**, pour une deuxième enveloppe ou un article que personne n’avait prévu ; pour une tâche qui ne prévoyait rien, **Articles utilisés…**."
+
+#. item
+#: docs/guide/supplies.md:83
+msgid "**On a task done**, its card keeps the section **Supplies used**, each line changeable, **Add a supply**: put right days later if you like."
+msgstr "**Sur une tâche faite**, sa fiche garde la section **Articles utilisés**, chaque ligne modifiable, **Ajouter un article** : à remettre juste des jours plus tard si vous voulez."
+
+#. item
+#: docs/guide/supplies.md:84
+msgid "**Open again**, its supplies come back."
+msgstr "**Rouverte**, ses stocks reviennent."
+
+#. item
+#: docs/guide/supplies.md:85
+msgid "**A task that comes back** (every week) takes what it plans at each turn done; **Change…** puts that turn right."
+msgstr "**Une tâche qui revient** (chaque semaine) prend ce qu’elle prévoit à chaque tour fait ; **Changer…** remet ce tour juste."
+
+#. heading
+#: docs/guide/supplies.md:87
+msgid "When one runs low"
+msgstr "Quand l’un baisse"
+
+#. paragraph
+#: docs/guide/supplies.md:89
+msgid "When what is left of a supply is at or under its **Low at**, and no task to resupply it is open, one is made, once: \"Resupply: Stamps\", tagged `supplies`, for what the supply is for, in its project when it has one, in the list of **Tasks to resupply go to**. The status line says where it went. The plan lays it in the hours of its kind, as any task. Deleted, it is not made again until the next count or arrival."
+msgstr "Quand ce qui reste d’un article est à son **Seuil** ou dessous, et qu’aucune tâche pour le réapprovisionner n’est ouverte, une est créée, une fois : « Réapprovisionner : timbres », avec l’étiquette `supplies`, pour ce à quoi sert l’article, dans son projet quand il en a un, dans la liste de **Les tâches pour réapprovisionner vont dans**. La ligne d’état dit où elle est allée. Le plan la place dans les heures de ce à quoi elle sert, comme toute tâche. Supprimée, elle n’est pas recréée avant le prochain compte ou la prochaine arrivée."
+
+#. paragraph
+#: docs/guide/supplies.md:91
+msgid "Ticked done here, it asks **How many came in?**, filled with **Usually bought by**. Done in another program, what it is usually bought by comes in by itself; when it says none, the supply's card asks once."
+msgstr "Cochée faite ici, elle demande **Combien en sont arrivés ?**, rempli avec **Acheté d’habitude par**. Faite dans un autre programme, ce qu’il est acheté d’habitude par arrive tout seul ; quand il n’en dit rien, la fiche de l’article le demande une fois."
+
+#. heading
+#: docs/guide/supplies.md:93
+msgid "Going further"
+msgstr "Pour aller plus loin"
+
+#. item
+#: docs/guide/supplies.md:95
+msgid "**By hand, if you like**: the list is a readable file, `sioul-supplies.toml`; its form is [below](#for-technical-readers)."
+msgstr "**À la main, si vous voulez** : la liste est un fichier lisible, `sioul-supplies.toml` ; sa forme est [plus bas](#for-technical-readers)."
+
+#. item
+#: docs/guide/supplies.md:96
+msgid "**An AI agent you connect** ([Using an AI agent](ai-agent.md)) reads what a task plans to use and what it used, where it reads the task; marking a task done there takes its supplies out as here. It has no tool of its own for supplies."
+msgstr "**Un agent IA que vous connectez** ([Utiliser un agent IA](ai-agent.md)) lit ce qu’une tâche prévoit d’utiliser et ce qu’elle a utilisé, là où il lit la tâche ; y marquer une tâche faite retire ses stocks comme ici. Il n’a pas d’outil à lui pour les stocks."
+
+#. item
+#: docs/guide/supplies.md:97
+msgid "**On a device not updated yet**: the supplies travel only once every one of your devices has a Sioul that knows them; until then each device keeps its own. A Sioul older than items (0.1) shows each product with its right total and no items, EAN or new fields, and keeps them as they are; what it receives becomes an item of its own on the updated devices."
+msgstr "**Sur un appareil pas encore mis à jour** : les stocks ne voyagent qu’une fois que chacun de vos appareils a un Sioul qui les connaît ; d’ici là, chaque appareil garde les siens. Un Sioul plus ancien que les lots (0.1) montre chaque produit avec son total juste et sans lots, EAN ni nouveaux champs, et les garde tels quels ; ce qu’il reçoit devient un lot à part sur les appareils à jour."
+
+#. heading
+#: docs/guide/supplies.md:99
+msgid "Why it works this way"
+msgstr "Pourquoi ça marche ainsi"
+
+#. paragraph
+#: docs/guide/supplies.md:101
+msgid "A number kept by hand goes wrong in silence, and checking it becomes one more chore. So Sioul keeps what happened (what came in, what each task used, each count) and works the number out of it: every number is explained by its history, one task set back to open gives its supplies back, and two devices that each use some never write over each other. Low is said of what is left once planned tasks have theirs, so that the warning comes when the orders come in, not when the last card is gone. And it is said as a word, never a red number to fight: the task to resupply goes into the plan, where it is done in its time."
+msgstr "Un nombre tenu à la main se trompe en silence, et le vérifier devient une corvée de plus. Sioul garde donc ce qui s’est passé (ce qui est arrivé, ce que chaque tâche a utilisé, chaque compte) et en tire le nombre : chaque nombre s’explique par son historique, une tâche rouverte rend ses stocks, et deux appareils qui en utilisent chacun n’écrivent jamais l’un par-dessus l’autre. « Stock bas » se dit de ce qui reste une fois que les tâches prévues ont le leur, pour que l’avertissement vienne quand les commandes arrivent, pas quand la dernière carte est partie. Et il se dit d’un mot, jamais d’un chiffre rouge à combattre : la tâche pour réapprovisionner entre dans le plan, où elle se fait en son temps."
+
+#. paragraph
+#: docs/guide/supplies.md:103
+msgid "A product and its items are apart because a box bought in March and one bought in June are the same product with two expiry dates: the product holds what never changes (its EAN, its prices, when it is low), each item what came in that day. What a task uses is taken from the item that expires first, as a careful shelf would be. Your supplies kept before items each became one item, which holds their count."
+msgstr "Le produit et ses lots sont séparés parce qu’une boîte achetée en mars et une achetée en juin sont le même produit avec deux dates limites : le produit tient ce qui ne change pas (son EAN, ses prix, quand il est bas), chaque lot ce qui est arrivé ce jour-là. Ce qu’une tâche utilise est pris dans le lot qui expire le premier, comme sur une étagère bien tenue. Vos articles gardés avant les lots sont devenus chacun un lot, qui tient leur compte."
+
+#. paragraph
+#: docs/guide/supplies.md:105
+msgid "A code is read on your device, and fills only what it holds: a barcode is a number, so it finds the product, never its name; a GS1 code adds the dates and the batch, which belong to that item. A name comes only from a base of products, which learns what you hold and from where: so Sioul asks one only when you press **Look it up**, says what it sends, and asks the open bases first, whose data anyone may reuse. Comparing prices is a search in your browser, which you can point anywhere: no shop is wired in."
+msgstr "Un code est lu sur votre appareil, et ne remplit que ce qu’il contient : un code-barres est un numéro, il trouve donc le produit, jamais son nom ; un code GS1 ajoute les dates et le lot, qui appartiennent à ce lot-là. Un nom ne vient que d’une base de produits, qui apprend ce que vous avez et d’où : Sioul n’en interroge donc une que quand vous appuyez sur **Le chercher**, dit ce qu’il envoie, et demande d’abord aux bases ouvertes, dont chacun peut réutiliser les données. Comparer les prix est une recherche dans votre navigateur, que vous pouvez diriger où vous voulez : aucune boutique n’est branchée."
+
+#. paragraph
+#: docs/guide/supplies.md:107
+msgid "No other application was compared for this page."
+msgstr "Aucune autre application n’a été comparée pour cette page."
+
+#. heading
+#: docs/guide/supplies.md:109
+msgid "For technical readers"
+msgstr "Pour les lecteurs techniques"
+
+#. paragraph
+#: docs/guide/supplies.md:111
+msgid "`sioul-supplies.toml`, beside `sioul-projects.toml`:"
+msgstr "`sioul-supplies.toml`, à côté de `sioul-projects.toml` :"
+
+#. code
+#: docs/guide/supplies.md:114
+msgid ""
+"[[supply]]\n"
+"id = \"stamps\"          # made once from its name; never changed\n"
+"name = \"Stamps\"\n"
+"category = \"Post\"\n"
+"area = \"work\"          # work, admin, leisure, joined by \"+\"; unsaid: every time\n"
+"unit = \"\"              # unsaid: a piece\n"
+"buy = \"1.39\"\n"
+"sell = \"\"\n"
+"low_at = 10            # unsaid: never low\n"
+"bought_by = 50\n"
+"project = \"\"\n"
+"archived = false\n"
+"ean = \"4006381333931\"  # 8, 12, 13 or 14 digits, its check digit right\n"
+"packaging = \"Book of 12\"\n"
+"buy_vat = \"1.67\"\n"
+"\n"
+"[[supply.item]]        # one item: what is known of it; how many it holds comes from the movements\n"
+"id = \"…\"\n"
+"in = \"2026-12-05\"\n"
+"expiry = \"2027-06-30\"\n"
+"batch = \"L2412\""
+msgstr ""
+"[[supply]]\n"
+"id = \"stamps\"          # fait une fois à partir de son nom ; jamais changé\n"
+"name = \"Timbres\"\n"
+"category = \"Poste\"\n"
+"area = \"work\"          # work, admin, leisure, joints par \"+\" ; rien : à toute heure\n"
+"unit = \"\"              # rien : une pièce\n"
+"buy = \"1.39\"\n"
+"sell = \"\"\n"
+"low_at = 10            # rien : jamais bas\n"
+"bought_by = 50\n"
+"project = \"\"\n"
+"archived = false\n"
+"ean = \"4006381333931\"  # 8, 12, 13 ou 14 chiffres, sa clé juste\n"
+"packaging = \"Carnet de 12\"\n"
+"buy_vat = \"1.67\"\n"
+"\n"
+"[[supply.item]]        # un lot : ce qu’on en sait ; combien il en tient vient des mouvements\n"
+"id = \"…\"\n"
+"in = \"2026-12-05\"\n"
+"expiry = \"2027-06-30\"\n"
+"batch = \"L2412\""
+
+#. paragraph
+#: docs/guide/supplies.md:137
+msgid "The file starts with `version = 2` since items."
+msgstr "Le fichier commence par `version = 2` depuis les lots."
+
+#. paragraph
+#: docs/guide/supplies.md:139
+msgid "What came in and went out is in `sioul-supplies-moves/`, a file per device, each written by its own device alone; a task's supplies are lines of the task (`X-SIOUL-SUPPLY`, `X-SIOUL-SUPPLY-USED`). The rules, the files' forms and how they travel: [Supplies, for developers](../dev/supplies.md)."
+msgstr "Ce qui est arrivé et parti est dans `sioul-supplies-moves/`, un fichier par appareil, chacun écrit par son seul appareil ; les stocks d’une tâche sont des lignes de la tâche (`X-SIOUL-SUPPLY`, `X-SIOUL-SUPPLY-USED`). Les règles, la forme des fichiers et comment ils voyagent : [les stocks, pour les développeurs (en anglais)](../dev/supplies.md)."

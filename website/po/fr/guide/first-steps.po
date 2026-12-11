@@ -1,0 +1,738 @@
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Sioul website\n"
+"Language: fr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#. front:description
+#: docs/guide/first-steps.md:2
+msgctxt "front:description"
+msgid "The reference for Sioul's window and its keys, Sioul on a phone or a tablet, and signing in at each provider - mail at Gmail, Yahoo, Microsoft or your own domain, calendars and contacts, Google, your notes folder, your hours, your sites."
+msgstr "La référence pour la fenêtre de Sioul et ses touches, Sioul sur un téléphone ou une tablette, et la connexion chez chaque fournisseur : courriels chez Gmail, Yahoo, Microsoft ou à votre propre domaine, agendas et contacts, Google, votre dossier de notes, vos heures, vos sites."
+
+#. heading
+#: docs/guide/first-steps.md:5
+msgid "The window and signing in"
+msgstr "La fenêtre et les connexions"
+
+#. paragraph
+#: docs/guide/first-steps.md:7
+msgid "This page is the reference for the window and its keys, Sioul on a phone or a tablet, and signing in at each provider. For a first day with Sioul, start with [Getting started](getting-started.md); come back here when a step needs more. Open it from your application menu, or from your apps on a phone or a tablet; built from its sources, `sioul-app` in a terminal opens it too."
+msgstr "Cette page est la référence pour la fenêtre et ses touches, Sioul sur un téléphone ou une tablette, et la connexion chez chaque fournisseur. Pour une première journée avec Sioul, commencez par [Pour commencer](getting-started.md) ; revenez ici quand une étape demande davantage. Ouvrez-le depuis votre menu d’applications, ou depuis vos applications sur un téléphone ou une tablette ; construit à partir de ses sources, `sioul-app` dans un terminal l’ouvre aussi."
+
+#. paragraph
+#: docs/guide/first-steps.md:9
+msgid "Sioul speaks English and French, as your system does, unless you choose otherwise in **Settings ▸ Display ▸ Language**."
+msgstr "Sioul parle anglais ou français, selon la langue de votre système, sauf si vous en choisissez une autre dans **Paramètres ▸ Affichage ▸ Langue**."
+
+#. heading
+#: docs/guide/first-steps.md:11
+msgid "The window"
+msgstr "La fenêtre"
+
+#. paragraph
+#: docs/guide/first-steps.md:14
+msgid "  [![Sioul's window: across the top, its title bar, the status line with the keys, the sound button, the weather, Free time and Pause, then the window's buttons; on the left, a narrow column of icons, New (a plus), then the places from Porch to Health, the one shown marked, and at the bottom, Work done for today and Day done, before sleep, then Accounts, Settings and Refresh everything; on the right, the Porch.](../assets/screens/porch.png){ loading=lazy }](../assets/screens/porch.png \"Open the picture at full size\")"
+msgstr "  [![La fenêtre de Sioul : en haut, sur toute la largeur, sa barre de titre, la ligne d’état avec les touches, le bouton des sons, la météo, Temps libre et Pause, puis les boutons de la fenêtre ; à gauche, une étroite colonne d’icônes, Nouveau (un plus), puis les lieux, du Porche à Santé, celui affiché marqué, et en bas, Travail fini pour aujourd’hui et Journée finie, avant de dormir, puis Comptes, Paramètres et Tout actualiser ; à droite, le Porche.](../assets/screens/porch.png){ loading=lazy }](../assets/screens/porch.png \"Ouvrir l’image en grand\")"
+
+#. paragraph
+#: docs/guide/first-steps.md:17
+msgid "**At the top**, across the whole window, the status line is its title bar. It says one sentence about what happened last. After anything is moved, deleted or sent, \"Undo\" waits there for ten seconds. In quiet time, it says when work comes back; once the day's hours are over, it offers to close the work day, and in the evening the day. Further along are the keys, [do-not-disturb](notifications.md#do-not-disturb-on-every-device), the sound button ([sounds to focus or rest by](tasks.md#sounds)), the weather at a place you choose, and at its end [**Free time** and **Pause**](pauses.md)."
+msgstr "**En haut**, sur toute la largeur de la fenêtre, la ligne d’état est sa barre de titre. Elle dit en une phrase ce qui s’est passé en dernier. Après chaque déplacement, suppression ou envoi, « Annuler » y attend dix secondes. Pendant le calme, elle dit quand le travail revient ; une fois les heures du jour finies, elle propose de clore la journée de travail, et le soir la journée. Plus loin se trouvent les touches, [Ne pas déranger](notifications.md#do-not-disturb-on-every-device), le bouton des sons ([des sons pour se concentrer ou se reposer](tasks.md#sounds)), la météo d’un lieu que vous choisissez, et à son extrémité [**Temps libre** et **Pause**](pauses.md)."
+
+#. item
+#: docs/guide/first-steps.md:19
+msgid "**Its left end**, over the places, is the button that shows the places' names beside their icons, in a wider column, or keeps their icons only (++f9++): the same choice as **Settings ▸ Display ▸ Show the places' names beside their icons**."
+msgstr "**Son extrémité gauche**, au-dessus des lieux, porte le bouton qui affiche le nom des lieux à côté de leur icône, dans une colonne plus large, ou ne garde que leurs icônes (++f9++) : le même choix que **Paramètres ▸ Affichage ▸ Afficher le nom des lieux à côté de leur icône**."
+
+#. item
+#: docs/guide/first-steps.md:20
+msgid "**The window's buttons**, minimize, maximize or restore, and close, are on the side your system puts them, in its order: KDE Plasma, GNOME and Xfce say where in their settings; on the left on a Mac, on the right on Windows."
+msgstr "**Les boutons de la fenêtre**, réduire, agrandir ou restaurer, et fermer, sont du côté où votre système les met, dans son ordre : KDE Plasma, GNOME et Xfce le disent dans leurs réglages ; à gauche sur un Mac, à droite sous Windows."
+
+#. item
+#: docs/guide/first-steps.md:21
+msgid "**Drag it** where nothing else is, the sentence included, to move the window; **double-click** it to maximize the window or give it back its size. The window's edges resize it."
+msgstr "**Faites-la glisser** là où rien d’autre ne se trouve, la phrase comprise, pour déplacer la fenêtre ; **double-cliquez** dessus pour agrandir la fenêtre ou lui rendre sa taille. Les bords de la fenêtre la redimensionnent."
+
+#. paragraph
+#: docs/guide/first-steps.md:23
+msgid "**On the left**, a narrow column of icons, from top to bottom:"
+msgstr "**À gauche**, une étroite colonne d’icônes, de haut en bas :"
+
+#. item
+#: docs/guide/first-steps.md:25
+msgid "**New ▾**, the **+**, makes something of any kind: a message, a task, an event, a contact, a note, a project, time spent, a budget movement, a paper, a paper letter's scan (on a computer: [Letters](papers.md#paper-letters)), a rule ([Rules](rules.md#making-a-rule)); and **Where I stopped…** leaves one line on where you were ([Tasks](tasks.md#starting-and-stopping))."
+msgstr "**Nouveau ▾**, le **+**, crée une chose de n’importe quel type : un courriel, une tâche, un événement, un contact, une note, un projet, du temps passé, un mouvement de budget, un papier, le scan d’une lettre papier (sur un ordinateur : [Le courrier](papers.md#paper-letters)), une règle ([Les règles](rules.md#making-a-rule)) ; et **Où j’en suis…** laisse une ligne sur où vous en êtes ([Les tâches](tasks.md#starting-and-stopping))."
+
+#. item
+#: docs/guide/first-steps.md:26
+msgid "**The places**, one icon each, in this order: Porch (an inbox tray), Health (a heart), Projects (a folder), Mail (an envelope), Texts (a speech bubble; on a computer, and on a tablet without a SIM), Agenda (a calendar), Tasks (a checklist), Contacts (a person and lines), Notes (a notepad), Papers (a card), Sites (a globe and its meridians), Bookmarks (a bookmark; on a computer), Letters (an open envelope, its letter showing), Time (a clock), Budgets (a wallet), Supplies (a parcel). Projects come third, since they hold what follows. The place shown is marked by a soft tint and a short bar."
+msgstr "**Les lieux**, une icône chacun, dans cet ordre : Porche (une corbeille à courrier), Santé (un cœur), Projets (un dossier), Courriels (une enveloppe), SMS (une bulle de bande dessinée ; sur un ordinateur, et sur une tablette sans carte SIM), Agenda (un calendrier), Tâches (une liste à cocher), Contacts (une personne et des lignes), Notes (un bloc-notes), Papiers (une carte), Sites (un globe et ses méridiens), Signets (un signet ; sur un ordinateur), Courrier (une enveloppe ouverte, sa lettre visible), Temps (une horloge), Budgets (un portefeuille), Stocks (un colis). Les projets viennent en troisième, puisqu’ils réunissent ce qui suit. Le lieu affiché est marqué d’une teinte douce et d’une courte barre."
+
+#. item
+#: docs/guide/first-steps.md:27
+msgid "**Apart at the bottom**: **Work done for today** (a ticked list) and, under it, **Day done, before sleep** (a moon), at any hour ([the end of the day](tasks.md#the-end-of-the-day)); then three icons, side by side when the names show: Accounts (a person), Settings (sliders), and Refresh everything, which fetches mail, the agenda, tasks and contacts again at once."
+msgstr "**À part en bas** : **Travail fini pour aujourd’hui** (une liste cochée) et, dessous, **Journée finie, avant de dormir** (une lune), à toute heure ([la fin de la journée](tasks.md#the-end-of-the-day)) ; puis trois icônes, côte à côte quand les noms s’affichent : Comptes (une personne), Paramètres (des curseurs), et Tout actualiser, qui relève à nouveau, d’un coup, les courriels, l’agenda, les tâches et les contacts."
+
+#. paragraph
+#: docs/guide/first-steps.md:29
+msgid "Each icon's name, with its key, shows when the pointer rests on it, when the keyboard reaches it, or at a long press on a touch screen."
+msgstr "Le nom de chaque icône, avec sa touche, s’affiche quand le pointeur s’y arrête, quand le clavier l’atteint, ou par un appui long sur un écran tactile."
+
+#. paragraph
+#: docs/guide/first-steps.md:31
+msgid "**On each page**, the ⚙ at the end of the first row holds that page's own settings, each with a sentence on what it changes; they are saved at once. What belongs to Sioul as a whole is in **Settings**, in tabs across the page: Display, Hours, What reaches you, Words, Reminders, Pauses, Sharing, Devices, Invoices and AI agents. How long text reads (the font, its size and the space between lines) is in Settings ▸ Display. A right click, the Menu key, or a long press on a touch screen, on anything gives what is not in view."
+msgstr "**Sur chaque page**, le ⚙ au bout de la première ligne contient les réglages propres à cette page, chacun avec une phrase sur ce qu’il change ; ils sont enregistrés aussitôt. Ce qui concerne Sioul tout entier est dans **Paramètres**, en onglets en travers de la page : Affichage, Heures, Ce qui vous joint, Mots, Rappels, Pauses, Partage, Appareils, Factures et Agents d’IA. La lecture du texte long (la police, sa taille et l’interligne) est dans Paramètres ▸ Affichage. Un clic droit, la touche Menu, ou un appui long sur un écran tactile, sur n’importe quel élément donne ce qui n’est pas en vue."
+
+#. paragraph
+#: docs/guide/first-steps.md:33
+msgid "**A card** shows one thing: a message, a note, a task, an appointment, a contact, a bookmark, a supply. It closes with the **✕** at its top right, or with Escape and Back. Its foot holds that thing's own actions only, and a card that has none gives its whole height to what it shows."
+msgstr "**Une fiche** montre une seule chose : un courriel, une note, une tâche, un rendez-vous, un contact, un signet, un stock. Elle se ferme par le **✕** en haut à droite, ou avec Échap et Retour. Son pied ne porte que les actions propres à cette chose, et une fiche qui n’en a aucune donne toute sa hauteur à ce qu’elle montre."
+
+#. heading
+#: docs/guide/first-steps.md:35
+msgid "Keys"
+msgstr "Touches"
+
+#. paragraph
+#: docs/guide/first-steps.md:37
+msgid "Everything works from the keyboard: Tab to move, Enter to choose, Escape to go back. Wherever a keyboard is attached (a computer, a tablet with its keyboard), the status line names the main keys when nothing else needs its room; never without one, a phone held upright or sideways included."
+msgstr "Tout se fait au clavier : Tab pour se déplacer, Entrée pour choisir, Échap pour revenir. Partout où un clavier est branché (un ordinateur, une tablette avec son clavier), la ligne d’état rappelle les principales touches quand rien d’autre n’a besoin de sa place ; jamais sans clavier, un téléphone tenu droit ou de côté compris."
+
+#. cell
+#: docs/guide/first-steps.md:39
+msgctxt "table: Keys"
+msgid "Keys"
+msgstr "Touches"
+
+#. cell
+#: docs/guide/first-steps.md:39
+msgctxt "table: Keys"
+msgid "What they do"
+msgstr "Ce qu’elles font"
+
+#. cell
+#: docs/guide/first-steps.md:41
+msgctxt "column: Keys"
+msgid "++ctrl+1++ to ++ctrl+9++, ++ctrl+0++"
+msgstr "++ctrl+1++ à ++ctrl+9++, ++ctrl+0++"
+
+#. cell
+#: docs/guide/first-steps.md:41
+msgctxt "column: What they do"
+msgid "the first ten places, in the column's order: Porch, Health, Projects, Mail, Texts, Agenda, Tasks, Contacts, Notes, Papers (where Texts is not a place, Sites comes tenth); each key shows with its place's name"
+msgstr "les dix premiers lieux, dans l’ordre de la colonne : Porche, Santé, Projets, Courriels, SMS, Agenda, Tâches, Contacts, Notes, Papiers (là où SMS n’est pas un lieu, Sites vient en dixième) ; chaque touche s’affiche avec le nom de son lieu"
+
+#. cell
+#: docs/guide/first-steps.md:42
+msgctxt "column: Keys"
+msgid "++ctrl+n++"
+msgstr "++ctrl+n++"
+
+#. cell
+#: docs/guide/first-steps.md:42
+msgctxt "column: What they do"
+msgid "New ▾"
+msgstr "Nouveau ▾"
+
+#. cell
+#: docs/guide/first-steps.md:43
+msgctxt "column: Keys"
+msgid "++ctrl+g++"
+msgstr "++ctrl+g++"
+
+#. cell
+#: docs/guide/first-steps.md:43
+msgctxt "column: What they do"
+msgid "The chain of ties of the thing open ([Ties](ties.md))"
+msgstr "La chaîne des liens de la chose ouverte ([Les liens](ties.md))"
+
+#. cell
+#: docs/guide/first-steps.md:44
+msgctxt "column: Keys"
+msgid "++ctrl+z++"
+msgstr "++ctrl+z++"
+
+#. cell
+#: docs/guide/first-steps.md:44
+msgctxt "column: What they do"
+msgid "Undo, while it is offered"
+msgstr "Annuler, tant que c’est proposé"
+
+#. cell
+#: docs/guide/first-steps.md:45
+msgctxt "column: Keys"
+msgid "++f5++"
+msgstr "++f5++"
+
+#. cell
+#: docs/guide/first-steps.md:45
+msgctxt "column: What they do"
+msgid "Refresh everything"
+msgstr "Tout actualiser"
+
+#. cell
+#: docs/guide/first-steps.md:46
+msgctxt "column: Keys"
+msgid "++f9++"
+msgstr "++f9++"
+
+#. cell
+#: docs/guide/first-steps.md:46
+msgctxt "column: What they do"
+msgid "The places' names beside their icons, or their icons only; in a narrow window, pull the places out or put them away"
+msgstr "Le nom des lieux à côté de leur icône, ou leurs icônes seules ; dans une fenêtre étroite, sortir les lieux ou les ranger"
+
+#. cell
+#: docs/guide/first-steps.md:47
+msgctxt "column: Keys"
+msgid "++f11++"
+msgstr "++f11++"
+
+#. cell
+#: docs/guide/first-steps.md:47
+msgctxt "column: What they do"
+msgid "Full screen, or back"
+msgstr "Plein écran, ou en sortir"
+
+#. cell
+#: docs/guide/first-steps.md:48
+msgctxt "column: Keys"
+msgid "++ctrl+q++"
+msgstr "++ctrl+q++"
+
+#. cell
+#: docs/guide/first-steps.md:48
+msgctxt "column: What they do"
+msgid "Quit Sioul (closing the window hides it in the system tray, where the desktop has one)"
+msgstr "Quitter Sioul (fermer la fenêtre la masque dans la zone de notification, là où le bureau en a une)"
+
+#. cell
+#: docs/guide/first-steps.md:49
+msgctxt "column: Keys"
+msgid "++ctrl+enter++"
+msgstr "++ctrl+enter++"
+
+#. cell
+#: docs/guide/first-steps.md:49
+msgctxt "column: What they do"
+msgid "Send, in the writing window"
+msgstr "Envoyer, dans la fenêtre de rédaction"
+
+#. heading
+#: docs/guide/first-steps.md:51
+msgid "On a phone or a tablet"
+msgstr "Sur un téléphone ou une tablette"
+
+#. paragraph
+#: docs/guide/first-steps.md:53
+msgid "Sioul on Android: [Install](install.md#on-android). On a small screen (a phone, a tablet in split screen, any window under 720 pixels wide):"
+msgstr "Sioul sur Android : [Installer](install.md#on-android). Sur un petit écran (un téléphone, une tablette en écran partagé, toute fenêtre de moins de 720 pixels de large) :"
+
+#. item
+#: docs/guide/first-steps.md:55
+msgid "**The places** slide in from the left, behind ☰, with their names beside their icons; a bar on top names the page."
+msgstr "**Les lieux** glissent depuis la gauche, derrière ☰, avec leur nom à côté de leur icône ; une barre en haut nomme la page."
+
+#. item
+#: docs/guide/first-steps.md:56
+msgid "**The status line** is at the bottom of the screen on Android, each of its buttons an icon alone: a long press on one says what it is. When its sentence is cut short, a tap on it shows it whole."
+msgstr "**La ligne d’état** est en bas de l’écran sur Android, chacun de ses boutons réduit à son icône : un appui long sur l’un dit ce qu’il est. Quand sa phrase est coupée, un appui dessus la montre en entier."
+
+#. item
+#: docs/guide/first-steps.md:57
+msgid "**One pane at a time**: a page shows its list, then what you open across the whole screen; **Back**, on the bar or Android's, comes back."
+msgstr "**Un volet à la fois** : une page montre sa liste, puis ce que vous ouvrez sur tout l’écran ; **Retour**, sur la barre ou celui d’Android, revient en arrière."
+
+#. item
+#: docs/guide/first-steps.md:58
+msgid "**Menus** open at a long press on a touch screen, where a mouse would right click."
+msgstr "**Les menus** s’ouvrent par un appui long sur un écran tactile, là où une souris ferait un clic droit."
+
+#. item
+#: docs/guide/first-steps.md:59
+msgid "**Settings** opens on the list of its sections, each with a line on what it holds: a tap opens one, and **Back** returns to the list."
+msgstr "**Les paramètres** s’ouvrent sur la liste de leurs sections, chacune avec une ligne sur ce qu’elle contient : un appui en ouvre une, et **Retour** revient à la liste."
+
+#. paragraph
+#: docs/guide/first-steps.md:61
+msgid "What differs on Android:"
+msgstr "Ce qui change sur Android :"
+
+#. item
+#: docs/guide/first-steps.md:63
+msgid "**Notifications** come for doses ([Health](health.md#reminders)), the time running ([Time](time.md#where-time-comes-from)), events ([Agenda](agenda.md#reminders)), new mail at its times ([The Porch](porch.md#new-mail-told-at-its-times)) and a code you just asked a site for, with **Copy**; while nobody is at one of your computers, also for a meal, a nap or the night as it comes, and for the end of work hours. The reminders of dates, waits, payments and papers do not come on a phone: a computer or a tablet tells them, and the phone's home screen card lists them."
+msgstr "**Les notifications** viennent pour les prises de médicaments ([La santé](health.md#reminders)), le temps qui court ([Le temps](time.md#where-time-comes-from)), les événements ([L’agenda](agenda.md#reminders)), les nouveaux courriels à leurs heures ([Le Porche](porch.md#new-mail-told-at-its-times)) et un code que vous venez de demander à un site, avec **Copier** ; tant que personne n’est devant l’un de vos ordinateurs, aussi pour un repas, une sieste ou la nuit quand ils arrivent, et pour la fin des heures de travail. Les rappels des dates, des attentes, des paiements et des papiers ne viennent pas sur un téléphone : un ordinateur ou une tablette les dit, et la carte de l’écran d’accueil du téléphone les liste."
+
+#. item
+#: docs/guide/first-steps.md:64
+msgid "**Calls** can be screened once you let Sioul be Android's \"Caller ID & spam app\": who may ring, and when, as this phone's own table says, under **Calls** in its card in **Settings ▸ Devices**; the others go to your voicemail ([Calls](calls.md))."
+msgstr "**Les appels** peuvent être filtrés une fois que vous laissez Sioul être « l’appli numéro de l’appelant et spam » d’Android : qui peut sonner, et quand, comme le dit le tableau de ce téléphone, sous **Appels** dans sa carte de **Paramètres ▸ Appareils** ; les autres vont sur votre messagerie ([Les appels](calls.md))."
+
+#. item
+#: docs/guide/first-steps.md:65
+msgid "**Other apps' notifications** can be held until their time, once you give Sioul Android's notification access: messages from people by who wrote them, the rest at the gathered times ([Settings ▸ Devices, this phone's card](settings.md#this-phone))."
+msgstr "**Les notifications des autres applications** peuvent être retenues jusqu’à leur heure, une fois que vous donnez à Sioul l’accès aux notifications d’Android : les messages des personnes selon qui les écrit, le reste aux heures de regroupement ([Paramètres ▸ Appareils, la carte de ce téléphone](settings.md#this-phone))."
+
+#. item
+#: docs/guide/first-steps.md:66
+msgid "**Mail** is fetched while Sioul is open. Once Sioul is put away, a phone that shares with your other devices goes on fetching its inboxes in the background, every quarter of an hour at the times when new mail may be told. Its switch is **Keep this phone in step in the background**, on unless you turn it off, in the phone's card in **Settings ▸ Devices**, under **Do not disturb on this phone**. A phone that does not share fetches only while Sioul is open."
+msgstr "**Les courriels** sont relevés tant que Sioul est ouvert. Une fois Sioul rangé, un téléphone qui partage avec vos autres appareils continue de relever ses boîtes de réception en arrière-plan, tous les quarts d’heure aux moments où un nouveau courriel peut être annoncé. Son interrupteur est **Garder ce téléphone à jour en arrière-plan**, activé tant que vous ne le coupez pas, dans la carte du téléphone de **Paramètres ▸ Appareils**, sous **« Ne pas déranger » sur ce téléphone**. Un téléphone qui ne partage pas ne relève que tant que Sioul est ouvert."
+
+#. item
+#: docs/guide/first-steps.md:67
+msgid "**Sharing**: Sioul is in Android's share sheet, and so is each of your addresses; mail links open in it ([Mail](mail.md#from-other-apps))."
+msgstr "**Le partage** : Sioul est dans le menu de partage d’Android, et chacune de vos adresses aussi ; les liens de courriel s’ouvrent dedans ([Les courriels](mail.md#from-other-apps))."
+
+#. item
+#: docs/guide/first-steps.md:68
+msgid "**Folders**: a setting's **Choose…** opens Sioul's own list of the phone's folders, with **Allow access to files** when Android has not given Sioul that access yet."
+msgstr "**Les dossiers** : le **Choisir…** d’un réglage ouvre la liste des dossiers de l’appareil, propre à Sioul, avec **Autoriser l’accès aux fichiers** quand Android n’a pas encore donné cet accès à Sioul."
+
+#. item
+#: docs/guide/first-steps.md:69
+msgid "**Sites** open in a screen of Sioul's own, logged in once, or in your browser where the phone cannot carry them; Sioul gathers no site's notifications there ([Sites](sites.md#on-a-phone-or-a-tablet)). PDFs open in another app, with **Open with…**."
+msgstr "**Les sites** s’ouvrent dans un écran de Sioul, connectés une fois, ou dans votre navigateur là où le téléphone ne peut pas les porter ; Sioul n’y rassemble aucune notification de site ([Les sites](sites.md#on-a-phone-or-a-tablet)). Les PDF s’ouvrent dans une autre application, avec **Ouvrir avec…**."
+
+#. item
+#: docs/guide/first-steps.md:70
+msgid "**Paper letters** are not read, and attachments are not checked by an antivirus: the programs Sioul uses for that on a computer do not exist on Android."
+msgstr "**Le courrier papier** n’est pas lu, et les pièces jointes ne passent pas par un antivirus : les programmes dont Sioul se sert pour cela sur un ordinateur n’existent pas sur Android."
+
+#. item
+#: docs/guide/first-steps.md:71
+msgid "**Your other devices** share with it through a folder your phone's sync app carries, or that Sioul keeps in step with your Nextcloud itself; a new phone joins them through Murena's sign-in, or another Nextcloud's, from the Porch's **Join your other devices** ([below](#join-your-other-devices)). Passwords never travel: each account asks for its own, once ([Accounts](accounts.md#an-account-from-your-other-device))."
+msgstr "**Vos autres appareils** partagent avec lui par un dossier que l’application de synchronisation du téléphone transporte, ou que Sioul tient lui-même à jour avec votre Nextcloud ; un nouveau téléphone les rejoint par la connexion de Murena, ou d’un autre Nextcloud, depuis **Rejoindre vos autres appareils** sur le Porche ([plus bas](#join-your-other-devices)). Les mots de passe ne voyagent jamais : chaque compte demande le sien, une fois ([Les comptes](accounts.md#an-account-from-your-other-device))."
+
+#. item
+#: docs/guide/first-steps.md:72
+msgid "**Cards on the home screen**: Sioul's widgets (a long press on the home screen, **Widgets**). The full card, \"Sioul\", begins with today: the date, the weather now and, on the same row, each of the next four hours, the next morning, afternoon, evening and night, then the next seven days, at the place you chose for the weather (tap the weather in Sioul's status line to choose one). Under it, what the Porch has for you, one short line each: a dose due, never as \"not taken\" (\"check before taking it\" when another device may know), a code you just asked a site for, the reminders of dates, waits, payments and papers, a call Sioul declined, two events at once. Last, what now is for and, in work or admin time, the next step. Never a count. A tap on a dose, a code or a call opens the Porch; on a reminder, what it is about; on the step, **Now**. The mail and your events have cards of their own, \"Sioul — Mail\" and \"Sioul — Agenda\", in the same list of widgets, to place and order as you like: the latest messages on the Porch (who wrote, in bold while you have not read it, when, the subject, a line of the text; outside the hours chosen for mail, only when the Porch opens), and your coming events, day by day, each in its calendar's colour. With **Details on the home screen** turned off ([Settings](settings.md#display)), they name no sender, subject, event, code, dose, reminder, call or step; the date and the weather still show."
+msgstr "**Des cartes sur l’écran d’accueil** : les widgets de Sioul (un appui long sur l’écran d’accueil, **Widgets**). La carte complète, « Sioul », commence par aujourd’hui : la date, le temps qu’il fait et, sur la même ligne, celui de chacune des quatre prochaines heures, les prochains matin, après-midi, soir et nuit, puis les sept prochains jours, au lieu choisi pour la météo (touchez la météo dans la ligne d’état de Sioul pour en choisir un). En dessous, ce que le Porche a pour vous, en une courte ligne chacun : une prise prévue, jamais comme « pas prise » (« vérifiez avant de la prendre » quand un autre appareil peut savoir), un code que vous venez de demander à un site, les rappels de dates, d’attentes, de paiements et de papiers, un appel que Sioul a refusé, deux événements en même temps. Enfin, ce à quoi sert ce moment et, pendant le travail ou les démarches, la prochaine étape. Jamais de compte. Un appui sur une prise, un code ou un appel ouvre le Porche ; sur un rappel, ce qu’il concerne ; sur l’étape, **Maintenant**. Les courriels et vos événements ont leurs propres cartes, « Sioul — Courriels » et « Sioul — Agenda », dans la même liste de widgets, à placer et ordonner comme vous voulez : les derniers courriels du Porche (qui a écrit, en gras tant que vous ne l’avez pas lu, quand, l’objet, une ligne du texte ; en dehors des heures choisies pour les courriels, seulement quand le Porche ouvre), et vos prochains événements, jour par jour, chacun dans la couleur de son agenda. Sans le réglage **Détails sur l’écran d’accueil** ([Paramètres](settings.md#display)), elles ne nomment aucun expéditeur, objet, événement, code, prise, rappel, appel ni étape ; la date et la météo restent."
+
+#. paragraph
+#: docs/guide/first-steps.md:74
+msgid "**On a tablet**, Sioul is the same Android app, with a computer's layout whenever its window is 720 points wide or more (held sideways, or full screen), and a phone's when it is narrower (split screen). It is a tablet for what follows you, not a phone: the reminders of dates, waits, payments and papers come there as on a computer, and your other devices call it \"the tablet\". Without a SIM it screens no calls and reads no texts: it shows your phone's texts as a computer does. If Sioul guessed wrong, **What this device is**, on this device's card in **Settings ▸ Devices**, says whether it is a phone, a tablet or a computer ([Settings](settings.md#devices))."
+msgstr "**Sur une tablette**, Sioul est la même application Android, avec la disposition d’un ordinateur dès que sa fenêtre fait 720 points de large ou plus (tenue en largeur, ou en plein écran), et celle d’un téléphone quand elle est plus étroite (écran partagé). C’est une tablette pour ce qui vous suit, pas un téléphone : les rappels des dates, des attentes, des paiements et des papiers y viennent comme sur un ordinateur, et vos autres appareils l’appellent « la tablette ». Sans carte SIM, elle ne filtre aucun appel et ne lit aucun SMS : elle montre les SMS de votre téléphone comme un ordinateur. Si Sioul s’est trompé, **Ce qu’est cet appareil**, sur la carte de cet appareil dans **Paramètres ▸ Appareils**, dit si c’est un téléphone, une tablette ou un ordinateur ([Les paramètres](settings.md#devices))."
+
+#. heading
+#: docs/guide/first-steps.md:76
+msgid "Join your other devices"
+msgstr "Rejoindre vos autres appareils"
+
+#. paragraph
+#: docs/guide/first-steps.md:78
+msgid "Already using Sioul on another device? On a device that does not share yet, the Porch's first card, **Join your other devices**, brings its settings, accounts and hours here: **Sign in to Murena**, or **Sign in to another Nextcloud**, opens your Nextcloud's own sign-in page in your browser; Sioul then finds your sharing folder there and asks for your passphrase, once. **I use a sync app's folder** leads to the folder your sync app carries. Then the steps below are mostly done: what is left is each mail account's password, listed once the join is done, with, on Android, what it has not allowed Sioul yet and a button for each ([Sharing](sharing.md#a-new-device-through-your-nextclouds-sign-in)). **Leave as is** puts the card away; **Settings ▸ Sharing** offers the same at any time. [A second device](second-device.md) says the whole of it."
+msgstr "Vous utilisez déjà Sioul sur un autre appareil ? Sur un appareil qui ne partage pas encore, la première carte du Porche, **Rejoindre vos autres appareils**, amène ici ses réglages, ses comptes et vos heures : **Se connecter à Murena**, ou **Se connecter à un autre Nextcloud**, ouvre dans votre navigateur la page de connexion de votre Nextcloud ; Sioul y trouve ensuite votre dossier de partage et demande votre phrase de passe, une fois. **J’utilise une application de synchronisation** mène au dossier que votre application de synchronisation transporte. Les étapes ci-dessous sont alors en grande partie faites : il reste le mot de passe de chaque compte de courriel, listé une fois la connexion faite, avec, sur Android, ce que le système n’a pas encore autorisé à Sioul et un bouton pour chaque chose ([Le partage](sharing.md#a-new-device-through-your-nextclouds-sign-in)). **Laisser ainsi** range la carte ; **Paramètres ▸ Partage** propose la même chose à tout moment. [Un deuxième appareil](second-device.md) en dit le tout."
+
+#. paragraph
+#: docs/guide/first-steps.md:81
+msgid ""
+"  [![The Porch of a device's first days: \"Open until 17:00.\" and Show all mail now; the card \"Join your other devices\", with Sign in to Murena, Sign in to another Nextcloud, I use a sync app's folder and Leave as is; the card \"Sioul sorted your mail into 2 topics, from the senders it knows: Bank, Taxes.\", with Leave as is; then Right now, a project's mail and From yourself.](../assets/screens/porch-first-day.png){ loading=lazy }](../assets/screens/porch-first-day.png \"Open the picture at full size\")\n"
+"  <figcaption>The first days: joining your other devices, and the topics Sioul started.</figcaption>"
+msgstr ""
+"  [![Le Porche des premiers jours d’un appareil : « Ouvert jusqu’à 17:00. » et Montrer tous les courriels maintenant ; la carte « Rejoindre vos autres appareils », avec Se connecter à Murena, Se connecter à un autre Nextcloud, J’utilise une application de synchronisation et Laisser ainsi ; la carte « Sioul a rangé votre courrier dans 2 thèmes, d’après les expéditeurs qu’il connaît : Banque, Impôts. », avec Laisser ainsi ; puis Tout de suite, les courriels d’un projet et De vous-même.](../assets/screens/porch-first-day.png){ loading=lazy }](../assets/screens/porch-first-day.png \"Ouvrir l’image en grand\")\n"
+"  <figcaption>Les premiers jours : rejoindre vos autres appareils, et les thèmes que Sioul a commencés.</figcaption>"
+
+#. heading
+#: docs/guide/first-steps.md:85
+msgid "Add your mail"
+msgstr "Ajouter vos courriels"
+
+#. item
+#: docs/guide/first-steps.md:87
+msgid "Open **Accounts** (the person icon), then the **Add an account** tab."
+msgstr "Ouvrez **Comptes** (l’icône en forme de personne), puis l’onglet **Ajouter un compte**."
+
+#. item
+#: docs/guide/first-steps.md:88
+msgid "Under \"Add a mail account\", type your **email address** and choose **Find the server**."
+msgstr "Sous « Ajouter un compte de courriel », tapez votre **adresse électronique** et choisissez **Trouver le serveur**."
+
+#. item
+#: docs/guide/first-steps.md:89
+msgid "Sioul says what it found and where from: your provider's own settings, Thunderbird's list of providers, your domain's own records, or a guess. The last two are said as such, to check before going on. When it finds nothing, the form opens empty for you to type the server: see [Your own domain at a host](#your-own-domain-at-a-host)."
+msgstr "Sioul dit ce qu’il a trouvé et d’où : les réglages de votre fournisseur lui-même, la liste des fournisseurs de Thunderbird, les enregistrements de votre domaine, ou une supposition. Les deux derniers sont dits comme tels, à vérifier avant d’aller plus loin. Quand il ne trouve rien, le formulaire s’ouvre vide pour que vous tapiez le serveur : voir [Votre propre domaine chez un hébergeur](#your-own-domain-at-a-host)."
+
+#. item
+#: docs/guide/first-steps.md:90
+msgid "Type your **password**. It goes to your system's keyring, nowhere else."
+msgstr "Tapez votre **mot de passe**. Il va dans le trousseau de votre système, nulle part ailleurs."
+
+#. item
+#: docs/guide/first-steps.md:91
+msgid "Choose **Connect and add**. Sioul tests the password before keeping anything, then fetches your recent mail."
+msgstr "Choisissez **Se connecter et ajouter**. Sioul essaie le mot de passe avant de garder quoi que ce soit, puis relève vos courriels récents."
+
+#. paragraph
+#: docs/guide/first-steps.md:93
+msgid "Some providers want an **app password** instead of your usual one when two-step verification is on: you make it in your account's settings at the provider. Gmail and Google Workspace: below. Yahoo Mail wants one from every mail program that does not sign in on Yahoo's own page: below too."
+msgstr "Certains fournisseurs demandent un **mot de passe d’application** au lieu de votre mot de passe habituel quand la validation en deux étapes est activée : vous le créez dans les réglages de votre compte chez le fournisseur. Gmail et Google Workspace : ci-dessous. Yahoo Mail en demande un à tout logiciel de courriel qui ne se connecte pas sur la page de Yahoo elle-même : ci-dessous aussi."
+
+#. paragraph
+#: docs/guide/first-steps.md:95
+msgid "Outlook.com, Hotmail, Live, MSN and Microsoft 365 take no password at all: you sign in on Microsoft's own page, below."
+msgstr "Outlook.com, Hotmail, Live, MSN et Microsoft 365 ne prennent aucun mot de passe : vous vous connectez sur la page de Microsoft elle-même, ci-dessous."
+
+#. paragraph
+#: docs/guide/first-steps.md:97
+msgid "Fetching changes nothing on your mail server. Sioul writes there only when you act: opening a message marks it read, as any mail program does; archiving, deleting and moving happen ten seconds after you asked, so that \"Undo\" can stop them."
+msgstr "Relever les courriels ne change rien sur votre serveur de courriel. Sioul n’y écrit que lorsque vous agissez : ouvrir un courriel le marque comme lu, comme dans tout logiciel de courriel ; archiver, supprimer et déplacer se font dix secondes après votre demande, pour que « Annuler » puisse les arrêter."
+
+#. paragraph
+#: docs/guide/first-steps.md:99
+msgid "Then, on the address's card in **Your accounts**, unfold **Settings for this address** and tick **What this address is for**: work, your admin, leisure, or several. Until you say, an address counts as work, so that it never reaches your evenings. See [Hours](hours.md)."
+msgstr "Ensuite, sur la fiche de l’adresse dans **Vos comptes**, dépliez **Réglages de cette adresse** et cochez **À quoi sert cette adresse** : travail, vos démarches, loisirs, ou plusieurs. Tant que vous ne l’avez pas dit, une adresse compte comme du travail, pour que ses courriels n’atteignent jamais vos soirées. Voir [Les heures](hours.md)."
+
+#. heading
+#: docs/guide/first-steps.md:101
+msgid "Your own domain at a host"
+msgstr "Votre propre domaine chez un hébergeur"
+
+#. paragraph
+#: docs/guide/first-steps.md:103
+msgid "An address at a domain of your own, whose mail a host keeps (OVH, your web host): Sioul looks for the host's server. It asks Thunderbird's list of providers about the servers that receive your domain's mail, then tries `imap.`, then `mail.`, followed by your domain, then reads your domain's own records. It offers a server only when it shows a certificate made for its very name, and says where the server came from, to check before you type your password. For OVH's hosting mailboxes it finds `ssl0.ovh.net` by itself. A host may run several mail offers, each with its own server: its help names the server for each, and the one Sioul finds may be another offer's."
+msgstr "Une adresse à un domaine à vous, dont un hébergeur garde les courriels (OVH, votre hébergeur web) : Sioul cherche le serveur de l’hébergeur. Il interroge la liste des fournisseurs de Thunderbird sur les serveurs qui reçoivent les courriels de votre domaine, puis essaie `imap.`, puis `mail.`, suivi de votre domaine, puis lit les enregistrements de votre domaine. Il ne propose un serveur que s’il présente un certificat fait pour son nom même, et dit d’où vient le serveur, à vérifier avant de taper votre mot de passe. Pour les boîtes d’hébergement d’OVH, il trouve `ssl0.ovh.net` tout seul. Un hébergeur peut avoir plusieurs offres de courriel, chacune avec son serveur : son aide nomme le serveur de chacune, et celui que Sioul trouve peut être celui d’une autre offre."
+
+#. paragraph
+#: docs/guide/first-steps.md:105
+msgid "Sioul no longer offers `imap.` followed by your domain unless that name works. At many hosts it is only an alias of the host's server, whose certificate names the host: no mail program can sign in through it safely, and Sioul used to offer it, then fail."
+msgstr "Sioul ne propose plus `imap.` suivi de votre domaine, sauf si ce nom marche. Chez beaucoup d’hébergeurs, ce n’est qu’un alias du serveur de l’hébergeur, dont le certificat nomme l’hébergeur : aucun logiciel de courriel ne peut s’y connecter sûrement, et Sioul le proposait, puis échouait."
+
+#. paragraph
+#: docs/guide/first-steps.md:107
+msgid "When Sioul finds nothing, the form opens with **Server** empty:"
+msgstr "Quand Sioul ne trouve rien, le formulaire s’ouvre avec **Serveur** vide :"
+
+#. item
+#: docs/guide/first-steps.md:109
+msgid "Type the server name your host gives in its help pages, not `imap.` followed by your domain."
+msgstr "Tapez le nom de serveur que votre hébergeur donne dans ses pages d’aide, et non `imap.` suivi de votre domaine."
+
+#. item
+#: docs/guide/first-steps.md:110
+msgid "Check **Login**: most hosts want your whole address."
+msgstr "Vérifiez **Identifiant** : la plupart des hébergeurs demandent votre adresse entière."
+
+#. item
+#: docs/guide/first-steps.md:111
+msgid "If your host gives another server for sending, unfold **Sending server, when it cannot be found** and type its name, port and encryption. Left empty, Sioul finds the sending server at the first message you send. One you type is tried with your password before anything is kept."
+msgstr "Si votre hébergeur donne un autre serveur pour l’envoi, dépliez **Serveur d’envoi, s’il ne se trouve pas** et tapez son nom, son port et son chiffrement. Laissé vide, Sioul trouve le serveur d’envoi au premier courriel que vous envoyez. Celui que vous tapez est essayé avec votre mot de passe avant que rien ne soit gardé."
+
+#. item
+#: docs/guide/first-steps.md:112
+msgid "Type your password, then choose **Connect and add**."
+msgstr "Tapez votre mot de passe, puis choisissez **Se connecter et ajouter**."
+
+#. paragraph
+#: docs/guide/first-steps.md:114
+msgid "If Sioul says that a certificate is for another name while you add an address, the name asked is most likely such an alias: replace it with the name from your host's help. Do not take it from the message, since on a network you do not trust another server could have answered. If an address that worked before says so, try again later or on another network."
+msgstr "Si Sioul dit qu’un certificat est pour un autre nom pendant que vous ajoutez une adresse, le nom demandé est très probablement un tel alias : remplacez-le par le nom donné dans l’aide de votre hébergeur. Ne le prenez pas dans le message, car sur un réseau auquel vous ne vous fiez pas un autre serveur a pu répondre. Si une adresse qui marchait avant le dit, réessayez plus tard ou sur un autre réseau."
+
+#. paragraph
+#: docs/guide/first-steps.md:116
+msgid "Sioul finds the sending server at your first message: your domain's own settings or Thunderbird's list by your domain first, then the server your mail comes from, the one your password goes to already, then what the host's entry and your domain's records name, at the same host only, and last `smtp.` followed by your domain, when it shows a certificate made for that name. An account added before this, whose sending server was kept as `smtp.` followed by your domain and is refused for its certificate: at the next message, Sioul tries the server your mail comes from for sending. If it accepts your password, Sioul keeps it, says so once on the status line, naming both servers, and sends through it; if not, nothing changes and the refusal is said. Your other devices then send through it too. Not yet tried with a real mailbox at a host."
+msgstr "Sioul trouve le serveur d’envoi à votre premier courriel : d’abord les réglages de votre domaine ou la liste de Thunderbird d’après votre domaine, puis le serveur d’où viennent vos courriels, celui où va déjà votre mot de passe, puis ce que nomment l’entrée de l’hébergeur et les enregistrements de votre domaine, chez le même hébergeur seulement, et enfin `smtp.` suivi de votre domaine, s’il présente un certificat fait pour ce nom. Un compte ajouté avant cela, dont le serveur d’envoi a été gardé sous la forme `smtp.` suivi de votre domaine et est refusé pour son certificat : au courriel suivant, Sioul essaie pour l’envoi le serveur d’où viennent vos courriels. S’il accepte votre mot de passe, Sioul le garde, le dit une fois dans la ligne d’état en nommant les deux serveurs, et envoie par lui ; sinon, rien ne change et le refus est dit. Vos autres appareils envoient alors par lui aussi. Pas encore essayé avec une vraie boîte chez un hébergeur."
+
+#. heading
+#: docs/guide/first-steps.md:118
+msgid "Gmail and Google Workspace"
+msgstr "Gmail et Google Workspace"
+
+#. paragraph
+#: docs/guide/first-steps.md:120
+msgid "Google refuses your account's password in other mail programs. Sioul knows Google's mail by its address (gmail.com, googlemail.com) or by the servers that receive your domain's mail (Google Workspace), and offers two ways instead of a password:"
+msgstr "Google refuse le mot de passe de votre compte dans les autres logiciels de courriel. Sioul reconnaît les courriels de Google à leur adresse (gmail.com, googlemail.com) ou aux serveurs qui reçoivent les courriels de votre domaine (Google Workspace), et propose deux façons au lieu d’un mot de passe :"
+
+#. item
+#: docs/guide/first-steps.md:122
+msgid "**Use an app password**: make an app password for Sioul at myaccount.google.com/apppasswords (it needs 2-Step Verification; **Make an app password** opens the page in your browser), paste it under **App password (from Google)**, then **Connect and add**."
+msgstr "**Utiliser un mot de passe d’application** : créez pour Sioul un mot de passe d’application sur myaccount.google.com/apppasswords (il demande la validation en deux étapes ; **Créer un mot de passe d’application** ouvre la page dans votre navigateur), collez-le sous **Mot de passe d’application (de Google)**, puis **Se connecter et ajouter**."
+
+#. item
+#: docs/guide/first-steps.md:123
+msgid "**Sign in with Google**: Google's own page opens in your browser. For mail, Google lets in only a Google key of your own, not Sioul's: a free project in Google Cloud, made once (**How to make your Google key** unfolds the steps), the one of your Google calendars if you made it. Google then says the app is not verified: it is yours; choose *Advanced*, then *Go to Sioul*, and leave Gmail's access ticked. Publish the project (*Audience → Publish app*): left in testing, Google ends the access every seven days."
+msgstr "**Se connecter avec Google** : la page de Google elle-même s’ouvre dans votre navigateur. Pour les courriels, Google n’accepte qu’une clé Google à vous, pas celle de Sioul : un projet gratuit dans Google Cloud, fait une fois (**Faire votre clé Google** déplie les étapes), celui de vos agendas Google si vous l’avez fait. Google dit ensuite que l’application n’est pas validée : c’est la vôtre ; choisissez *Paramètres avancés*, puis *Accéder à Sioul*, et laissez cochée la case de l’accès à Gmail. Publiez le projet (*Audience → Publier l’application*) : s’il reste en test, Google coupe l’accès tous les sept jours."
+
+#. paragraph
+#: docs/guide/first-steps.md:125
+msgid "App passwords need 2-Step Verification. Google's help says the setting might not be available when 2-Step Verification is set up for security keys only, for a work, school or other organisation's account, or with Advanced Protection; **Sign in with Google** is then the way. Changing your Google password revokes every app password: make a new one for Sioul afterwards."
+msgstr "Les mots de passe d’application demandent la validation en deux étapes. L’aide de Google dit que le réglage peut ne pas être disponible quand la validation en deux étapes n’est configurée que pour des clés de sécurité, pour le compte d’un travail, d’un établissement scolaire ou d’une autre organisation, ou avec la Protection Avancée ; **Se connecter avec Google** est alors la façon de faire. Changer le mot de passe de votre compte Google révoque tous les mots de passe d’application : créez-en un nouveau pour Sioul ensuite."
+
+#. paragraph
+#: docs/guide/first-steps.md:127
+msgid "For a Google Workspace address (your own domain at Google), **Sign in with Google** is the dependable way: Google may not offer it an app password, and since 1 May 2025 Workspace accounts no longer let other apps sign in with a user name and a password, office devices apart, Google says."
+msgstr "Pour une adresse Google Workspace (votre propre domaine chez Google), **Se connecter avec Google** est la façon fiable : Google peut ne pas lui proposer de mot de passe d’application, et depuis le 1er mai 2025 les comptes Workspace ne laissent plus d’autres applications se connecter avec un nom d’utilisateur et un mot de passe, appareils de bureau à part, dit Google."
+
+#. paragraph
+#: docs/guide/first-steps.md:129
+msgid "Once your key is kept on this device, **Sign in with Google** is the way chosen first, and asks for nothing else. On Android, once Google says Sioul has the access, come back to Sioul: it finishes there. If Android closed Sioul meanwhile, nothing changed: sign in again."
+msgstr "Une fois votre clé gardée sur cet appareil, **Se connecter avec Google** est la façon choisie d’abord, et ne demande rien d’autre. Sur Android, quand Google dit que Sioul a l’accès, revenez à Sioul : il termine là. Si Android a fermé Sioul entre-temps, rien n’a changé : reconnectez-vous."
+
+#. heading
+#: docs/guide/first-steps.md:131
+msgid "Yahoo Mail"
+msgstr "Yahoo Mail"
+
+#. paragraph
+#: docs/guide/first-steps.md:133
+msgid "Yahoo wants an app password from mail programs that do not sign in on Yahoo's own page, and never your Yahoo account's own password. Sioul is one of those programs. It finds Yahoo's servers from your address (yahoo.com and its country versions such as yahoo.fr, ymail.com, myyahoo.com, rocketmail.com) in Thunderbird's list of providers, and says where to make the app password before you type anything:"
+msgstr "Yahoo demande un mot de passe d’application aux logiciels de courriel qui ne se connectent pas sur la page de Yahoo elle-même, et jamais le mot de passe de votre compte Yahoo. Sioul est l’un de ces logiciels. Il trouve les serveurs de Yahoo d’après votre adresse (yahoo.com et ses versions par pays comme yahoo.fr, ymail.com, myyahoo.com, rocketmail.com) dans la liste des fournisseurs de Thunderbird, et dit où créer le mot de passe d’application avant que vous ne tapiez quoi que ce soit :"
+
+#. item
+#: docs/guide/first-steps.md:135
+msgid "After **Find the server**, choose **Make an app password**: your Yahoo account's security page opens in your browser (login.yahoo.com/account/security)."
+msgstr "Après **Trouver le serveur**, choisissez **Créer un mot de passe d’application** : la page de sécurité de votre compte Yahoo s’ouvre dans votre navigateur (login.yahoo.com/account/security)."
+
+#. item
+#: docs/guide/first-steps.md:136
+msgid "There, under \"External connections\", choose \"Create app password\", name it Sioul, then \"Generate password\". Yahoo offers this only in a browser you have already used to sign in to Yahoo for several days in a row, and not in a private window; otherwise it says to use its webmail or its own app."
+msgstr "Là, sous « Connexions externes », choisissez « Créer un mot de passe d’application », nommez-le Sioul, puis « Générer le mot de passe ». Yahoo ne le propose que dans un navigateur déjà utilisé plusieurs jours de suite pour vous connecter à Yahoo, et pas en navigation privée ; sinon, il dit d’utiliser sa messagerie web ou sa propre application."
+
+#. item
+#: docs/guide/first-steps.md:137
+msgid "Paste the app password under **Password**, then choose **Connect and add**."
+msgstr "Collez le mot de passe d’application sous **Mot de passe**, puis choisissez **Se connecter et ajouter**."
+
+#. paragraph
+#: docs/guide/first-steps.md:139
+msgid "If Yahoo refuses a password later, Sioul says so and names the same page, after a restart too. The account's card in Accounts then shows **App password…** and **Make an app password**: make a new app password at Yahoo, then give it with **App password…**; Sioul tries it, keeps it, and syncs again at once. The card offers **Password…** at any time, whatever it says."
+msgstr "Si Yahoo refuse un mot de passe plus tard, Sioul le dit et nomme la même page, après un redémarrage aussi. La fiche du compte dans Comptes montre alors **Mot de passe d’application…** et **Créer un mot de passe d’application** : créez un nouveau mot de passe d’application chez Yahoo, puis donnez-le avec **Mot de passe d’application…** ; Sioul l’essaie, le garde, et se synchronise de nouveau aussitôt. La fiche propose **Mot de passe…** à tout moment, quoi qu’elle dise."
+
+#. paragraph
+#: docs/guide/first-steps.md:141
+msgid "Yahoo decides for each account whether it offers \"Create app password\", without saying why, and its customer care cannot change that decision. When the button is missing, the one thing Yahoo says helps is to sign in to Yahoo in the same browser, a normal window rather than a private one, on several days in a row, then to look again under \"External connections\". Without an app password, Sioul cannot sign in to that account: it signs in to Yahoo with an app password only, and signing in on Yahoo's own page, as it does for Google and Microsoft, does not exist yet ([issue #7](https://github.com/aurelienpierre/sioul/issues/7)), with no date promised. Meanwhile, Yahoo's webmail and Yahoo's app are the ways in. Tried with a real Yahoo account. Source: Yahoo's help, \"Generate and manage 3rd-party app passwords\", <https://help.yahoo.com/kb/SLN15241.html>, read 9 December 2026."
+msgstr "Yahoo décide pour chaque compte s’il propose « Créer un mot de passe d’application », sans dire pourquoi, et son assistance ne peut pas changer cette décision. Quand le bouton manque, la seule chose qui aide d’après Yahoo est de se connecter à Yahoo dans le même navigateur, en fenêtre normale et non privée, plusieurs jours de suite, puis de regarder de nouveau sous « Connexions externes ». Sans mot de passe d’application, Sioul ne peut pas se connecter à ce compte : il se connecte à Yahoo avec un mot de passe d’application seulement, et la connexion sur la page de Yahoo elle-même, comme pour Google et Microsoft, n’existe pas encore ([ticket n° 7](https://github.com/aurelienpierre/sioul/issues/7)), sans date promise. D’ici là, le webmail de Yahoo et l’application Yahoo sont les moyens d’y accéder. Essayé avec un vrai compte Yahoo. Source : l’aide de Yahoo, « Générer et gérer des mots de passe d’application tierce », <https://fr.aide.yahoo.com/kb/SLN15241.html>, lue le 9 décembre 2026."
+
+#. heading
+#: docs/guide/first-steps.md:143
+msgid "Outlook.com, Hotmail and Microsoft 365"
+msgstr "Outlook.com, Hotmail et Microsoft 365"
+
+#. paragraph
+#: docs/guide/first-steps.md:145
+msgid "Microsoft takes no password from other mail programs, app passwords included. Sioul knows Microsoft's mail by its address (outlook.com, hotmail.com, live.com, msn.com and their country versions, such as hotmail.fr) or by the servers that receive your domain's mail (Microsoft 365), and signs it in on Microsoft's own page instead:"
+msgstr "Microsoft ne prend aucun mot de passe des autres logiciels de courriel, mots de passe d’application compris. Sioul reconnaît les courriels de Microsoft à leur adresse (outlook.com, hotmail.com, live.com, msn.com et leurs versions par pays, comme hotmail.fr) ou aux serveurs qui reçoivent les courriels de votre domaine (Microsoft 365), et les connecte plutôt sur la page de Microsoft elle-même :"
+
+#. item
+#: docs/guide/first-steps.md:147
+msgid "After **Find the server**, choose **Sign in with Microsoft**. Microsoft's page opens in your browser, your address filled in. Choose your account if Microsoft asks which one, sign in as Microsoft asks (your password, your phone, your security key), and accept what Sioul asks: to read and send your mail, and to stay signed in."
+msgstr "Après **Trouver le serveur**, choisissez **Se connecter avec Microsoft**. La page de Microsoft s’ouvre dans votre navigateur, votre adresse déjà remplie. Choisissez votre compte si Microsoft demande lequel, connectez-vous comme Microsoft le demande (votre mot de passe, votre téléphone, votre clé de sécurité), et acceptez ce que Sioul demande : lire et envoyer vos courriels, et rester connecté."
+
+#. item
+#: docs/guide/first-steps.md:148
+msgid "Sioul waits for Microsoft's answer for five minutes at most, then opens your mailbox with the access given before it keeps anything. If only the mailbox of the account you signed in on Microsoft's page opens, not your address's (an alias, or another of your accounts chosen there), Sioul names both and asks before using it. The access stays in your system's keyring, and nothing goes to Sioul's developer."
+msgstr "Sioul attend la réponse de Microsoft cinq minutes au plus, puis ouvre votre boîte avec l’accès donné avant de rien garder. Si seule s’ouvre la boîte du compte connecté sur la page de Microsoft, pas celle de votre adresse (un alias, ou un autre de vos comptes choisi là), Sioul nomme les deux et demande avant de l’utiliser. L’accès reste dans le trousseau de votre système, et rien ne part chez le développeur de Sioul."
+
+#. paragraph
+#: docs/guide/first-steps.md:150
+msgid "What each kind of address needs:"
+msgstr "Ce que chaque sorte d’adresse demande :"
+
+#. item
+#: docs/guide/first-steps.md:152
+msgid "**Outlook.com, Hotmail, Live, MSN**: Outlook.com keeps mail programs out until you let them in, once. In Outlook.com's settings, under Mail ▸ Forwarding and IMAP, turn on \"Let devices and apps use IMAP\", then save; **Microsoft's page on it** opens Microsoft's own instructions. If Sioul says the mailbox stays closed while the switch is on, confirm the sign-in as yours at account.live.com/activity (\"This was me\")."
+msgstr "**Outlook.com, Hotmail, Live, MSN** : Outlook.com garde les logiciels de courriel dehors tant que vous ne les laissez pas entrer, une fois. Dans les paramètres d’Outlook.com, sous Courrier ▸ Transfert et IMAP, activez l’accès IMAP des appareils et des applications, puis enregistrez ; **La page de Microsoft à ce sujet** ouvre les explications de Microsoft. Si Sioul dit que la boîte reste fermée alors que c’est activé, confirmez que la connexion est la vôtre sur account.live.com/activity."
+
+#. item
+#: docs/guide/first-steps.md:153
+msgid "**Microsoft 365, for work or school**: your organisation may have to approve Sioul once, since by default Microsoft lets employees approve mail access for only a few programs of its choosing. If Microsoft's page says that only an administrator can, unfold **What your administrator does**, copy it and send it to them: the link that approves Sioul for everyone in your organisation, and the two switches of your mailbox (IMAP, and Authenticated SMTP for sending)."
+msgstr "**Microsoft 365, professionnel ou scolaire** : votre organisation doit peut-être approuver Sioul une fois, car par défaut Microsoft ne laisse les employés approuver l’accès aux courriels que pour quelques logiciels de son choix. Si la page de Microsoft dit que seul un administrateur le peut, dépliez **Ce que fait votre administrateur**, copiez-le et envoyez-le-lui : le lien qui approuve Sioul pour toute votre organisation, et les deux interrupteurs de votre boîte (IMAP, et le SMTP authentifié pour l’envoi)."
+
+#. item
+#: docs/guide/first-steps.md:154
+msgid "**A Microsoft 365 address Sioul does not recognise** (your organisation's mail first goes through another service): when **Find the server** finds nothing, choose **This address is at Microsoft**."
+msgstr "**Une adresse Microsoft 365 que Sioul ne reconnaît pas** (les courriels de votre organisation passent d’abord par un autre service) : quand **Trouver le serveur** ne trouve rien, choisissez **Cette adresse est chez Microsoft**."
+
+#. item
+#: docs/guide/first-steps.md:155
+msgid "**Your own Microsoft application**: in a copy of Sioul without one of its own, the form says so and asks for the Application (client) ID of yours. Register one, once, in Microsoft Entra (**How to register your application** unfolds the steps); it needs no secret. In a copy that carries one, **Use an application of my own** is there if you prefer yours."
+msgstr "**Votre propre application Microsoft** : dans une copie de Sioul qui n’en porte pas, le formulaire le dit et demande l’ID d’application (client) de la vôtre. Inscrivez-en une, une fois, dans Microsoft Entra (**Comment inscrire votre application** déplie les étapes) ; elle ne demande aucun secret. Dans une copie qui en porte une, **Utiliser une application à moi** est là si vous préférez la vôtre."
+
+#. paragraph
+#: docs/guide/first-steps.md:157
+msgid "On Android, come back to Sioul as soon as Microsoft's page says it is done: Microsoft's answer lasts about a minute. If it came too late, Sioul says so; signing in again is quicker the second time."
+msgstr "Sur Android, revenez à Sioul dès que la page de Microsoft dit que c’est fait : la réponse de Microsoft dure environ une minute. Si elle est arrivée trop tard, Sioul le dit ; se reconnecter va plus vite la deuxième fois."
+
+#. paragraph
+#: docs/guide/first-steps.md:159
+msgid "Sioul does not reach Microsoft's calendars and contacts: Microsoft offers them through its own interface, not CalDAV or CardDAV."
+msgstr "Sioul n’atteint pas les agendas et les contacts de Microsoft : Microsoft les propose par sa propre interface, pas par CalDAV ou CardDAV."
+
+#. heading
+#: docs/guide/first-steps.md:161
+msgid "Add your calendars, tasks and contacts"
+msgstr "Ajouter vos agendas, tâches et contacts"
+
+#. paragraph
+#: docs/guide/first-steps.md:163
+msgid "From a CalDAV and CardDAV server: Nextcloud, Fastmail, iCloud, your host."
+msgstr "Depuis un serveur CalDAV et CardDAV : Nextcloud, Fastmail, iCloud, votre hébergeur."
+
+#. item
+#: docs/guide/first-steps.md:165
+msgid "In **Accounts ▸ Add an account**, under \"Add contacts and calendars\", type your address and password."
+msgstr "Dans **Comptes ▸ Ajouter un compte**, sous « Ajouter des contacts et agendas », tapez votre adresse et votre mot de passe."
+
+#. item
+#: docs/guide/first-steps.md:166
+msgid "If Sioul cannot find the server from the address, unfold **Server address, when it cannot be found** and give it."
+msgstr "Si Sioul ne trouve pas le serveur à partir de l’adresse, dépliez **Adresse du serveur, s’il ne se trouve pas** et donnez-la."
+
+#. item
+#: docs/guide/first-steps.md:167
+msgid "Choose **Connect and add**. Your address books and calendars come; tasks come with the calendars that hold them."
+msgstr "Choisissez **Se connecter et ajouter**. Vos carnets d’adresses et vos agendas arrivent ; les tâches viennent avec les agendas qui les contiennent."
+
+#. paragraph
+#: docs/guide/first-steps.md:169
+msgid "Already added your mail? On its card in **Your accounts**, **What this server offers** asks the server: its calendars and contacts, and for a Nextcloud, its version and apps. One click adds them."
+msgstr "Votre compte de courriel est déjà ajouté ? Sur sa fiche dans **Vos comptes**, **Ce que ce serveur offre** interroge le serveur : ses agendas et ses contacts, et pour un Nextcloud, sa version et ses applications. Un clic les ajoute."
+
+#. paragraph
+#: docs/guide/first-steps.md:171
+msgid "Two more ways in, without an account. A calendar published at a web address, such as a school's or a university's timetable, is read from there: in the Agenda's ⚙, under **Your agendas**, **Subscribe to a calendar…** ([Agenda](agenda.md#calendars-by-their-address)). Contacts kept in a vCard or a CSV file come in with **Import…**, an icon above the list on the Contacts page ([Contacts](contacts.md#importing))."
+msgstr "Deux autres entrées, sans compte. Un agenda publié à une adresse web, comme l’emploi du temps d’une école ou d’une université, se lit de là : dans le ⚙ de l’Agenda, sous **Vos agendas**, **S’abonner à un agenda…** ([L’agenda](agenda.md#calendars-by-their-address)). Des contacts gardés dans un fichier vCard ou CSV entrent avec **Importer…**, une icône au-dessus de la liste de la page Contacts ([Les contacts](contacts.md#importing))."
+
+#. heading
+#: docs/guide/first-steps.md:173
+msgid "Add Google"
+msgstr "Ajouter Google"
+
+#. paragraph
+#: docs/guide/first-steps.md:175
+msgid "Google takes no password from other programs: you sign in on Google's own page."
+msgstr "Google n’accepte aucun mot de passe venant d’autres programmes : vous vous connectez sur la page de Google elle-même."
+
+#. item
+#: docs/guide/first-steps.md:177
+msgid "In **Accounts ▸ Add an account**, under \"Google calendars, contacts and tasks\", type your Google address."
+msgstr "Dans **Comptes ▸ Ajouter un compte**, sous « Agendas, contacts et tâches Google », tapez votre adresse Google."
+
+#. item
+#: docs/guide/first-steps.md:178
+msgid "Choose **Sign in with Google**. Your browser opens on Google's page; Sioul waits for its answer for five minutes at most."
+msgstr "Choisissez **Se connecter avec Google**. Votre navigateur s’ouvre sur la page de Google ; Sioul attend sa réponse cinq minutes au plus."
+
+#. item
+#: docs/guide/first-steps.md:179
+msgid "Sign in, and allow what Sioul asks: your calendars, your contacts and your tasks."
+msgstr "Connectez-vous, et autorisez ce que Sioul demande : vos agendas, vos contacts et vos tâches."
+
+#. paragraph
+#: docs/guide/first-steps.md:181
+msgid "Sioul keeps the access in your system's keyring. Google keeps less than an open server: what it does not keep shows greyed in Sioul, never hidden, with why. What Sioul reads and writes in your Google account, and how to take the access back: [Privacy policy](../privacy.md#google-calendars-contacts-and-tasks)."
+msgstr "Sioul garde l’accès dans le trousseau de votre système. Google garde moins de choses qu’un serveur ouvert : ce qu’il ne garde pas apparaît grisé dans Sioul, jamais caché, avec la raison. Ce que Sioul lit et écrit dans votre compte Google, et comment retirer l’accès : [Politique de confidentialité](../privacy.md#google-calendars-contacts-and-tasks)."
+
+#. title
+#: docs/guide/first-steps.md:183
+msgid "If Sioul asks for a Google key"
+msgstr "Si Sioul demande une clé Google"
+
+#. paragraph
+#: docs/guide/first-steps.md:184
+msgid "A copy of Sioul built without its own Google key asks for yours. **How to make your Google key** unfolds the steps in Accounts: a free project in Google Cloud, about fifteen minutes, once. You can also choose **Use a Google key of my own** at any time."
+msgstr "Une copie de Sioul construite sans sa propre clé Google demande la vôtre. **Faire votre clé Google** déplie les étapes dans Comptes : un projet gratuit dans Google Cloud, un quart d’heure environ, une fois. Vous pouvez aussi choisir **Utiliser une clé Google à moi** à tout moment."
+
+#. paragraph
+#: docs/guide/first-steps.md:186
+msgid "Google's mail is added in the mail form, above: with an app password, or signed in with Google ([Gmail and Google Workspace](#gmail-and-google-workspace))."
+msgstr "Les courriels de Google s’ajoutent dans le formulaire des courriels, plus haut : avec un mot de passe d’application, ou connectés avec Google ([Gmail et Google Workspace](#gmail-and-google-workspace))."
+
+#. heading
+#: docs/guide/first-steps.md:188
+msgid "Choose your notes folder"
+msgstr "Choisir votre dossier de notes"
+
+#. paragraph
+#: docs/guide/first-steps.md:190
+msgid "Your notes are a folder of Markdown files: an Obsidian vault works as it is. Sioul keeps its own lists (projects, budgets, the lists of your papers and letters) apart from your notes, as plain text files in its own folder, and your papers' and letters' files in folders of their own. A new installation starts this way. One that comes from a version before 0.0.12 keeps them in your notes folder until you move them, once, and every device must run the new version first ([Where Sioul keeps its lists](sharing.md#where-sioul-keeps-its-lists))."
+msgstr "Vos notes sont un dossier de fichiers Markdown : un coffre Obsidian fonctionne tel quel. Sioul garde ses propres listes (les projets, les budgets, les listes de vos papiers et de vos courriers) à part de vos notes, en fichiers texte simples dans son propre dossier, et les fichiers de vos papiers et de vos courriers dans des dossiers à eux. Une nouvelle installation commence ainsi. Une installation qui vient d’une version antérieure à la 0.0.12 les garde dans votre dossier de notes tant que vous ne les avez pas déplacés, une fois, et chaque appareil doit d’abord avoir la nouvelle version ([Où Sioul garde ses listes](sharing.md#where-sioul-keeps-its-lists))."
+
+#. paragraph
+#: docs/guide/first-steps.md:192
+msgid "Open **Notes**: as long as this device has no notes folder, the page asks for one, with **Choose a folder…**. Sioul reads it and links to it; it never owns it. Its settings (⚙) change it later. See [Your notes folder](notes.md#your-notes-folder)."
+msgstr "Ouvrez **Notes** : tant que cet appareil n’a pas de dossier de notes, la page en demande un, avec **Choisir un dossier…**. Sioul le lit et y fait des liens ; il ne se l’approprie jamais. Ses réglages (⚙) le changent ensuite. Voir [Votre dossier de notes](notes.md#your-notes-folder)."
+
+#. heading
+#: docs/guide/first-steps.md:194
+msgid "Set your hours"
+msgstr "Régler vos heures"
+
+#. paragraph
+#: docs/guide/first-steps.md:196
+msgid "In **Settings ▸ Hours**: your working hours and hours for your own admin; every other time is leisure, and your usual meals and sleep are set there too. Without hours, everything comes at any hour, as in other mail programs. Until they are set, the Porch asks once, with **Set my hours** and **Leave as is**. See [Hours](hours.md)."
+msgstr "Dans **Paramètres ▸ Heures** : vos heures de travail et vos heures pour vos démarches ; tout le reste du temps, ce sont vos loisirs, et vos repas et votre sommeil habituels s’y règlent aussi. Sans heures, tout arrive à toute heure, comme dans les autres logiciels de courriel. Tant qu’elles ne sont pas réglées, le Porche demande une fois, avec **Régler mes heures** et **Laisser ainsi**. Voir [Les heures](hours.md)."
+
+#. heading
+#: docs/guide/first-steps.md:198
+msgid "Pin the websites you check"
+msgstr "Épingler les sites que vous consultez"
+
+#. paragraph
+#: docs/guide/first-steps.md:200
+msgid "The secure mailboxes of your bank, your health insurer, the tax office; a chat; a video call."
+msgstr "Les messageries sécurisées de votre banque, de l’Assurance maladie, des impôts ; une discussion ; un appel vidéo."
+
+#. paragraph
+#: docs/guide/first-steps.md:202
+msgid "On the **Sites** page, **Usual sites ▾** lists about 400 of them by country, or **Pin a site** finds one by a word (\"bank\", \"ameli\"), or takes any address by hand. You log in once; the site keeps you logged in. See [Sites](sites.md)."
+msgstr "Sur la page **Sites**, **Sites courants ▾** en liste environ 400, par pays, ou **Épingler un site** en trouve un par un mot (« banque », « ameli »), ou prend n’importe quelle adresse à la main. Vous vous connectez une fois ; le site garde votre session. Voir [Les sites](sites.md)."
+
+#. heading
+#: docs/guide/first-steps.md:204
+msgid "Keep Sioul open"
+msgstr "Garder Sioul ouvert"
+
+#. paragraph
+#: docs/guide/first-steps.md:206
+msgid "On a computer, Sioul opens maximized; ++f11++ shows it full screen, and back. Its icon in the system tray shows or hides the window: closing the window hides it there, and Sioul goes on behind it, mail, reminders and medicines included. **Quit Sioul** is in the icon's menu, or ++ctrl+q++; the menu also has **Work done for today** and **Day done, before sleep**. Without a system tray (GNOME without its extension), closing the window quits."
+msgstr "Sur un ordinateur, Sioul s’ouvre agrandi ; ++f11++ le met en plein écran, et l’en sort. Son icône dans la zone de notification affiche ou masque la fenêtre : fermer la fenêtre la masque là, et Sioul continue derrière, courriels, rappels et médicaments compris. **Quitter Sioul** est dans le menu de l’icône, ou ++ctrl+q++ ; ce menu a aussi **Travail fini pour aujourd’hui** et **Journée finie, avant de dormir**. Sans zone de notification (GNOME sans son extension), fermer la fenêtre quitte Sioul."
+
+#. paragraph
+#: docs/guide/first-steps.md:208
+msgid "While its window is open, Sioul keeps each inbox open on the server: a code or a sign-in link you asked a site for reaches you within seconds, as one quiet notification, whatever the hour."
+msgstr "Tant que sa fenêtre est ouverte, Sioul garde chaque boîte de réception ouverte sur le serveur : un code ou un lien de connexion que vous avez demandé à un site vous parvient en quelques secondes, en une seule notification discrète, à n’importe quelle heure."
+
+#. paragraph
+#: docs/guide/first-steps.md:210
+msgid "Reminders can also come with the window closed: in **Settings ▸ Reminders**, tick **With Sioul's window closed**. A small watcher then starts with your session; it fetches no mail."
+msgstr "Les rappels peuvent aussi venir fenêtre fermée : dans **Paramètres ▸ Rappels**, cochez **Fenêtre de Sioul fermée**. Un petit programme de veille démarre alors avec votre session ; il ne relève pas les courriels."
+
+#. heading
+#: docs/guide/first-steps.md:212
+msgid "Next"
+msgstr "Ensuite"
+
+#. item
+#: docs/guide/first-steps.md:214
+msgid "[Getting started](getting-started.md): a first calm day with the base."
+msgstr "[Pour commencer](getting-started.md) : une première journée calme avec la base."
+
+#. item
+#: docs/guide/first-steps.md:215
+msgid "[The Porch](porch.md), where new mail waits."
+msgstr "[Le Porche](porch.md), où les nouveaux courriels attendent."
+
+#. item
+#: docs/guide/first-steps.md:216
+msgid "[Tasks](tasks.md), and the one next step."
+msgstr "[Les tâches](tasks.md), et l’étape suivante."
+
+#. item
+#: docs/guide/first-steps.md:217
+msgid "[Hours](hours.md), and quiet time."
+msgstr "[Les heures](hours.md), et le calme."
+
+#. item
+#: docs/guide/first-steps.md:218
+msgid "[Notifications and do-not-disturb](notifications.md): what Sioul tells you when, and what waits."
+msgstr "[Les notifications et « Ne pas déranger »](notifications.md) : ce que Sioul vous dit et quand, et ce qui attend."
+
+#. item
+#: docs/guide/first-steps.md:219
+msgid "[Works with](compatibility.md): the servers, apps and systems Sioul works with, and how far each was tried."
+msgstr "[Fonctionne avec](compatibility.md) : les serveurs, les applications et les systèmes avec lesquels Sioul fonctionne, et jusqu’où chacun a été essayé."

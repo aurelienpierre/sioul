@@ -1,0 +1,619 @@
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Sioul website\n"
+"Language: fr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#. front:title
+#: docs/privacy.md:2
+msgctxt "front:title"
+msgid "Privacy policy"
+msgstr "Politique de confidentialité"
+
+#. front:description
+#: docs/privacy.md:3
+msgctxt "front:description"
+msgid "Sioul's privacy policy - Sioul runs on your device and has no server; what it reads and writes in your Google account and your Microsoft mailbox, where it is kept, what is shared and how to take the access back."
+msgstr "La politique de confidentialité de Sioul : Sioul fonctionne sur votre appareil et n’a pas de serveur ; ce qu’il lit et écrit dans votre compte Google et votre boîte Microsoft, où c’est gardé, ce qui est partagé, et comment retirer l’accès."
+
+#. heading
+#: docs/privacy.md:6
+msgid "Privacy policy"
+msgstr "Politique de confidentialité"
+
+#. note
+#: docs/privacy.md:6
+msgctxt "translations only: after the title"
+msgid "This page translates Sioul's privacy policy; in case of doubt, the [English version](https://sioul.aurelienpierre.com/privacy.html) prevails."
+msgstr "Cette page traduit la politique de confidentialité de Sioul ; en cas de doute, la [version anglaise](https://sioul.aurelienpierre.com/privacy.html) fait foi."
+
+#. paragraph
+#: docs/privacy.md:8
+msgid "*Last updated on 27 November 2026 (2026-11-27).*"
+msgstr "*Dernière mise à jour le 27 novembre 2026 (2026-11-27).*"
+
+#. paragraph
+#: docs/privacy.md:10
+msgid "Sioul is a free and open-source application for phones, tablets and computers, published by Aurélien Pierre under the GPL-3.0-or-later licence. This policy says what Sioul does with your data, and in particular with the data it receives from Google when you sign in with a Google account, and from Microsoft when you sign in with a Microsoft account for your mail."
+msgstr "Sioul est une application libre et à code source ouvert pour téléphones, tablettes et ordinateurs, publiée par Aurélien Pierre sous la licence GPL-3.0-or-later. Cette politique dit ce que Sioul fait de vos données, et en particulier des données qu’il reçoit de Google quand vous vous connectez avec un compte Google, et de Microsoft quand vous vous connectez avec un compte Microsoft pour vos courriels."
+
+#. heading
+#: docs/privacy.md:12
+msgid "In short"
+msgstr "En bref"
+
+#. item
+#: docs/privacy.md:14
+msgid "**Sioul runs on your device. There is no Sioul server.**"
+msgstr "**Sioul fonctionne sur votre appareil. Il n’y a pas de serveur Sioul.**"
+
+#. item
+#: docs/privacy.md:15
+msgid "Your data stays on your device and in your own accounts: your mail provider, your calendar server, your Google account, your Microsoft account."
+msgstr "Vos données restent sur votre appareil et dans vos propres comptes : votre fournisseur de courriel, votre serveur d’agendas, votre compte Google, votre compte Microsoft."
+
+#. item
+#: docs/privacy.md:16
+msgid "Nothing is sent to the developer of Sioul. Nothing is sold, nothing is used for advertising, nothing is used to build profiles."
+msgstr "Rien n’est envoyé au développeur de Sioul. Rien n’est vendu, rien ne sert à la publicité, rien ne sert à constituer des profils."
+
+#. item
+#: docs/privacy.md:17
+msgid "Data leaves your device only to the services you add, and to the few others described below: to find your servers, to check who sent your mail, or for a feature you choose."
+msgstr "Les données ne quittent votre appareil que vers les services que vous ajoutez, et vers les quelques autres décrits plus bas : pour trouver vos serveurs, pour vérifier qui vous a écrit, ou pour une fonction que vous choisissez."
+
+#. paragraph
+#: docs/privacy.md:19
+msgid "Anyone can read Sioul's source code, to check what this policy says: [github.com/aurelienpierre/sioul](https://github.com/aurelienpierre/sioul)."
+msgstr "Tout le monde peut lire le code source de Sioul, pour vérifier ce que dit cette politique : [github.com/aurelienpierre/sioul](https://github.com/aurelienpierre/sioul)."
+
+#. heading
+#: docs/privacy.md:21
+msgid "Who is responsible"
+msgstr "Qui est responsable"
+
+#. paragraph
+#: docs/privacy.md:23
+msgid "Sioul is made and published by Aurélien Pierre. Since Sioul has no server, its developer never receives, stores or sees your data. Questions about this policy: see [Contact](#contact)."
+msgstr "Sioul est fait et publié par Aurélien Pierre. Comme Sioul n’a pas de serveur, son développeur ne reçoit, ne garde ni ne voit jamais vos données. Pour toute question sur cette politique : voir [Contact](#contact)."
+
+#. heading
+#: docs/privacy.md:25
+msgid "How Sioul works"
+msgstr "Comment Sioul fonctionne"
+
+#. paragraph
+#: docs/privacy.md:27
+msgid "Sioul connects, from your device, to the services you add to it: your mail provider (IMAP and SMTP), your calendar and contacts server (CalDAV and CardDAV), Google, Microsoft. It keeps a copy of what it fetches in files in your own user folders, so that it can work without waiting for the network. These files are in open formats, which other programs open too; what is Sioul's own, and the few exceptions: [Your admin stays usable without Sioul](guide/without-sioul.md). Passwords and access tokens go to your system's keyring (the Secret Service on Linux, the Credential Manager on Windows, the Keychain on macOS; on a phone or a tablet, encrypted with a key that Android's KeyStore keeps), never into a plain file."
+msgstr "Sioul se connecte, depuis votre appareil, aux services que vous lui ajoutez : votre fournisseur de courriel (IMAP et SMTP), votre serveur d’agendas et de contacts (CalDAV et CardDAV), Google, Microsoft. Il garde une copie de ce qu’il récupère dans des fichiers de vos propres dossiers d’utilisateur, pour pouvoir fonctionner sans attendre le réseau. Ces fichiers sont dans des formats ouverts, que d’autres programmes ouvrent aussi ; ce qui est propre à Sioul, et les quelques exceptions : [Votre administratif reste utilisable sans Sioul](guide/without-sioul.md). Les mots de passe et les jetons d’accès vont dans le trousseau de votre système (le Secret Service sur Linux, le Gestionnaire d’identification sur Windows, le Trousseau d’accès sur macOS ; sur un téléphone ou une tablette, chiffrés avec une clé que garde le KeyStore d’Android), jamais dans un fichier en clair."
+
+#. paragraph
+#: docs/privacy.md:29
+msgid "Joining your other devices through your Nextcloud's own sign-in (Murena's included: [Sharing](guide/sharing.md#a-new-device-through-your-nextclouds-sign-in)), you sign in on that server's page, in your browser; Sioul never sees your password. The server then gives Sioul an app password of its own, which Sioul keeps in your keyring (for the sharing, and for your contacts and calendars there when they use it), sends to that server only, over HTTPS, and to no one else. Your Nextcloud lists it among its devices and sessions, as \"Sioul\" and your system's name, where you can revoke it; Sioul gives it back to the server itself when you cancel after signing in, or stop sharing (unless your contacts and calendars use it)."
+msgstr "Quand vous rejoignez vos autres appareils par la connexion de votre Nextcloud (celui de Murena compris : [Le partage](guide/sharing.md#a-new-device-through-your-nextclouds-sign-in)), vous vous connectez sur la page de ce serveur, dans votre navigateur ; Sioul ne voit jamais votre mot de passe. Le serveur donne ensuite à Sioul un mot de passe d’application à lui, que Sioul garde dans votre trousseau (pour le partage, et pour vos contacts et agendas là-bas quand ils l’utilisent), n’envoie qu’à ce serveur, en HTTPS, et à personne d’autre. Votre Nextcloud le liste parmi ses appareils et sessions, sous « Sioul » et le nom de votre système, où vous pouvez le révoquer ; Sioul le rend lui-même au serveur quand vous annulez après vous être connecté, ou arrêtez le partage (sauf si vos contacts et agendas l’utilisent)."
+
+#. heading
+#: docs/privacy.md:31
+msgid "Google calendars, contacts and tasks"
+msgstr "Agendas, contacts et tâches Google"
+
+#. paragraph
+#: docs/privacy.md:33
+msgid "When you add a Google account in Sioul (Accounts ▸ Add an account ▸ Google calendars, contacts and tasks), you sign in on Google's own page, in your browser. Google then asks your permission for these scopes:"
+msgstr "Quand vous ajoutez un compte Google dans Sioul (Comptes ▸ Ajouter un compte ▸ Agendas, contacts et tâches Google), vous vous connectez sur la page de Google elle-même, dans votre navigateur. Google vous demande alors votre autorisation pour ces champs d’application :"
+
+#. cell
+#: docs/privacy.md:35 docs/privacy.md:86
+msgctxt "table: Scope"
+msgid "Scope"
+msgstr "Champ d’application"
+
+#. cell
+#: docs/privacy.md:35 docs/privacy.md:86
+msgctxt "table: Scope"
+msgid "What Sioul does with it"
+msgstr "Ce que Sioul en fait"
+
+#. cell
+#: docs/privacy.md:37
+msgctxt "column: Scope"
+msgid "`openid`, `email`"
+msgstr "`openid`, `email`"
+
+#. cell
+#: docs/privacy.md:37
+msgctxt "column: What Sioul does with it"
+msgid "Reads the address of the Google account you signed in with, to check that it is the one you gave. Nothing else."
+msgstr "Lit l’adresse du compte Google utilisé pour vous connecter, pour vérifier que c’est bien celle que vous avez donnée. Rien d’autre."
+
+#. cell
+#: docs/privacy.md:38
+msgctxt "column: Scope"
+msgid "`https://www.googleapis.com/auth/calendar`"
+msgstr "`https://www.googleapis.com/auth/calendar`"
+
+#. cell
+#: docs/privacy.md:38
+msgctxt "column: What Sioul does with it"
+msgid "Reads your calendars and their events, through Google's CalDAV interface, to show them in Sioul's agenda. Writes the events you create, change or delete in Sioul."
+msgstr "Lit vos agendas et leurs événements, par l’interface CalDAV de Google, pour les montrer dans l’agenda de Sioul. Écrit les événements que vous créez, modifiez ou supprimez dans Sioul."
+
+#. cell
+#: docs/privacy.md:39
+msgctxt "column: Scope"
+msgid "`https://www.googleapis.com/auth/carddav`"
+msgstr "`https://www.googleapis.com/auth/carddav`"
+
+#. cell
+#: docs/privacy.md:39
+msgctxt "column: What Sioul does with it"
+msgid "Reads your contacts, through Google's CardDAV interface, to show them in Sioul's contacts. Writes the contacts you create, change, move or delete in Sioul."
+msgstr "Lit vos contacts, par l’interface CardDAV de Google, pour les montrer dans les contacts de Sioul. Écrit les contacts que vous créez, modifiez, déplacez ou supprimez dans Sioul."
+
+#. cell
+#: docs/privacy.md:40
+msgctxt "column: Scope"
+msgid "`https://www.googleapis.com/auth/tasks`"
+msgstr "`https://www.googleapis.com/auth/tasks`"
+
+#. cell
+#: docs/privacy.md:40
+msgctxt "column: What Sioul does with it"
+msgid "Reads the task lists and tasks of the account you signed in with, through the Google Tasks API, to show them in Sioul's tasks and plan. Writes the tasks and task lists you create, change, complete, move or delete in Sioul."
+msgstr "Lit les listes de tâches et les tâches du compte utilisé pour vous connecter, par l’API Google Tasks, pour les montrer dans les tâches et le plan de Sioul. Écrit les tâches et les listes de tâches que vous créez, modifiez, terminez, déplacez ou supprimez dans Sioul."
+
+#. paragraph
+#: docs/privacy.md:42
+msgid "If you untick tasks on Google's page, Sioul leaves tasks out, and the rest works."
+msgstr "Si vous décochez les tâches sur la page de Google, Sioul laisse les tâches de côté, et le reste fonctionne."
+
+#. paragraph
+#: docs/privacy.md:44
+msgid "Signing in with Google for your calendars, contacts and tasks gives Sioul no access to your Gmail, and Sioul's own key never asks for it. If you read Gmail in Sioul, it is added as a mail account of its own, in one of two ways. With an app password you make yourself, as with any mail program. Or, only with a Google key of your own (your own Google Cloud project), by signing in with Google for the mail itself: Google then asks your permission for the scope `https://mail.google.com/`, which Sioul uses to read that mailbox over IMAP and to send the messages you send over SMTP, as any mail program does. That mail is kept on your device as any account's mail is; its sign-in has a keyring entry of its own, apart from the calendars'; and removing the account gives the access back to Google (unless your calendars use the same key, since Google would end their access too: Sioul then only forgets it)."
+msgstr "Se connecter avec Google pour vos agendas, contacts et tâches ne donne à Sioul aucun accès à votre Gmail, et la clé propre à Sioul ne le demande jamais. Si vous lisez Gmail dans Sioul, il est ajouté comme un compte de courriel à part, de l’une de deux façons. Avec un mot de passe d’application que vous créez vous-même, comme avec n’importe quel logiciel de courriel. Ou, seulement avec une clé Google à vous (votre propre projet Google Cloud), en vous connectant avec Google pour les courriels eux-mêmes : Google vous demande alors votre autorisation pour le champ d’application `https://mail.google.com/`, dont Sioul se sert pour lire cette boîte par IMAP et pour envoyer par SMTP les courriels que vous envoyez, comme le fait tout logiciel de courriel. Ces courriels sont gardés sur votre appareil comme ceux de tout compte ; sa connexion a sa propre entrée dans le trousseau, à part de celle des agendas ; et retirer le compte rend l’accès à Google (sauf si vos agendas utilisent la même clé, car Google leur retirerait aussi l’accès : Sioul l’oublie alors seulement)."
+
+#. heading
+#: docs/privacy.md:46
+msgid "How Google data is used"
+msgstr "Comment les données Google sont utilisées"
+
+#. paragraph
+#: docs/privacy.md:48
+msgid "Only to show your calendars, contacts and tasks in Sioul, on your device, and to write back to your Google account the changes you make there, when you make them. Within Sioul, this data serves the features you see: the agenda, the contacts, the tasks and the plan of your days, reminders before events and dates, and the ties you make between your things."
+msgstr "Seulement pour montrer vos agendas, vos contacts et vos tâches dans Sioul, sur votre appareil, et pour réécrire dans votre compte Google les changements que vous faites dans Sioul, au moment où vous les faites. Dans Sioul, ces données servent aux fonctions que vous voyez : l’agenda, les contacts, les tâches et le plan de vos journées, les rappels avant les événements et les dates, et les liens que vous faites entre vos affaires."
+
+#. paragraph
+#: docs/privacy.md:50
+msgid "Google data is not used for advertising, not sold, not used to build profiles, and not used to develop, improve or train artificial intelligence or machine-learning models. Nobody working on Sioul can read it: it never reaches them."
+msgstr "Les données Google ne servent pas à la publicité, ne sont pas vendues, ne servent pas à constituer des profils, et ne servent pas à développer, améliorer ou entraîner des modèles d’intelligence artificielle ou d’apprentissage automatique. Aucune personne travaillant sur Sioul ne peut les lire : elles ne lui parviennent jamais."
+
+#. heading
+#: docs/privacy.md:52
+msgid "Where Google data is kept"
+msgstr "Où les données Google sont gardées"
+
+#. item
+#: docs/privacy.md:54
+msgid "**On your device**: one file per event, task and contact, in Sioul's data folder (on Linux, `~/.local/share/sioul/calendars/` and `~/.local/share/sioul/contacts/`, in a folder named after the account)."
+msgstr "**Sur votre appareil** : un fichier par événement, tâche et contact, dans le dossier de données de Sioul (sur Linux, `~/.local/share/sioul/calendars/` et `~/.local/share/sioul/contacts/`, dans un dossier au nom du compte)."
+
+#. item
+#: docs/privacy.md:55
+msgid "**In your own Google account**, where it already is."
+msgstr "**Dans votre propre compte Google**, où elles sont déjà."
+
+#. item
+#: docs/privacy.md:56
+msgid "**The sign-in**: the refresh token Google gives, with the client's identifier, as one entry in your system's keyring. The access token stays in memory only, for an hour at most."
+msgstr "**La connexion** : le jeton d’actualisation que donne Google, avec l’identifiant du client, en une seule entrée du trousseau de votre système. Le jeton d’accès reste en mémoire seulement, une heure au plus."
+
+#. paragraph
+#: docs/privacy.md:58 docs/privacy.md:105
+msgid "Nothing is kept on any server of the developer: there is none."
+msgstr "Rien n’est gardé sur un serveur du développeur : il n’y en a aucun."
+
+#. heading
+#: docs/privacy.md:60
+msgid "Sharing of Google data"
+msgstr "Partage des données Google"
+
+#. paragraph
+#: docs/privacy.md:62
+msgid "Sioul does not send data received from Google APIs to its developer, or to any third party. That data leaves your device only in these cases, each chosen by you:"
+msgstr "Sioul n’envoie les données reçues des API Google ni à son développeur, ni à aucun tiers. Ces données ne quittent votre appareil que dans ces cas, chacun choisi par vous :"
+
+#. item
+#: docs/privacy.md:64
+msgid "**Back to Google**, when you change something in Sioul."
+msgstr "**En retour vers Google**, quand vous changez quelque chose dans Sioul."
+
+#. item
+#: docs/privacy.md:65
+msgid "**When you send something yourself**: an e-mail is sent only when you press Send. When you write to the guests of an event, their addresses come from the event."
+msgstr "**Quand vous envoyez quelque chose vous-même** : un courriel ne part que lorsque vous appuyez sur Envoyer. Quand vous écrivez aux invités d’un événement, leurs adresses viennent de l’événement."
+
+#. item
+#: docs/privacy.md:66
+msgid "**To OpenStreetMap's geocoder**, only once you allow it (**Place them**, on the Contacts page's map, or **Place contacts on the map** in its settings): your contacts' postal addresses, Google contacts' included, are sent once each to OpenStreetMap's Nominatim service (or the map's search service you chose instead in the Contacts settings), to find where they are on the map; an address it does not find is then sent once to the Base Adresse Nationale (when your region is France) and to Photon (komoot). Nothing else is sent with them."
+msgstr "**Au géocodeur d’OpenStreetMap**, seulement une fois que vous l’avez permis (**Les placer**, sur la carte de la page Contacts, ou **Placer les contacts sur la carte** dans ses réglages) : les adresses postales de vos contacts, contacts Google compris, sont envoyées une fois chacune au service Nominatim d’OpenStreetMap (ou au service de recherche de la carte que vous avez choisi à sa place dans les réglages des Contacts), pour trouver où elles sont sur la carte ; une adresse qu’il ne trouve pas est alors envoyée une fois à la Base Adresse Nationale (quand votre région est la France) et à Photon (komoot). Rien d’autre n’est envoyé avec elles."
+
+#. item
+#: docs/privacy.md:67
+msgid "**To the administration's directory and OpenStreetMap**, only when you press **Look up** on a card's **Opening hours**: the name of that office and where it is, as the dialog shows them, once, to look its opening hours up (the administration's directory, service-public.gouv.fr, only for an office in France; OpenStreetMap, or the map's search service you chose instead). The lookup is offered only on a card that says it is an organisation's or that already holds opening hours: a person's card offers none, and a person's name is never sent."
+msgstr "**À l’annuaire de l’administration et à OpenStreetMap**, seulement quand vous appuyez sur **Chercher** dans les **Horaires d’ouverture** d’une fiche : le nom de ce bureau et où il est, tels que la fenêtre les montre, une fois, pour en chercher les horaires (l’annuaire de l’administration, service-public.gouv.fr, seulement pour un bureau en France ; OpenStreetMap, ou le service de recherche de la carte que vous avez choisi à sa place). La recherche n’est proposée que sur une fiche qui dit être celle d’une organisation ou qui a déjà des horaires d’ouverture : la fiche d’une personne n’en propose aucune, et le nom d’une personne n’est jamais envoyé."
+
+#. item
+#: docs/privacy.md:68
+msgid "**To your other devices**, only if you turn on [sharing between your devices](guide/sharing.md): what Sioul keeps on this device about your things (for example, which note is tied to which task, or the time noted on a task) travels through a folder of your own sync service, encrypted on your device with your passphrase; that service cannot read it. Your Google events, contacts and tasks themselves travel only by Google."
+msgstr "**À vos autres appareils**, seulement si vous activez [le partage entre vos appareils](guide/sharing.md) : ce que Sioul garde sur cet appareil à propos de vos affaires (par exemple, quelle note est liée à quelle tâche, ou le temps noté sur une tâche) passe par un dossier de votre propre service de synchronisation, chiffré sur votre appareil avec votre phrase de passe ; ce service ne peut pas le lire. Vos événements, contacts et tâches Google eux-mêmes ne passent que par Google."
+
+#. item
+#: docs/privacy.md:69
+msgid "**To an AI agent you connect yourself**, only if you do (see [Using an AI agent](guide/ai-agent.md)): an agent such as Claude Code or Claude Desktop, connected to Sioul on one of your computers, can read what you open to it: the projects you open (each is closed to agents until you open it) and, if you open them, the things in no project, your phone's messages and calls, papers, your texts only if you allow them, Google calendars, contacts and tasks included; the company behind its model receives what it reads, under your own agreement with that company. Sioul never connects an agent by itself."
+msgstr "**À un agent d’IA que vous connectez vous-même**, seulement si vous le faites (voir la page [Avec un agent d’IA](guide/ai-agent.md)) : un agent comme Claude Code ou Claude Desktop, connecté à Sioul sur l’un de vos ordinateurs, peut lire ce que vous lui ouvrez : les projets que vous ouvrez (chacun est fermé aux agents tant que vous ne l’ouvrez pas) et, sauf si vous les fermez, les choses qui ne sont dans aucun projet, les messages et les appels de votre téléphone, vos papiers, vos SMS seulement si vous les autorisez, agendas, contacts et tâches Google compris ; l’entreprise derrière son modèle reçoit ce qu’il lit, selon votre propre accord avec cette entreprise. Sioul ne connecte jamais un agent de lui-même."
+
+# review: the English statement kept word for word, as Google asks, then its French translation
+#. paragraph
+#: docs/privacy.md:71
+msgid "Sioul's use and transfer of information received from Google APIs adheres to the [Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy), including the Limited Use requirements."
+msgstr ""
+"> Sioul's use and transfer of information received from Google APIs adheres to the [Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy), including the Limited Use requirements.\n"
+"> {: lang=\"en\" }\n"
+"\n"
+"En français : l’utilisation et le transfert, par Sioul, des informations reçues des API Google respectent les [règles de Google sur les données des utilisateurs de ses services d’API (en anglais)](https://developers.google.com/terms/api-services-user-data-policy), y compris les exigences d’utilisation limitée."
+
+#. heading
+#: docs/privacy.md:73
+msgid "Taking the access back"
+msgstr "Retirer l’accès"
+
+#. item
+#: docs/privacy.md:75
+msgid "**In Sioul**: Accounts ▸ Your accounts, on the Google account's card, **Remove**. Sioul gives the access back to Google (it revokes the token) and empties its keyring entry."
+msgstr "**Dans Sioul** : Comptes ▸ Vos comptes, sur la fiche du compte Google, **Retirer**. Sioul rend l’accès à Google (il révoque le jeton) et vide son entrée dans le trousseau."
+
+#. item
+#: docs/privacy.md:76
+msgid "**At Google**: [myaccount.google.com/permissions](https://myaccount.google.com/permissions), where you can remove Sioul's access at any time."
+msgstr "**Chez Google** : [myaccount.google.com/permissions](https://myaccount.google.com/permissions), où vous pouvez retirer l’accès de Sioul à tout moment."
+
+#. paragraph
+#: docs/privacy.md:78
+msgid "Removing the account leaves your Google account itself as it is. The copies already on your device stay in Sioul's data folder until you delete them: on Linux, the folders named after the account in `~/.local/share/sioul/calendars/` and `~/.local/share/sioul/contacts/`."
+msgstr "Retirer le compte laisse votre compte Google lui-même tel qu’il est. Les copies déjà sur votre appareil restent dans le dossier de données de Sioul jusqu’à ce que vous les supprimiez : sur Linux, les dossiers au nom du compte dans `~/.local/share/sioul/calendars/` et `~/.local/share/sioul/contacts/`."
+
+#. paragraph
+#: docs/privacy.md:80
+msgid "If you use a Google key of your own (your own Google Cloud project, as Sioul allows), all of the above holds the same: the data travels only between your device and Google. Such a key also lets you sign in to Gmail through Google ([above](#google-calendars-contacts-and-tasks))."
+msgstr "Si vous utilisez une clé Google à vous (votre propre projet Google Cloud, comme Sioul le permet), tout ce qui précède vaut de même : les données ne circulent qu’entre votre appareil et Google. Une telle clé permet aussi de vous connecter à Gmail par Google ([plus haut](#google-calendars-contacts-and-tasks))."
+
+#. heading
+#: docs/privacy.md:82
+msgid "Microsoft mail"
+msgstr "Les courriels Microsoft"
+
+#. paragraph
+#: docs/privacy.md:84
+msgid "When you add an Outlook.com, Hotmail, Live, MSN or Microsoft 365 address in Sioul (Accounts ▸ Add an account ▸ Add a mail account), you sign in on Microsoft's own page, in your browser: Microsoft takes no password from mail programs. Microsoft then asks your permission for these scopes:"
+msgstr "Quand vous ajoutez une adresse Outlook.com, Hotmail, Live, MSN ou Microsoft 365 dans Sioul (Comptes ▸ Ajouter un compte ▸ Ajouter un compte de courriel), vous vous connectez sur la page de Microsoft elle-même, dans votre navigateur : Microsoft ne prend aucun mot de passe des logiciels de courriel. Microsoft vous demande alors votre permission pour ces champs d’application :"
+
+#. cell
+#: docs/privacy.md:88
+msgctxt "column: Scope"
+msgid "`https://outlook.office.com/IMAP.AccessAsUser.All`"
+msgstr "`https://outlook.office.com/IMAP.AccessAsUser.All`"
+
+#. cell
+#: docs/privacy.md:88
+msgctxt "column: What Sioul does with it"
+msgid "Reads your mailbox over IMAP, as any mail program does: fetches your mail onto your device, and does on the server what you do in Sioul (archive, delete, move, mark as read), when you do it."
+msgstr "Lit votre boîte par IMAP, comme tout logiciel de courriel : relève vos courriels sur votre appareil, et fait sur le serveur ce que vous faites dans Sioul (archiver, supprimer, déplacer, marquer comme lu), quand vous le faites."
+
+#. cell
+#: docs/privacy.md:89
+msgctxt "column: Scope"
+msgid "`https://outlook.office.com/SMTP.Send`"
+msgstr "`https://outlook.office.com/SMTP.Send`"
+
+#. cell
+#: docs/privacy.md:89
+msgctxt "column: What Sioul does with it"
+msgid "Sends the messages you send, over SMTP, when you press Send."
+msgstr "Envoie les courriels que vous envoyez, par SMTP, quand vous appuyez sur Envoyer."
+
+#. cell
+#: docs/privacy.md:90
+msgctxt "column: Scope"
+msgid "`offline_access`"
+msgstr "`offline_access`"
+
+#. cell
+#: docs/privacy.md:90
+msgctxt "column: What Sioul does with it"
+msgid "Keeps you signed in: Microsoft gives a refresh token, so that Sioul fetches your mail without asking you to sign in each time."
+msgstr "Vous garde connecté : Microsoft donne un jeton de renouvellement, pour que Sioul relève vos courriels sans vous demander de vous reconnecter à chaque fois."
+
+#. cell
+#: docs/privacy.md:91
+msgctxt "column: Scope"
+msgid "`openid`, `email`, `profile`"
+msgstr "`openid`, `email`, `profile`"
+
+#. cell
+#: docs/privacy.md:91
+msgctxt "column: What Sioul does with it"
+msgid "Reads which account you signed in with, and whether it is a personal account or a work or school one, to check that the mailbox opens with it and to choose its sending server. Nothing else."
+msgstr "Lit avec quel compte vous vous êtes connecté, et s’il est personnel ou professionnel ou scolaire, pour vérifier que la boîte s’ouvre avec lui et choisir son serveur d’envoi. Rien d’autre."
+
+#. paragraph
+#: docs/privacy.md:93
+msgid "Sioul asks nothing more: not your calendars, not your contacts, not your files."
+msgstr "Sioul ne demande rien de plus : ni vos agendas, ni vos contacts, ni vos fichiers."
+
+#. heading
+#: docs/privacy.md:95
+msgid "How Microsoft data is used"
+msgstr "Comment les données Microsoft sont utilisées"
+
+#. paragraph
+#: docs/privacy.md:97
+msgid "Only to show your mail in Sioul, on your device, and to do on your mailbox what you do in Sioul, when you do it. Within Sioul, it serves the features you see: the Porch, the checks of who sent each message, reminders, the ties you make between your things, and the spam filter you train yourself. Microsoft data is not used for advertising, not sold, not used to build profiles, and not used to develop, improve or train any general artificial-intelligence or machine-learning model. The one thing that learns from it is your own spam filter, with the model of your mail's topics trained beside it, on each of your devices, and only from the personal Microsoft addresses you named on that device by pressing **Train now** (below); what it learns serves you alone. Nobody working on Sioul can read it: it never reaches them."
+msgstr "Seulement pour montrer vos courriels dans Sioul, sur votre appareil, et faire sur votre boîte ce que vous faites dans Sioul, quand vous le faites. Dans Sioul, elles servent les fonctions que vous voyez : le Porche, la vérification de qui a envoyé chaque courriel, les rappels, les liens que vous faites entre vos choses, et le filtre à indésirables que vous entraînez vous-même. Les données Microsoft ne servent pas à la publicité, ne sont pas vendues, ne servent pas à constituer des profils, et ne servent pas à développer, améliorer ou entraîner un modèle général d’intelligence artificielle ou d’apprentissage automatique. Seul votre propre filtre à indésirables en apprend, avec le modèle des thèmes de vos courriels appris à côté de lui, sur chacun de vos appareils, et seulement des adresses Microsoft personnelles que vous avez nommées sur cet appareil en appuyant sur **Entraîner maintenant** (plus bas) ; ce qu’il apprend ne sert qu’à vous. Personne qui travaille sur Sioul ne peut les lire : elles ne lui parviennent jamais."
+
+#. heading
+#: docs/privacy.md:99
+msgid "Where Microsoft data is kept"
+msgstr "Où les données Microsoft sont gardées"
+
+#. item
+#: docs/privacy.md:101
+msgid "**On your device**: your mail, as any account's, in Sioul's data folder (on Linux, `~/.local/share/sioul/mail/`, in a folder named after the account)."
+msgstr "**Sur votre appareil** : vos courriels, comme ceux de tout compte, dans le dossier de données de Sioul (sur Linux, `~/.local/share/sioul/mail/`, dans un dossier au nom du compte)."
+
+#. item
+#: docs/privacy.md:102
+msgid "**In your own Microsoft mailbox**, where it already is."
+msgstr "**Dans votre propre boîte Microsoft**, où ils sont déjà."
+
+#. item
+#: docs/privacy.md:103
+msgid "**The sign-in**: the refresh token Microsoft gives, with the application's identifier and your account's directory, in your system's keyring only, split over a few entries when it is too long for one. Microsoft gives a new refresh token each time one is used: Sioul keeps the newest in place of the one before. The access token stays in memory only, about an hour."
+msgstr "**La connexion** : le jeton de renouvellement que donne Microsoft, avec l’identifiant de l’application et le répertoire de votre compte, dans le trousseau de votre système seulement, réparti sur quelques entrées quand il est trop long pour une seule. Microsoft donne un nouveau jeton de renouvellement chaque fois qu’on s’en sert : Sioul garde le plus récent à la place du précédent. Le jeton d’accès ne reste qu’en mémoire, environ une heure."
+
+#. heading
+#: docs/privacy.md:107
+msgid "Sharing of Microsoft data"
+msgstr "Partage des données Microsoft"
+
+#. paragraph
+#: docs/privacy.md:109
+msgid "Sioul does not send data received from Microsoft to its developer, or to any third party. That data leaves your device only in these cases, each chosen by you:"
+msgstr "Sioul n’envoie les données reçues de Microsoft ni à son développeur, ni à aucun tiers. Elles ne quittent votre appareil que dans ces cas, chacun choisi par vous :"
+
+#. item
+#: docs/privacy.md:111
+msgid "**Back to Microsoft**, when you act on your mail, and when you send a message."
+msgstr "**Vers Microsoft**, quand vous agissez sur vos courriels, et quand vous envoyez un courriel."
+
+#. item
+#: docs/privacy.md:112
+msgid "**To your other devices**, only if you turn on [sharing between your devices](guide/sharing.md): what Sioul keeps about your things, encrypted on your device with your passphrase, and, from your own spam filter, what you said is spam or not and, for a device that does not learn itself, its table (below, [Other data](#other-data)). Each device fetches the mail itself from Microsoft."
+msgstr "**Vers vos autres appareils**, seulement si vous activez le [partage entre vos appareils](guide/sharing.md) : ce que Sioul garde à propos de vos choses, chiffré sur votre appareil avec votre phrase de passe, et, de votre propre filtre à indésirables, ce que vous avez dit indésirable ou pas et, pour un appareil qui n’apprend pas lui-même, sa table (plus bas, [Autres données](#other-data)). Chaque appareil relève lui-même les courriels chez Microsoft."
+
+#. item
+#: docs/privacy.md:113
+msgid "**To Anthropic, through the AI shield**, only for a personal Microsoft address you protect against harassment, and only once you turn on **Let the AI read it first** and give your own key for Anthropic's API (below, [Other data](#other-data)). **Never for a work or school Microsoft address**: its mail is its organisation's too, and Microsoft's terms ask the organisation's consent before it goes to another company; Sioul does not offer it there, whatever its settings say."
+msgstr "**Vers Anthropic, par le bouclier par IA**, seulement pour une adresse Microsoft personnelle que vous protégez contre le harcèlement, et seulement une fois que vous avez activé **Laisser l’IA le lire d’abord** et donné votre propre clé de l’API d’Anthropic (plus bas, [Autres données](#other-data)). **Jamais pour une adresse Microsoft professionnelle ou scolaire** : ses courriels sont aussi ceux de son organisation, et les conditions de Microsoft demandent l’accord de l’organisation avant qu’ils aillent chez une autre entreprise ; Sioul ne le propose pas là, quels que soient ses réglages."
+
+#. item
+#: docs/privacy.md:114
+msgid "**To an AI agent you connect yourself**, only if you do: a personal Microsoft address's mail as any other's, as far as you open it to the agent. **A work or school Microsoft address's mail is kept from agents** until you open it in Settings ▸ AI agents, which you should do only if your organisation allows it."
+msgstr "**Vers un agent d’IA que vous connectez vous-même**, seulement si vous le faites : les courriels d’une adresse Microsoft personnelle comme ceux de toute autre, dans la mesure où vous les ouvrez à l’agent. **Les courriels d’une adresse Microsoft professionnelle ou scolaire restent fermés aux agents** jusqu’à ce que vous les ouvriez dans Paramètres ▸ Agents d’IA, ce que vous ne devriez faire que si votre organisation le permet."
+
+#. paragraph
+#: docs/privacy.md:116
+msgid "Your own spam filter, on each of your devices, learns from the mail of a personal Microsoft address only once you have pressed **Train now** on that device with that address named under it: that press is your consent, for each address named. Sioul keeps, on that device, the list of the addresses named at your last press there, never shared, and the filter's later downloads and trainings on that device, by itself once a week or for an AI agent you connect, learn from no Microsoft address outside that list. It never learns from a work or school Microsoft address. What it keeps stays on that device (below, [Other data](#other-data))."
+msgstr "Votre propre filtre à indésirables, sur chacun de vos appareils, n’apprend des courriels d’une adresse Microsoft personnelle qu’une fois que vous avez appuyé sur **Entraîner maintenant** sur cet appareil avec cette adresse nommée dessous : cet appui est votre accord, pour chaque adresse nommée. Sioul garde, sur cet appareil, la liste des adresses nommées lors de votre dernier appui sur lui, jamais partagée, et les téléchargements et entraînements suivants du filtre sur cet appareil, de lui-même une fois par semaine ou pour un agent d’IA que vous connectez, n’apprennent d’aucune adresse Microsoft hors de cette liste. Il n’apprend jamais d’une adresse Microsoft professionnelle ou scolaire. Ce qu’il garde reste sur cet appareil (plus bas, [Autres données](#other-data))."
+
+#. paragraph
+#: docs/privacy.md:118
+msgid "Sioul's use of the Microsoft APIs adheres to the [Microsoft APIs Terms of Use](https://learn.microsoft.com/en-us/legal/microsoft-apis/terms-of-use): it syncs your mail with your device, and does no more with it than what you choose, as this policy says. Microsoft's own processing of your data is described in the [Microsoft Privacy Statement](https://privacy.microsoft.com/privacystatement); this policy is no less protective."
+msgstr "L’utilisation des API de Microsoft par Sioul respecte les [conditions d’utilisation des API de Microsoft](https://learn.microsoft.com/en-us/legal/microsoft-apis/terms-of-use) : il synchronise vos courriels avec votre appareil, et n’en fait pas plus que ce que vous choisissez, comme le dit cette politique. Le traitement de vos données par Microsoft lui-même est décrit dans la [déclaration de confidentialité de Microsoft](https://privacy.microsoft.com/privacystatement) ; cette politique ne protège pas moins."
+
+#. heading
+#: docs/privacy.md:120
+msgid "Taking Microsoft's access back"
+msgstr "Retirer l’accès de Microsoft"
+
+#. item
+#: docs/privacy.md:122
+msgid "**In Sioul**: Accounts ▸ Your accounts, on the address's card, **Remove**. Sioul forgets its sign-in on this device, and asks whether to delete the mail it keeps on this device for that account: yes, unless you untick it (its mail folder, what the AI shield kept of it, what the spam filter keeps of it)."
+msgstr "**Dans Sioul** : Comptes ▸ Vos comptes, sur la fiche de l’adresse, **Retirer**. Sioul oublie sa connexion sur cet appareil, et demande s’il faut supprimer les courriels qu’il garde sur cet appareil pour ce compte : oui, sauf si vous décochez (son dossier de courriels, ce que le bouclier par IA en a gardé, ce que le filtre à indésirables en garde)."
+
+#. item
+#: docs/privacy.md:123
+msgid "**At Microsoft**: Microsoft offers apps no way to give an access back, so Sioul stays among the apps you allowed until you remove it there: for a personal account, [account.live.com/consent/Manage](https://account.live.com/consent/Manage); for a work or school account, [myapps.microsoft.com](https://myapps.microsoft.com), or your organisation's administrator. A password changed or reset usually ends Sioul's access too."
+msgstr "**Chez Microsoft** : Microsoft n’offre aux applications aucun moyen de rendre un accès, si bien que Sioul reste parmi les applications que vous avez autorisées jusqu’à ce que vous l’y retiriez : pour un compte personnel, [account.live.com/consent/Manage](https://account.live.com/consent/Manage) ; pour un compte professionnel ou scolaire, [myapps.microsoft.com](https://myapps.microsoft.com), ou l’administrateur de votre organisation. Un mot de passe changé ou réinitialisé met le plus souvent fin à l’accès de Sioul aussi."
+
+#. paragraph
+#: docs/privacy.md:125
+msgid "Removing the account leaves your mailbox at Microsoft as it is."
+msgstr "Retirer le compte laisse votre boîte chez Microsoft telle quelle."
+
+#. heading
+#: docs/privacy.md:127
+msgid "Other data"
+msgstr "Autres données"
+
+#. paragraph
+#: docs/privacy.md:129
+msgid "Sioul reads and keeps your mail, calendars, contacts, tasks, notes, budgets, papers and the other things you give it, on your device, as described above. Besides your own providers, it reaches other services only to find your servers, to check who sent your mail, or for a feature you choose:"
+msgstr "Sioul lit et garde vos courriels, vos agendas, contacts, tâches, notes, budgets, papiers et les autres choses que vous lui confiez, sur votre appareil, comme décrit plus haut. En dehors de vos propres fournisseurs, il ne contacte d’autres services que pour trouver vos serveurs, pour vérifier qui vous a écrit, ou pour une fonction que vous choisissez :"
+
+#. item
+#: docs/privacy.md:131
+msgid "**Finding your mail server**, when you add an account, when the Accounts page looks at what an address's server offers, and at the first message an account sends without a sending server kept: your provider's own settings page receives your address; Thunderbird's list of providers receives your address's domain, then the names of the servers that receive its mail, never your address nor another of your domains; a server named in your domain's records, or guessed from its name, receives an encrypted handshake, to check its certificate, and, when the Accounts page looks, a request for its calendars' address and its Nextcloud status, with nothing of yours."
+msgstr "**Trouver votre serveur de courriel**, quand vous ajoutez un compte, quand la page Comptes regarde ce que propose le serveur d’une adresse, et au premier courriel qu’un compte envoie sans serveur d’envoi gardé : les réglages publiés par votre fournisseur reçoivent votre adresse ; la liste de fournisseurs de Thunderbird reçoit le domaine de votre adresse, puis les noms des serveurs qui reçoivent ses courriels, jamais votre adresse ni un autre de vos domaines ; un serveur nommé dans les enregistrements de votre domaine, ou supposé d’après son nom, reçoit un échange chiffré, pour vérifier son certificat, et, quand la page Comptes regarde, une demande de l’adresse de ses agendas et de son état de Nextcloud, sans rien de vous."
+
+#. item
+#: docs/privacy.md:132
+msgid "**Your system's DNS**: the domains of your mail's senders, to check each message as it arrives (and as your spam filter's training reads it); your own domain's mail servers and records, to find your server."
+msgstr "**Le DNS de votre système** : les domaines des expéditeurs de vos courriels, pour vérifier chaque courriel à son arrivée (et quand l’apprentissage de votre filtre à indésirables le lit) ; les serveurs de courriel et les enregistrements de votre propre domaine, pour trouver votre serveur."
+
+#. item
+#: docs/privacy.md:133
+msgid "**Leaving a mailing list**, only when you choose **Unsubscribe**, when you say **Spam** on a message from a proven sender while that switch is on in the Mail page's ⚙, or when you choose to leave the lists of the mail you called spam: the list's own unsubscribe address receives a one-click request, with nothing of yours but what the list wrote in it, or a short message from your address."
+msgstr "**Quitter une liste de diffusion**, seulement quand vous choisissez **Se désabonner**, quand vous dites **Indésirable** sur un courriel d’un expéditeur prouvé tant que ce réglage est activé dans le ⚙ de la page Courriels, ou quand vous choisissez de quitter les listes des courriels que vous dites indésirables : l’adresse de désabonnement de la liste reçoit une demande « en un clic », sans rien de vous que ce que la liste y a écrit, ou un bref courriel depuis votre adresse."
+
+#. item
+#: docs/privacy.md:134
+msgid "**Weather**, if you choose a place: Open-Meteo receives that place's coordinates, rounded to two decimals, at most every half hour, or the name of a town you search."
+msgstr "**La météo**, si vous choisissez un lieu : Open-Meteo reçoit les coordonnées de ce lieu, arrondies à deux décimales, au plus une fois par demi-heure, ou le nom d’une ville que vous cherchez."
+
+#. item
+#: docs/privacy.md:135
+msgid "**The map of your contacts**, if you allow it: OpenStreetMap's geocoder receives their postal addresses, once each, and an address it does not find goes once to the Base Adresse Nationale (when your region is France), then to Photon (komoot); map images come from OpenStreetMap, or from the source you chose."
+msgstr "**La carte de vos contacts**, si vous le permettez : le géocodeur d’OpenStreetMap reçoit leurs adresses postales, une fois chacune, et une adresse qu’il ne trouve pas va une fois à la Base Adresse Nationale (quand votre région est la France), puis à Photon (komoot) ; les images de la carte viennent d’OpenStreetMap, ou de la source que vous avez choisie."
+
+#. item
+#: docs/privacy.md:136
+msgid "**An office's opening hours**, when you press **Look up** on its card: the administration's directory (service-public.gouv.fr, for an office in France) and OpenStreetMap's Nominatim receive the office's name and where it is, as the dialog shows them, once each, with Sioul's name and version, and Nominatim the window's language. Offered only on a card that says it is an organisation's or already holds opening hours: never for a person's card."
+msgstr "**Les horaires d’ouverture d’un bureau**, quand vous appuyez sur **Chercher** sur sa fiche : l’annuaire de l’administration (service-public.gouv.fr, pour un bureau en France) et Nominatim d’OpenStreetMap reçoivent le nom du bureau et où il est, tels que la fenêtre les montre, une fois chacun, avec le nom et la version de Sioul, et Nominatim la langue de la fenêtre. Proposé seulement sur une fiche qui dit être celle d’une organisation ou qui a déjà des horaires d’ouverture : jamais pour la fiche d’une personne."
+
+#. item
+#: docs/privacy.md:137
+msgid "**OpenStreetMap's search service** (for the map and the lookup alike) can be replaced by another address, or set to None, in the Contacts settings: its rules ask that an application can be moved off it or stopped without an update, and Sioul is never switched from afar, by design (it fetches no instructions from anywhere), so this setting is that switch. When the service asks Sioul to wait (403, 429), Sioul asks it nothing more that day."
+msgstr "**Le service de recherche d’OpenStreetMap** (pour la carte comme pour les horaires) peut être remplacé par une autre adresse, ou réglé sur Aucun, dans les réglages des Contacts : ses règles demandent qu’une application puisse le quitter ou s’arrêter sans mise à jour, et Sioul n’est jamais commandé à distance, par principe (il ne va chercher d’instructions nulle part) ; ce réglage est donc cet interrupteur. Quand le service demande à Sioul d’attendre (403, 429), Sioul ne l’interroge plus de la journée."
+
+#. item
+#: docs/privacy.md:138
+msgid "**An event's place**: when you press **Map** on an event whose place has no point of its own and was never looked up, the same geocoders receive that place, once; while **Suggest addresses as you type** is on (the Agenda's ⚙), the Base Adresse Nationale (France) or Photon (komoot) receives what you type in an event's place, three characters at least, never its title; **Directions** gives the place to the maps app or page it opens."
+msgstr "**Le lieu d’un événement** : quand vous appuyez sur **Carte** pour un événement dont le lieu n’a pas de point à lui et n’a jamais été cherché, les mêmes géocodeurs reçoivent ce lieu, une fois ; tant que **Suggérer des adresses pendant la saisie** est activé (le ⚙ de l’Agenda), la Base Adresse Nationale (France) ou Photon (komoot) reçoit ce que vous tapez dans le lieu d’un événement, trois caractères au moins, jamais son titre ; **Itinéraire** donne le lieu à l’application ou à la page de cartes qu’il ouvre."
+
+#. item
+#: docs/privacy.md:139
+msgid "**Calendars you subscribe to by their address**, such as a school's timetable: each calendar's address receives a request for its file, with nothing of yours, when Sioul opens and every few hours; France's ready-made holidays come from Etalab's files (on GitHub Pages) and the Ministry of Education's open data (on Opendatasoft), the United Kingdom's from GOV.UK, once a day."
+msgstr "**Les agendas auxquels vous vous abonnez par leur adresse**, comme l’emploi du temps d’une école : l’adresse de chaque agenda reçoit une demande de son fichier, sans rien de vous, à l’ouverture de Sioul et toutes les quelques heures ; les jours fériés et les vacances scolaires de France prêts à l’emploi viennent des fichiers d’Etalab (sur GitHub Pages) et des données ouvertes du ministère de l’Éducation nationale (sur Opendatasoft), ceux du Royaume-Uni de GOV.UK, une fois par jour."
+
+#. item
+#: docs/privacy.md:140
+msgid "**A contact's photo** that their card names on the web: the server that holds it receives one request, only when you press **Load the photo** on that card."
+msgstr "**La photo d’un contact** que sa fiche désigne sur le web : le serveur qui la garde reçoit une seule demande, seulement quand vous appuyez sur **Charger la photo** sur cette fiche."
+
+#. item
+#: docs/privacy.md:141
+msgid "**Your guests, and those you share with**: an invitation to a meeting you organise (its title, times, place, notes and who else is invited), then its changes, goes to its guests from your drafts, which you send, or from your calendar's server when it schedules meetings itself; an agenda or an availability you share goes, through your calendar server or Google, to those you share it with (of an availability, your busy times alone), and your working hours to a Nextcloud while **Send my working hours** is on."
+msgstr "**Vos invités, et ceux avec qui vous partagez** : l’invitation à une réunion que vous organisez (son titre, ses heures, son lieu, ses notes et qui d’autre est invité), puis ses changements, va à ses invités depuis vos brouillons, que vous envoyez, ou depuis le serveur de votre agenda quand il planifie lui-même les réunions ; un agenda ou des disponibilités que vous partagez vont, par le serveur de votre agenda ou Google, aux personnes avec qui vous les partagez (de vos disponibilités, vos heures prises seulement), et vos heures de travail à un Nextcloud tant que **Envoyer mes heures de travail** est activé."
+
+#. item
+#: docs/privacy.md:142
+msgid "**Finding someone's encryption key**, when you ask: their domain's Web Key Directory, then keys.openpgp.org, receive the address you write to."
+msgstr "**Trouver la clé de chiffrement de quelqu’un**, quand vous le demandez : le Web Key Directory de son domaine, puis keys.openpgp.org, reçoivent l’adresse à laquelle vous écrivez."
+
+#. item
+#: docs/privacy.md:143
+msgid "**Your security key's public key**, when you ask: **Look for it** and **Look for a newer version** ask the address written on the key, the key directory of your addresses' domain (which receives your address), then keys.openpgp.org (your key's fingerprint); **Send it to keys.openpgp.org** gives keys.openpgp.org your public key, and it then mails each address the key names a link to confirm."
+msgstr "**La clé publique de votre clé de sécurité**, quand vous le demandez : **La chercher** et **Chercher une version plus récente** interrogent l’adresse écrite sur la clé, l’annuaire de clés du domaine de vos adresses (qui reçoit votre adresse), puis keys.openpgp.org (l’empreinte de votre clé) ; **L’envoyer à keys.openpgp.org** donne votre clé publique à keys.openpgp.org, qui envoie alors à chaque adresse que nomme la clé un lien à confirmer."
+
+#. item
+#: docs/privacy.md:144
+msgid "**The AI shield**, only for an address you protect against harassment, and only once you turn on **Let the AI read it first** on its card in Accounts and give your own key for Anthropic's API: every message in that address's inbox that the AI has not read yet, from anyone, those already there when you turn it on included, is sent to Anthropic, the newest first, twenty at a time, to tell its tone and topic. For each, Anthropic receives the subject and the first 4,000 characters of its text, masked as an AI agent gets them: one-time codes, sign-in links, bank account (IBAN), card and French social security numbers are hidden, and a message that gives a password is withheld whole. A message whose answer comes back malformed is sent again later. The answer (a tone, a topic, one neutral line) stays on your device; what Anthropic does with what it receives falls under your own agreement with Anthropic. To stop it, turn **Let the AI read it first** off, or choose **Forget the key** in Accounts. It reads mail only, never Google data, and never the mail of a work or school Microsoft account."
+msgstr "**Le bouclier par IA**, seulement pour une adresse que vous protégez contre le harcèlement, et seulement une fois que vous avez activé **Laisser l’IA le lire d’abord** sur sa fiche dans Comptes et donné votre propre clé de l’API d’Anthropic : chaque courriel de la boîte de réception de cette adresse que l’IA n’a pas encore lu, de n’importe qui, y compris ceux qui s’y trouvent déjà quand vous l’activez, est envoyé à Anthropic, les plus récents d’abord, vingt à la fois, pour en dire le ton et le sujet. Pour chacun, Anthropic reçoit l’objet et les 4 000 premiers caractères de son texte, masqués comme un agent d’IA les reçoit : les codes à usage unique, les liens de connexion, les numéros de compte bancaire (IBAN), de carte et de sécurité sociale français sont cachés, et un courriel qui donne un mot de passe est retenu en entier. Un courriel dont la réponse revient mal formée est envoyé de nouveau plus tard. La réponse (un ton, un sujet, une ligne neutre) reste sur votre appareil ; ce qu’Anthropic fait de ce qu’il reçoit relève de votre propre accord avec Anthropic. Pour l’arrêter, désactivez **Laisser l’IA le lire d’abord**, ou choisissez **Oublier la clé** dans Comptes. Il ne lit que les courriels, jamais les données Google, et jamais les courriels d’un compte Microsoft professionnel ou scolaire."
+
+#. item
+#: docs/privacy.md:145
+msgid "**GitHub**, if you turn it on: your issues and pull requests are read with your own token. Nothing is written to GitHub."
+msgstr "**GitHub**, si vous l’activez : vos tickets et vos demandes de fusion (pull requests) sont lus avec votre propre jeton. Rien n’est écrit sur GitHub."
+
+#. item
+#: docs/privacy.md:146
+msgid "**Bitwarden**, when you unlock your vault: your Bitwarden server, with your account, and its own security-key page when your security key is your second step."
+msgstr "**Bitwarden**, quand vous déverrouillez votre coffre : votre serveur Bitwarden, avec votre compte, et sa propre page de clé de sécurité quand votre clé de sécurité est votre deuxième étape."
+
+#. item
+#: docs/privacy.md:147
+msgid "**The sites you pin**, as any browser: each is also asked for its own icon, about once a week."
+msgstr "**Les sites que vous épinglez**, comme dans tout navigateur : chacun reçoit aussi une demande pour sa propre icône, environ une fois par semaine."
+
+#. item
+#: docs/privacy.md:148
+msgid "**Antivirus signatures**, once a day, on Linux and macOS, only when your system keeps none of its own."
+msgstr "**Les signatures antivirus**, une fois par jour, sous Linux et macOS, seulement quand votre système n’en tient aucune à jour lui-même."
+
+#. paragraph
+#: docs/privacy.md:150
+msgid "On a phone or a tablet, if you give Sioul Android's notification access, it reads the notifications of the apps you let it see, on that device, to hold them until their time; it keeps none of their words and sends nothing of them anywhere ([Settings](guide/settings.md#this-phone)), with one exception, which you choose: if you turn on **Messages from your phone** in your sharing, the phone sends your other devices the messages its notifications bring, for the apps you choose (its SMS app unless you say otherwise): who wrote, when, and the words, or only who and when. They are encrypted with your passphrase before they leave the phone, pass only through your own sharing folder or server, and are kept a week. A reply you write to one of them on a computer goes to the phone the same way, encrypted, naming the computer that wrote it, and the phone, which takes replies only from a device your sharing counts, hands it to that notification's own Reply; the replies are kept a week, sealed, and what became of each comes back without its words. Never a code, a picture, a blocked sender's message, nor a notification its app keeps secret ([What reaches you](guide/notifications.md#messages-on-your-computers))."
+msgstr "Sur un téléphone ou une tablette, si vous donnez à Sioul l’accès aux notifications d’Android, il lit les notifications des applications que vous le laissez voir, sur cet appareil, pour les retenir jusqu’à leur heure ; il ne garde aucun de leurs mots et n’en envoie rien nulle part ([Paramètres](guide/settings.md#this-phone)), à une exception près, que vous choisissez : si vous activez **Messages de votre téléphone** dans votre partage, le téléphone envoie à vos autres appareils les messages qu’apportent ses notifications, pour les applications que vous choisissez (son application de SMS, sauf avis contraire) : qui a écrit, quand, et les mots, ou seulement qui et quand. Ils sont chiffrés avec votre phrase de passe avant de quitter le téléphone, ne passent que par votre propre dossier ou serveur de partage, et sont gardés une semaine. Une réponse que vous écrivez à l’un d’eux sur un ordinateur va au téléphone de la même façon, chiffrée, en nommant l’ordinateur qui l’a écrite, et le téléphone, qui ne prend de réponses que d’un appareil que votre partage compte, la confie à la réponse de cette notification ; les réponses sont gardées une semaine, scellées, et ce qu’est devenue chacune revient sans ses mots. Jamais un code, une image, le message d’un expéditeur bloqué, ni une notification que son application garde secrète ([Ce qui vous joint](guide/notifications.md#messages-on-your-computers))."
+
+#. paragraph
+#: docs/privacy.md:152
+msgid "On a phone, if you allow Sioul to read and send texts (Settings ▸ Devices ▸ this phone's card ▸ Texts) and turn on **Texts** in your sharing, the phone sends your other devices all its texts, with the pictures, sounds and videos of its multimedia messages, encrypted with your passphrase before they leave the phone, and kept encrypted on each device that receives them, as an archive that only grows (a text deleted on your phone stays, marked so); a text you write on a computer travels the same way to the phone, which sends it through your carrier. So do the pictures, videos, sounds and contact cards you attach there, as one multimedia message: a picture is written again on the computer before it leaves, from its pixels alone, without its GPS position, its camera, its time or any other detail of its file, and never under its file's name; an animated GIF keeps its frames alone; a video, a sound or a card goes as it is, with whatever its file holds ([Privacy and security](guide/privacy-security.md#pictures-sent-by-text)). They pass only through your own sharing folder or server, never another service. Sioul never becomes your SMS app, never marks a text as read and never deletes one ([Texts](guide/texts.md))."
+msgstr "Sur un téléphone, si vous autorisez Sioul à lire et envoyer des SMS (Paramètres ▸ Appareils ▸ la carte de ce téléphone ▸ SMS) et activez **SMS** dans votre partage, le téléphone envoie à vos autres appareils tous ses SMS, avec les images, sons et vidéos de ses messages multimédias, chiffrés avec votre phrase de passe avant de quitter le téléphone, et gardés chiffrés sur chaque appareil qui les reçoit, comme une archive qui ne fait que grandir (un SMS effacé sur votre téléphone reste, marqué comme tel) ; un SMS que vous écrivez sur un ordinateur fait le même chemin jusqu’au téléphone, qui l’envoie par votre opérateur. De même pour les images, vidéos, sons et fiches de contact que vous y joignez, en un seul message multimédia : une image est réécrite sur l’ordinateur avant de partir, depuis ses seuls pixels, sans sa position GPS, son appareil, son heure ni aucun autre détail de son fichier, et jamais sous le nom de son fichier ; un GIF animé ne garde que ses images ; une vidéo, un son ou une fiche part tel quel, avec tout ce que son fichier contient ([Vie privée et sécurité](guide/privacy-security.md#pictures-sent-by-text)). Ils ne passent que par votre propre dossier ou serveur de partage, jamais par un autre service. Sioul ne devient jamais votre application de SMS, ne marque jamais un SMS comme lu et n’en efface aucun ([Les SMS](guide/texts.md))."
+
+#. paragraph
+#: docs/privacy.md:154
+msgid "On a phone, if you make Sioul Android's caller ID & spam app, Android shows it each call's number before the phone rings; Sioul decides there, on the phone, and sends no number to any server: no lookup. The list of the calls it screened goes to your other devices only, encrypted with your passphrase, while your sharing's part **Calls** is on. A phone's own number, when Android gives it with the permissions Sioul holds for your texts or when you type it on the phone's card, goes the same way, to your own devices only: in what that phone says of itself, and with your settings ([Calls](guide/calls.md#several-phones)). It never answers, records or listens to a call ([Calls](guide/calls.md))."
+msgstr "Sur un téléphone, si vous faites de Sioul l’appli numéro de l’appelant et spam d’Android, Android lui montre le numéro de chaque appel avant que le téléphone sonne ; Sioul décide là, sur le téléphone, et n’envoie aucun numéro à aucun serveur : aucune recherche. La liste des appels qu’il a filtrés ne va qu’à vos autres appareils, chiffrée avec votre phrase de passe, tant que la partie **Appels** de votre partage est activée. Le numéro d’un téléphone, quand Android le donne avec les autorisations que Sioul tient pour vos SMS ou quand vous le tapez sur la carte du téléphone, va de même, à vos seuls appareils : dans ce que ce téléphone dit de lui-même, et avec vos réglages ([Les appels](guide/calls.md#several-phones)). Il ne décroche jamais, n’enregistre jamais un appel et n’écoute jamais ([Les appels](guide/calls.md))."
+
+#. paragraph
+#: docs/privacy.md:156
+msgid "**Your own spam filter**, on each of your devices, phones and tablets included. Each device judges the strangers' mail it fetches with the filter's table it holds, and moves or flags it as you chose; each also learns on its own: the first time when you ask (**Train now**), then again by itself once a week, while that device charges and is idle, unless you turn off **Train here, once a week, while this device charges and is idle** on it. A computer trains by itself while Sioul runs on it; a phone or a tablet in its background step, which runs while it shares with your other devices and **Keep this phone in step in the background** is on (**Keep this tablet in step in the background** on a tablet). To learn, Sioul reads from your mail provider, without changing anything there, the messages of every folder but the trash, drafts and sent mail (from Gmail's All Mail, only the archived mail that no other folder holds, never your own messages), and keeps on that device, for each message, its headers, the names and types of its parts and the start of its text, never the attachments themselves, with the language model it learns. To check each sender as it checks the mail it stores, it also reads each message of up to 2 MB whole, in memory only, keeps only the results of the checks, and asks your system's DNS about the senders' domains. What it keeps and the language model stay on that device, and Sioul sends them nowhere: for training, it talks only to your own mail providers, to read, and to your system's DNS; training by itself downloads on any network, unless you choose **Only on Wi-Fi or another unmetered network** on that device. To train by itself, it asks the device itself whether it is on mains power, saving power, idle or locked (a phone or a tablet: its screen off), whether its network is metered, and its battery's temperature, and keeps none of it. The result, a table of numbers with no word of your mail in plain text (each word under a hash), stays on the device that made it, as does the table of your mail's topics learned beside it; if you share between your devices with the part **Spam filter** on, the newest of these tables goes, encrypted with your passphrase, only to a device of yours that does not learn itself (an older Sioul, a new device not trained yet, one whose training is turned off or was stopped for running past 30 minutes). What you said is spam or not on each device (which message, where and when; never a word of it) goes to your other devices the same way, so that none flags again what you corrected on another. If you import outside training material on a computer (`sioul spam import`: mail labelled elsewhere, its subjects and texts), it stays there, apart from your mail, never shared, until you remove it. Nothing of it goes to the developer or to any other service. If you connect an AI agent yourself, it can run the filter's own tools, which report its numbers and list its worst mistakes by sender and subject, with codes and account numbers masked; the company behind the agent then receives what it reads, unless you keep those tools from it ([Using an AI agent](guide/ai-agent.md#the-spam-filters-tools)). It learns from your mail only: never from data received from Google ([Privacy and security](guide/privacy-security.md#your-own-spam-filter)). Under **Train now**, a sentence names the addresses it learns from: pressing it is your consent, for each, as Microsoft's terms ask for a Microsoft address. Each device keeps the list of the addresses named at your last press there, and learns from a Microsoft address, by itself or for an AI agent, only when it is on that list; from a work or school Microsoft address, never."
+msgstr "**Votre propre filtre à indésirables**, sur chacun de vos appareils, téléphones et tablettes compris. Chaque appareil juge les courriels d’inconnus qu’il relève avec la table du filtre qu’il détient, et les déplace ou les signale comme vous l’avez choisi ; chacun apprend aussi de son côté : la première fois quand vous le demandez (**Entraîner maintenant**), puis de lui-même une fois par semaine, pendant que cet appareil charge et reste inactif, sauf si vous y désactivez **Apprendre ici, une fois par semaine, pendant que cet appareil charge et reste inactif**. Un ordinateur apprend de lui-même pendant que Sioul y tourne ; un téléphone ou une tablette, dans son étape d’arrière-plan, qui tourne tant qu’il partage avec vos autres appareils et que **Garder ce téléphone à jour en arrière-plan** est activé (**Garder cette tablette à jour en arrière-plan** sur une tablette). Pour apprendre, Sioul lit chez votre fournisseur de courriel, sans rien y changer, les courriels de chaque dossier sauf la corbeille, les brouillons et les envoyés (dans « Tous les messages » de Gmail, seulement les courriels archivés qu’aucun autre dossier ne contient, jamais vos propres courriels), et garde sur cet appareil, pour chaque courriel, ses en-têtes, le nom et le type de ses parties et le début de son texte, jamais les pièces jointes elles-mêmes, avec le modèle de langue qu’il apprend. Pour vérifier chaque expéditeur comme il vérifie les courriels qu’il garde, il lit aussi chaque courriel de 2 Mo au plus en entier, en mémoire seulement, ne garde que les résultats des vérifications, et interroge le DNS de votre système sur les domaines des expéditeurs. Ce qu’il garde et le modèle de langue restent sur cet appareil, et Sioul ne les envoie nulle part : pour l’apprentissage, il ne parle qu’à vos propres fournisseurs de courriel, pour lire, et au DNS de votre système ; l’apprentissage de lui-même télécharge sur tout réseau, sauf si vous choisissez **Seulement en Wi-Fi ou sur un autre réseau non limité** sur cet appareil. Pour apprendre de lui-même, il demande à l’appareil lui-même s’il est sur secteur, s’il économise l’énergie, s’il est inactif ou verrouillé (un téléphone ou une tablette : son écran éteint), si son réseau est limité, et la température de sa batterie, et n’en garde rien. Le résultat, une table de nombres sans aucun mot de vos courriels en clair (chaque mot sous une empreinte), reste sur l’appareil qui l’a faite, comme la table des thèmes de vos courriels apprise à côté d’elle ; si vous partagez entre vos appareils avec la partie **Filtre à indésirables** activée, la plus récente de ces tables ne va, chiffrée avec votre phrase de passe, qu’à un appareil à vous qui n’apprend pas lui-même (un Sioul plus ancien, un nouvel appareil qui n’a pas encore appris, un appareil dont l’apprentissage est désactivé ou a été arrêté pour avoir duré plus de 30 minutes). Ce que vous avez dit indésirable ou pas sur chaque appareil (quel courriel, où et quand ; jamais un mot de lui) va à vos autres appareils de la même façon, pour qu’aucun ne signale à nouveau ce que vous avez corrigé sur un autre. Si vous importez un apport extérieur pour l’apprentissage sur un ordinateur (`sioul spam import` : des courriels étiquetés ailleurs, leurs objets et leurs textes), il y reste, à part de vos courriels, jamais partagé, jusqu’à ce que vous le retiriez. Rien n’en va au développeur ni à aucun autre service. Si vous connectez vous-même un agent d’IA, il peut se servir des outils du filtre, qui en donnent les chiffres et listent ses pires erreurs par expéditeur et par objet, les codes et les numéros de compte masqués ; l’entreprise derrière l’agent reçoit alors ce qu’il lit, sauf si vous gardez ces outils loin de lui ([Avec un agent d’IA](guide/ai-agent.md#the-spam-filters-tools)). Il n’apprend que de vos courriels : jamais des données reçues de Google ([Vie privée et sécurité](guide/privacy-security.md#your-own-spam-filter)). Sous **Entraîner maintenant**, une phrase nomme les adresses dont il apprend : l’appuyer est votre accord, pour chacune, comme les conditions de Microsoft le demandent pour une adresse Microsoft. Chaque appareil garde la liste des adresses nommées lors de votre dernier appui sur lui, et n’apprend d’une adresse Microsoft, de lui-même ou pour un agent d’IA, que si elle y figure ; d’une adresse Microsoft professionnelle ou scolaire, jamais."
+
+#. paragraph
+#: docs/privacy.md:158
+msgid "The complete list, with when each happens: [Privacy and security](guide/privacy-security.md#what-leaves-your-computer-and-when)."
+msgstr "La liste complète, avec le moment où chaque chose se produit : [Vie privée et sécurité](guide/privacy-security.md#what-leaves-your-computer-and-when)."
+
+#. paragraph
+#: docs/privacy.md:160
+msgid "Sioul has no analytics, no advertising, no tracking, and no crash reports."
+msgstr "Sioul n’a ni mesure d’audience, ni publicité, ni pistage, ni rapports de plantage."
+
+#. heading
+#: docs/privacy.md:162
+msgid "Security"
+msgstr "Sécurité"
+
+#. paragraph
+#: docs/privacy.md:164
+msgid "Connections to Google and Microsoft use HTTPS. Each sign-in follows the provider's guidance for installed applications: its page opens in your browser, and Sioul receives the answer on your own device only (a loopback address), checked with PKCE and a state value. With Microsoft, Sioul holds no secret at all, and its tokens go to Microsoft's sign-in service and to Microsoft's own mail servers, named exactly, never elsewhere. A Nextcloud's sign-in follows its own login flow: its page opens in your browser, and Sioul asks that server alone for the result; an answer that names another server is refused, and nothing of it is kept. Passwords and tokens are kept in your system's keyring. What you share between your devices is encrypted on your device before it leaves it."
+msgstr "Les connexions à Google et à Microsoft passent par HTTPS. Chaque connexion au compte suit les recommandations du fournisseur pour les applications installées : sa page s’ouvre dans votre navigateur, et Sioul reçoit la réponse sur votre propre appareil seulement (une adresse de bouclage), vérifiée avec PKCE et une valeur d’état. Avec Microsoft, Sioul ne détient aucun secret, et ses jetons ne vont qu’au service de connexion de Microsoft et aux serveurs de courriel de Microsoft lui-même, nommés exactement, jamais ailleurs. La connexion à un Nextcloud suit sa propre façon de faire : sa page s’ouvre dans votre navigateur, et Sioul demande le résultat à ce seul serveur ; une réponse qui nomme un autre serveur est refusée, et rien n’en est gardé. Les mots de passe et les jetons sont gardés dans le trousseau de votre système. Ce que vous partagez entre vos appareils est chiffré sur votre appareil avant de le quitter."
+
+#. heading
+#: docs/privacy.md:166
+msgid "This website"
+msgstr "Ce site"
+
+#. paragraph
+#: docs/privacy.md:168
+msgid "This website has no analytics, no advertising and no cookies, and loads nothing from other sites. It is hosted by GitHub Pages, which keeps its own server logs under [GitHub's privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement)."
+msgstr "Ce site n’a ni mesure d’audience, ni publicité, ni cookies, et ne charge rien depuis d’autres sites. Il est hébergé par GitHub Pages, qui garde ses propres journaux de serveur selon la [déclaration de confidentialité de GitHub (en anglais)](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement)."
+
+#. heading
+#: docs/privacy.md:170
+msgid "Changes to this policy"
+msgstr "Modifications de cette politique"
+
+#. paragraph
+#: docs/privacy.md:172
+msgid "Any change is published on this page, with a new date. The history of this page is public, in Sioul's repository."
+msgstr "Toute modification est publiée sur cette page, avec une nouvelle date. L’historique de cette page est public, dans le dépôt de Sioul."
+
+#. heading
+#: docs/privacy.md:174
+msgid "Contact"
+msgstr "Contact"
+
+#. paragraph
+#: docs/privacy.md:176
+msgid "Questions about this policy, or about your data: [GitHub issues](https://github.com/aurelienpierre/sioul/issues)."
+msgstr "Pour toute question sur cette politique, ou sur vos données : [tickets GitHub](https://github.com/aurelienpierre/sioul/issues)."
+
+#. paragraph
+#: docs/privacy.md:178
+msgid "The developer holds none of your data, so there is nothing of yours to ask the developer for, correct or delete: everything Sioul keeps is on your device and in your own accounts, where you can read it, change it or delete it."
+msgstr "Le développeur ne détient aucune de vos données : il n’y a donc rien de vous à lui demander, à faire corriger ou à faire supprimer. Tout ce que Sioul garde est sur votre appareil et dans vos propres comptes, où vous pouvez le lire, le modifier ou le supprimer."

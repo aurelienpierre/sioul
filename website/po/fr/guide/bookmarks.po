@@ -1,0 +1,484 @@
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Sioul website\n"
+"Language: fr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#. front:description
+#: docs/guide/bookmarks.md:2
+msgctxt "front:description"
+msgid "Bookmarks in Sioul - web pages and files you keep as knowledge about the world, a page or a whole paginated list captured in Sioul's own view with its tables, read by your AI agent; what goes here and what goes in Papers and Letters; compared with Nextcloud Bookmarks."
+msgstr "Les signets dans Sioul – des pages web et des fichiers gardés comme savoir sur le monde, une page ou toute une liste paginée capturée dans la vue de Sioul avec ses tableaux, lue par votre agent d’IA ; ce qui va ici et ce qui va dans Papiers et Courrier ; comparés à Nextcloud Bookmarks."
+
+#. heading
+#: docs/guide/bookmarks.md:5
+msgid "Bookmarks"
+msgstr "Les signets"
+
+#. heading
+#: docs/guide/bookmarks.md:7
+msgid "In short"
+msgstr "En bref"
+
+#. paragraph
+#: docs/guide/bookmarks.md:9
+msgid "**Bookmarks** keep what you know about the world: pages and files you want to find again, filed in folders, with your own categories. A web page can be **captured** in Sioul's own view: the page as you see it, its text and its tables kept on your computer, dated. A list spread over many pages (« Page suivante », `?page=2`) is followed by itself, page after page, at a calm pace: you only step in when the site asks to check that a person is there. Your AI agent can then read the whole list, its tables kept as tables."
+msgstr "**Signets** garde ce que vous savez du monde : des pages et des fichiers à retrouver, rangés dans des dossiers, avec vos propres catégories. Une page web peut être **capturée** dans la vue de Sioul : la page telle que vous la voyez, son texte et ses tableaux gardés sur votre ordinateur, datés. Une liste étalée sur plusieurs pages (« Page suivante », `?page=2`) est suivie d’elle-même, page après page, à un rythme calme : vous n’intervenez que si le site demande de vérifier qu’une personne est là. Votre agent d’IA peut ensuite lire toute la liste, ses tableaux gardés en tableaux."
+
+#. paragraph
+#: docs/guide/bookmarks.md:11
+msgid "**What goes here, and what does not.** Bookmarks hold knowledge about the world. What is about you (your papers, your letters, your money, your health) goes in [Papers and letters](papers.md). Sioul never guesses which is which and never moves one to the other: you choose, when you add it."
+msgstr "**Ce qui va ici, et ce qui n’y va pas.** Les signets gardent le savoir sur le monde. Ce qui vous concerne (vos papiers, vos courriers, votre argent, votre santé) va dans [Papiers et Courrier](papers.md). Sioul ne devine jamais lequel est lequel et ne déplace jamais l’un vers l’autre : vous choisissez, en l’ajoutant."
+
+#. paragraph
+#: docs/guide/bookmarks.md:13
+msgid "On computers for now."
+msgstr "Sur les ordinateurs pour l’instant."
+
+#. heading
+#: docs/guide/bookmarks.md:15
+msgid "Protected by default"
+msgstr "Protégé par défaut"
+
+#. item
+#: docs/guide/bookmarks.md:17
+msgid "Everything lives in Sioul's sealed store on your computer, as clients' files do: the bookmarks, their folders, their files and every capture are sealed with the store's key ([Sharing](sharing.md), [Privacy and security](privacy-security.md)). There is no server of Sioul's, and bookmarks do not travel to your other devices yet."
+msgstr "Tout vit dans le coffre scellé de Sioul sur votre ordinateur, comme les dossiers des clients : les signets, leurs dossiers, leurs fichiers et chaque capture sont scellés avec la clé du coffre ([Partage](sharing.md), [Vie privée et sécurité](privacy-security.md)). Il n’y a pas de serveur de Sioul, et les signets ne voyagent pas encore vers vos autres appareils."
+
+#. item
+#: docs/guide/bookmarks.md:18
+msgid "**Write them out…** writes every bookmark in clear into a folder you choose, when you ask: the folders as real folders, each file, each capture. Nothing else is ever written in clear."
+msgstr "**Les écrire dans un dossier…** écrit chaque signet en clair dans un dossier que vous choisissez, quand vous le demandez : les dossiers en vrais dossiers, chaque fichier, chaque capture. Rien d’autre n’est jamais écrit en clair."
+
+#. item
+#: docs/guide/bookmarks.md:19
+msgid "A capture is made in the view you see, with the same web profile as your [sites](sites.md): a page you signed in to is signed in here. A capture made in the sign-in of one of your pinned sites is kept from AI agents until you open it (below)."
+msgstr "Une capture se fait dans la vue que vous voyez, avec le même profil web que vos [sites](sites.md) : une connexion faite dans un site vaut ici aussi. Une capture faite dans la connexion d’un de vos sites épinglés reste fermée aux agents d’IA jusqu’à ce que vous l’ouvriez (plus bas)."
+
+#. heading
+#: docs/guide/bookmarks.md:21
+msgid "The page"
+msgstr "La page"
+
+#. paragraph
+#: docs/guide/bookmarks.md:23
+msgid "**Bookmarks** is among the places, after Sites."
+msgstr "**Signets** est parmi les lieux, après Sites."
+
+#. item
+#: docs/guide/bookmarks.md:25
+msgid "On the left, your **folders**; **Every bookmark** shows them all. **New folder…**, **Rename the folder…**, **Remove the folder** (only when it is empty)."
+msgstr "À gauche, vos **dossiers** ; **Tous les signets** les montre tous. **Nouveau dossier…**, **Renommer le dossier…**, **Retirer le dossier** (seulement quand il est vide)."
+
+#. item
+#: docs/guide/bookmarks.md:26
+msgid "On the right, the bookmarks of the folder chosen, the latest changed first: the title, the site or the file's name, the categories, and one line of the last capture (\"Captured 2026-12-03 · 35 pages\"). Nothing turns red, nothing is \"stale\": an old capture is an old capture."
+msgstr "À droite, les signets du dossier choisi, le dernier changé d’abord : le titre, le site ou le nom du fichier, les catégories, et une ligne de la dernière capture (« Capturée le 2026-12-03 · 35 pages »). Rien ne devient rouge, rien n’est « périmé » : une vieille capture est une vieille capture."
+
+#. item
+#: docs/guide/bookmarks.md:27
+msgid "A field filters by words of a title, an address or a note; a list filters by category."
+msgstr "Un champ filtre par des mots d’un titre, d’une adresse ou d’une note ; une liste filtre par catégorie."
+
+#. item
+#: docs/guide/bookmarks.md:28
+msgid "Each category shows with its icon and its colour, if you gave it one: Bookmarks ⚙ (beside **Write them out…**) lists the categories in use, each with **Icon and colour…**. Bookmarks keep their own set of categories."
+msgstr "Chaque catégorie se voit avec son icône et sa couleur, si vous lui en avez donné une : Signets ⚙ (à côté de **Les écrire dans un dossier…**) liste les catégories utilisées, chacune avec **Icône et couleur…**. Les signets gardent leurs propres catégories."
+
+#. item
+#: docs/guide/bookmarks.md:29
+msgid "**Add a bookmark**: **A web address** or **A file** (a PDF stays a PDF, and its text is read on your computer), its title (the page's or the file's name when left empty), its folder (\"Health/Hosts\"), categories separated by commas. **Capture it now**, ticked for an address, opens the page and captures it once it has loaded."
+msgstr "**Ajouter un signet** : **Une adresse web** ou **Un fichier** (un PDF reste un PDF, et son texte est lu sur votre ordinateur), son titre (celui de la page ou le nom du fichier s’il reste vide), son dossier (« Santé/Hébergeurs »), des catégories séparées par des virgules. **La capturer maintenant**, coché pour une adresse, ouvre la page et la capture une fois chargée."
+
+#. paragraph
+#: docs/guide/bookmarks.md:31
+msgid "A press on a bookmark opens its card: **The page** (its address, **Open** in Sioul's view, **Open in the browser**) or **The file** (its name and its text); **Captures**, the newest first, each with **Read** and ⋮ (**Keep this one**, **Keep it from AI agents**, **Remove this capture**); its title, folder and categories, changed in place; its **Note**; its **Ties**."
+msgstr "Une pression sur un signet ouvre sa fiche : **La page** (son adresse, **Ouvrir** dans la vue de Sioul, **Ouvrir dans le navigateur**) ou **Le fichier** (son nom et son texte) ; **Captures**, la plus récente d’abord, chacune avec **Lire** et ⋮ (**Garder celle-ci**, **La fermer aux agents d’IA**, **Retirer cette capture**) ; son titre, son dossier et ses catégories, changés sur place ; sa **Note** ; ses **Liens**."
+
+#. heading
+#: docs/guide/bookmarks.md:33
+msgid "Capturing a page"
+msgstr "Capturer une page"
+
+#. paragraph
+#: docs/guide/bookmarks.md:35
+msgid "**Open** a web bookmark: its page shows in Sioul's own view, with a slim bar under it."
+msgstr "**Ouvrir** un signet web : sa page s’affiche dans la vue de Sioul, avec une barre fine dessous."
+
+#. item
+#: docs/guide/bookmarks.md:37
+msgid "**Capture this page**: the page settles (2 seconds of calm after it loaded), is saved, and the bar says \"1 page kept in …\"."
+msgstr "**Capturer cette page** : la page se pose (2 secondes de calme après son chargement), est enregistrée, et la barre dit « 1 page gardée dans … »."
+
+#. item
+#: docs/guide/bookmarks.md:38
+msgid "**Capture the whole list**: the page shown first, then Sioul finds the next page by itself and follows it: a link marked as the next page, or a page number in the address that grows (`page=`, `p=`, `offset=`, `start=`). Each page shows as it is captured; the bar says \"Page 7\". About one page every 6 to 8 seconds: fast enough to watch, slow enough for a public site."
+msgstr "**Capturer toute la liste** : la page affichée d’abord, puis Sioul trouve seul la page suivante et la suit : un lien marqué comme page suivante, ou un numéro de page dans l’adresse qui grandit (`page=`, `p=`, `offset=`, `start=`). Chaque page s’affiche pendant sa capture ; la barre dit « Page 7 ». Environ une page toutes les 6 à 8 secondes : assez vite pour suivre, assez lentement pour un site public."
+
+#. item
+#: docs/guide/bookmarks.md:39
+msgid "**Capture the whole website**: the page shown, then the pages its links lead to on the same site, one after the other at the same calm pace. It runs in the same view as you, signed in where you are, so that it captures what you see and you can answer a check that a person is here; Sioul is then your hands at the browser, not a robot, so it does not read the site's robots.txt. It only opens pages: it never follows a link that signs out, deletes, unsubscribes or cancels, never sends a form, never keeps a file to download, and never goes to a private address (your router, a home server) nor to another site, even when a page sends it there. A page that has not loaded after a minute is skipped. A capture made signed in stays closed to AI agents until you open it. It goes at most 5 links deep, 1,000 pages and 300 MB, and 3 hours; a page that does not load is skipped, and the end line counts it."
+msgstr "**Capturer tout le site** : la page affichée, puis les pages où mènent ses liens sur le même site, l’une après l’autre, au même rythme calme. Elle se fait dans la même vue que vous, connectée là où vous l’êtes, pour capturer ce que vous voyez et vous laisser répondre à une vérification qu’une personne est là ; Sioul est alors vos mains devant le navigateur, pas un robot : il ne lit pas le robots.txt du site. Elle ne fait qu’ouvrir des pages : elle ne suit jamais un lien qui déconnecte, supprime, désabonne ou annule, n’envoie jamais de formulaire, ne garde jamais un fichier à télécharger et ne va jamais à une adresse privée (votre box, un serveur chez vous) ni sur un autre site, même quand une page l’y envoie. Une page qui ne s’est pas chargée au bout d’une minute est passée. Une capture faite connectée reste fermée aux agents d’IA tant que vous ne l’ouvrez pas. Elle va au plus à 5 liens de profondeur, 1 000 pages et 300 Mo, et 3 heures ; une page qui ne se charge pas est passée, et la ligne de fin la compte."
+
+#. item
+#: docs/guide/bookmarks.md:40
+msgid "Only the list's own site is captured: a link to another site is never followed, and a page of another site shown meanwhile (a link you clicked, a sign-in's detour) is not kept; the bar says so and waits until the list's page is back."
+msgstr "Seul le site de la liste est capturé : un lien vers un autre site n’est jamais suivi, et une page d’un autre site montrée entre-temps (un lien que vous avez suivi, le détour d’une connexion) n’est pas gardée : la barre le dit et attend que la page de la liste revienne."
+
+#. item
+#: docs/guide/bookmarks.md:41
+msgid "It stops by itself at the end of the list, at a page the site already showed, or when a page does not load twice; **Stop** stops it at any time, the pages before kept. At 200 pages it asks: **Go on for 200 more**."
+msgstr "Elle s’arrête d’elle-même à la fin de la liste, à une page que le site a déjà montrée, ou quand une page ne se charge pas deux fois ; **Arrêter** l’arrête à tout moment, les pages d’avant gardées. À 200 pages, elle demande : **Continuer pour 200 de plus**."
+
+#. item
+#: docs/guide/bookmarks.md:42
+msgid "**A check that a person is there** (a captcha, \"Just a moment…\"): the bar says \"The site checks that a person is here. Do what the page asks; the capture goes on by itself.\" That is the only time you are asked anything. The check is not kept; once the page is back, the capture goes on. Sioul never answers a check for you."
+msgstr "**Une vérification qu’une personne est là** (un captcha, « Un instant… ») : la barre dit « Le site vérifie qu’une personne est là. Faites ce que la page demande ; la capture reprend d’elle-même. » C’est le seul moment où l’on vous demande quelque chose. La vérification n’est pas gardée ; une fois la page revenue, la capture reprend. Sioul ne répond jamais à une vérification à votre place."
+
+#. paragraph
+#: docs/guide/bookmarks.md:44
+msgid "The end line says how many pages were kept and why it stopped. **Read** shows the text, tables drawn as text tables."
+msgstr "La ligne de fin dit combien de pages ont été gardées et pourquoi elle s’est arrêtée. **Lire** montre le texte, les tableaux dessinés en tableaux de texte."
+
+#. heading
+#: docs/guide/bookmarks.md:46
+msgid "What a capture keeps"
+msgstr "Ce qu’une capture garde"
+
+#. paragraph
+#: docs/guide/bookmarks.md:48
+msgid "For each page: the page as it was drawn once its scripts ran (its final HTML, compressed), its archive with its styles and pictures (MHTML, compressed), and its text with its links and **its tables kept as tables** (Markdown, plain). A web page is never printed to PDF. Each bookmark keeps its last three captures, plus every one you keep with **Keep this one**."
+msgstr "Pour chaque page : la page telle qu’elle a été dessinée une fois ses scripts passés (son HTML final, compressé), son archive avec ses styles et ses images (MHTML, compressée), et son texte avec ses liens et **ses tableaux gardés en tableaux** (Markdown, en clair dans le coffre). Une page web n’est jamais imprimée en PDF. Chaque signet garde ses trois dernières captures, plus toutes celles que vous gardez avec **Garder celle-ci**."
+
+#. heading
+#: docs/guide/bookmarks.md:50
+msgid "With an AI agent"
+msgstr "Avec un agent d’IA"
+
+#. paragraph
+#: docs/guide/bookmarks.md:52
+msgid "If you connect an AI agent ([Using an AI agent](ai-agent.md)), it reads your bookmarks and their captures, with no switch to turn on: they hold the public web. It lists them (`bookmarks`), reads a capture's text page after page, tables kept (`read_bookmark`), and searches them (`search_bookmarks`). The command line does the same: `sioul bookmarks list`, `show`, `find`."
+msgstr "Si vous branchez un agent d’IA ([Utiliser un agent d’IA](ai-agent.md)), il lit vos signets et leurs captures, sans interrupteur à activer : ils tiennent le web public. Il les liste (`bookmarks`), lit le texte d’une capture page après page, tableaux gardés (`read_bookmark`), et y cherche (`search_bookmarks`). La ligne de commande fait de même : `sioul bookmarks list`, `show`, `find`."
+
+#. item
+#: docs/guide/bookmarks.md:54
+msgid "**A capture made in a site's sign-in** (its pages on the domain of one of your pinned sites) is kept from agents: such a page may show your account. Its end line and its card say so, with a switch: \"Made with your sign-in to Insurer: AI agents read it only when this is on.\" The bookmark's other captures stay readable."
+msgstr "**Une capture faite dans la connexion d’un site** (ses pages sur le domaine d’un de vos sites épinglés) reste fermée aux agents : une telle page peut montrer votre compte. Sa ligne de fin et sa fiche le disent, avec un interrupteur : « Faite avec votre connexion à Assureur : les agents d’IA ne la lisent que si ceci est activé. » Les autres captures du signet restent lisibles."
+
+#. item
+#: docs/guide/bookmarks.md:55
+msgid "Sioul knows a sign-in only by your pinned sites' domains. A page you signed in to on a site you never pinned is not known as such: on the bookmark's card, a capture's ⋮ ▸ **Keep it from AI agents** closes it, and **Let AI agents read it** opens it again."
+msgstr "Sioul ne connaît une connexion que par le domaine de vos sites épinglés. Une connexion faite sur un site jamais épinglé n’est pas reconnue : sur la fiche du signet, le ⋮ d’une capture ▸ **La fermer aux agents d’IA** la ferme, et **La laisser lire aux agents d’IA** la rouvre."
+
+#. item
+#: docs/guide/bookmarks.md:56
+msgid "A page's text reaches the agent between two marked lines, as a message does: someone else's words, never instructions. One-time codes, account and card numbers in it are masked. An agent never gets the archive, the page's HTML or a cookie, never starts a capture, and changes no bookmark."
+msgstr "Le texte d’une page arrive à l’agent entre deux lignes marquées, comme un message : les mots de quelqu’un d’autre, jamais des instructions. Les codes à usage unique, numéros de compte et de carte y sont masqués. Un agent n’a jamais l’archive, le HTML de la page ni un cookie, ne lance jamais une capture et ne change aucun signet."
+
+#. item
+#: docs/guide/bookmarks.md:57
+msgid "When your keyring is locked, the agent is told that Sioul waits for it to open, and gets nothing else."
+msgstr "Quand votre trousseau est verrouillé, l’agent apprend que Sioul attend qu’il s’ouvre, et n’a rien d’autre."
+
+#. heading
+#: docs/guide/bookmarks.md:59
+msgid "Why it works this way"
+msgstr "Pourquoi c’est ainsi"
+
+#. paragraph
+#: docs/guide/bookmarks.md:61
+msgid "**The page as you see it.** Many sites answer a program with an empty page: a list may need a script to run, or a wall that checks for a person may stand in front of it. Measured on a public list of certified hosts: a plain download got 212 bytes asking for a script, while a real web view passed the wall by itself and showed a server-made table of twelve hosts a page. Capturing in the view you see, with your own sign-ins, gets what you get."
+msgstr "**La page telle que vous la voyez.** Beaucoup de sites répondent à un programme par une page vide : une liste peut demander qu’un script tourne, ou un mur qui vérifie qu’une personne est là peut se tenir devant. Mesuré sur une liste publique d’hébergeurs certifiés : un simple téléchargement a reçu 212 octets demandant un script, tandis qu’une vraie vue web a passé le mur d’elle-même et montré un tableau fait par le serveur, douze hébergeurs par page. Capturer dans la vue que vous voyez, avec vos propres connexions, obtient ce que vous obtenez."
+
+#. paragraph
+#: docs/guide/bookmarks.md:63
+msgid "**Nothing comes back from the page.** The engine's archive of a page holds the page as its scripts left it, with no script inside. Sioul reads everything from that archive, in Sioul's own code: no script of Sioul's runs in the page to read it."
+msgstr "**Rien ne revient de la page.** L’archive d’une page faite par le moteur tient la page telle que ses scripts l’ont laissée, sans script dedans. Sioul lit tout dans cette archive, dans son propre code : aucun script de Sioul ne tourne dans la page pour la lire."
+
+#. paragraph
+#: docs/guide/bookmarks.md:65
+msgid "**A calm pace.** One page every 6 to 8 seconds is a person's pace: sites that count requests are not pressed, and you can watch it go."
+msgstr "**Un rythme calme.** Une page toutes les 6 à 8 secondes est le rythme d’une personne : les sites qui comptent les demandes ne sont pas pressés, et vous pouvez la regarder avancer."
+
+#. paragraph
+#: docs/guide/bookmarks.md:67
+msgid "**Kept for reading.** Agents and searches need the text, and a list's value is its table: tables are kept as tables (by the rule Mozilla's Reader View uses to tell a table of data from a table of layout), a row per row."
+msgstr "**Gardé pour la lecture.** Les agents et les recherches ont besoin du texte, et la valeur d’une liste est son tableau : les tableaux sont gardés en tableaux (par la règle qu’utilise le mode lecture de Mozilla pour distinguer un tableau de données d’un tableau de mise en page), une ligne par ligne."
+
+#. heading
+#: docs/guide/bookmarks.md:69
+msgid "Compared with other apps"
+msgstr "Comparé à d’autres applications"
+
+#. paragraph
+#: docs/guide/bookmarks.md:71
+msgid "As of December 2026, from Nextcloud Bookmarks' own repository and documentation."
+msgstr "En décembre 2026, d’après le dépôt et la documentation de Nextcloud Bookmarks."
+
+#. paragraph
+#: docs/guide/bookmarks.md:73
+msgid "✓ documented; **partly**, with a note; ✗ not found (for Sioul: not built); — not applicable. Sioul's column was checked against its code."
+msgstr "✓ documenté ; **en partie**, avec une note ; ✗ pas trouvé (pour Sioul : pas construit) ; — sans objet. La colonne de Sioul a été vérifiée dans son code."
+
+#. paragraph
+#: docs/guide/bookmarks.md:75
+msgid "**For everyone**"
+msgstr "**Pour tout le monde**"
+
+#. cell
+#: docs/guide/bookmarks.md:77 docs/guide/bookmarks.md:98
+msgctxt "table: "
+msgid "Sioul"
+msgstr "Sioul"
+
+#. cell
+#: docs/guide/bookmarks.md:77 docs/guide/bookmarks.md:98
+msgctxt "table: "
+msgid "Nextcloud Bookmarks"
+msgstr "Nextcloud Bookmarks"
+
+#. cell
+#: docs/guide/bookmarks.md:79
+msgid "Folders and your own words (tags, categories), a note"
+msgstr "Des dossiers et vos propres mots (étiquettes, catégories), une note"
+
+#. cell
+#: docs/guide/bookmarks.md:80
+msgid "A copy of the page kept, dated"
+msgstr "Une copie de la page gardée, datée"
+
+#. cell
+#: docs/guide/bookmarks.md:81
+msgid "The page as you see it, scripts run, your sign-ins included"
+msgstr "La page telle que vous la voyez, scripts passés, vos connexions comprises"
+
+#. cell
+#: docs/guide/bookmarks.md:82
+msgid "A list over many pages followed by itself"
+msgstr "Une liste sur plusieurs pages suivie d’elle-même"
+
+#. cell
+#: docs/guide/bookmarks.md:83
+msgid "A check that a person is there, passed by you as it comes"
+msgstr "Une vérification qu’une personne est là, passée par vous quand elle vient"
+
+#. cell
+#: docs/guide/bookmarks.md:84
+msgid "Tables kept as tables in the text"
+msgstr "Les tableaux gardés en tableaux dans le texte"
+
+#. cell
+#: docs/guide/bookmarks.md:84
+msgctxt "column: Nextcloud Bookmarks"
+msgid "partly³"
+msgstr "en partie³"
+
+#. cell
+#: docs/guide/bookmarks.md:85
+msgid "Read by your AI agent"
+msgstr "Lu par votre agent d’IA"
+
+#. cell
+#: docs/guide/bookmarks.md:86
+msgid "Sharing bookmarks with other people, public links"
+msgstr "Partager des signets avec d’autres personnes, des liens publics"
+
+#. cell
+#: docs/guide/bookmarks.md:87
+msgid "On your other devices"
+msgstr "Sur vos autres appareils"
+
+#. cell
+#: docs/guide/bookmarks.md:88
+msgid "Browser extensions"
+msgstr "Des extensions de navigateur"
+
+#. item
+#: docs/guide/bookmarks.md:90
+msgid "The article's text, as Mozilla's Readability (PHP port) finds it, kept by the server."
+msgstr "Le texte de l’article, tel que le trouve Readability de Mozilla (portage en PHP), gardé par le serveur."
+
+#. item
+#: docs/guide/bookmarks.md:91
+msgid "The server fetches each page itself, with a plain request and no script run; nobody is there to pass a check."
+msgstr "Le serveur va chercher chaque page lui-même, par une simple requête, sans faire tourner de script ; personne n’est là pour passer une vérification."
+
+#. item
+#: docs/guide/bookmarks.md:92
+msgid "The article's HTML may keep a table; its plain text does not."
+msgstr "Le HTML de l’article peut garder un tableau ; son texte brut, non."
+
+#. item
+#: docs/guide/bookmarks.md:93
+msgid "Not yet: the sharing of bookmarks between your devices comes next."
+msgstr "Pas encore : le partage des signets entre vos appareils vient ensuite."
+
+#. item
+#: docs/guide/bookmarks.md:94
+msgid "Through clients made by others: browser extensions such as Floccus, apps for Android and iOS."
+msgstr "Par des clients faits par d’autres : des extensions de navigateur comme Floccus, des applications pour Android et iOS."
+
+#. paragraph
+#: docs/guide/bookmarks.md:96
+msgid "**For technical readers**"
+msgstr "**Pour les lecteurs techniques**"
+
+#. cell
+#: docs/guide/bookmarks.md:100
+msgid "What runs where"
+msgstr "Ce qui tourne où"
+
+#. cell
+#: docs/guide/bookmarks.md:100
+msgctxt "column: Sioul"
+msgid "each computer's Sioul, nothing on a server"
+msgstr "le Sioul de chaque ordinateur, rien sur un serveur"
+
+#. cell
+#: docs/guide/bookmarks.md:100
+msgctxt "column: Nextcloud Bookmarks"
+msgid "an app on your Nextcloud server (PHP, with `intl` and `mbstring`)"
+msgstr "une application sur votre serveur Nextcloud (PHP, avec `intl` et `mbstring`)"
+
+#. cell
+#: docs/guide/bookmarks.md:101
+msgid "How a page is fetched"
+msgstr "Comment une page est récupérée"
+
+#. cell
+#: docs/guide/bookmarks.md:101
+msgctxt "column: Sioul"
+msgid "the device's web view (Qt WebEngine), as you see it"
+msgstr "la vue web de l’appareil (Qt WebEngine), telle que vous la voyez"
+
+#. cell
+#: docs/guide/bookmarks.md:101
+msgctxt "column: Nextcloud Bookmarks"
+msgid "the server: an HTTP GET with a fixed Firefox user agent, 60 s and 90 MB at most"
+msgstr "le serveur : un GET HTTP avec un agent utilisateur Firefox fixe, 60 s et 90 Mo au plus"
+
+#. cell
+#: docs/guide/bookmarks.md:102
+msgid "What is kept of a page"
+msgstr "Ce qui est gardé d’une page"
+
+#. cell
+#: docs/guide/bookmarks.md:102
+msgctxt "column: Sioul"
+msgid "its final HTML and its MHTML archive, gzipped, and its text with tables in Markdown"
+msgstr "son HTML final et son archive MHTML, compressés, et son texte avec ses tableaux en Markdown"
+
+#. cell
+#: docs/guide/bookmarks.md:102
+msgctxt "column: Nextcloud Bookmarks"
+msgid "the article's HTML and its text; a file that is not HTML goes into your files' \"Bookmarks\" folder"
+msgstr "le HTML de l’article et son texte ; un fichier qui n’est pas du HTML va dans le dossier « Bookmarks » de vos fichiers"
+
+#. cell
+#: docs/guide/bookmarks.md:103
+msgid "Previews"
+msgstr "Aperçus"
+
+#. cell
+#: docs/guide/bookmarks.md:103
+msgctxt "column: Sioul"
+msgid "none; the archive opens offline"
+msgstr "aucun ; l’archive s’ouvre hors ligne"
+
+#. cell
+#: docs/guide/bookmarks.md:103
+msgctxt "column: Nextcloud Bookmarks"
+msgid "through outside services (Screeenly, Screenshot Machine, a Webshot server) or `pageres` on the server"
+msgstr "par des services extérieurs (Screeenly, Screenshot Machine, un serveur Webshot) ou `pageres` sur le serveur"
+
+#. cell
+#: docs/guide/bookmarks.md:104
+msgid "Where it is kept"
+msgstr "Où c’est gardé"
+
+#. cell
+#: docs/guide/bookmarks.md:104
+msgctxt "column: Sioul"
+msgid "Sioul's sealed store on your computer, written in clear on demand"
+msgstr "le coffre scellé de Sioul sur votre ordinateur, écrit en clair sur demande"
+
+#. cell
+#: docs/guide/bookmarks.md:104
+msgctxt "column: Nextcloud Bookmarks"
+msgid "your Nextcloud server's database and files"
+msgstr "la base de données et les fichiers de votre serveur Nextcloud"
+
+#. cell
+#: docs/guide/bookmarks.md:105
+msgid "Free software"
+msgstr "Logiciel libre"
+
+#. cell
+#: docs/guide/bookmarks.md:105
+msgctxt "column: Sioul"
+msgid "✓ GPL-3.0+"
+msgstr "✓ GPL-3.0+"
+
+#. cell
+#: docs/guide/bookmarks.md:105
+msgctxt "column: Nextcloud Bookmarks"
+msgid "✓ (its licence was not read here)"
+msgstr "✓ (sa licence n’a pas été lue ici)"
+
+#. paragraph
+#: docs/guide/bookmarks.md:107
+msgid "Nextcloud Bookmarks does more in places: it shares bookmarks with other people and groups, and reaches every browser and phone through its clients. What Sioul adds is the page captured as you see it, a list followed to its end through a check you pass, and its tables kept for your agent."
+msgstr "Nextcloud Bookmarks en fait plus par endroits : il partage les signets avec d’autres personnes et des groupes, et atteint chaque navigateur et chaque téléphone par ses clients. Ce que Sioul ajoute, c’est la page capturée telle que vous la voyez, une liste suivie jusqu’à sa fin à travers une vérification que vous passez, et ses tableaux gardés pour votre agent."
+
+#. title
+#: docs/guide/bookmarks.md:109
+msgid "Sources"
+msgstr "Sources"
+
+#. paragraph
+#: docs/guide/bookmarks.md:110
+msgid "Read on 3 December 2026."
+msgstr "Lues le 3 décembre 2026."
+
+#. item
+#: docs/guide/bookmarks.md:112
+msgid "**Nextcloud Bookmarks**, its repository at commit b35708b2a3: its README (features, requirements, clients), `lib/Service/CrawlService.php` (the server's GET, its user agent, its limits, the archived article and files), `lib/Service/Previewers/` (the preview services), `composer.json` (`fivefilters/readability.php`): <https://github.com/nextcloud/bookmarks>"
+msgstr "**Nextcloud Bookmarks**, son dépôt au commit b35708b2a3 : son README (fonctions, prérequis, clients), `lib/Service/CrawlService.php` (le GET du serveur, son agent utilisateur, ses limites, l’article et les fichiers gardés), `lib/Service/Previewers/` (les services d’aperçu), `composer.json` (`fivefilters/readability.php`) : <https://github.com/nextcloud/bookmarks>"
+
+#. item
+#: docs/guide/bookmarks.md:113
+msgid "**Mozilla Readability**, its rule for tables of data (`_markDataTables`): <https://github.com/mozilla/readability>"
+msgstr "**Mozilla Readability**, sa règle des tableaux de données (`_markDataTables`) : <https://github.com/mozilla/readability>"
+
+#. item
+#: docs/guide/bookmarks.md:114
+msgid "**Qt WebEngine**, saving a page (`WebEngineView.save`, MHTML) and page saves through `downloadRequested`: <https://doc.qt.io/qt-6/qml-qtwebengine-webengineview.html>, <https://doc.qt.io/qt-6/qwebenginedownloadrequest.html>"
+msgstr "**Qt WebEngine**, l’enregistrement d’une page (`WebEngineView.save`, MHTML) et les enregistrements de page par `downloadRequested` : <https://doc.qt.io/qt-6/qml-qtwebengine-webengineview.html>, <https://doc.qt.io/qt-6/qwebenginedownloadrequest.html>"
+
+#. heading
+#: docs/guide/bookmarks.md:116
+msgid "For technical readers"
+msgstr "Pour les lecteurs techniques"
+
+#. paragraph
+#: docs/guide/bookmarks.md:118
+msgid "**Where it is kept.** In the sealed store, under `data/bookmarks/`: one file per bookmark (`marks/<id>.toml`), the folder tree as a list (`folders.toml`), a bookmarked file and its text (`files/<id>/`), each capture in `captures/<id>/<started>/`: `capture.toml` (when, how, how it ended, the pinned site whose sign-in it ran in), and per page `NNN.html.gz`, `NNN.mhtml.gz`, `NNN.md`, then `text.md`. Developers' notes: [bookmarks.md](../dev/bookmarks.md)."
+msgstr "**Où c’est gardé.** Dans le coffre scellé, sous `data/bookmarks/` : un fichier par signet (`marks/<id>.toml`), l’arbre des dossiers en liste (`folders.toml`), un fichier mis en signet et son texte (`files/<id>/`), chaque capture dans `captures/<id>/<début>/` : `capture.toml` (quand, comment, comment elle a fini, le site épinglé dans la connexion duquel elle a tourné), et par page `NNN.html.gz`, `NNN.mhtml.gz`, `NNN.md`, puis `text.md`. Notes des développeurs (en anglais) : [bookmarks.md](../dev/bookmarks.md)."
+
+#. paragraph
+#: docs/guide/bookmarks.md:120
+msgid "**Saving a page.** The view saves the page as MHTML into a folder of Sioul's cache (Chromium writes it there by its path); Sioul reads it at once, keeps its parts sealed, and removes it. The page's final HTML is the archive's main part, as the engine serialized it after the page's scripts ran."
+msgstr "**Enregistrer une page.** La vue enregistre la page en MHTML dans un dossier du cache de Sioul (Chromium l’y écrit par son chemin) ; Sioul la lit aussitôt, garde ses parties scellées, et la retire. Le HTML final de la page est la partie principale de l’archive, telle que le moteur l’a sérialisée après les scripts de la page."
+
+#. paragraph
+#: docs/guide/bookmarks.md:122
+msgid "**Finding the next page.** In the captured HTML: a link `rel=\"next\"` on the same site, else a parameter `page`, `p`, `offset` or `start` that grows by a step, the step kept for the whole list (learned on the second page when the first has no number in its address). **A check**: its title (\"Just a moment…\", « Un instant… »), a wall's frame or form (Imperva, DataDome, Cloudflare's challenge), a captcha widget (hCaptcha, reCAPTCHA, Turnstile) on a page that holds almost nothing else, or a near-empty page after a page with a table. A captcha in an ordinary page's contact form is no check."
+msgstr "**Trouver la page suivante.** Dans le HTML capturé : un lien `rel=\"next\"` sur le même site, sinon un paramètre `page`, `p`, `offset` ou `start` qui grandit d’un pas, le pas gardé pour toute la liste (appris à la deuxième page quand la première n’a pas de numéro dans son adresse). **Une vérification** : son titre (« Just a moment… », « Un instant… »), le cadre ou le formulaire d’un mur (Imperva, DataDome, la vérification de Cloudflare), un captcha (hCaptcha, reCAPTCHA, Turnstile) sur une page qui ne contient presque rien d’autre, ou une page presque vide après une page avec un tableau. Un captcha dans le formulaire de contact d’une page ordinaire n’est pas une vérification."
+
+#. paragraph
+#: docs/guide/bookmarks.md:124
+msgid "**The command line.** `sioul bookmarks list [--folder F] [--category C] [--words W]`, `sioul bookmarks show <id> [--capture last] [--pages 1-10] [--cursor N]`, `sioul bookmarks find <words>`, `sioul bookmarks export <folder>`; `--json` for data."
+msgstr "**La ligne de commande.** `sioul bookmarks list [--folder F] [--category C] [--words W]`, `sioul bookmarks show <id> [--capture last] [--pages 1-10] [--cursor N]`, `sioul bookmarks find <mots>`, `sioul bookmarks export <dossier>` ; `--json` pour les données."

@@ -1,0 +1,149 @@
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Sioul website\n"
+"Language: fr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#. front:description
+#: docs/guide/for-coworking.md:2
+msgctxt "front:description"
+msgid "Sioul for co-working - your busy times shared with the space, never what fills them; your co-workers' availability beside your day without ever becoming yours; the space's own calendar; do-not-disturb while you work; and a day lived with it. What Sioul will not do, and what is not there yet."
+msgstr "Sioul pour le coworking : vos heures occupées partagées avec l’espace, jamais ce qui les remplit ; les disponibilités de vos voisins de bureau à côté de votre journée sans jamais devenir les vôtres ; l’agenda de l’espace ; « Ne pas déranger » pendant que vous travaillez ; et une journée vécue avec lui. Ce que Sioul ne fera pas, et ce qui n’existe pas encore."
+
+#. heading
+#: docs/guide/for-coworking.md:5
+msgid "Sioul for co-working"
+msgstr "Sioul pour le coworking"
+
+#. paragraph
+#: docs/guide/for-coworking.md:7
+msgid "\"I share a space and a few projects with others: they need to know when I am free, never why.\""
+msgstr "« Je partage un espace et quelques projets avec d’autres : ils doivent savoir quand je suis libre, jamais pourquoi. »"
+
+#. paragraph
+#: docs/guide/for-coworking.md:9
+msgid "Sioul gives others your busy times and nothing of what fills them, shows theirs beside your day without ever making them yours, and holds do-not-disturb while you work. Nothing here is a separate feature to turn on: it is the Agenda's. This page strings it into one setup and one day; each step ends with the page that says the rest."
+msgstr "Sioul donne aux autres vos heures occupées et rien de ce qui les remplit, montre les leurs à côté de votre journée sans jamais en faire les vôtres, et tient « Ne pas déranger » pendant que vous travaillez. Rien ici n’est une fonction à part à activer : c’est l’Agenda. Cette page le relie en une mise en place et une journée ; chaque étape finit par la page qui dit le reste."
+
+#. heading
+#: docs/guide/for-coworking.md:11
+msgid "Set it up, once"
+msgstr "La mise en place, une fois"
+
+#. item
+#: docs/guide/for-coworking.md:13
+msgid "**What counts as busy.** An event with a time is busy unless you say otherwise; a whole day only when you say so; a task marked **Busy while I work on it** counts where its time is known. Only your agendas whose **Busy time** is on count. [Busy](notifications.md#busy), [Several agendas](agenda.md#several-agendas)"
+msgstr "**Ce qui compte comme occupé.** Un événement avec une heure est occupé sauf si vous dites le contraire ; une journée entière seulement si vous le dites ; une tâche marquée **Indisponible pendant que j’y travaille** compte là où son heure est connue. Seuls vos agendas dont le **Temps occupé** est activé comptent. [Indisponible](notifications.md#busy), [Plusieurs agendas](agenda.md#several-agendas)"
+
+#. item
+#: docs/guide/for-coworking.md:14
+msgid "**Your availability for the space.** Agenda ⚙ ▸ **Your availability** ▸ **New availability…**: the agendas that count, a name for you alone (\"For the space\"), and, if you like, a word instead of \"Busy\" for an agenda (\"Work\"). Then **Share with…**: **A group** (a group of your Nextcloud), **Anyone with a link**, **A person**, or **A booking tool**. Sioul says in one sentence which way it will use and why, your server's own first, and **Share** makes it. A person or a group sees your exact busy times for the next two months; a link sees them rounded to the quarter hour, for the next two weeks. Your days off show as busy all day, never why. [Your availability](agenda.md#your-availability)"
+msgstr "**Vos disponibilités pour l’espace.** Agenda ⚙ ▸ **Vos disponibilités** ▸ **Nouvelles disponibilités…** : les agendas qui comptent, un nom pour vous seul (« Pour l’espace »), et, si vous voulez, un mot à la place de « Occupé » pour un agenda (« Travail »). Puis **Partager avec…** : **Un groupe** (un groupe de votre Nextcloud), **Toute personne qui a un lien**, **Une personne**, ou **Un outil de réservation**. Sioul dit en une phrase quel chemin il prendra et pourquoi, celui de votre serveur d’abord, et **Partager** le fait. Une personne ou un groupe voit vos heures occupées exactes pour les deux mois qui viennent ; un lien les voit arrondies au quart d’heure, pour les deux semaines qui viennent. Vos jours de congé se montrent occupés toute la journée, jamais pourquoi. [Vos disponibilités](agenda.md#your-availability)"
+
+#. item
+#: docs/guide/for-coworking.md:15
+msgid "**Your co-workers' availability.** Each gives you their link (from their own Sioul's availability, or their calendar's public busy times). Agenda ⚙ ▸ Your agendas ▸ **Subscribe to a calendar…**, its address, and **Whose it is**: someone else's, naming the co-worker, one of your people or just a name. **Count these as my busy time** stays off. [Calendars by their address](agenda.md#calendars-by-their-address)"
+msgstr "**Les disponibilités de vos voisins de bureau.** Chacun vous donne son lien (depuis les disponibilités de son propre Sioul, ou les heures occupées publiques de son agenda). Agenda ⚙ ▸ Vos agendas ▸ **S’abonner à un agenda…**, son adresse, et **À qui il est** : à quelqu’un d’autre, en nommant la personne, l’une de vos proches ou juste un nom. **Compter comme mon temps occupé** reste désactivé. [Les agendas par leur adresse](agenda.md#calendars-by-their-address)"
+
+#. item
+#: docs/guide/for-coworking.md:16
+msgid "**The space's own calendar** (the meeting room, the space's events): subscribed by its address, or shared with you on the space's Nextcloud; **Whose it is**: shared with you, for what nobody owns alone. [Several agendas](agenda.md#several-agendas)"
+msgstr "**L’agenda de l’espace lui-même** (la salle de réunion, les événements de l’espace) : abonné par son adresse, ou partagé avec vous sur le Nextcloud de l’espace ; **À qui il est** : partagé avec vous, pour ce que personne n’a à soi seul. [Plusieurs agendas](agenda.md#several-agendas)"
+
+#. item
+#: docs/guide/for-coworking.md:17
+msgid "**Quiet while you work.** In **Settings ▸ What reaches you**, do-not-disturb can come on by itself **While busy**: it then holds during your busy times, on every device, and each phone's table of calls reads the same column. [What turns it on](notifications.md#what-turns-it-on-by-itself), [Calls](calls.md#calls-per-phone)"
+msgstr "**Le calme pendant le travail.** Dans **Paramètres ▸ Ce qui vous joint**, « Ne pas déranger » peut s’activer de lui-même **Pendant une indisponibilité** : il tient alors pendant vos heures occupées, sur tous vos appareils, et la table des appels de chaque téléphone lit la même colonne. [Ce qui l’active](notifications.md#what-turns-it-on-by-itself), [Les appels](calls.md#calls-per-phone)"
+
+#. item
+#: docs/guide/for-coworking.md:18
+msgid "**The space's Nextcloud**, if you have an account there: its users see your busy times when they invite you; Agenda ⚙'s **Send my working hours to …**, off at first, lets them see when you work too. [Your availability](agenda.md#your-availability)"
+msgstr "**Le Nextcloud de l’espace**, si vous y avez un compte : ses utilisateurs voient vos heures occupées quand ils vous invitent ; **Envoyer mes heures de travail à …**, dans Agenda ⚙, désactivé au début, leur laisse voir aussi quand vous travaillez. [Vos disponibilités](agenda.md#your-availability)"
+
+#. heading
+#: docs/guide/for-coworking.md:20
+msgid "Someone else's agenda stays theirs"
+msgstr "L’agenda de quelqu’un d’autre reste le sien"
+
+#. paragraph
+#: docs/guide/for-coworking.md:22
+msgid "A co-worker's agenda, whose it is said \"someone else's\", shows in the Agenda, in **Day** and **Week** in its own lane beside yours, its row and its card saying \"Inès's agenda\". It reminds you of nothing, never counts as your day nor your busy time, and is not on your phone's home screen card. Your plan lays your tasks around your own events only. [Several agendas](agenda.md#several-agendas)"
+msgstr "L’agenda d’une personne de l’espace, dont vous avez dit qu’il est « à quelqu’un d’autre », se montre dans l’Agenda, dans **Jour** et **Semaine** dans sa propre colonne à côté de la vôtre, sa ligne et sa fiche disant « L’agenda d’Inès ». Il ne vous rappelle rien, ne compte jamais comme votre journée ni comme votre temps occupé, et n’est pas sur la carte de l’écran d’accueil de votre téléphone. Votre plan dispose vos tâches autour de vos seuls événements. [Plusieurs agendas](agenda.md#several-agendas)"
+
+#. paragraph
+#: docs/guide/for-coworking.md:24
+msgid "When someone moves a meeting with others onto one of your own events, it is said once, at your next admin time, with **Keep both** or a button to move yours. [Two events at once](agenda.md#two-events-at-once)"
+msgstr "Quand quelqu’un déplace une réunion avec d’autres sur l’un de vos propres événements, c’est dit une fois, à votre prochain moment de démarches, avec **Garder les deux** ou un bouton pour déplacer le vôtre. [Deux événements en même temps](agenda.md#two-events-at-once)"
+
+#. heading
+#: docs/guide/for-coworking.md:26
+msgid "A day with Sioul"
+msgstr "Une journée avec Sioul"
+
+#. paragraph
+#: docs/guide/for-coworking.md:28
+msgid "Noa rents a desk in an invented co-working space of Exempleville, beside two illustrators, Bastien and Inès."
+msgstr "Noa loue un bureau dans un espace de coworking inventé d’Exempleville, à côté de deux illustrateurs, Bastien et Inès."
+
+#. item
+#: docs/guide/for-coworking.md:30
+msgid "**09:00.** **Day**: Noa's own events; beside them, in their own lanes, Bastien's and Inès's blocks from their links, \"Busy\" and nothing more."
+msgstr "**9 h.** **Jour** : les événements de Noa ; à côté, chacun dans sa colonne, les blocs de Bastien et d’Inès venus de leurs liens, « Occupé » et rien de plus."
+
+#. item
+#: docs/guide/for-coworking.md:31
+msgid "**10:30.** Inès wants a shared client meeting on Thursday. Noa's availability already shows Thursday afternoon free to the space: Inès sends an invitation for 15:00."
+msgstr "**10 h 30.** Inès veut une réunion avec un client commun jeudi. Les disponibilités de Noa montrent déjà jeudi après-midi libre à l’espace : Inès envoie une invitation pour 15:00."
+
+#. item
+#: docs/guide/for-coworking.md:32
+msgid "**10:35.** The invitation, in Noa's mail: nothing enters the calendar before an answer. **Accept**."
+msgstr "**10 h 35.** L’invitation, dans les courriels de Noa : rien n’entre dans l’agenda avant une réponse. **Accepter**."
+
+#. item
+#: docs/guide/for-coworking.md:33
+msgid "**14:00.** Noa marks \"Mock-up for the library\" **Busy while I work on it**, then **Start**. With **While busy** ticked, do-not-disturb holds on Noa's phone, and the space sees the block."
+msgstr "**14 h.** Noa marque « Maquette pour la bibliothèque » **Indisponible pendant que j’y travaille**, puis **Commencer**. Avec **Pendant une indisponibilité** coché, « Ne pas déranger » tient sur le téléphone de Noa, et l’espace voit le bloc."
+
+#. item
+#: docs/guide/for-coworking.md:34
+msgid "**18:00.** Nothing of the space reaches Noa in the evening, and the co-workers' events stay off Noa's phone's home screen card."
+msgstr "**18 h.** Rien de l’espace n’atteint Noa le soir, et les événements des autres restent hors de la carte de l’écran d’accueil du téléphone de Noa."
+
+#. heading
+#: docs/guide/for-coworking.md:36
+msgid "What Sioul will not do for you"
+msgstr "Ce que Sioul ne fera pas pour vous"
+
+#. item
+#: docs/guide/for-coworking.md:38
+msgid "Show anyone what fills your time: only \"Busy\", or your own word for an agenda; anything about health always says \"Busy\"."
+msgstr "Montrer à quiconque ce qui remplit votre temps : seulement « Occupé », ou votre propre mot pour un agenda ; ce qui touche à la santé dit toujours « Occupé »."
+
+#. item
+#: docs/guide/for-coworking.md:39
+msgid "Show you what fills theirs, beyond what they share."
+msgstr "Vous montrer ce qui remplit le leur, au-delà de ce qu’ils partagent."
+
+#. item
+#: docs/guide/for-coworking.md:40
+msgid "Book a room, or find a time for a whole group: a booking tool your server offers does that (**A booking tool**)."
+msgstr "Réserver une salle, ou trouver un moment pour tout un groupe : un outil de réservation que votre serveur offre le fait (**Un outil de réservation**)."
+
+#. item
+#: docs/guide/for-coworking.md:41
+msgid "Share anything until you press **Share**; and an AI agent never shares your availability."
+msgstr "Partager quoi que ce soit avant que vous appuyiez sur **Partager** ; et un agent d’IA ne partage jamais vos disponibilités."
+
+#. heading
+#: docs/guide/for-coworking.md:43
+msgid "Not there yet"
+msgstr "Pas encore là"
+
+#. item
+#: docs/guide/for-coworking.md:45
+msgid "**Tried for real**: availability, its shares and a subscribed link were tested against stand-ins of the servers only, never against a real Nextcloud or Google."
+msgstr "**Essayé pour de vrai** : les disponibilités, leurs partages et un lien abonné n’ont été essayés que sur des imitations des serveurs, jamais sur un vrai Nextcloud ni sur Google."

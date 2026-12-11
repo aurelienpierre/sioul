@@ -1,0 +1,1065 @@
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Sioul website\n"
+"Language: fr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#. front:description
+#: docs/guide/install.md:2
+msgctxt "front:description"
+msgid "Download Sioul for Windows, macOS, Linux or Android, or build it from its sources."
+msgstr "Télécharger Sioul pour Windows, macOS, Linux ou Android, ou le construire à partir de ses sources."
+
+#. heading
+#: docs/guide/install.md:5
+msgid "Install"
+msgstr "Installer"
+
+#. heading
+#: docs/guide/install.md:7
+msgid "Download"
+msgstr "Télécharger"
+
+#. paragraph
+#: docs/guide/install.md:9
+msgid "The packages of each version are on [the releases page](https://github.com/aurelienpierre/sioul/releases/latest), built by GitHub from that version's sources:"
+msgstr "Les paquets de chaque version sont sur [la page des versions](https://github.com/aurelienpierre/sioul/releases/latest), construits par GitHub à partir des sources de cette version :"
+
+#. cell
+#: docs/guide/install.md:11
+msgctxt "table: System"
+msgid "System"
+msgstr "Système"
+
+#. cell
+#: docs/guide/install.md:11
+msgctxt "table: System"
+msgid "Package"
+msgstr "Paquet"
+
+#. cell
+#: docs/guide/install.md:11
+msgctxt "table: System"
+msgid "How"
+msgstr "Comment"
+
+#. cell
+#: docs/guide/install.md:13
+msgctxt "column: System"
+msgid "Windows 10 and 11 (64-bit)"
+msgstr "Windows 10 et 11 (64 bits)"
+
+#. cell
+#: docs/guide/install.md:13
+msgctxt "column: Package"
+msgid "`sioul-<version>-setup.exe`"
+msgstr "`sioul-<version>-setup.exe`"
+
+#. cell
+#: docs/guide/install.md:13
+msgctxt "column: How"
+msgid "Run it. Windows may say it does not know the publisher, as the package is not signed yet: **More info**, then **Run anyway**."
+msgstr "Lancez-le. Windows peut dire qu’il ne connaît pas l’éditeur, car le paquet n’est pas encore signé : **Informations complémentaires**, puis **Exécuter quand même**."
+
+#. cell
+#: docs/guide/install.md:14
+msgctxt "column: System"
+msgid "macOS 13 and later, Apple silicon and Intel"
+msgstr "macOS 13 et plus récent, puces Apple et Intel"
+
+#. cell
+#: docs/guide/install.md:14
+msgctxt "column: Package"
+msgid "`Sioul-<version>-macos-universal.dmg`"
+msgstr "`Sioul-<version>-macos-universal.dmg`"
+
+#. cell
+#: docs/guide/install.md:14
+msgctxt "column: How"
+msgid "Open it, and drag Sioul into Applications. It is not notarised yet: the first time, open it from Applications, then **System Settings ▸ Privacy & Security ▸ Open Anyway**."
+msgstr "Ouvrez-le et glissez Sioul dans Applications. Il n’est pas encore notarié : la première fois, ouvrez-le depuis Applications, puis **Réglages Système ▸ Confidentialité et sécurité ▸ Ouvrir quand même**."
+
+#. cell
+#: docs/guide/install.md:15
+msgctxt "column: System"
+msgid "Linux, any distribution (64-bit)"
+msgstr "Linux, toute distribution (64 bits)"
+
+#. cell
+#: docs/guide/install.md:15
+msgctxt "column: Package"
+msgid "`Sioul-<version>-x86_64.AppImage`"
+msgstr "`Sioul-<version>-x86_64.AppImage`"
+
+#. cell
+#: docs/guide/install.md:15
+msgctxt "column: How"
+msgid "Make it executable (`chmod +x Sioul-*.AppImage`), then run it. On Ubuntu 24.04 and later, its sites run without Chromium's sandbox: prefer the Flatpak there."
+msgstr "Rendez-le exécutable (`chmod +x Sioul-*.AppImage`), puis lancez-le. Sur Ubuntu 24.04 et plus récent, ses sites tournent sans le bac à sable de Chromium : préférez-y le Flatpak."
+
+#. cell
+#: docs/guide/install.md:16
+msgctxt "column: System"
+msgid "Linux, with Flatpak"
+msgstr "Linux, avec Flatpak"
+
+#. cell
+#: docs/guide/install.md:16
+msgctxt "column: Package"
+msgid "`Sioul-<version>.flatpak`"
+msgstr "`Sioul-<version>.flatpak`"
+
+#. cell
+#: docs/guide/install.md:16
+msgctxt "column: How"
+msgid "`flatpak install --user Sioul-<version>.flatpak`: the KDE runtime and Qt WebEngine come from Flathub."
+msgstr "`flatpak install --user Sioul-<version>.flatpak` : l’environnement KDE et Qt WebEngine viennent de Flathub."
+
+#. cell
+#: docs/guide/install.md:17
+msgctxt "column: System"
+msgid "Android 9 and later, 64-bit phones and tablets"
+msgstr "Android 9 et plus récent, téléphones et tablettes 64 bits"
+
+#. cell
+#: docs/guide/install.md:17
+msgctxt "column: Package"
+msgid "`Sioul-<version>-android-arm64.apk`"
+msgstr "`Sioul-<version>-android-arm64.apk`"
+
+#. cell
+#: docs/guide/install.md:17
+msgctxt "column: How"
+msgid "Download it on the phone or the tablet, and open it: [On Android](#on-android)."
+msgstr "Téléchargez-le sur le téléphone ou la tablette, et ouvrez-le : [Sur Android](#on-android)."
+
+#. paragraph
+#: docs/guide/install.md:19
+msgid "Each computer's package comes with the command line, `sioul` ([below](#the-command-line)). These first packages were built and tested by GitHub, but few people have run them yet: a word in [GitHub issues](https://github.com/aurelienpierre/sioul/issues) helps."
+msgstr "Le paquet de chaque ordinateur contient aussi la ligne de commande, `sioul` ([plus bas](#the-command-line)). Ces premiers paquets ont été construits et testés par GitHub, mais peu de personnes les ont encore lancés : un mot dans les [tickets GitHub](https://github.com/aurelienpierre/sioul/issues) aide."
+
+#. heading
+#: docs/guide/install.md:21
+msgid "The command line"
+msgstr "La ligne de commande"
+
+#. paragraph
+#: docs/guide/install.md:23
+msgid "The command line, `sioul`, is in each computer's package, beside the window (`sioul-app`); the Android package has none, so an AI agent connects to Sioul on a computer ([Using an AI agent](ai-agent.md)). Sioul itself runs it from beside its window to train your spam filter by itself. To call it yourself:"
+msgstr "La ligne de commande, `sioul`, est dans le paquet de chaque ordinateur, à côté de la fenêtre (`sioul-app`) ; le paquet Android n’en a pas, si bien qu’un agent d’IA se connecte à Sioul sur un ordinateur ([Avec un agent d’IA](ai-agent.md)). Sioul la lance lui-même, depuis le dossier de sa fenêtre, pour entraîner votre filtre à indésirables de lui-même. Pour l’appeler vous-même :"
+
+#. cell
+#: docs/guide/install.md:25
+msgctxt "table: Package"
+msgid "Package"
+msgstr "Paquet"
+
+#. cell
+#: docs/guide/install.md:25
+msgctxt "table: Package"
+msgid "Where `sioul` is, and how to call it"
+msgstr "Où est `sioul`, et comment l’appeler"
+
+#. cell
+#: docs/guide/install.md:27
+msgctxt "column: Package"
+msgid "Windows installer"
+msgstr "Installateur Windows"
+
+#. cell
+#: docs/guide/install.md:27
+msgctxt "column: Where `sioul` is, and how to call it"
+msgid "`sioul.exe`, beside `sioul-app.exe`, in the folder Sioul was installed in: `%LOCALAPPDATA%\\Programs\\Sioul` when installed for you alone, as the installer does unless run as an administrator, else `C:\\Program Files\\Sioul`. It is not added to the `PATH`: give its full path."
+msgstr "`sioul.exe`, à côté de `sioul-app.exe`, dans le dossier où Sioul a été installé : `%LOCALAPPDATA%\\Programs\\Sioul` quand il est installé pour vous seul, comme le fait l’installateur sauf s’il est lancé en administrateur, sinon `C:\\Program Files\\Sioul`. Il n’est pas ajouté au `PATH` : donnez son chemin complet."
+
+#. cell
+#: docs/guide/install.md:28
+msgctxt "column: Package"
+msgid "macOS disk image"
+msgstr "Image disque macOS"
+
+#. cell
+#: docs/guide/install.md:28
+msgctxt "column: Where `sioul` is, and how to call it"
+msgid "`/Applications/Sioul.app/Contents/MacOS/sioul`, once Sioul is in Applications."
+msgstr "`/Applications/Sioul.app/Contents/MacOS/sioul`, une fois Sioul dans Applications."
+
+#. cell
+#: docs/guide/install.md:29
+msgctxt "column: Package"
+msgid "Flatpak"
+msgstr "Flatpak"
+
+#. cell
+#: docs/guide/install.md:29
+msgctxt "column: Where `sioul` is, and how to call it"
+msgid "`flatpak run --command=sioul com.aurelienpierre.Sioul`, followed by what you would type after `sioul`: it runs in the Flatpak's sandbox, with the window's settings and data."
+msgstr "`flatpak run --command=sioul com.aurelienpierre.Sioul`, suivi de ce que vous taperiez après `sioul` : elle tourne dans le bac à sable du Flatpak, avec les réglages et les données de la fenêtre."
+
+#. cell
+#: docs/guide/install.md:30
+msgctxt "column: Package"
+msgid "AppImage"
+msgstr "AppImage"
+
+#. cell
+#: docs/guide/install.md:30
+msgctxt "column: Where `sioul` is, and how to call it"
+msgid "inside the AppImage, which starts the window only: `./Sioul-<version>-x86_64.AppImage --appimage-extract` unpacks it into a folder `squashfs-root`, where `squashfs-root/usr/bin/sioul` is the command line."
+msgstr "dans l’AppImage, qui ne lance que la fenêtre : `./Sioul-<version>-x86_64.AppImage --appimage-extract` la déballe dans un dossier `squashfs-root`, où `squashfs-root/usr/bin/sioul` est la ligne de commande."
+
+#. cell
+#: docs/guide/install.md:31
+msgctxt "column: Package"
+msgid "Built from the sources"
+msgstr "Construit à partir des sources"
+
+#. cell
+#: docs/guide/install.md:31
+msgctxt "column: Where `sioul` is, and how to call it"
+msgid "`sioul`, in `~/.local/bin` once installed as [Into your application menu](#into-your-application-menu) says."
+msgstr "`sioul`, dans `~/.local/bin` une fois installé comme le dit [Dans votre menu d’applications](#into-your-application-menu)."
+
+#. cell
+#: docs/guide/install.md:32
+msgctxt "column: Package"
+msgid "Android"
+msgstr "Android"
+
+#. cell
+#: docs/guide/install.md:32
+msgctxt "column: Where `sioul` is, and how to call it"
+msgid "none."
+msgstr "aucune."
+
+#. paragraph
+#: docs/guide/install.md:34
+msgid "These ways of calling it follow from how each package is made; none has been tried by a person yet."
+msgstr "Ces façons de l’appeler découlent de la façon dont chaque paquet est fait ; aucune n’a encore été essayée par une personne."
+
+#. heading
+#: docs/guide/install.md:36
+msgid "Resources needed"
+msgstr "Ressources nécessaires"
+
+#. paragraph
+#: docs/guide/install.md:38
+msgid "Measured on a Linux computer with 8 cores, with Sioul and every process it starts counted together (memory as PSS: each shared page counted once), on 6 October 2026, and on 9 October for Sioul alone's memory:"
+msgstr "Mesuré sur un ordinateur Linux à 8 cœurs, Sioul et tous les processus qu’il lance comptés ensemble (la mémoire en PSS : chaque page partagée comptée une fois), le 6 octobre 2026, et le 9 octobre pour la mémoire de Sioul seul :"
+
+#. cell
+#: docs/guide/install.md:40
+msgctxt "table: "
+msgid "Memory"
+msgstr "Mémoire"
+
+#. cell
+#: docs/guide/install.md:40
+msgctxt "table: "
+msgid "Processor"
+msgstr "Processeur"
+
+#. cell
+#: docs/guide/install.md:42
+msgid "**Sioul alone**: an invented profile, no site open, over five minutes"
+msgstr "**Sioul seul** : un profil inventé, aucun site ouvert, pendant cinq minutes"
+
+#. cell
+#: docs/guide/install.md:42
+msgctxt "column: Memory"
+msgid "about 80 MB at rest, 190 MB once every page has been opened, in a single process"
+msgstr "environ 80 Mo au repos, 190 Mo une fois chaque page ouverte, en un seul processus"
+
+#. cell
+#: docs/guide/install.md:42
+msgctxt "column: Processor"
+msgid "close to nothing at rest (0.2 % of one core)"
+msgstr "presque rien au repos (0,2 % d’un cœur)"
+
+#. cell
+#: docs/guide/install.md:43
+msgid "**Sioul in daily use**: a real mailbox, notes and tasks, and three sites open in real time, over three minutes"
+msgstr "**Sioul au quotidien** : une vraie boîte de courriel, des notes et des tâches, et trois sites ouverts en temps réel, pendant trois minutes"
+
+#. cell
+#: docs/guide/install.md:43
+msgctxt "column: Memory"
+msgid "about 1.15 GB in all: Sioul's own process 0.4 GB, the pages of the three sites 0.7 GB"
+msgstr "environ 1,15 Go en tout : le processus de Sioul 0,4 Go, les pages des trois sites 0,7 Go"
+
+#. cell
+#: docs/guide/install.md:43
+msgctxt "column: Processor"
+msgid "under 1 % of one core most of the time (half of the time under 0.4 %), a few seconds at up to 40 % of one core now and then"
+msgstr "moins de 1 % d’un cœur la plupart du temps (la moitié du temps moins de 0,4 %), quelques secondes jusqu’à 40 % d’un cœur de temps en temps"
+
+#. item
+#: docs/guide/install.md:45
+msgid "**What is not open costs nothing.** Each page of the window, each form and menu is made the first time you open it, the engine that shows websites starts with the first site you open, and what lists cameras and microphones with the first call. On 4 October, before this, Sioul alone took 280 MB, and 1.9 GB in daily use (its own process 0.7 GB)."
+msgstr "**Ce qui n’est pas ouvert ne coûte rien.** Chaque page de la fenêtre, chaque formulaire et chaque menu est fait la première fois que vous l’ouvrez, le moteur qui affiche les sites démarre avec le premier site ouvert, et ce qui liste caméras et micros avec le premier appel. Le 4 octobre, avant cela, Sioul seul prenait 280 Mo, et 1,9 Go au quotidien (son propre processus 0,7 Go)."
+
+#. item
+#: docs/guide/install.md:46
+msgid "**The sites are the heavy part.** The engine that shows them takes about 75 MB in Sioul's own process, once, whatever their number. Each one kept open costs what a tab of a web browser costs, 150 to 350 MB, and the processor its page uses: a chat that keeps itself up to date is the busiest."
+msgstr "**Les sites sont la part lourde.** Le moteur qui les affiche prend environ 75 Mo dans le processus de Sioul, une fois, quel que soit leur nombre. Chacun gardé ouvert coûte ce que coûte un onglet de navigateur, 150 à 350 Mo, et le processeur qu’utilise sa page : une messagerie qui se tient à jour toute seule est la plus active."
+
+#. item
+#: docs/guide/install.md:47
+msgid "**Disk**: a few megabytes read and written in a few minutes."
+msgstr "**Disque** : quelques mégaoctets lus et écrits en quelques minutes."
+
+#. item
+#: docs/guide/install.md:48
+msgid "**With the window closed**, the reminder watcher (Settings ▸ Reminders) takes 10 MB and almost no processor."
+msgstr "**Fenêtre fermée**, le veilleur des rappels (Paramètres ▸ Rappels) prend 10 Mo et presque pas de processeur."
+
+#. item
+#: docs/guide/install.md:49
+msgid "**On a phone** (Android, a 2019 phone): about 200 MB while Sioul is on the screen and 140 MB once it is put away, with almost no processor then; each page opens in 0.1 to 0.5 s the first time, and at once after."
+msgstr "**Sur un téléphone** (Android, un téléphone de 2019) : environ 200 Mo quand Sioul est à l’écran et 140 Mo une fois mis de côté, avec presque pas de processeur alors ; chaque page s’ouvre en 0,1 à 0,5 s la première fois, puis tout de suite."
+
+#. item
+#: docs/guide/install.md:50
+msgid "**What to plan for**: 4 GB of memory for Sioul and a few sites beside your other programs, 8 GB to keep many sites open; without sites, Sioul needs very little. Any processor of the last ten years."
+msgstr "**Ce qu’il faut prévoir** : 4 Go de mémoire pour Sioul et quelques sites à côté de vos autres programmes, 8 Go pour garder beaucoup de sites ouverts ; sans sites, Sioul demande très peu. N’importe quel processeur des dix dernières années."
+
+#. heading
+#: docs/guide/install.md:52
+msgid "A day beside other apps"
+msgstr "Une journée à côté d’autres applications"
+
+#. paragraph
+#: docs/guide/install.md:54
+msgid "Measured on 7 and 8 November 2026, in daily use, with the apps people leave open beside it."
+msgstr "Mesuré les 7 et 8 novembre 2026, en usage quotidien, avec les applications qu’on laisse ouvertes à côté."
+
+#. paragraph
+#: docs/guide/install.md:56
+msgid "**On a laptop with 8 cores**, Sioul's window open for 17 hours, its processor time over its whole life (`ps`):"
+msgstr "**Sur un ordinateur portable à 8 cœurs**, la fenêtre de Sioul ouverte 17 heures, son temps de processeur sur toute sa vie (`ps`) :"
+
+#. cell
+#: docs/guide/install.md:58 docs/guide/install.md:94
+msgctxt "table: App"
+msgid "App"
+msgstr "Application"
+
+#. cell
+#: docs/guide/install.md:58
+msgctxt "table: App"
+msgid "Processes"
+msgstr "Processus"
+
+#. cell
+#: docs/guide/install.md:58
+msgctxt "table: App"
+msgid "Average load"
+msgstr "Charge moyenne"
+
+#. cell
+#: docs/guide/install.md:58
+msgctxt "table: App"
+msgid "Resident memory"
+msgstr "Mémoire résidente"
+
+#. cell
+#: docs/guide/install.md:60
+msgctxt "column: App"
+msgid "**Sioul**"
+msgstr "**Sioul**"
+
+#. cell
+#: docs/guide/install.md:60
+msgctxt "column: Processes"
+msgid "1"
+msgstr "1"
+
+#. cell
+#: docs/guide/install.md:60
+msgctxt "column: Average load"
+msgid "**3.7 % of one core** (under 0.5 % of the processor)"
+msgstr "**3,7 % d’un cœur** (moins de 0,5 % du processeur)"
+
+#. cell
+#: docs/guide/install.md:60
+msgctxt "column: Resident memory"
+msgid "**651 MB**"
+msgstr "**651 Mo**"
+
+#. cell
+#: docs/guide/install.md:61
+msgctxt "column: App"
+msgid "Signal Desktop"
+msgstr "Signal Desktop"
+
+#. cell
+#: docs/guide/install.md:61
+msgctxt "column: Processes"
+msgid "9"
+msgstr "9"
+
+#. cell
+#: docs/guide/install.md:61
+msgctxt "column: Average load"
+msgid "2.4 % of one core"
+msgstr "2,4 % d’un cœur"
+
+#. cell
+#: docs/guide/install.md:61
+msgctxt "column: Resident memory"
+msgid "1.4 GB"
+msgstr "1,4 Go"
+
+#. cell
+#: docs/guide/install.md:62
+msgctxt "column: App"
+msgid "VS Code"
+msgstr "VS Code"
+
+#. cell
+#: docs/guide/install.md:62
+msgctxt "column: Processes"
+msgid "27"
+msgstr "27"
+
+#. cell
+#: docs/guide/install.md:62
+msgctxt "column: Average load"
+msgid "3.4 % of one core"
+msgstr "3,4 % d’un cœur"
+
+#. cell
+#: docs/guide/install.md:62
+msgctxt "column: Resident memory"
+msgid "4.3 GB"
+msgstr "4,3 Go"
+
+#. cell
+#: docs/guide/install.md:63
+msgctxt "column: App"
+msgid "Chromium"
+msgstr "Chromium"
+
+#. cell
+#: docs/guide/install.md:63
+msgctxt "column: Processes"
+msgid "28"
+msgstr "28"
+
+#. cell
+#: docs/guide/install.md:63
+msgctxt "column: Average load"
+msgid "5.1 % of one core"
+msgstr "5,1 % d’un cœur"
+
+#. cell
+#: docs/guide/install.md:63
+msgctxt "column: Resident memory"
+msgid "5.2 GB"
+msgstr "5,2 Go"
+
+#. paragraph
+#: docs/guide/install.md:65
+msgid "Memory is summed over each app's processes; pages they share are counted in each, which favours Sioul's single process a little."
+msgstr "La mémoire est additionnée sur les processus de chaque application ; les pages qu’ils partagent sont comptées dans chacun, ce qui avantage un peu le processus unique de Sioul."
+
+#. paragraph
+#: docs/guide/install.md:67
+msgid "What took Sioul's time at rest was work made again for nothing:"
+msgstr "Ce qui prenait le temps de Sioul au repos, c’était du travail refait pour rien :"
+
+#. item
+#: docs/guide/install.md:68
+msgid "the Porch made anew each time any mail address checked in, every five minutes each, even with nothing new;"
+msgstr "le Porche refait chaque fois qu’une adresse de courriel faisait le point, toutes les cinq minutes chacune, même sans rien de nouveau ;"
+
+#. item
+#: docs/guide/install.md:69
+msgid "every event of every calendar read and parsed again several times a minute;"
+msgstr "chaque événement de chaque agenda relu et analysé plusieurs fois par minute ;"
+
+#. item
+#: docs/guide/install.md:70
+msgid "the shared files looked at every two seconds;"
+msgstr "les fichiers partagés regardés toutes les deux secondes ;"
+
+#. item
+#: docs/guide/install.md:71
+msgid "a site left in view drawn sixty times a second while the window was hidden in the tray;"
+msgstr "un site laissé à l’écran dessiné soixante fois par seconde pendant que la fenêtre était cachée dans la zone de notification ;"
+
+#. item
+#: docs/guide/install.md:72
+msgid "and, in the exchange with your other devices every minute, a new encrypted session with the system's keyring, the whole memory of what is shared read and written back, and every shared file hashed again."
+msgstr "et, dans l’échange de chaque minute avec vos autres appareils, une nouvelle session chiffrée avec le trousseau du système, toute la mémoire de ce qui est partagé relue et réécrite, et chaque fichier partagé haché à nouveau."
+
+#. paragraph
+#: docs/guide/install.md:74
+msgid "Since 10 and 11 November 2026 each is done only when something changed, and nothing is drawn for a hidden window."
+msgstr "Depuis les 10 et 11 novembre 2026, chacun ne se fait que quand quelque chose a changé, et rien n’est dessiné pour une fenêtre cachée."
+
+#. heading
+#: docs/guide/install.md:76
+msgid "At rest, before and after that work"
+msgstr "Au repos, avant et après ce travail"
+
+#. paragraph
+#: docs/guide/install.md:78
+msgid "Measured on 11 November 2026 on the same laptop, with the same real profile: several mail addresses, calendars, contacts, notes, sites kept open, and sharing with a phone. Each version's window was opened, then left alone. Its processes were read every five seconds (`/proc`) for ten minutes, starting two minutes after it opened. The load is in % of one core:"
+msgstr "Mesuré le 11 novembre 2026 sur le même ordinateur portable, avec le même vrai profil : plusieurs adresses de courriel, des agendas, des contacts, des notes, des sites gardés ouverts, et le partage avec un téléphone. La fenêtre de chaque version a été ouverte, puis laissée tranquille. Ses processus ont été lus toutes les cinq secondes (`/proc`) pendant dix minutes, à partir de deux minutes après son ouverture. La charge est en % d’un cœur :"
+
+#. cell
+#: docs/guide/install.md:80
+msgctxt "table: Version"
+msgid "Version"
+msgstr "Version"
+
+#. cell
+#: docs/guide/install.md:80
+msgctxt "table: Version"
+msgid "The window in all"
+msgstr "La fenêtre en tout"
+
+#. cell
+#: docs/guide/install.md:80
+msgctxt "table: Version"
+msgid "Its own process"
+msgstr "Son propre processus"
+
+#. cell
+#: docs/guide/install.md:80
+msgctxt "table: Version"
+msgid "Its sites' pages"
+msgstr "Les pages de ses sites"
+
+#. cell
+#: docs/guide/install.md:80
+msgctxt "table: Version"
+msgid "The reminder watcher"
+msgstr "Le veilleur des rappels"
+
+#. cell
+#: docs/guide/install.md:82
+msgctxt "column: Version"
+msgid "8 November"
+msgstr "8 novembre"
+
+#. cell
+#: docs/guide/install.md:82
+msgctxt "column: The window in all"
+msgid "2.95 %"
+msgstr "2,95 %"
+
+#. cell
+#: docs/guide/install.md:82
+msgctxt "column: Its own process"
+msgid "about 1.2 %"
+msgstr "environ 1,2 %"
+
+#. cell
+#: docs/guide/install.md:82
+msgctxt "column: Its sites' pages"
+msgid "about 1.8 %"
+msgstr "environ 1,8 %"
+
+#. cell
+#: docs/guide/install.md:82
+msgctxt "column: The reminder watcher"
+msgid "0.17 %"
+msgstr "0,17 %"
+
+#. cell
+#: docs/guide/install.md:83
+msgctxt "column: Version"
+msgid "11 November, morning"
+msgstr "11 novembre, matin"
+
+#. cell
+#: docs/guide/install.md:83
+msgctxt "column: The window in all"
+msgid "1.24 %"
+msgstr "1,24 %"
+
+#. cell
+#: docs/guide/install.md:83
+msgctxt "column: Its own process"
+msgid "1.09 %"
+msgstr "1,09 %"
+
+#. cell
+#: docs/guide/install.md:83
+msgctxt "column: Its sites' pages"
+msgid "0.15 %"
+msgstr "0,15 %"
+
+#. cell
+#: docs/guide/install.md:83
+msgctxt "column: The reminder watcher"
+msgid "0.03 %"
+msgstr "0,03 %"
+
+#. cell
+#: docs/guide/install.md:84
+msgctxt "column: Version"
+msgid "**11 November, evening**"
+msgstr "**11 novembre, soir**"
+
+#. cell
+#: docs/guide/install.md:84
+msgctxt "column: The window in all"
+msgid "**1.1 %**"
+msgstr "**1,1 %**"
+
+#. cell
+#: docs/guide/install.md:84
+msgctxt "column: Its own process"
+msgid "**0.9 %**"
+msgstr "**0,9 %**"
+
+#. cell
+#: docs/guide/install.md:84
+msgctxt "column: Its sites' pages"
+msgid "**0.2 %**"
+msgstr "**0,2 %**"
+
+#. cell
+#: docs/guide/install.md:84
+msgctxt "column: The reminder watcher"
+msgid "**0.05 %**"
+msgstr "**0,05 %**"
+
+#. item
+#: docs/guide/install.md:86
+msgid "**The sites' pages fell the most.** A site no longer draws while the window is out of sight."
+msgstr "**Les pages des sites ont le plus baissé.** Un site ne dessine plus quand la fenêtre n’est pas en vue."
+
+#. item
+#: docs/guide/install.md:87
+msgid "**The window's own process** varies from minute to minute: from 0.2 % to 1.4 % of one core in the last measure. Before this work, the minute's exchange with the other devices was more than half of it. On invented stand-ins, that exchange now takes 63 ms of the processor where it took 155 ms, and a Porch with nothing new 10 ms where it took about 40."
+msgstr "**Le propre processus de la fenêtre** varie d’une minute à l’autre : de 0,2 % à 1,4 % d’un cœur dans la dernière mesure. Avant ce travail, l’échange de chaque minute avec les autres appareils en faisait plus de la moitié. Sur des données inventées, cet échange prend maintenant 63 ms du processeur là où il en prenait 155, et un Porche sans rien de nouveau 10 ms là où il en prenait environ 40."
+
+#. item
+#: docs/guide/install.md:88
+msgid "**The phone**, the same evening, charging with its screen on, kept in step with the computer every two minutes, its busiest rhythm. Sioul's three processes took 0.8 % of one core, nearly all of it in the background step; its window, put away, took 0.02 %."
+msgstr "**Le téléphone**, le même soir, en charge et écran allumé, se tenait au pas de l’ordinateur toutes les deux minutes, son rythme le plus soutenu. Les trois processus de Sioul y ont pris 0,8 % d’un cœur, presque tout dans l’étape d’arrière-plan ; sa fenêtre, mise de côté, 0,02 %."
+
+#. paragraph
+#: docs/guide/install.md:90
+msgid "A whole day's average, to set beside Signal's in the table above, will be measured again in daily use."
+msgstr "Une moyenne sur toute une journée, à mettre à côté de celle de Signal dans le tableau ci-dessus, sera mesurée à nouveau en usage quotidien."
+
+#. paragraph
+#: docs/guide/install.md:92
+msgid "**On a phone** (Android 16, eight efficiency cores, on 5G), 16 hours 20 minutes off its charger, 14 hours 22 minutes of them with the screen off, Android's own estimate (`dumpsys batterystats`):"
+msgstr "**Sur un téléphone** (Android 16, huit cœurs basse consommation, en 5G), 16 heures 20 hors de son chargeur, dont 14 heures 22 écran éteint, d’après l’estimation d’Android lui-même (`dumpsys batterystats`) :"
+
+#. cell
+#: docs/guide/install.md:94
+msgctxt "table: App"
+msgid "Battery"
+msgstr "Batterie"
+
+#. cell
+#: docs/guide/install.md:94
+msgctxt "table: App"
+msgid "Mobile radio kept active"
+msgstr "Radio mobile tenue active"
+
+#. cell
+#: docs/guide/install.md:96
+msgctxt "column: App"
+msgid "**Sioul**: mail for several addresses, calendars, contacts, texts and calls, the exchange with the computer"
+msgstr "**Sioul** : le courriel de plusieurs adresses, les agendas, les contacts, les SMS et les appels, l’échange avec l’ordinateur"
+
+#. cell
+#: docs/guide/install.md:96
+msgctxt "column: Battery"
+msgid "**38 mAh, 0.7 % of the battery**"
+msgstr "**38 mAh, 0,7 % de la batterie**"
+
+#. cell
+#: docs/guide/install.md:96
+msgctxt "column: Mobile radio kept active"
+msgid "53 minutes"
+msgstr "53 minutes"
+
+#. cell
+#: docs/guide/install.md:97
+msgctxt "column: App"
+msgid "The system's sync of contacts and calendars"
+msgstr "La synchronisation des contacts et agendas du système"
+
+#. cell
+#: docs/guide/install.md:97
+msgctxt "column: Battery"
+msgid "6 mAh"
+msgstr "6 mAh"
+
+#. cell
+#: docs/guide/install.md:97
+msgctxt "column: Mobile radio kept active"
+msgid "14 minutes"
+msgstr "14 minutes"
+
+#. cell
+#: docs/guide/install.md:98
+msgctxt "column: App"
+msgid "Proton Mail"
+msgstr "Proton Mail"
+
+#. cell
+#: docs/guide/install.md:98
+msgctxt "column: Battery"
+msgid "5 mAh"
+msgstr "5 mAh"
+
+#. cell
+#: docs/guide/install.md:98
+msgctxt "column: Mobile radio kept active"
+msgid "2 minutes"
+msgstr "2 minutes"
+
+#. cell
+#: docs/guide/install.md:99
+msgctxt "column: App"
+msgid "Signal"
+msgstr "Signal"
+
+#. cell
+#: docs/guide/install.md:99
+msgctxt "column: Battery"
+msgid "4 mAh"
+msgstr "4 mAh"
+
+#. cell
+#: docs/guide/install.md:99
+msgctxt "column: Mobile radio kept active"
+msgid "6 minutes"
+msgstr "6 minutes"
+
+#. cell
+#: docs/guide/install.md:100
+msgctxt "column: App"
+msgid "The screen"
+msgstr "L’écran"
+
+#. cell
+#: docs/guide/install.md:100
+msgctxt "column: Battery"
+msgid "234 mAh"
+msgstr "234 mAh"
+
+#. paragraph
+#: docs/guide/install.md:102
+msgid "Sioul used the most of the apps on that phone, since it does the work of several, and stayed under 1 % of the battery for the day. Android's estimate leaves the mobile radio out, and Sioul kept it awake longest: its background step woke the phone about every five minutes. Since 10 November 2026, while nothing happens, no other device of yours is in use, no medicine dose comes within the week and the phone does not screen calls, its looks go to ten minutes, then fifteen, each with its mail: four wakes an hour instead of twelve, by the code's count, to be measured again on the phone."
+msgstr "Sioul a consommé le plus des applications de ce téléphone, puisqu’il fait le travail de plusieurs, et il est resté sous 1 % de la batterie pour la journée. L’estimation d’Android laisse de côté la radio mobile, et c’est Sioul qui l’a tenue éveillée le plus longtemps : son étape d’arrière-plan réveillait le téléphone environ toutes les cinq minutes. Depuis le 10 novembre 2026, tant que rien ne se passe, qu’aucun autre de vos appareils ne sert, qu’aucune prise de médicament ne vient dans la semaine et que le téléphone ne filtre pas les appels, ses coups d’œil passent à dix minutes, puis quinze, chacun avec son courriel : quatre réveils par heure au lieu de douze, d’après le compte du code, à mesurer à nouveau sur le téléphone."
+
+#. paragraph
+#: docs/guide/install.md:104
+msgid "The measure can be made again on any computer: `tools/measure-load.py`, `tools/measure-memory.py` and `tools/measure-idle.py` in the sources ([building.md](https://github.com/aurelienpierre/sioul/blob/main/docs/building.md#measuring-the-load))."
+msgstr "La mesure peut être refaite sur n’importe quel ordinateur : `tools/measure-load.py`, `tools/measure-memory.py` et `tools/measure-idle.py` dans les sources ([building.md, en anglais](https://github.com/aurelienpierre/sioul/blob/main/docs/building.md#measuring-the-load))."
+
+#. heading
+#: docs/guide/install.md:106
+msgid "Or build it from its sources"
+msgstr "Ou le construire à partir de ses sources"
+
+#. paragraph
+#: docs/guide/install.md:108
+msgid "The rest of this page builds Sioul from its sources: for Linux distributions without packages yet, and to follow the newest changes."
+msgstr "La suite de cette page construit Sioul à partir de ses sources : pour les distributions Linux qui n’ont pas encore de paquet, et pour suivre les derniers changements."
+
+#. heading
+#: docs/guide/install.md:110
+msgid "What it needs"
+msgstr "Ce qu’il faut"
+
+#. item
+#: docs/guide/install.md:112
+msgid "**Rust** 1.92 or newer, with Cargo."
+msgstr "**Rust** 1.92 ou plus récent, avec Cargo."
+
+#. item
+#: docs/guide/install.md:113
+msgid "**A C++ compiler**: the window is partly written in C++."
+msgstr "**Un compilateur C++** : la fenêtre est en partie écrite en C++."
+
+#. item
+#: docs/guide/install.md:114
+msgid "**D-Bus** development files, on Linux: for the system keyring, where passwords go, and for notifications."
+msgstr "**Les fichiers de développement de D-Bus**, sur Linux : pour le trousseau du système, où vont les mots de passe, et pour les notifications."
+
+#. item
+#: docs/guide/install.md:115
+msgid "**pcsc-lite** development files, on Linux: for security keys that hold your OpenPGP key."
+msgstr "**Les fichiers de développement de pcsc-lite**, sur Linux : pour les clés de sécurité qui portent votre clé OpenPGP."
+
+#. item
+#: docs/guide/install.md:116
+msgid "**Qt 6.9 or newer** (Sioul is built and used with Qt 6.11), with these modules: Qt Declarative (QML and Qt Quick), Qt WebEngine with Qt WebChannel and Qt PDF, Qt Multimedia, Qt Positioning, Qt Location and Qt Image Formats."
+msgstr "**Qt 6.9 ou plus récent** (Sioul est construit et utilisé avec Qt 6.11), avec ces modules : Qt Declarative (QML et Qt Quick), Qt WebEngine avec Qt WebChannel et Qt PDF, Qt Multimedia, Qt Positioning, Qt Location et Qt Image Formats."
+
+#. paragraph
+#: docs/guide/install.md:118
+msgid "Optional, and installable later:"
+msgstr "En option, et installables plus tard :"
+
+#. item
+#: docs/guide/install.md:120
+msgid "**ClamAV**, to have attachments checked before they open. Without it, Sioul tells you a file will not be checked, and asks before opening it."
+msgstr "**ClamAV**, pour faire vérifier les pièces jointes avant qu’elles s’ouvrent. Sans lui, Sioul vous dit qu’un fichier ne sera pas vérifié, et demande avant de l’ouvrir."
+
+#. item
+#: docs/guide/install.md:121
+msgid "**Tesseract and Poppler**, to read the paper letters you scan. Without them, the scans wait, unread. See [Papers and letters](papers.md#paper-letters)."
+msgstr "**Tesseract et Poppler**, pour lire le courrier papier que vous scannez. Sans eux, les scans attendent, non lus. Voir [Les papiers et les lettres](papers.md#paper-letters)."
+
+#. heading
+#: docs/guide/install.md:123
+msgid "On Linux"
+msgstr "Sur Linux"
+
+#. heading
+#: docs/guide/install.md:125
+msgid "The packages"
+msgstr "Les paquets"
+
+#. paragraph
+#: docs/guide/install.md:127
+msgid "=== \"Fedora\""
+msgstr "=== \"Fedora\""
+
+#. code
+#: docs/guide/install.md:130
+msgid ""
+"sudo dnf install git rust cargo gcc-c++ dbus-devel pcsc-lite-devel \\\n"
+"    qt6-qtbase-devel qt6-qtdeclarative-devel qt6-qtwebengine-devel \\\n"
+"    qt6-qtwebchannel-devel qt6-qtpdf-devel qt6-qtpositioning-devel \\\n"
+"    qt6-qtmultimedia-devel qt6-qtlocation qt6-qtimageformats"
+msgstr ""
+"sudo dnf install git rust cargo gcc-c++ dbus-devel pcsc-lite-devel \\\n"
+"    qt6-qtbase-devel qt6-qtdeclarative-devel qt6-qtwebengine-devel \\\n"
+"    qt6-qtwebchannel-devel qt6-qtpdf-devel qt6-qtpositioning-devel \\\n"
+"    qt6-qtmultimedia-devel qt6-qtlocation qt6-qtimageformats"
+
+#. paragraph
+#: docs/guide/install.md:136
+msgid "Optional: the antivirus, then its signatures, kept up to date:"
+msgstr "En option : l’antivirus, puis ses signatures, tenues à jour :"
+
+#. code
+#: docs/guide/install.md:139
+msgid ""
+"sudo dnf install clamav clamav-update\n"
+"sudo freshclam\n"
+"sudo systemctl enable --now clamav-freshclam"
+msgstr ""
+"sudo dnf install clamav clamav-update\n"
+"sudo freshclam\n"
+"sudo systemctl enable --now clamav-freshclam"
+
+#. paragraph
+#: docs/guide/install.md:144
+msgid "Optional: reading paper letters, in French and English:"
+msgstr "En option : la lecture du courrier papier, en français et en anglais :"
+
+#. code
+#: docs/guide/install.md:147
+msgid "sudo dnf install tesseract tesseract-langpack-fra poppler-utils"
+msgstr "sudo dnf install tesseract tesseract-langpack-fra poppler-utils"
+
+#. paragraph
+#: docs/guide/install.md:150
+msgid "=== \"Debian, Ubuntu, Arch\""
+msgstr "=== \"Debian, Ubuntu, Arch\""
+
+#. paragraph
+#: docs/guide/install.md:152
+msgid "The D-Bus and pcsc-lite development files (Debian and Ubuntu: `libpcsclite-dev`; Arch: `pcsclite`), a C++ compiler, and Qt 6.9 or newer with the modules above, and their QML modules. Distributions name them differently: Debian and Ubuntu as `qt6-…-dev` and `qml6-module-…`, Arch as `qt6-…`. Your release must ship Qt 6.9 or newer."
+msgstr "Les fichiers de développement de D-Bus et de pcsc-lite (Debian et Ubuntu : `libpcsclite-dev` ; Arch : `pcsclite`), un compilateur C++, et Qt 6.9 ou plus récent avec les modules ci-dessus, et leurs modules QML. Les distributions les nomment différemment : Debian et Ubuntu `qt6-…-dev` et `qml6-module-…`, Arch `qt6-…`. Votre version de la distribution doit fournir Qt 6.9 ou plus récent."
+
+#. paragraph
+#: docs/guide/install.md:154
+msgid "Rust from [rustup.rs](https://rustup.rs) when your release's own is older than 1.92."
+msgstr "Rust depuis [rustup.rs](https://rustup.rs) quand celui de votre version est plus ancien que 1.92."
+
+#. paragraph
+#: docs/guide/install.md:156
+msgid "Sioul is developed on Fedora: other systems have not been tried. If a module is missing, the build stops, or the window does not open and Qt names the missing module in its messages (`QT_FORCE_STDERR_LOGGING=1 sioul-app` shows them in the terminal). A word in [GitHub issues](https://github.com/aurelienpierre/sioul/issues) then helps the next person."
+msgstr "Sioul est développé sur Fedora : les autres systèmes n’ont pas été essayés. S’il manque un module, la construction s’arrête, ou la fenêtre ne s’ouvre pas et Qt nomme le module manquant dans ses messages (`QT_FORCE_STDERR_LOGGING=1 sioul-app` les affiche dans le terminal). Un mot dans les [tickets GitHub](https://github.com/aurelienpierre/sioul/issues) aide alors la personne suivante."
+
+#. heading
+#: docs/guide/install.md:158
+msgid "Building"
+msgstr "Construire"
+
+#. code
+#: docs/guide/install.md:161
+msgid ""
+"git clone https://github.com/aurelienpierre/sioul.git\n"
+"cd sioul\n"
+"cargo build --release\n"
+"cargo build --release -p sioul-app"
+msgstr ""
+"git clone https://github.com/aurelienpierre/sioul.git\n"
+"cd sioul\n"
+"cargo build --release\n"
+"cargo build --release -p sioul-app"
+
+#. paragraph
+#: docs/guide/install.md:167
+msgid "The first `cargo build` makes `sioul`, the command line; the second makes `sioul-app`, the window. The first build downloads and compiles a few hundred libraries: it takes a while, and a few gigabytes of disk."
+msgstr "La première ligne `cargo build` construit `sioul`, la ligne de commande ; la seconde construit `sioul-app`, la fenêtre. La première construction télécharge et compile quelques centaines de bibliothèques : elle prend un moment, et quelques gigaoctets de disque."
+
+#. heading
+#: docs/guide/install.md:169
+msgid "Into your application menu"
+msgstr "Dans votre menu d’applications"
+
+#. code
+#: docs/guide/install.md:172
+msgid ""
+"install -Dm755 target/release/sioul-app ~/.local/bin/sioul-app\n"
+"install -Dm755 target/release/sioul ~/.local/bin/sioul\n"
+"install -Dm644 data/com.aurelienpierre.Sioul.desktop ~/.local/share/applications/com.aurelienpierre.Sioul.desktop\n"
+"install -Dm644 data/com.aurelienpierre.Sioul.metainfo.xml ~/.local/share/metainfo/com.aurelienpierre.Sioul.metainfo.xml\n"
+"mkdir -p ~/.local/share/icons && cp -r data/icons/hicolor ~/.local/share/icons/"
+msgstr ""
+"install -Dm755 target/release/sioul-app ~/.local/bin/sioul-app\n"
+"install -Dm755 target/release/sioul ~/.local/bin/sioul\n"
+"install -Dm644 data/com.aurelienpierre.Sioul.desktop ~/.local/share/applications/com.aurelienpierre.Sioul.desktop\n"
+"install -Dm644 data/com.aurelienpierre.Sioul.metainfo.xml ~/.local/share/metainfo/com.aurelienpierre.Sioul.metainfo.xml\n"
+"mkdir -p ~/.local/share/icons && cp -r data/icons/hicolor ~/.local/share/icons/"
+
+#. paragraph
+#: docs/guide/install.md:179
+msgid "Sioul then shows in your application menu as \"Sioul\". The command line `sioul` is worth installing too, beside `sioul-app`: reminders use it when the window is closed ([Settings](settings.md#reminders)), and your spam filter trains by itself through it."
+msgstr "Sioul apparaît alors dans votre menu d’applications sous le nom « Sioul ». La ligne de commande `sioul` vaut la peine d’être installée aussi, à côté de `sioul-app` : les rappels s’en servent quand la fenêtre est fermée ([Paramètres](settings.md#reminders)), et votre filtre à indésirables apprend de lui-même par elle."
+
+#. paragraph
+#: docs/guide/install.md:181
+msgid "Install right after building. If you run Sioul's tests (`cargo test`) in between, they leave programs built for testing in `target/release/`, which keep no password: build again before installing. `tools/install.sh` does the builds and the installs in one go, and refuses a program built for testing."
+msgstr "Installez juste après avoir construit. Si vous lancez les tests de Sioul (`cargo test`) entre les deux, ils laissent dans `target/release/` des programmes construits pour les tests, qui ne gardent aucun mot de passe : construisez à nouveau avant d’installer. `tools/install.sh` fait les constructions et les installations d’un coup, et refuse un programme construit pour les tests."
+
+#. heading
+#: docs/guide/install.md:183
+msgid "Updating"
+msgstr "Mettre à jour"
+
+#. paragraph
+#: docs/guide/install.md:185
+msgid "In the `sioul` folder: `git pull`, then the two `cargo build` lines and the lines of [Into your application menu](#into-your-application-menu) again, or `tools/install.sh`. Your settings and data are kept apart from the program, in your own folders: they stay as they are."
+msgstr "Dans le dossier `sioul` : `git pull`, puis à nouveau les deux lignes `cargo build` et les lignes de [Dans votre menu d’applications](#into-your-application-menu), ou `tools/install.sh`. Vos réglages et vos données sont gardés à part du programme, dans vos propres dossiers : ils restent tels quels."
+
+#. heading
+#: docs/guide/install.md:187
+msgid "Trying it on invented mail first"
+msgstr "L’essayer d’abord sur des courriels inventés"
+
+#. paragraph
+#: docs/guide/install.md:189
+msgid "From the `sioul` folder, the command line can show the Porch on a few invented messages, without any account:"
+msgstr "Depuis le dossier `sioul`, la ligne de commande peut montrer le Porche sur quelques courriels inventés, sans aucun compte :"
+
+#. code
+#: docs/guide/install.md:192
+msgid "cargo run -q -- --config examples/demo.toml porch"
+msgstr "cargo run -q -- --config examples/demo.toml porch"
+
+#. heading
+#: docs/guide/install.md:195
+msgid "On Windows"
+msgstr "Sur Windows"
+
+#. paragraph
+#: docs/guide/install.md:197
+msgid "Not tried yet. The steps, for those who want to:"
+msgstr "Pas encore essayé. Les étapes, pour qui veut :"
+
+#. item
+#: docs/guide/install.md:199
+msgid "Rust, through [rustup](https://rustup.rs), with Microsoft's build tools (MSVC)."
+msgstr "Rust, par [rustup](https://rustup.rs), avec les outils de construction de Microsoft (MSVC)."
+
+#. item
+#: docs/guide/install.md:200
+msgid "Qt 6.9 or newer from Qt's online installer, for MSVC 2022 64-bit, with the modules above, and Qt's `bin` folder in your `PATH`."
+msgstr "Qt 6.9 ou plus récent depuis l’installateur en ligne de Qt, pour MSVC 2022 64 bits, avec les modules ci-dessus, et le dossier `bin` de Qt dans votre `PATH`."
+
+#. item
+#: docs/guide/install.md:201
+msgid "`cargo build --release -p sioul-app`."
+msgstr "`cargo build --release -p sioul-app`."
+
+#. item
+#: docs/guide/install.md:202
+msgid "`windeployqt --release --qmldir crates\\sioul-app\\qml target\\release\\sioul-app.exe` gathers Qt beside the program. `packaging\\windows\\sioul.iss` makes an installer with Inno Setup."
+msgstr "`windeployqt --release --qmldir crates\\sioul-app\\qml target\\release\\sioul-app.exe` rassemble Qt à côté du programme. `packaging\\windows\\sioul.iss` fait un installateur avec Inno Setup."
+
+#. paragraph
+#: docs/guide/install.md:204
+msgid "On Windows, attachments are checked by Microsoft Defender, through the Antimalware Scan Interface. Reminders come only while the window is open. Tesseract, to read scanned letters, is found where its installer puts it (Program Files, or your own AppData when installed for you alone), even when it is not added to the `PATH`."
+msgstr "Sur Windows, les pièces jointes sont vérifiées par Microsoft Defender, par son interface d’analyse (Antimalware Scan Interface). Les rappels ne viennent que tant que la fenêtre est ouverte. Tesseract, pour lire le courrier scanné, est trouvé là où son installateur le met (Program Files, ou votre propre AppData quand il est installé pour vous seul), même s’il n’est pas ajouté au `PATH`."
+
+#. heading
+#: docs/guide/install.md:206
+msgid "On macOS"
+msgstr "Sur macOS"
+
+#. paragraph
+#: docs/guide/install.md:208
+msgid "Not tried yet. The steps are in [packaging/macos/README.md](https://github.com/aurelienpierre/sioul/blob/main/packaging/macos/README.md): Qt 6.9 or newer from Qt's online installer, Rust from rustup, then `cargo build --release -p sioul-app -p sioul-cli` and a bundle made with `macdeployqt`; the build workflow on GitHub can make the same `.dmg` when started by hand. ClamAV from Homebrew (`brew install clamav`) checks attachments when it is there. The bundle is not signed yet: macOS asks you to confirm the first opening (right click, Open)."
+msgstr "Pas encore essayé. Les étapes sont dans [packaging/macos/README.md (en anglais)](https://github.com/aurelienpierre/sioul/blob/main/packaging/macos/README.md) : Qt 6.9 ou plus récent depuis l’installateur en ligne de Qt, Rust depuis rustup, puis `cargo build --release -p sioul-app -p sioul-cli` et un paquet fait avec `macdeployqt` ; la construction automatique sur GitHub peut faire le même `.dmg` quand on la lance à la main. ClamAV depuis Homebrew (`brew install clamav`) vérifie les pièces jointes quand il est là. Le paquet n’est pas encore signé : macOS vous demande de confirmer la première ouverture (clic droit, Ouvrir)."
+
+#. heading
+#: docs/guide/install.md:210
+msgid "On Android"
+msgstr "Sur Android"
+
+#. paragraph
+#: docs/guide/install.md:212
+msgid "For 64-bit phones and tablets with Android 9 or later. Sioul is not in a store: its APK, `Sioul-<version>-android-arm64.apk`, is on [the releases page](https://github.com/aurelienpierre/sioul/releases/latest)."
+msgstr "Pour les téléphones et tablettes 64 bits sous Android 9 ou plus récent. Sioul n’est pas dans une boutique d’applications : son APK, `Sioul-<version>-android-arm64.apk`, est sur [la page des versions](https://github.com/aurelienpierre/sioul/releases/latest)."
+
+#. item
+#: docs/guide/install.md:214
+msgid "On the phone or the tablet, open the releases page and download the APK."
+msgstr "Sur le téléphone ou la tablette, ouvrez la page des versions et téléchargez l’APK."
+
+#. item
+#: docs/guide/install.md:215
+msgid "Open it. Android asks whether your browser (or your file manager) may install apps: allow it, then **Install**. Play Protect, where the phone has it, may say it does not know the app."
+msgstr "Ouvrez-le. Android demande si votre navigateur (ou votre gestionnaire de fichiers) peut installer des applications : autorisez-le, puis **Installer**. Play Protect, si le téléphone l’a, peut dire qu’il ne connaît pas l’application."
+
+#. item
+#: docs/guide/install.md:216
+msgid "Each version is signed with the same key, Sioul's: the next one installs over it, your data kept."
+msgstr "Chaque version est signée de la même clé, celle de Sioul : la suivante s’installe par-dessus, vos données gardées."
+
+#. item
+#: docs/guide/install.md:217
+msgid "**Restricted settings**: Android 13 and later keep some settings from an app installed from a file: notification access, and from Android 15 the texts' permissions. The first time Sioul asks for them, Android may answer \"Restricted setting\"; only then does Sioul's app info offer, under ⋮ (at the top), **Allow restricted settings**, confirmed with your PIN; then ask again in Sioul. Sioul says these steps, in their order, where it asks for them, in the join's result and on the Porch, with **Sioul's app info**. In **Settings ▸ Devices**, this phone's card also has **Android's restricted settings**: the same three steps, a button for each, each ticked once Sioul sees that it worked."
+msgstr "**Les paramètres restreints** : depuis Android 13, Android tient certains réglages à l’écart d’une application installée depuis un fichier : l’accès aux notifications et, depuis Android 15, les autorisations des SMS. La première fois que Sioul les demande, Android peut répondre « Paramètre restreint » ; c’est seulement ensuite que les infos de l’application Sioul proposent, sous ⋮ (en haut), **Autoriser les paramètres restreints**, confirmé avec votre code ; demandez ensuite de nouveau dans Sioul. Sioul dit ces étapes, dans leur ordre, là où il les demande, dans le résultat de l’ajout et sur le Porche, avec **Infos de l’application Sioul**. Dans **Paramètres ▸ Appareils**, la carte de ce téléphone a aussi **Paramètres restreints d’Android** : les trois mêmes étapes, un bouton pour chacune, chacune cochée dès que Sioul voit qu’elle a réussi."
+
+#. paragraph
+#: docs/guide/install.md:219
+msgid "What Sioul then asks for, and what changes in use: [On a phone or a tablet](first-steps.md#on-a-phone). How the APK is built, by GitHub or by hand, and what differs on Android: the [notes on Android](../dev/android.md)."
+msgstr "Ce que Sioul demande ensuite, et ce qui change à l’usage : [Sur un téléphone ou une tablette](first-steps.md#on-a-phone). Comment l’APK est construit, par GitHub ou à la main, et ce qui diffère sur Android : les [notes sur Android (en anglais)](../dev/android.md)."
+
+#. heading
+#: docs/guide/install.md:221
+msgid "Next"
+msgstr "Ensuite"
+
+#. paragraph
+#: docs/guide/install.md:223
+msgid "[Getting started](getting-started.md): the base set up in six steps, and a first calm day with it."
+msgstr "[Pour commencer](getting-started.md) : la base mise en place en six étapes, et une première journée calme avec elle."
+
+#. paragraph
+#: docs/guide/install.md:225
+msgid "[The window and signing in](first-steps.md): the window and its keys, and signing in at each provider."
+msgstr "[La fenêtre et les connexions](first-steps.md) : la fenêtre et ses touches, et la connexion chez chaque fournisseur."

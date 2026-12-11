@@ -1,0 +1,1817 @@
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Sioul website\n"
+"Language: fr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#. front:description
+#: docs/guide/porch.md:2
+msgctxt "front:description"
+msgid "The Porch, where new mail waits in Sioul - checked, sorted into lanes by who wrote and why, and shown in your hours; the codes and links you just asked for, at once."
+msgstr "Le Porche, où les nouveaux courriels attendent dans Sioul : vérifiés, répartis en files selon qui écrit et pourquoi, et montrés à vos heures ; les codes et les liens que vous venez de demander, tout de suite."
+
+#. heading
+#: docs/guide/porch.md:5
+msgid "The Porch"
+msgstr "Le Porche"
+
+#. heading
+#: docs/guide/porch.md:7
+msgid "In short"
+msgstr "En bref"
+
+#. paragraph
+#: docs/guide/porch.md:9
+msgid "The Porch is where new mail from every address waits until you look. Before anything is shown, Sioul checks each message, genuine or forged, and sorts it into a lane by who wrote it and what it is for: people you know, someone new waiting in the screener, a project, newsletters, what is set aside. It opens in the hours you choose and stays quiet outside them, while the codes and links you just asked a site for come at once. Each new thing is a row you can mark read or dismiss, on every device at once. Nothing is counted at you, and nothing is deleted."
+msgstr "Le Porche est l’endroit où les nouveaux courriels de toutes vos adresses attendent que vous regardiez. Avant que rien ne s’affiche, Sioul vérifie chaque courriel, authentique ou falsifié, et le range dans une file selon qui l’a écrit et à quoi il sert : les personnes que vous connaissez, quelqu’un de nouveau en attente de votre accord, un projet, les infolettres, ce qui est mis de côté. Il ouvre aux heures que vous choisissez et reste silencieux en dehors, tandis que les codes et les liens que vous venez de demander à un site arrivent tout de suite. Chaque nouveauté est une ligne que vous pouvez marquer comme lue ou écarter, sur tous vos appareils à la fois. Rien n’est compté devant vous, et rien n’est supprimé."
+
+#. paragraph
+#: docs/guide/porch.md:12
+msgid ""
+"  [![The Porch in working hours. At the top, \"Open until 17:00.\" and its settings, Show all mail now under them; then its sections, each a title with its chevron and its \"?\": Right now, a confirmation link and a code from verified senders, the code with Copy; a project's mail; From yourself; From people you know; Sites, a chat's news with Open; each message with Mark read and Dismiss beside it.](../assets/screens/porch.png){ loading=lazy }](../assets/screens/porch.png \"Open the picture at full size\")\n"
+"  <figcaption>Codes on top, then each section, a row per new thing.</figcaption>"
+msgstr ""
+"  [![Le Porche aux heures de travail. En haut, « Ouvert jusqu’à 17:00. » et ses réglages, Montrer tous les courriels maintenant en dessous ; puis ses sections, chacune un titre avec son chevron et son « ? » : Tout de suite, un lien de confirmation et un code d’expéditeurs vérifiés, le code avec Copier ; les courriels d’un projet ; De vous-même ; De personnes que vous connaissez ; Sites, les nouvelles d’une discussion avec Ouvrir ; chaque courriel avec Marquer comme lu et Écarter à côté.](../assets/screens/porch.png){ loading=lazy }](../assets/screens/porch.png \"Ouvrir l’image en grand\")\n"
+"  <figcaption>Les codes en haut, puis chaque section, une ligne par nouveauté.</figcaption>"
+
+#. heading
+#: docs/guide/porch.md:16
+msgid "Protected by default"
+msgstr "Protégé par défaut"
+
+#. paragraph
+#: docs/guide/porch.md:18
+msgid "Without any setting:"
+msgstr "Sans rien régler :"
+
+#. item
+#: docs/guide/porch.md:20
+msgid "**Each message is checked before it is shown.** A forged one is set aside first, whatever your lists say, even when it claims to come from someone you marked safe. So is one borrowing a bank's or a public service's name, unless it comes from someone you know: their mail keeps the name it uses, once it is proven theirs ([The lanes](#the-lanes))."
+msgstr "**Chaque courriel est vérifié avant de s’afficher.** Un courriel falsifié est mis de côté d’abord, quoi que disent vos listes, même s’il prétend venir de quelqu’un que vous avez marqué sûr. De même pour un courriel qui emprunte le nom d’une banque ou d’un service public, sauf s’il vient de quelqu’un que vous connaissez : ses courriels gardent le nom qu’ils utilisent, une fois prouvé que ce sont les siens ([Les files](#the-lanes))."
+
+#. item
+#: docs/guide/porch.md:21
+msgid "**A stranger's first message waits in the screener** until you let them in. A message that nothing proves comes from its address is treated as a stranger's, whatever address it shows ([Letting someone in](#letting-someone-in))."
+msgstr "**Le premier courriel d’un inconnu attend votre accord** avant de vous joindre. Un courriel dont rien ne prouve qu’il vient de son adresse est traité comme celui d’un inconnu, quelle que soit l’adresse qu’il affiche ([Laisser entrer quelqu’un](#letting-someone-in))."
+
+#. item
+#: docs/guide/porch.md:22
+msgid "**A fake \"your code\" message is set aside**, and a code from a sender that is only not verified comes with a warning ([Codes and links](#codes-and-links-come-at-once))."
+msgstr "**Un faux courriel « votre code » est mis de côté**, et le code d’un expéditeur seulement non vérifié arrive avec un avertissement ([Les codes et les liens](#codes-and-links-come-at-once))."
+
+#. item
+#: docs/guide/porch.md:23
+msgid "**Spam verdicts never touch the people you know**, your codes or your projects' mail ([Spam, and your own filter](#spam-and-your-own-filter))."
+msgstr "**Les avis sur les indésirables ne touchent jamais les personnes que vous connaissez**, vos codes ni les courriels de vos projets ([Les indésirables, et votre propre filtre](#spam-and-your-own-filter))."
+
+#. item
+#: docs/guide/porch.md:24
+msgid "**Nothing is deleted, and closing the Porch marks nothing read** ([Done for now](#done-for-now)). Senders you blocked never appear."
+msgstr "**Rien n’est supprimé, et fermer le Porche ne marque rien comme lu** ([Terminé pour l’instant](#done-for-now)). Les expéditeurs que vous avez bloqués n’apparaissent jamais."
+
+#. heading
+#: docs/guide/porch.md:26
+msgid "When it opens"
+msgstr "Quand il ouvre"
+
+#. item
+#: docs/guide/porch.md:28
+msgid "**In your hours** (your working hours and your hours for your admin; leisure never opens it), the Porch's first line says until when: \"Open until 17:00.\" in your working hours, \"Admin time until 12:00: offices, bills, letters.\" in your hours for your admin. Then it shows what came, sorted into lanes."
+msgstr "**À vos heures** (vos heures de travail et vos heures pour vos démarches ; les loisirs ne l’ouvrent jamais), la première ligne du Porche dit jusqu’à quand : « Ouvert jusqu’à 17:00. » à vos heures de travail, « Temps des démarches jusqu’à 12:00 : organismes, factures, courriers. » à vos heures pour vos démarches. Puis il montre ce qui est arrivé, réparti en files."
+
+#. item
+#: docs/guide/porch.md:29
+msgid "**Outside your hours**, the first line says what the time is for, and until when (\"Leisure until 19:30: what you enjoy.\"), and the Porch shows only what may reach you then: the codes you asked for, what you send yourself, and the mail of the circles you let come at that time (your Always through people and your safe senders, unless you changed it). Of the rest of your mail, nothing: no counts, no names. Your doses of the day still show (below). **Show all mail now** stays possible, quietly ([below](#real-time)). Meanwhile, what comes is checked and sorted."
+msgstr "**En dehors de vos heures**, la première ligne dit à quoi sert le moment, et jusqu’à quand (« Loisirs jusqu’à 19:30 : ce qui vous plaît. »), et le Porche ne montre que ce qui peut vous joindre à ce moment-là : les codes que vous avez demandés, ce que vous vous envoyez, et les courriels des cercles que vous laissez venir à ce moment (les personnes qui passent toujours et vos expéditeurs sûrs, sauf si vous l’avez changé). Du reste de vos courriels, rien : aucun nombre, aucun nom. Vos prises du jour s’affichent quand même (plus bas). **Montrer tous les courriels maintenant** reste possible, discrètement ([plus bas](#real-time)). D’ici là, ce qui arrive est vérifié et trié."
+
+#. item
+#: docs/guide/porch.md:30
+msgid "**After a pause**, the Porch rests until your next hours for your admin (else your next working hours, else the next morning): it says when it opens, and shows only the codes you asked for until then, unless you press **Show all mail now** ([Pauses](pauses.md#coming-back))."
+msgstr "**Après une pause**, le Porche se repose jusqu’à vos prochaines heures pour vos démarches (sinon vos prochaines heures de travail, sinon le lendemain matin) : il dit quand il ouvre, et ne montre d’ici là que les codes que vous avez demandés, sauf si vous appuyez sur **Montrer tous les courriels maintenant** ([Les pauses](pauses.md#coming-back))."
+
+#. item
+#: docs/guide/porch.md:31
+msgid "**Without any hours set**, the Porch is always open."
+msgstr "**Sans aucune heure réglée**, le Porche est toujours ouvert."
+
+#. paragraph
+#: docs/guide/porch.md:33
+msgid "Which mail comes when follows who wrote, as the choice of each circle says (your Always through people, your safe senders, your contacts, the restricted, everyone else; the blocked never), and what each address is for: work, your admin, leisure. See [What reaches you, and when](notifications.md#by-person) and [Hours](hours.md)."
+msgstr "Quels courriels viennent quand dépend de qui écrit, comme le dit le choix de chaque cercle (les personnes qui passent toujours, vos expéditeurs sûrs, vos contacts, les restreints, tous les autres ; les bloqués jamais), et de ce à quoi sert chaque adresse : travail, vos démarches, loisirs. Voir [Ce qui vous joint, et quand](notifications.md#by-person) et [Les heures](hours.md)."
+
+#. paragraph
+#: docs/guide/porch.md:35
+msgid "Mail keeps arriving in the background all the while. The Porch only decides when it is shown, and when it is told ([below](#new-mail-told-at-its-times))."
+msgstr "Pendant tout ce temps, les courriels continuent d’arriver en arrière-plan. Le Porche décide seulement quand ils sont montrés, et quand ils sont dits ([plus bas](#new-mail-told-at-its-times))."
+
+#. heading
+#: docs/guide/porch.md:37
+msgid "Codes and links come at once"
+msgstr "Les codes et les liens arrivent tout de suite"
+
+#. paragraph
+#: docs/guide/porch.md:39
+msgid "One-time codes, temporary passwords, password resets, sign-in links and links to confirm an address come from something you just asked a site for, and they expire. So Sioul shows them at once, whatever the hour, even when they come from a site's automatic address (no-reply…), and tells them at once, sleep included: no setting holds one back, by mail or by text, on your phone and on your computers alike. On your phone, a code by mail comes when Sioul next fetches your mail there: in the background every fifteen minutes at most, sooner while Sioul is open; with **Fetch mail every two minutes after an unlock, for a code on its way** turned on (Settings ▸ Devices ▸ this phone's card ▸ Do not disturb on this phone; off unless you turn it on, as it costs battery and data), every two minutes for ten minutes after you unlock it, while you use it; your mail app's own notification may come first. A code texted into a conversation whose notification Sioul already holds (an earlier text of the same sender, waiting for its time) comes too: while you use your phone, Sioul looks again at what it holds when a text arrives, when you unlock it and once a minute (from Android 11; on Android 9 and 10 it waits with its conversation). A code texted by a number you blocked is held as every text of theirs, whatever it says. Each code shows:"
+msgstr "Les codes à usage unique, les mots de passe temporaires, les réinitialisations de mot de passe, les liens de connexion et les liens pour confirmer une adresse viennent de quelque chose que vous venez de demander à un site, et ils expirent. Sioul les montre donc tout de suite, à n’importe quelle heure, même quand ils viennent d’une adresse automatique de site (no-reply…), et les annonce tout de suite, sommeil compris : aucun réglage n’en retient un, par courriel comme par SMS, sur votre téléphone comme sur vos ordinateurs. Sur votre téléphone, un code par courriel arrive quand Sioul y relève votre courrier : en arrière-plan toutes les quinze minutes au plus, plus tôt quand Sioul est ouvert ; avec **Relever le courrier toutes les deux minutes après un déverrouillage, pour un code en route** activé (Paramètres ▸ Appareils ▸ la carte de ce téléphone ▸ « Ne pas déranger » sur ce téléphone ; désactivé tant que vous ne l’activez pas, car il coûte de la batterie et des données), toutes les deux minutes pendant les dix minutes qui suivent son déverrouillage, tant que vous vous en servez ; la notification de votre application de courriel peut arriver avant. Un code envoyé par SMS dans une conversation dont Sioul retient déjà la notification (un SMS plus ancien du même expéditeur, qui attend son moment) arrive aussi : tant que vous vous servez de votre téléphone, Sioul regarde à nouveau ce qu’il retient quand un SMS arrive, quand vous le déverrouillez et une fois par minute (depuis Android 11 ; sur Android 9 et 10, il attend avec sa conversation). Un code envoyé par un numéro que vous avez bloqué est retenu comme chacun de ses SMS, quoi qu’il dise. Chaque code s’affiche :"
+
+#. item
+#: docs/guide/porch.md:41
+msgid "on a computer, one notification, without sound, with the code, a button to copy it (on Linux), and how long it stays valid; a click on it opens its message; it stays until the code is copied, expires or its message is read;"
+msgstr "sur un ordinateur, une seule notification, sans son, avec le code, un bouton pour le copier (sous Linux), et sa durée de validité ; un clic dessus ouvre son courriel ; elle reste jusqu’à ce que le code soit copié, expire ou que son courriel soit lu ;"
+
+#. item
+#: docs/guide/porch.md:42
+msgid "on Android, one notification to act on, with **Copy the code** and **Open the message**; on the lock screen its title alone, never the code, whatever the phone's own setting, and **Copy the code** only once the phone is unlocked; it goes once the code is copied, expires or its message is read;"
+msgstr "sur Android, une notification à faire, avec **Copier le code** et **Ouvrir le courriel** ; sur l’écran verrouillé, son titre seul, jamais le code, quel que soit le réglage du téléphone, et **Copier le code** seulement une fois le téléphone déverrouillé ; elle s’en va une fois le code copié, expiré ou son courriel lu ;"
+
+#. item
+#: docs/guide/porch.md:43
+msgid "its row on top of the Porch, in **Right now**, with **Copy**; on Android, on Sioul's card on your home screen too;"
+msgstr "sa ligne en haut du Porche, dans **Tout de suite**, avec **Copier** ; sur Android, sur la carte de Sioul sur votre écran d’accueil aussi ;"
+
+#. item
+#: docs/guide/porch.md:44
+msgid "**a code by text** comes on your phone as your texting app shows it, at once, whoever sent it, a short number included; when one of Sioul's own do-not-disturb modes keeps that app silent (your sleep, a pause, Free time, Sioul's do-not-disturb), Sioul rings once with a notification of its own, with the code and **Copy the code**, the lock screen showing only who sent it (once every two minutes for the same sender: the next ones come silent, in the shade); under your phone's own do-not-disturb alone, nothing of Sioul's sounds. Each of your computers says at once that a code came to your phone; its notice does not carry the code, though when your texts go to your computers the text itself reaches the Texts page later (three hours later from Android 16)."
+msgstr "**un code par SMS** arrive sur votre téléphone comme votre application de SMS le montre, tout de suite, qui que soit l’expéditeur, un numéro court compris ; quand l’un des modes « Ne pas déranger » de Sioul rend cette application silencieuse (votre sommeil, une pause, le temps libre, le « Ne pas déranger » de Sioul), Sioul sonne une fois avec une notification à lui, avec le code et **Copier le code**, l’écran verrouillé ne montrant que l’expéditeur (une fois toutes les deux minutes pour le même expéditeur : les suivantes arrivent sans son, dans le volet des notifications) ; sous le seul mode « Ne pas déranger » de votre téléphone, rien de Sioul ne sonne. Chacun de vos ordinateurs dit tout de suite qu’un code est arrivé sur votre téléphone ; sa notification ne porte pas le code, mais quand vos SMS vont sur vos ordinateurs, le texte lui-même arrive plus tard dans la page des SMS (trois heures plus tard depuis Android 16)."
+
+#. paragraph
+#: docs/guide/porch.md:46
+msgid "Nothing else opens with it. Once it has expired, it is hidden, and the message goes to its lane. It expires when the message says, else when its kind usually does: a code after 30 minutes, a sign-in link after an hour, a password reset after two hours, a link to confirm an address after a day, a temporary password after a week."
+msgstr "Rien d’autre ne s’ouvre avec. Une fois expiré, le code est masqué, et le courriel va dans sa file. Il expire quand le courriel le dit, sinon quand son type expire d’habitude : un code après 30 minutes, un lien de connexion après une heure, une réinitialisation de mot de passe après deux heures, un lien pour confirmer une adresse après un jour, un mot de passe temporaire après une semaine."
+
+#. paragraph
+#: docs/guide/porch.md:48
+msgid "Many sites send their codes and links through the same services as their newsletters, with the same headers. They still come at once. Sioul looks for the code in their subject and at the top of their text, where a site puts what you asked for: a newsletter's article about passwords stays a newsletter."
+msgstr "Beaucoup de sites envoient leurs codes et leurs liens par les mêmes services que leurs infolettres, avec les mêmes en-têtes. Ils arrivent quand même tout de suite. Sioul cherche le code dans leur objet et en haut de leur texte, là où un site met ce que vous avez demandé : l’article d’une infolettre sur les mots de passe reste une infolettre."
+
+#. paragraph
+#: docs/guide/porch.md:50
+msgid "Fake \"your code\" messages are a common phishing trick. A forged one is set aside, even when it carries a newsletter's headers; so is one whose name borrows a brand its address does not belong to. Either still says at once that a code came, from its address, never the code: open it in Set aside only if you just asked that site for one. One from a sender that is only *not verified* still comes, with a warning: use it only if you just asked that site for it."
+msgstr "Les faux courriels « votre code » sont une ruse d’hameçonnage courante. Un courriel falsifié est mis de côté, même quand il porte les en-têtes d’une infolettre ; de même celui dont le nom se réclame d’une marque à laquelle son adresse n’appartient pas. L’un comme l’autre dit tout de suite qu’un code est arrivé, de son adresse, jamais le code : ouvrez-le dans Mis de côté seulement si vous venez d’en demander un à ce site. Celui d’un expéditeur seulement *non vérifié* arrive quand même, avec un avertissement : ne vous en servez que si vous venez de le demander à ce site."
+
+#. heading
+#: docs/guide/porch.md:52
+msgid "New mail, told at its times"
+msgstr "Les nouveaux courriels, dits à leurs heures"
+
+#. paragraph
+#: docs/guide/porch.md:54
+msgid "When mail your circles let through now arrives at an address for what now is for, one quiet notification says it, for the whole batch: \"Two e-mails\", and the first senders with their subjects: \"Nimbus Hosting, Your invoice · Alice, Dinner on Friday\". Each message it names, three at most, has its own button, which opens that message (\"Open\" when it names one message); a click on the notification, or a tap on a phone, opens the first. On Windows it comes from Sioul's icon in the tray, without those buttons, and a click opens the first message; on macOS it has no button, and a click brings Sioul forward. On a computer it leaves after a few minutes, and comes only while you are at the computer, never during a pause or do-not-disturb: the Porch keeps the mail ([What reaches you](notifications.md#to-know-or-to-do))."
+msgstr "Quand arrivent, à une adresse faite pour le moment présent, des courriels que vos cercles laissent passer maintenant, une seule notification discrète les dit, pour tout le lot : « Deux courriels », et les premiers expéditeurs avec leur objet : « Nimbus Hosting, Votre facture · Alice, Dîner vendredi ». Chaque courriel qu’elle nomme, trois au plus, a son bouton, qui ouvre ce courriel (« Ouvrir » quand elle n’en nomme qu’un) ; un clic sur la notification, ou un appui sur un téléphone, ouvre le premier. Sous Windows, elle vient de l’icône de Sioul dans la zone de notification, sans ces boutons, et un clic ouvre le premier courriel ; sous macOS, elle n’a pas de bouton, et un clic fait venir Sioul devant. Sur un ordinateur, elle s’en va après quelques minutes, et ne vient que quand vous êtes à l’ordinateur, jamais pendant une pause ou « Ne pas déranger » : le Porche garde les courriels ([Ce qui vous joint](notifications.md#to-know-or-to-do))."
+
+#. item
+#: docs/guide/porch.md:56
+msgid "**What waited** (mail that came outside its circle's times, while you slept or paused, or to an address for another time: a safe colleague's mail to your work address in the evening shows on the Porch, untold) is told once, when its time comes: \"The Porch opens: three e-mails wait for you.\" Mail that came while your device was off or fetched nothing, fetched later, is told the same way, never as new."
+msgstr "**Ce qui attendait** (les courriels arrivés hors des heures de leur cercle, pendant votre sommeil ou une pause, ou à une adresse faite pour un autre moment : le courriel d’un collègue sûr à votre adresse de travail, le soir, s’affiche sur le Porche, sans notification) est dit une fois, quand son heure vient : « Le Porche ouvre : trois courriels vous attendent. » Les courriels arrivés pendant que votre appareil était éteint ou ne relevait rien, relevés ensuite, sont dits de même, jamais comme nouveaux."
+
+#. item
+#: docs/guide/porch.md:57
+msgid "**Never** for codes (they have their own, above), mail set aside, what your own spam filter flagged or moved (it waits in \"Caught by your own spam filter\", [below](#spam-and-your-own-filter)), blocked senders, your less important addresses, what you send yourself, newsletters unless you include them, or mail you already read elsewhere. Nothing while you sleep or pause."
+msgstr "**Jamais** pour les codes (ils ont la leur, plus haut), les courriels mis de côté, ce que votre propre filtre à indésirables a signalé ou déplacé (cela attend dans « Retenu par votre filtre à indésirables », [plus bas](#spam-and-your-own-filter)), les expéditeurs bloqués, vos adresses moins importantes, ce que vous vous envoyez, les infolettres sauf si vous les incluez, ni les courriels déjà lus ailleurs. Rien pendant le sommeil ni une pause."
+
+#. item
+#: docs/guide/porch.md:58
+msgid "**No sound**, but on a phone for a batch with someone Always through in it, while Sioul's do-not-disturb holds. With a phone and a computer, only the one you used last tells (once you said [what each device is for](hours.md#what-each-device-is-for), what is not for it waits, and comes on a device it is for once you pick that one up), and the other does not tell again what it told, once your sharing has carried it: a message told on one just before the other fetches it may still come on both. On Android's lock screen, the notification says how many e-mails came, not who wrote."
+msgstr "**Sans son**, sauf sur un téléphone pour un lot qui contient quelqu’un qui passe toujours, pendant que le « Ne pas déranger » de Sioul tient. Avec un téléphone et un ordinateur, seul celui dont vous vous êtes servi en dernier le dit (une fois que vous avez dit [à quoi sert chaque appareil](hours.md#what-each-device-is-for), ce qui n’est pas pour lui attend, et arrive sur un appareil fait pour cela dès que vous le prenez), et l’autre ne redit pas ce qu’il a dit, une fois que votre partage l’a apporté : un courriel dit sur l’un juste avant que l’autre le relève peut encore venir sur les deux. Sur l’écran verrouillé d’Android, la notification dit combien de courriels sont arrivés, pas qui a écrit."
+
+#. paragraph
+#: docs/guide/porch.md:60
+msgid "Settings ▸ What reaches you, as exceptions of Sioul's own notices: new mail is told unless an exception says **New mail: never told**, and newsletters are not unless one says **Newsletters and mailing lists: told as other mail is** ([Your exceptions](notifications.md#your-exceptions))."
+msgstr "Paramètres ▸ Ce qui vous joint, comme exceptions des avis de Sioul : les nouveaux courriels sont dits sauf si une exception dit **Les nouveaux courriels : jamais dits**, et les infolettres ne le sont pas sauf si une dit **Les infolettres et listes de diffusion : dites comme les autres courriels** ([Vos exceptions](notifications.md#your-exceptions))."
+
+#. heading
+#: docs/guide/porch.md:62
+msgid "The lanes"
+msgstr "Les files"
+
+#. paragraph
+#: docs/guide/porch.md:64
+msgid "Each message goes to the first lane that takes it, in this order. Three of them appear only once you set something up, as their rows say."
+msgstr "Chaque courriel va dans la première file qui le prend, dans cet ordre. Trois d’entre elles n’apparaissent qu’une fois quelque chose mis en place, comme leur ligne le dit."
+
+#. cell
+#: docs/guide/porch.md:66
+msgctxt "table: Lane"
+msgid "Lane"
+msgstr "File"
+
+#. cell
+#: docs/guide/porch.md:66
+msgctxt "table: Lane"
+msgid "What it holds"
+msgstr "Ce qu’elle contient"
+
+#. cell
+#: docs/guide/porch.md:68
+msgctxt "column: Lane"
+msgid "**Set aside**"
+msgstr "**Mis de côté**"
+
+#. cell
+#: docs/guide/porch.md:68
+msgctxt "column: What it holds"
+msgid "Forged mail, mail borrowing a name, and a stranger's mail your provider calls spam ([below](#spam-and-your-own-filter)). Shown at the bottom, each with the reason. Nothing is deleted. Spam has **Not spam**: back in its lane for good, on every device."
+msgstr "Les courriels falsifiés, ceux qui empruntent un nom, et les courriels d’un inconnu que votre fournisseur dit indésirables ([plus bas](#spam-and-your-own-filter)). Montrée en bas, chaque courriel avec sa raison. Rien n’est supprimé. Un indésirable a **Pas indésirable** : de retour dans sa file pour de bon, sur chaque appareil."
+
+#. cell
+#: docs/guide/porch.md:69
+msgctxt "column: Lane"
+msgid "**Hostile, set aside**"
+msgstr "**Hostile, mis de côté**"
+
+#. cell
+#: docs/guide/porch.md:69
+msgctxt "column: What it holds"
+msgid "Only for an address you protect against harassment ([below](#a-public-address-protected)): insults, harassment, threats. Their words stay hidden."
+msgstr "Seulement pour une adresse que vous protégez contre le harcèlement ([plus bas](#a-public-address-protected)) : insultes, harcèlement, menaces. Leurs mots restent cachés."
+
+#. cell
+#: docs/guide/porch.md:70
+msgctxt "column: Lane"
+msgid "**Caught by your own spam filter**"
+msgstr "**Retenu par votre filtre à indésirables**"
+
+#. cell
+#: docs/guide/porch.md:70
+msgctxt "column: What it holds"
+msgid "What your own spam filter flagged, or moved into the Junk folder, as you chose ([below](#spam-and-your-own-filter)). Folded, without a count, never notified. Sioul learns from it as it is; if one is not spam, **Not spam** puts it back and teaches the filter."
+msgstr "Ce que votre propre filtre à indésirables a signalé, ou déplacé dans le dossier Indésirables, comme vous l’avez choisi ([plus bas](#spam-and-your-own-filter)). Repliée, sans compte, jamais de notification. Sioul en apprend tel quel ; si l’un n’est pas indésirable, **Pas indésirable** le remet à sa place et l’apprend au filtre."
+
+#. cell
+#: docs/guide/porch.md:71
+msgctxt "column: Lane"
+msgid "**Right now**"
+msgstr "**Tout de suite**"
+
+#. cell
+#: docs/guide/porch.md:71
+msgctxt "column: What it holds"
+msgid "Codes and links you just asked a site for, above."
+msgstr "Les codes et les liens que vous venez de demander à un site, vus plus haut."
+
+#. cell
+#: docs/guide/porch.md:72
+msgctxt "column: Lane"
+msgid "**One lane per project**"
+msgstr "**Une file par projet**"
+
+#. cell
+#: docs/guide/porch.md:72
+msgctxt "column: What it holds"
+msgid "Mail that matches the project's routes, or that belongs to a conversation of the project. See [Projects](projects.md)."
+msgstr "Les courriels qui correspondent aux règles du projet, ou qui appartiennent à une conversation du projet. Voir [Les projets](projects.md)."
+
+#. cell
+#: docs/guide/porch.md:73
+msgctxt "column: Lane"
+msgid "**Your public address**"
+msgstr "**Votre adresse publique**"
+
+#. cell
+#: docs/guide/porch.md:73
+msgctxt "column: What it holds"
+msgid "Only for an address you protect: mail from someone you have not let in, read first and sorted by topic, work first."
+msgstr "Seulement pour une adresse que vous protégez : les courriels de personnes que vous n’avez pas laissées entrer, lus d’abord et triés par sujet, le travail en premier."
+
+#. cell
+#: docs/guide/porch.md:74
+msgctxt "column: Lane"
+msgid "**Less important accounts**"
+msgstr "**Comptes moins importants**"
+
+#. cell
+#: docs/guide/porch.md:74
+msgctxt "column: What it holds"
+msgid "Only once you rank an address below the others ([below](#some-addresses-first-others-last)): its mail, such as social networks or notifications you read now and then, folded at the bottom."
+msgstr "Seulement une fois une adresse classée sous les autres ([plus bas](#some-addresses-first-others-last)) : ses courriels, comme les réseaux sociaux ou les notifications que vous lisez de temps en temps, repliés en bas."
+
+#. cell
+#: docs/guide/porch.md:75
+msgctxt "column: Lane"
+msgid "**Filed: newsletters and notifications**"
+msgstr "**Rangé : infolettres et notifications**"
+
+#. cell
+#: docs/guide/porch.md:75
+msgctxt "column: What it holds"
+msgid "Mailing lists, newsletters and automatic senders (no-reply…). Folded."
+msgstr "Listes de diffusion, infolettres et expéditeurs automatiques (no-reply…). Repliée."
+
+#. cell
+#: docs/guide/porch.md:76
+msgctxt "column: Lane"
+msgid "**Someone new, in the screener**"
+msgstr "**Nouveaux expéditeurs, en attente de votre accord**"
+
+#. cell
+#: docs/guide/porch.md:76
+msgctxt "column: What it holds"
+msgid "A stranger: in none of your address books and on no list. Also any message that nothing proves comes from the address it shows. You let them in, or not."
+msgstr "Un inconnu : dans aucun de vos carnets d’adresses et sur aucune liste. Aussi tout courriel dont rien ne prouve qu’il vient de l’adresse qu’il affiche. Vous le laissez entrer, ou non."
+
+#. cell
+#: docs/guide/porch.md:77
+msgctxt "column: Lane"
+msgid "**From people you know**"
+msgstr "**De personnes que vous connaissez**"
+
+#. cell
+#: docs/guide/porch.md:77
+msgctxt "column: What it holds"
+msgid "People in your address books, those you let in, and those on a list, by their own address or by their domain: putting a domain on a list was your choice, so its senders skip the screener and come at the times that list says, once their mail is proven to come from that domain (its signature or its DMARC check); unproven, it waits in the screener."
+msgstr "Les personnes de vos carnets d’adresses, celles que vous avez laissées entrer, et celles qui sont sur une liste, par leur propre adresse ou par leur domaine : mettre un domaine sur une liste était votre choix, alors ses expéditeurs passent sans attendre votre accord et arrivent aux heures que dit cette liste, une fois prouvé que leur courriel vient bien de ce domaine (sa signature ou sa vérification DMARC) ; sans cette preuve, il attend votre accord."
+
+#. paragraph
+#: docs/guide/porch.md:79
+msgid "**Senders you blocked** never appear on the Porch: their mail is set aside for good, never shown, never counted and never told. Nothing is deleted."
+msgstr "**Les expéditeurs que vous avez bloqués** n’apparaissent jamais sur le Porche : leurs courriels sont mis de côté pour de bon, jamais montrés, jamais comptés et jamais dits. Rien n’est supprimé."
+
+#. paragraph
+#: docs/guide/porch.md:81
+msgid "Mail you send yourself, from one of your addresses to another (a file sent from your phone), comes in its own section, **From yourself**, at any hour, never screened, when it is verified: a forged own address is a classic trick."
+msgstr "Les courriels que vous vous envoyez vous-même, d’une de vos adresses à une autre (un fichier envoyé depuis votre téléphone), viennent dans leur propre section, **De vous-même**, à toute heure, sans jamais passer par le filtre d’accueil, quand ils sont vérifiés : falsifier votre propre adresse est une ruse classique."
+
+#. paragraph
+#: docs/guide/porch.md:83
+msgid "Each lane is a section of the Porch, with nothing written under its title. Its **?** says what it holds and how mail lands there; pressed (or tapped on a touch screen), it also shows what changes it, and where to change the rest."
+msgstr "Chaque file est une section du Porche, sans rien d’écrit sous son titre. Son **?** dit ce qu’elle contient et comment les courriels y arrivent ; pressé (ou touché sur un écran tactile), il montre aussi ce qui le change, et où changer le reste."
+
+#. heading
+#: docs/guide/porch.md:85
+msgid "Letting someone in"
+msgstr "Laisser entrer quelqu’un"
+
+#. paragraph
+#: docs/guide/porch.md:87
+msgid "A message in the screener has **Let this address in**: their next messages go to \"From people you know\"."
+msgstr "Un courriel en attente de votre accord a **Accepter cette adresse** : les courriels suivants de cette personne vont dans « De personnes que vous connaissez »."
+
+#. paragraph
+#: docs/guide/porch.md:89
+msgid "Every message also has **How they reach you…**, in its menu (⋮), once it is open: the sender's sheet. First, one line says what decides for this sender now: \"Safe, as the group Friends says.\" Then **Their list**: **As their groups say** (their own entry taken out of the lists: the groups on their contact card decide, else their address's domain), or one of four: **Safe**, **Your contacts**, **Restricted**, **Blocked** (set aside for good, never shown); **Always through**; and what reaches you from them at each time. A sender in none of your address books and on no list is a stranger, one of the circle Everyone else. The same lists, with patterns such as `*@example.org` and numbers, are in Settings ▸ What reaches you ▸ Who is in which circle, and what each circle does at each time under People, above it ([What reaches you](notifications.md#by-person))."
+msgstr "Chaque courriel a aussi **Comment cette personne vous joint…**, dans son menu (⋮), une fois ouvert : la fiche de l’expéditeur. D’abord, une ligne dit ce qui décide pour cet expéditeur maintenant : « Sûr, comme le dit le groupe Amis. » Puis **Sa liste** : **Comme le disent ses groupes** (son entrée propre retirée des listes : les groupes de sa fiche décident, sinon le domaine de son adresse), ou l’une des quatre : **Sûr**, **Vos contacts**, **Restreint**, **Bloqué** (mis de côté pour de bon, jamais montré) ; **Passe toujours** ; et ce qui vous joint de sa part à chaque moment. Un expéditeur qui n’est dans aucun de vos carnets d’adresses ni sur aucune liste est un inconnu, du cercle Tous les autres. Les mêmes listes, avec des motifs comme `*@example.org` et des numéros, sont dans Paramètres ▸ Ce qui vous joint ▸ Qui est dans quel cercle, et ce que fait chaque cercle à chaque moment sous Personnes, au-dessus ([Ce qui vous joint](notifications.md#by-person))."
+
+#. paragraph
+#: docs/guide/porch.md:91
+msgid "Forged mail is judged apart: a forged message is set aside whatever the lists say, even if it claims to come from someone you marked safe, and it is weighed as a stranger's."
+msgstr "Les courriels falsifiés sont jugés à part : un courriel falsifié est mis de côté quoi que disent les listes, même s’il prétend venir de quelqu’un que vous avez marqué sûr, et pesé comme celui d’un inconnu."
+
+#. heading
+#: docs/guide/porch.md:93
+msgid "Spam, and your own filter"
+msgstr "Les indésirables, et votre propre filtre"
+
+#. paragraph
+#: docs/guide/porch.md:95
+msgid "Only a stranger's mail is ever judged. Whoever judges it, your provider or Sioul's own filter, it never touches mail from someone you know (in your address books, on a list, let in), the codes and links you asked for, a project's mail, what you send yourself, or a message you said is not spam, on any of your devices. Forged mail, borrowed names and blocked senders are set aside before, as always. A message whose two usual checks both failed, so that nothing proves it comes from the address it shows, counts as a stranger's, whatever address it shows."
+msgstr "Seuls les courriels d’un inconnu sont jamais jugés. Qui que ce soit qui les juge, votre fournisseur ou le propre filtre de Sioul, cela ne touche jamais les courriels de quelqu’un que vous connaissez (dans vos carnets d’adresses, sur une liste, accepté), les codes et les liens que vous avez demandés, les courriels d’un projet, ce que vous vous envoyez, ni un courriel dont vous avez dit qu’il n’était pas indésirable, sur aucun de vos appareils. Les courriels falsifiés, les noms empruntés et les expéditeurs bloqués sont mis de côté avant, comme toujours. Un courriel dont les deux vérifications habituelles ont échoué, si bien que rien ne prouve qu’il vient de l’adresse qu’il affiche, compte comme celui d’un inconnu, quelle que soit cette adresse."
+
+#. item
+#: docs/guide/porch.md:97
+msgid "**Your provider's word**: a stranger's message your provider marks as spam goes to Set aside, unless Sioul proved its sender and you deal with its domain (you wrote to it, it is in your address books, your Sites or your contracts, you kept its mail or said **Not spam** to it): that mail takes its own lane, marked \"Your provider marked it as spam.\", and when your provider put it in its junk folder, Sioul brings it back as it arrives, with **Undo** ([what it does with proven mail](mail.md#your-own-spam-filter)). On the Porch, blocked senders and forged mail are set aside first, whatever anyone says; then no filter touches your own word (**Not spam**) nor the people you know; that proof outweighs your provider's word; and your provider's word sets a stranger's mail aside before your own filter is asked."
+msgstr "**Le mot de votre fournisseur** : le courriel d’un inconnu que votre fournisseur marque indésirable va dans Mis de côté, sauf si Sioul a prouvé son expéditeur et que vous avez affaire à son domaine (vous lui avez écrit, il est dans vos carnets d’adresses, vos sites ou vos contrats, vous avez gardé de ses courriels ou dit **Pas indésirable** à l’un d’eux) : ce courriel va dans sa propre file, marqué « Votre fournisseur l’a marqué comme indésirable. », et quand votre fournisseur l’a mis dans son dossier des indésirables, Sioul le ramène à son arrivée, avec **Annuler** ([ce qu’il fait du courriel prouvé](mail.md#your-own-spam-filter)). Sur le Porche, les expéditeurs bloqués et les courriels falsifiés sont mis de côté en premier, quoi que l’on en dise ; ensuite, aucun filtre ne touche à votre propre mot (**Pas indésirable**) ni aux personnes que vous connaissez ; cette preuve l’emporte sur le mot de votre fournisseur ; et le mot de votre fournisseur met de côté le courriel d’un inconnu avant que votre propre filtre soit consulté."
+
+#. item
+#: docs/guide/porch.md:98
+msgid "**Your own filter**, once it has learned from your mail ([Mail, Your own spam filter](mail.md#your-own-spam-filter)), finds a stranger's message **probably spam** (from 95% unless you change it), **maybe spam** (from 50%), or **probably not spam**. What it does with each is yours to choose, in the Mail page's ⚙, under **Your own spam filter**:"
+msgstr "**Votre propre filtre**, une fois qu’il a appris de vos courriels ([Courriels, Votre filtre à indésirables](mail.md#your-own-spam-filter)), trouve le courriel d’un inconnu **probablement indésirable** (à partir de 95 % sauf si vous le changez), **peut-être indésirable** (à partir de 50 %), ou **probablement pas indésirable**. Ce qu’il fait de chacun, c’est vous qui le choisissez, dans le ⚙ de la page Courriels, sous **Votre filtre à indésirables** :"
+
+#. item
+#: docs/guide/porch.md:99
+msgid "**Move to spam**: as it arrives, the message goes into its address's Junk folder, on the server;"
+msgstr "**Déplacer dans les indésirables** : à son arrivée, le courriel va dans le dossier Indésirables de son adresse, sur le serveur ;"
+
+#. item
+#: docs/guide/porch.md:100
+msgid "**Flag only**: it stays where it is, marked;"
+msgstr "**Signaler seulement** : il reste où il est, signalé ;"
+
+#. item
+#: docs/guide/porch.md:101
+msgid "**Do nothing**: it goes to its lane, as any message."
+msgstr "**Ne rien faire** : il va dans sa file, comme tout courriel."
+
+#. paragraph
+#: docs/guide/porch.md:103
+msgid "Until you choose, it flags what is probably spam or maybe spam, and does nothing with the rest."
+msgstr "Tant que vous n’avez pas choisi, il signale ce qui est probablement ou peut-être indésirable, et ne fait rien du reste."
+
+#. paragraph
+#: docs/guide/porch.md:105
+msgid "What it flags or moves waits in **Caught by your own spam filter**, folded near the bottom of the Porch, without a count: never a notification for it, on any device, nor on the home screen on Android. Nothing there asks for your time: Sioul learns from what the filter caught as it is (what it moved or found probably spam, as spam; a maybe spam, not until you say), and you step in only when one is not spam."
+msgstr "Ce qu’il signale ou déplace attend dans **Retenu par votre filtre à indésirables**, repliée vers le bas du Porche, sans compte : jamais de notification pour cela, sur aucun appareil, ni sur l’écran d’accueil de votre téléphone. Rien n’y demande votre temps : Sioul apprend de ce que le filtre a retenu tel quel (ce qu’il a déplacé ou trouvé probablement indésirable, comme indésirable ; un peut-être indésirable, pas avant que vous l’ayez dit), et vous n’intervenez que si l’un n’est pas indésirable."
+
+#. paragraph
+#: docs/guide/porch.md:108
+msgid ""
+"  [![The Porch, further down: on the left, From yourself, From people you know, Sites, Money, Paper letters and Someone new, in the screener, then \"Caught by your own spam filter\" opened, without a count and with nothing written under its title: Not spam for all and Spam for all, then two strangers' messages, each with Not spam and Spam under it; under them, Set aside, folded, and Done for now. The first, which the filter moved into the Junk folder, is open on the right: \"Why it is here\" says \"your own filter: probably spam\" and that it was moved into your Junk folder, \"Not spam\" bringing it back to the inbox; under the message, Spam, Not spam and Close.](../assets/screens/porch-spam.png){ loading=lazy }](../assets/screens/porch-spam.png \"Open the picture at full size\")\n"
+"  <figcaption>What your own filter flagged or moved.</figcaption>"
+msgstr ""
+"  [![Le Porche, plus bas : à gauche, De vous-même, De personnes que vous connaissez, Sites, Argent, Courrier papier et les nouveaux expéditeurs en attente, puis « Retenu par votre filtre à indésirables » ouverte, sans compte et sans rien d’écrit sous son titre : Pas indésirable pour tous et Indésirable pour tous, puis deux courriels d’inconnus, chacun avec Pas indésirable et Indésirable dessous ; sous eux, Mis de côté, replié, et Terminé pour l’instant. Le premier, que le filtre a déplacé dans le dossier Indésirables, est ouvert à droite : « Pourquoi il est ici » dit « votre propre filtre : probablement indésirable » et qu’il a été mis dans votre dossier Indésirables, « Pas indésirable » le ramenant dans la boîte de réception ; sous le courriel, Indésirable, Pas indésirable et Fermer.](../assets/screens/porch-spam.png){ loading=lazy }](../assets/screens/porch-spam.png \"Ouvrir l’image en grand\")\n"
+"  <figcaption>Ce que votre propre filtre a signalé ou déplacé.</figcaption>"
+
+#. paragraph
+#: docs/guide/porch.md:112
+msgid "Each message there has its word, quiet (\"probably spam\", \"maybe spam\"), and two buttons:"
+msgstr "Chaque courriel y a son mot, discret (« probablement indésirable », « peut-être indésirable »), et deux boutons :"
+
+#. item
+#: docs/guide/porch.md:114
+msgid "**Not spam**: back in its lane, for good, on every device, and the filter learns it is not; one the filter moved goes back to the inbox;"
+msgstr "**Pas indésirable** : de retour dans sa file, pour de bon, sur chaque appareil, et le filtre apprend qu’il ne l’est pas ; celui que le filtre a déplacé revient dans la boîte de réception ;"
+
+#. item
+#: docs/guide/porch.md:115
+msgid "**Spam**: into the Junk folder, or kept there, for good."
+msgstr "**Indésirable** : dans le dossier Indésirables, ou gardé là, pour de bon."
+
+#. paragraph
+#: docs/guide/porch.md:117
+msgid "**Not spam for all** and **Spam for all**, above them, answer them all at once. Each can be undone for ten seconds; the filter learns what you said at its next training, your word above its own. What you say on your phone, your computer knows, and the other way round. Sioul says only that your own filter judged it, never why. **Junk** moves a message to the junk folder, as always, and teaches the filter too. Nothing is deleted."
+msgstr "**Pas indésirable pour tous** et **Indésirable pour tous**, au-dessus, répondent pour tous d’un coup. Chacun s’annule pendant dix secondes ; le filtre apprend ce que vous avez dit à son prochain apprentissage, votre mot avant le sien. Ce que vous dites sur votre téléphone, votre ordinateur le sait, et inversement. Sioul dit seulement que votre propre filtre l’a jugé, jamais pourquoi. **Indésirable**, dans Courriels, déplace un courriel dans le dossier des indésirables, comme toujours, et l’apprend aussi au filtre. Rien n’est supprimé."
+
+#. paragraph
+#: docs/guide/porch.md:119
+msgid "A message the filter moved stays here while it is in the Junk folder and you have said nothing of it; one it flagged, for two weeks, even after you close the Porch with **Done for now**."
+msgstr "Un courriel que le filtre a déplacé reste ici tant qu’il est dans le dossier Indésirables et que vous n’en avez rien dit ; un courriel qu’il a signalé, deux semaines, même après que vous avez fermé le Porche avec **Terminé pour l’instant**."
+
+#. heading
+#: docs/guide/porch.md:121
+msgid "Reading a message"
+msgstr "Lire un courriel"
+
+#. paragraph
+#: docs/guide/porch.md:123
+msgid "A message opens on the right. Before its text:"
+msgstr "Un courriel s’ouvre à droite. Avant son texte :"
+
+#. item
+#: docs/guide/porch.md:125
+msgid "**who sent it**, and how far that is verified: *verified*, *not verified*, or *forged*. Hovering over the shield beside it shows each check ([how a sender is checked](mail.md#how-a-sender-is-checked));"
+msgstr "**qui l’a envoyé**, et à quel point c’est vérifié : *vérifié*, *non vérifié* ou *falsifié*. Survoler le bouclier à côté montre chaque vérification ([comment un expéditeur est vérifié](mail.md#how-a-sender-is-checked)) ;"
+
+#. item
+#: docs/guide/porch.md:126
+msgid "**to whom**, copied to whom, when, the subject;"
+msgstr "**à qui**, en copie à qui, quand, l’objet ;"
+
+#. item
+#: docs/guide/porch.md:127
+msgid "**why it is here**, folded until you ask."
+msgstr "**pourquoi il est ici**, replié jusqu’à ce que vous le demandiez."
+
+#. paragraph
+#: docs/guide/porch.md:129
+msgid "Then the text, made safe:"
+msgstr "Puis le texte, rendu sûr :"
+
+#. item
+#: docs/guide/porch.md:131
+msgid "HTML mail keeps its paragraphs, lists, bold text and links. Nothing else is shown: no images, no styles, no scripts. Nothing loads from the network, nothing runs."
+msgstr "Les courriels HTML gardent leurs paragraphes, leurs listes, leur texte en gras et leurs liens. Rien d’autre n’est montré : pas d’images, pas de styles, pas de scripts. Rien ne se charge depuis le réseau, rien ne s’exécute."
+
+#. item
+#: docs/guide/porch.md:132
+msgid "Earlier messages that a reply quotes are folded under **Show the earlier messages**. A signature is dimmed."
+msgstr "Les courriels précédents qu’une réponse cite sont repliés sous **Afficher les courriels précédents**. Une signature est atténuée."
+
+#. item
+#: docs/guide/porch.md:133
+msgid "Every link shows its full address under the message before it opens: while the pointer is on it, or after a first tap on a touch screen."
+msgstr "Chaque lien montre son adresse complète sous le courriel avant de s’ouvrir : tant que le pointeur est dessus, ou après un premier toucher sur un écran tactile."
+
+#. item
+#: docs/guide/porch.md:134
+msgid "**Attachments** are folded, one line each with their kind, name and size. Opening or saving one runs the antivirus first; if the computer has none, Sioul says so and asks before opening. Android has none Sioul can call: there Sioul says the file is not checked. A program is never started from a mail. See [Mail, Attachments](mail.md#attachments)."
+msgstr "Les **Pièces jointes** sont repliées, une ligne chacune, avec leur type, leur nom et leur taille. En ouvrir ou en enregistrer une lance d’abord l’antivirus ; si l’ordinateur n’en a pas, Sioul le dit et demande avant d’ouvrir. Android n’en a pas que Sioul puisse appeler : là, Sioul dit que le fichier n’est pas vérifié. Un programme n’est jamais lancé depuis un courriel. Voir [Courriels, Les pièces jointes](mail.md#attachments)."
+
+#. paragraph
+#: docs/guide/porch.md:136
+msgid "From the message: reply, forward, archive, delete, and the rest, as on the [Mail](mail.md) page. A newsletter has **Unsubscribe** too ([Mail](mail.md#unsubscribing))."
+msgstr "Depuis le courriel : répondre, transférer, archiver, supprimer, et le reste, comme sur la page [Courriels](mail.md). Une infolettre a aussi **Se désabonner** ([Courriels](mail.md#unsubscribing))."
+
+#. heading
+#: docs/guide/porch.md:138
+msgid "Done for now"
+msgstr "Terminé pour l’instant"
+
+#. paragraph
+#: docs/guide/porch.md:140
+msgid "**Done for now** closes the Porch on what it showed. Anything newer waits for the next time it opens, even mail that reached the server earlier and arrived here later."
+msgstr "**Terminé pour l’instant** ferme le Porche sur ce qu’il a montré. Tout ce qui est plus récent attend sa prochaine ouverture, même les courriels qui ont atteint le serveur plus tôt mais ne sont arrivés ici qu’ensuite."
+
+#. paragraph
+#: docs/guide/porch.md:142
+msgid "Closing the Porch tells nothing to the server: no message is marked read by it. Only opening a message marks it read, as in any mail program. Once you said [what each device is for](hours.md#what-each-device-is-for), a message opened on a device that is not for its address is read there only, as a line above its text says: it stays new on the device that is for it."
+msgstr "Fermer le Porche ne dit rien au serveur : aucun courriel n’est marqué comme lu par là. Seule l’ouverture d’un courriel le marque comme lu, comme dans tout logiciel de courriel. Une fois que vous avez dit [à quoi sert chaque appareil](hours.md#what-each-device-is-for), un courriel ouvert sur un appareil qui n’est pas fait pour son adresse est lu ici seulement, comme le dit une ligne au-dessus de son texte : il reste nouveau sur l’appareil fait pour elle."
+
+#. paragraph
+#: docs/guide/porch.md:144
+msgid "An address the Porch was never closed on shows its last two weeks only. Older mail stays in [Mail](mail.md), where it belongs."
+msgstr "Une adresse sur laquelle le Porche n’a jamais été fermé ne montre que ses deux dernières semaines. Les courriels plus anciens restent dans [Courriels](mail.md), à leur place."
+
+#. heading
+#: docs/guide/porch.md:146
+msgid "Above the lanes"
+msgstr "Au-dessus des files"
+
+#. paragraph
+#: docs/guide/porch.md:148
+msgid "When there is something, a few lines come before the lanes:"
+msgstr "Quand il y a quelque chose, quelques lignes viennent avant les files :"
+
+#. item
+#: docs/guide/porch.md:150
+msgid "**On a device that does not share yet**, a card offers to join your other devices and bring their settings, accounts and hours here, with a button for each way to join (your Nextcloud's sign-in, or the folder a sync app carries) and **Leave as is** (which stops asking). See [Sharing](sharing.md#a-new-device-through-your-nextclouds-sign-in)."
+msgstr "**Sur un appareil qui ne partage pas encore**, une carte propose de rejoindre vos autres appareils et d’amener ici leurs réglages, leurs comptes et vos heures, avec un bouton par façon de les rejoindre (la connexion de votre Nextcloud, ou le dossier que porte une application de synchronisation) et **Laisser ainsi** (qui arrête de demander). Voir [Le partage](sharing.md#a-new-device-through-your-nextclouds-sign-in)."
+
+#. item
+#: docs/guide/porch.md:151
+msgid "**When your hours are not set**, a card asks for them, with **Set my hours** (which opens Settings at them) and **Leave as is** (which stops asking)."
+msgstr "**Quand vos heures ne sont pas réglées**, une carte les demande, avec **Régler mes heures** (qui ouvre les Paramètres à cet endroit) et **Laisser ainsi** (qui arrête de demander)."
+
+#. item
+#: docs/guide/porch.md:152
+msgid "**When your night is not set**, a card says that nothing keeps notifications away while you sleep, with **Set my night** (which opens Settings ▸ Hours where meals and the night are set) and **Leave as is**. See [Hours](hours.md#sleep)."
+msgstr "**Quand votre nuit n’est pas réglée**, une carte dit que rien n’éloigne les notifications pendant que vous dormez, avec **Régler ma nuit** (qui ouvre Paramètres ▸ Heures, là où se règlent les repas et la nuit) et **Laisser ainsi**. Voir [Les heures](hours.md#sleep)."
+
+#. item
+#: docs/guide/porch.md:153
+msgid "**When the move of Sioul's lists did not finish on this device**, a card says that your lists stay where they were, with **Where Sioul keeps its lists** to try again; and when files of your notes folder changed since your lists left it, it names them, until you press **Seen**. See [Sharing](sharing.md#where-sioul-keeps-its-lists)."
+msgstr "**Quand le déplacement des listes de Sioul ne s’est pas terminé sur cet appareil**, une carte dit que vos listes restent où elles étaient, avec **Où Sioul garde ses listes** pour réessayer ; et quand des fichiers de votre dossier de notes ont changé depuis que vos listes l’ont quitté, elle les nomme, jusqu’à ce que vous appuyiez sur **Vu**. Voir [Le partage](sharing.md#where-sioul-keeps-its-lists)."
+
+#. item
+#: docs/guide/porch.md:154
+msgid "**The people Sioul made** from what your agendas and papers already named, shown once, in your hours for your admin: who, and what named each. Nothing to answer: they are in Contacts ▸ Your people ([Contacts](contacts.md#household))."
+msgstr "**Les proches que Sioul a ajoutés** d’après ce que nommaient déjà vos agendas et vos papiers, montrés une fois, à vos heures pour vos démarches : qui, et ce qui a nommé chacun. Rien à répondre : ils sont dans Contacts ▸ Proches ([Les contacts](contacts.md#household))."
+
+#. item
+#: docs/guide/porch.md:155
+msgid "**Notes deleted many at once**, on a device that shares its notes: how many went, from which folders, when, and when they leave your other devices by themselves, with **Put them back**, **Take them out now** and **Leave as is**. Nothing has to be pressed. Said once: once shown, the card does not come back after you leave the Porch; Settings says it as long as it lasts. See [Sharing](sharing.md#notes-and-papers)."
+msgstr "**Des fichiers de vos notes effacés en nombre**, sur un appareil qui partage ses notes : combien sont partis, de quels dossiers, quand, et quand ils quittent d’eux-mêmes vos autres appareils, avec **Les remettre**, **Les retirer maintenant** et **Laisser ainsi**. Rien n’est à presser. Dit une fois : une fois montrée, la carte ne revient plus après que vous avez quitté le Porche ; les Paramètres le disent tant que cela dure. Voir [Le partage](sharing.md#notes-and-papers)."
+
+#. item
+#: docs/guide/porch.md:156
+msgid "**The topics Sioul started** from the senders it knows, the first time enough mail is here: which ones, and where to rename or remove them, with **Leave as is** ([Mail, Topics](mail.md#topics))."
+msgstr "**Les thèmes que Sioul a commencés** d’après les expéditeurs qu’il connaît, la première fois qu’il y a assez de courriels : lesquels, et où les renommer ou les retirer, avec **Laisser ainsi** ([Les courriels, Les thèmes](mail.md#topics))."
+
+#. item
+#: docs/guide/porch.md:157
+msgid "**Your own spam filter's training on this device**: that it is learning from your mail for the first time, then how long it took; or that a training that ran past 30 minutes was stopped, with **Try again**. Each with **Leave as is** ([Mail, Your own spam filter](mail.md#your-own-spam-filter))."
+msgstr "**L’apprentissage de votre filtre à indésirables sur cet appareil** : qu’il apprend de vos courriels pour la première fois, puis combien de temps cela a pris ; ou qu’un apprentissage de plus de 30 minutes a été arrêté, avec **Réessayer**. Chaque carte avec **Laisser ainsi** ([Courriels, Votre filtre à indésirables](mail.md#your-own-spam-filter))."
+
+#. item
+#: docs/guide/porch.md:158
+msgid "**On Android, what the phone has not allowed Sioul yet** and that it needs here (your texts, other apps' notifications, your contacts): each in a line, with **Allow in Android…** and **Not now**, which puts the card away."
+msgstr "**Sur Android, ce que le téléphone n’a pas encore autorisé à Sioul** et dont il a besoin ici (vos SMS, les notifications des autres applications, vos contacts) : chaque chose sur une ligne, avec **Autoriser dans Android…** et **Pas maintenant**, qui range la carte."
+
+#. item
+#: docs/guide/porch.md:159
+msgid "**On Android, the other apps' notifications Sioul holds**: one line, under the first, says which apps and until when (\"Notifications held until 13:00: …\"), then which came back ([What reaches you](notifications.md#other-apps-on-a-phone))."
+msgstr "**Sur Android, les notifications des autres applications que Sioul retient** : une ligne, sous la première, dit quelles applications et jusqu’à quand (« Notifications retenues jusqu’à 13:00 : … »), puis lesquelles sont revenues ([Ce qui vous joint](notifications.md#other-apps-on-a-phone))."
+
+#. item
+#: docs/guide/porch.md:160
+msgid "**Where you stopped**: the line you left when something interrupted you, with its task, until you press **Done**. See [Tasks](tasks.md#starting-and-stopping)."
+msgstr "**Où vous en étiez** : la ligne que vous avez laissée quand quelque chose est venu vous interrompre, avec sa tâche, jusqu’à ce que vous appuyiez sur **C’est fait**. Voir [Les tâches](tasks.md#starting-and-stopping)."
+
+#. item
+#: docs/guide/porch.md:161
+msgid "**Today's doses not marked yet**, from their time on, whether a notification reminded you or not: each with its time, its name and **Taken** (more than half an hour late, **Taken…** asks when you took it). Whatever your hours: a dose is not mail. Each stays until you mark it, the day ends or twelve hours have passed; while you sleep with doses kept silent, they wait for your waking. When another device may know more, the doubt is said under the dose: check before taking it. See [Health](health.md#reminders)."
+msgstr "**Les prises du jour pas encore marquées**, à partir de leur heure, qu’une notification vous les ait rappelées ou non : chacune avec son heure, son nom et **Pris** (plus d’une demi-heure en retard, **Pris…** demande quand vous l’avez prise). Quelles que soient vos heures : une prise n’est pas un courriel. Chacune reste jusqu’à ce que vous la marquiez, que la journée finisse ou que douze heures soient passées ; pendant votre sommeil, si les prises restent silencieuses, elles attendent votre réveil. Quand un autre appareil peut en savoir plus, le doute est dit sous la prise : vérifiez avant de la prendre. Voir [La santé](health.md#reminders)."
+
+#. item
+#: docs/guide/porch.md:162
+msgid "**Doses due while Sioul was closed**, neither marked nor reminded anywhere: **Taken…** (when you took it) or **Not taken**. A dose whose reminder could not be shown while Sioul was open (notifications not working) is asked about the same way, under its own heading. When another device may know more, the doubt is said under the dose. See [Health](health.md#reminders)."
+msgstr "**Les prises prévues pendant que Sioul était fermé**, ni marquées ni rappelées nulle part : **Pris…** (quand vous l’avez prise) ou **Pas pris**. Une prise dont le rappel n’a pas pu s’afficher alors que Sioul était ouvert (notifications qui ne marchaient pas) est demandée de la même façon, sous son propre titre. Quand un autre appareil peut en savoir plus, le doute est dit sous la prise. Voir [La santé](health.md#reminders)."
+
+#. paragraph
+#: docs/guide/porch.md:165
+msgid ""
+"  [![A card at the top of the Porch: \"Your hours are not set: work and your admin come at any time.\", a sentence on what each kind of hours brings, and two buttons, \"Set my hours\" and \"Leave as is\".](../assets/screens/porch-hours.png){ loading=lazy }](../assets/screens/porch-hours.png \"Open the picture at full size\")\n"
+"  <figcaption>Until your hours are set, the Porch asks once.</figcaption>"
+msgstr ""
+"  [![Une carte en haut du Porche : « Vos heures ne sont pas réglées : travail et démarches arrivent à toute heure. », une phrase sur ce qu’apporte chaque type d’heures, et deux boutons, « Régler mes heures » et « Laisser ainsi ».](../assets/screens/porch-hours.png){ loading=lazy }](../assets/screens/porch-hours.png \"Ouvrir l’image en grand\")\n"
+"  <figcaption>Tant que vos heures ne sont pas réglées, le Porche demande une fois.</figcaption>"
+
+#. heading
+#: docs/guide/porch.md:169
+msgid "The sections, and what you can do with each row"
+msgstr "Les sections, et ce que vous pouvez faire de chaque ligne"
+
+#. paragraph
+#: docs/guide/porch.md:171
+msgid "After those cards, the Porch shows what came in sections, each drawn the same way: its title, a **?** that says once what it holds, and a chevron that folds it. Your folding is kept on this device. A section with nothing new is not shown at all. In this order:"
+msgstr "Après ces cartes, le Porche montre ce qui est arrivé en sections, toutes dessinées de la même façon : leur titre, un **?** qui dit une fois ce que chacune contient, et un chevron qui la replie. Votre façon de les replier est gardée sur cet appareil. Une section sans rien de nouveau ne s’affiche pas du tout. Dans cet ordre :"
+
+#. item
+#: docs/guide/porch.md:173
+msgid "**Right now**: codes and links, whatever the hour."
+msgstr "**Tout de suite** : les codes et les liens, quelle que soit l’heure."
+
+#. item
+#: docs/guide/porch.md:174
+msgid "**Each project**, then your protected public address."
+msgstr "**Chaque projet**, puis votre adresse publique protégée."
+
+#. item
+#: docs/guide/porch.md:175
+msgid "**From yourself**."
+msgstr "**De vous-même**."
+
+#. item
+#: docs/guide/porch.md:176
+msgid "**From people you know**."
+msgstr "**De personnes que vous connaissez**."
+
+#. item
+#: docs/guide/porch.md:177
+msgid "**From your phone**: the calls Sioul declined, on your phone and on your other devices, each at a time its caller may reach you, with **Text back**, and **Call back** in its menu ([Calls](calls.md#afterwards-on-the-porch)); once Sioul may read the phone's call history, the calls you missed and those of yours that did not reach them too ([Calls](calls.md#calls-missed)); on a computer, the texts and other apps' notifications your phone sends there, with **Reply** where it works ([What reaches you](notifications.md#messages-on-your-computers))."
+msgstr "**De votre téléphone** : les appels refusés par Sioul, sur votre téléphone et sur vos autres appareils, chacun à un moment où son auteur peut vous joindre, avec **Répondre par SMS**, et **Rappeler** dans son menu ([Les appels](calls.md#afterwards-on-the-porch)) ; dès que Sioul peut lire l’historique des appels du téléphone, les appels que vous avez manqués et ceux des vôtres qui n’ont pas abouti aussi ([Les appels](calls.md#calls-missed)) ; sur un ordinateur, les SMS et les notifications des autres applications que votre téléphone y envoie, avec **Répondre** là où cela marche ([Ce qui vous joint](notifications.md#messages-on-your-computers))."
+
+#. item
+#: docs/guide/porch.md:178
+msgid "**Agenda**: two events of yours at once, or too close for the time you keep between them, when someone else's change made it, each said once at a time its agenda may reach you: **Move mine** opens your own event, **Keep both** says it no more, and **Open \"…\"**, in its menu, opens each of the two ([Agenda](agenda.md#two-events-at-once))."
+msgstr "**Agenda** : deux de vos événements en même temps, ou trop proches pour le temps que vous gardez entre eux, quand le changement de quelqu’un d’autre l’a fait, chacun dit une fois à un moment où son agenda peut vous joindre : **Déplacer le mien** ouvre votre propre événement, **Garder les deux** ne le dit plus, et **Ouvrir « … »**, dans son menu, ouvre chacun des deux ([L’agenda](agenda.md#two-events-at-once))."
+
+#. item
+#: docs/guide/porch.md:179
+msgid "**Sites**: what the websites you keep in Sioul notified, a row per site. Opening the site reads its news ([Sites](sites.md))."
+msgstr "**Sites** : ce que les sites que vous gardez dans Sioul ont notifié, une ligne par site. Ouvrir le site lit ses nouvelles ([Les sites](sites.md))."
+
+#. item
+#: docs/guide/porch.md:180
+msgid "**Money**: what is due or expected in the next two weeks, money in as well as out, each with its day, whether it is planned, announced or not final yet, and its amount; what was expected and did not pass on its account is said once. **Open in Budgets** ([Budgets](budgets.md)). Work money only in your work hours, and nothing while you sleep. A payment an account would not hold comes first, work's money or not, with what can cover it. An invoice number two of your devices gave at once (two invoices under one number) is said in one calm row too, in your work hours, until you answer it with a credit note. Then your declarations, in your work hours too: each **Declaration of turnover** from the day after its period, when it can be made (\"Fourth quarter 2026 · by Mon 1 Feb\"), with the turnover to declare and, under it, the contributions estimated, or for a period with nothing received, \"declare €0 by …\" (none for the periods before your books begin); while a payment in another currency waits for its euros, \"at least\" and, under it, what to say; and each **DES**, for services to businesses in other EU countries, from the first day of the next month (\"October 2026 · by Fri 13 Nov\"), with the invoices it covers under it, \"at least\" while one of them is in another currency. On these two, the button is **Open the declaration**: your books for that period, where **Declared** says you made it. Said on any of your devices, it leaves the Porch on all of them. Each stays until you say it is declared or dismiss it, or until 60 days after its day; nothing calls it late ([The declaration](budgets.md#the-declaration))."
+msgstr "**Argent** : ce qui est dû ou attendu dans les deux semaines, l’argent qui entre comme celui qui sort, chacun avec son jour, s’il est prévu, annoncé ou pas encore définitif, et son montant ; ce qui était attendu sans passer sur son compte est dit une fois. **Ouvrir dans Budgets** ([Les budgets](budgets.md)). L’argent du travail seulement à vos heures de travail, et rien pendant votre sommeil. Un paiement qu’un compte ne tiendrait pas vient d’abord, argent du travail ou non, avec ce qui peut le couvrir. Un numéro de facture que deux de vos appareils ont donné en même temps (deux factures sous un même numéro) est dit aussi, en une ligne calme, à vos heures de travail, jusqu’à ce qu’un avoir y réponde. Puis vos déclarations, à vos heures de travail aussi : chaque **Déclaration de chiffre d’affaires** à partir du lendemain de sa période, quand elle peut être faite (« Quatrième trimestre 2026 · au plus tard le lun. 1er févr. »), avec le chiffre d’affaires à déclarer et, en dessous, les cotisations estimées, ou pour une période sans rien d’encaissé, « déclarez 0 € au plus tard le … » (aucune pour les périodes d’avant le début de vos livres) ; tant qu’un paiement dans une autre devise attend ses euros, « au moins » et, en dessous, ce qu’il reste à dire ; et chaque **DES**, pour les services à des entreprises d’autres pays de l’UE, à partir du premier jour du mois suivant (« octobre 2026 · au plus tard le ven. 13 nov. »), avec en dessous les factures qu’elle couvre, « au moins » tant que l’une d’elles est dans une autre devise. Sur ces deux-là, le bouton est **Ouvrir la déclaration** : vos livres pour cette période, où **Déclarée** dit que vous l’avez faite. Dite sur l’un de vos appareils, elle quitte le Porche sur tous. Chacune reste jusqu’à ce que vous la disiez déclarée ou l’écartiez, ou jusqu’à 60 jours après son jour ; rien ne la dit en retard ([La déclaration](budgets.md#the-declaration))."
+
+#. item
+#: docs/guide/porch.md:181
+msgid "**Paper letters**, only while one waits ([below](#paper-letters)). Not while you sleep."
+msgstr "**Courrier papier**, seulement quand une lettre attend ([plus bas](#paper-letters)). Pas pendant votre sommeil."
+
+#. item
+#: docs/guide/porch.md:182
+msgid "**Filed**, folded; **Someone new**; **Less important accounts**, folded; **Caught by your own spam filter**, folded; **Set aside**, folded; **Hostile, set aside**, folded, for an address you protect."
+msgstr "**Rangé**, replié ; **Nouveaux expéditeurs** ; **Comptes moins importants**, replié ; **Retenu par votre filtre à indésirables**, replié ; **Mis de côté**, replié ; **Hostile, mis de côté**, replié, pour une adresse que vous protégez."
+
+#. paragraph
+#: docs/guide/porch.md:184
+msgid "Each row says who, what and when on one line (two on a small screen), with its main action: **Open**, **Reply**, **Text back**, **See the scan**, **Open in Budgets**. Beside it, two quiet buttons:"
+msgstr "Chaque ligne dit qui, quoi et quand sur une ligne (deux sur un petit écran), avec son action principale : **Ouvrir**, **Répondre**, **Répondre par SMS**, **Voir le scan**, **Ouvrir dans Budgets**. À côté, deux boutons discrets :"
+
+#. item
+#: docs/guide/porch.md:186
+msgid "**Mark read**: the row goes, and what it is about is read too. A message is marked read here and on its server, as reading it would; a text is marked read on the Texts page. Calls and letters have no read state: only Dismiss."
+msgstr "**Marquer comme lu** : la ligne s’en va, et ce dont elle parle est lu aussi. Un courriel est marqué comme lu ici et sur son serveur, comme le lire le ferait ; un SMS est marqué comme lu sur la page SMS. Les appels et les lettres n’ont pas d’état lu : seulement Écarter."
+
+#. item
+#: docs/guide/porch.md:187
+msgid "**Dismiss**: the row goes from the Porch, and nothing else changes: the message stays unread in your mailbox, the letter waits."
+msgstr "**Écarter** : la ligne quitte le Porche, et rien d’autre ne change : le courriel reste non lu dans votre boîte, la lettre attend."
+
+#. paragraph
+#: docs/guide/porch.md:189
+msgid "Both act at once on all your devices, with ten seconds to change your mind: **Undo**, at the foot of the list. On a small screen, both are in the row's menu, in words, behind the **⋮** every row shows (a long press opens it too); its main action, such as **Open** or **Copy**, stays on the row in words. On a computer, each button keeps its own column, so that Dismiss stands at the same place on every row, and the menu (**⋮**, a right click) holds the rest of what can be done, and something new made from it, such as a task. A message read elsewhere, on your phone or in another mail program, leaves the Porch by itself; so does its notification, where Sioul showed one."
+msgstr "Les deux agissent tout de suite sur tous vos appareils, avec dix secondes pour changer d’avis : **Annuler**, au pied de la liste. Sur un petit écran, les deux sont dans le menu de la ligne, en mots, derrière le **⋮** que montre chaque ligne (un appui long l’ouvre aussi) ; son action principale, comme **Ouvrir** ou **Copier**, reste sur la ligne en mots. Sur un ordinateur, chaque bouton garde sa colonne, pour qu’Écarter soit au même endroit sur chaque ligne, et le menu (**⋮**, un clic droit) contient le reste de ce qui peut être fait, et quelque chose de nouveau fait à partir d’elle, comme une tâche. Un courriel lu ailleurs, sur votre téléphone ou dans un autre logiciel de courrier, quitte le Porche de lui-même ; sa notification aussi, là où Sioul en a montré une."
+
+#. heading
+#: docs/guide/porch.md:191
+msgid "Paper letters"
+msgstr "Le courrier papier"
+
+#. paragraph
+#: docs/guide/porch.md:193
+msgid "Paper letters have their own page, **Letters**, where their folder and the two programs that read them are set up ([Papers and letters](papers.md#paper-letters)). Within a minute or two of its scan, each letter waiting is also a row of **Paper letters** here, what it asks under it: the row opens it on the Letters page, **See the scan** opens the scan, and its menu makes a task for its date, puts its appointment in the agenda, or files it when you are done."
+msgstr "Le courrier papier a sa propre page, **Courrier**, où se règlent son dossier et les deux programmes qui le lisent ([Les papiers et les lettres](papers.md#paper-letters)). D’ici une minute ou deux après son scan, chaque lettre qui attend est aussi une ligne de **Courrier papier** ici, ce qu’elle demande en dessous : la ligne l’ouvre sur la page Courrier, **Voir le scan** ouvre le scan, et son menu fait une tâche pour sa date, met son rendez-vous dans l’agenda, ou la range quand vous en avez fini."
+
+#. paragraph
+#: docs/guide/porch.md:195
+msgid "Sioul on Android reads no scans: it shows the letters your computer read."
+msgstr "Sioul sur Android ne lit aucun scan : il montre les lettres lues par votre ordinateur."
+
+#. heading
+#: docs/guide/porch.md:197
+msgid "Why it works this way"
+msgstr "Pourquoi il fonctionne ainsi"
+
+#. item
+#: docs/guide/porch.md:199
+msgid "Checking mail three times a day lowered daily stress in a randomised trial (Kushlev & Dunn 2015). Batching notifications helped attention and mood, while having none at all made people more anxious (Fitz et al. 2019): what helps is predictability, not silence. So the Porch opens in hours you choose, and says when."
+msgstr "Relever ses courriels trois fois par jour a fait baisser le stress quotidien dans un essai randomisé (Kushlev & Dunn 2015). Regrouper les notifications a aidé l’attention et l’humeur, alors que n’en recevoir aucune rendait les personnes plus anxieuses (Fitz et al. 2019) : ce qui aide, c’est la prévisibilité, pas le silence. Le Porche ouvre donc aux heures que vous choisissez, et dit quand."
+
+#. item
+#: docs/guide/porch.md:200
+msgid "Interrupted people work faster, with more stress and frustration (Mark, Gudith & Klocke 2008), and a notification left unanswered still costs attention (Stothart, Mitchum & Yehnert 2015). So nothing pops up outside the times you choose, one notification says a whole batch, and nothing moves under your eyes when mail arrives."
+msgstr "Les personnes interrompues travaillent plus vite, avec plus de stress et de frustration (Mark, Gudith & Klocke 2008), et une notification laissée sans réponse coûte quand même de l’attention (Stothart, Mitchum & Yehnert 2015). Rien ne surgit donc hors des heures que vous choisissez, une seule notification dit tout un lot, et rien ne bouge sous vos yeux quand les courriels arrivent."
+
+#. item
+#: docs/guide/porch.md:201
+msgid "People avoid information they expect to hurt (Sweeny et al. 2010). So what a message is, who sent it and how far that is verified come before its text."
+msgstr "On évite les informations dont on attend qu’elles fassent mal (Sweeny et al. 2010). Ce qu’est un courriel, qui l’a envoyé et à quel point c’est vérifié viennent donc avant son texte."
+
+#. item
+#: docs/guide/porch.md:202
+msgid "78 % of autistic adults avoid the phone where they can (Doherty et al. 2022), and people anxious about admin find it the hardest channel (Holkar, Evans & Langston 2018). So a call Sioul declined waits here, at a time its caller may reach you, with **Text back** first."
+msgstr "78 % des adultes autistes évitent le téléphone quand ils le peuvent (Doherty et al. 2022), et les personnes angoissées par les démarches le trouvent le canal le plus dur (Holkar, Evans & Langston 2018). Un appel que Sioul a refusé attend donc ici, à un moment où son auteur peut vous joindre, avec **Répondre par SMS** d’abord."
+
+#. item
+#: docs/guide/porch.md:203
+msgid "People look at their accounts less when it goes badly (Olafsson & Pagel 2017), and alerts that came unasked cut overdraft charges by a quarter, where an invitation to sign up lowered nothing (Caflisch et al. 2018; FCA 2018). So a payment an account would not hold comes unasked, first in Money, with what can cover it."
+msgstr "On regarde moins ses comptes quand ça va mal (Olafsson & Pagel 2017), et des alertes venues sans être demandées ont réduit d’un quart les frais de découvert, quand une invitation à s’y inscrire n’a rien réduit (Caflisch et al. 2018 ; FCA 2018). Un paiement qu’un compte ne tiendrait pas vient donc sans être demandé, en tête d’Argent, avec ce qui peut le couvrir."
+
+#. item
+#: docs/guide/porch.md:204
+msgid "URSSAF asks a declaration each month or each quarter, by a day it moves after a weekend, even when nothing was received (autoentrepreneur.urssaf.fr), and a declaration of services to EU businesses is due by the 10th working day of the month after each month that had them (douane.gouv.fr). So each comes to Money from the day it can be made, a zero one too, with its day, quietly, and stays until you say it is declared or dismiss it: a day to declare by is a day, never a red mark."
+msgstr "L’URSSAF demande une déclaration chaque mois ou chaque trimestre, pour un jour qu’elle décale après un week-end, même quand rien n’a été encaissé (autoentrepreneur.urssaf.fr), et une déclaration des services aux entreprises de l’UE est due au plus tard le dixième jour ouvré du mois qui suit chaque mois où il y en a eu (douane.gouv.fr). Chacune vient donc dans Argent à partir du jour où elle peut être faite, une déclaration à zéro aussi, avec son jour, sans bruit, et reste jusqu’à ce que vous la disiez déclarée ou l’écartiez : un jour pour déclarer est un jour, jamais une marque rouge."
+
+#. item
+#: docs/guide/porch.md:205
+msgid "Partners argued over clashes neither had looked for (Thayer et al. 2012), and family plans broke at the changes from routine (Davidoff, Zimmerman & Dey 2010). So a clash that someone else's change made is said here once, never as a count or a colour."
+msgstr "Des couples se disputaient pour des chevauchements que personne n’avait cherchés (Thayer et al. 2012), et les plans des familles cassaient aux écarts à la routine (Davidoff, Zimmerman & Dey 2010). Un chevauchement que le changement de quelqu’un d’autre a créé est donc dit ici une fois, jamais comme un compte ni une couleur."
+
+#. paragraph
+#: docs/guide/porch.md:207
+msgid "More in [what the research says](../dev/research.md), findings 1, 2, 4, 34, 39, 47 and 81."
+msgstr "Plus de détails dans [ce que dit la recherche (en anglais)](../dev/research.md), constats 1, 2, 4, 34, 39, 47 et 81."
+
+#. heading
+#: docs/guide/porch.md:209
+msgid "Going further"
+msgstr "Pour aller plus loin"
+
+#. heading
+#: docs/guide/porch.md:211
+msgid "Real time"
+msgstr "Temps réel"
+
+#. paragraph
+#: docs/guide/porch.md:213
+msgid "**Mail every minute**, once the Porch's Real time box, is in the card What reaches you now, behind the status line's button ([What reaches you](notifications.md#the-button-and-its-card)): every folder of every address each minute, and the Porch open, for a code or a password you are waiting for. It switches itself off when the hours you ticked it in end, never later than the night's start (midnight if no night is set), and after an hour when ticked at night; turn it off sooner to go back to the usual pace."
+msgstr "**Le courrier chaque minute**, autrefois la case Temps réel du Porche, est dans la carte Ce qui vous joint maintenant, derrière le bouton de la ligne d’état ([Ce qui vous joint](notifications.md#the-button-and-its-card)) : chaque dossier de chaque adresse toutes les minutes, et le Porche ouvert, pour un code ou un mot de passe que vous attendez. Il s’arrête de lui-même à la fin des heures où vous l’avez coché, jamais plus tard que le début de la nuit (minuit si aucune nuit n’est réglée), et après une heure s’il est coché la nuit ; désactivez-le plus tôt pour revenir au rythme habituel."
+
+#. paragraph
+#: docs/guide/porch.md:215
+msgid "**Show all mail now**, at the top of the Porch, shows every lane and every address at any hour, on this device alone, until **Done for now**; it tells nothing. To be reached by everyone for a while, on every device, see [Reachable](notifications.md#reachable)."
+msgstr "**Montrer tous les courriels maintenant**, en haut du Porche, montre toutes les files et toutes les adresses à toute heure, sur cet appareil seulement, jusqu’à **Terminé pour l’instant** ; il n’annonce rien. Pour être joint par tout le monde un moment, sur tous vos appareils, voir [Joignable](notifications.md#reachable)."
+
+#. heading
+#: docs/guide/porch.md:217
+msgid "A public address, protected"
+msgstr "Une adresse publique, protégée"
+
+#. paragraph
+#: docs/guide/porch.md:219
+msgid "An address you publish brings work, and sometimes insults. On its card in [Accounts](accounts.md#a-mail-address), **Protected against harassment** has its mail read on your device before you see it:"
+msgstr "Une adresse que vous publiez apporte du travail, et parfois des insultes. Sur sa fiche dans [Comptes](accounts.md#a-mail-address), **Protégée contre le harcèlement** fait lire chacun de ses courriels sur votre appareil avant que vous le voyiez :"
+
+#. item
+#: docs/guide/porch.md:221
+msgid "**its tone**: calm, rude, or hostile (insults aimed at you, harassment, threats), from word lists in French and English;"
+msgstr "**son ton** : calme, grossier, ou hostile (insultes qui vous visent, harcèlement, menaces), à partir de listes de mots en français et en anglais ;"
+
+#. item
+#: docs/guide/porch.md:222
+msgid "**its topic**: work, a question, the press, thanks, a donation, something else."
+msgstr "**son sujet** : travail, une question, la presse, des remerciements, un don, autre chose."
+
+#. paragraph
+#: docs/guide/porch.md:224
+msgid "Hostile mail goes to its own folded lane, which shows neither the sender's name nor the subject. Opening one asks first: it can wait, go to someone you trust (**Forward to someone you trust**), or go away (blocked, deleted). Reading it anyway is your choice, at a time that suits you. The rest of the address's mail has its own lane, work first; where its row has room, each message says its topic, and \"rude\" when it is."
+msgstr "Les courriels hostiles vont dans leur propre file, repliée, qui ne montre ni le nom de l’expéditeur ni l’objet. En ouvrir un demande d’abord : il peut attendre, aller à quelqu’un de confiance (**Transférer à quelqu’un de confiance**), ou partir (bloqué, supprimé). Le lire quand même est votre choix, au moment qui vous convient. Les autres courriels de l’adresse ont leur propre file, le travail en premier ; là où sa ligne en a la place, chaque courriel dit son sujet, et « grossier » quand il l’est."
+
+#. paragraph
+#: docs/guide/porch.md:226
+msgid "**Let the AI read it first**, below it, is off unless you turn it on. Then the messages in that address's inbox are sent to Anthropic's Claude, whoever sent them, those already there when you turn it on included, so that it says their tone and topic more finely than word lists can. What leaves your device is each message's subject and the first 4,000 characters of its text, masked as an AI agent gets them: codes, sign-in links, account and card numbers are hidden, since the shield needs a message's tone, not its numbers. The key for Anthropic's service is typed once in Accounts and kept in your keyring. A work or school Microsoft address has no such switch: its mail is its organisation's too, and Microsoft's terms ask the organisation's consent before it goes to another company; its card says so, and its word lists still protect it."
+msgstr "**Laisser l’IA le lire d’abord**, en dessous, reste désactivé tant que vous ne l’activez pas. Les courriels de la boîte de réception de cette adresse sont alors envoyés à Claude, d’Anthropic, quel que soit leur expéditeur, y compris ceux qui s’y trouvent déjà quand vous l’activez, pour en dire le ton et le sujet plus finement que des listes de mots. Ce qui quitte votre appareil, c’est l’objet de chaque courriel et les 4 000 premiers caractères de son texte, masqués comme un agent d’IA les reçoit : les codes, les liens de connexion, les numéros de compte et de carte sont cachés, car le bouclier a besoin du ton d’un courriel, pas de ses numéros. La clé du service d’Anthropic se tape une fois dans Comptes et reste dans votre trousseau. Une adresse Microsoft professionnelle ou scolaire n’a pas cet interrupteur : ses courriels sont aussi ceux de son organisation, et les conditions de Microsoft demandent l’accord de l’organisation avant qu’ils aillent chez une autre entreprise ; sa fiche le dit, et ses listes de mots la protègent toujours."
+
+#. heading
+#: docs/guide/porch.md:228
+msgid "The Porch's settings"
+msgstr "Les réglages du Porche"
+
+#. paragraph
+#: docs/guide/porch.md:230
+msgid "The ⚙ at the top of the Porch holds what is the Porch's alone:"
+msgstr "Le ⚙ en haut du Porche contient ce qui n’appartient qu’au Porche :"
+
+#. item
+#: docs/guide/porch.md:232
+msgid "**Projects shown here**: which projects have a section on the Porch, one per line. The others' mail stays on their page in Projects."
+msgstr "**Projets montrés ici** : quels projets ont une section sur le Porche, un par ligne. Les courriels des autres restent sur leur page dans Projets."
+
+#. item
+#: docs/guide/porch.md:233
+msgid "**Calls ▸ Calls your phones declined**: on unless you turn it off, the calls your phones declined wait on this device's Porch too; off, each phone lists only its own, and your computers none ([Calls](calls.md#on-your-computers))."
+msgstr "**Appels ▸ Appels refusés par vos téléphones** : activé sauf si vous l’éteignez, les appels refusés par vos téléphones attendent aussi sur le Porche de cet appareil ; désactivé, chaque téléphone ne liste que les siens, et vos ordinateurs aucun ([Les appels](calls.md#on-your-computers))."
+
+#. item
+#: docs/guide/porch.md:234
+msgid "**Calls ▸ A call that reached their voicemail**: 90 seconds unless you choose 60 or 120 ([Calls](calls.md#calls-missed))."
+msgstr "**Appels ▸ Un appel tombé sur sa messagerie** : 90 secondes, sauf si vous choisissez 60 ou 120 ([Les appels](calls.md#calls-missed))."
+
+#. item
+#: docs/guide/porch.md:235
+msgid "**How mail is sorted**: every lane, in the order mail is sorted, with its rules; under From people you know, **Senders you know**, the list of those you let in, its one place (each lane's help, its ⓘ, says how mail lands there, and no longer edits it)."
+msgstr "**Comment les courriels sont triés** : chaque file, dans l’ordre du tri, avec ses règles ; sous De personnes que vous connaissez, **Expéditeurs connus**, la liste de ceux que vous avez laissés entrer, sa seule place (l’aide de chaque file, son ⓘ, dit comment les courriels y arrivent, et ne la modifie plus)."
+
+#. paragraph
+#: docs/guide/porch.md:237
+msgid "What belongs to something else is set where that thing is: an address's rank and protection on its card in [Accounts](accounts.md), a project's routes on its page in [Projects](projects.md), who may write to you when in Settings ▸ [What reaches you](notifications.md#by-person), your hours in [Settings](settings.md#hours), the words that make a sender automatic (no-reply…) in [Settings ▸ Words](settings.md#words), how a message reads in [Settings ▸ Display](settings.md#display)."
+msgstr "Ce qui appartient à autre chose se règle là où se trouve cette chose : le rang et la protection d’une adresse sur sa fiche dans [Comptes](accounts.md), les règles d’un projet sur sa page dans [Projets](projects.md), qui peut vous écrire et quand dans Paramètres ▸ [Ce qui vous joint](notifications.md#by-person), vos heures dans [Paramètres](settings.md#hours), les mots qui rendent un expéditeur automatique (no-reply…) dans [Paramètres ▸ Mots](settings.md#words), la lecture d’un courriel dans [Paramètres ▸ Affichage](settings.md#display)."
+
+#. heading
+#: docs/guide/porch.md:239
+msgid "Some addresses first, others last"
+msgstr "Certaines adresses d’abord, d’autres en dernier"
+
+#. paragraph
+#: docs/guide/porch.md:241
+msgid "On each address's card in Accounts, **Priority**: *More important*, *Normal* or *Less important*. Mail of the more important addresses comes first in every lane, with the words \"More important\" where its row has room, and a folded lane that holds some opens by itself. Mail of the less important ones skips the screener and waits folded at the bottom. Their codes still come at once."
+msgstr "Sur la fiche de chaque adresse dans Comptes, **Priorité** : *Plus important*, *Normal* ou *Moins important*. Les courriels des adresses plus importantes viennent en premier dans chaque file, avec les mots « Plus important » là où leur ligne en a la place, et une file repliée qui en contient s’ouvre d’elle-même. Ceux des moins importantes ne passent pas par le filtre d’accueil et attendent, repliés, en bas. Leurs codes arrivent quand même tout de suite."
+
+#. heading
+#: docs/guide/porch.md:243
+msgid "Compared with other apps"
+msgstr "Comparé à d’autres applications"
+
+#. paragraph
+#: docs/guide/porch.md:245
+msgid "As of October 2026, from each app's own documentation; the second table, as of November."
+msgstr "En octobre 2026, d’après la documentation de chaque application ; le second tableau, en novembre."
+
+#. paragraph
+#: docs/guide/porch.md:247
+msgid "✓ documented; **partly**, with a note; ✗ not found in the app's own documentation (for Sioul: not built); ? not confirmed; — not applicable. Sioul's column was checked against its code."
+msgstr "✓ documenté · en partie, avec une note · ✗ introuvable dans la documentation de l’application (pour Sioul : pas fait) · ? pas confirmé · — sans objet. La colonne de Sioul a été vérifiée dans son code."
+
+#. paragraph
+#: docs/guide/porch.md:249
+msgid "HEY holds the closest idea on who may enter, its Screener and Imbox; Gmail, Outlook and Apple Mail sort mail into categories or tabs; Superhuman splits the inbox. Proton Mail, Thunderbird and FairEmail are compared on [the Mail page](mail.md#compared-with-other-apps): none of them holds a stranger's first message or shows mail by hours."
+msgstr "HEY porte l’idée la plus proche sur qui peut entrer, avec son Screener et son Imbox ; Gmail, Outlook et Apple Mail rangent les courriels en catégories ou en onglets ; Superhuman découpe la boîte de réception. Proton Mail, Thunderbird et FairEmail sont comparés sur [la page Courriels](mail.md#compared-with-other-apps) : aucun ne retient le premier courriel d’un inconnu ni ne montre les courriels selon des heures."
+
+#. cell
+#: docs/guide/porch.md:251 docs/guide/porch.md:316
+msgctxt "table: "
+msgid "Sioul"
+msgstr "Sioul"
+
+#. cell
+#: docs/guide/porch.md:251 docs/guide/porch.md:316
+msgctxt "table: "
+msgid "HEY"
+msgstr "HEY"
+
+#. cell
+#: docs/guide/porch.md:251 docs/guide/porch.md:316
+msgctxt "table: "
+msgid "Gmail"
+msgstr "Gmail"
+
+#. cell
+#: docs/guide/porch.md:251
+msgctxt "table: "
+msgid "Outlook"
+msgstr "Outlook"
+
+#. cell
+#: docs/guide/porch.md:251
+msgctxt "table: "
+msgid "Apple Mail"
+msgstr "Apple Mail"
+
+#. cell
+#: docs/guide/porch.md:251 docs/guide/porch.md:316
+msgctxt "table: "
+msgid "Superhuman"
+msgstr "Superhuman"
+
+#. cell
+#: docs/guide/porch.md:253
+msgid "Sorts new mail into lanes by itself"
+msgstr "Range de lui-même les nouveaux courriels en files"
+
+#. cell
+#: docs/guide/porch.md:253
+msgctxt "column: HEY"
+msgid "partly²"
+msgstr "en partie²"
+
+#. cell
+#: docs/guide/porch.md:253
+msgctxt "column: Outlook"
+msgid "partly⁴"
+msgstr "en partie⁴"
+
+#. cell
+#: docs/guide/porch.md:254
+msgid "Sections of your own in the inbox (a project, a client)"
+msgstr "Des sections à vous dans la boîte de réception (un projet, un client)"
+
+#. cell
+#: docs/guide/porch.md:255
+msgid "A stranger's first message waits until you let them in"
+msgstr "Le premier courriel d’un inconnu attend que vous le laissiez entrer"
+
+#. cell
+#: docs/guide/porch.md:255
+msgctxt "column: Outlook"
+msgid "partly¹⁴"
+msgstr "en partie¹⁴"
+
+#. cell
+#: docs/guide/porch.md:256
+msgid "New mail shown only in the hours you choose"
+msgstr "Les nouveaux courriels montrés seulement aux heures que vous choisissez"
+
+#. cell
+#: docs/guide/porch.md:256
+msgctxt "column: Outlook"
+msgid "partly¹⁷"
+msgstr "en partie¹⁷"
+
+#. cell
+#: docs/guide/porch.md:256
+msgctxt "column: Apple Mail"
+msgid "partly¹⁸"
+msgstr "en partie¹⁸"
+
+#. cell
+#: docs/guide/porch.md:257 docs/guide/porch.md:321
+msgid "Notifications by who wrote, and when they may reach you"
+msgstr "Des notifications selon qui écrit, et quand il peut vous joindre"
+
+#. cell
+#: docs/guide/porch.md:257
+msgctxt "column: HEY"
+msgid "partly²⁰"
+msgstr "en partie²⁰"
+
+#. cell
+#: docs/guide/porch.md:257
+msgctxt "column: Gmail"
+msgid "partly²¹"
+msgstr "en partie²¹"
+
+#. cell
+#: docs/guide/porch.md:257
+msgctxt "column: Outlook"
+msgid "partly²²"
+msgstr "en partie²²"
+
+#. cell
+#: docs/guide/porch.md:257
+msgctxt "column: Apple Mail"
+msgid "partly²³"
+msgstr "en partie²³"
+
+#. cell
+#: docs/guide/porch.md:257
+msgctxt "column: Superhuman"
+msgid "partly²⁴"
+msgstr "en partie²⁴"
+
+#. cell
+#: docs/guide/porch.md:258
+msgid "The code you just asked a site for, at once"
+msgstr "Le code que vous venez de demander à un site, tout de suite"
+
+#. cell
+#: docs/guide/porch.md:259
+msgid "No unread counts or badges"
+msgstr "Ni compteurs de non-lus ni pastilles"
+
+#. cell
+#: docs/guide/porch.md:260
+msgid "Forged mail and borrowed names set aside first, with the reason"
+msgstr "Courriels falsifiés et noms empruntés mis de côté d’abord, avec la raison"
+
+#. cell
+#: docs/guide/porch.md:260
+msgctxt "column: HEY"
+msgid "partly³⁴"
+msgstr "en partie³⁴"
+
+#. cell
+#: docs/guide/porch.md:260
+msgctxt "column: Gmail"
+msgid "partly³⁵"
+msgstr "en partie³⁵"
+
+#. cell
+#: docs/guide/porch.md:260
+msgctxt "column: Outlook"
+msgid "partly³⁶"
+msgstr "en partie³⁶"
+
+#. cell
+#: docs/guide/porch.md:260
+msgctxt "column: Apple Mail"
+msgid "partly³⁷"
+msgstr "en partie³⁷"
+
+#. cell
+#: docs/guide/porch.md:261
+msgid "Deletes nothing by itself"
+msgstr "Ne supprime rien de lui-même"
+
+#. cell
+#: docs/guide/porch.md:262
+msgid "Hostile mail to a public address held back, its words hidden"
+msgstr "Les courriels hostiles envoyés à une adresse publique retenus, leurs mots cachés"
+
+#. cell
+#: docs/guide/porch.md:263
+msgid "Works with the addresses you already have"
+msgstr "Fonctionne avec les adresses que vous avez déjà"
+
+#. cell
+#: docs/guide/porch.md:263
+msgctxt "column: Sioul"
+msgid "partly⁴³"
+msgstr "en partie⁴³"
+
+#. cell
+#: docs/guide/porch.md:263
+msgctxt "column: Gmail"
+msgid "partly⁴⁵"
+msgstr "en partie⁴⁵"
+
+#. cell
+#: docs/guide/porch.md:263
+msgctxt "column: Superhuman"
+msgid "partly⁴⁶"
+msgstr "en partie⁴⁶"
+
+#. item
+#: docs/guide/porch.md:265
+msgid "Sioul: people you know, someone new, a project, newsletters and notifications, what is set aside."
+msgstr "Sioul : les personnes que vous connaissez, quelqu’un de nouveau, un projet, les infolettres et les notifications, ce qui est mis de côté."
+
+#. item
+#: docs/guide/porch.md:266
+msgid "HEY: you choose, for each sender you let in, the Imbox, The Feed or the Paper Trail; \"HEY won't move anything anywhere until you tell it to.\""
+msgstr "HEY : vous choisissez, pour chaque expéditeur que vous laissez entrer, l’Imbox, The Feed ou la Paper Trail ; « HEY ne déplace rien tant que vous ne le lui dites pas »."
+
+#. item
+#: docs/guide/porch.md:267
+msgid "Gmail: five fixed categories (Primary, Social, Promotions, Updates, Forums)."
+msgstr "Gmail : cinq catégories fixes (Principale, Réseaux sociaux, Promotions, Notifications, Forums)."
+
+#. item
+#: docs/guide/porch.md:268
+msgid "Outlook: two tabs, Focused and Other."
+msgstr "Outlook : deux onglets, Prioritaire et Autres."
+
+#. item
+#: docs/guide/porch.md:269
+msgid "Apple Mail: four fixed categories (Primary, Transactions, Updates, Promotions), since iOS 18.2 and macOS 15.4, not in every country."
+msgstr "Apple Mail : quatre catégories fixes (Principal, Transactions, Mises à jour, Promotions), depuis iOS 18.2 et macOS 15.4, pas dans tous les pays."
+
+#. item
+#: docs/guide/porch.md:270
+msgid "Superhuman: Important and Other, and ready-made splits (VIP, Team, News, Calendar)."
+msgstr "Superhuman : Important et Other, et des découpages tout faits (VIP, Team, News, Calendar)."
+
+#. item
+#: docs/guide/porch.md:271
+msgid "Sioul: a lane per project, by its senders, domains or words."
+msgstr "Sioul : une file par projet, selon ses expéditeurs, ses domaines ou des mots."
+
+#. item
+#: docs/guide/porch.md:272
+msgid "HEY: three fixed places; labels, bundles and workflows instead."
+msgstr "HEY : trois endroits fixes ; à la place, des étiquettes, des regroupements et des enchaînements."
+
+#. item
+#: docs/guide/porch.md:273
+msgid "Gmail: Multiple Inboxes, on a computer, made from searches or labels."
+msgstr "Gmail : « Plusieurs boîtes de réception », sur un ordinateur, faites de recherches ou de libellés."
+
+#. item
+#: docs/guide/porch.md:274
+msgid "Outlook: two tabs; folders and rules instead."
+msgstr "Outlook : deux onglets ; à la place, des dossiers et des règles."
+
+#. item
+#: docs/guide/porch.md:275
+msgid "Apple Mail: fixed categories; on a Mac, Smart Mailboxes are saved searches beside the inbox."
+msgstr "Apple Mail : des catégories fixes ; sur un Mac, les boîtes aux lettres intelligentes sont des recherches enregistrées à côté de la boîte de réception."
+
+#. item
+#: docs/guide/porch.md:276
+msgid "Superhuman: splits of your own by sender, recipient, subject or label."
+msgstr "Superhuman : des découpages à vous, par expéditeur, destinataire, objet ou libellé."
+
+#. item
+#: docs/guide/porch.md:277
+msgid "HEY: the Screener; your decision is private and can cover a whole domain."
+msgstr "HEY : le Screener ; votre décision reste privée et peut couvrir tout un domaine."
+
+#. item
+#: docs/guide/porch.md:278
+msgid "Outlook: Sender Screening, for personal Microsoft accounts, off until you turn it on; new senders' mail waits at the top of the inbox until you allow or block them."
+msgstr "Outlook : Sender Screening, pour les comptes Microsoft personnels, désactivé tant que vous ne l’activez pas ; les courriels des nouveaux expéditeurs attendent en haut de la boîte de réception que vous les autorisiez ou les bloquiez."
+
+#. item
+#: docs/guide/porch.md:279
+msgid "Apple Mail has none; the Messages app screens unknown senders."
+msgstr "Apple Mail n’en a pas ; c’est l’app Messages qui filtre les expéditeurs inconnus."
+
+#. item
+#: docs/guide/porch.md:280
+msgid "Sioul: outside your hours, the Porch shows only the codes you asked for, what you send yourself, and the mail of the circles you let through then (your safe senders and your Always through people, unless you change it)."
+msgstr "Sioul : hors de vos heures, le Porche ne montre que les codes que vous avez demandés, ce que vous vous envoyez, et les courriels des cercles que vous laissez passer à ce moment-là (vos expéditeurs sûrs et les personnes qui passent toujours, sauf si vous le changez)."
+
+#. item
+#: docs/guide/porch.md:281
+msgid "Outlook: on a phone, notifications can be muted on a schedule; the mail itself still shows."
+msgstr "Outlook : sur un téléphone, les notifications peuvent se taire selon un horaire ; les courriels eux-mêmes restent affichés."
+
+#. item
+#: docs/guide/porch.md:282
+msgid "Apple: a Focus, which is a system setting, can show only some accounts at chosen times."
+msgstr "Apple : un mode de concentration, qui est un réglage du système, peut ne montrer que certains comptes à des heures choisies."
+
+#. item
+#: docs/guide/porch.md:283 docs/guide/porch.md:338
+msgid "Sioul: one quiet notification per batch, at the times each sender's circle allows."
+msgstr "Sioul : une seule notification discrète par lot, aux heures que le cercle de chaque expéditeur permet."
+
+#. item
+#: docs/guide/porch.md:284 docs/guide/porch.md:339
+msgid "HEY: notifications off by default, on for the people or threads you choose; no schedule in its documentation."
+msgstr "HEY : notifications désactivées par défaut, activées pour les personnes ou les fils que vous choisissez ; pas d’horaire dans sa documentation."
+
+#. item
+#: docs/guide/porch.md:285
+msgid "Gmail: all mail, high priority only, or none; per label on Android."
+msgstr "Gmail : tous les courriels, la priorité haute seulement, ou rien ; par libellé sur Android."
+
+#. item
+#: docs/guide/porch.md:286
+msgid "Outlook: on a phone, all mail, Focused only, or none, and quiet times."
+msgstr "Outlook : sur un téléphone, tous les courriels, Prioritaire seulement, ou rien, et des heures de calme."
+
+#. item
+#: docs/guide/porch.md:287
+msgid "Apple Mail: VIPs and chosen mailboxes; times through the system's Focus."
+msgstr "Apple Mail : les VIP et les boîtes choisies ; les heures par le mode de concentration du système."
+
+#. item
+#: docs/guide/porch.md:288 docs/guide/porch.md:341
+msgid "Superhuman: high priority only, or chosen splits on a phone; no schedule in its documentation."
+msgstr "Superhuman : la priorité haute seulement, ou les découpages choisis sur un téléphone ; pas d’horaire dans sa documentation."
+
+#. item
+#: docs/guide/porch.md:289
+msgid "Sioul: a notification with the code, on a computer (with **Copy the code** on Linux) and on Android (with **Copy the code** and **Open the message**); its row on top of the Porch, and on Android the home-screen card."
+msgstr "Sioul : une notification avec le code, sur un ordinateur (avec **Copier le code** sous Linux) et sur Android (avec **Copier le code** et **Ouvrir le courriel**) ; sa ligne en haut du Porche, et sur Android la carte de l’écran d’accueil."
+
+#. item
+#: docs/guide/porch.md:290
+msgid "Gmail: not in Google's documentation; only the press reports a \"Copy code\" card in its apps."
+msgstr "Gmail : pas dans la documentation de Google ; seule la presse rapporte une carte « Copier le code » dans ses applications."
+
+#. item
+#: docs/guide/porch.md:291
+msgid "Apple: codes received in Mail fill in by themselves in Safari, since iOS 17 and macOS Sonoma."
+msgstr "Apple : les codes reçus dans Mail se remplissent d’eux-mêmes dans Safari, depuis iOS 17 et macOS Sonoma."
+
+#. item
+#: docs/guide/porch.md:292
+msgid "Sioul shows none; on Android, its notifications are made without the launcher's dot on Sioul's icon."
+msgstr "Sioul n’en montre aucun ; sur Android, ses notifications sont faites sans le point du lanceur sur l’icône de Sioul."
+
+#. item
+#: docs/guide/porch.md:293
+msgid "HEY: no counts, and no badges by design."
+msgstr "HEY : pas de compteurs, et pas de pastilles, par principe."
+
+#. item
+#: docs/guide/porch.md:294
+msgid "Gmail: not confirmed in Google's documentation."
+msgstr "Gmail : pas confirmé dans la documentation de Google."
+
+#. item
+#: docs/guide/porch.md:295
+msgid "Outlook: the app's badge counts unread mail, all or Focused only; iOS can turn it off."
+msgstr "Outlook : la pastille de l’application compte les courriels non lus, tout ou Prioritaire seulement ; iOS peut la désactiver."
+
+#. item
+#: docs/guide/porch.md:296
+msgid "Apple Mail: badges per account, which you can turn off; on an iPhone the count is the Primary category's."
+msgstr "Apple Mail : des pastilles par compte, qu’on peut désactiver ; sur un iPhone, le nombre est celui de la catégorie Principal."
+
+#. item
+#: docs/guide/porch.md:297
+msgid "Superhuman: each split shows its number of conversations; the desktop badge counts the current split."
+msgstr "Superhuman : chaque découpage montre son nombre de conversations ; la pastille sur ordinateur compte le découpage en cours."
+
+#. item
+#: docs/guide/porch.md:298
+msgid "HEY: a warning on mail from a sender you let in when it fails its domain's checks."
+msgstr "HEY : un avertissement sur les courriels d’un expéditeur que vous avez laissé entrer quand ils échouent aux vérifications de son domaine."
+
+#. item
+#: docs/guide/porch.md:299
+msgid "Gmail: a question mark on unauthenticated mail; spam says why, a lookalike of a known sender's address among the reasons."
+msgstr "Gmail : un point d’interrogation sur les courriels non authentifiés ; un indésirable dit pourquoi, une adresse qui imite celle d’un expéditeur connu parmi les raisons."
+
+#. item
+#: docs/guide/porch.md:300
+msgid "Outlook: a \"?\" and \"via\"; impersonation checks only in Defender for Office 365, for businesses."
+msgstr "Outlook : un « ? » et « via » ; la détection d’usurpation seulement dans Defender pour Office 365, pour les entreprises."
+
+#. item
+#: docs/guide/porch.md:301
+msgid "Apple: iCloud Mail applies the sender domain's DMARC policy on its servers; Apple's guides show no reason given in Mail."
+msgstr "Apple : iCloud Mail applique la politique DMARC du domaine de l’expéditeur sur ses serveurs ; les guides d’Apple ne montrent aucune raison donnée dans Mail."
+
+#. item
+#: docs/guide/porch.md:302
+msgid "Superhuman reads Gmail or Microsoft 365 mailboxes: their checks and their deletions apply."
+msgstr "Superhuman lit des boîtes Gmail ou Microsoft 365 : leurs vérifications et leurs suppressions s’appliquent."
+
+#. item
+#: docs/guide/porch.md:303
+msgid "Sioul deletes nothing; your provider may empty its own Junk folder (Gmail after 30 days)."
+msgstr "Sioul ne supprime rien ; votre fournisseur peut vider son propre dossier Indésirables (Gmail au bout de 30 jours)."
+
+#. item
+#: docs/guide/porch.md:304
+msgid "HEY: spam and screened-out mail deleted after 90 days."
+msgstr "HEY : les indésirables et les courriels refusés à l’accueil supprimés au bout de 90 jours."
+
+#. item
+#: docs/guide/porch.md:305
+msgid "Spam deleted after 30 days (Outlook.com: between 10 and 30 days; Apple: in iCloud Mail)."
+msgstr "Les indésirables supprimés au bout de 30 jours (Outlook.com : entre 10 et 30 jours ; Apple : dans iCloud Mail)."
+
+#. item
+#: docs/guide/porch.md:306
+msgid "They let you block or screen out a sender once you have read them; none holds mail back by its tone."
+msgstr "Ils permettent de bloquer ou de refuser un expéditeur une fois qu’on l’a lu ; aucun ne retient les courriels selon leur ton."
+
+#. item
+#: docs/guide/porch.md:307
+msgid "Sioul: any IMAP and SMTP server; Gmail with a Google app of your own or an app password; Outlook.com, Hotmail and Microsoft 365 signed in on Microsoft's page, not yet tried with a real Microsoft account."
+msgstr "Sioul : tout serveur IMAP et SMTP ; Gmail avec une application Google à vous ou un mot de passe d’application ; Outlook.com, Hotmail et Microsoft 365 connectés sur la page de Microsoft, pas encore essayés avec un vrai compte Microsoft."
+
+#. item
+#: docs/guide/porch.md:308
+msgid "HEY: HEY addresses only; other mail can be forwarded in."
+msgstr "HEY : les adresses HEY seulement ; les autres courriels peuvent y être transférés."
+
+#. item
+#: docs/guide/porch.md:309
+msgid "Gmail: other accounts in its phone apps; on the web, until January 2027."
+msgstr "Gmail : les autres comptes dans ses applications pour téléphone ; sur le web, jusqu’en janvier 2027."
+
+#. item
+#: docs/guide/porch.md:310
+msgid "Superhuman: Gmail and Microsoft 365 accounts only."
+msgstr "Superhuman : les comptes Gmail et Microsoft 365 seulement."
+
+#. paragraph
+#: docs/guide/porch.md:312
+msgid "**Gathering mail, and when it comes**"
+msgstr "**Regrouper le courrier, et quand il vient**"
+
+#. paragraph
+#: docs/guide/porch.md:314
+msgid "On when mail comes, SaneBox and Shortwave come closer than any tool in the first table, and go further than Sioul on some points. SaneBox's Digest sums up what waited on the days and times you choose, where Sioul's one notification says how many e-mails wait and names the first senders. Shortwave's delivery schedules hold any label's, sender's or list's mail until the times you set for it. No page read describes the whole view of your mail following your hours and each sender's circle together, which is what the Porch does."
+msgstr "Sur le moment où le courrier vient, SaneBox et Shortwave s’approchent plus que tout outil du premier tableau, et vont plus loin que Sioul sur certains points. Le Digest de SaneBox résume ce qui a attendu aux jours et aux heures que vous choisissez, là où l’unique notification de Sioul dit combien de courriels attendent et nomme les premiers expéditeurs. Les horaires de distribution de Shortwave retiennent le courrier de n’importe quel libellé, expéditeur ou liste jusqu’aux heures que vous lui donnez. Aucune page lue ne décrit toute la vue de votre courrier suivant à la fois vos heures et le cercle de chaque expéditeur, ce que fait le Porche."
+
+#. cell
+#: docs/guide/porch.md:316
+msgctxt "table: "
+msgid "SaneBox"
+msgstr "SaneBox"
+
+#. cell
+#: docs/guide/porch.md:316
+msgctxt "table: "
+msgid "Spark"
+msgstr "Spark"
+
+#. cell
+#: docs/guide/porch.md:316
+msgctxt "table: "
+msgid "Shortwave"
+msgstr "Shortwave"
+
+#. cell
+#: docs/guide/porch.md:318
+msgid "Less urgent mail gathered apart from the rest"
+msgstr "Le courrier moins urgent regroupé à part"
+
+#. cell
+#: docs/guide/porch.md:319
+msgid "Mail held back until times you choose"
+msgstr "Le courrier retenu jusqu’aux heures que vous choisissez"
+
+#. cell
+#: docs/guide/porch.md:319
+msgctxt "column: SaneBox"
+msgid "partly⁹"
+msgstr "en partie⁹"
+
+#. cell
+#: docs/guide/porch.md:320
+msgid "What waited summed up at times you choose"
+msgstr "Ce qui a attendu résumé aux heures que vous choisissez"
+
+#. cell
+#: docs/guide/porch.md:320
+msgctxt "column: Sioul"
+msgid "partly¹¹"
+msgstr "en partie¹¹"
+
+#. cell
+#: docs/guide/porch.md:320
+msgctxt "column: Gmail"
+msgid "partly¹²"
+msgstr "en partie¹²"
+
+#. cell
+#: docs/guide/porch.md:321
+msgctxt "column: HEY"
+msgid "partly¹⁷"
+msgstr "en partie¹⁷"
+
+#. cell
+#: docs/guide/porch.md:321
+msgctxt "column: Gmail"
+msgid "partly¹⁸"
+msgstr "en partie¹⁸"
+
+#. cell
+#: docs/guide/porch.md:321
+msgctxt "column: Superhuman"
+msgid "partly¹⁹"
+msgstr "en partie¹⁹"
+
+#. cell
+#: docs/guide/porch.md:321
+msgctxt "column: Spark"
+msgid "partly²¹"
+msgstr "en partie²¹"
+
+#. cell
+#: docs/guide/porch.md:321
+msgctxt "column: Shortwave"
+msgid "partly²²"
+msgstr "en partie²²"
+
+#. item
+#: docs/guide/porch.md:323
+msgid "Sioul: lanes on the Porch; newsletters and notifications folded ([The lanes](#the-lanes))."
+msgstr "Sioul : des files sur le Porche ; infolettres et notifications repliées ([Les files](#the-lanes))."
+
+#. item
+#: docs/guide/porch.md:324
+msgid "HEY: for each sender, the Imbox, The Feed or the Paper Trail. The Feed holds newsletters, the Paper Trail receipts and confirmations."
+msgstr "HEY : pour chaque expéditeur, l’Imbox, The Feed ou la Paper Trail. The Feed tient les infolettres, la Paper Trail les reçus et les confirmations."
+
+#. item
+#: docs/guide/porch.md:325
+msgid "Gmail: five fixed categories."
+msgstr "Gmail : cinq catégories fixes."
+
+#. item
+#: docs/guide/porch.md:326
+msgid "Superhuman: a split of your own for newsletters."
+msgstr "Superhuman : un découpage à vous pour les infolettres."
+
+#. item
+#: docs/guide/porch.md:327
+msgid "SaneBox: moves less important mail into a folder, @SaneLater, on your own mail server."
+msgstr "SaneBox : déplace le courrier moins important dans un dossier, @SaneLater, sur votre propre serveur de courriel."
+
+#. item
+#: docs/guide/porch.md:328
+msgid "Spark: sorts into personal mail, newsletters and notifications, with people at the top."
+msgstr "Spark : trie en courrier personnel, infolettres et notifications, les personnes en haut."
+
+#. item
+#: docs/guide/porch.md:329
+msgid "Shortwave: bundles, one line in the inbox per label, sender or mailing list."
+msgstr "Shortwave : des regroupements, une ligne dans la boîte par libellé, expéditeur ou liste de diffusion."
+
+#. item
+#: docs/guide/porch.md:330
+msgid "Sioul: outside your hours, the Porch shows only the mail of the circles you let through then, and nothing of the rest until your hours ([When it opens](#when-it-opens)); the Mail page still lists it, by what each address is for."
+msgstr "Sioul : en dehors de vos heures, le Porche ne montre que les courriels des cercles que vous laissez passer à ce moment-là, et rien du reste jusqu’à vos heures ([Quand il ouvre](#when-it-opens)) ; la page Courriels le liste toujours, selon ce à quoi sert chaque adresse."
+
+#. item
+#: docs/guide/porch.md:331
+msgid "SaneBox: less important mail goes to a folder you can open at any time; only the Digest comes at set times."
+msgstr "SaneBox : le courrier moins important va dans un dossier que vous pouvez ouvrir à tout moment ; seul le Digest vient à heures fixes."
+
+#. item
+#: docs/guide/porch.md:332
+msgid "Shortwave: delivery schedules for any label, sender, mailing list or channel, at times you choose. Held mail stays on its Snoozed page and in search."
+msgstr "Shortwave : des horaires de distribution pour n’importe quel libellé, expéditeur, liste de diffusion ou canal, aux heures que vous choisissez. Le courrier retenu reste sur sa page Snoozed et dans la recherche."
+
+#. item
+#: docs/guide/porch.md:333
+msgid "Sioul: one notification when the time comes (\"The Porch opens: three e-mails wait for you.\"), with the first senders and subjects, then the Porch itself ([New mail, told at its times](#new-mail-told-at-its-times))."
+msgstr "Sioul : une notification quand le moment vient (« Le Porche ouvre : trois courriels vous attendent. »), avec les premiers expéditeurs et sujets, puis le Porche lui-même ([Les nouveaux courriels, dits à leurs heures](#new-mail-told-at-its-times))."
+
+#. item
+#: docs/guide/porch.md:334
+msgid "Gmail: AI Inbox gives suggested to-dos and topics to catch up on, in beta, in the US and in English, on paid plans, from the Primary tab. You open it and refresh it; no schedule in its documentation."
+msgstr "Gmail : AI Inbox donne des tâches suggérées et des sujets à rattraper, en bêta, aux États-Unis et en anglais, sur les offres payantes, depuis l’onglet Principale. Vous l’ouvrez et l’actualisez ; aucun horaire dans sa documentation."
+
+#. item
+#: docs/guide/porch.md:335
+msgid "Superhuman: nothing of the kind in the pages read; its help centre refused the read that day."
+msgstr "Superhuman : rien de tel dans les pages lues ; son centre d’aide a refusé la lecture ce jour-là."
+
+#. item
+#: docs/guide/porch.md:336
+msgid "SaneBox: the Digest, a summary of its folders, on the days and times you choose."
+msgstr "SaneBox : le Digest, un résumé de ses dossiers, aux jours et aux heures que vous choisissez."
+
+#. item
+#: docs/guide/porch.md:337
+msgid "Shortwave: its pricing page names AI summaries of the inbox; whether they come on a schedule is not confirmed."
+msgstr "Shortwave : sa page de tarifs nomme des résumés de la boîte par IA ; qu’ils viennent selon un horaire n’est pas confirmé."
+
+#. item
+#: docs/guide/porch.md:340
+msgid "Gmail: all mail, high priority only, or none; per label on Android. With categories on, new-mail notifications cover Primary only."
+msgstr "Gmail : tous les courriels, seulement les prioritaires, ou aucun ; par libellé sur Android. Avec les catégories, les notifications de nouveaux courriels ne couvrent que Principale."
+
+#. item
+#: docs/guide/porch.md:342
+msgid "SaneBox \"doesn't send or receive emails\"; the pages read do not speak of phone notifications."
+msgstr "SaneBox « doesn’t send or receive emails » ; les pages lues ne parlent pas des notifications sur téléphone."
+
+#. item
+#: docs/guide/porch.md:343
+msgid "Spark: only priority senders notify; strangers and automated mail are muted. No schedule on that page."
+msgstr "Spark : seuls les expéditeurs prioritaires notifient ; les inconnus et le courrier automatique sont muets. Aucun horaire sur cette page."
+
+#. item
+#: docs/guide/porch.md:344
+msgid "Shortwave: push notifications set by label or sender; whether a delivery schedule also holds them is not stated."
+msgstr "Shortwave : des notifications réglées par libellé ou expéditeur ; que les horaires de distribution les retiennent aussi n’est pas dit."
+
+#. title
+#: docs/guide/porch.md:346
+msgid "Sources"
+msgstr "Sources (en anglais)"
+
+#. paragraph
+#: docs/guide/porch.md:347
+msgid "Superhuman's help centre was read through its own public interface, since its pages refused automated reading that day."
+msgstr "Le centre d’aide de Superhuman a été lu par sa propre interface publique, ses pages refusant ce jour-là la lecture automatique."
+
+#. item
+#: docs/guide/porch.md:349
+msgid "HEY, features (the Screener, the Imbox, The Feed, Paper Trail, notifications, workflows): <https://www.hey.com/features/>, read 8 October 2026."
+msgstr "HEY, fonctions (le Screener, l’Imbox, The Feed, Paper Trail, notifications, enchaînements) : <https://www.hey.com/features/>, lu le 8 octobre 2026."
+
+#. item
+#: docs/guide/porch.md:350
+msgid "HEY, the HEY way (no numbers): <https://www.hey.com/the-hey-way/>, read 8 October 2026."
+msgstr "HEY, la façon HEY (pas de nombres) : <https://www.hey.com/the-hey-way/>, lu le 8 octobre 2026."
+
+#. item
+#: docs/guide/porch.md:351
+msgid "HEY, notifications (no badges): <https://help.hey.com/article/772-notifications>, read 8 October 2026."
+msgstr "HEY, notifications (pas de pastilles) : <https://help.hey.com/article/772-notifications>, lu le 8 octobre 2026."
+
+#. item
+#: docs/guide/porch.md:352
+msgid "HEY, spoofed senders: <https://help.hey.com/article/741-how-did-a-spammer-spoof-my-email-address>, read 8 October 2026."
+msgstr "HEY, expéditeurs usurpés : <https://help.hey.com/article/741-how-did-a-spammer-spoof-my-email-address>, lu le 8 octobre 2026."
+
+#. item
+#: docs/guide/porch.md:353
+msgid "HEY, emptying the trash, spam and screened-out mail (90 days): <https://help.hey.com/article/1014-empty-trash-spam-or-screened-out>, read 8 October 2026."
+msgstr "HEY, vider la corbeille, les indésirables et les courriels refusés (90 jours) : <https://help.hey.com/article/1014-empty-trash-spam-or-screened-out>, lu le 8 octobre 2026."
+
+#. item
+#: docs/guide/porch.md:354
+msgid "HEY, labels: <https://help.hey.com/article/884-labels>, read 8 October 2026."
+msgstr "HEY, étiquettes : <https://help.hey.com/article/884-labels>, lu le 8 octobre 2026."
+
+#. item
+#: docs/guide/porch.md:355
+msgid "HEY, frequently asked questions (no IMAP, forwarding in): <https://www.hey.com/faqs/>, read 8 October 2026."
+msgstr "HEY, questions fréquentes (pas d’IMAP, courriels transférés) : <https://www.hey.com/faqs/>, lu le 8 octobre 2026."
+
+#. item
+#: docs/guide/porch.md:356
+msgid "HEY, apps: <https://www.hey.com/apps/>, read 8 October 2026."
+msgstr "HEY, applications : <https://www.hey.com/apps/>, lu le 8 octobre 2026."
+
+#. item
+#: docs/guide/porch.md:357
+msgid "Gmail, categories: <https://support.google.com/mail/answer/3094499>, read 8 October 2026."
+msgstr "Gmail, catégories : <https://support.google.com/mail/answer/3094499>, lu le 8 octobre 2026."
+
+#. item
+#: docs/guide/porch.md:358
+msgid "Gmail, inbox types and Multiple Inboxes: <https://support.google.com/mail/answer/186531>, read 8 October 2026."
+msgstr "Gmail, types de boîte de réception et « Plusieurs boîtes de réception » : <https://support.google.com/mail/answer/186531>, lu le 8 octobre 2026."
+
+#. item
+#: docs/guide/porch.md:359
+msgid "Gmail, notifications: <https://support.google.com/mail/answer/1075549>, read 8 October 2026."
+msgstr "Gmail, notifications : <https://support.google.com/mail/answer/1075549>, lu le 8 octobre 2026."
+
+#. item
+#: docs/guide/porch.md:360
+msgid "Gmail, authentication: <https://support.google.com/mail/answer/180707>, read 8 October 2026."
+msgstr "Gmail, authentification : <https://support.google.com/mail/answer/180707>, lu le 8 octobre 2026."
+
+#. item
+#: docs/guide/porch.md:361
+msgid "Gmail, spam and the reasons shown: <https://support.google.com/mail/answer/1366858>, read 8 October 2026."
+msgstr "Gmail, indésirables et raisons affichées : <https://support.google.com/mail/answer/1366858>, lu le 8 octobre 2026."
+
+#. item
+#: docs/guide/porch.md:362
+msgid "Gmail, spam and trash deleted after 30 days: <https://support.google.com/mail/answer/7015314>, read 8 October 2026."
+msgstr "Gmail, indésirables et corbeille supprimés au bout de 30 jours : <https://support.google.com/mail/answer/7015314>, lu le 8 octobre 2026."
+
+#. item
+#: docs/guide/porch.md:363
+msgid "Gmail, other accounts: <https://support.google.com/mail/answer/16604719> and <https://support.google.com/mail/answer/17101213>, read 8 October 2026."
+msgstr "Gmail, autres comptes : <https://support.google.com/mail/answer/16604719> et <https://support.google.com/mail/answer/17101213>, lu le 8 octobre 2026."
+
+#. item
+#: docs/guide/porch.md:364
+msgid "Outlook, Focused Inbox: <https://support.microsoft.com/en-us/outlook/mail/focused-inbox-for-outlook>, read 8 October 2026."
+msgstr "Outlook, boîte de réception Prioritaire : <https://support.microsoft.com/en-us/outlook/mail/focused-inbox-for-outlook>, lu le 8 octobre 2026."
+
+#. item
+#: docs/guide/porch.md:365
+msgid "Outlook, Sender Screening: <https://support.microsoft.com/en-us/outlook/sender-screening>, read 8 October 2026."
+msgstr "Outlook, Sender Screening : <https://support.microsoft.com/en-us/outlook/sender-screening>, lu le 8 octobre 2026."
+
+#. item
+#: docs/guide/porch.md:366
+msgid "Outlook, notifications and quiet time: <https://support.microsoft.com/en-us/outlook/how-can-i-turn-push-notifications-and-sounds-on-or-off>, read 8 October 2026."
+msgstr "Outlook, notifications et heures de calme : <https://support.microsoft.com/en-us/outlook/how-can-i-turn-push-notifications-and-sounds-on-or-off>, lu le 8 octobre 2026."
+
+#. item
+#: docs/guide/porch.md:367
+msgid "Outlook, the badge count: <https://support.microsoft.com/en-us/outlook/what-does-the-badge-count-icon-represent-and-how-do-i-change-it>, read 8 October 2026."
+msgstr "Outlook, la pastille : <https://support.microsoft.com/en-us/outlook/what-does-the-badge-count-icon-represent-and-how-do-i-change-it>, lu le 8 octobre 2026."
+
+#. item
+#: docs/guide/porch.md:368
+msgid "Outlook, phishing and suspicious behaviour: <https://support.microsoft.com/en-us/outlook/mail/phishing-and-suspicious-behavior-in-outlook>, read 8 October 2026."
+msgstr "Outlook, hameçonnage et comportements suspects : <https://support.microsoft.com/en-us/outlook/mail/phishing-and-suspicious-behavior-in-outlook>, lu le 8 octobre 2026."
+
+#. item
+#: docs/guide/porch.md:369
+msgid "Outlook, anti-phishing policies in Defender for Office 365: <https://learn.microsoft.com/en-us/defender-office-365/anti-phishing-policies-about>, read 8 October 2026."
+msgstr "Outlook, politiques anti-hameçonnage de Defender pour Office 365 : <https://learn.microsoft.com/en-us/defender-office-365/anti-phishing-policies-about>, lu le 8 octobre 2026."
+
+#. item
+#: docs/guide/porch.md:370
+msgid "Outlook, junk filter (30 days): <https://support.microsoft.com/en-us/outlook/filter-junk-email-and-spam-in-outlook>, read 8 October 2026."
+msgstr "Outlook, filtre des courriels indésirables (30 jours) : <https://support.microsoft.com/en-us/outlook/filter-junk-email-and-spam-in-outlook>, lu le 8 octobre 2026."
+
+#. item
+#: docs/guide/porch.md:371
+msgid "Outlook, mail sent to junk by mistake (10 to 30 days): <https://support.microsoft.com/en-us/office/mail-goes-to-the-junk-folder-by-mistake-f409b58c-2617-47e2-8a97-cab612d98eff>, read 8 October 2026."
+msgstr "Outlook, courriels mis aux indésirables par erreur (10 à 30 jours) : <https://support.microsoft.com/en-us/office/mail-goes-to-the-junk-folder-by-mistake-f409b58c-2617-47e2-8a97-cab612d98eff>, lu le 8 octobre 2026."
+
+#. item
+#: docs/guide/porch.md:372
+msgid "Apple Mail, categories: <https://support.apple.com/guide/iphone/use-categories-iphfe4a36baf/ios>, read 8 October 2026."
+msgstr "Apple Mail, catégories : <https://support.apple.com/guide/iphone/use-categories-iphfe4a36baf/ios>, lu le 8 octobre 2026."
+
+#. item
+#: docs/guide/porch.md:373
+msgid "Apple, versions with categories: <https://support.apple.com/en-us/121161> and <https://support.apple.com/en-us/120283>, read 8 October 2026."
+msgstr "Apple, versions qui ont les catégories : <https://support.apple.com/en-us/121161> et <https://support.apple.com/en-us/120283>, lu le 8 octobre 2026."
+
+#. item
+#: docs/guide/porch.md:374
+msgid "Apple Mail, rules and Smart Mailboxes on a Mac: <https://support.apple.com/guide/mail/automatically-sort-incoming-emails-mlhlp1190/mac>, read 8 October 2026."
+msgstr "Apple Mail, règles et boîtes aux lettres intelligentes sur un Mac : <https://support.apple.com/guide/mail/automatically-sort-incoming-emails-mlhlp1190/mac>, lu le 8 octobre 2026."
+
+#. item
+#: docs/guide/porch.md:375
+msgid "Apple Mail, Focus filters: <https://support.apple.com/guide/iphone/filter-emails-iph057d5e515/ios>, read 8 October 2026."
+msgstr "Apple Mail, filtres de concentration : <https://support.apple.com/guide/iphone/filter-emails-iph057d5e515/ios>, lu le 8 octobre 2026."
+
+#. item
+#: docs/guide/porch.md:376
+msgid "Apple Mail, notifications and VIPs: <https://support.apple.com/guide/iphone/set-email-notifications-iphc13a970c8/ios>, read 8 October 2026."
+msgstr "Apple Mail, notifications et VIP : <https://support.apple.com/guide/iphone/set-email-notifications-iphc13a970c8/ios>, lu le 8 octobre 2026."
+
+#. item
+#: docs/guide/porch.md:377
+msgid "Apple Mail, checking your mail (the badge count): <https://support.apple.com/guide/iphone/check-your-email-iph461684497/ios>, read 8 October 2026."
+msgstr "Apple Mail, consulter ses courriels (la pastille) : <https://support.apple.com/guide/iphone/check-your-email-iph461684497/ios>, lu le 8 octobre 2026."
+
+#. item
+#: docs/guide/porch.md:378
+msgid "Apple, codes from Mail: <https://support.apple.com/en-us/118723>, read 8 October 2026."
+msgstr "Apple, les codes reçus dans Mail : <https://support.apple.com/en-us/118723>, lu le 8 octobre 2026."
+
+#. item
+#: docs/guide/porch.md:379
+msgid "Apple, macOS Sonoma announcement (codes from Mail in Safari): <https://www.apple.com/newsroom/2023/06/macos-sonoma-brings-new-capabilities-for-elevating-productivity-and-creativity/>, read 8 October 2026."
+msgstr "Apple, annonce de macOS Sonoma (les codes de Mail dans Safari) : <https://www.apple.com/newsroom/2023/06/macos-sonoma-brings-new-capabilities-for-elevating-productivity-and-creativity/>, lu le 8 octobre 2026."
+
+#. item
+#: docs/guide/porch.md:380
+msgid "Apple, screening unknown senders in Messages: <https://support.apple.com/guide/iphone/screen-and-filter-texts-iph203ab0be4/ios>, read 8 October 2026."
+msgstr "Apple, filtrer les expéditeurs inconnus dans Messages : <https://support.apple.com/guide/iphone/screen-and-filter-texts-iph203ab0be4/ios>, lu le 8 octobre 2026."
+
+#. item
+#: docs/guide/porch.md:381
+msgid "Apple, iCloud Mail's checks: <https://support.apple.com/en-us/102322>, read 8 October 2026."
+msgstr "Apple, vérifications d’iCloud Mail : <https://support.apple.com/en-us/102322>, lu le 8 octobre 2026."
+
+#. item
+#: docs/guide/porch.md:382
+msgid "Apple, junk mail in iCloud (30 days): <https://support.apple.com/guide/icloud/manage-junk-mail-mm6b1a2ced/icloud>, read 8 October 2026."
+msgstr "Apple, courriels indésirables dans iCloud (30 jours) : <https://support.apple.com/guide/icloud/manage-junk-mail-mm6b1a2ced/icloud>, lu le 8 octobre 2026."
+
+#. item
+#: docs/guide/porch.md:383
+msgid "Superhuman, default Split Inbox: <https://help.superhuman.com/hc/en-us/articles/46005619081101-Default-Split-Inbox>, read 8 October 2026."
+msgstr "Superhuman, Split Inbox par défaut : <https://help.superhuman.com/hc/en-us/articles/46005619081101-Default-Split-Inbox>, lu le 8 octobre 2026."
+
+#. item
+#: docs/guide/porch.md:384
+msgid "Superhuman, custom Split Inbox: <https://help.superhuman.com/hc/en-us/articles/46005636204941-Custom-Split-Inbox>, read 8 October 2026."
+msgstr "Superhuman, Split Inbox personnalisé : <https://help.superhuman.com/hc/en-us/articles/46005636204941-Custom-Split-Inbox>, lu le 8 octobre 2026."
+
+#. item
+#: docs/guide/porch.md:385
+msgid "Superhuman, email notifications (and badges): <https://help.superhuman.com/hc/en-us/articles/46005802618765-Email-Notifications>, read 8 October 2026."
+msgstr "Superhuman, notifications (et pastilles) : <https://help.superhuman.com/hc/en-us/articles/46005802618765-Email-Notifications>, lu le 8 octobre 2026."
+
+#. item
+#: docs/guide/porch.md:386
+msgid "Superhuman, managing accounts: <https://help.superhuman.com/hc/en-us/articles/46005777934733-Managing-Accounts>, read 8 October 2026."
+msgstr "Superhuman, gérer les comptes : <https://help.superhuman.com/hc/en-us/articles/46005777934733-Managing-Accounts>, lu le 8 octobre 2026."
+
+#. item
+#: docs/guide/porch.md:387
+msgid "Superhuman, keeping your emails out of spam (filtering is the provider's): <https://help.superhuman.com/hc/en-us/articles/46005520093453-Keeping-Your-Emails-Out-of-Spam>, read 8 October 2026."
+msgstr "Superhuman, éviter les indésirables (le filtrage est celui du fournisseur) : <https://help.superhuman.com/hc/en-us/articles/46005520093453-Keeping-Your-Emails-Out-of-Spam>, lu le 8 octobre 2026."
+
+#. item
+#: docs/guide/porch.md:388
+msgid "Superhuman, download (platforms): <https://help.superhuman.com/hc/en-us/articles/46005778798605-Download-Superhuman-Mail>, read 8 October 2026."
+msgstr "Superhuman, téléchargement (plateformes) : <https://help.superhuman.com/hc/en-us/articles/46005778798605-Download-Superhuman-Mail>, lu le 8 octobre 2026."
+
+#. item
+#: docs/guide/porch.md:389
+msgid "HEY, The Feed: <https://www.hey.com/features/the-feed/>, read 6 November 2026."
+msgstr "HEY, The Feed : <https://www.hey.com/features/the-feed/>, lu le 6 novembre 2026."
+
+#. item
+#: docs/guide/porch.md:390
+msgid "HEY, the Paper Trail: <https://www.hey.com/features/paper-trail/>, read 6 November 2026."
+msgstr "HEY, la Paper Trail : <https://www.hey.com/features/paper-trail/>, lu le 6 novembre 2026."
+
+#. item
+#: docs/guide/porch.md:391
+msgid "Gmail, categories: <https://support.google.com/mail/answer/3094499?hl=en>, read 6 November 2026."
+msgstr "Gmail, les catégories : <https://support.google.com/mail/answer/3094499?hl=en>, lu le 6 novembre 2026."
+
+#. item
+#: docs/guide/porch.md:392
+msgid "Gmail, AI Inbox: <https://support.google.com/mail/answer/16845247>, read 6 November 2026."
+msgstr "Gmail, AI Inbox : <https://support.google.com/mail/answer/16845247>, lu le 6 novembre 2026."
+
+#. item
+#: docs/guide/porch.md:393
+msgid "Superhuman, splitting your inbox (2021): <https://blog.superhuman.com/how-to-split-your-inbox-in-superhuman/>, read 6 November 2026."
+msgstr "Superhuman, découper sa boîte (2021) : <https://blog.superhuman.com/how-to-split-your-inbox-in-superhuman/>, lu le 6 novembre 2026."
+
+#. item
+#: docs/guide/porch.md:394
+msgid "Superhuman, stopping unnecessary email (2025): <https://blog.superhuman.com/how-to-stop-unnecessary-email/>, read 6 November 2026."
+msgstr "Superhuman, arrêter le courriel inutile (2025) : <https://blog.superhuman.com/how-to-stop-unnecessary-email/>, lu le 6 novembre 2026."
+
+#. item
+#: docs/guide/porch.md:395
+msgid "SaneBox, how it works: <https://www.sanebox.com/help/155-how-does-sanebox-work>, read 6 November 2026."
+msgstr "SaneBox, comment il fonctionne : <https://www.sanebox.com/help/155-how-does-sanebox-work>, lu le 6 novembre 2026."
+
+#. item
+#: docs/guide/porch.md:396
+msgid "SaneBox, the Digest: <https://www.sanebox.com/help/170-daily-digest-how-to-guide>, read 6 November 2026."
+msgstr "SaneBox, le Digest : <https://www.sanebox.com/help/170-daily-digest-how-to-guide>, lu le 6 novembre 2026."
+
+#. item
+#: docs/guide/porch.md:397
+msgid "SaneBox, when the Digest comes: <https://www.sanebox.com/help/176-daily-digest-do-you-fear-missing-important-emails>, read 6 November 2026."
+msgstr "SaneBox, quand vient le Digest : <https://www.sanebox.com/help/176-daily-digest-do-you-fear-missing-important-emails>, lu le 6 novembre 2026."
+
+#. item
+#: docs/guide/porch.md:398
+msgid "Spark, its Smart Inbox: <https://sparkmailapp.com/features/smart_inbox>, read 6 November 2026."
+msgstr "Spark, sa boîte intelligente : <https://sparkmailapp.com/features/smart_inbox>, lu le 6 novembre 2026."
+
+#. item
+#: docs/guide/porch.md:399
+msgid "Spark, its smart notifications: <https://sparkmailapp.com/features/smart_notifications>, read 6 November 2026."
+msgstr "Spark, ses notifications intelligentes : <https://sparkmailapp.com/features/smart_notifications>, lu le 6 novembre 2026."
+
+#. item
+#: docs/guide/porch.md:400
+msgid "Shortwave, its settings and delivery schedules: <https://www.shortwave.com/docs/guides/customize-your-shortwave-settings/>, read 6 November 2026."
+msgstr "Shortwave, ses réglages et horaires de distribution : <https://www.shortwave.com/docs/guides/customize-your-shortwave-settings/>, lu le 6 novembre 2026."
+
+#. item
+#: docs/guide/porch.md:401
+msgid "Shortwave, batched delivery (2022, updated 2023): <https://www.shortwave.com/blog/batched-delivery/>, read 6 November 2026."
+msgstr "Shortwave, la distribution groupée (2022, mise à jour en 2023) : <https://www.shortwave.com/blog/batched-delivery/>, lu le 6 novembre 2026."
+
+#. item
+#: docs/guide/porch.md:402
+msgid "Shortwave, bundles: <https://www.shortwave.com/docs/guides/bundles/>, read 6 November 2026."
+msgstr "Shortwave, les regroupements : <https://www.shortwave.com/docs/guides/bundles/>, lu le 6 novembre 2026."
+
+#. item
+#: docs/guide/porch.md:403
+msgid "Shortwave, pricing: <https://www.shortwave.com/pricing/>, read 6 November 2026."
+msgstr "Shortwave, les tarifs : <https://www.shortwave.com/pricing/>, lu le 6 novembre 2026."
+
+#. heading
+#: docs/guide/porch.md:405
+msgid "For technical readers"
+msgstr "Côté technique"
+
+#. heading
+#: docs/guide/porch.md:407
+msgid "The order of the lanes"
+msgstr "L’ordre des files"
+
+#. paragraph
+#: docs/guide/porch.md:409
+msgid "The lanes are decided in this order, what protects you most first: set aside (forged, a borrowed name, your provider's spam on a stranger's mail); hostile, for a protected address; your own filter's catches; codes and links; a project; mail from yourself, when it is verified; a protected address's own lane; less important addresses; newsletters and automatic senders (`List-Id`, `List-Unsubscribe`, `Precedence: bulk`, addresses such as no-reply); the screener; people you know. A message in a conversation that a project holds goes to that project too, unless it was set aside, is a code, or is hostile. Blocked senders are left out before any of this."
+msgstr "Les files sont décidées dans cet ordre, ce qui vous protège le plus d’abord : mis de côté (falsifié, un nom emprunté, l’indésirable selon votre fournisseur sur les courriels d’un inconnu) ; hostile, pour une adresse protégée ; ce que votre propre filtre a retenu ; les codes et les liens ; un projet ; les courriels de vous-même, quand ils sont vérifiés ; la file propre d’une adresse protégée ; les adresses moins importantes ; les infolettres et les expéditeurs automatiques (`List-Id`, `List-Unsubscribe`, `Precedence: bulk`, les adresses comme no-reply) ; l’attente de votre accord ; les personnes que vous connaissez. Un courriel d’une conversation qu’un projet tient va aussi dans ce projet, sauf s’il a été mis de côté, si c’est un code ou s’il est hostile. Les expéditeurs bloqués sont écartés avant tout cela."
+
+#. heading
+#: docs/guide/porch.md:411
+msgid "Before any list is read"
+msgstr "Avant qu’aucune liste soit lue"
+
+#. paragraph
+#: docs/guide/porch.md:413
+msgid "Each message is checked first ([how a sender is checked](mail.md#how-a-sender-is-checked)). Forged mail is set aside whatever your lists say, even when it names someone you marked safe. A borrowed name is looked for only in mail from someone Sioul does not know: a person in your address books, let in, safe, or on a list by their own address keeps the name they use, and is never taken for impersonation. Mail nothing authenticates (SPF and DKIM both failed, with no DMARC pass and no ARC seal from your provider or one of your domains) is read as a stranger's: no People lane, a stranger's times, no protection from spam, no project lane by its address, and a borrowed name in it is found whatever address it shows. Spam verdicts apply to strangers only, whether your provider's (SpamAssassin's or rspamd's headers, read only where your provider wrote them) or your own filter's: never to your address books, your lists, those you let in, a code, a project's mail, your own verified mail, or a message you said is not spam, on any device or in another mail program (`$NotJunk`)."
+msgstr "Chaque courriel est d’abord vérifié ([comment un expéditeur est vérifié](mail.md#how-a-sender-is-checked)). Les courriels falsifiés sont mis de côté quoi que disent vos listes, même quand ils nomment quelqu’un que vous avez marqué sûr. Un nom emprunté n’est cherché que dans les courriels de quelqu’un que Sioul ne connaît pas : une personne de vos carnets d’adresses, laissée entrer, sûre, ou sur une liste par sa propre adresse garde le nom qu’elle utilise, et n’est jamais prise pour une usurpation. Un courriel que rien n’authentifie (SPF et DKIM ont tous deux échoué, sans DMARC qui passe ni sceau ARC de votre fournisseur ou de l’un de vos domaines) est lu comme celui d’un inconnu : pas de file des personnes connues, les heures d’un inconnu, aucune protection contre les avis sur les indésirables, aucune file de projet par son adresse, et un nom emprunté y est trouvé quelle que soit l’adresse qu’il montre. Les avis sur les indésirables ne s’appliquent qu’aux inconnus, ceux de votre fournisseur (les en-têtes de SpamAssassin ou de rspamd, lus seulement là où votre fournisseur les a écrits) comme ceux de votre propre filtre : jamais à vos carnets d’adresses, à vos listes, à ceux que vous avez laissés entrer, à un code, aux courriels d’un projet, à vos propres courriels vérifiés, ni à un courriel dont vous avez dit qu’il n’était pas indésirable, sur n’importe quel appareil ou dans un autre logiciel de courriel (`$NotJunk`)."
+
+#. heading
+#: docs/guide/porch.md:415
+msgid "Codes"
+msgstr "Les codes"
+
+#. paragraph
+#: docs/guide/porch.md:417
+msgid "Each inbox stays open with IMAP IDLE (RFC 2177), renewed every five minutes, so a code reaches you within seconds of reaching your provider. The detector reads French and English: codes of 4 to 8 digits, grouped or prefixed (`123-456`, `G-482913`), letters and digits beside their words; temporary passwords, resets, sign-in links and addresses to confirm. Dates, prices, phone numbers, postcodes and shops' codes are left out. With a newsletter's headers, only the subject and the first 1,000 characters are read, where a site puts what you asked for. A code lasts as long as its message says, a week at most; otherwise 30 minutes, a sign-in link an hour, a reset two hours, an address to confirm a day, a temporary password a week. A code that fails DMARC under its domain's policy is forged, list headers or not."
+msgstr "Chaque boîte de réception reste ouverte avec IMAP IDLE (RFC 2177), renouvelé toutes les cinq minutes : un code vous parvient quelques secondes après avoir atteint votre fournisseur. Le détecteur lit le français et l’anglais : les codes de 4 à 8 chiffres, groupés ou préfixés (`123-456`, `G-482913`), lettres et chiffres à côté de leurs mots ; les mots de passe temporaires, les réinitialisations, les liens de connexion et les adresses à confirmer. Les dates, les prix, les numéros de téléphone, les codes postaux et les codes des magasins sont écartés. Avec les en-têtes d’une infolettre, seuls l’objet et les 1 000 premiers caractères sont lus, là où un site met ce que vous avez demandé. Un code dure ce que dit son courriel, une semaine au plus ; sinon 30 minutes, un lien de connexion une heure, une réinitialisation deux heures, une adresse à confirmer un jour, un mot de passe temporaire une semaine. Un code qui échoue à DMARC sous la politique de son domaine est falsifié, en-têtes de liste ou non."
+
+#. heading
+#: docs/guide/porch.md:419
+msgid "What the Porch keeps, and where"
+msgstr "Ce que le Porche garde, et où"
+
+#. paragraph
+#: docs/guide/porch.md:421
+msgid "Fetching uses `EXAMINE` and `BODY.PEEK`, so nothing is marked read. **Done for now** is kept on your device, as the newest message shown for each address (its UIDVALIDITY and UID), and reaches your other devices sealed when you share between them; the server is never told."
+msgstr "La relève utilise `EXAMINE` et `BODY.PEEK` : rien n’est marqué comme lu. **Terminé pour l’instant** est gardé sur votre appareil, comme le courriel le plus récent montré pour chaque adresse (son UIDVALIDITY et son UID), et rejoint vos autres appareils scellé quand vous partagez entre eux ; le serveur n’en sait jamais rien."
+
+#. paragraph
+#: docs/guide/porch.md:423
+msgid "Each row is a *notice*, named by its source alone, the same on every device (a message by its address and Message-ID). What you say of it (**Dismiss**, **Mark read**) is a line in your device's own log, which reaches your other devices sealed; the newest word wins. A word is forgotten a week after it was said, once what it is about has left the Porch. A Sioul too old to know this log still reads the calls' and the phone's messages' words, which are written where it looks for them."
+msgstr "Chaque ligne est un *avis*, nommé par sa source seule, la même sur chaque appareil (un courriel par son adresse et son Message-ID). Ce que vous en dites (**Écarter**, **Marquer comme lu**) est une ligne dans le journal propre de votre appareil, qui rejoint vos autres appareils scellée ; le mot le plus récent l’emporte. Un mot est oublié une semaine après avoir été dit, une fois que ce dont il parle a quitté le Porche. Un Sioul trop ancien pour connaître ce journal lit encore les mots sur les appels et les messages du téléphone, écrits là où il les cherche."
+
+#. heading
+#: docs/guide/porch.md:425
+msgid "Notifications"
+msgstr "Les notifications"
+
+#. paragraph
+#: docs/guide/porch.md:427
+msgid "Each device keeps a ledger of what it told, hashed (no address, no Message-ID), for 30 days, so that nothing is told twice. With a phone and a computer, only the device you used last tells; once you said [what each device is for](hours.md#what-each-device-is-for), what is not for it waits for a device it is for. On a phone, only a batch with someone Always through in it passes the do-not-disturb Sioul turned on, with a sound; on a computer no new-mail notification does: the Porch keeps the mail."
+msgstr "Chaque appareil tient un registre de ce qu’il a dit, en empreintes (aucune adresse, aucun Message-ID), pendant 30 jours, pour que rien ne soit dit deux fois. Avec un téléphone et un ordinateur, seul l’appareil dont vous vous êtes servi en dernier le dit ; une fois que vous avez dit [à quoi sert chaque appareil](hours.md#what-each-device-is-for), ce qui n’est pas pour lui attend un appareil fait pour cela. Sur un téléphone, seul un lot qui contient quelqu’un qui passe toujours traverse le « Ne pas déranger » que Sioul a mis, avec un son ; sur un ordinateur, aucune notification de nouveaux courriels ne le traverse : le Porche garde les courriels."
+
+#. heading
+#: docs/guide/porch.md:429
+msgid "The AI reading of a protected address"
+msgstr "La lecture par l’IA d’une adresse protégée"
+
+#. paragraph
+#: docs/guide/porch.md:431
+msgid "Off unless you turn it on for one address. Then each message in that address's inbox that the AI has not read yet, whoever sent it, is sent to Anthropic's API (Claude Haiku 4.5), the newest first, twenty at a time: its subject and the first 4,000 characters of its text, with the masks an AI agent gets (codes, sign-in links, IBANs, card and social security numbers hidden; a message that gives a password withheld whole). Claude answers with a tone, a topic and one neutral line; the answer is kept on your device under the message's Message-ID and a digest of who sent it and what it says, so that the message is not sent again, and a message borrowing another's Message-ID is read anew. An answer not in the form asked is not kept: the word lists judge that message, and it is sent once more at most, at the next round; after a second such answer, never again, so that its subject and text do not go to Anthropic round after round. The key for Anthropic's service stays in your keyring, and no redirect is followed, so that the key goes to Anthropic alone."
+msgstr "Désactivée tant que vous ne l’activez pas pour une adresse. Chaque courriel de la boîte de réception de cette adresse que l’IA n’a pas encore lu, quel que soit son expéditeur, est alors envoyé à l’API d’Anthropic (Claude Haiku 4.5), les plus récents d’abord, vingt à la fois : son objet et les 4 000 premiers caractères de son texte, avec les masques que reçoit un agent d’IA (les codes, les liens de connexion, les IBAN, les numéros de carte et de sécurité sociale cachés ; un courriel qui donne un mot de passe retenu en entier). Claude répond par un ton, un sujet et une ligne neutre ; la réponse est gardée sur votre appareil sous le Message-ID du courriel et une empreinte de qui l’a envoyé et de ce qu’il dit, pour que le courriel ne soit pas envoyé de nouveau, et qu’un courriel qui emprunte le Message-ID d’un autre soit lu à nouveau. Une réponse qui n’a pas la forme demandée n’est pas gardée : les listes de mots jugent ce courriel, et il est envoyé une fois de plus au plus, au tour suivant ; après une seconde réponse de ce type, plus jamais, pour que son objet et son texte ne partent pas chez Anthropic à chaque tour. La clé du service d’Anthropic reste dans votre trousseau, et aucune redirection n’est suivie, pour que la clé n’aille qu’à Anthropic."

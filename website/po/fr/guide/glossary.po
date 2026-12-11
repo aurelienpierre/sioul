@@ -1,0 +1,281 @@
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Sioul website\n"
+"Language: fr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#. front:description
+#: docs/guide/glossary.md:2
+msgctxt "front:description"
+msgid "Sioul's words, each beside a plain one - the Porch, Now, What reaches you, Free time, Pause, Ties, hours, how the day is, Always through, Done for now, Work done for today, your people and sites - with what each does and the page that says the rest."
+msgstr "Les mots de Sioul, chacun à côté d’un mot ordinaire - le Porche, Maintenant, Ce qui vous joint, Temps libre, Pause, Liens, les heures, comment est la journée, Passent toujours, Terminé pour l’instant, Travail fini pour aujourd’hui, vos proches et les sites - avec ce que chacun fait et la page qui dit le reste."
+
+#. heading
+#: docs/guide/glossary.md:5
+msgid "Sioul's words"
+msgstr "Les mots de Sioul"
+
+#. paragraph
+#: docs/guide/glossary.md:7
+msgid "Sioul names its places and its buttons in words of its own, chosen to say what each is for rather than how it works. Here each is beside the plain word you may know from other programs, with what it does in Sioul."
+msgstr "Sioul nomme ses endroits et ses boutons avec des mots à lui, choisis pour dire à quoi chacun sert plutôt que comment il marche. Les voici chacun à côté du mot ordinaire que vous connaissez peut-être d’autres programmes, avec ce qu’il fait dans Sioul."
+
+#. cell
+#: docs/guide/glossary.md:9
+msgctxt "table: Sioul's word"
+msgid "Sioul's word"
+msgstr "Le mot de Sioul"
+
+#. cell
+#: docs/guide/glossary.md:9
+msgctxt "table: Sioul's word"
+msgid "In plain words"
+msgstr "En termes simples"
+
+#. cell
+#: docs/guide/glossary.md:9
+msgctxt "table: Sioul's word"
+msgid "What it does"
+msgstr "Ce qu’il fait"
+
+#. cell
+#: docs/guide/glossary.md:11
+msgctxt "column: Sioul's word"
+msgid "[**The Porch**](porch.md)"
+msgstr "[**Le Porche**](porch.md)"
+
+#. cell
+#: docs/guide/glossary.md:11
+msgctxt "column: In plain words"
+msgid "your inbox for everything that needs your attention"
+msgstr "votre boîte de réception pour tout ce qui demande votre attention"
+
+#. cell
+#: docs/guide/glossary.md:11
+msgctxt "column: What it does"
+msgid "New mail from every address, calls, texts, paper letters, money and the sites' news wait there, checked and sorted, in the hours you chose; the codes you asked a site for come at once. Nothing on it interrupts you until you look."
+msgstr "Les nouveaux courriels de toutes vos adresses, les appels, les SMS, les lettres papier, l’argent et les nouvelles des sites y attendent, vérifiés et triés, aux heures que vous avez choisies ; les codes que vous avez demandés à un site arrivent tout de suite. Rien ne vous y interrompt tant que vous ne regardez pas."
+
+#. cell
+#: docs/guide/glossary.md:12
+msgctxt "column: Sioul's word"
+msgid "[**Now**](tasks.md)"
+msgstr "[**Maintenant**](tasks.md)"
+
+#. cell
+#: docs/guide/glossary.md:12
+msgctxt "column: In plain words"
+msgid "your next task, and why"
+msgstr "votre prochaine tâche, et pourquoi"
+
+#. cell
+#: docs/guide/glossary.md:12
+msgctxt "column: What it does"
+msgid "A tab of Tasks: the one step the plan proposes now, the reason it comes now and about how long it takes, with **Start**, **Done** and **Not now**."
+msgstr "Un onglet des Tâches : la seule étape que le plan propose maintenant, la raison pour laquelle elle vient maintenant et à peu près combien de temps elle prend, avec **Commencer**, **Fait** et **Pas maintenant**."
+
+#. cell
+#: docs/guide/glossary.md:13
+msgctxt "column: Sioul's word"
+msgid "[**What reaches you**](notifications.md)"
+msgstr "[**Ce qui vous joint**](notifications.md)"
+
+#. cell
+#: docs/guide/glossary.md:13
+msgctxt "column: In plain words"
+msgid "your notification and interruption rules"
+msgstr "vos règles de notifications et d’interruptions"
+
+#. cell
+#: docs/guide/glossary.md:13
+msgctxt "column: What it does"
+msgid "One page in Settings that says, in a sentence per circle of people, who and what may reach you at each time of your day, on every device, and lists your exceptions."
+msgstr "Une page des Paramètres qui dit, en une phrase par cercle de personnes, qui et quoi peut vous joindre à chaque moment de votre journée, sur tous vos appareils, et liste vos exceptions."
+
+#. cell
+#: docs/guide/glossary.md:14
+msgctxt "column: Sioul's word"
+msgid "[**Free time**](pauses.md#free-time)"
+msgstr "[**Temps libre**](pauses.md#free-time)"
+
+#. cell
+#: docs/guide/glossary.md:14
+msgctxt "column: In plain words"
+msgid "time off, taken now"
+msgstr "du temps pour soi, pris maintenant"
+
+#. cell
+#: docs/guide/glossary.md:14
+msgctxt "column: What it does"
+msgid "A button for a good moment: now is leisure until you press it again; work waits, and the end of today's work moves later by as much, within limits."
+msgstr "Un bouton pour un bon moment : maintenant devient du loisir jusqu’à ce que vous appuyiez de nouveau ; le travail attend, et la fin du travail du jour recule d’autant, dans des limites."
+
+#. cell
+#: docs/guide/glossary.md:15
+msgctxt "column: Sioul's word"
+msgid "[**Pause**](pauses.md#pause)"
+msgstr "[**Pause**](pauses.md#pause)"
+
+#. cell
+#: docs/guide/glossary.md:15
+msgctxt "column: In plain words"
+msgid "stop everything for a while"
+msgstr "tout arrêter un moment"
+
+#. cell
+#: docs/guide/glossary.md:15
+msgctxt "column: What it does"
+msgid "A button for a moment that is too much: everything Sioul shows is held on all your devices and nothing is asked; only dose reminders, your events' alarms, the codes you asked for and your Always through people still come through."
+msgstr "Un bouton pour un moment de trop : tout ce que Sioul montre est retenu sur tous vos appareils et rien n’est demandé ; seuls les rappels de doses, les alarmes de vos événements, les codes que vous avez demandés et les personnes qui passent toujours arrivent encore."
+
+#. cell
+#: docs/guide/glossary.md:16
+msgctxt "column: Sioul's word"
+msgid "[**Ties**](ties.md)"
+msgstr "[**Liens**](ties.md)"
+
+#. cell
+#: docs/guide/glossary.md:16
+msgctxt "column: In plain words"
+msgid "links between related things"
+msgstr "les liens entre les choses qui vont ensemble"
+
+#. cell
+#: docs/guide/glossary.md:16
+msgctxt "column: What it does"
+msgid "A message, the task it asks for, the appointment, the person and the payment open one another; **Ties**, at the foot of any card, shows the whole chain."
+msgstr "Un courriel, la tâche qu’il demande, le rendez-vous, la personne et le paiement s’ouvrent l’un l’autre ; **Liens**, au pied de chaque carte, montre toute la chaîne."
+
+#. cell
+#: docs/guide/glossary.md:17
+msgctxt "column: Sioul's word"
+msgid "[**Hours**](hours.md)"
+msgstr "[**Les heures**](hours.md)"
+
+#. cell
+#: docs/guide/glossary.md:17
+msgctxt "column: In plain words"
+msgid "your schedule"
+msgstr "votre emploi du temps"
+
+#. cell
+#: docs/guide/glossary.md:17
+msgctxt "column: What it does"
+msgid "Working hours, hours for your own admin, and leisure the rest of the time, with your meals and your night: each address, site, budget and task belongs to one or several, and waits for its hours."
+msgstr "Les heures de travail, les heures pour vos démarches, et les loisirs le reste du temps, avec vos repas et votre nuit : chaque adresse, chaque site, chaque budget et chaque tâche appartient à une ou plusieurs, et attend ses heures."
+
+#. cell
+#: docs/guide/glossary.md:18
+msgctxt "column: Sioul's word"
+msgid "[**How is today?**](tasks.md#how-is-today)"
+msgstr "[**Comment est aujourd’hui ?**](tasks.md#how-is-today)"
+
+#. cell
+#: docs/guide/glossary.md:18
+msgctxt "column: In plain words"
+msgid "how much you can do today"
+msgstr "ce que vous pouvez faire aujourd’hui"
+
+#. cell
+#: docs/guide/glossary.md:18
+msgctxt "column: What it does"
+msgid "Clear, haze or fog, said by you, never guessed: a hazy or foggy day holds less work."
+msgstr "Clair, brume ou brouillard, dit par vous, jamais deviné : une journée de brume ou de brouillard porte moins de travail."
+
+#. cell
+#: docs/guide/glossary.md:19
+msgctxt "column: Sioul's word"
+msgid "[**Always through**](notifications.md)"
+msgstr "[**Passent toujours**](notifications.md)"
+
+#. cell
+#: docs/guide/glossary.md:19
+msgctxt "column: In plain words"
+msgid "your priority contacts"
+msgstr "vos contacts prioritaires"
+
+#. cell
+#: docs/guide/glossary.md:19
+msgctxt "column: What it does"
+msgid "The people whose calls and messages reach you always, through do-not-disturb, Free time and Pause."
+msgstr "Les personnes dont les appels et les messages vous joignent toujours, même pendant « Ne pas déranger », le temps libre et la pause."
+
+#. cell
+#: docs/guide/glossary.md:20
+msgctxt "column: Sioul's word"
+msgid "[**Done for now**](porch.md#done-for-now)"
+msgstr "[**Terminé pour l’instant**](porch.md#done-for-now)"
+
+#. cell
+#: docs/guide/glossary.md:20
+msgctxt "column: In plain words"
+msgid "close the inbox for now"
+msgstr "fermer la boîte de réception pour l’instant"
+
+#. cell
+#: docs/guide/glossary.md:20
+msgctxt "column: What it does"
+msgid "Closes the Porch on what it showed; anything newer waits for the next time it opens. Nothing is deleted or marked read."
+msgstr "Ferme le Porche sur ce qu’il montrait ; ce qui est plus récent attend sa prochaine ouverture. Rien n’est supprimé ni marqué comme lu."
+
+#. cell
+#: docs/guide/glossary.md:21
+msgctxt "column: Sioul's word"
+msgid "[**Work done for today**](tasks.md)"
+msgstr "[**Travail fini pour aujourd’hui**](tasks.md)"
+
+#. cell
+#: docs/guide/glossary.md:21
+msgctxt "column: In plain words"
+msgid "end the work day"
+msgstr "finir la journée de travail"
+
+#. cell
+#: docs/guide/glossary.md:21
+msgctxt "column: What it does"
+msgid "Closes the work day, early or not: a short screen says when work comes back and its first step, and the rest of the day is yours."
+msgstr "Ferme la journée de travail, tôt ou non : un court écran dit quand le travail revient et sa première étape, et le reste de la journée est à vous."
+
+#. cell
+#: docs/guide/glossary.md:22
+msgctxt "column: Sioul's word"
+msgid "[**Your people**](contacts.md#household)"
+msgstr "[**Vos proches**](contacts.md#household)"
+
+#. cell
+#: docs/guide/glossary.md:22
+msgctxt "column: In plain words"
+msgid "the people you do admin for"
+msgstr "les personnes pour qui vous faites des démarches"
+
+#. cell
+#: docs/guide/glossary.md:22
+msgctxt "column: What it does"
+msgid "You, a child, a parent you help: each has a page in Contacts with their papers, agendas, letters and budgets."
+msgstr "Vous, un enfant, un parent que vous aidez : chacun a une page dans les Contacts, avec ses papiers, ses agendas, ses lettres et ses budgets."
+
+#. cell
+#: docs/guide/glossary.md:23
+msgctxt "column: Sioul's word"
+msgid "[**Sites**](sites.md)"
+msgstr "[**Les sites**](sites.md)"
+
+#. cell
+#: docs/guide/glossary.md:23
+msgctxt "column: In plain words"
+msgid "websites kept logged in"
+msgstr "des sites web gardés connectés"
+
+#. cell
+#: docs/guide/glossary.md:23
+msgctxt "column: What it does"
+msgid "The secure mailboxes of banks and offices, chats and video calls, pinned and logged in once, their notifications held for your hours (on a computer; on a phone, in your browser)."
+msgstr "Les messageries sécurisées des banques et des administrations, les discussions et les appels vidéo, épinglés et connectés une fois, leurs notifications gardées pour vos heures (sur un ordinateur ; sur un téléphone, dans votre navigateur)."
+
+#. paragraph
+#: docs/guide/glossary.md:25
+msgid "The pages for getting started use these words with their plain ones the first time: [Getting started](getting-started.md)."
+msgstr "Les pages pour commencer emploient ces mots avec leur équivalent ordinaire la première fois : [Pour commencer](getting-started.md)."

@@ -1,0 +1,79 @@
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Sioul website\n"
+"Language: fr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#. front:description
+#: docs/support.md:2
+msgctxt "front:description"
+msgid "Sioul is free and stays free. How to support the work behind it, if you wish."
+msgstr "Sioul est libre et le reste. Comment soutenir le travail qui l’a fait naître, si vous le souhaitez."
+
+#. heading
+#: docs/support.md:5
+msgid "Support Sioul"
+msgstr "Soutenir Sioul"
+
+#. paragraph
+#: docs/support.md:7
+msgid "Sioul is free to use, with no account, no advertising and no tracker, and it stays that way. It is made by one person, in the open, and it is how that person earns a living from it, or fails to: the free software I have published since 2012 earned me about one year of an engineer's net salary over seven years. I am done wasting my health for so little."
+msgstr "Sioul est gratuit, sans compte, sans publicité et sans traceur, et le reste. Il est fait par une seule personne, à ciel ouvert, et c’est ainsi que cette personne gagne sa vie, ou n’y parvient pas : les logiciels libres que je publie depuis 2012 m’ont rapporté environ une année de salaire net d’ingénieur en sept ans. J’en ai fini de gâcher ma santé pour si peu."
+
+#. paragraph
+#: docs/support.md:9
+msgid "If Sioul takes some admin off your shoulders, you can pay for that work. You do not have to, and nothing changes if you do not."
+msgstr "Si Sioul vous ôte un peu d’administratif des épaules, vous pouvez payer ce travail. Rien ne vous y oblige, et rien ne change si vous ne le faites pas."
+
+#. heading
+#: docs/support.md:11
+msgid "Ways to give"
+msgstr "Comment donner"
+
+#. item
+#: docs/support.md:13
+msgid "**Every month: [Liberapay](https://liberapay.com/aurelienpierre/donate).** The platform takes no commission (only the payment processor's fees apply), and the amount is yours to choose and to change."
+msgstr "**Chaque mois : [Liberapay](https://liberapay.com/aurelienpierre/donate).** La plateforme ne prend aucune commission (seuls les frais du prestataire de paiement s’appliquent) ; le montant est à votre choix, et modifiable."
+
+#. item
+#: docs/support.md:14
+msgid "**Once: [PayPal](https://www.paypal.com/donate/?hosted_button_id=TXVMH9DQZ8H68).** A card is enough, no account needed."
+msgstr "**Une fois : [PayPal](https://www.paypal.com/donate/?hosted_button_id=TXVMH9DQZ8H68).** Une carte suffit, sans compte."
+
+#. heading
+#: docs/support.md:16
+msgid "What it does and does not do"
+msgstr "Ce que cela fait, et ne fait pas"
+
+#. paragraph
+#: docs/support.md:18
+msgid "Your gift pays for years of work already done and for the time to keep Sioul going. There are no tiers, no gated features, no badge and no early access: everyone gets the same Sioul. A star on GitHub or a kind word is welcome, but it does not pay the rent."
+msgstr "Votre don paie des années de travail déjà fournies et le temps de poursuivre Sioul. Il n’y a ni paliers, ni fonctions réservées, ni badge, ni accès anticipé : chacun reçoit le même Sioul. Une étoile sur GitHub ou un mot aimable font plaisir, mais ne paient pas le loyer."
+
+#. heading
+#: docs/support.md:20
+msgid "Other ways to help"
+msgstr "Autres façons d’aider"
+
+#. item
+#: docs/support.md:22
+msgid "Report a problem or a wish in [GitHub issues](https://github.com/aurelienpierre/sioul/issues)."
+msgstr "Signaler un problème ou un souhait dans les [tickets GitHub](https://github.com/aurelienpierre/sioul/issues)."
+
+#. item
+#: docs/support.md:23
+msgid "Tell someone for whom admin is a weight."
+msgstr "En parler à quelqu’un pour qui l’administratif est un poids."
+
+#. item
+#: docs/support.md:24
+msgid "Read or improve the code: see [the developers' section](dev/index.md)."
+msgstr "Lire ou améliorer le code : voir [la section pour les développeurs](dev/index.md)."
+
+#. paragraph
+#: docs/support.md:26
+msgid "For a company or an organisation that wishes to fund a specific piece of work, write to funding@aurelienpierre.com. The other work I carry is listed on [aurelienpierre.com/en/support](https://aurelienpierre.com/en/support/)."
+msgstr "Pour une entreprise ou une organisation qui souhaite financer un travail précis, écrivez par courriel à funding@aurelienpierre.com. Le reste de ce que je porte est présenté sur [aurelienpierre.com/soutenir](https://aurelienpierre.com/soutenir/)."

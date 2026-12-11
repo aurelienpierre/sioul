@@ -1,0 +1,807 @@
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Sioul website\n"
+"Language: fr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#. front:description
+#: docs/guide/every-app.md:2
+msgctxt "front:description"
+msgid "Sioul is not an ecosystem. It binds open standards together (IMAP, SMTP, CalDAV, CardDAV, WebDAV, Markdown, OpenPGP, Bitwarden, FIDO2, PDF and Factur-X), and the people around you keep their own tools. Which apps read and write what Sioul keeps, on Windows, Linux, macOS, iOS and Android; what to know before editing the same items elsewhere; and how to leave with everything."
+msgstr "Sioul n’est pas un écosystème. Il relie entre eux des standards ouverts (IMAP, SMTP, CalDAV, CardDAV, WebDAV, Markdown, OpenPGP, Bitwarden, FIDO2, PDF et Factur-X), et les personnes autour de vous gardent leurs propres outils. Quelles applications lisent et modifient ce que Sioul garde, sous Windows, Linux, macOS, iOS et Android ; ce qu’il faut savoir avant de modifier les mêmes éléments ailleurs ; et comment partir avec tout."
+
+#. heading
+#: docs/guide/every-app.md:5
+msgid "Without Sioul: every app that reads what you keep"
+msgstr "Sans Sioul : toutes les applications qui lisent ce que vous gardez"
+
+#. paragraph
+#: docs/guide/every-app.md:7
+msgid "*This page answers: which app, on which system, opens what Sioul keeps, and may it change it safely?* What Sioul needs from servers and programs: [Works with](compatibility.md). What stays usable without Sioul, and the way out: [Your admin stays usable without Sioul](without-sioul.md)."
+msgstr "*Cette page répond à : quelle application, sur quel système, ouvre ce que Sioul garde, et peut-elle le modifier sans risque ?* Ce que Sioul demande aux serveurs et aux programmes : [Fonctionne avec](compatibility.md). Ce qui reste utilisable sans Sioul, et le moyen d’en sortir : [Votre administratif reste utilisable sans Sioul](without-sioul.md)."
+
+#. paragraph
+#: docs/guide/every-app.md:9
+msgid "**Sioul is not an ecosystem.** It is a binding interface between open standards: IMAP and SMTP for mail, CalDAV and CardDAV for agendas, tasks and contacts, WebDAV for files, Markdown for notes, OpenPGP for encrypted mail, Bitwarden for passwords, FIDO2 and WebAuthn for security keys, PDF and Factur-X for invoices. What Sioul adds is the links it keeps between your things (this message is about that task, which prepares that appointment, with that person), and rules that act across those standards when something happens. Your things themselves stay in their standard places."
+msgstr "**Sioul n’est pas un écosystème.** C’est une interface qui relie des standards ouverts : IMAP et SMTP pour le courriel, CalDAV et CardDAV pour les agendas, les tâches et les contacts, WebDAV pour les fichiers, Markdown pour les notes, OpenPGP pour le courriel chiffré, Bitwarden pour les mots de passe, FIDO2 et WebAuthn pour les clés de sécurité, PDF et Factur-X pour les factures. Ce que Sioul ajoute, ce sont les liens qu’il garde entre vos choses (ce message concerne cette tâche, qui prépare ce rendez-vous, avec cette personne), et des règles qui agissent d’un standard à l’autre quand quelque chose arrive. Vos choses elles-mêmes restent à leur place standard."
+
+#. paragraph
+#: docs/guide/every-app.md:11
+msgid "So **nobody around you is ever trapped in Sioul**, and neither are you:"
+msgstr "Ainsi **personne autour de vous n’est jamais enfermé dans Sioul**, et vous non plus :"
+
+#. item
+#: docs/guide/every-app.md:13
+msgid "A school's timetable that an extension brings into a CalDAV calendar of yours is an ordinary calendar on your server. The other parent reads it, and writes in it if you let them, with their own phone's calendar through DAVx⁵, with Thunderbird, or in Nextcloud's web page. The same holds for a salon's bookings, or for the issues an extension brings from GitHub into a task list of yours."
+msgstr "L’emploi du temps d’un établissement scolaire qu’une extension apporte dans un agenda CalDAV à vous est un agenda ordinaire sur votre serveur. L’autre parent le lit, et y écrit si vous le lui permettez, avec l’agenda de son propre téléphone grâce à DAVx⁵, avec Thunderbird, ou dans la page web de Nextcloud. Il en va de même pour les réservations d’un salon, ou pour les tickets qu’une extension apporte de GitHub dans une liste de tâches à vous."
+
+#. item
+#: docs/guide/every-app.md:14
+msgid "When Sioul files your mail into folders, it does so on your IMAP server: every other mail program on the same account finds it sorted the same way."
+msgstr "Quand Sioul range vos courriels dans des dossiers, il le fait sur votre serveur IMAP : tout autre logiciel de courriel sur le même compte les trouve rangés de la même façon."
+
+#. item
+#: docs/guide/every-app.md:15
+msgid "Your notes are Markdown files in a folder you chose: Obsidian, Nextcloud Notes or any text editor open them, on any system."
+msgstr "Vos notes sont des fichiers Markdown dans un dossier que vous avez choisi : Obsidian, Nextcloud Notes ou n’importe quel éditeur de texte les ouvrent, sur tous les systèmes."
+
+#. heading
+#: docs/guide/every-app.md:17
+msgid "Who opens what"
+msgstr "Qui ouvre quoi"
+
+#. paragraph
+#: docs/guide/every-app.md:19
+msgid "**Reads and writes**: safe to change there. **Read only**: it reads them; a change saved there may lose what Sioul added (see [Good to know](#good-to-know)). **No**: nothing opens it on that system without Sioul."
+msgstr "**Lit et modifie** : on peut les modifier là sans risque. **Lecture seule** : il les lit ; une modification enregistrée là peut perdre ce que Sioul a ajouté (voir [Bon à savoir](#good-to-know)). **Non** : rien ne l’ouvre sur ce système sans Sioul."
+
+#. cell
+#: docs/guide/every-app.md:21
+msgctxt "table: What"
+msgid "What"
+msgstr "Quoi"
+
+#. cell
+#: docs/guide/every-app.md:21
+msgctxt "table: What"
+msgid "Standard"
+msgstr "Standard"
+
+#. cell
+#: docs/guide/every-app.md:21
+msgctxt "table: What"
+msgid "Windows"
+msgstr "Windows"
+
+#. cell
+#: docs/guide/every-app.md:21
+msgctxt "table: What"
+msgid "Linux"
+msgstr "Linux"
+
+#. cell
+#: docs/guide/every-app.md:21
+msgctxt "table: What"
+msgid "macOS"
+msgstr "macOS"
+
+#. cell
+#: docs/guide/every-app.md:21
+msgctxt "table: What"
+msgid "iPhone, iPad"
+msgstr "iPhone, iPad"
+
+#. cell
+#: docs/guide/every-app.md:21
+msgctxt "table: What"
+msgid "Android"
+msgstr "Android"
+
+#. cell
+#: docs/guide/every-app.md:23
+msgctxt "column: What"
+msgid "Mail, its folders and flags, what your filters sorted"
+msgstr "Courriels, leurs dossiers et leurs marques, ce que vos filtres ont rangé"
+
+#. cell
+#: docs/guide/every-app.md:23
+msgctxt "column: Standard"
+msgid "IMAP, SMTP"
+msgstr "IMAP, SMTP"
+
+#. cell
+#: docs/guide/every-app.md:23
+msgctxt "column: Windows"
+msgid "Reads and writes: Thunderbird, Outlook, eM Client"
+msgstr "Lit et modifie : Thunderbird, Outlook, eM Client"
+
+#. cell
+#: docs/guide/every-app.md:23
+msgctxt "column: Linux"
+msgid "Reads and writes: Thunderbird, Evolution, KMail, Geary"
+msgstr "Lit et modifie : Thunderbird, Evolution, KMail, Geary"
+
+#. cell
+#: docs/guide/every-app.md:23
+msgctxt "column: macOS"
+msgid "Reads and writes: Apple Mail, Thunderbird, Outlook"
+msgstr "Lit et modifie : Apple Mail, Thunderbird, Outlook"
+
+#. cell
+#: docs/guide/every-app.md:23
+msgctxt "column: iPhone, iPad"
+msgid "Reads and writes: Apple Mail, Outlook"
+msgstr "Lit et modifie : Apple Mail, Outlook"
+
+#. cell
+#: docs/guide/every-app.md:23
+msgctxt "column: Android"
+msgid "Reads and writes: Thunderbird, FairEmail, your phone's mail app"
+msgstr "Lit et modifie : Thunderbird, FairEmail, l’application de courriel du téléphone"
+
+#. cell
+#: docs/guide/every-app.md:24
+msgctxt "column: What"
+msgid "Agenda (events)"
+msgstr "Agenda (événements)"
+
+#. cell
+#: docs/guide/every-app.md:24 docs/guide/every-app.md:25
+msgctxt "column: Standard"
+msgid "CalDAV, iCalendar"
+msgstr "CalDAV, iCalendar"
+
+#. cell
+#: docs/guide/every-app.md:24
+msgctxt "column: Windows"
+msgid "Reads and writes: Thunderbird, Nextcloud's Calendar in a browser. Read only: classic Outlook with the CalDav Synchronizer add-in. No: the new Outlook, which has no CalDAV"
+msgstr "Lit et modifie : Thunderbird, l’Agenda de Nextcloud dans un navigateur. Lecture seule : Outlook classique avec le module CalDav Synchronizer. Non : le nouvel Outlook, qui n’a pas CalDAV"
+
+#. cell
+#: docs/guide/every-app.md:24
+msgctxt "column: Linux"
+msgid "Reads and writes: Thunderbird, Evolution, GNOME Calendar, Nextcloud. Read only: KOrganizer, Kontact, Merkuro"
+msgstr "Lit et modifie : Thunderbird, Evolution, Agenda de GNOME, Nextcloud. Lecture seule : KOrganizer, Kontact, Merkuro"
+
+#. cell
+#: docs/guide/every-app.md:24
+msgctxt "column: macOS"
+msgid "Read only: Apple Calendar, until tried. Reads and writes: Thunderbird, Nextcloud"
+msgstr "Lecture seule : Calendrier d’Apple, tant qu’il n’est pas essayé. Lit et modifie : Thunderbird, Nextcloud"
+
+#. cell
+#: docs/guide/every-app.md:24
+msgctxt "column: iPhone, iPad"
+msgid "Read only: Apple Calendar, until tried"
+msgstr "Lecture seule : Calendrier d’Apple, tant qu’il n’est pas essayé"
+
+#. cell
+#: docs/guide/every-app.md:24
+msgctxt "column: Android"
+msgid "Reads and writes: DAVx⁵ with any calendar app (Etar, Fossify Calendar, your phone's own)"
+msgstr "Lit et modifie : DAVx⁵ avec n’importe quelle application d’agenda (Etar, Fossify Calendar, celle du téléphone)"
+
+#. cell
+#: docs/guide/every-app.md:25
+msgctxt "column: What"
+msgid "Tasks"
+msgstr "Tâches"
+
+#. cell
+#: docs/guide/every-app.md:25
+msgctxt "column: Windows"
+msgid "Reads and writes: Thunderbird, Nextcloud's Tasks"
+msgstr "Lit et modifie : Thunderbird, les Tâches de Nextcloud"
+
+#. cell
+#: docs/guide/every-app.md:25
+msgctxt "column: Linux"
+msgid "Reads and writes: Thunderbird, Evolution, Nextcloud. Read only: KOrganizer"
+msgstr "Lit et modifie : Thunderbird, Evolution, Nextcloud. Lecture seule : KOrganizer"
+
+#. cell
+#: docs/guide/every-app.md:25
+msgctxt "column: macOS"
+msgid "Read only: Apple Reminders, until tried. Reads and writes: Thunderbird, Nextcloud"
+msgstr "Lecture seule : Rappels d’Apple, tant qu’ils ne sont pas essayés. Lit et modifie : Thunderbird, Nextcloud"
+
+#. cell
+#: docs/guide/every-app.md:25
+msgctxt "column: iPhone, iPad"
+msgid "Read only: Apple Reminders, until tried"
+msgstr "Lecture seule : Rappels d’Apple, tant qu’ils ne sont pas essayés"
+
+#. cell
+#: docs/guide/every-app.md:25
+msgctxt "column: Android"
+msgid "Reads and writes: Tasks.org, OpenTasks and jtx Board through DAVx⁵, Tasks.org on its own"
+msgstr "Lit et modifie : Tasks.org, OpenTasks et jtx Board par DAVx⁵, Tasks.org seul"
+
+#. cell
+#: docs/guide/every-app.md:26
+msgctxt "column: What"
+msgid "Contacts"
+msgstr "Contacts"
+
+#. cell
+#: docs/guide/every-app.md:26
+msgctxt "column: Standard"
+msgid "CardDAV, vCard"
+msgstr "CardDAV, vCard"
+
+#. cell
+#: docs/guide/every-app.md:26
+msgctxt "column: Windows"
+msgid "Reads and writes: Thunderbird. No: the new Outlook"
+msgstr "Lit et modifie : Thunderbird. Non : le nouvel Outlook"
+
+#. cell
+#: docs/guide/every-app.md:26
+msgctxt "column: Linux"
+msgid "Reads and writes: Thunderbird. Read only, until checked: Evolution, GNOME Contacts, KAddressBook"
+msgstr "Lit et modifie : Thunderbird. Lecture seule, tant que non vérifiés : Evolution, Contacts de GNOME, KAddressBook"
+
+#. cell
+#: docs/guide/every-app.md:26
+msgctxt "column: macOS"
+msgid "Reads and writes: Apple Contacts (an office's opening hours not checked yet)"
+msgstr "Lit et modifie : Contacts d’Apple (les horaires d’un bureau pas encore vérifiés)"
+
+#. cell
+#: docs/guide/every-app.md:26
+msgctxt "column: iPhone, iPad"
+msgid "Reads and writes: Contacts (the same)"
+msgstr "Lit et modifie : Contacts (de même)"
+
+#. cell
+#: docs/guide/every-app.md:26
+msgctxt "column: Android"
+msgid "Reads and writes: your phone's contacts through DAVx⁵"
+msgstr "Lit et modifie : les contacts du téléphone par DAVx⁵"
+
+#. cell
+#: docs/guide/every-app.md:27
+msgctxt "column: What"
+msgid "Notes"
+msgstr "Notes"
+
+#. cell
+#: docs/guide/every-app.md:27
+msgctxt "column: Standard"
+msgid "Markdown files"
+msgstr "fichiers Markdown"
+
+#. cell
+#: docs/guide/every-app.md:27
+msgctxt "column: Windows"
+msgid "Reads and writes: Obsidian, any text editor"
+msgstr "Lit et modifie : Obsidian, n’importe quel éditeur de texte"
+
+#. cell
+#: docs/guide/every-app.md:27 docs/guide/every-app.md:28
+#: docs/guide/every-app.md:29 docs/guide/every-app.md:30
+#: docs/guide/every-app.md:32 docs/guide/every-app.md:33
+#: docs/guide/every-app.md:34
+msgctxt "column: Linux"
+msgid "the same"
+msgstr "de même"
+
+#. cell
+#: docs/guide/every-app.md:27 docs/guide/every-app.md:28
+#: docs/guide/every-app.md:29 docs/guide/every-app.md:30
+#: docs/guide/every-app.md:32 docs/guide/every-app.md:33
+#: docs/guide/every-app.md:34
+msgctxt "column: macOS"
+msgid "the same"
+msgstr "de même"
+
+#. cell
+#: docs/guide/every-app.md:27
+msgctxt "column: iPhone, iPad"
+msgid "Reads and writes: Obsidian, Nextcloud Notes"
+msgstr "Lit et modifie : Obsidian, Nextcloud Notes"
+
+#. cell
+#: docs/guide/every-app.md:27
+msgctxt "column: Android"
+msgid "Reads and writes: Obsidian, Nextcloud Notes, Markor"
+msgstr "Lit et modifie : Obsidian, Nextcloud Notes, Markor"
+
+#. cell
+#: docs/guide/every-app.md:28
+msgctxt "column: What"
+msgid "Papers, paper letters and their scans"
+msgstr "Papiers, courriers papier et leurs numérisations"
+
+#. cell
+#: docs/guide/every-app.md:28
+msgctxt "column: Standard"
+msgid "PDF, images, in your folders"
+msgstr "PDF, images, dans vos dossiers"
+
+#. cell
+#: docs/guide/every-app.md:28
+msgctxt "column: Windows"
+msgid "Reads and writes: any file manager, PDF reader or image viewer"
+msgstr "Lit et modifie : n’importe quel gestionnaire de fichiers, lecteur PDF ou visionneuse d’images"
+
+#. cell
+#: docs/guide/every-app.md:28
+msgctxt "column: iPhone, iPad"
+msgid "the same, once the folder is synced"
+msgstr "de même, une fois le dossier synchronisé"
+
+#. cell
+#: docs/guide/every-app.md:28
+msgctxt "column: Android"
+msgid "the same, once the folder is in your phone's shared storage"
+msgstr "de même, une fois le dossier dans le stockage partagé du téléphone"
+
+#. cell
+#: docs/guide/every-app.md:29
+msgctxt "column: What"
+msgid "Invoices you issue"
+msgstr "Factures que vous émettez"
+
+#. cell
+#: docs/guide/every-app.md:29
+msgctxt "column: Standard"
+msgid "PDF/A-3 carrying Factur-X (EN 16931)"
+msgstr "PDF/A-3 portant Factur-X (EN 16931)"
+
+#. cell
+#: docs/guide/every-app.md:29
+msgctxt "column: Windows"
+msgid "Read only: any PDF reader; accounting tools that import Factur-X"
+msgstr "Lecture seule : n’importe quel lecteur PDF ; les outils comptables qui importent Factur-X"
+
+#. cell
+#: docs/guide/every-app.md:29 docs/guide/every-app.md:30
+msgctxt "column: iPhone, iPad"
+msgid "the same"
+msgstr "de même"
+
+#. cell
+#: docs/guide/every-app.md:29 docs/guide/every-app.md:30
+msgctxt "column: Android"
+msgid "the same"
+msgstr "de même"
+
+#. cell
+#: docs/guide/every-app.md:30
+msgctxt "column: What"
+msgid "Passwords"
+msgstr "Mots de passe"
+
+#. cell
+#: docs/guide/every-app.md:30
+msgctxt "column: Standard"
+msgid "Bitwarden"
+msgstr "Bitwarden"
+
+#. cell
+#: docs/guide/every-app.md:30
+msgctxt "column: Windows"
+msgid "Reads and writes: Bitwarden's apps and browser extensions (Sioul only reads your vault)"
+msgstr "Lit et modifie : les applications et extensions de navigateur de Bitwarden (Sioul ne fait que lire votre coffre)"
+
+#. cell
+#: docs/guide/every-app.md:31
+msgctxt "column: What"
+msgid "Encryption keys and encrypted mail"
+msgstr "Clés de chiffrement et courriels chiffrés"
+
+#. cell
+#: docs/guide/every-app.md:31
+msgctxt "column: Standard"
+msgid "OpenPGP, PGP/MIME"
+msgstr "OpenPGP, PGP/MIME"
+
+#. cell
+#: docs/guide/every-app.md:31
+msgctxt "column: Windows"
+msgid "Reads and writes: GnuPG, Kleopatra, Thunderbird"
+msgstr "Lit et modifie : GnuPG, Kleopatra, Thunderbird"
+
+#. cell
+#: docs/guide/every-app.md:31
+msgctxt "column: Linux"
+msgid "Reads and writes: GnuPG, Kleopatra, Thunderbird"
+msgstr "Lit et modifie : GnuPG, Kleopatra, Thunderbird"
+
+#. cell
+#: docs/guide/every-app.md:31
+msgctxt "column: macOS"
+msgid "Reads and writes: GnuPG, Thunderbird"
+msgstr "Lit et modifie : GnuPG, Thunderbird"
+
+#. cell
+#: docs/guide/every-app.md:31
+msgctxt "column: iPhone, iPad"
+msgid "not checked yet"
+msgstr "pas encore vérifié"
+
+#. cell
+#: docs/guide/every-app.md:31
+msgctxt "column: Android"
+msgid "Reads and writes: OpenKeychain, no longer developed"
+msgstr "Lit et modifie : OpenKeychain, qui n’est plus développé"
+
+#. cell
+#: docs/guide/every-app.md:32
+msgctxt "column: What"
+msgid "Security keys"
+msgstr "Clés de sécurité"
+
+#. cell
+#: docs/guide/every-app.md:32
+msgctxt "column: Standard"
+msgid "OpenPGP card, FIDO2"
+msgstr "carte OpenPGP, FIDO2"
+
+#. cell
+#: docs/guide/every-app.md:32
+msgctxt "column: Windows"
+msgid "GnuPG uses the same key"
+msgstr "GnuPG utilise la même clé"
+
+#. cell
+#: docs/guide/every-app.md:32
+msgctxt "column: Android"
+msgid "OpenKeychain"
+msgstr "OpenKeychain"
+
+#. cell
+#: docs/guide/every-app.md:33
+msgctxt "column: What"
+msgid "Texts (SMS)"
+msgstr "SMS"
+
+#. cell
+#: docs/guide/every-app.md:33
+msgctxt "column: Standard"
+msgid "your phone's own messages"
+msgstr "les messages du téléphone"
+
+#. cell
+#: docs/guide/every-app.md:33
+msgctxt "column: Windows"
+msgid "Read only: after `sioul texts export`"
+msgstr "Lecture seule : après `sioul texts export`"
+
+#. cell
+#: docs/guide/every-app.md:33 docs/guide/every-app.md:34
+msgctxt "column: iPhone, iPad"
+msgid "No"
+msgstr "Non"
+
+#. cell
+#: docs/guide/every-app.md:33
+msgctxt "column: Android"
+msgid "Reads and writes: your messages app"
+msgstr "Lit et modifie : votre application de messages"
+
+#. cell
+#: docs/guide/every-app.md:34
+msgctxt "column: What"
+msgid "What only Sioul keeps: the lists of your papers and letters, bookmarks, budgets and money, clients' and patients' files, projects, time, settings"
+msgstr "Ce que seul Sioul garde : les listes de vos papiers et courriers, les favoris, les budgets et l’argent, les dossiers des clients et des patients, les projets, le temps, les réglages"
+
+#. cell
+#: docs/guide/every-app.md:34
+msgctxt "column: Standard"
+msgid "text files (TOML, Markdown), sealed on the disk"
+msgstr "fichiers texte (TOML, Markdown), scellés sur le disque"
+
+#. cell
+#: docs/guide/every-app.md:34
+msgctxt "column: Windows"
+msgid "Read only: after `sioul store export` ([below](#leaving-with-everything)), in any text editor, spreadsheet or SQLite viewer"
+msgstr "Lecture seule : après `sioul store export` ([plus bas](#leaving-with-everything)), dans un éditeur de texte, un tableur ou un lecteur SQLite"
+
+#. cell
+#: docs/guide/every-app.md:34
+msgctxt "column: Android"
+msgid "No"
+msgstr "Non"
+
+#. paragraph
+#: docs/guide/every-app.md:36
+msgid "Each app above was checked one of three ways, said app by app below: **source code read** (what it keeps of Sioul's lines, read in its published code), **documentation read** (the vendor's or the protocol's, for a closed app or one whose code was not read), or **tried with Sioul** (used with Sioul on a real account or device). An app checked only from documentation is never said to keep Sioul's lines."
+msgstr "Chaque application ci-dessus a été vérifiée de l’une de trois façons, dites application par application plus bas : **code source lu** (ce qu’elle garde des lignes de Sioul, lu dans son code publié), **documentation lue** (celle de l’éditeur ou du protocole, pour une application fermée ou dont le code n’a pas été lu), ou **essayée avec Sioul** (utilisée avec Sioul sur un vrai compte ou un vrai appareil). Une application vérifiée seulement par sa documentation n’est jamais dite garder les lignes de Sioul."
+
+#. heading
+#: docs/guide/every-app.md:38
+msgid "How each app was checked"
+msgstr "Comment chaque application a été vérifiée"
+
+#. cell
+#: docs/guide/every-app.md:40
+msgctxt "table: App"
+msgid "App"
+msgstr "Application"
+
+#. cell
+#: docs/guide/every-app.md:40
+msgctxt "table: App"
+msgid "How it was checked"
+msgstr "Comment elle a été vérifiée"
+
+#. cell
+#: docs/guide/every-app.md:42
+msgctxt "column: App"
+msgid "Thunderbird (agenda, tasks, contacts)"
+msgstr "Thunderbird (agenda, tâches, contacts)"
+
+#. cell
+#: docs/guide/every-app.md:42 docs/guide/every-app.md:46
+msgctxt "column: How it was checked"
+msgid "source code read, 5 December 2026"
+msgstr "code source lu, le 5 décembre 2026"
+
+#. cell
+#: docs/guide/every-app.md:43
+msgctxt "column: App"
+msgid "Evolution, GNOME Calendar (agenda, tasks)"
+msgstr "Evolution, Agenda de GNOME (agenda, tâches)"
+
+#. cell
+#: docs/guide/every-app.md:43
+msgctxt "column: How it was checked"
+msgid "source code read (evolution-data-server's calendar), 5 December 2026"
+msgstr "code source lu (la partie agenda d’evolution-data-server), le 5 décembre 2026"
+
+#. cell
+#: docs/guide/every-app.md:44
+msgctxt "column: App"
+msgid "KOrganizer, Kontact, Merkuro"
+msgstr "KOrganizer, Kontact, Merkuro"
+
+#. cell
+#: docs/guide/every-app.md:44
+msgctxt "column: How it was checked"
+msgid "source code read (KCalendarCore), 5 December 2026"
+msgstr "code source lu (KCalendarCore), le 5 décembre 2026"
+
+#. cell
+#: docs/guide/every-app.md:45
+msgctxt "column: App"
+msgid "Nextcloud's Calendar and Tasks"
+msgstr "Agenda et Tâches de Nextcloud"
+
+#. cell
+#: docs/guide/every-app.md:45
+msgctxt "column: How it was checked"
+msgid "source code read, 6 October and 26 November 2026"
+msgstr "code source lu, le 6 octobre et le 26 novembre 2026"
+
+#. cell
+#: docs/guide/every-app.md:46
+msgctxt "column: App"
+msgid "DAVx⁵, with OpenTasks, jtx Board, Etar and Fossify Calendar; Tasks.org"
+msgstr "DAVx⁵, avec OpenTasks, jtx Board, Etar et Fossify Calendar ; Tasks.org"
+
+#. cell
+#: docs/guide/every-app.md:47
+msgctxt "column: App"
+msgid "Classic Outlook with CalDav Synchronizer"
+msgstr "Outlook classique avec CalDav Synchronizer"
+
+#. cell
+#: docs/guide/every-app.md:47
+msgctxt "column: How it was checked"
+msgid "the add-in's source code read, 5 December 2026 (Outlook itself is closed source)"
+msgstr "code source du module lu, le 5 décembre 2026 (Outlook lui-même est fermé)"
+
+#. cell
+#: docs/guide/every-app.md:48
+msgctxt "column: App"
+msgid "The new Outlook"
+msgstr "Le nouvel Outlook"
+
+#. cell
+#: docs/guide/every-app.md:48
+msgctxt "column: How it was checked"
+msgid "Microsoft's documentation of the accounts it supports read, 5 December 2026: IMAP, no CalDAV or CardDAV"
+msgstr "documentation de Microsoft sur les comptes qu’il prend en charge lue, le 5 décembre 2026 : IMAP, ni CalDAV ni CardDAV"
+
+#. cell
+#: docs/guide/every-app.md:49
+msgctxt "column: App"
+msgid "Apple Calendar, Reminders, Contacts, Mail"
+msgstr "Calendrier, Rappels, Contacts et Mail d’Apple"
+
+#. cell
+#: docs/guide/every-app.md:49
+msgctxt "column: How it was checked"
+msgid "closed source: Apple's iPhone guide read (an iPhone adds CalDAV and CardDAV accounts); nothing says what they keep of Sioul's lines, so they are said \"read only\" until tried"
+msgstr "code fermé : le guide de l’iPhone d’Apple lu (un iPhone ajoute des comptes CalDAV et CardDAV) ; rien ne dit ce qu’ils gardent des lignes de Sioul, ils sont donc dits « lecture seule » tant qu’ils ne sont pas essayés"
+
+#. cell
+#: docs/guide/every-app.md:50
+msgctxt "column: App"
+msgid "The address books of Evolution, GNOME Contacts and KAddressBook"
+msgstr "Les carnets d’adresses d’Evolution, de Contacts de GNOME et de KAddressBook"
+
+#. cell
+#: docs/guide/every-app.md:50
+msgctxt "column: How it was checked"
+msgid "not read: they follow the vCard standard, and are said \"read only\" until checked"
+msgstr "non lus : ils suivent la norme vCard, et sont dits « lecture seule » tant qu’ils ne sont pas vérifiés"
+
+#. cell
+#: docs/guide/every-app.md:51
+msgctxt "column: App"
+msgid "Mail apps (Thunderbird, Outlook, eM Client, Evolution, KMail, Geary, Apple Mail, FairEmail, your phone's)"
+msgstr "Les logiciels de courriel (Thunderbird, Outlook, eM Client, Evolution, KMail, Geary, Apple Mail, FairEmail, celui de votre téléphone)"
+
+#. cell
+#: docs/guide/every-app.md:51
+msgctxt "column: How it was checked"
+msgid "the IMAP and SMTP standards they implement; their code not read. eM Client's own documentation not read either"
+msgstr "les normes IMAP et SMTP qu’ils mettent en œuvre ; leur code non lu. La documentation d’eM Client non lue non plus"
+
+#. cell
+#: docs/guide/every-app.md:52
+msgctxt "column: App"
+msgid "Obsidian, Nextcloud Notes, Markor"
+msgstr "Obsidian, Nextcloud Notes, Markor"
+
+#. cell
+#: docs/guide/every-app.md:52
+msgctxt "column: How it was checked"
+msgid "Sioul's notes tested on files written as Obsidian and Nextcloud Notes write them; Obsidian's download page read for its systems"
+msgstr "les notes de Sioul testées sur des fichiers écrits comme Obsidian et Nextcloud Notes les écrivent ; la page de téléchargement d’Obsidian lue pour ses systèmes"
+
+#. cell
+#: docs/guide/every-app.md:53
+msgctxt "column: App"
+msgid "Bitwarden"
+msgstr "Bitwarden"
+
+#. cell
+#: docs/guide/every-app.md:53
+msgctxt "column: How it was checked"
+msgid "tried with Sioul: a real vault, read in daily use since 6 October 2026; Bitwarden's download page read for its apps"
+msgstr "essayé avec Sioul : un vrai coffre, lu chaque jour depuis le 6 octobre 2026 ; la page de téléchargement de Bitwarden lue pour ses applications"
+
+#. cell
+#: docs/guide/every-app.md:54
+msgctxt "column: App"
+msgid "GnuPG"
+msgstr "GnuPG"
+
+#. cell
+#: docs/guide/every-app.md:54
+msgctxt "column: How it was checked"
+msgid "tried with Sioul: keys and encrypted mail both ways, GnuPG 2.4; a YubiKey 5 on Linux, 8 October 2026"
+msgstr "essayé avec Sioul : clés et courriels chiffrés dans les deux sens, GnuPG 2.4 ; une YubiKey 5 sous Linux, le 8 octobre 2026"
+
+#. cell
+#: docs/guide/every-app.md:55
+msgctxt "column: App"
+msgid "Kleopatra, OpenKeychain"
+msgstr "Kleopatra, OpenKeychain"
+
+#. cell
+#: docs/guide/every-app.md:55
+msgctxt "column: How it was checked"
+msgid "not tried: they use the same OpenPGP standard; OpenKeychain's own notice read (no longer developed)"
+msgstr "non essayés : ils suivent la même norme OpenPGP ; l’avis d’OpenKeychain lu (plus développé)"
+
+#. cell
+#: docs/guide/every-app.md:56
+msgctxt "column: App"
+msgid "SMS Backup & Restore, DB Browser for SQLite, spreadsheets"
+msgstr "SMS Backup & Restore, DB Browser for SQLite, les tableurs"
+
+#. cell
+#: docs/guide/every-app.md:56
+msgctxt "column: How it was checked"
+msgid "not tried: they read the formats Sioul's export commands write, which Sioul's own tests check"
+msgstr "non essayés : ils lisent les formats qu’écrivent les commandes d’export de Sioul, que les tests de Sioul vérifient"
+
+#. paragraph
+#: docs/guide/every-app.md:58
+msgid "Apart from the trials marked above, the apps in this table were not tried with Sioul, and none on every system listed; what is tried with a real service or device, part by part, is on the [status page](status.md)."
+msgstr "En dehors des essais indiqués plus haut, les applications de ce tableau n’ont pas été essayées avec Sioul, et aucune sur chacun des systèmes cités ; ce qui est essayé avec un vrai service ou appareil, partie par partie, est sur la [page d’état](status.md)."
+
+#. heading
+#: docs/guide/every-app.md:60
+msgid "Good to know"
+msgstr "Bon à savoir"
+
+#. paragraph
+#: docs/guide/every-app.md:62
+msgid "Sioul writes a few lines of its own into your events, tasks and cards (their names start with `X-SIOUL-`): the time kept around an appointment, a task's project, the ties to a message or a note, a reminder you chose, an office's opening hours. The calendar standard asks every program to keep lines it does not know, and most do. Another program shows a plain event or task, with its time, its title and its place. When another program saves an item, here is what it can cost:"
+msgstr "Sioul écrit quelques lignes à lui dans vos événements, vos tâches et vos fiches (leur nom commence par `X-SIOUL-`) : le temps gardé autour d’un rendez-vous, le projet d’une tâche, les liens vers un message ou une note, un rappel que vous avez choisi, les horaires d’ouverture d’un bureau. Le standard des agendas demande à chaque logiciel de garder les lignes qu’il ne connaît pas, et la plupart le font. Un autre logiciel montre un événement ou une tâche ordinaire, avec son heure, son titre et son lieu. Quand un autre logiciel enregistre un élément, voici ce que cela peut coûter :"
+
+#. item
+#: docs/guide/every-app.md:64
+msgid "**On an Android phone, with DAVx⁵**: Sioul's lines are kept, and DAVx⁵ never writes over a newer copy on your server. Three things still lose them. Changing \"this and all following\" events of a repeating event in the calendar app makes a new event, without Sioul's lines. Editing a task in jtx Board drops the task's tie to a contact card. A second line of categories on an event is dropped."
+msgstr "**Sur un téléphone Android, avec DAVx⁵** : les lignes de Sioul sont gardées, et DAVx⁵ n’écrit jamais par-dessus une copie plus récente sur votre serveur. Trois choses les perdent tout de même. Modifier « cet événement et les suivants » d’un événement répété dans l’application d’agenda crée un nouvel événement, sans les lignes de Sioul. Modifier une tâche dans jtx Board efface le lien de la tâche vers une fiche de contact. Une deuxième ligne de catégories sur un événement est perdue."
+
+#. item
+#: docs/guide/every-app.md:65
+msgid "**Thunderbird** keeps one line of each kind: an item with several ties keeps only one after Thunderbird saves it. Its development version keeps them all since November 2026."
+msgstr "**Thunderbird** garde une ligne de chaque type : un élément qui a plusieurs liens n’en garde qu’un une fois enregistré par Thunderbird. Sa version de développement les garde tous depuis novembre 2026."
+
+#. item
+#: docs/guide/every-app.md:66
+msgid "**KOrganizer, Kontact and Merkuro** merge several lines of one kind into one: read only for items with ties."
+msgstr "**KOrganizer, Kontact et Merkuro** fusionnent plusieurs lignes d’un même type en une seule : lecture seule pour les éléments qui ont des liens."
+
+#. item
+#: docs/guide/every-app.md:67
+msgid "**Outlook with CalDav Synchronizer** rewrites an item from Outlook's own fields: everything Sioul added is gone at its first change. Use its one-way setting (server to Outlook)."
+msgstr "**Outlook avec CalDav Synchronizer** réécrit un élément à partir des seuls champs d’Outlook : tout ce que Sioul a ajouté disparaît à sa première modification. Choisissez son réglage à sens unique (du serveur vers Outlook)."
+
+#. item
+#: docs/guide/every-app.md:68
+msgid "**Apple's Calendar, Reminders and Contacts**: not known yet. Read them freely; prefer changing Sioul's items elsewhere until they are tried."
+msgstr "**Calendrier, Rappels et Contacts d’Apple** : pas encore connus. Lisez librement ; modifiez plutôt les éléments de Sioul ailleurs tant qu’ils ne sont pas essayés."
+
+#. paragraph
+#: docs/guide/every-app.md:70
+msgid "In every case your event, your task or your card stays whole: its time, title, place, notes and people. What may go is only what Sioul added."
+msgstr "Dans tous les cas, votre événement, votre tâche ou votre fiche reste entier : son heure, son titre, son lieu, ses notes et ses personnes. Seul ce que Sioul a ajouté peut se perdre."
+
+#. heading
+#: docs/guide/every-app.md:72
+msgid "Leaving with everything"
+msgstr "Partir avec tout"
+
+#. paragraph
+#: docs/guide/every-app.md:74
+msgid "Most of what you keep is already outside Sioul:"
+msgstr "L’essentiel de ce que vous gardez est déjà hors de Sioul :"
+
+#. item
+#: docs/guide/every-app.md:76
+msgid "**Mail, agendas, tasks and contacts are on your servers.** Point any program at the same accounts: everything is there."
+msgstr "**Courriels, agendas, tâches et contacts sont sur vos serveurs.** Branchez n’importe quel logiciel sur les mêmes comptes : tout y est."
+
+#. item
+#: docs/guide/every-app.md:77
+msgid "**Notes, papers and letters are files in your folders.** Keep the folders."
+msgstr "**Notes, papiers et courriers sont des fichiers dans vos dossiers.** Gardez les dossiers."
+
+#. item
+#: docs/guide/every-app.md:78
+msgid ""
+"**What only Sioul keeps** is sealed on a computer's disk, so that a lost disk or a backup in other hands gives nothing away. Write it out in clear, into an empty folder of yours, on a computer where Sioul runs:\n"
+"   - `sioul store export --to <folder>`: everything, each in its standard format (Maildir, `.ics`, `.vcf`, TOML, JSON).\n"
+"   - add `--clients` for your clients' and patients' files: their notes in Markdown, their attachments as they came, and their records as a SQLite database and as one spreadsheet (CSV) per kind of record, which DB Browser for SQLite, LibreOffice or any spreadsheet opens.\n"
+"   - `sioul share export --to <folder>`: the sharing folder between your devices, opened with its passphrase, even on a computer that never shared.\n"
+"   - `sioul texts export --to <folder>`: your texts, as the file SMS Backup & Restore puts back on a phone.\n"
+"   - `sioul invoices export` and `sioul bookmarks export <folder>`: your invoices as a spreadsheet, your bookmarks as folders."
+msgstr ""
+"**Ce que seul Sioul garde** est scellé sur le disque d’un ordinateur, pour qu’un disque perdu ou une sauvegarde entre d’autres mains ne livre rien. Écrivez-le en clair, dans un dossier vide à vous, sur un ordinateur où Sioul fonctionne :\n"
+"   - `sioul store export --to <dossier>` : tout, chaque chose dans son format standard (Maildir, `.ics`, `.vcf`, TOML, JSON).\n"
+"   - ajoutez `--clients` pour les dossiers de vos clients et patients : leurs notes en Markdown, leurs pièces jointes telles qu’elles sont arrivées, et leurs fiches en base SQLite et en un tableau (CSV) par type de fiche, que DB Browser for SQLite, LibreOffice ou n’importe quel tableur ouvre.\n"
+"   - `sioul share export --to <dossier>` : le dossier de partage entre vos appareils, ouvert avec sa phrase de passe, même sur un ordinateur qui n’a jamais partagé.\n"
+"   - `sioul texts export --to <dossier>` : vos SMS, dans le fichier que SMS Backup & Restore remet sur un téléphone.\n"
+"   - `sioul invoices export` et `sioul bookmarks export <dossier>` : vos factures en tableau, vos favoris en dossiers."
+
+#. paragraph
+#: docs/guide/every-app.md:85
+msgid "**What does not hold yet, said plainly:**"
+msgstr "**Ce qui ne tient pas encore, dit simplement :**"
+
+#. item
+#: docs/guide/every-app.md:87
+msgid "Today, only Sioul opens its sealed files. Their format is written down in the developers' notes, and every part of it is a published standard (XChaCha20-Poly1305, HKDF, Argon2id), but no general-purpose tool reads it: write them out with the commands above while Sioul still runs on one of your computers."
+msgstr "Aujourd’hui, seul Sioul ouvre ses fichiers scellés. Leur format est décrit dans les notes des développeurs, et chacune de ses pièces est un standard publié (XChaCha20-Poly1305, HKDF, Argon2id), mais aucun outil courant ne le lit : écrivez-les en clair avec les commandes ci-dessus tant que Sioul fonctionne sur l’un de vos ordinateurs."
+
+#. item
+#: docs/guide/every-app.md:88
+msgid "A phone has no command line: on a phone alone, what only Sioul keeps is reached through Sioul. Your mail, agendas, tasks, contacts and notes are not concerned."
+msgstr "Un téléphone n’a pas de ligne de commande : sur un téléphone seul, ce que seul Sioul garde s’atteint par Sioul. Vos courriels, agendas, tâches, contacts et notes ne sont pas concernés."
+
+#. item
+#: docs/guide/every-app.md:89
+msgid "Your rules and mail filters run only in Sioul: another program keeps their file but does not run them."
+msgstr "Vos règles et vos filtres de courriel ne tournent que dans Sioul : un autre logiciel garde leur fichier mais ne les exécute pas."
