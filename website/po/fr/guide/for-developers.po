@@ -45,8 +45,8 @@ msgstr "**Ce qui arrive.** Quatre ensembles, chacun apporté seulement quand vou
 
 #. item
 #: docs/guide/for-developers.md:15
-msgid "**A project per repository**, or per client: on the project's page, **Mail that comes here by itself** ▸ **Add a route**, with the repository's name in **Words in the subject** (`fernhill-site`). The repository's new tasks go into that project, and so does GitHub's mail about it. [Mail that comes here by itself](projects.md#mail-that-comes-here-by-itself)"
-msgstr "**Un projet par dépôt**, ou par client : sur la page du projet, **Les courriels qui arrivent ici tout seuls** ▸ **Ajouter une règle**, avec le nom du dépôt dans **Mots dans le sujet** (`fernhill-site`). Les nouvelles tâches du dépôt vont dans ce projet, et les courriels de GitHub sur lui aussi. [Les courriels qui arrivent ici tout seuls](projects.md#mail-that-comes-here-by-itself)"
+msgid "**A project per repository**, or per client: on the project's page, **Mail that comes here by itself**, with the repository's name in **Its subject has** (`fernhill-site`). The repository's new tasks go into that project, and so does GitHub's mail about it. [Mail that comes here by itself](projects.md#mail-that-comes-here-by-itself)"
+msgstr "**Un projet par dépôt**, ou par client : sur la page du projet, **Les courriels qui arrivent ici tout seuls**, avec le nom du dépôt dans **Son objet contient** (`fernhill-site`). Les nouvelles tâches du dépôt vont dans ce projet, et les courriels de GitHub sur lui aussi. [Les courriels qui arrivent ici tout seuls](projects.md#mail-that-comes-here-by-itself)"
 
 #. item
 #: docs/guide/for-developers.md:16
