@@ -167,7 +167,24 @@ jobs:
         with:
           python-version: "3.x"
       - name: Zensical
-        run: pip install zensical==0.0.67
+        run: pip install zensical==0.0.67 polib==1.2.0
+
+      # The translations (docs/translating.md): the tool's own tests, then its
+      # checks of every catalog against the English as it is now. They fail
+      # only on what would break a page: an English page the cutter does not
+      # give back byte for byte, a catalog that does not parse, a translation
+      # in use whose links inside the site, code marks, inline HTML or heading
+      # ids differ from its English. What is left to translate or to review,
+      # page by page, goes to the run's summary, and the glossary's notes to
+      # the log: never a failure, since the pages show English there.
+      - name: The translations, checked
+        run: |
+          if ! command -v msgmerge > /dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends gettext
+          fi
+          python3 website/test_i18n.py
+          python3 website/i18n.py ci fr
 
       # The guide and the notes first. The same script as on your computer:
       # it copies the design notes of docs/ into website/docs/dev/, writes the
