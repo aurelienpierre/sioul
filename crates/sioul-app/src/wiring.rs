@@ -615,6 +615,8 @@ fn kept_by_module(config: &Config, names: &words::Names) -> Vec<Row> {
     let mail: Vec<String> = sioul_core::settings::for_view("mail", config, tr(), &[], None).into_iter().map(|s| s.key).collect();
     declare::presets()
         .into_iter()
+        // A reply following its conversation's project: the tail of your mappings, never a row (§3.3).
+        .filter(|preset| !sioul_core::wiring::call::NOT_DRAWN.contains(&preset.id))
         .filter_map(|preset| {
             let kept = sioul_core::wiring::call::kept_by_module(config, &preset)?;
             let mut row = row_of(&preset.rule, names);
@@ -1774,6 +1776,16 @@ mod tests {
             assert_eq!(new_mail.open.as_ref().map(|o| o.kind.as_str()), Some("settings:attention.own"));
             assert_eq!(page_of("porch.voicemail_seconds", &config, tr()), Some("porch"));
         }
+    }
+
+    /// The row "tie it to the project of its conversation" leaves the page
+    /// (design of 11 December 2026, decision 4): its module still does it,
+    /// and no row says it.
+    #[test]
+    fn the_conversation_row_is_never_drawn() {
+        let rows = kept_by_module(&Config::default(), &words::Names::default());
+        assert!(!rows.iter().any(|r| r.preset == "conversation-follows-project"));
+        assert!(rows.iter().any(|r| r.preset == "github-mail"), "the other rows stay");
     }
 
     /// A row with no door has no arrow (B1): always on with nothing to set,

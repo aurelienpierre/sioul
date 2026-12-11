@@ -204,6 +204,20 @@ fn each_preset_its_module_keeps_is_a_kept_row_with_its_sentence() {
     }
 }
 
+/// A reply following its conversation's project is still Sioul's, declared
+/// and kept by its module, only never drawn on the Rules page (design of
+/// 11 December 2026, §3.3): the page's own test checks it gives no row.
+#[test]
+fn the_conversation_s_project_is_kept_by_its_module_and_never_drawn() {
+    let presets = declare::presets();
+    for id in call::NOT_DRAWN {
+        let preset = presets.iter().find(|p| p.id == *id).unwrap_or_else(|| panic!("{id} is still declared"));
+        assert!(declare::RUN_ELSEWHERE.contains(id), "{id} is still its module's");
+        assert!(call::kept_by_module(&Config::default(), preset).is_some(), "{id} is still kept by its module");
+        assert!(!preset.offered, "{id} is never offered");
+    }
+}
+
 /// Review M1: each ↗ row with a switch reads its module's true switch, as a
 /// fresh install has it and once that switch is turned off; each without one
 /// says always on and opens its details, or nothing.

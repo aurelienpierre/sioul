@@ -266,6 +266,13 @@ pub struct KeptByModule {
     pub open: Option<&'static str>,
 }
 
+/// Presets its own module keeps that the Rules page never draws: a reply
+/// following its conversation's project is the tail of your own mappings,
+/// with no condition, no switch and no door, so as a row it said nothing you
+/// could act on (design of 11 December 2026, §3.3). Its one true sentence is
+/// said once on each project's mail card, and in the guide.
+pub const NOT_DRAWN: &[&str] = &["conversation-follows-project"];
+
 /// Presets its own module keeps that are listed nowhere else: each phone's
 /// screening of calls (E.1), decided in Java before the phone rings.
 pub const KEPT_ALSO: &[&str] = &["calls-screened"];

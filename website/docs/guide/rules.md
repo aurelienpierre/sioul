@@ -119,6 +119,8 @@ The rules that already exist elsewhere in Sioul are rows of the same table, said
 - **a topic's senders**, "Always this topic for this sender", kept in Mail ⚙ ▸ Topics.
 - **Sioul's own behaviours kept in their module**: what Sioul does by itself its own way, each said as a rule (the plan that fills your days, the spam filter's moves, new mail told, a repeating task's next turn, an event's reminder…). One with a switch shows it, greyed, and its row opens that setting, marked ↗. One that is always on, with nothing to set anywhere, shows no switch and no ↗: its row opens its card, which says what it does in a sentence and that there is nothing to set. Two have their switch on their own row, on until you turn it off: **a bigger task is done with its last step** and **an appointment over sets its preparation aside**.
 
+One thing Sioul does is not a row: a reply to mail filed in a project follows it into that project. It is the tail of your own mappings, with nothing to set, so it is said once, on each project's mail card.
+
 Their switch shows whether they are on, greyed: it is turned where they are kept. Their row opens the place that keeps them, where they are changed as before and run as before. Nothing of them is copied into the table.
 
 ### Twins {#twins}
