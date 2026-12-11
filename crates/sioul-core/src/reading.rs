@@ -92,10 +92,24 @@ pub struct Pictures {
     pub fetched: HashMap<String, Vec<u8>>,
     /// The network's pictures not brought, as found (`Html::remote`).
     remote: Vec<String>,
+    /// What the message's pictures wrote so far, every written one counted,
+    /// however many times one source is named: pictures, bytes, pixels
+    /// (`MOST_PICTURES`, `MOST_PICTURE_BYTES`, `MOST_PIXELS`).
+    written: usize,
+    written_bytes: usize,
+    written_pixels: u64,
 }
 
 /// The largest picture a message's HTML shows, carried or brought.
 pub const LARGEST_PICTURE: usize = 8 * 1024 * 1024;
+/// One message's pictures written into its text, at most: their number, their
+/// bytes, and their pixels once drawn, a picture's side at most `LARGEST_SIDE`.
+/// A source named a thousand times is written a thousand times, each counted:
+/// past the budget, a picture is left out, its words kept.
+pub const MOST_PICTURES: usize = 48;
+pub const MOST_PICTURE_BYTES: usize = 32 * 1024 * 1024;
+pub const LARGEST_SIDE: u32 = 4096;
+pub const MOST_PIXELS: u64 = 32 * 1024 * 1024;
 
 impl Pictures {
     /// No picture shown: a message's text alone.
@@ -114,7 +128,7 @@ impl Pictures {
                 (!id.is_empty() && bytes.len() <= LARGEST_PICTURE && crate::notes::picture_type(bytes).is_some()).then(|| (id, bytes.to_vec()))
             })
             .collect();
-        Pictures { shown: true, carried, fetched, remote: Vec::new() }
+        Pictures { shown: true, carried, fetched, ..Pictures::default() }
     }
 }
 
@@ -398,19 +412,20 @@ fn picture(tag: &str, pictures: &mut Pictures) -> Option<String> {
         return None;
     }
     let lower = src.to_ascii_lowercase();
-    let decoded;
-    let bytes: &[u8] = if lower.starts_with("http:") || lower.starts_with("https:") {
-        match pictures.fetched.get(src) {
-            Some(bytes) if pictures.shown => bytes,
-            _ => {
-                if !pictures.remote.iter().any(|r| r == src) {
-                    pictures.remote.push(src.to_string());
-                }
-                return None;
-            }
+    let network = lower.starts_with("http:") || lower.starts_with("https:");
+    if network && !(pictures.shown && pictures.fetched.contains_key(src)) {
+        if !pictures.remote.iter().any(|r| r == src) {
+            pictures.remote.push(src.to_string());
         }
-    } else if !pictures.shown {
         return None;
+    }
+    // The budget spent: nothing more is written, nor decoded.
+    if !pictures.shown || pictures.written >= MOST_PICTURES || pictures.written_bytes >= MOST_PICTURE_BYTES {
+        return None;
+    }
+    let decoded;
+    let bytes: &[u8] = if network {
+        pictures.fetched.get(src)?
     } else if let Some(id) = lower.strip_prefix("cid:") {
         pictures.carried.get(id.trim_start_matches('<').trim_end_matches('>'))?
     } else {
@@ -418,19 +433,32 @@ fn picture(tag: &str, pictures: &mut Pictures) -> Option<String> {
         if !head.to_ascii_lowercase().ends_with(";base64") {
             return None;
         }
+        // Its size known before it is decoded: four letters for three bytes.
+        if data.len() / 4 * 3 > LARGEST_PICTURE.min(MOST_PICTURE_BYTES - pictures.written_bytes) + 3 {
+            return None;
+        }
         let data: String = data.chars().filter(|c| !c.is_whitespace()).collect();
         decoded = base64::engine::general_purpose::STANDARD.decode(data).ok()?;
         &decoded
     };
-    if bytes.len() > LARGEST_PICTURE {
+    if bytes.len() > LARGEST_PICTURE || pictures.written_bytes + bytes.len() > MOST_PICTURE_BYTES {
         return None;
     }
     let kind = crate::notes::picture_type(bytes)?;
+    // Its size read from its header, before anything decodes it: a flat picture of
+    // 8000 by 8000 pixels is a few kilobytes, and a quarter of a gigabyte drawn.
     let (natural_width, natural_height) = crate::notes::picture_size(bytes).filter(|&(w, h)| w > 0 && h > 0)?;
     // A pixel brought from the network is a tracking picture too.
     if natural_width <= 2 || natural_height <= 2 {
         return None;
     }
+    let pixels = u64::from(natural_width) * u64::from(natural_height);
+    if natural_width > LARGEST_SIDE || natural_height > LARGEST_SIDE || pictures.written_pixels + pixels > MOST_PIXELS {
+        return None;
+    }
+    pictures.written += 1;
+    pictures.written_bytes += bytes.len();
+    pictures.written_pixels += pixels;
     let scale = |n: u32, by: u32, of: u32| u32::try_from(u64::from(n) * u64::from(by) / u64::from(of).max(1)).unwrap_or(u32::MAX);
     let (width, height) = match (width.filter(|w| *w > 0), height.filter(|h| *h > 0)) {
         (Some(w), Some(h)) => (w, h),
@@ -1304,6 +1332,47 @@ mod tests {
         assert!(read.remote.is_empty());
         // A reply's quote and the command line read no picture at all.
         assert!(!read_bytes(raw.as_bytes()).unwrap().html.unwrap().main.contains("<img"));
+    }
+
+    /// One budget per message for the pictures it writes (review B1, 11 December
+    /// 2026): a picture of its own named a thousand times is written
+    /// `MOST_PICTURES` times at most, its bytes counted each time; a picture
+    /// too large to draw is left out from its header alone; the words stay.
+    #[test]
+    fn a_message_s_pictures_keep_to_one_budget() {
+        use base64::Engine as _;
+        let logo = png(200, 100);
+        let html = format!("<p>Start</p>{}<p>End</p>", "<img src=\"cid:a@example.org\">".repeat(1000));
+        let raw = format!(
+            "From: a@example.org\r\nTo: b@example.org\r\nSubject: many\r\nMIME-Version: 1.0\r\nContent-Type: multipart/related; boundary=\"b\"\r\n\r\n\
+             --b\r\nContent-Type: text/html; charset=utf-8\r\n\r\n{html}\r\n\
+             --b\r\nContent-Type: image/png\r\nContent-ID: <a@example.org>\r\nContent-Transfer-Encoding: base64\r\n\r\n{}\r\n--b--\r\n",
+            base64::engine::general_purpose::STANDARD.encode(&logo)
+        );
+        let read = read_bytes_with(raw.as_bytes(), Some(HashMap::new())).unwrap().html.unwrap();
+        assert_eq!(read.main.matches("<img").count(), MOST_PICTURES);
+        assert!(read.main.contains("Start") && read.main.contains("End"), "the words stay");
+        assert!(read.main.len() < MOST_PICTURES * (logo.len() * 2 + 100) + 1000, "{}", read.main.len());
+        // Bytes: written ones counted, a source brought or carried alike.
+        let big = {
+            let mut b = png(1000, 1000);
+            b.resize(3 * 1024 * 1024, 0);
+            b
+        };
+        let mut pictures = Pictures { shown: true, ..Pictures::default() };
+        pictures.carried.insert("big".into(), big);
+        let many = safe_html_with(&"<img src=\"cid:big\">".repeat(40), &mut pictures);
+        assert_eq!(many.main.matches("<img").count(), MOST_PICTURE_BYTES / (3 * 1024 * 1024));
+        // Pixels: a flat picture too large to draw, by its header alone; and their sum.
+        let mut pictures = Pictures { shown: true, ..Pictures::default() };
+        pictures.carried.insert("huge".into(), png(8000, 7999));
+        pictures.carried.insert("wide".into(), png(4000, 4000));
+        let drawn = safe_html_with(&format!("<img src=\"cid:huge\">{}", "<img src=\"cid:wide\">".repeat(5)), &mut pictures);
+        assert_eq!(drawn.main.matches("<img").count(), usize::try_from(MOST_PIXELS / (4000 * 4000)).unwrap());
+        // A picture written in, too long to be one, is not decoded.
+        let mut pictures = Pictures { shown: true, ..Pictures::default() };
+        let long = format!("<img src=\"data:image/png;base64,{}\">", "A".repeat(LARGEST_PICTURE / 3 * 4 + 400));
+        assert!(!safe_html_with(&long, &mut pictures).main.contains("<img"));
     }
 
     #[test]
