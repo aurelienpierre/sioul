@@ -11210,7 +11210,6 @@ rules-param-budget = The budget
 rules-param-direction = In or out
 rules-param-amount = The amount
 rules-param-label = Its label
-rules-param-preset = The recurring payment it stands for
 rules-param-propose = Propose it among the money mail, for you to add
 rules-param-preset = The preset it stands for
 rules-param-level = How

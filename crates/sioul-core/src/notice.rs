@@ -618,6 +618,7 @@ mod tests {
             (Row::Alarms, Some(Actionable)),
             (Row::Before, Some(Informative)),
             (Row::Dates, Some(Informative)),
+            (Row::Told, Some(Informative)),
             (Row::Needs, Some(Informative)),
             (Row::Move, Some(Informative)),
             (Row::WorkOver, Some(Informative)),

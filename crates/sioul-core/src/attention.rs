@@ -4786,9 +4786,12 @@ mod tests {
         let held = a.rule_notice(Kind::Told, "rule-1", Some(&restricted), &admin);
         assert!(!held.told && held.level == Level::Later, "{held:?}");
         assert!(a.rule_notice(Kind::Told, "rule-1", Some(&restricted), &Now::time(Column::Work)).told);
-        // A safe sender's mail is shown, not told, in the evening: so is the rule's notice about it.
-        let safe = Source::Mail { who: Who::Safe, circle: false, always: false, lane: Lane::Usual };
-        assert!(!a.rule_notice(Kind::Told, "rule-1", Some(&safe), &Now::time(Column::Leisure)).told);
+        // A stranger's mail is gathered in leisure, which the rules' row tells at once: so is the rule's notice about it.
+        let stranger = Source::Mail { who: Who::Stranger, circle: false, always: false, lane: Lane::Usual };
+        let leisure = Now::time(Column::Leisure);
+        assert!(a.rule_notice(Kind::Told, "rule-1", None, &leisure).told);
+        let gathered = a.rule_notice(Kind::Told, "rule-1", Some(&stranger), &leisure);
+        assert!(!gathered.told && gathered.level > Level::Now, "{gathered:?}");
     }
 
     /// An exception that names a rule (`rule.<id>`) decides for that rule's

@@ -11658,7 +11658,6 @@ rules-param-budget = Le budget
 rules-param-direction = Entrée ou sortie
 rules-param-amount = Le montant
 rules-param-label = Son libellé
-rules-param-preset = Le paiement récurrent qu’il représente
 rules-param-propose = Le proposer parmi les courriels d’argent, pour que vous l’ajoutiez
 rules-param-preset = Le prévisionnel qu’il représente
 rules-param-level = Comment
