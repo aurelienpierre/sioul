@@ -1440,9 +1440,14 @@ pub struct MessageView {
     /// "ask", "always" or "never"; the window fills it.
     pub images: &'static str,
     /// Its pictures of the network are brought without asking: "always", or
-    /// "always for this sender", for a message that may be trusted with it
-    /// (`images_trusted`); the window fills it.
+    /// "always for this sender" (`images_sender`), for a message that may be
+    /// trusted with it (`images_trusted`); the window fills it.
     pub images_auto: bool,
+    /// "Always for this sender" is offered and holds: its sender is proven
+    /// (`Trust::Verified`: DMARC passes, or a signature of the From domain),
+    /// so that nobody brings the pictures by writing an address they do not
+    /// own. Unsigned mail and a domain's `p=none` still ask (review S1).
+    pub images_sender: bool,
     /// The message may have its pictures brought without asking: its sender
     /// can be judged (`sender_judgeable`), and it lies neither in the junk nor
     /// in the trash, nor set aside. Spam and forged mail ask, whatever the setting.
@@ -1582,6 +1587,7 @@ pub fn message_from(
         undelivered: String::new(),
         images: "ask",
         images_auto: false,
+        images_sender: triaged.trust == Trust::Verified,
         images_trusted: triaged.trust != Trust::Forged && triaged.lane != Lane::SetAside && !triaged.reasons.iter().any(|r| matches!(r, Reason::Impersonation { .. } | Reason::NotAuthenticated)),
     })
 }

@@ -6151,7 +6151,8 @@ fn message_view(key: &str, fetched: HashMap<String, Vec<u8>>) -> Option<view::Me
         // asking only for mail that may be trusted with it, never from the junk or the trash.
         shown.images = world.config.mail.images();
         shown.images_trusted = shown.images_trusted && !matches!(shown.role, Some(sioul_core::folders::Role::Junk | sioul_core::folders::Role::Trash));
-        shown.images_auto = shown.images_trusted && (shown.images == "always" || (shown.images == "ask" && world.config.mail.images_always_from(&shown.from_address)));
+        shown.images_sender = shown.images_sender && shown.images_trusted && shown.sender_judgeable && !shown.from_address.is_empty();
+        shown.images_auto = shown.images_trusted && (shown.images == "always" || (shown.images == "ask" && shown.images_sender && world.config.mail.images_always_from(&shown.from_address)));
         shown.unsubscribe = mail::unsubscribe_view(&world.config, &world.senders, &triaged);
         // Sent and not delivered: the delivery report tied to it, which the mark opens (`view::undelivered`).
         if !shown.uri.is_empty() {
@@ -6387,8 +6388,12 @@ impl qobject::Sioul {
         let (qt, key, shared) = (self.qt_thread(), key.to_string(), self.shared());
         std::thread::spawn(move || {
             let Some(view) = std::panic::catch_unwind(|| message_view(&key, HashMap::new())).ok().flatten() else { return };
-            // "Always for this sender": kept for a sender that can be judged, never for a forged one.
-            if always && view.sender_judgeable && !view.from_address.is_empty() {
+            // "Never" brings none, whoever asks.
+            if view.images == "never" {
+                return;
+            }
+            // "Always for this sender": kept for a proven sender of a message that may be trusted with it.
+            if always && view.images_sender {
                 let config = World::load().config;
                 if !config.mail.images_always_from(&view.from_address) {
                     // Set over the list as read: a sender another device added meanwhile stays.

@@ -1406,7 +1406,8 @@ Panel {
                         }
                         Button {
                             objectName: "readerImagesAlways"
-                            visible: reader.reading !== null && reader.reading.sender_judgeable === true && !!reader.reading.from_address
+                            // Offered for a proven sender alone (`images_sender`): an address anyone may write asks each time.
+                            visible: reader.reading !== null && reader.reading.images_sender === true
                             flat: true
                             font.pixelSize: 13
                             text: reader.sioul.text("images-always-sender")
