@@ -62,10 +62,11 @@ pub(crate) fn picture(shared: &Shared, faces: &Faces, address: &str, file: &str)
         && let Ok(mut waiting) = shared.faces_wanted.lock()
     {
         let address = sioul_core::faces::normal(address);
+        let room = waiting.len() < WAITING;
         match waiting.get_mut(&address) {
             Some(kept) if kept.is_empty() => *kept = file.to_string(),
             Some(_) => {}
-            None if waiting.len() < WAITING => {
+            None if room => {
                 waiting.insert(address, file.to_string());
             }
             None => {}
