@@ -3790,7 +3790,8 @@ pub mod qobject {
         /// "notices-view" (the Porch's notices), "calls-view" (its calls),
         /// "phone-messages-view" (its phone's messages), "holder-questions"
         /// (the agenda's questions of who takes a child's event), "rules-view"
-        /// (the Rules page's table, `wiring::view`).
+        /// (the Rules page's table, `wiring::view`), "message-start" (the start of
+        /// a message's text for its row's tooltip, by its file: `message_start`).
         #[qinvokable]
         fn ask(self: &Sioul, kind: &QString, json: &QString) -> QString;
     }
@@ -6120,6 +6121,20 @@ fn remote_pictures(shown: &view::MessageView) -> (Vec<String>, bool) {
 }
 
 /// `message_json`, before it is JSON.
+/// The start of a message's text for its row's tooltip (MailPage.qml): read
+/// from its file kept here, as plain text (`reading::start_of`); never asked
+/// of its server, nothing decrypted, nothing fetched.
+fn message_start(key: &str) -> String {
+    let not_here = || tr().text("mail-start-not-here", None);
+    let Some((_, file)) = mail::locate(key) else { return not_here() };
+    let Ok(raw) = crate::files::read(&file) else { return not_here() };
+    match sioul_core::reading::start_of(&raw) {
+        sioul_core::reading::Start::Words(words) => words,
+        sioul_core::reading::Start::Encrypted => tr().text("mail-start-encrypted", None),
+        sioul_core::reading::Start::Nothing => tr().text("mail-start-nothing", None),
+    }
+}
+
 fn message_view(key: &str, fetched: HashMap<String, Vec<u8>>) -> Option<view::MessageView> {
     let world = World::load();
     let own = mail::own_addresses(&world.config);
@@ -10734,6 +10749,10 @@ impl qobject::Sioul {
                 Arc::new(move || crate::servers::removal(&place))
             }
             "removed-copies" => Arc::new(crate::servers::copies),
+            "message-start" => {
+                let key = json.clone();
+                Arc::new(move || message_start(&key))
+            }
             _ => return QString::default(),
         };
         QString::from(&crate::asked::ask(&self.qt_thread(), &kind, &json, work))

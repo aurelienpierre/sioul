@@ -163,7 +163,15 @@ Item {
         signal mailboxPage(string text)
         signal messageFound(int ticket, string answer)
         signal mailMoved(string moves)
+        signal answered(string key, string answer)
 
+        // What `ask` was asked, as Rust's: the answer later, by `answered`.
+        property var asks: []
+
+        function ask(kind, json) {
+            mock.asks = mock.asks.concat([kind + " " + json])
+            return ""
+        }
         function text(key) {
             return key
         }
@@ -726,6 +734,35 @@ Item {
             const quiet = all(page, c => (c.objectName === "rowWord" || c.objectName === "rowWordNarrow") && c.visible)
             compare(quiet.map(c => c.text), ["maybe spam"])
             mock.mailFolder = ""
+        }
+
+        // A row's subject hovered on a computer (11 December 2026): the start of its text,
+        // asked once by its file, then its tooltip and its description for a screen
+        // reader; a search's row found on its server says so and asks nothing; a hostile
+        // message's, nothing; a phone asks nothing.
+        function test_a_row_s_subject_tells_the_start_of_its_text() {
+            const page = made()
+            const row = page.listItems[0]
+            mock.asks = []
+            page.askStart(row)
+            compare(mock.asks, ["message-start " + row.key])
+            compare(page.startOf(row), "", "nothing until it is known")
+            mock.answered("message-start " + row.key, "Hello Noa,\n\nThe meeting moves to Thursday.")
+            compare(page.startOf(row), "Hello Noa,\n\nThe meeting moves to Thursday.")
+            page.askStart(row)
+            compare(mock.asks.length, 1, "known: not asked again")
+            tryVerify(() => rowItem(page, row.subject) !== null)
+            compare(rowItem(page, row.subject).Accessible.description, "Hello Noa,\n\nThe meeting moves to Thursday.")
+            const subject = find(rowItem(page, row.subject), "rowSubject")
+            compare(subject.ToolTip.text, testTheme.plain("Hello Noa,\n\nThe meeting moves to Thursday."))
+            compare(page.startOf({ key: "x", server: true }), "mail-start-not-here")
+            page.askStart({ key: "y", server: true })
+            page.askStart({ key: "z", hostile: true })
+            compare(page.startOf({ key: "z", hostile: true }), "")
+            fakeWindow.compact = true
+            page.askStart({ key: "w" })
+            fakeWindow.compact = false
+            compare(mock.asks.length, 1, "neither a server's row, a hostile one nor a phone asks")
         }
 
         // One row for both lists (11 December 2026): a folder draws the mailbox's own

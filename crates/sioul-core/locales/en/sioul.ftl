@@ -951,6 +951,9 @@ images-load = { $n ->
        *[other] Load them
     }
 images-always-sender = Always for this sender
+mail-start-not-here = Its text is not on this device yet.
+mail-start-encrypted = Encrypted: its text shows once you open it.
+mail-start-nothing = It has no text of its own.
 images-loading = Loading the pictures…
 images-never = None loads, as Mail ⚙ ▸ Pictures inside messages says.
 ui-link = Link: { $url }

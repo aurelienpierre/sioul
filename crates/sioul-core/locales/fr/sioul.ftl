@@ -975,6 +975,9 @@ images-load = { $n ->
        *[other] Les charger
     }
 images-always-sender = Toujours pour cet expéditeur
+mail-start-not-here = Son texte n’est pas encore sur cet appareil.
+mail-start-encrypted = Chiffré : son texte s’affiche quand vous l’ouvrez.
+mail-start-nothing = Il n’a pas de texte à lui.
 images-loading = Chargement des images…
 images-never = Aucune ne se charge, comme le dit Courriels ⚙ ▸ Images dans les courriels.
 ui-link = Lien : { $url }

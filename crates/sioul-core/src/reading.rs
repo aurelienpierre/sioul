@@ -165,6 +165,86 @@ pub fn read_bytes_with(raw: &[u8], fetched: Option<HashMap<String, Vec<u8>>>) ->
     })
 }
 
+/// The start of what a message says, for its row's tooltip (MailPage.qml): its
+/// own words as plain text, before any quote, attribution or signature.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Start {
+    /// Its first words, spaced as the reader spaces them, cut with "…".
+    Words(String),
+    /// Encrypted (PGP/MIME, inline PGP, S/MIME): nothing read without opening it.
+    Encrypted,
+    /// No words of its own: only what it carries, or what it quotes.
+    Nothing,
+}
+
+/// The most a row's tooltip says of a message: characters, then lines.
+pub const START_CHARS: usize = 600;
+pub const START_LINES: usize = 12;
+
+/// The start of what a message says, from its bytes as kept here (`Start`).
+/// Its text part, else its HTML read as text by the parser: no picture, no
+/// link, nothing of the network. Nothing is decrypted.
+pub fn start_of(raw: &[u8]) -> Start {
+    let Some(message) = MessageParser::default().parse(raw) else { return Start::Nothing };
+    let typed = |kind: &str, sub: &str| message.content_type().is_some_and(|t| t.ctype().eq_ignore_ascii_case(kind) && t.subtype().is_some_and(|s| s.eq_ignore_ascii_case(sub)));
+    let text = message.body_text(0).map(|b| b.into_owned()).unwrap_or_default();
+    if typed("multipart", "encrypted") || typed("application", "pkcs7-mime") || typed("application", "x-pkcs7-mime") || text.contains("-----BEGIN PGP MESSAGE-----") {
+        return Start::Encrypted;
+    }
+    let own: Vec<String> = parts(&text).into_iter().map_while(|part| if let Part::Text { text } = part { Some(text) } else { None }).collect();
+    let start = start_words(&own.join("\n"));
+    if start.is_empty() { Start::Nothing } else { Start::Words(start) }
+}
+
+/// Plain text spaced as the reader spaces a message (`spacing`): each line's
+/// runs of spaces one space, invisible fillers out, a run of empty lines one
+/// empty line, none at either end; then cut after `START_LINES` lines or
+/// `START_CHARS` characters, at a word, with "…". No word is changed.
+fn start_words(text: &str) -> String {
+    const FILLERS: [char; 6] = ['\u{200b}', '\u{200c}', '\u{200d}', '\u{2060}', '\u{feff}', '\u{034f}'];
+    let mut lines: Vec<String> = Vec::new();
+    let mut gap = false;
+    for line in text.lines() {
+        let line: String = line.chars().filter(|c| !FILLERS.contains(c) && *c != '\u{ad}').collect::<String>().split_whitespace().collect::<Vec<_>>().join(" ");
+        if line.is_empty() {
+            gap = !lines.is_empty();
+            continue;
+        }
+        if gap {
+            lines.push(String::new());
+            gap = false;
+        }
+        lines.push(line);
+    }
+    let mut out = String::new();
+    let mut cut = false;
+    for (n, line) in lines.iter().enumerate() {
+        if n == START_LINES {
+            cut = true;
+            break;
+        }
+        if n > 0 {
+            out.push('\n');
+        }
+        let room = START_CHARS.saturating_sub(out.chars().count());
+        if line.chars().count() > room {
+            let mut part: String = line.chars().take(room).collect();
+            if let Some(at) = part.rfind(' ').filter(|&at| at > 0) {
+                part.truncate(at);
+            }
+            out.push_str(&part);
+            cut = true;
+            break;
+        }
+        out.push_str(line);
+    }
+    if cut {
+        out = out.trim_end().to_string();
+        out.push('…');
+    }
+    out
+}
+
 /// Where the messages a reply quotes or a forward carries begin, in the HTML of
 /// Gmail, Apple Mail and Thunderbird, and Outlook.
 const QUOTE_MARKERS: &[&str] = &[
@@ -1292,6 +1372,33 @@ mod tests {
         let names: Vec<String> = read_bytes(reply.as_bytes()).unwrap().attachments.into_iter().map(|a| a.name).collect();
         assert_eq!(names, ["invite.ics"], "a nameless calendar part named as mail programs name theirs");
         assert_eq!(attachment_from(reply.as_bytes(), 0).map(|(name, _)| name).as_deref(), Some("invite.ics"), "saved by the same name");
+    }
+
+    #[test]
+    fn a_row_s_tooltip_says_the_start_of_the_text_alone() {
+        let mail = |headers: &str, body: &str| format!("From: Ana <ana@example.org>\r\nTo: noa@example.net\r\nSubject: Hello\r\n{headers}\r\n{body}").into_bytes();
+        // Plain text: its spacing collapsed, the quote and the signature left out, every word kept.
+        let plain = mail("Content-Type: text/plain; charset=utf-8\r\n", "Hello   Noa,\r\n\r\n\r\n\r\nThe  meeting moves\u{a0}to Thursday.\r\n\r\n> Is Tuesday fine?\r\n\r\n-- \r\nAna\r\n");
+        assert_eq!(start_of(&plain), Start::Words("Hello Noa,\n\nThe meeting moves to Thursday.".into()));
+        // HTML alone: read as text, nothing of its pictures or links' addresses.
+        let html = mail("Content-Type: text/html; charset=utf-8\r\n", "<p>Your parcel <a href=\"https://track.example.com/x\">is on its way</a>.</p><p><br></p><p><br></p><img src=\"https://track.example.com/p.gif\"><p>Thank you.</p>");
+        let Start::Words(words) = start_of(&html) else { panic!("HTML reads as text") };
+        assert!(words.contains("Your parcel") && words.contains("is on its way") && words.contains("Thank you."), "{words:?}");
+        assert!(!words.contains("track.example.com") && !words.contains('<'), "{words:?}");
+        assert!(!words.contains("\n\n\n"), "{words:?}");
+        // Long: cut at a word, "…" after it.
+        let long = mail("Content-Type: text/plain\r\n", &"word ".repeat(400));
+        let Start::Words(cut) = start_of(&long) else { panic!("words") };
+        assert!(cut.ends_with("word…") && cut.chars().count() <= START_CHARS + 1, "{}", cut.chars().count());
+        let many = mail("Content-Type: text/plain\r\n", &(1..=30).map(|n| format!("Line {n}\r\n")).collect::<String>());
+        let Start::Words(lines) = start_of(&many) else { panic!("words") };
+        assert_eq!(lines.lines().count(), START_LINES);
+        assert!(lines.ends_with("Line 12…"), "{lines:?}");
+        // Encrypted: nothing read.
+        let pgp = mail("Content-Type: multipart/encrypted; protocol=\"application/pgp-encrypted\"; boundary=\"b\"\r\n", "--b\r\nContent-Type: application/pgp-encrypted\r\n\r\nVersion: 1\r\n--b\r\nContent-Type: application/octet-stream\r\n\r\n-----BEGIN PGP MESSAGE-----\r\nabc\r\n-----END PGP MESSAGE-----\r\n--b--\r\n");
+        assert_eq!(start_of(&pgp), Start::Encrypted);
+        // No words of its own.
+        assert_eq!(start_of(&mail("Content-Type: text/plain\r\n", "\r\n\u{200b}\r\n")), Start::Nothing);
     }
 
     #[test]

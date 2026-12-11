@@ -2353,6 +2353,44 @@ Item {
         return [row.place || "", page.quietWord(row)].filter(t => t !== "").join(" · ")
     }
 
+    // The start of a row's text, its subject's tooltip on a computer (11 December 2026):
+    // as the file kept here says it (`message_start` in Rust, read on hover, kept for
+    // the window's life), plain text; a search's row found on its server only says it
+    // is not here, and asks nothing; a hostile message's words stay its own. "" until known.
+    property var starts: ({})
+
+    function startOf(row) {
+        if (!row || row.hostile)
+            return ""
+        if (row.server)
+            return page.sioul.text("mail-start-not-here")
+        return page.starts[row.key] || ""
+    }
+
+    function askStart(row) {
+        if (!row || row.server || row.hostile || page.window.compact || page.starts[row.key] !== undefined)
+            return
+        const known = page.sioul.ask("message-start", row.key)
+        if (known !== "")
+            page.keepStart(row.key, known)
+    }
+
+    function keepStart(key, words) {
+        const next = Object.assign({}, page.starts)
+        next[key] = words
+        page.starts = next
+    }
+
+    Connections {
+        target: page.sioul
+        ignoreUnknownSignals: true
+
+        function onAnswered(key, answer) {
+            if (key.indexOf("message-start ") === 0)
+                page.keepStart(key.slice("message-start ".length), answer)
+        }
+    }
+
     // What a row's dot and marks show, in words, for its name (accessibility pass 1: the dot
     // and the icons were the only signal): not read, answered, an attachment, flagged.
     function rowMarkWords(row) {
@@ -2394,6 +2432,8 @@ Item {
             // Its row: a role of the mailbox's ListModel, or a folder's row as the array holds it.
             readonly property var item: page.rowItemOf(boxRow.model)
             readonly property bool chosen: page.selected[boxRow.item.key] === true
+            // Its subject hovered: the start of its text shows, not the marks' words.
+            property bool subjectHovered: false
             // Narrow (the list beside an open message): who and the time on its first
             // line, the subject under them, as a phone's row, each readable.
             readonly property bool narrow: boxRow.width < 560
@@ -2405,6 +2445,13 @@ Item {
             width: boxRow.ListView.view ? boxRow.ListView.view.width - 12 : 0
             highlighted: page.sameMessage(page.openKey, boxRow.item.key) || boxRow.chosen
             Accessible.name: page.boxRowWords(boxRow.item)
+            // The start of its text for a screen reader too, asked when the row takes the
+            // keyboard's focus, as its tooltip is when the subject is hovered.
+            Accessible.description: page.startOf(boxRow.item)
+            onActiveFocusChanged: {
+                if (boxRow.activeFocus)
+                    page.askStart(boxRow.item)
+            }
             padding: 6
             // Inside a conversation: a step to the right, under its first.
             leftPadding: (page.edged ? 12 : 8) + (boxRow.item.member ? 20 : 0)
@@ -2478,7 +2525,7 @@ Item {
                 id: marksHover
             }
             // Several addresses: their names; a search's row found on its server only: so.
-            ToolTip.visible: marksHover.hovered && (boxRow.item.server || boxRow.item.marks.indexOf(",") > 0)
+            ToolTip.visible: marksHover.hovered && !boxRow.subjectHovered && (boxRow.item.server || boxRow.item.marks.indexOf(",") > 0)
             ToolTip.text: boxRow.item.server ? page.sioul.text("search-on-server-tip") : page.theme.plain(page.boxRowWords(boxRow.item))
             ToolTip.delay: 900
 
@@ -2530,6 +2577,7 @@ Item {
                         tip: page.shieldWords(boxRow.item)
                     }
                     Label {
+                        objectName: "rowSubject"
                         visible: !boxRow.narrow
                         Layout.fillWidth: true
                         // The room left: a long subject is cut, never widens the list.
@@ -2538,6 +2586,20 @@ Item {
                         textFormat: Text.PlainText
                         elide: Text.ElideRight
                         color: boxRow.item.hostile ? page.theme.muted : page.theme.text
+                        // Hovered: the start of its text (`startOf`), asked then.
+                        ToolTip.visible: wideSubjectHover.hovered && page.startOf(boxRow.item) !== ""
+                        ToolTip.text: page.theme.plain(page.startOf(boxRow.item))
+                        ToolTip.delay: 400
+
+                        HoverHandler {
+                            id: wideSubjectHover
+
+                            onHoveredChanged: {
+                                boxRow.subjectHovered = hovered
+                                if (hovered)
+                                    page.askStart(boxRow.item)
+                            }
+                        }
                     }
                     // Quiet marks: answered, an attachment, flagged; spam's word, "forged".
                     Icon {
@@ -2605,12 +2667,26 @@ Item {
                             spacing: 2
 
                             Label {
+                                objectName: "rowSubject"
                                 Layout.fillWidth: true
                                 Layout.preferredWidth: 0
                                 text: boxRow.item.subject
                                 textFormat: Text.PlainText
                                 elide: Text.ElideRight
                                 color: boxRow.item.hostile ? page.theme.muted : page.theme.text
+                                ToolTip.visible: narrowSubjectHover.hovered && page.startOf(boxRow.item) !== ""
+                                ToolTip.text: page.theme.plain(page.startOf(boxRow.item))
+                                ToolTip.delay: 400
+
+                                HoverHandler {
+                                    id: narrowSubjectHover
+
+                                    onHoveredChanged: {
+                                        boxRow.subjectHovered = hovered
+                                        if (hovered)
+                                            page.askStart(boxRow.item)
+                                    }
+                                }
                             }
                             RowLayout {
                                 visible: narrowWord.text !== "" || page.settles(boxRow.item)
