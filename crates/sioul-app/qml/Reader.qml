@@ -766,6 +766,21 @@ Panel {
                         anchors.margins: 12
                         spacing: 4
 
+                        // The subject first, the line the eye finds first: the largest of the card,
+                        // semi-bold, in the text's colour. Plain text: a "<" opens no tag.
+                        Label {
+                            objectName: "readerSubject"
+                            visible: text !== ""
+                            Layout.fillWidth: true
+                            Layout.bottomMargin: 4
+                            text: reader.reading ? reader.reading.subject : ""
+                            textFormat: Text.PlainText
+                            font.pixelSize: 20
+                            font.weight: Font.DemiBold
+                            wrapMode: Text.Wrap
+                            color: reader.theme.text
+                            Accessible.role: Accessible.Heading
+                        }
                         // Who wrote, on the first line: their picture, the shield, their name (their
                         // address when they give none), and on a computer with room, when at the right.
                         RowLayout {
@@ -802,7 +817,7 @@ Panel {
                                 name: reader.sender.name
                                 address: reader.sender.address
                                 text: reader.sender.name || reader.sender.address
-                                font.pixelSize: 18
+                                font.pixelSize: 16
                                 font.weight: Font.DemiBold
                             }
                             Icon {
@@ -1041,15 +1056,6 @@ Panel {
                                 textFormat: Text.PlainText
                                 color: reader.theme.text
                             }
-                        }
-                        Label {
-                            Layout.fillWidth: true
-                            Layout.topMargin: 6
-                            text: reader.reading ? reader.reading.subject : ""
-                            textFormat: Text.PlainText
-                            font.pixelSize: 17
-                            wrapMode: Text.Wrap
-                            color: reader.theme.text
                         }
                     }
                 }
