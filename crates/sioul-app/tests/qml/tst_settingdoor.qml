@@ -113,12 +113,12 @@ TestCase {
     }
 
     // A project's rules (its retired route's link): the Rules page, narrowed to that project;
-    // Mail ⚙ ▸ Filters' link: what happens to a message as it arrives.
+    // Mail ⚙ ▸ Filters' link: Mail's section.
     function test_a_project_s_rules_open_narrowed() {
         fakeWindow.rulesAsked = []
         door.open("rules.project:taxes")
         door.open("rules.mail")
-        compare(fakeWindow.rulesAsked, [["", "", "taxes"], ["message/arrives", "", ""]])
+        compare(fakeWindow.rulesAsked, [["", "", "taxes"], ["message", "", ""]])
     }
 
     // The voicemail threshold (a call preset's card): the Porch's ⚙, at its row (design of

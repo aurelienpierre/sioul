@@ -231,6 +231,9 @@ Item {
         function textCounted(key, n) {
             return key + " " + n
         }
+        function textArgs(key, args) {
+            return key
+        }
         function textWith(key, name, value) {
             return key + ": " + value
         }
@@ -335,7 +338,6 @@ Item {
             tab.privatePreview = null
             tab.privatePreviewQueue = []
             tab.query = ""
-            tab.whenFilter = ""
             tab.thenFilter = ""
             tab.sortKey = "when"
             tab.sortUp = true
@@ -379,7 +381,7 @@ Item {
 
         function test_one_row_per_rule_sorted_by_its_columns() {
             compare(tab.shown.length, 8)
-            compare(tab.shown.map(r => r.id).join(","), "r3,r2,r1,r4,read:route:1,preset:payment-refused-task,r5,preset:missed-call-task", "section by section; inside one, by what happens, then the conditions, then what it does")
+            compare(tab.shown.map(r => r.id).join(","), "r3,preset:payment-refused-task,r2,r5,read:route:1,r1,r4,preset:missed-call-task", "section by section; inside one, by what happens, then what it does, then the conditions")
             verify(!find(tab, "rulesHead").visible && find(tab, "rulesSortNarrow").visible, "a phone: the sort in a list")
             const row = tab.line("r1")
             verify(row !== null)
@@ -435,10 +437,6 @@ Item {
             const markHead = find(tab, "rulesSort:mark")
             verify(!markHead.contentItem.truncated, "the mark's head whole with its ▲")
             tab.sortBy("when")
-            // One trigger on every row shown: the column one line wide, the rest wider.
-            tab.whenFilter = "message/arrives"
-            verify(tab.widthOf("then") >= Math.floor((1000 - tab.widthOf("on") - tab.widthOf("mark") - 4 * tab.cellGap - when) / 2))
-            tab.whenFilter = ""
             tab.width = Qt.binding(() => root.width)
             waitForRendering(tab)
         }
@@ -468,13 +466,10 @@ Item {
             tab.query = "SHÔP"
             compare(tab.shown.map(r => r.id).join(","), "read:route:1")
             tab.query = ""
-            tab.whenFilter = "call/is-missed"
-            compare(tab.shown.map(r => r.id).join(","), "r3,preset:missed-call-task")
-            tab.whenFilter = ""
             tab.thenFilter = "task/make"
-            compare(tab.shown.map(r => r.id).join(","), "r2,preset:payment-refused-task,r5")
+            compare(tab.shown.map(r => r.id).join(","), "preset:payment-refused-task,r2,r5")
             tab.thenFilter = ""
-            compare(tab.triggers.map(t => t.id).join(","), "message/arrives,call/is-missed", "each once, in the declarations' order")
+            verify(find(tab, "rulesFilterWhen") === null, "no filter by what happens: the sections are that")
             tab.query = "nothing like this"
             verify(find(tab, "rulesNoneFound").visible)
             tab.query = ""
@@ -495,7 +490,7 @@ Item {
             compare([table.head, tab.shown[table.current].id].join("|"), "|r3", "a head, then its rows")
             keyClick(Qt.Key_Down)
             keyClick(Qt.Key_Down)
-            compare(tab.shown[table.current].id, "r2")
+            compare(tab.shown[table.current].id, "preset:payment-refused-task")
             keyClick(Qt.Key_End)
             compare(table.current, 7)
             table.goTo(lineOf("r2"))
@@ -612,7 +607,7 @@ Item {
             keyClick(Qt.Key_Down)
             compare(table.head, "message", "a closed section's rows are passed")
             keyClick(Qt.Key_Down)
-            compare([table.head, tab.shown[table.current].id].join("|"), "|r2")
+            compare([table.head, tab.shown[table.current].id].join("|"), "|preset:payment-refused-task")
             keyClick(Qt.Key_Left)
             compare(table.head, "message", "Left on a row: its head")
             keyClick(Qt.Key_Space)
@@ -638,7 +633,7 @@ Item {
             keyClick(Qt.Key_Down, Qt.ShiftModifier)
             compare(table.head, "message", "a head is never chosen")
             keyClick(Qt.Key_Down, Qt.ShiftModifier)
-            compare(tab.chosen.map(r => r.id).join(","), "r3,r2")
+            compare(tab.chosen.map(r => r.id).join(","), "r3,preset:payment-refused-task")
             tab.setOpen("message", false)
             compare(tab.chosen.map(r => r.id).join(","), "r3", "let go once its section is closed")
             tab.openAll(true)
@@ -654,6 +649,72 @@ Item {
             verify(find(tab, "rulesHead").visible, "the columns' heads once, above the first section")
             tab.width = Qt.binding(() => root.width)
             waitForRendering(tab)
+        }
+
+        // A cell equal to the one above it, in its section, is left empty (When, and Then), so that a
+        // project's mappings read as one block; the row the keyboard is on shows all its words, and a
+        // screen reader always hears the whole sentence. On a phone: what happens once above its rows.
+        function test_repeated_cells_are_empty_and_still_read() {
+            tab.width = 1000
+            waitForRendering(tab)
+            compare(find(tab.line("preset:payment-refused-task"), "ruleWhen").text, "When a message arrives", "the first of its section says it")
+            compare(find(tab.line("r2"), "ruleWhen").text, "", "said once")
+            compare(find(tab.line("r5"), "ruleThen").text, "", "the same action as above")
+            compare(find(tab.line("r1"), "ruleThen").text, "tie it to the project Taxes 2025", "another project")
+            compare(find(tab.line("r4"), "ruleThen").text, "", "the same project, named once")
+            compare(find(tab.line("preset:missed-call-task"), "ruleWhen").text, "When a call is missed", "a new section says it again")
+            const r4 = find(tab.line("r4"), "ruleLine")
+            verify(r4.Accessible.name.indexOf("tie it to the project Taxes 2025") >= 0, "the whole sentence for a reader")
+            const table = find(tab, "rulesTable")
+            table.forceActiveFocus()
+            table.goTo(lineOf("r4"))
+            compare(find(tab.line("r4"), "ruleThen").text, "tie it to the project Taxes 2025", "the current row shows all its words")
+            compare(find(tab.line("r4"), "ruleWhen").text, "When a message arrives")
+            tab.width = Qt.binding(() => root.width)
+            waitForRendering(tab)
+            find(tab, "rulesSearch").forceActiveFocus()
+            verify(!find(tab.line("r2"), "ruleWhenNarrow").visible, "a phone: what happens once, above its rows")
+            compare(find(tab.line("r5"), "ruleWords").text, "saying a payment was refused", "what it does left out")
+            compare(find(tab.line("r4"), "ruleMarkWords").text, "=")
+            verify(find(tab.line("r4"), "ruleMarkWords").visible, "its mark beside its words")
+        }
+
+        // The search narrows every section at once: those without a match hidden, those with one open
+        // while it lasts, their head saying "3 of 28"; cleared, what was open comes back.
+        function test_search_opens_the_sections_that_match() {
+            tab.setOpen("message", false)
+            tab.setOpen("call", false)
+            tab.query = "impots"
+            compare(tab.lines.filter(l => l.head).map(l => l.section.id).join(","), "message", "a section with no match is hidden")
+            compare(tab.shown.map(r => r.id).join(","), "r2,r1,r4", "open while the search lasts")
+            compare(tab.head("message").matched, 3)
+            compare(find(tab.head("message"), "rulesSectionCount").text, "rules-head-matched  ·  rules-head-off 1")
+            tab.query = ""
+            verify(tab.opened.message === false && tab.opened.call === false, "what was open comes back")
+            compare(tab.head("message").matched, -1)
+            tab.query = "nothing like this"
+            verify(find(tab, "rulesNoneFound").visible)
+            compare(find(tab, "rulesNoneFound").text, "rules-none-found")
+            tab.query = ""
+            tab.openAll(true)
+        }
+
+        // Mail ⚙ ▸ Filters' door (`settings:rules.mail`): Mail's section open and in view, nothing
+        // else closed; a project's door: its name searched for.
+        function test_the_mail_door_opens_mail_s_section() {
+            tab.openAll(false)
+            tab.setOpen("call", true)
+            tab.showDoor("message", "", "")
+            verify(tab.opened.message === true && tab.opened.call === true, "Mail opened, nothing closed")
+            const view = JSON.parse(JSON.stringify(mock.view))
+            view.projects = { taxes: "Taxes 2025" }
+            mock.answered("rules-view ", JSON.stringify(mock.sectioned(view)))
+            tab.showDoor("", "", "taxes")
+            compare(tab.query, "Taxes 2025")
+            compare(find(tab, "rulesSearch").text, "Taxes 2025")
+            tab.search("")
+            tab.openAll(true)
+            mock.answered("rules-view ", JSON.stringify(mock.sectioned(mock.view)))
         }
 
         // A row of yours: its switch, its card on a tap; Remove at the card's foot (Undo in the
@@ -1499,18 +1560,18 @@ Item {
             const table = find(tab, "rulesTable")
             verify(table.activeFocus)
             verify(!find(tab, "rulesChosenBar").visible, "nothing chosen: no bar")
-            table.goTo(lineOf("r2"))
+            table.goTo(lineOf("preset:payment-refused-task"))
             keyClick(Qt.Key_Down, Qt.ShiftModifier)
             keyClick(Qt.Key_Down, Qt.ShiftModifier)
-            compare(tab.chosen.map(r => r.id).join(","), "r2,r1,r4")
+            compare(tab.chosen.map(r => r.id).join(","), "preset:payment-refused-task,r2,r5")
             keyClick(Qt.Key_Down, Qt.ShiftModifier)
             keyClick(Qt.Key_Down, Qt.ShiftModifier)
-            compare(tab.chosen.map(r => r.id).join(","), "r2,r1,r4,preset:payment-refused-task", "a row kept elsewhere is passed, never chosen")
+            compare(tab.chosen.map(r => r.id).join(","), "preset:payment-refused-task,r2,r5,r1", "a row kept elsewhere is passed, never chosen")
             verify(find(tab, "rulesChosenBar").visible)
             compare(find(tab, "rulesChosenCount").text, "rules-selected: 4")
             verify(find(tab, "rulesChosenPresets").visible, "a preset's row stays: said")
             keyClick(Qt.Key_Down, Qt.ControlModifier)
-            compare(tab.shown[table.current].id, "r5", "Ctrl moves, the choice kept")
+            compare(tab.shown[table.current].id, "r4", "Ctrl moves, the choice kept")
             compare(tab.chosen.length, 4)
             keyClick(Qt.Key_Space, Qt.ControlModifier)
             compare(tab.chosen.length, 5, "Ctrl with Space adds the current row")
@@ -1520,7 +1581,7 @@ Item {
             find(tab, "rulesChosenOff").clicked()
             compare(calls("setRulesOn").length, 1, "one call for all")
             const off = calls("setRulesOn")[0]
-            compare([off.rules.join(","), off.presets.join(","), off.on].join("|"), "r1,r4|payment-refused-task|false", "only the rows that change")
+            compare([off.rules.join(","), off.presets.join(","), off.on].join("|"), "r5,r1|payment-refused-task|false", "only the rows that change")
             find(tab, "rulesChosenOn").clicked()
             compare([calls("setRulesOn")[1].rules.join(","), calls("setRulesOn")[1].presets.join(",")].join("|"), "r2|")
             find(tab, "rulesChosenRemove").clicked()
@@ -1529,7 +1590,7 @@ Item {
             verify(ask !== null && ask.opened)
             ask.confirmed()
             compare(calls("removeRules").length, 1, "once, for all")
-            compare(calls("removeRules")[0].ids.join(","), "r2,r1,r4", "your rules alone: the preset's row stays")
+            compare(calls("removeRules")[0].ids.join(","), "r2,r5,r1", "your rules alone: the preset's row stays")
             compare(tab.chosen.length, 0, "chosen none once removed")
             ask.close()
             // Duplicate: your rules copied in one call.
@@ -1537,7 +1598,7 @@ Item {
             table.goTo(lineOf("r2"))
             keyClick(Qt.Key_Down, Qt.ShiftModifier)
             find(tab, "rulesChosenDuplicate").clicked()
-            compare(calls("duplicateRules")[0].ids.join(","), "r2,r1")
+            compare(calls("duplicateRules")[0].ids.join(","), "r2,r5")
             compare(tab.chosen.length, 0)
             table.forceActiveFocus()
             keyClick(Qt.Key_Down, Qt.ShiftModifier)
@@ -1568,8 +1629,8 @@ Item {
             tab.width = 1000
             waitForRendering(tab)
             mouseClick(find(tab.line("r2"), "ruleWhen"), 5, 5, Qt.LeftButton, Qt.ControlModifier)
-            mouseClick(find(tab.line("r5"), "ruleWhen"), 5, 5, Qt.LeftButton, Qt.ShiftModifier)
-            compare(tab.chosen.map(r => r.id).join(","), "r2,r1,r4,preset:payment-refused-task,r5", "from r2 to r5, the row kept elsewhere passed")
+            mouseClick(find(tab.line("r4"), "ruleWhen"), 5, 5, Qt.LeftButton, Qt.ShiftModifier)
+            compare(tab.chosen.map(r => r.id).join(","), "r2,r5,r1,r4", "from r2 to r4, the row kept elsewhere passed")
             verify(!editor() || !editor().opened)
             tab.width = Qt.binding(() => root.width)
             waitForRendering(tab)

@@ -77,10 +77,12 @@ ColumnLayout {
     // A report computed in the app from an MCP request; never returned to the agent.
     property var privatePreview: null
     property var privatePreviewQueue: []
-    // The words searched for, the "when" and the action the rows are narrowed to ("" any).
+    // The words searched for, and the action the rows are narrowed to ("" any). What happens has no
+    // filter of its own: the sections are that filter, "Open only this one" its gesture.
     property string query: ""
-    property string whenFilter: ""
     property string thenFilter: ""
+    // Narrowed by words or by what it does: a section with no match is hidden, one with matches open.
+    readonly property bool narrowed: tab.query.trim() !== "" || tab.thenFilter !== ""
     // The column sorted by, and which way.
     property string sortKey: "when"
     property bool sortUp: true
@@ -104,24 +106,29 @@ ColumnLayout {
     readonly property var previewDialog: privatePreviewDialog
 
     // What happens and what is done, each once, for the filters: {id, name, available}.
-    readonly property var triggers: tab.distinct("whenKey", "when", "whenOrder")
     readonly property var actions: tab.distinct("thenKey", "thenName", "thenName")
     // The page's sections ({id, name, order, add, type}, `rulesView`'s, in their order), and which are
     // open on this device, by id: remembered there (`viewNumber("rules-open.<id>")`: 1 open, 2
     // closed), else open the first time when it holds a rule of yours (`settleSections`).
     readonly property var sectionsAll: (tab.view.sections || []).slice().sort((a, b) => a.order - b.order)
     property var opened: ({})
-    // The sections on the page: the first two always, a type's while it holds a row.
-    readonly property var sectionsShown: tab.sectionsAll.filter(s => s.id === "sioul" || s.id === "reach" || (tab.view.rows || []).some(r => r.section === s.id))
+    // The sections on the page: the first two always, a type's while it holds a row; while the
+    // words or the filter narrow the rows, those with a match alone.
+    readonly property var sectionsShown: tab.sectionsAll.filter(s => tab.narrowed ? tab.matching.some(r => r.section === s.id) : s.id === "sioul" || s.id === "reach" || (tab.view.rows || []).some(r => r.section === s.id))
     // The rows the words and the filters keep, whatever is open or closed.
     readonly property var matching: {
         const words = tab.folded(tab.query.trim())
-        return (tab.view.rows || []).filter(r => (tab.whenFilter === "" || r.whenKey === tab.whenFilter) && (tab.thenFilter === "" || r.thenKey === tab.thenFilter) && (words === "" || tab.folded([r.sentence, r.when, r.conditions, r.then, r.markText].join(" ")).includes(words)))
+        return (tab.view.rows || []).filter(r => (tab.thenFilter === "" || r.thenKey === tab.thenFilter) && (words === "" || tab.folded([r.sentence, r.when, r.conditions, r.then, r.markText].join(" ")).includes(words)))
+    }
+    // A section open now: while narrowed, whenever it holds a match (what was open comes back
+    // after); else as this device left it.
+    function isOpen(id) {
+        return tab.narrowed ? tab.matching.some(r => r.section === id) : tab.opened[id] === true
     }
     // The rows shown: those kept in the sections open, section by section, in the order chosen
     // inside each (the sections keep their order whatever column sorts).
     readonly property var shown: {
-        const kept = tab.matching.filter(r => tab.opened[r.section] === true)
+        const kept = tab.matching.filter(r => tab.isOpen(r.section))
         const key = tab.sortKey
         const way = tab.sortUp ? 1 : -1
         const text = (a, b) => String(a).localeCompare(String(b))
@@ -139,8 +146,9 @@ ColumnLayout {
                 return a.whenOrder - b.whenOrder
             }
         }
-        // Ties in what happens, then in the words: the same order every time.
-        return kept.slice().sort((a, b) => (a.sectionOrder - b.sectionOrder) || way * by(a, b) || a.whenOrder - b.whenOrder || text(a.conditions, b.conditions) || text(a.then, b.then) || text(a.id, b.id))
+        // Ties in what happens, then in what it does, then in its conditions (so that a project's
+        // mappings sit together, the project named once): the same order every time.
+        return kept.slice().sort((a, b) => (a.sectionOrder - b.sectionOrder) || way * by(a, b) || a.whenOrder - b.whenOrder || text(a.then, b.then) || text(a.conditions, b.conditions) || text(a.id, b.id))
     }
     // What the table draws, line by line: each section's head, then its rows shown while it is
     // open ({head: true, section} or {head: false, row, at: its place among the rows shown}).
@@ -148,7 +156,7 @@ ColumnLayout {
         const out = []
         for (const section of tab.sectionsShown) {
             out.push({ head: true, section: section })
-            if (tab.opened[section.id] !== true)
+            if (!tab.isOpen(section.id))
                 continue
             for (let i = 0; i < tab.shown.length; i++)
                 if (tab.shown[i].section === section.id)
@@ -193,6 +201,16 @@ ColumnLayout {
     }
     function openAll(open) {
         tab.setOpenMany(tab.sectionsAll.map(s => s.id), open)
+    }
+    // How many of a section's rules the words and the filter keep ("3 of 28"); -1 when nothing narrows.
+    function matchedIn(id) {
+        return tab.narrowed ? tab.matching.filter(r => r.section === id).length : -1
+    }
+    // The cell above a row's, in its section: its When and its Then are left empty when equal to it.
+    function above(index) {
+        const row = tab.shown[index]
+        const prev = tab.shown[index - 1]
+        return row && prev && prev.section === row.section ? prev : null
     }
     // A section's rules and those of them that are off, for its head.
     function countIn(id) {
@@ -247,6 +265,7 @@ ColumnLayout {
         tab.answered = true
         tab.settleSections()
         tab.findProject()
+        tab.findSection()
         if (tab.editor && tab.editor.opened && tab.editor.row)
             tab.editor.row = (tab.view.rows || []).find(r => r.id === tab.editor.row.id) || tab.editor.row
     }
@@ -471,14 +490,25 @@ ColumnLayout {
         tab.edit(copy)
     }
 
-    // A door from elsewhere: the rows narrowed to what happens (`when`, "" any) and to a few
-    // words, or to one project's rules by its id (`project`), its name searched for once known.
+    // A door from elsewhere: a section opened and brought into view (`section`, "" none; nothing
+    // else closed), a few words searched for, or one project's rules by its id (`project`), its
+    // name searched for once known.
     property string askedProject: ""
-    function showDoor(when, words, project) {
-        tab.whenFilter = when || ""
+    property string askedSection: ""
+    function showDoor(section, words, project) {
+        tab.askedSection = section || ""
         tab.askedProject = project || ""
         tab.search(words || "")
         tab.findProject()
+        tab.findSection()
+    }
+    function findSection() {
+        if (tab.askedSection === "" || !(tab.view.sections || []).some(s => s.id === tab.askedSection))
+            return
+        const id = tab.askedSection
+        tab.askedSection = ""
+        tab.setOpen(id, true)
+        Qt.callLater(() => tab.reveal(rowsRepeater.itemAt(tab.lines.findIndex(l => l.head && l.section.id === id))))
     }
     function search(words) {
         tab.query = words
@@ -706,14 +736,14 @@ ColumnLayout {
             Keys.onDownPressed: table.enter()
         }
         RuleCombo {
-            objectName: "rulesFilterWhen"
+            objectName: "rulesFilterThen"
             sioul: tab.sioul
             theme: tab.theme
             width: tab.narrow ? tab.width : implicitWidth
-            things: [{ id: "", name: tab.sioul.text("rules-filter-any-when"), available: true }].concat(tab.triggers)
-            chosen: tab.whenFilter
-            Accessible.name: tab.sioul.text("rules-filter-when")
-            onPicked: id => tab.whenFilter = id
+            things: [{ id: "", name: tab.sioul.text("rules-filter-any-then"), available: true }].concat(tab.actions)
+            chosen: tab.thenFilter
+            Accessible.name: tab.sioul.text("rules-filter-then")
+            onPicked: id => tab.thenFilter = id
         }
         // Every section open, or every one closed: two flat links.
         Row {
@@ -741,16 +771,6 @@ ColumnLayout {
                 text: tab.sioul.text("rules-close-all")
                 onActivated: tab.openAll(false)
             }
-        }
-        RuleCombo {
-            objectName: "rulesFilterThen"
-            sioul: tab.sioul
-            theme: tab.theme
-            width: tab.narrow ? tab.width : implicitWidth
-            things: [{ id: "", name: tab.sioul.text("rules-filter-any-then"), available: true }].concat(tab.actions)
-            chosen: tab.thenFilter
-            Accessible.name: tab.sioul.text("rules-filter-then")
-            onPicked: id => tab.thenFilter = id
         }
     }
 
@@ -1160,9 +1180,10 @@ ColumnLayout {
                         theme: tab.theme
                         narrow: tab.narrow
                         section: entry.isHead ? entry.modelData.section : ({ id: "", name: "" })
-                        open: entry.isHead && tab.opened[entry.modelData.section.id] === true
+                        open: entry.isHead && tab.isOpen(entry.modelData.section.id)
                         count: entry.isHead ? tab.countIn(entry.modelData.section.id) : 0
                         off: entry.isHead ? tab.offIn(entry.modelData.section.id) : 0
+                        matched: entry.isHead ? tab.matchedIn(entry.modelData.section.id) : -1
                         current: entry.isHead && table.head === entry.modelData.section.id && table.activeFocus
                         onToggled: {
                             table.head = sectionHead.section.id
@@ -1180,6 +1201,7 @@ ColumnLayout {
 
                     Rectangle {
                         id: line
+                        objectName: "ruleLine"
 
                         readonly property var row: entry.isHead ? ({}) : entry.modelData.row
                         // Its place among the rows shown.
@@ -1187,6 +1209,13 @@ ColumnLayout {
                         readonly property bool isCurrent: table.head === "" && table.current === line.index
                         readonly property bool on: line.row.on !== false
                         readonly property bool chosen: tab.selected[line.row.id] === true
+                        // The row above in its section: its When and its Then are not said again, unless
+                        // the keyboard or the pointer is on this row (a screen reader always hears the
+                        // whole sentence, below).
+                        readonly property var above: entry.isHead ? null : tab.above(line.index)
+                        readonly property bool whole: (line.isCurrent && table.activeFocus) || hover.hovered
+                        readonly property string whenText: !line.whole && line.above !== null && line.above.when === line.row.when ? "" : line.row.when || ""
+                        readonly property string thenText: !line.whole && line.above !== null && line.above.then === line.row.then ? "" : line.row.then || ""
 
                         visible: !entry.isHead
                         Layout.fillWidth: true
@@ -1300,7 +1329,7 @@ ColumnLayout {
                                     objectName: "ruleWhen"
                                     Layout.preferredWidth: tab.widthOf("when")
                                     Layout.alignment: Qt.AlignTop
-                                    text: line.row.when
+                                    text: line.whenText
                                     textFormat: Text.PlainText
                                     wrapMode: Text.Wrap
                                     color: line.on ? tab.theme.text : tab.theme.muted
@@ -1318,7 +1347,7 @@ ColumnLayout {
                                     objectName: "ruleThen"
                                     Layout.preferredWidth: tab.widthOf("then")
                                     Layout.alignment: Qt.AlignTop
-                                    text: line.row.then
+                                    text: line.thenText
                                     textFormat: Text.PlainText
                                     wrapMode: Text.Wrap
                                     color: line.on ? tab.theme.text : tab.theme.muted
@@ -1386,14 +1415,17 @@ ColumnLayout {
                                     Layout.preferredWidth: 0
                                     spacing: 2
 
+                                    // What happens, said once above the rows that share it.
                                     RowLayout {
+                                        visible: line.whenText !== ""
                                         Layout.fillWidth: true
                                         spacing: tab.theme.labelGap
 
                                         Label {
+                                            objectName: "ruleWhenNarrow"
                                             Layout.fillWidth: true
                                             Layout.preferredWidth: 0
-                                            text: line.row.when
+                                            text: line.whenText
                                             textFormat: Text.PlainText
                                             wrapMode: Text.Wrap
                                             font.weight: Font.DemiBold
@@ -1409,15 +1441,32 @@ ColumnLayout {
                                             Accessible.name: line.row.markText || ""
                                         }
                                     }
-                                    Label {
-                                        objectName: "ruleWords"
+                                    RowLayout {
                                         Layout.fillWidth: true
-                                        text: (line.row.conditions ? line.row.conditions + " → " : "") + line.row.then
-                                        textFormat: Text.PlainText
-                                        wrapMode: Text.Wrap
-                                        font.pixelSize: 13
-                                        lineHeight: 1.15
-                                        color: line.on ? tab.theme.text : tab.theme.muted
+                                        spacing: tab.theme.labelGap
+
+                                        Label {
+                                            objectName: "ruleWords"
+                                            Layout.fillWidth: true
+                                            Layout.preferredWidth: 0
+                                            // What it does left out when the row above does the same.
+                                            text: line.thenText === "" ? line.row.conditions || "—" : (line.row.conditions ? line.row.conditions + " → " : "") + line.thenText
+                                            textFormat: Text.PlainText
+                                            wrapMode: Text.Wrap
+                                            font.pixelSize: 13
+                                            lineHeight: 1.15
+                                            color: line.on ? tab.theme.text : tab.theme.muted
+                                        }
+                                        // The mark, here when what happens is not said again above.
+                                        Label {
+                                            objectName: "ruleMarkWords"
+                                            visible: line.whenText === "" && text !== ""
+                                            Layout.alignment: Qt.AlignTop
+                                            text: tab.glyph(line.row.mark)
+                                            textFormat: Text.PlainText
+                                            color: line.row.mark === "twin" ? tab.theme.warm : tab.theme.accent
+                                            Accessible.ignored: true
+                                        }
                                     }
                                 }
                             }
