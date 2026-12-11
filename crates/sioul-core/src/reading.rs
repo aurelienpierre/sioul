@@ -90,8 +90,10 @@ pub struct Pictures {
     /// Pictures of the network brought on request, by their address as the
     /// message writes it.
     pub fetched: HashMap<String, Vec<u8>>,
-    /// The network's pictures not brought, as found (`Html::remote`).
+    /// The network's pictures not brought, as found (`Html::remote`), each
+    /// once (`counted`), `MOST_COUNTED` at most.
     remote: Vec<String>,
+    counted: HashSet<String>,
     /// What the message's pictures wrote so far, every written one counted,
     /// however many times one source is named: pictures, bytes, pixels
     /// (`MOST_PICTURES`, `MOST_PICTURE_BYTES`, `MOST_PIXELS`).
@@ -110,6 +112,8 @@ pub const MOST_PICTURES: usize = 48;
 pub const MOST_PICTURE_BYTES: usize = 32 * 1024 * 1024;
 pub const LARGEST_SIDE: u32 = 4096;
 pub const MOST_PIXELS: u64 = 32 * 1024 * 1024;
+/// The network's pictures counted for the line that offers them, at most.
+pub const MOST_COUNTED: usize = 1000;
 
 impl Pictures {
     /// No picture shown: a message's text alone.
@@ -414,7 +418,7 @@ fn picture(tag: &str, pictures: &mut Pictures) -> Option<String> {
     let lower = src.to_ascii_lowercase();
     let network = lower.starts_with("http:") || lower.starts_with("https:");
     if network && !(pictures.shown && pictures.fetched.contains_key(src)) {
-        if !pictures.remote.iter().any(|r| r == src) {
+        if pictures.counted.len() < MOST_COUNTED && pictures.counted.insert(src.to_string()) {
             pictures.remote.push(src.to_string());
         }
         return None;
@@ -1373,6 +1377,9 @@ mod tests {
         let mut pictures = Pictures { shown: true, ..Pictures::default() };
         let long = format!("<img src=\"data:image/png;base64,{}\">", "A".repeat(LARGEST_PICTURE / 3 * 4 + 400));
         assert!(!safe_html_with(&long, &mut pictures).main.contains("<img"));
+        // The network's pictures, counted once each and `MOST_COUNTED` at most.
+        let counted = safe_html(&(0..1500).map(|n| format!("<img src=\"https://t.example.org/{n}.png\"><img src=\"https://t.example.org/{n}.png\">")).collect::<String>());
+        assert_eq!(counted.remote.len(), MOST_COUNTED);
     }
 
     #[test]
