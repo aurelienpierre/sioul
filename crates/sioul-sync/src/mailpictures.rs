@@ -10,7 +10,11 @@
 //! nobody on the network sees which pictures a message holds), with no
 //! cookie, no referrer and nothing of the message, a few at once. Only a PNG,
 //! a JPEG, a GIF or a WebP of up to 8 MB is kept, in memory: nothing is
-//! written to disk.
+//! written to disk. Only the public web is asked (review S4): never an
+//! address written as numbers, a name of your network (`.local`, `.lan`…),
+//! a name without a dot, an address carrying a user or a password, nor a
+//! name that resolves to a device of your network, checked after the name
+//! is resolved and again at each redirect, which are followed one by one.
 
 use std::collections::HashMap;
 use std::sync::Mutex;
@@ -26,10 +30,28 @@ const AT_ONCE: usize = 6;
 /// The words a browser sends: a picture server learns no program's name.
 const AGENT: &str = "Mozilla/5.0 (X11; Linux x86_64; rv:128.0) Gecko/20100101 Firefox/128.0";
 
-/// HTTPS only, redirects included: a picture cannot send Sioul to a plain
-/// address, nor to a device of your network (a router's page has no certificate to show).
+/// Redirects followed for one picture, at most.
+const REDIRECTS: usize = 5;
+
+/// HTTPS only; every name resolved to public addresses alone
+/// (`stalls::public_agent`, which also stops a name answering otherwise a
+/// second time); redirects followed here, one at a time (`allowed`).
 fn agent() -> ureq::Agent {
-    ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(20))).http_status_as_error(false).https_only(true).build().into()
+    let config = ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(20))).http_status_as_error(false).https_only(true).max_redirects(0).build();
+    crate::stalls::public_agent(config)
+}
+
+/// An address a picture may be asked at: HTTPS, no user nor password, a
+/// public name (`favicon::public_name`): no address written as numbers, no
+/// name of a local network, no name without a dot.
+fn allowed(url: &str) -> bool {
+    let Some(rest) = url.get(..8).filter(|s| s.eq_ignore_ascii_case("https://")).map(|_| &url[8..]) else { return false };
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
+    if authority.is_empty() || authority.contains('@') || authority.contains('\\') {
+        return false;
+    }
+    let host = if authority.starts_with('[') { authority } else { authority.split(':').next().unwrap_or("") };
+    crate::favicon::public_name(host)
 }
 
 /// The address asked: a plain `http:` one over HTTPS.
@@ -46,8 +68,22 @@ fn asked(url: &str) -> Option<String> {
 
 /// One picture's bytes, when it is one of the four kinds and not too large.
 fn one(agent: &ureq::Agent, url: &str, left: &AtomicUsize) -> Option<Vec<u8>> {
-    let address = asked(url)?;
-    let mut answer = agent.get(&address).header("User-Agent", AGENT).header("Accept", "image/png,image/jpeg,image/gif,image/webp;q=0.9,*/*;q=0.1").call().ok()?;
+    let mut address = asked(url)?;
+    let mut steps = 0;
+    let mut answer = loop {
+        if !allowed(&address) {
+            return None;
+        }
+        let answer = agent.get(&address).header("User-Agent", AGENT).header("Accept", "image/png,image/jpeg,image/gif,image/webp;q=0.9,*/*;q=0.1").call().ok()?;
+        let location = answer.headers().get("location").and_then(|v| v.to_str().ok()).map(str::to_string);
+        match location {
+            Some(to) if answer.status().is_redirection() && steps < REDIRECTS => {
+                address = crate::favicon::join(&address, &to);
+                steps += 1;
+            }
+            _ => break answer,
+        }
+    };
     if !answer.status().is_success() {
         return None;
     }
@@ -95,6 +131,31 @@ mod tests {
         assert_eq!(asked("HTTPS://news.example.org/a.png").as_deref(), Some("HTTPS://news.example.org/a.png"));
         assert_eq!(asked("ftp://news.example.org/a.png"), None);
         assert_eq!(asked("cid:logo@example.org"), None);
+    }
+
+    /// Only the public web (review S4).
+    #[test]
+    fn only_the_public_web_is_asked() {
+        assert!(allowed("https://news.example.org/a.png"));
+        assert!(allowed("HTTPS://cdn.example.com:8443/a.png?x=1"));
+        for refused in [
+            "http://news.example.org/a.png",
+            "https://192.168.1.10/a.png",
+            "https://127.0.0.1:6379/",
+            "https://[::1]:631/",
+            "https://8.8.8.8/a.png",
+            "https://printer.local/a.png",
+            "https://nas.lan/a.png",
+            "https://box.home.arpa/a.png",
+            "https://intranet/a.png",
+            "https://user:pass@news.example.org/a.png",
+            "https://news.example.org@evil.example.com/a.png",
+            "https:///a.png",
+        ] {
+            assert!(!allowed(refused), "{refused}");
+        }
+        // An address of this device is never reached.
+        assert!(fetch(&["https://127.0.0.1/a.png".to_string(), "http://localhost/a.png".to_string()]).is_empty());
     }
 
     #[test]

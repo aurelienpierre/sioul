@@ -119,7 +119,7 @@ impl Web for Net {
 
 /// A host's name that may stand for a public site: with a dot, not an
 /// address, not a name kept for a local network.
-fn public_name(host: &str) -> bool {
+pub(crate) fn public_name(host: &str) -> bool {
     let host = host.trim_end_matches('.').to_ascii_lowercase();
     host.contains('.')
         && host.parse::<std::net::IpAddr>().is_err()
@@ -246,7 +246,7 @@ fn named_icons(html: &str) -> Vec<String> {
 }
 
 /// `href` read from the page at `base`.
-fn join(base: &str, href: &str) -> String {
+pub(crate) fn join(base: &str, href: &str) -> String {
     let href = href.trim().replace("&amp;", "&");
     if href.starts_with("https://") || href.starts_with("http://") {
         return href;
