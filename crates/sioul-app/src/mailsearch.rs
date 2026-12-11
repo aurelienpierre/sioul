@@ -278,7 +278,7 @@ fn with_faces(shared: &Shared, mut rows: Vec<Row>) -> Vec<Row> {
     for row in &mut rows {
         let asks = crate::faces::asks(&row.item.spam, row.item.trust_level, false, row.role);
         let item = &mut row.item;
-        item.face = crate::faces::row_picture(shared, &faces, &item.address, asks);
+        item.face = crate::faces::row_picture(shared, &faces, &item.address, asks, &item.key, item.trust_level);
         item.undelivered = undelivered.get(&item.uri).cloned().unwrap_or_default();
     }
     rows

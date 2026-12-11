@@ -15,10 +15,18 @@
 //! says what is missing; the window's side fetches it, off its thread, over
 //! the networks Mail's settings allow.
 //!
-//! A site's icon is asked of the root of the sender's registrable domain
-//! (`https://<domain>/`), once a week per domain, whoever wrote: nothing of
-//! a message is in the request, neither the address nor when it came, so the
-//! site learns nothing of the mail. Spam, forged and hostile mail, and mail
+//! A site's icon is asked of the sender's own host, then of its registrable
+//! domain (`sioul_sync::favicon::fetch_domain`: each with and without
+//! `www.`), once a week per domain, whoever wrote: nothing of a message is
+//! in the request, neither the address nor when it came, so the site
+//! learns nothing of the mail. A provider millions share gives no icon for
+//! the people who write from it, but does for its own service mail (an
+//! address holding an automatic sender's word, `noreply@` and the like).
+//! When neither has a site that gives an icon, the site the message's own
+//! links point to stands for it (`linked_domain`): a sender whose mail is
+//! verified only, never a link shortener, a click tracker or a social
+//! network, never another brand's site. That choice is kept per sender's
+//! domain (`site_mark`), so the next message needs no guess. Spam, forged and hostile mail, and mail
 //! in a Junk or Trash folder, ask nothing (the window's `faces::asks`), so
 //! that Sioul never fetches from a spammer's host. On a sealed profile the
 //! `faces` folder is sealed like the rest (the hashes and the domains in
@@ -76,25 +84,167 @@ pub fn gravatar_url(hash: &str) -> String {
 /// The site an address's domain stands for, for its icon: its registrable
 /// domain, none for a mail provider whose domain millions share (their
 /// icon would say nothing of the person), nor for an address without one.
-pub fn icon_domain(address: &str, shared: &[String]) -> Option<String> {
-    icon_domains(address, shared).pop()
+/// `automatic`: the automatic senders' words (`words::SenderWords::automatic`),
+/// with which a shared provider's own service mail still has its icon.
+pub fn icon_domain(address: &str, shared: &[String], automatic: &[String]) -> Option<String> {
+    icon_domains(address, shared, automatic).pop()
 }
 
 /// The sites asked for an address's icon, in order: its own host first
 /// (`notifications.example.com`, "www." left out), then its registrable
 /// domain (`example.com`) when the host has none; one name when both are the
-/// same. None for a shared provider's domain, nor for an address without one.
-pub fn icon_domains(address: &str, shared: &[String]) -> Vec<String> {
-    let Some(host) = normal(address).rsplit_once('@').map(|(_, d)| d.trim_end_matches('.').to_string()) else {
+/// same. None for an address without one, nor for a person at a shared
+/// provider's domain; the provider's own service mail (`noreply@`, an
+/// address holding one of the `automatic` words) has the provider's icon.
+pub fn icon_domains(address: &str, shared: &[String], automatic: &[String]) -> Vec<String> {
+    let Some((local, host)) = normal(address).rsplit_once('@').map(|(l, d)| (l.to_string(), d.trim_end_matches('.').to_string())) else {
         return Vec::new();
     };
     let host = host.strip_prefix("www.").unwrap_or(&host).to_string();
     let domain = crate::spam::tokenize::registrable(&host);
-    let plain = |d: &str| !d.is_empty() && d.contains('.') && d.chars().all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '-');
-    if !plain(&domain) || !plain(&host) || shared.iter().any(|s| s.eq_ignore_ascii_case(&domain)) {
+    if !plain_name(&domain) || !plain_name(&host) {
+        return Vec::new();
+    }
+    if shared.iter().any(|s| s.eq_ignore_ascii_case(&domain)) && !service_mail(&local, automatic) {
         return Vec::new();
     }
     if host == domain { vec![domain] } else { vec![host, domain] }
+}
+
+/// A name that may be a site's: with a dot, letters, digits, dots and hyphens alone.
+fn plain_name(name: &str) -> bool {
+    !name.is_empty() && name.contains('.') && name.parse::<std::net::IpAddr>().is_err() && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '-')
+}
+
+/// Whether an address's local part is a service's, not a person's: it holds
+/// one of the automatic senders' words, folded (`noreply`, `ne-pas-repondre`).
+fn service_mail(local: &str, automatic: &[String]) -> bool {
+    let local = crate::words::folded(local);
+    automatic.iter().map(|w| crate::words::folded(w)).any(|w| !w.is_empty() && local.contains(&w))
+}
+
+/// Hosts a message's links pass through that stand for no sender's site:
+/// link shorteners, click trackers and mail senders' hosts, social networks,
+/// stores and the web's common furniture. Their registrable domains.
+const NOT_A_SITE: &[&str] = &[
+    // Link shorteners.
+    "bit.ly", "t.co", "tinyurl.com", "goo.gl", "ow.ly", "buff.ly", "lnkd.in", "is.gd", "rebrand.ly", "t.ly", "cutt.ly", "shorturl.at", "tiny.cc", "s.id", "urlz.fr",
+    // Click trackers, mailing services, safe-link wrappers.
+    "list-manage.com", "mailchi.mp", "mcusercontent.com", "mailchimp.com", "sendgrid.net", "sendgrid.com", "mandrillapp.com", "mailgun.org", "mailgun.net", "sparkpostmail.com",
+    "exacttarget.com", "exct.net", "rs6.net", "hubspotlinks.com", "hubspotemail.net", "hs-sites.com", "hubspot.com", "aweber.com", "sendinblue.com", "brevo.com", "sendibt2.com",
+    "sendibt3.com", "sendibm1.com", "sendibm2.com", "mjt.lu", "mailjet.com", "createsend.com", "createsend1.com", "cmail19.com", "cmail20.com", "awstrack.me", "amazonses.com",
+    "sailthru.com", "klaviyo.com", "klclick.com", "klclick1.com", "klclick2.com", "mlsend.com", "mailerlite.com", "emltrk.com", "doubleclick.net", "google-analytics.com",
+    "urldefense.com", "proofpoint.com", "mimecast.com", "safelinks.protection.outlook.com", "selligent.com", "slgnt.eu", "emsecure.net", "neolane.net", "messagegears.net",
+    "responsys.net", "e-i.com", "mailinblue.com", "substack.com", "beehiiv.com", "convertkit.com", "ck.page", "constantcontact.com", "campaign-archive.com", "eepurl.com",
+    // Hosting and the web's furniture.
+    "cloudfront.net", "amazonaws.com", "azureedge.net", "akamaized.net", "googleusercontent.com", "googleapis.com", "gstatic.com", "w3.org", "schema.org",
+    // Social networks, stores and maps: a footer's links, not the sender's site.
+    "facebook.com", "fb.com", "fb.me", "twitter.com", "x.com", "instagram.com", "linkedin.com", "youtube.com", "youtu.be", "tiktok.com", "pinterest.com", "pinterest.fr",
+    "snapchat.com", "whatsapp.com", "wa.me", "telegram.org", "t.me", "mastodon.social", "threads.net", "bsky.app", "apple.com", "google.com", "microsoft.com", "app.link",
+    "onelink.me", "adjust.com",
+];
+
+/// The site a message's own links point to most, by its registrable
+/// domain, to stand for a sender whose domain gives no icon: the HTML's
+/// `<a href>`, else the text's addresses. Never the sender's own domain
+/// (asked already), a shared provider's, one of `NOT_A_SITE`, nor a brand's
+/// site when the sender is not that brand (`brands`, `words::BrandWords`): a
+/// message linking to a bank's site does not get the bank's icon.
+pub fn linked_domain(raw: &[u8], sender: &str, shared: &[String], brands: &crate::words::Named) -> Option<String> {
+    let message = mail_parser::MessageParser::default().parse(raw)?;
+    let from = crate::spam::tokenize::registrable(normal(sender).rsplit_once('@')?.1);
+    let mut urls = message.body_html(0).map(|html| anchors(&html)).unwrap_or_default();
+    if urls.is_empty() {
+        urls = message.body_text(0).map(|text| bare_urls(&text)).unwrap_or_default();
+    }
+    let brand_of = |domain: &str| brands.iter().filter(|(_, domains)| domains.iter().any(|d| d.eq_ignore_ascii_case(domain))).map(|(name, _)| name.as_str()).collect::<Vec<_>>();
+    let senders_brands = brand_of(&from);
+    let mut counted: Vec<(String, usize)> = Vec::new();
+    for url in urls {
+        let host = url.split("://").nth(1).unwrap_or("").split(['/', '?', '#']).next().unwrap_or("").rsplit('@').next().unwrap_or("").split(':').next().unwrap_or("").to_ascii_lowercase();
+        let domain = crate::spam::tokenize::registrable(&host);
+        if !plain_name(&domain) || domain == from || NOT_A_SITE.iter().any(|n| domain == *n || host == *n) || shared.iter().any(|s| s.eq_ignore_ascii_case(&domain)) {
+            continue;
+        }
+        let theirs = brand_of(&domain);
+        if !theirs.is_empty() && !theirs.iter().any(|b| senders_brands.contains(b)) {
+            continue;
+        }
+        match counted.iter_mut().find(|(d, _)| *d == domain) {
+            Some((_, n)) => *n += 1,
+            None => counted.push((domain, 1)),
+        }
+    }
+    // The most frequent; the first met among equals.
+    let most = counted.iter().map(|(_, n)| *n).max()?;
+    counted.into_iter().find(|(_, n)| *n == most).map(|(d, _)| d)
+}
+
+/// The web addresses of an HTML body's links (`<a href>`).
+fn anchors(html: &str) -> Vec<String> {
+    let lower = html.to_ascii_lowercase();
+    let mut found = Vec::new();
+    let mut from = 0;
+    while let Some(at) = lower[from..].find("<a").map(|i| i + from) {
+        from = at + 2;
+        if !lower[from..].starts_with(|c: char| c.is_ascii_whitespace()) {
+            continue;
+        }
+        let end = lower[from..].find('>').map_or(lower.len(), |e| from + e);
+        let tag = &lower[from..end];
+        from = end;
+        let Some(at) = tag.find("href").filter(|i| *i > 0 && tag.as_bytes()[i - 1].is_ascii_whitespace()) else { continue };
+        let value = tag[at + 4..].trim_start();
+        let Some(value) = value.strip_prefix('=').map(str::trim_start) else { continue };
+        let value = match value.chars().next() {
+            Some(q @ ('"' | '\'')) => value[1..].split(q).next().unwrap_or(""),
+            _ => value.split(|c: char| c.is_whitespace()).next().unwrap_or(""),
+        };
+        let value = value.trim();
+        if value.starts_with("https://") || value.starts_with("http://") {
+            found.push(value.to_string());
+        }
+    }
+    found
+}
+
+/// The web addresses written in a text.
+fn bare_urls(text: &str) -> Vec<String> {
+    text.split(|c: char| c.is_whitespace() || matches!(c, '<' | '>' | '"' | '\'' | '(' | ')' | '[' | ']'))
+        .filter_map(|word| word.find("http").map(|i| &word[i..]))
+        .filter(|word| word.starts_with("https://") || word.starts_with("http://"))
+        .map(str::to_string)
+        .collect()
+}
+
+/// Where the site chosen from a message's links for a sender's domain is
+/// kept (`linked_domain`): the site's name; empty when the links named none,
+/// believed `NONE_FRESH`.
+pub fn site_mark(folder: &Path, domain: &str) -> PathBuf {
+    folder.join(format!("{domain}.site"))
+}
+
+/// The site kept for a sender's domain: `Some(Some(site))` once chosen,
+/// `Some(None)` when its links named none lately, `None` when not asked yet.
+pub fn linked_site(folder: &Path, domain: &str) -> Option<Option<String>> {
+    let mark = site_mark(folder, domain);
+    if !mark.present_file() {
+        return None;
+    }
+    let site = crate::files::read(&mark).ok().map(|b| String::from_utf8_lossy(&b).trim().to_string()).unwrap_or_default();
+    if plain_name(&site) {
+        Some(Some(site))
+    } else if older_than(&mark, NONE_FRESH) {
+        None
+    } else {
+        Some(None)
+    }
+}
+
+/// The site chosen from a message's links for a sender's domain, kept; `None`: its links named none.
+pub fn note_site(folder: &Path, domain: &str, site: Option<&str>) {
+    let _ = crate::files::create_dir_all(folder);
+    let _ = crate::files::write(site_mark(folder, domain), site.unwrap_or_default().as_bytes());
 }
 
 /// What is still to ask for an address, in the order pictures are chosen.
@@ -102,8 +252,13 @@ pub fn icon_domains(address: &str, shared: &[String]) -> Vec<String> {
 pub enum Wanted {
     /// Its picture on Gravatar, by its hash.
     Gravatar(String),
-    /// Its domain's icon, asked of `https://<domain>/`, once a week per domain.
+    /// Its domain's icon, asked of the domain's site, once a week per domain
+    /// (`sioul_sync::favicon::fetch_domain`).
     Icon(String),
+    /// Neither its host nor its registrable domain (this one) gave an icon:
+    /// the site its message's links point to is asked (`linked_domain`),
+    /// for a verified sender's message only.
+    Links(String),
 }
 
 /// What is known of the people's pictures: their contacts' photos, and the
@@ -120,6 +275,12 @@ pub struct Faces {
     pub gravatar: bool,
     /// The mail providers millions share (`words::BrandWords::shared`).
     pub shared: Vec<String>,
+    /// The automatic senders' words (`words::SenderWords::automatic`): a
+    /// shared provider's own service mail has its icon (`icon_domains`).
+    pub automatic: Vec<String>,
+    /// The brands and their domains (`words::BrandWords::brands`): no sender
+    /// gets another brand's icon from its links (`linked_domain`).
+    pub brands: crate::words::Named,
     /// The pictures of a sealed profile as `data:` URLs, by file, read once.
     pub shown: Arc<Mutex<BTreeMap<PathBuf, String>>>,
 }
@@ -138,7 +299,22 @@ impl Faces {
                 }
             }
         }
-        Faces { photos, numbers, folder: folder(), gravatar, shared, shown: Arc::default() }
+        Faces { photos, numbers, folder: folder(), gravatar, shared, shown: Arc::default(), ..Faces::default() }
+    }
+
+    /// The same, knowing the automatic senders' words and the brands' domains (`words::Words`).
+    pub fn with_words(self, words: &crate::words::Words) -> Faces {
+        Faces { automatic: words.senders.automatic.clone(), brands: words.brands.brands.clone(), ..self }
+    }
+
+    /// The sites asked for `address`'s icon (`icon_domains`), as these words say.
+    pub fn domains(&self, address: &str) -> Vec<String> {
+        icon_domains(address, &self.shared, &self.automatic)
+    }
+
+    /// The site its message's links chose for `address`'s domain, if any (`linked_site`).
+    fn linked(&self, address: &str) -> Option<String> {
+        self.domains(address).pop().and_then(|domain| linked_site(&self.folder, &domain)).flatten()
     }
 
     /// A kept picture as the window shows it: its file's URL, or on a sealed
@@ -179,7 +355,7 @@ impl Faces {
         {
             return self.url_of(&kept);
         }
-        icon_domains(&address, &self.shared).iter().find_map(|d| kept(&self.folder, d)).map(|p| self.url_of(&p)).unwrap_or_default()
+        self.domains(&address).into_iter().chain(self.linked(&address)).find_map(|d| kept(&self.folder, &d)).map(|p| self.url_of(&p)).unwrap_or_default()
     }
 
     /// What to ask the web for `address`, first what would be shown first;
@@ -200,15 +376,30 @@ impl Faces {
         }
         // The sender's own host first, then its registrable domain when the
         // host has none: the first one kept or not yet asked decides.
-        for domain in icon_domains(&address, &self.shared) {
-            match kept(&self.folder, &domain) {
-                Some(path) if !older_than(&path, ICON_FRESH) => return None,
-                Some(_) => return Some(Wanted::Icon(domain)),
-                None if !said_none(&self.folder, &domain) => return Some(Wanted::Icon(domain)),
-                None => {}
+        let domains = self.domains(&address);
+        for domain in &domains {
+            if let Some(wanted) = self.icon_wanted(domain) {
+                return wanted;
             }
         }
-        None
+        // Neither gave an icon: the site its links point to, chosen once.
+        let domain = domains.last()?;
+        match linked_site(&self.folder, domain) {
+            None => Some(Wanted::Links(domain.clone())),
+            Some(Some(site)) => self.icon_wanted(&site).flatten(),
+            Some(None) => None,
+        }
+    }
+
+    /// For one site: `Some(None)` when its icon is kept and fresh, nothing to
+    /// ask; `Some(Some(Icon))` to ask it; `None` when it said lately it has none.
+    fn icon_wanted(&self, domain: &str) -> Option<Option<Wanted>> {
+        match kept(&self.folder, domain) {
+            Some(path) if !older_than(&path, ICON_FRESH) => Some(None),
+            Some(_) => Some(Some(Wanted::Icon(domain.to_string()))),
+            None if !said_none(&self.folder, domain) => Some(Some(Wanted::Icon(domain.to_string()))),
+            None => None,
+        }
     }
 }
 
@@ -239,10 +430,12 @@ pub fn said_none(folder: &Path, name: &str) -> bool {
 
 /// The mark kept when the web said `name` has no picture.
 pub fn none_mark(folder: &Path, name: &str) -> PathBuf {
-    // ".none2" since 10 December 2026: the icons' search then learned to follow a
-    // refusing page's redirects and to try a sender's own host first, so every
-    // "none" written before (".none") is asked again, once.
-    folder.join(format!("{name}.none2"))
+    // ".none3" since 11 December 2026: the icons' search then learned to read
+    // an HTML answer as a page, to try "www." and plain HTTP, and a shared
+    // provider's own service mail got its icon, so every "none" written
+    // before (".none", ".none2") is asked again, once. (".none2" came on
+    // 10 December, when it learned to follow a refusing page's redirects.)
+    folder.join(format!("{name}.none3"))
 }
 
 fn older_than(path: &Path, age: Duration) -> bool {
@@ -267,12 +460,91 @@ mod tests {
     #[test]
     fn a_domain_s_icon_only_for_its_own_people() {
         let shared = vec!["gmail.com".to_string(), "orange.fr".to_string()];
-        assert_eq!(icon_domain("jane@gmail.com", &shared), None);
-        assert_eq!(icon_domain("Jane@Orange.FR", &shared), None);
-        assert_eq!(icon_domain("billing@mail.example.org", &shared).as_deref(), Some("example.org"));
-        assert_eq!(icon_domain("x@impots.gouv.fr", &shared).as_deref(), Some("impots.gouv.fr"));
-        assert_eq!(icon_domain("nobody", &shared), None);
-        assert_eq!(icon_domain("x@localhost", &shared), None);
+        let automatic = vec!["noreply".to_string(), "ne-pas-repondre".to_string()];
+        assert_eq!(icon_domain("jane@gmail.com", &shared, &automatic), None);
+        assert_eq!(icon_domain("Jane@Orange.FR", &shared, &automatic), None);
+        assert_eq!(icon_domain("billing@mail.example.org", &shared, &automatic).as_deref(), Some("example.org"));
+        assert_eq!(icon_domain("x@impots.gouv.fr", &shared, &automatic).as_deref(), Some("impots.gouv.fr"));
+        assert_eq!(icon_domain("nobody", &shared, &automatic), None);
+        assert_eq!(icon_domain("x@localhost", &shared, &automatic), None);
+        assert_eq!(icon_domain("x@192.168.1.1", &shared, &automatic), None);
+    }
+
+    /// A shared provider's own service mail (a no-reply address there) has
+    /// the provider's icon; a person writing from the provider has none.
+    #[test]
+    fn a_shared_provider_s_own_mail_has_its_icon() {
+        let shared = vec!["mail-cloud.example".to_string()];
+        let automatic = vec!["noreply".to_string(), "ne-pas-repondre".to_string()];
+        assert_eq!(icon_domains("noreply@mail-cloud.example", &shared, &automatic), ["mail-cloud.example"]);
+        assert_eq!(icon_domains("NE-PAS-REPONDRE@mail-cloud.example", &shared, &automatic), ["mail-cloud.example"]);
+        assert!(icon_domains("jane@mail-cloud.example", &shared, &automatic).is_empty(), "a person there: no icon");
+        assert!(icon_domains("noreply@mail-cloud.example", &shared, &[]).is_empty(), "no automatic words, none either");
+        let faces = Faces { shared, automatic, ..Faces::default() };
+        assert_eq!(faces.domains("no-reply-noreply@mail-cloud.example"), ["mail-cloud.example"]);
+    }
+
+    fn message(html: &str, text: &str) -> Vec<u8> {
+        let mut raw = String::from("From: News <news@info.mutual-one.example>\r\nTo: you@example.org\r\nSubject: Hello\r\nMIME-Version: 1.0\r\n");
+        if html.is_empty() {
+            raw.push_str(&format!("Content-Type: text/plain; charset=utf-8\r\n\r\n{text}\r\n"));
+        } else {
+            raw.push_str(&format!("Content-Type: text/html; charset=utf-8\r\n\r\n{html}\r\n"));
+        }
+        raw.into_bytes()
+    }
+
+    /// The site a message's links point to most stands for its sender:
+    /// never a shortener, a click tracker, a social network, a shared
+    /// provider, the sender's own domain, nor another brand's site.
+    #[test]
+    fn the_site_a_message_links_to() {
+        let shared = vec!["gmail.com".to_string()];
+        let brands: crate::words::Named = vec![("Bank One".into(), vec!["bank-one.example".into()]), ("Mutual One".into(), vec!["mutual-one.example".into(), "la-mutual-one.example".into()])];
+        let html = r#"<p><a href="https://www.la-mutual-one.example/contracts">Your contract</a> <a href='https://la-mutual-one.example/help'>help</a>
+            <a class="x" href="https://bit.ly/abc">short</a> <a href="https://click.list-manage.com/t?u=1">tracked</a> <a href="https://bit.ly/def">short</a> <a href="https://bit.ly/ghi">short</a>
+            <a href="https://www.facebook.com/x">f</a><a href="https://www.facebook.com/y">f</a><a href="https://www.facebook.com/z">f</a>
+            <a href="https://info.mutual-one.example/unsubscribe">unsubscribe</a><a href="https://info.mutual-one.example/view">view</a><a href="https://info.mutual-one.example/v2">view</a>
+            <a href="mailto:help@la-mutual-one.example">mail</a><a href="https://gmail.com/">g</a></p>"#;
+        let raw = message(html, "");
+        // Its own brand's other domain: allowed (the same brand).
+        assert_eq!(linked_domain(&raw, "news@info.mutual-one.example", &shared, &brands).as_deref(), Some("la-mutual-one.example"));
+        // Another brand's site: never, however many links point there.
+        let html = r#"<a href="https://www.bank-one.example/login">1</a><a href="https://www.bank-one.example/login">2</a><a href="https://secure-check.example/x">3</a>"#;
+        assert_eq!(linked_domain(&message(html, ""), "alerts@secure-check-mail.example", &shared, &brands).as_deref(), Some("secure-check.example"));
+        // A text message's addresses.
+        let raw = message("", "Your tax return: https://www.tax-portal.example/account (or https://tax-portal.example/help). Follow us https://twitter.com/x");
+        assert_eq!(linked_domain(&raw, "ne-pas-repondre@dgx.finance.gov.example", &shared, &brands).as_deref(), Some("tax-portal.example"));
+        // Nothing but trackers: none.
+        assert_eq!(linked_domain(&message(r#"<a href="https://bit.ly/a">a</a>"#, ""), "x@shop.example", &shared, &brands), None);
+    }
+
+    /// When neither the host nor the registrable domain gave an icon, the
+    /// links' site is asked once, kept per sender's domain, and its icon shown.
+    #[test]
+    fn the_links_site_stands_in_once_chosen() {
+        let root = std::env::temp_dir().join(format!("sioul-faces-links-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let folder = root.join("faces");
+        std::fs::create_dir_all(&folder).unwrap();
+        let faces = Faces { folder: folder.clone(), ..Faces::default() };
+        let who = "news@info.mutual-one.example";
+        assert_eq!(faces.wanted(who), Some(Wanted::Icon("info.mutual-one.example".into())));
+        std::fs::write(none_mark(&folder, "info.mutual-one.example"), b"").unwrap();
+        std::fs::write(none_mark(&folder, "mutual-one.example"), b"").unwrap();
+        assert_eq!(faces.wanted(who), Some(Wanted::Links("mutual-one.example".into())), "both said none: the links next");
+        note_site(&folder, "mutual-one.example", Some("la-mutual-one.example"));
+        assert_eq!(faces.wanted(who), Some(Wanted::Icon("la-mutual-one.example".into())));
+        assert_eq!(faces.wanted("other@mutual-one.example"), Some(Wanted::Icon("la-mutual-one.example".into())), "kept for the whole domain");
+        std::fs::write(folder.join("la-mutual-one.example.ico"), b"\0\0\x01\0").unwrap();
+        assert_eq!(faces.wanted(who), None);
+        assert!(faces.picture(who).ends_with("/faces/la-mutual-one.example.ico"));
+        // Links that named no site: believed a week, nothing asked meanwhile.
+        std::fs::write(none_mark(&folder, "plain-shop.example"), b"").unwrap();
+        note_site(&folder, "plain-shop.example", None);
+        assert_eq!(faces.wanted("a@plain-shop.example"), None);
+        assert_eq!(faces.picture("a@plain-shop.example"), "");
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     /// The order: the contact's photo, then Gravatar's picture, then the

@@ -4192,8 +4192,10 @@ pub(crate) struct Shared {
     pub(crate) dav_said: Mutex<BTreeMap<String, crate::busytime::DavSaid>>,
     /// The people's pictures as known, and when they were read (`faces::faces`).
     pub(crate) faces: Mutex<Option<(std::time::Instant, Arc<sioul_core::faces::Faces>)>>,
-    /// The addresses whose picture the web is asked for at the next tick (`faces::tick`).
-    pub(crate) faces_wanted: Mutex<BTreeSet<String>>,
+    /// The addresses whose picture the web is asked for at the next tick
+    /// (`faces::tick`), each with the file of a verified message of theirs
+    /// ("" for none), whose links may stand for a site without an icon.
+    pub(crate) faces_wanted: Mutex<BTreeMap<String, String>>,
     /// A round of pictures being asked of the web.
     pub(crate) faces_fetching: AtomicBool,
     /// Accounts whose password is wanted: none here yet, or refused (`SyncError::wants_password`).

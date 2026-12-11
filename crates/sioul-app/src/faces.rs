@@ -18,6 +18,9 @@ const FRESH: Duration = Duration::from_secs(120);
 /// At most this many addresses wait for their picture; at most this many asked a tick.
 const WAITING: usize = 300;
 const A_TICK: usize = 40;
+/// At most this many steps for one address in a tick: Gravatar, the host's
+/// icon, the registrable domain's, the links' site and its icon.
+const STEPS: usize = 6;
 
 /// What is known now of the people's pictures, read again every two minutes.
 pub(crate) fn faces(shared: &Shared) -> Arc<Faces> {
@@ -28,7 +31,8 @@ pub(crate) fn faces(shared: &Shared) -> Arc<Faces> {
         return faces.clone();
     }
     let config = load_config();
-    let faces = Arc::new(Faces::new(&sioul_core::contacts::all(), config.mail.gravatar(), sioul_core::words::Words::of(&config).brands.shared.clone(), sioul_core::reach::region(&config)));
+    let words = sioul_core::words::Words::of(&config);
+    let faces = Arc::new(Faces::new(&sioul_core::contacts::all(), config.mail.gravatar(), words.brands.shared.clone(), sioul_core::reach::region(&config)).with_words(&words));
     *kept = Some((Instant::now(), faces.clone()));
     faces
 }
@@ -43,19 +47,29 @@ pub(crate) fn asks(spam: &str, trust_level: &str, hostile: bool, role: sioul_cor
 }
 
 /// The picture beside `address`, as a URL, "" for its initials; when the row
-/// `asks`, what is missing noted for the next tick.
-pub(crate) fn row_picture(shared: &Shared, faces: &Faces, address: &str, asks: bool) -> String {
-    if asks { picture(shared, faces, address) } else { faces.picture(address) }
+/// `asks`, what is missing noted for the next tick. `file`: the row's
+/// message, read for its links only when its sender is `verified`
+/// (`sioul_core::faces::linked_domain`), never another's.
+pub(crate) fn row_picture(shared: &Shared, faces: &Faces, address: &str, asks: bool, file: &str, trust_level: &str) -> String {
+    if asks { picture(shared, faces, address, if trust_level == "verified" { file } else { "" }) } else { faces.picture(address) }
 }
 
 /// The picture beside `address`, as a URL, "" for its initials; what is
-/// missing noted, for the next tick.
-pub(crate) fn picture(shared: &Shared, faces: &Faces, address: &str) -> String {
+/// missing noted, for the next tick, with `file` (a verified message of
+/// theirs, "" for none).
+pub(crate) fn picture(shared: &Shared, faces: &Faces, address: &str, file: &str) -> String {
     if faces.wanted(address).is_some()
         && let Ok(mut waiting) = shared.faces_wanted.lock()
-        && waiting.len() < WAITING
     {
-        waiting.insert(sioul_core::faces::normal(address));
+        let address = sioul_core::faces::normal(address);
+        match waiting.get_mut(&address) {
+            Some(kept) if kept.is_empty() => *kept = file.to_string(),
+            Some(_) => {}
+            None if waiting.len() < WAITING => {
+                waiting.insert(address, file.to_string());
+            }
+            None => {}
+        }
     }
     faces.picture(address)
 }
@@ -77,10 +91,10 @@ pub(crate) fn tick(qt: &QtThread, shared: &Arc<Shared>) {
     }
     let (qt, shared) = (qt.clone(), shared.clone());
     std::thread::spawn(move || {
-        let addresses: Vec<String> = match shared.faces_wanted.lock() {
+        let addresses: Vec<(String, String)> = match shared.faces_wanted.lock() {
             Ok(mut waiting) => {
-                let taken: Vec<String> = waiting.iter().take(A_TICK).cloned().collect();
-                for a in &taken {
+                let taken: Vec<(String, String)> = waiting.iter().take(A_TICK).map(|(a, f)| (a.clone(), f.clone())).collect();
+                for (a, _) in &taken {
                     waiting.remove(a);
                 }
                 taken
@@ -89,21 +103,34 @@ pub(crate) fn tick(qt: &QtThread, shared: &Arc<Shared>) {
         };
         let faces = faces(&shared);
         let mut came = false;
-        for address in addresses {
-            // Gravatar first; when it has none, the domain's icon at the next look.
-            for _ in 0..2 {
+        for (address, file) in addresses {
+            // Gravatar first; when it has none, the sender's host's icon, its
+            // registrable domain's, then the site its message's links point
+            // to: each step leaves its mark, so the next one is asked at once.
+            for _ in 0..STEPS {
                 match faces.wanted(&address) {
                     Some(Wanted::Gravatar(hash)) => match sioul_sync::favicon::gravatar(&hash, &faces.folder) {
-                        Ok(Some(_)) => came = true,
+                        Ok(Some(_)) => {
+                            came = true;
+                            break;
+                        }
                         Ok(None) => said_none(&faces.folder, &hash),
                         Err(_) => break,
                     },
-                    Some(Wanted::Icon(domain)) => {
-                        match sioul_sync::favicon::fetch(&format!("https://{domain}/"), &faces.folder) {
-                            Ok(_) => came = true,
-                            Err(_) => said_none(&faces.folder, &domain),
+                    Some(Wanted::Icon(domain)) => match sioul_sync::favicon::fetch_domain(&domain, &faces.folder) {
+                        Ok(_) => {
+                            came = true;
+                            break;
                         }
-                        break;
+                        Err(_) => said_none(&faces.folder, &domain),
+                    },
+                    Some(Wanted::Links(domain)) => {
+                        // Only a verified message of theirs is read, and only for its links' hosts.
+                        if file.is_empty() {
+                            break;
+                        }
+                        let site = crate::files::read(&file).ok().and_then(|raw| sioul_core::faces::linked_domain(&raw, &address, &faces.shared, &faces.brands));
+                        sioul_core::faces::note_site(&faces.folder, &domain, site.as_deref());
                     }
                     None => break,
                 }
@@ -160,11 +187,13 @@ mod tests {
             ("", "verified", true, Role::Inbox, "hostile"),
         ] {
             assert!(!asks(spam, trust, hostile, role), "{what}");
-            row_picture(&shared, &faces, ana, asks(spam, trust, hostile, role));
+            row_picture(&shared, &faces, ana, asks(spam, trust, hostile, role), "/mail/cur/1", trust);
             assert!(shared.faces_wanted.lock().unwrap().is_empty(), "{what}: nothing noted for the web");
         }
         assert!(asks("", "verified", false, Role::Inbox));
-        row_picture(&shared, &faces, ana, true);
-        assert!(shared.faces_wanted.lock().unwrap().contains(ana), "the inbox: asked at the next tick");
+        row_picture(&shared, &faces, ana, true, "/mail/cur/2", "unverified");
+        assert_eq!(shared.faces_wanted.lock().unwrap().get(ana).map(String::as_str), Some(""), "the inbox: asked at the next tick, its message's links not read unverified");
+        row_picture(&shared, &faces, ana, true, "/mail/cur/3", "verified");
+        assert_eq!(shared.faces_wanted.lock().unwrap().get(ana).map(String::as_str), Some("/mail/cur/3"), "a verified message of theirs: its links may stand in");
     }
 }

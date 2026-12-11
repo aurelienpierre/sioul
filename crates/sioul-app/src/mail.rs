@@ -287,7 +287,7 @@ pub(crate) fn mailbox_pages(config: &Config, ask: &sioul_core::mailbox::Ask, hid
     let faces = crate::faces::faces(shared);
     for row in &mut page.rows {
         let asks = crate::faces::asks(&row.spam, row.trust_level, row.hostile, row.role);
-        row.face = crate::faces::row_picture(shared, &faces, &row.address, asks);
+        row.face = crate::faces::row_picture(shared, &faces, &row.address, asks, &row.key, row.trust_level);
     }
     let hidden = hidden_parts(config, &ask);
     MailboxPages { texts: page_texts(&page, &ask, &shown, &hidden), indexing: page.indexing, made: started.elapsed() }
@@ -845,7 +845,7 @@ pub(crate) fn views(shared: &Shared) -> MailViews {
         let faces = crate::faces::faces(shared);
         for item in &mut listed.items {
             let asks = crate::faces::asks(&item.spam, item.trust_level, false, listed.role);
-            item.face = crate::faces::row_picture(shared, &faces, &item.address, asks);
+            item.face = crate::faces::row_picture(shared, &faces, &item.address, asks, &item.key, item.trust_level);
         }
         // Sent and not delivered: the report tied to it (`view::undelivered`).
         view::mark_undelivered(&mut listed.items, &view::undelivered(&sioul_core::links::LocalLinks::load(&sioul_core::links::LocalLinks::default_path())));
