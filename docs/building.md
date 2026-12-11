@@ -205,6 +205,17 @@ Each package is tested by a command of its own, in debug unless `--cargo-arg=--r
 - **The phone's Java on a computer**: `android/jvm-checks/run.sh` ([android.md](android.md#building-it)).
 - **A notification end to end**: `tools/e2e/notifications/run.sh buttons|quit|elsewhere`, the real window in the runner's sandbox against a stand-in notification server ([A feature, end to end](end-to-end.md#1-the-core-the-rule-and-the-file)).
 
+## The website
+`website/build.sh` builds the site with Zensical into `website/site/`: `python3 -m venv <folder>`, then `<folder>/bin/pip install zensical==0.0.67 polib==1.2.0`, and run `website/build.sh` with `<folder>/bin` on `PATH` (`website/build.sh serve` shows it at http://localhost:8000/ while you edit).
+
+The guide's translations go through gettext catalogs, one per page and per language, made by `website/i18n.py` (Python 3.11 or newer; polib and gettext's `msgmerge`, `msgcat` and `msgfmt` for the commands that write catalogs: Fedora, Debian and Ubuntu ship gettext). It cuts each English page into a skeleton (markup, heading ids, pictures' paths, indentation) and messages (each paragraph, list item, heading's text, table cell, admonition title, caption, code block, and the front matter's title and description), so that a page comes back byte for byte when nothing is translated, and a translation can never break its page's structure. By hand:
+```
+python3 website/i18n.py roundtrip website/docs/guide/*.md   # every page cut and put back together, byte for byte
+python3 website/i18n.py pot website/docs/guide/rules.md rules.pot   # one page's messages
+python3 website/test_i18n.py                                  # the tool's own tests
+```
+A page the cutter does not give back byte for byte holds a construct it does not know yet: `roundtrip` shows the first lines that differ.
+
 ## Releasing
 A release is a commit that raises the version and a tag `vX.Y.Z` on it, pushed to GitHub; everything else runs there. By hand, with standard tools:
 1. On `main`, equal to GitHub's (`git pull --ff-only`), with nothing uncommitted, and the checks below done (the website's version and date raised in a commit pushed first).
